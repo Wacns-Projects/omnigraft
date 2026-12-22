@@ -55,6 +55,8 @@
                        Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding PaidText}" Style="{StaticResource Quiet}"
                        Visibility="{Binding PaidText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding Subscribed}" Style="{StaticResource Quiet}"
+                       Visibility="{Binding Subscribed, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding Origin}" Style="{StaticResource Quiet}"
                        Visibility="{Binding Origin, Converter={StaticResource HasText}}" />
             <Border CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" Padding="6,1"
@@ -225,18 +227,19 @@
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <Grid>
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="*" />
+          <ColumnDefinition x:Name="FooterButtons" Width="Auto" />
+          <ColumnDefinition x:Name="FooterText" Width="*" />
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Grid.Row="1" Orientation="Horizontal">
-          <Button Content="_Settings" Click="ShowSettings" />
-          <Button Content="T_okens and cost" Click="ShowTokens" IsEnabled="{Binding ShowsList}" Margin="8,0,0,0" AutomationProperties.Name="Tokens and cost" />
-        </StackPanel>
+        <WrapPanel Grid.Row="1">
+          <Button Content="_Settings" Click="ShowSettings" Margin="0,2,8,2" />
+          <Button Content="T_okens and cost" Click="ShowTokens" IsEnabled="{Binding ShowsList}" Margin="0,2,8,2" AutomationProperties.Name="Tokens and cost" />
+          <Button Content="S_ubscriptions" Click="ShowSubscriptions" IsEnabled="{Binding ShowsList}" Margin="0,2,8,2" AutomationProperties.Name="Subscriptions" />
+        </WrapPanel>
         <!-- Everything about updates is told here, beside the button. It gets a line of its own when there isn't room. -->
         <DockPanel VerticalAlignment="Center">
           <DockPanel.Style>
@@ -244,9 +247,9 @@
               <Setter Property="Grid.Row" Value="1" />
               <Setter Property="Grid.Column" Value="1" />
               <Setter Property="HorizontalAlignment" Value="Right" />
-              <Setter Property="Margin" Value="16,0,12,0" />
+              <Setter Property="Margin" Value="8,0,12,0" />
               <Style.Triggers>
-                <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
+                <DataTrigger Binding="{Binding IsFooterNarrow, ElementName=Main}" Value="True">
                   <Setter Property="Grid.Row" Value="0" />
                   <Setter Property="Grid.Column" Value="0" />
                   <Setter Property="Grid.ColumnSpan" Value="3" />
@@ -264,7 +267,7 @@
           </TextBlock>
           <TextBlock x:Name="UpdateText" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
-        <Grid Grid.Row="1" Grid.Column="2">
+        <Grid Grid.Row="1" Grid.Column="2" VerticalAlignment="Top" Margin="0,2">
           <Button Content="Check _now" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="Check for updates now">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">

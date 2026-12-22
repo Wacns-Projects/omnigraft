@@ -45,6 +45,9 @@ Versions follow [Semantic Versioning](https://semver.org).
   history off in **Settings**.
 - Past limits stay on your PC for 90 days, as percentages only. Only those of the person,
   ChatGPT workspace or Claude organisation signed in now are shown, where the sign-in says so.
+- **Subscriptions** keeps your own list of plans, with price, next renewal or last day, a note and
+  the account it is for. It shows what renews in each of the next 12 months and what your plans
+  cost. OmniGraft doesn't check the list with any service.
 
 ## 0.3.1
 

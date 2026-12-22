@@ -13,7 +13,7 @@ using Xunit;
 namespace OmniGraft.AppTests;
 
 /// <summary>What only the real window can show: its boxes and what fits in it.</summary>
-public sealed class TokensWindowTests
+public sealed partial class TokensWindowTests
 {
     private static IEnumerable<T> Inside<T>(DependencyObject parent) where T : DependencyObject =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
@@ -43,6 +43,7 @@ public sealed class TokensWindowTests
     [Theory]
     [InlineData(440, 1)]
     [InlineData(680, 1)]
+    [InlineData(800, 1)]
     [InlineData(860, 1)]
     [InlineData(1360, 2)]
     public void A_long_answer_about_updates_fits_beside_its_button(double width, double scale) => OnWindowThread(async () =>
@@ -66,8 +67,8 @@ public sealed class TokensWindowTests
             var needed = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontFamily = text.FontFamily, TextWrapping = TextWrapping.Wrap };
             needed.Measure(new(text.ActualWidth, double.PositiveInfinity));
             Assert.InRange(needed.DesiredSize.Height, 1, text.ActualHeight + 1);
-            var all = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "Check _now").Append<FrameworkElement>(text).Select(Box).ToList();
-            Assert.Equal(4, all.Count);
+            var all = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "Check _now").Append<FrameworkElement>(text).Select(Box).ToList();
+            Assert.Equal(5, all.Count);
             foreach (var one in all)
             {
                 Assert.True(one.Left >= 0 && one.Right <= root.ActualWidth + 0.5 && one.Bottom <= root.ActualHeight + 0.5, $"{one} is outside {root.ActualWidth}x{root.ActualHeight}");

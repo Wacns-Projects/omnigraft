@@ -252,7 +252,7 @@ internal static class Screenshot
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model),
-            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model),
+            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);
@@ -266,10 +266,10 @@ internal static class Screenshot
         {
             await Task.Delay(200);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            if (view is null or "tokens") window.Height = window.ActualHeight + Math.Ceiling(scroller!.ScrollableHeight * TextSize.Scale);
+            if (view is null or "tokens" or "subscriptions") window.Height = window.ActualHeight + Math.Ceiling(scroller!.ScrollableHeight * TextSize.Scale);
         }
         // Windows makes no window higher than the screen.
-        if (view is null or "tokens" && scroller!.ScrollableHeight > 0)
+        if (view is null or "tokens" or "subscriptions" && scroller!.ScrollableHeight > 0)
         {
             window.Content = null;
             window.Content = new System.Windows.Controls.ScrollViewer { Content = root, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Hidden };

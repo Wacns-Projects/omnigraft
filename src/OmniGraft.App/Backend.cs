@@ -53,6 +53,8 @@ internal interface IBackend
     void ClearUnknownHistory(Account account, DateTimeOffset now, string? source);
     /// Drops what every account has kept for too long.
     void TrimHistory(DateTimeOffset now);
+    IReadOnlyList<Subscription> LoadSubscriptions();
+    void SaveSubscriptions(IReadOnlyList<Subscription> list);
     void LogUsage(string line);
     void ShowUsageLog();
 
@@ -177,6 +179,9 @@ internal sealed class LiveBackend : IBackend
             // One file that is in use must not keep the others.
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+    private Subscriptions Subscribed { get; } = new(AccountStore.DefaultRoot);
+    public IReadOnlyList<Subscription> LoadSubscriptions() => Subscribed.Load();
+    public void SaveSubscriptions(IReadOnlyList<Subscription> list) => Subscribed.Save(list);
     public void LogUsage(string line) => Log.Write(line);
     public void ShowUsageLog()
     {

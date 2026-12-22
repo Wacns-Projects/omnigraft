@@ -198,6 +198,20 @@ internal class DemoBackend : IBackend
         }
     }
 
+    private IReadOnlyList<Subscription> subscriptions = MadeUp(DateOnly.FromDateTime(DateTime.Now));
+    public IReadOnlyList<Subscription> LoadSubscriptions() { lock (gate) return subscriptions; }
+    public void SaveSubscriptions(IReadOnlyList<Subscription> list) { lock (gate) subscriptions = list; }
+
+    private static IReadOnlyList<Subscription> MadeUp(DateOnly today) =>
+    [
+        new(Guid.NewGuid(), "Claude Max 5x", new(100, "USD"), Every.Month, today.AddDays(9)) { Account = For(Account.Default(Provider.Claude)) },
+        // The day its sign-in names too.
+        new(Guid.NewGuid(), "ChatGPT Plus", new(20, "USD"), Every.Month, today.AddDays(24)) { Account = For(Account.Default(Provider.ChatGpt)) },
+        new(Guid.NewGuid(), "Claude Pro", new(20, "USD"), Every.Month, today.AddDays(40), Renews: false) { Account = For(Made(Provider.Claude, "work")), Note = "Until the project ends" },
+        new(Guid.NewGuid(), "Design tool", new(120, "EUR"), Every.Year, today.AddDays(75)),
+    ];
+    private static AccountLink For(Account account) => new(MainModel.Key(account), account.Created);
+
     public void LogUsage(string line) { }
     public void ShowUsageLog() { }
     public Settings LoadSettings() => settings;

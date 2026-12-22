@@ -86,13 +86,16 @@ internal static class Wording
     /// A day, with the year when that isn't this one.
     public static string Day(DateTimeOffset at, DateTimeOffset now, CultureInfo? culture = null)
     {
-        culture ??= CultureInfo.CurrentCulture;
-        at = Here(at, now);
+        return Day(DateOnly.FromDateTime(Here(at, now).DateTime), DateOnly.FromDateTime(now.DateTime), (culture ?? CultureInfo.CurrentCulture).DateTimeFormat);
+    }
+
+    public static string Day(DateOnly day, DateOnly today, DateTimeFormatInfo dates)
+    {
+        var at = day.ToDateTime(default);
         // Some calendars end within this century, and would refuse the date.
-        var calendar = culture.DateTimeFormat.Calendar;
-        if (at.DateTime < calendar.MinSupportedDateTime || at.DateTime > calendar.MaxSupportedDateTime) return at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (at < dates.Calendar.MinSupportedDateTime || at > dates.Calendar.MaxSupportedDateTime) return at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         // Without the day of the week, where the language has such a form.
-        return at.ToString(at.Year == now.Year ? "M" : culture.DateTimeFormat.GetAllDateTimePatterns('D').FirstOrDefault(p => !p.Contains("ddd")) ?? "D", culture);
+        return at.ToString(day.Year == today.Year ? "M" : dates.GetAllDateTimePatterns('D').FirstOrDefault(p => !p.Contains("ddd")) ?? "D", dates);
     }
 
     /// Never says that a plan has ended: the saved date is more likely to be an old one.

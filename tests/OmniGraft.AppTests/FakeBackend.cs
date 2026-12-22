@@ -88,6 +88,10 @@ internal sealed class FakeBackend : IBackend
     public void ClearUnknownHistory(Account account, DateTimeOffset now, string? source) { lock (History) if (HistoryProblem is { } e) throw e; else History.GetValueOrDefault(account.Name)?.RemoveAll(r => r.Who is null && (source is null || r.Source == source)); }
     public List<DateTimeOffset> Trims { get; } = [];
     public void TrimHistory(DateTimeOffset now) { lock (History) Trims.Add(now); }
+    public IReadOnlyList<Subscription> Subscriptions { get; set; } = [];
+    public Exception? SubscriptionsProblem { get; set; }
+    public IReadOnlyList<Subscription> LoadSubscriptions() => SubscriptionsProblem is { } e ? throw e : Subscriptions;
+    public void SaveSubscriptions(IReadOnlyList<Subscription> list) { if (SubscriptionsProblem is { } e) throw e; Subscriptions = list; }
     public List<string> LogLines { get; } = [];
     public void LogUsage(string line) { lock (LogLines) LogLines.Add(line); }
     public void ShowUsageLog() => throw new GraftException("Nothing has been written yet.");
