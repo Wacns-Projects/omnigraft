@@ -161,6 +161,27 @@ public class AppTests
             Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Saved_logins_come_along_only_when_asked_for(bool ask, bool fails)
+    {
+        var backend = new FakeBackend
+        {
+            Offer = new(Provider.Claude, "Side", "Codex Account Switcher", null, "s", new(Provider.ChatGpt, "Side", "s")),
+            LoginProblem = fails ? new GraftException("Quit the Switcher.") : null,
+        };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        Assert.Equal(["Side"], model.SavedLogins);
+        await model.ImportAsync(ask);
+        Assert.Equal(ask && !fails ? 1 : 0, backend.Brought.Count);
+        Assert.Equal(!ask || fails, model.Message.Contains("sign in once"));
+        Assert.Equal(fails, model.MessageIsError);
+        Assert.Equal(fails, model.Message.Contains("Quit the Switcher."));
+    }
+
     [Fact]
     public async Task An_account_closed_to_the_tray_offers_its_window_back()
     {
@@ -483,6 +504,9 @@ public class AppTests
         public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
         public Account Add(Provider provider, string name) => throw new NotSupportedException();
         public Account Import(string name, Offer offer) => imported = Made(name);
+        public Exception? LoginProblem { get; set; }
+        public List<string> Brought { get; } = [];
+        public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
         public Account Rename(Account account, string name) => throw new NotSupportedException();
         public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
         public string? Warning(Account account) => Caution;

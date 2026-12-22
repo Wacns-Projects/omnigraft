@@ -47,7 +47,7 @@ static async Task<int> Dispatch(string[] args)
         case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
-        case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher", 1, 1));
+        case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
@@ -274,9 +274,11 @@ static bool Confirm()
 
 static int Import(Input input)
 {
-    if (input.Words[0].Equals("codex-switcher", StringComparison.OrdinalIgnoreCase)) return ImportSwitcher();
+    if (input.Words[0].Equals("codex-switcher", StringComparison.OrdinalIgnoreCase)) return ImportSwitcher(input.Has("--with-logins"));
     if (!input.Words[0].Equals("claude-graft", StringComparison.OrdinalIgnoreCase))
         throw new UsageError($"OmniGraft can't import from '{input.Words[0]}'. Usage: omnigraft import claude-graft|codex-switcher");
+    if (input.Has("--with-logins"))
+        throw new UsageError("Claude Graft profiles always keep their logins. Usage: omnigraft import claude-graft");
     var profiles = ClaudeGraft.Find();
     if (profiles.Count == 0)
     {
@@ -299,7 +301,7 @@ static int Import(Input input)
     return 0;
 }
 
-static int ImportSwitcher()
+static int ImportSwitcher(bool withLogins)
 {
     var logins = CodexSwitcher.Find();
     if (logins.Count == 0)
@@ -307,20 +309,33 @@ static int ImportSwitcher()
         Console.WriteLine("Codex Account Switcher has no accounts besides the active ones, which are the default accounts here.");
         return 0;
     }
+    if (withLogins && CodexSwitcher.IsRunning())
+        throw new GraftException("Codex Account Switcher is running. Quit it from its icon near the clock, then try again.");
     var store = Store();
+    var failed = false;
     foreach (var login in logins)
     {
         var saved = store.Saved();
-        if (saved.FirstOrDefault(a => a.Source == login.Source) is { } known)
+        var account = saved.FirstOrDefault(a => a.Source == login.Source);
+        if (account is not null) Console.WriteLine($"'{login.Name}' is already here as {Title(account)}.");
+        else
         {
-            Console.WriteLine($"Skipped '{login.Name}': it is already here as {Title(known)}.");
-            continue;
+            var name = ClaudeGraft.AccountName(login.Name, saved.Where(a => a.Provider == login.Provider).Select(a => a.Name));
+            account = store.Add(login.Provider, name, login.Source);
+            Console.WriteLine($"Added '{login.Name}' as {Title(account)}.");
         }
-        var name = ClaudeGraft.AccountName(login.Name, saved.Where(a => a.Provider == login.Provider).Select(a => a.Name));
-        Console.WriteLine($"Added '{login.Name}' as {Title(store.Add(login.Provider, name, login.Source))}.");
+        if (!withLogins) continue;
+        try
+        {
+            CodexSwitcher.BringLogin(login, account);
+            Console.WriteLine("  Brought its login.");
+        }
+        catch (GraftException e) { failed = true; Console.Error.WriteLine("  " + e.Message); }
     }
-    Console.WriteLine("Open each one and sign in once. Saved logins aren't copied, because sharing one would sign one of the tools out.");
-    return 0;
+    Console.WriteLine(withLogins
+        ? "Don't use Codex Account Switcher for these accounts any more: a login used by both tools can stop working."
+        : "Open each one and sign in once, or run this again with --with-logins to bring the saved logins.");
+    return failed ? 1 : 0;
 }
 
 static int Shortcut(Input input)

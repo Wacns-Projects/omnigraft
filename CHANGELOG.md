@@ -10,7 +10,8 @@ First version.
   with its own data.
 - Run `claude`, `codex` and `agy` as an account.
 - See how much of each account's limits is left, and be warned when one is low.
-- Import profiles from Claude Graft, and account names from Codex Account Switcher.
+- Import profiles from Claude Graft, and accounts from Codex Account Switcher, with
+  their logins if you ask for them.
 - Desktop app, `omnigraft` command, installer and portable zip.
 
 Known gap: signing in to an extra account is still being checked. See

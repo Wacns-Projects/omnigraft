@@ -7,7 +7,7 @@ namespace OmniGraft.App;
 
 /// <summary>An account another tool has. With a data folder it is used where it is;
 /// without one, a new account is made that needs a sign-in.</summary>
-internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source);
+internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source, CodexSwitcher.Login? Login = null);
 
 /// <summary>An account that is open. Hidden means it has no window, only its icon by the clock.</summary>
 internal sealed record OpenAccount(Account Account, bool Hidden);
@@ -24,6 +24,7 @@ internal interface IBackend
 
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
+    void BringLogin(Account account, Offer offer);
     Account Rename(Account account, string name);
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
@@ -69,7 +70,7 @@ internal sealed class LiveBackend : IBackend
             .. From(() => ClaudeGraft.Find().Where(p => !saved.Any(a => Files.Same(a.DataDir!, p.DataDir)))
                 .Select(p => new Offer(Provider.Claude, p.Name, "Claude Graft", p.DataDir, null))),
             .. From(() => CodexSwitcher.Find().Where(l => !saved.Any(a => a.Source == l.Source))
-                .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source))),
+                .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source, l.File is null ? null : l))),
         ];
     }
 
@@ -77,6 +78,7 @@ internal sealed class LiveBackend : IBackend
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder
         ? store.Import(offer.Provider, name, folder)
         : store.Add(offer.Provider, name, offer.Source);
+    public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
 
     public void Remove(Account account, bool deleteFiles)

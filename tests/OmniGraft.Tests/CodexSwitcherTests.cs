@@ -46,6 +46,48 @@ public sealed class CodexSwitcherTests : IDisposable
         Assert.Throws<GraftException>(() => CodexSwitcher.Find(_root));
     }
 
+    private const string Id = "3F2504E0-4F89-11D3-9A0C-0305E82C3301";
+
+    private (CodexSwitcher.Login Login, Account Account, string DefaultHome) Saved(string auth, string usual = "usual")
+    {
+        Write($$"""{"accounts":[{"id":"{{Id}}","provider":"codex","displayName":"work","accountID":"acc"}]}""");
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "Codex Account Switcher", "accounts", Id)).FullName;
+        File.WriteAllText(Path.Combine(folder, "auth.json"), auth);
+        var home = Directory.CreateDirectory(Path.Combine(_root, "usual")).FullName;
+        File.WriteAllText(Path.Combine(home, "auth.json"), Auth("other", usual));
+        var login = Assert.Single(CodexSwitcher.Find(_root));
+        return (login, new AccountStore(Path.Combine(_root, "home")).Add(Provider.ChatGpt, "work", login.Source), home);
+    }
+
+    private static string Auth(string account, string refresh) =>
+        $$$"""{"tokens":{"account_id":"{{{account}}}","refresh_token":"{{{refresh}}}"}}""";
+
+    [Fact]
+    public void ALoginIsBroughtOnceAndTheSwitchersCopyIsKept()
+    {
+        var (login, account, home) = Saved(Auth("acc", "mine"));
+        CodexSwitcher.BringLogin(login, account, home);
+        var target = Path.Combine(account.HomeDir!, "auth.json");
+        Assert.Equal(Auth("acc", "mine"), File.ReadAllText(target));
+        Assert.Equal(Auth("acc", "mine"), File.ReadAllText(login.File!));
+        Assert.True(SignIn.Read(account).SignedIn);
+        File.WriteAllText(target, "newer");
+        Assert.Throws<GraftException>(() => CodexSwitcher.BringLogin(login, account, home));
+        Assert.Equal("newer", File.ReadAllText(target));
+    }
+
+    [Theory]
+    [InlineData("acc", "usual")]     // the one the usual ChatGPT uses
+    [InlineData("someone", "mine")]  // another account's
+    [InlineData("acc", "")]
+    public void ALoginThatCouldDoHarmIsNotBrought(string id, string refresh)
+    {
+        var (login, account, home) = Saved(Auth(id, refresh));
+        Assert.Throws<GraftException>(() => CodexSwitcher.BringLogin(login, account, home));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(account.HomeDir!));
+        Assert.Equal(Auth("other", "usual"), File.ReadAllText(Path.Combine(home, "auth.json")));
+    }
+
     [Fact]
     public void AnAccountIsImportedOnceEvenAfterARename()
     {

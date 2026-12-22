@@ -83,6 +83,8 @@ internal sealed class DemoBackend : IBackend
         return Insert(offer.DataDir is null ? made : made with { Imported = true, DataDir = offer.DataDir });
     }
 
+    public void BringLogin(Account account, Offer offer) { }
+
     public Account Rename(Account account, string name)
     {
         var renamed = account with { Name = Check(account.Provider, name) };

@@ -328,23 +328,35 @@ internal sealed class MainModel : Observable
         return null;
     }
 
-    public async Task ImportAsync()
+    /// Accounts to import whose saved login can come along.
+    public IReadOnlyList<string> SavedLogins => imports.Where(i => i.Login is not null).Select(i => i.Name).ToList();
+
+    public async Task ImportAsync(bool withLogins = false)
     {
         var added = new List<string>();
         var folders = new List<string?>();
         try
         {
             var signIn = new List<string>();
+            var problems = new List<string>();
             foreach (var offer in imports)
             {
                 var name = ClaudeGraft.AccountName(offer.Name,
                     Rows.Where(r => r.Account.Provider == offer.Provider).Select(r => r.Account.Name).Concat(added));
-                folders.Add((await Task.Run(() => backend.Import(name, offer))).DataDir);
+                var account = await Task.Run(() => backend.Import(name, offer));
+                folders.Add(account.DataDir);
                 added.Add(name);
-                if (offer.DataDir is null) signIn.Add(name);
+                if (offer.DataDir is not null) continue;
+                if (withLogins && offer.Login is not null)
+                {
+                    try { await Task.Run(() => backend.BringLogin(account, offer)); continue; }
+                    catch (Exception e) { problems.Add(Problem.Describe(e, $"The login for “{name}” couldn’t be brought.")); }
+                }
+                signIn.Add(name);
             }
             Say($"Imported {string.Join(", ", added)}. The other tools keep their own accounts."
-                + (signIn.Count == 0 ? "" : $" Open {string.Join(" and ", signIn)} and sign in once."));
+                + (signIn.Count == 0 ? "" : $" Open {string.Join(" and ", signIn)} and sign in once.")
+                + string.Concat(problems.Distinct().Select(p => " " + p)), problems.Count > 0);
         }
         catch (Exception e) { Say(Problem.Describe(e, "The accounts couldn’t be imported."), true); }
         await LoadAsync();

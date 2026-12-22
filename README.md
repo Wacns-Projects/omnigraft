@@ -35,7 +35,7 @@ account always leaves your usual account signed in. Read [Limits](#limits) first
 - Warns you when a limit is running low.
 - Puts a desktop shortcut for an account on your desktop.
 - Uses profiles you already made in Claude Graft, where they are, and adds the accounts in
-  Codex Account Switcher by name (each needs one sign-in).
+  Codex Account Switcher, with their logins if you want.
 
 The account you already use in each app is listed as `default`. OmniGraft opens it
 but does not move it, change it or remove it.
@@ -105,7 +105,7 @@ letters, digits, `-` and `_`. Other commands:
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
 | `omnigraft import claude-graft` | Adds the profiles you made in Claude Graft |
-| `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name, to sign in to once |
+| `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name. `--with-logins` brings their logins too; stop using the Switcher for those accounts afterwards |
 | `omnigraft doctor` | Checks what is installed and what OmniGraft can find |
 | `omnigraft help` | Shows every command and option |
 

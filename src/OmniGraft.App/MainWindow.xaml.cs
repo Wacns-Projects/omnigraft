@@ -84,7 +84,21 @@ internal partial class MainWindow : Window
     }
 
     private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
-    private async void Import(object sender, RoutedEventArgs e) => await model.ImportAsync();
+    private async void Import(object sender, RoutedEventArgs e) 
+    {
+        var withLogins = false;
+        if (model.SavedLogins is { Count: > 0 } names)
+        {
+            var answer = MessageBox.Show(this,
+                $"Bring the saved logins for {string.Join(", ", names)} too, so you don’t have to sign in again?\n\n"
+                + "Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working.\n\n"
+                + "Choose No to add only the names and sign in to each once.",
+                "Import accounts", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Cancel) return;
+            withLogins = answer == MessageBoxResult.Yes;
+        }
+        await model.ImportAsync(withLogins);
+    }
     private void Dismiss(object sender, RoutedEventArgs e) => model.Say("");
 
     private async void TryAgain(object sender, RoutedEventArgs e)

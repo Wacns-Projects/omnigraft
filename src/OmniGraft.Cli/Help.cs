@@ -14,6 +14,7 @@ internal static class Help
               --yes                          Don't ask
           import claude-graft                Add the profiles you made in Claude Graft
           import codex-switcher              Add the accounts in Codex Account Switcher, by name
+              --with-logins                  Bring their logins too. Stop using the Switcher for them
 
         Desktop apps
           open <app> <name>                  Open the app as an account
