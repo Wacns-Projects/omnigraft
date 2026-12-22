@@ -14,9 +14,16 @@ internal sealed class Settings
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static readonly int[] AlertChoices = [0, 5, 10, 20];
     public const string LowestLimit = "lowest";
+    public const int OnlyByHand = 0, WhenShown = -1;
+    public static readonly int[] RefreshChoices = [5, 10, 15, 30, 60, WhenShown, OnlyByHand];
 
     /// Alert when less than this percentage is left. 0 turns every alert about limits off.
     public int AlertBelow { get; set; } = 10;
+    /// Minutes between two readings of an account's usage, or one of the two choices above.
+    public int RefreshEvery { get; set; } = 10;
+    /// Reads open accounts every few minutes, however long the others wait.
+    public bool OpenOnesMoreOften { get; set; } = true;
+    public bool KeepUsageLog { get; set; }
     public bool AlertWhenUsedUp { get; set; } = true;
     public bool AlertWhenBack { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
@@ -54,6 +61,7 @@ internal sealed class Settings
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return new(); }
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
+        if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
         return settings;
     }

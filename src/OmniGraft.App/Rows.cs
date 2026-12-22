@@ -54,7 +54,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private IReadOnlyList<LimitRow> limits = [];
     private string usageNote = "";
     private bool usageFailed, busy, hidesEmail, showsUsed, isMatch = true, isFirst;
-    private string outlook = "", plan = "";
+    private string outlook = "", plan = "", asked = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
@@ -78,7 +78,20 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// The first one shown, so it needs no line above it.
     public bool IsFirst { get => isFirst; set => Set(ref isFirst, value); }
 
+    /// Beside the figures: how a refresh of this account goes, or how old they are.
+    public string ReadNote => asked.Length > 0 ? asked : age;
+    public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); } } }
+    public string Age { get => age; set { if (age != value) { age = value; Changed(nameof(ReadNote)); } } }
+    public DateTimeOffset? AskedAt { get; set; }
+
     public bool Reading { get; set; }
+    /// Figures from the last time OmniGraft ran.
+    public bool Restored { get; set; }
+    /// The last time OmniGraft looked, even if there was nothing to ask the service.
+    public DateTimeOffset? LastTried { get; set; }
+    public DateTimeOffset? WaitUntil { get; set; }
+    /// Readings that have failed since one worked.
+    public int Failures { get; set; }
     public DateTimeOffset? LastRead { get; set; }
     public DateTimeOffset? LastSuccess { get; set; }
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
@@ -124,6 +137,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// In a small space, "sign in first" says it all.
     public string ShortNote => signIn is { SignedIn: false } ? "Not signed in" : usageNote;
     public bool ShowsInPanel => !account.Paused;
+    public bool ChecksUsage => !account.Paused;
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";

@@ -66,6 +66,25 @@
           <AccessText Text="Sho_w the pace: a mark on each bar for even use, and when a limit would run out" TextWrapping="Wrap" />
         </CheckBox>
 
+        <DockPanel Style="{StaticResource Line}">
+          <Label Content="Re_fresh usage" Target="{Binding ElementName=RefreshChoice}" />
+          <ComboBox x:Name="RefreshChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding RefreshEvery}" AutomationProperties.Name="Refresh usage">
+            <ComboBoxItem Content="Every 5 minutes"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Every 10 minutes"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Every 15 minutes"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Every 30 minutes"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Every hour"><ComboBoxItem.Tag><sys:Int32>60</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="When I open OmniGraft"><ComboBoxItem.Tag><sys:Int32>-1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Only when I choose Refresh"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+          </ComboBox>
+        </DockPanel>
+        <CheckBox Content="Refresh o_pen accounts every 3 minutes" IsChecked="{Binding OpenOnesMoreOften}" IsEnabled="{Binding RefreshesByTime}" />
+        <DockPanel LastChildFill="False">
+          <Button DockPanel.Dock="Right" Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />
+          <CheckBox Content="_Keep a log of usage checks on this PC" IsChecked="{Binding KeepUsageLog}" />
+        </DockPanel>
+        <TextBlock x:Name="LogProblem" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" AutomationProperties.LiveSetting="Assertive" />
+
         <TextBlock Text="Notifications" Style="{StaticResource Heading}" />
         <DockPanel Style="{StaticResource Line}">
           <Label Content="Tell me when a limit is l_ow" Target="{Binding ElementName=AlertChoice}" />

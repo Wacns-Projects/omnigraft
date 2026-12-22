@@ -9,6 +9,10 @@ internal sealed class MainModel : Observable
 {
     private static readonly TimeSpan ReadAtMostEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ReadGivesUpAfter = TimeSpan.FromSeconds(90);
+    private static readonly TimeSpan OpenOnesEvery = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan LooksEvery = TimeSpan.FromMinutes(10);
+    /// Older than this, figures are worth reading again when the window opens, and worth a word about their age.
+    private static readonly TimeSpan StaysFresh = TimeSpan.FromMinutes(5), GetsOld = TimeSpan.FromMinutes(15);
 
     private readonly IBackend backend;
     private readonly Func<DateTimeOffset> now;
@@ -16,6 +20,10 @@ internal sealed class MainModel : Observable
     private readonly SemaphoreSlim readers = new(3);
     private readonly HashSet<AccountRow> warned = [];
     private bool polling, loaded, refreshing;
+    private string refreshNote = "";
+    private DateTimeOffset refreshNoted;
+    private IReadOnlyDictionary<string, Figures>? last;
+    private Task saving = Task.CompletedTask;
     private string loadError = "", message = "", updated = "";
     private bool messageIsError;
     private IReadOnlyList<Offer> imports = [];
@@ -63,7 +71,16 @@ internal sealed class MainModel : Observable
     public bool MessageIsError { get => messageIsError; private set => Set(ref messageIsError, value); }
     public bool Refreshing { get => refreshing; private set { Set(ref refreshing, value); Changed(nameof(RefreshState)); } }
     public string Updated { get => updated; private set { Set(ref updated, value); Changed(nameof(RefreshState)); } }
-    public string RefreshState => refreshing ? "Refreshing…" : updated;
+    /// Beside the Refresh button, which is where the person looks for it.
+    public string RefreshState => refreshing ? "Refreshing…" : refreshNote.Length > 0 ? refreshNote : updated;
+    private void SayRefresh(string text)
+    {
+        (refreshNote, refreshNoted) = (text, now());
+        Changed(nameof(RefreshState));
+        if (text.Length > 0) RefreshAnswered?.Invoke();
+    }
+    /// Raised when the person asked for a refresh and there is something to say about it.
+    public event Action? RefreshAnswered;
 
     public string ImportOffer => string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
         $"{g.Key} has {(g.Count() == 1 ? "an account that isn’t" : $"{g.Count()} accounts that aren’t")} listed here: {string.Join(", ", g.Select(i => i.Name))}."));
@@ -72,6 +89,10 @@ internal sealed class MainModel : Observable
     public bool AlertWhenUsedUp { get => Settings.AlertWhenUsedUp; set => Choose(() => Settings.AlertWhenUsedUp = value); }
     public bool AlertWhenBack { get => Settings.AlertWhenBack; set => Choose(() => Settings.AlertWhenBack = value); }
     public bool AlertsAtAll => Settings.AlertBelow != 0;
+    public int RefreshEvery { get => Settings.RefreshEvery; set => Choose(() => Settings.RefreshEvery = value); }
+    public bool OpenOnesMoreOften { get => Settings.OpenOnesMoreOften; set => Choose(() => Settings.OpenOnesMoreOften = value); }
+    public bool RefreshesByTime => Settings.RefreshEvery > 0;
+    public bool KeepUsageLog { get => Settings.KeepUsageLog; set => Choose(() => Settings.KeepUsageLog = value); }
     public bool ShowUsed { get => Settings.ShowUsed; set => Choose(() => Settings.ShowUsed = value); }
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
@@ -105,6 +126,8 @@ internal sealed class MainModel : Observable
     public void ShowUsage()
     {
         ForgetOldAnswer();
+        if (refreshNote.Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh("");
+        foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
         foreach (var row in Rows)
         {
             row.HidesEmail = Settings.HideEmails;
@@ -117,7 +140,7 @@ internal sealed class MainModel : Observable
 
     /// Accounts whose figures are current, the one with the least left first.
     public IReadOnlyList<AccountRow> Lowest =>
-        Rows.Where(r => !r.UsageFailed && r.LowestLeft is not null).OrderBy(r => r.LowestLeft).ToList();
+        Rows.Where(r => !r.UsageFailed && !r.Restored && r.LowestLeft is not null).OrderBy(r => r.LowestLeft).ToList();
 
     /// The percentage for the icon by the clock, or null for the logo.
     public double? TrayLeft => Settings.TrayShows switch
@@ -394,6 +417,7 @@ internal sealed class MainModel : Observable
                 }
             }
         }
+        Restore();
         Arrange();
         ShowUsage();
     }
@@ -423,19 +447,61 @@ internal sealed class MainModel : Observable
         finally { polling = false; }
     }
 
-    public async Task RefreshAsync(bool asked = false)
+    /// Reads the accounts whose time has come. Called every minute.
+    public Task RefreshDueAsync() => RefreshAsync(false, Due);
+
+    /// The window has come up, so its figures should be fresh.
+    public Task WindowShownAsync() => Settings.RefreshEvery == Settings.OnlyByHand ? Task.CompletedTask
+        : RefreshAsync(false, r => r.LastRead is null || now() - r.LastRead >= StaysFresh, shown: true);
+
+    private bool Due(AccountRow row)
     {
-        if (Refreshing) return;
+        if (row.LastTried is not { } tried) return true;
+        var wait = Settings.RefreshEvery > 0 ? TimeSpan.FromMinutes(Settings.RefreshEvery) : LooksEvery;
+        if (Settings.RefreshEvery > 0)
+        {
+            if (row.IsOpen == true && Settings.OpenOnesMoreOften) wait = Shorter(wait, OpenOnesEvery);
+            // The network may only just be back, as after sleep.
+            if (row.Failures > 0) wait = Shorter(wait, TimeSpan.FromMinutes(Math.Pow(2, Math.Min(row.Failures, 10))));
+        }
+        // The timer isn't exact, and a second too early must not cost a whole minute.
+        return now() - tried >= wait - TimeSpan.FromSeconds(5);
+    }
+
+    private static TimeSpan Shorter(TimeSpan a, TimeSpan b) => a < b ? a : b;
+
+    /// Reads one account because the person asked for it. The answer shows with its figures.
+    public async Task RefreshOneAsync(AccountRow row)
+    {
+        if (row.Reading) return;
+        (row.Asked, row.AskedAt) = ("Refreshing…", now());
+        var read = await ReadUsageAsync(row, asked: true);
+        (row.Asked, row.AskedAt) = (read == true ? $"Updated {now():t}" : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? "" : Refusal(row), now());
+        SaveFigures();
+    }
+
+    private string Refusal(AccountRow row) => row.WaitUntil > now()
+        ? $"{Providers.Label(row.Account.Provider)} asked OmniGraft to wait until {Wording.When(row.WaitUntil.Value, now())}."
+        : "Checked less than a minute ago. Try again shortly.";
+
+    public async Task RefreshAsync(bool asked = false) => await RefreshAsync(asked, _ => true);
+
+    private async Task RefreshAsync(bool asked, Func<AccountRow, bool> which, bool shown = false)
+    {
+        if (Refreshing || !asked && loaded && !Rows.Any(which)) return;
+        var service = asked || shown || Settings.RefreshEvery > 0;
         Refreshing = true;
         try
         {
             // The omnigraft command, or Setup of one of the apps, may have changed the list.
             await LoadAsync();
             if (!ShowsList) return;
-            var read = await Task.WhenAll(Rows.ToList().Select(r => ReadUsageAsync(r, asked)));
+            var read = await Task.WhenAll(Rows.Where(which).ToList().Select(r => ReadUsageAsync(r, asked, service)));
+            SaveFigures();
             if (read.Any(r => r == true)) Updated = $"Updated {now():t}";
             else if (asked && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null))
-                Say("Usage was checked less than a minute ago. Try again shortly.");
+                SayRefresh(Rows.FirstOrDefault(r => r.WaitUntil > now()) is { } busy ? Refusal(busy) : "Checked less than a minute ago. Try again shortly.");
+            if (asked && read.Any(r => r == false)) SayRefresh(read.Any(r => r == true) ? $"Updated {now():t}, but not every account" : "Usage couldn’t be read");
         }
         finally { Refreshing = false; }
     }
@@ -446,10 +512,12 @@ internal sealed class MainModel : Observable
         row.Account is { Provider: Provider.Antigravity, IsDefault: false } && row.SignIn is { SignedIn: null } && row.LastSuccess is null;
 
     /// Reads one account's usage. True when it was read, false when that failed, null when it was left out.
-    private async Task<bool?> ReadUsageAsync(AccountRow row, bool asked = false)
+    /// Without service, only looks on this PC whether the account is signed in.
+    private async Task<bool?> ReadUsageAsync(AccountRow row, bool asked = false, bool service = true)
     {
-        if (row.Reading || now() - row.LastRead < ReadAtMostEvery) return null;
+        if (row.Reading) return null;
         row.Reading = true;
+        row.LastTried = now();
         var cancel = quitting.Token;
         var held = false;
         try
@@ -475,6 +543,22 @@ internal sealed class MainModel : Observable
                 if (!row.UsageFailed) row.UsageNote = "Once you have signed in to this account, choose Refresh to see its usage.";
                 return null;
             }
+            if (row.Restored && WhoIs(row) is { } who && Known(row)?.Who is { } before && who != before)
+            {
+                // Somebody else has signed in since, so the old figures aren't theirs.
+                Forget(row);
+                (row.Restored, row.LastSuccess, row.LastRead, row.UsageNote) = (false, null, null, "");
+            }
+            if (!service)
+            {
+                if (row.Limits.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = "Choose Refresh to see this account’s usage.";
+                return null;
+            }
+            if (now() - row.LastRead < ReadAtMostEvery || row.WaitUntil > now())
+            {
+                if (row.Limits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = Refusal(row);
+                return null;
+            }
             row.LastRead = now();
             if (row.Limits.Count == 0) row.UsageNote = "Reading usage…";
             using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -484,10 +568,11 @@ internal sealed class MainModel : Observable
             if (row.Account.Paused) { Pause(row); return null; }
             (row.RawLimits, row.SavedResets, row.Plan) = (report.Limits, report.SavedResets, report.Plan ?? "");
             row.LastSuccess = now();
-            row.UsageFailed = false;
+            (row.UsageFailed, row.Restored, row.Failures, row.WaitUntil) = (false, false, 0, null);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
             ShowLimits(row);
             Warn(row);
+            Log(row, "read");
             return true;
         }
         catch (Exception) when (cancel.IsCancellationRequested) { return null; }
@@ -498,8 +583,16 @@ internal sealed class MainModel : Observable
                 ? $"{Providers.Label(row.Account.Provider)} took too long to answer."
                 : Problem.Describe(e, "Usage couldn’t be read.");
             row.UsageFailed = true;
+            row.Failures++;
+            if (e is BusyException busy)
+            {
+                // Longer each time when the service doesn't say: 5, 10, 20, 40 and then 60 minutes.
+                row.WaitUntil = now() + (busy.Wait ?? TimeSpan.FromMinutes(Math.Min(60, 5 * Math.Pow(2, Math.Min(row.Failures, 9) - 1))));
+                problem = $"{Providers.Label(row.Account.Provider)} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(row.WaitUntil.Value, now())}.";
+            }
+            Log(row, "failed: " + problem);
             // A limit that has reset since says nothing about now.
-            row.RawLimits = row.RawLimits.Where(l => !(l.Resets <= now())).ToList();
+            row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
             ShowLimits(row);
             row.UsageNote = row.Limits.Count > 0 && row.LastSuccess is { } last ? $"Shown as of {Wording.At(last, now())}. {problem}" : problem;
             return false;
@@ -514,11 +607,65 @@ internal sealed class MainModel : Observable
         }
     }
 
+    private string? WhoIs(AccountRow row) => Figures.Mark(row.Account, row.SignIn?.Email);
+
+    private Figures? Known(AccountRow row) =>
+        (last ??= backend.LoadFigures()).GetValueOrDefault(Key(row.Account)) is { } known && known.Created == row.Account.Created ? known : null;
+
+    /// Shows what was known when OmniGraft last ran, until the first reading of this run.
+    private void Restore()
+    {
+        foreach (var row in Rows.Where(r => r is { LastTried: null, Restored: false, LastSuccess: null } && !r.Account.Paused))
+        {
+            if (Known(row) is not { } known || known.Read > now()) continue;
+            if (known.WaitUntil > now()) row.WaitUntil = known.WaitUntil;
+            var limits = known.Limits.Where(l => Figures.StillHolds(l, known.Read, now())).ToList();
+            if (limits.Count == 0) continue;
+            (row.RawLimits, row.Plan, row.SavedResets) = (limits, known.Plan ?? "", known.SavedResets);
+            (row.Restored, row.LastSuccess, row.LastRead) = (true, known.Read, known.Read);
+        }
+    }
+
+    /// Finished when the last figures are on the disk.
+    internal Task Saved => saving;
+
+    private void SaveFigures()
+    {
+        if (!ShowsList) return;
+        var all = Rows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now()).ToDictionary(r => Key(r.Account), r =>
+            new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
+            {
+                Plan = r.Plan.Length > 0 ? r.Plan : null, SavedResets = r.SavedResets, WaitUntil = r.WaitUntil, Who = r.Restored && r.SignIn is null ? Known(r)?.Who : WhoIs(r),
+            });
+        // One after the other, so that the newest is what stays. Without them, the next start only shows less.
+        saving = saving.ContinueWith(_ => { try { backend.SaveFigures(all); } catch (Exception) { } }, TaskScheduler.Default);
+    }
+
+    private void Log(AccountRow row, string what)
+    {
+        if (!Settings.KeepUsageLog) return;
+        var line = $"{now():yyyy-MM-dd HH:mm:ss}  {row.FullName}: {what}";
+        _ = Task.Run(() => { try { backend.LogUsage(line); } catch (Exception) { } });
+    }
+
+    /// Says how old figures are once that matters.
+    private string Age(AccountRow row)
+    {
+        if (row.UsageFailed || row.Limits.Count == 0 || row.LastSuccess is not { } read) return "";
+        var old = now() - read;
+        return row.Restored || old >= GetsOld && old >= TimeSpan.FromMinutes(Settings.RefreshEvery + 2) ? $"As of {Wording.At(read, now())}" : "";
+    }
+
     private void ShowLimits(AccountRow row)
     {
+        if (row.LastSuccess is { } read && now() - read >= GetsOld && row.RawLimits.Any(l => !Figures.StillHolds(l, read, now())))
+        {
+            row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList();
+            if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
+        }
         row.Limits = row.RawLimits.Select(l => LimitRow.From(l, Settings, now(), row.LastSuccess)).ToList();
         // An old figure says nothing about the pace now.
-        var lines = row.UsageFailed ? [] : row.RawLimits.Where(_ => Settings.ShowPace)
+        var lines = row.UsageFailed || row.Restored ? [] : row.RawLimits.Where(_ => Settings.ShowPace)
             .Select(l => (l.Name, End: Forecast.RunsOut(l, row.LastSuccess ?? now()))).Where(l => l.End > now())
             .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
         // Once one has expired, only a new reading can say how many are left.
@@ -526,6 +673,7 @@ internal sealed class MainModel : Observable
             lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
                 + (saved.FirstExpires is { } end ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
         row.Outlook = string.Join("\n", lines);
+        row.Age = Age(row);
     }
 
     /// The name of a limit inside a sentence.
@@ -540,7 +688,7 @@ internal sealed class MainModel : Observable
     private static void Forget(AccountRow row)
     {
         (row.RawLimits, row.Limits, row.SavedResets) = ([], [], null);
-        (row.Plan, row.Outlook, row.UsageFailed) = ("", "", false);
+        (row.Plan, row.Outlook, row.Age, row.UsageFailed, row.Restored) = ("", "", "", false, false);
     }
 
     private void Warn(AccountRow row)
@@ -672,8 +820,16 @@ internal sealed class MainModel : Observable
         try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be removed."); }
         await LoadAsync();
+        SaveFigures();
         Say(deleteFiles && !row.Account.Imported ? $"Removed “{row.Name}” and deleted its files." : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
+    }
+
+    /// Opens the log in the person's text editor. Returns what is wrong, or nothing.
+    public async Task<string> ShowUsageLogAsync()
+    {
+        try { await Task.Run(backend.ShowUsageLog); return ""; }
+        catch (Exception e) { return Problem.Describe(e, "The log couldn’t be opened."); }
     }
 
     /// Accounts to import whose saved login can come along.

@@ -43,6 +43,11 @@ internal interface IBackend
     void OpenTerminal(Account account);
     void ShowFolder(Account account);
 
+    IReadOnlyDictionary<string, Figures> LoadFigures();
+    void SaveFigures(IReadOnlyDictionary<string, Figures> figures);
+    void LogUsage(string line);
+    void ShowUsageLog();
+
     Settings LoadSettings();
     void SaveSettings(Settings settings);
     bool StartsWithWindows { get; set; }
@@ -147,6 +152,17 @@ internal sealed class LiveBackend : IBackend
     public bool Metered => Updates.IsMetered();
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
     public void InstallUpdateAfterExit() => updates.InstallAfterExit();
+
+    private LastFigures Last { get; } = new(AccountStore.DefaultRoot);
+    private UsageLog Log { get; } = new(AccountStore.DefaultRoot);
+    public IReadOnlyDictionary<string, Figures> LoadFigures() => Last.Load();
+    public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Last.Save(all);
+    public void LogUsage(string line) => Log.Write(line);
+    public void ShowUsageLog()
+    {
+        if (!File.Exists(Log.Place)) throw new GraftException("Nothing has been written yet. Refresh the usage once, then try again.");
+        Process.Start(new ProcessStartInfo(Log.Place) { UseShellExecute = true })?.Dispose();
+    }
 
     public Settings LoadSettings() => Settings.Load(store.Root);
     public void SaveSettings(Settings settings) => settings.Save(store.Root);

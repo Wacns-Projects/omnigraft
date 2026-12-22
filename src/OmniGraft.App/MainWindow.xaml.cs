@@ -28,6 +28,7 @@ internal partial class MainWindow : Window
         SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 660;
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
+        model.RefreshAnswered += () => Announce(RefreshText);
     }
 
     /// WPF doesn't tell a screen reader about new text by itself.
@@ -119,6 +120,7 @@ internal partial class MainWindow : Window
         await model.DoAsync(b => b.ShowFolder(account), "", "The folder couldn’t be opened.");
     }
 
+    private async void RefreshOne(object sender, RoutedEventArgs e) => await model.RefreshOneAsync(Row(sender));
     private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
     private async void CheckForUpdate(object sender, RoutedEventArgs e) => await model.CheckForUpdateAsync(asked: true);
     private async void Update(object sender, RoutedEventArgs e) => await model.UpdateAsync();

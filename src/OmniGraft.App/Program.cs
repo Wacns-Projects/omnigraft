@@ -184,7 +184,8 @@ internal sealed class Session
 
         model.ReadyToUpdate += Quit;
 
-        Every(TimeSpan.FromMinutes(10), () => model.RefreshAsync());
+        Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
+        model.RefreshAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.RefreshState); };
         Every(TimeSpan.FromMinutes(30), () => model.CheckForUpdateAsync());
         Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
         // Countdowns and "runs out about" move on by themselves. So does the taskbar's colour.
@@ -196,8 +197,9 @@ internal sealed class Session
         soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };
         var watcher = new Taskbar.Watcher(soon.Start);
         app.Exit += (_, _) => watcher.Dispose();
-        window.IsVisibleChanged += async (_, _) => { if (Watching) await model.PollAsync(); };
-        window.StateChanged += async (_, _) => { if (Watching) await model.PollAsync(); };
+        window.IsVisibleChanged += async (_, _) => await LookAsync();
+        window.StateChanged += async (_, _) => await LookAsync();
+        panel.IsVisibleChanged += async (_, _) => { if (panel.IsVisible && model.ShowsList) await model.WindowShownAsync(); };
 
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(Show), null, Timeout.Infinite, executeOnlyOnce: false);
@@ -210,7 +212,13 @@ internal sealed class Session
     private async Task Start()
     {
         await model.LoadAsync();
-        await Task.WhenAll(model.PollAsync(), model.RefreshAsync(), model.CheckForUpdateAsync());
+        await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
+    }
+
+    private async Task LookAsync()
+    {
+        // Until the list is there, Start does this.
+        if (Watching && model.ShowsList) await Task.WhenAll(model.PollAsync(), model.WindowShownAsync());
     }
 
     private static void Every(TimeSpan time, Func<Task> action)

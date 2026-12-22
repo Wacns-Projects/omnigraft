@@ -335,7 +335,7 @@ public sealed class UsageTests : IDisposable
     public async Task Claude_refusals_are_plain_and_quote_nothing(HttpStatusCode status, string expected)
     {
         WriteCommandLineLogin("cli-token", 60);
-        var error = await Assert.ThrowsAsync<GraftException>(() => ReadClaude(new Web(status, "you@example.com")));
+        var error = await Assert.ThrowsAnyAsync<GraftException>(() => ReadClaude(new Web(status, "you@example.com")));
         Assert.Contains(expected, error.Message);
         Assert.DoesNotContain("example.com", error.Message);
         Assert.DoesNotContain("cli-token", error.Message);
