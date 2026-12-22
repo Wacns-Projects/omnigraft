@@ -11,8 +11,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 
 | Version | Theme | Features |
 |---|---|---|
-| 0.2 | **In progress:** See everything at a glance | 16 |
-| 0.3 | Tokens, cost and history | 34 |
+| 0.2 | See everything at a glance | Done |
+| 0.3 | Tokens, cost and history | 33 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -56,22 +56,21 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.2: See everything at a glance
 
-- [ ] **Groups, tags and notes**: Sort accounts into groups, label them and write a short note on each.
-- [ ] **Put accounts in your own order**: Drag accounts, or move them up and down, to set the order.
-- [ ] **Search, filter and sort accounts**: Find accounts by name, plan, tag or state, and sort them by what is left or when it resets.
-- [ ] **Hide or pause an account without removing it**: Turn an account or a whole app off so it is not checked or shown, and keep its login.
-- [ ] **Show who each account belongs to** *(partly there)*: Shows the name or email address each account is signed in with.
-- [ ] **Hide emails and names on screen**: Masks account details while you share your screen or take a screenshot.
-- [ ] **Used or left, countdown or clock time**: Chooses whether percentages mean used or left, and whether resets show time remaining, the exact time or both.
-- [ ] **Pace marker**: Marks where usage should be by now, so it is clear if you are ahead, optionally counting only your working days or usual habits.
-- [ ] **Run-out forecast**: Estimates when a limit will run out, or how many full 5-hour windows the week still allows.
-- [ ] **See saved limit resets**: Shows how many saved limit resets each account has and when they expire.
-- [ ] **Plan name beside each account**: Shows whether an account is Free, Plus, Pro, Max and so on, with plan details.
-- [ ] **Alert when a limit is used up or back**: Tells you when a limit runs out and when it has reset, optionally with a small celebration.
-- [ ] **Tray panel with bars**: Click the tray icon for a small panel with every account's bars, reset times and buttons, with a choice of size and grouping.
-- [ ] **Percentage on the tray icon**: Draws a chosen percentage as the tray icon and names the account when the mouse rests on it.
-- [ ] **Settings page with sections and search** *(partly there)*: All choices sit on one page, grouped by subject, with a box to find a setting and room for advanced ones.
-- [ ] **Light, dark or system look** *(partly there)*: Follow the Windows setting or keep the app always light or always dark.
+- [x] **Groups and notes**: Give an account a group and a short note.
+- [x] **Accounts in your own order**: Move them up and down in the list. Dragging is still to come.
+- [x] **Search accounts**: Find them by name, email, group, note or plan. Sorting by what is left is still to come.
+- [x] **Turn usage checks off for an account**: It stays in the list and keeps its login.
+- [x] **Hide email addresses**: For sharing your screen or taking a screenshot. Account names stay visible.
+- [x] **Used or left, time or countdown**: Choose how limits and resets are shown.
+- [x] **Pace marker**: A mark on each bar shows where even use would be by now.
+- [x] **Run-out forecast**: Says when a limit would run out at the current pace.
+- [x] **Saved limit resets**: Shows how many ChatGPT holds for an account and when the first expires.
+- [x] **Plan beside each account**: For Claude and ChatGPT. Antigravity doesn't report one.
+- [x] **Alerts when a limit is used up or back**
+- [x] **Tray panel with bars**: Click the icon near the clock to see every account's limits.
+- [x] **Percentage on the tray icon**: The lowest limit of all accounts, or of one you choose.
+- [x] **Settings window**: All choices in one place.
+- [x] **Light, dark or Windows look**
 
 ## 0.3: Tokens, cost and history
 

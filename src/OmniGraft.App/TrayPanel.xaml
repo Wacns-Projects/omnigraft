@@ -26,7 +26,8 @@
       <DataTemplate DataType="{x:Type local:AppGroup}">
         <StackPanel Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
           <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}" FontWeight="SemiBold" Margin="0,4,0,6" AutomationProperties.HeadingLevel="Level2" />
-          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" />
+          <!-- Each app has its own columns, so a long name in one doesn't narrow the bars of the others. -->
+          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Grid.IsSharedSizeScope="True" />
         </StackPanel>
       </DataTemplate>
     </ResourceDictionary>
@@ -34,12 +35,15 @@
   <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
     <DockPanel x:Name="Root" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
       <DockPanel DockPanel.Dock="Bottom" Margin="16,8,16,16" LastChildFill="False">
-        <Button Content="_Open OmniGraft" Click="ShowMain" Style="{DynamicResource AccentButtonStyle}" />
+        <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
+        <Button Click="ShowMain" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="Open OmniGraft">
+          <AccessText Text="_Open OmniGraft" />
+        </Button>
         <Button Content="_Refresh" Click="Refresh" Margin="8,0,0,0" />
         <TextBlock Text="{Binding RefreshState}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" />
       </DockPanel>
       <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <StackPanel Margin="16,12,16,0" Grid.IsSharedSizeScope="True">
+        <StackPanel Margin="16,12,16,0">
           <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Visibility="{Binding LoadError, Converter={StaticResource HasText}}" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
         </StackPanel>

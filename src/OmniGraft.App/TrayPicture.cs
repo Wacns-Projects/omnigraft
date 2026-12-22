@@ -11,20 +11,26 @@ internal static class TrayPicture
 {
     [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
 
+    /// What can be read on the taskbar as it is now.
+    public static Color Colour(bool low) =>
+        System.Windows.Forms.SystemInformation.HighContrast ? SystemColors.WindowText
+        : low ? TaskbarIsLight ? Color.FromArgb(0xC4, 0x2B, 0x1C) : Color.FromArgb(0xFF, 0x99, 0xA4)
+        : TaskbarIsLight ? Color.Black : Color.White;
+
     /// The taskbar has a light or dark setting of its own, apart from the one for apps.
-    public static bool TaskbarIsLight =>
+    private static bool TaskbarIsLight =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
 
-    public static Icon Draw(string text, bool low, bool light, Size size)
+    public static Icon Draw(string text, Color colour, Size size)
     {
-        using var picture = Paint(text, low, light, size);
+        using var picture = Paint(text, colour, size);
         var handle = picture.GetHicon();
         // The copy owns its picture; the handle from Windows has to be given back.
         try { using var borrowed = Icon.FromHandle(handle); return (Icon)borrowed.Clone(); }
         finally { DestroyIcon(handle); }
     }
 
-    internal static Bitmap Paint(string text, bool low, bool light, Size size)
+    internal static Bitmap Paint(string text, Color colour, Size size)
     {
         var picture = new Bitmap(size.Width, size.Height);
         using var canvas = Graphics.FromImage(picture);
@@ -43,7 +49,7 @@ internal static class TrayPicture
         fit.Scale(across, down);
         fit.Translate(-box.X, -box.Y);
         shape.Transform(fit);
-        using var brush = new SolidBrush(low ? light ? Color.FromArgb(0xC4, 0x2B, 0x1C) : Color.FromArgb(0xFF, 0x99, 0xA4) : light ? Color.Black : Color.White);
+        using var brush = new SolidBrush(colour);
         canvas.FillPath(brush, shape);
         return picture;
     }

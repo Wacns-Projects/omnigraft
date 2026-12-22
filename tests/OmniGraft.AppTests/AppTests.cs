@@ -177,6 +177,66 @@ public class AppTests
     }
 
     [Fact]
+    public async Task An_account_paused_while_it_is_read_ends_paused_even_when_that_fails()
+    {
+        var backend = new FakeBackend { Slow = new(), UsageProblem = new GraftException("late") };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        var refresh = model.RefreshAsync();
+        var row = Row(model, "work");
+        await Until(() => backend.Reads.Count == 1);
+        await model.DescribeAsync(row, "", "", paused: true);
+        backend.Slow.SetResult();
+        await refresh;
+        Assert.Contains("checks are off", row.UsageNote);
+        Assert.False(row.UsageFailed);
+    }
+
+    [Fact]
+    public async Task A_new_note_alone_does_not_ask_the_service_again()
+    {
+        var (model, backend, _) = await Loaded();
+        var reads = backend.Reads.Count;
+        await model.DescribeAsync(Row(model, "work"), "Client", "note", paused: false);
+        await Task.Delay(100);
+        Assert.Equal(reads, backend.Reads.Count);
+    }
+
+    [Fact]
+    public async Task A_note_change_reaches_the_short_note_and_the_hint_follows_the_choice()
+    {
+        var (model, _, _) = await Loaded();
+        var row = Row(model, "work");
+        var told = new List<string?>();
+        row.PropertyChanged += (_, e) => told.Add(e.PropertyName);
+        row.UsageNote = "x";
+        Assert.Contains("", told);
+        model.ShowUsed = true;
+        Assert.Equal("work: 94% used", row.TrayText);
+        model.TrayShows = @"X:\gone";
+        Assert.Contains(model.TrayChoices, c => c.Key == @"X:\gone");
+        Assert.Null(model.TrayLeft);
+    }
+
+    [Fact]
+    public void A_used_up_limit_is_remembered_over_a_long_weekend()
+    {
+        var settings = new Settings();
+        Assert.Equal(UsageAlert.UsedUp, LowUsage.Check(settings, "a", Low(Now.AddHours(1), 0), Now));
+        Assert.Equal(UsageAlert.Low, LowUsage.Check(settings, "b", Low(Now.AddDays(3).AddHours(1), 4), Now.AddDays(3)));
+        Assert.Equal(UsageAlert.Back, LowUsage.Check(settings, "a", Low(Now.AddDays(3).AddHours(2), 100), Now.AddDays(3)));
+    }
+
+    [Fact]
+    public void Times_beyond_a_clock_change_are_shown_as_the_clock_will_show_them()
+    {
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("W. Europe Standard Time");
+        var friday = new DateTimeOffset(2030, 10, 25, 12, 0, 0, TimeSpan.FromHours(2));
+        var tuesday = new DateTimeOffset(2030, 10, 29, 14, 0, 0, TimeSpan.Zero);
+        Assert.Equal(15, Wording.Here(tuesday, friday, zone).Hour);
+    }
+
+    [Fact]
     public async Task The_icon_names_the_lowest_limits_within_the_space_Windows_gives()
     {
         var (model, _, _) = await Loaded();
@@ -191,10 +251,10 @@ public class AppTests
     [InlineData("100", 32)]
     public void The_percentage_fills_the_icon_without_leaving_it(string text, int size)
     {
-        using var picture = TrayPicture.Paint(text, false, false, new(size, size));
+        using var picture = TrayPicture.Paint(text, System.Drawing.Color.White, new(size, size));
         var inked = Enumerable.Range(0, size * size).Where(i => picture.GetPixel(i % size, i / size).A > 100).ToList();
         Assert.True(inked.Max(i => i / size) - inked.Min(i => i / size) >= size / 3);
-        using var icon = TrayPicture.Draw(text, true, true, new(size, size));
+        using var icon = TrayPicture.Draw(text, System.Drawing.Color.Black, new(size, size));
         Assert.Equal(size, icon.Width);
     }
 

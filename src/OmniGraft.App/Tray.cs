@@ -10,9 +10,9 @@ internal sealed class Tray : IDisposable
     private readonly Forms.NotifyIcon icon;
     private readonly MainModel model;
     private readonly System.Drawing.Icon logo;
-    private (string Text, bool Low, bool Light, System.Drawing.Size Size)? drawn;
+    private (string Text, int Colour, System.Drawing.Size Size)? drawn;
 
-    public Tray(MainModel model, Action show, Action panel, Action quit)
+    public Tray(MainModel model, Action show, TrayPanel panel, Action quit)
     {
         this.model = model;
         using var picture = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/OmniGraft.ico")).Stream;
@@ -22,7 +22,10 @@ internal sealed class Tray : IDisposable
             Icon = logo,
             Text = "OmniGraft", ContextMenuStrip = new Forms.ContextMenuStrip(), Visible = true,
         };
-        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel(); };
+        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Toggle(); };
+        icon.MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Pressed(); };
+        // The first click opened the panel, and the second took it away again.
+        icon.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
         model.UsageShown += Update;
         icon.BalloonTipClicked += (_, _) => show();
         Fill(icon.ContextMenuStrip.Items, model, show, quit);
@@ -34,14 +37,14 @@ internal sealed class Tray : IDisposable
     public void Update()
     {
         icon.Text = Hint(model.Lowest);
-        (string, bool, bool, System.Drawing.Size)? wanted = null;
+        (string, int, System.Drawing.Size)? wanted = null;
         if (model.TrayLeft is { } left)
             // Rounded the same way as in the window.
-            wanted = ($"{(model.ShowUsed ? 100 - Math.Floor(left) : Math.Floor(left)):0}", left < (model.AlertBelow == 0 ? 10 : model.AlertBelow),
-                TrayPicture.TaskbarIsLight, Forms.SystemInformation.SmallIconSize);
+            wanted = ($"{(model.ShowUsed ? 100 - Math.Floor(left) : Math.Floor(left)):0}", TrayPicture.Colour(left < (model.AlertBelow == 0 ? 10 : model.AlertBelow)).ToArgb(),
+                Forms.SystemInformation.SmallIconSize);
         if (wanted == drawn) return;
         var old = icon.Icon;
-        icon.Icon = wanted is var (text, low, light, size) ? TrayPicture.Draw(text, low, light, size) : logo;
+        icon.Icon = wanted is var (text, colour, size) ? TrayPicture.Draw(text, System.Drawing.Color.FromArgb(colour), size) : logo;
         if (old != logo) old?.Dispose();
         drawn = wanted;
     }

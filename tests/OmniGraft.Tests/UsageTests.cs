@@ -394,7 +394,9 @@ public sealed class UsageTests : IDisposable
     [Theory]
     [InlineData("enterprise_cbp_automation", "Enterprise")]
     [InlineData("self_serve_business_prolite", "Business")]
-    [InlineData("hc_consumption", null)]
+    [InlineData("business", "Enterprise")]
+    [InlineData("team", "Business")]
+    [InlineData("pro", "Pro 200")]
     [InlineData("unknown", null)]
     [InlineData(null, null)]
     public void A_plan_without_a_plain_name_is_left_out(string? type, string? name) => Assert.Equal(name, Usage.ChatGptPlan(type));

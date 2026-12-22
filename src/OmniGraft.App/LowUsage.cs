@@ -13,10 +13,12 @@ internal static class LowUsage
     /// Less than this could be a rounding difference between two readings.
     private const double TrulyBack = 5;
 
+    private const string UsedUpMark = "|used up";
+
     public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now)
     {
         if (settings.AlertBelow == 0) return null;
-        var usedUp = account + "|" + limit.Name + "|used up";
+        var usedUp = account + "|" + limit.Name + UsedUpMark;
         var low = Due(settings, account, limit, now) ? UsageAlert.Low : (UsageAlert?)null;
         if (limit.Remaining <= 0)
         {
@@ -40,7 +42,8 @@ internal static class LowUsage
         }
         if (Told(settings, key, limit, now)) return false;
         settings.Alerted[key] = limit.Resets;
-        foreach (var old in settings.Alerted.Where(a => a.Value < now - TimeSpan.FromDays(1)).Select(a => a.Key).ToList())
+        // A used-up limit is kept longer: that it is back may only be seen once the PC is on again.
+        foreach (var old in settings.Alerted.Where(a => a.Value < now - TimeSpan.FromDays(a.Key.EndsWith(UsedUpMark) ? 30 : 1)).Select(a => a.Key).ToList())
             settings.Alerted.Remove(old);
         return true;
     }

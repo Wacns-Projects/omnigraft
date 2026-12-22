@@ -32,12 +32,22 @@ account always leaves your usual account signed in. Read [Limits](#limits) first
 - Opens a desktop app as any of your accounts, with several open at once.
 - Runs `claude`, `codex` or `agy` as an account you choose.
 - Shows how much of each account's limits is left, where the service reports it.
-- Warns you when a limit is running low.
+- Shows each account's plan, where the service says it, and when a limit would run out
+  at your current pace.
+- Opens a small panel with every limit from its icon near the clock, which can show a
+  percentage too.
+- Warns you when a limit is running low or used up, and tells you when it is back.
+- Keeps accounts in the order, groups and notes you choose, with a search.
 - Puts a desktop shortcut for an account on your desktop.
 - Gives each extra account its own taskbar button, icon and Start menu entry, and each
   open extra ChatGPT account its own icon near the clock.
 - Uses profiles you already made in Claude Graft, where they are, and adds the accounts in
   Codex Account Switcher, with their logins if you want.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
+  <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with a bar for each limit of each account">
+</picture>
 
 The account you already use in each app is listed as `default`. OmniGraft opens it
 but does not move it, change it or remove it.
@@ -65,8 +75,8 @@ There is also a portable zip. Unpack the whole folder and run `OmniGraft.exe`.
 Once installed, OmniGraft looks for a new version on GitHub when it starts and twice
 a day, and tells you when there is one. It downloads and installs it only when you
 choose **Install and restart**. Finish any `omnigraft` session in a terminal first.
-Your accounts are kept. You can turn the check off at
-the bottom of the window. The portable copy does not update itself.
+Your accounts are kept. You can turn the check off in
+**Settings**. The portable copy does not update itself.
 
 `OmniGraft-<version>-full.nupkg` and `releases.win.json` in a release are for this
 check. You don't need to download them.

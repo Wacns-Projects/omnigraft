@@ -188,6 +188,12 @@ static async Task<int> ShowUsage(Input input)
         1 => Store().All().Where(a => !a.Paused && a.Provider == App(input.Words[0])).ToList(),
         _ => [Chosen(input)],
     };
+    if (accounts.Count == 0)
+    {
+        if (input.Has("--json")) WriteJson(Array.Empty<object>());
+        else Console.WriteLine("Usage checks are off for these accounts. Name one to check it anyway.");
+        return 0;
+    }
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
     var readings = await Task.WhenAll(accounts.Select(a => Task.Run(() => ReadUsage(a, timeout.Token))));
 

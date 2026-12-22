@@ -153,7 +153,7 @@ internal sealed class Session
         (this.app, this.model) = (app, model);
         window = new MainWindow(model);
         panel = new TrayPanel(model, Show);
-        tray = new Tray(model, Show, panel.Toggle, Quit);
+        tray = new Tray(model, Show, panel, Quit);
         // The demo's accounts aren't real, so nothing by the clock should stand for them.
         var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
         model.Polled += accounts.Update;

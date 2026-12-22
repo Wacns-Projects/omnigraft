@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.2.0
+
+- Click the icon near the clock for a small panel with every account's limits. The icon
+  can show a percentage instead of the logo, and names the lowest limits when you point
+  at it.
+- See each Claude and ChatGPT account's plan, and how many saved resets ChatGPT holds.
+- See when a limit would run out at your current pace, and a mark on each bar for even use.
+- Be told when a limit is used up, and when it is back.
+- Put accounts in your own order, give them a group and a note, search them, and turn
+  usage checks off for one account.
+- A settings window: light or dark theme, limits as left or used, resets as a time or a
+  countdown, and hidden email addresses.
+
 ## 0.1.4
 
 - **Close** now closes an account completely, after asking, instead of leaving ChatGPT

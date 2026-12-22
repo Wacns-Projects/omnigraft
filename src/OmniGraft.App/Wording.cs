@@ -35,11 +35,18 @@ internal static class Wording
             : $"Resets in {left.Days} d {left.Hours} h";
     }
 
+    /// On the clock here at that time, which may be on the other side of a daylight saving change.
+    internal static DateTimeOffset Here(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo? zone = null)
+    {
+        zone ??= TimeZoneInfo.Local;
+        return time.ToOffset(now.Offset + zone.GetUtcOffset(time) - zone.GetUtcOffset(now));
+    }
+
     /// A time still to come: the clock, with the day when that isn't today.
     public static string When(DateTimeOffset at, DateTimeOffset now, CultureInfo? culture = null)
     {
         culture ??= CultureInfo.CurrentCulture;
-        at = at.ToOffset(now.Offset);
+        at = Here(at, now);
         var time = at.ToString("t", culture);
         return (at.Date - now.Date).Days switch
         {
@@ -55,7 +62,7 @@ internal static class Wording
     public static string At(DateTimeOffset time, DateTimeOffset now, CultureInfo? culture = null)
     {
         culture ??= CultureInfo.CurrentCulture;
-        time = time.ToOffset(now.Offset);
+        time = Here(time, now);
         var clock = time.ToString("t", culture);
         return (now.Date - time.Date).Days switch
         {

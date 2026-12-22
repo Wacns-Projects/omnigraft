@@ -22,6 +22,7 @@ internal sealed class MainModel : Observable
     private string? newVersion;
     private string updateOffer = "";
     private string search = "";
+    private int edits, loads, merged;
     private string updateMessage = "";
     private bool checking, updating, checkAsked;
     private DateTimeOffset? lastChecked;
@@ -77,6 +78,9 @@ internal sealed class MainModel : Observable
     [
         new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The lowest limit of all accounts"),
         .. Rows.Select(r => new KeyValuePair<string, string>(Key(r.Account), "The lowest limit of " + r.FullName)),
+        // Removed, or its app isn't installed just now. Without an entry the box would be blank.
+        .. Settings.TrayShows is not ("" or Settings.LowestLimit) and var key && Rows.All(r => Key(r.Account) != key)
+            ? [new KeyValuePair<string, string>(key, "An account that isn’t listed")] : Array.Empty<KeyValuePair<string, string>>(),
     ];
 
     private void Choose(Action change)
@@ -96,8 +100,10 @@ internal sealed class MainModel : Observable
         foreach (var row in Rows)
         {
             row.HidesEmail = Settings.HideEmails;
+            row.ShowsUsed = Settings.ShowUsed;
             ShowLimits(row);
         }
+        if (search.Length > 0) Arrange();
         UsageShown?.Invoke();
     }
 
@@ -258,9 +264,19 @@ internal sealed class MainModel : Observable
     {
         try
         {
-            var (accounts, installed) = await Task.Run(() =>
-                (backend.Accounts(), Enum.GetValues<Provider>().ToDictionary(p => p, backend.Installed)));
-            Merge(accounts, installed);
+            IReadOnlyList<Account> accounts;
+            Dictionary<Provider, bool> installed;
+            int before, load;
+            // Read again when something was changed meanwhile, or the old list would undo it on screen.
+            do
+            {
+                (before, load) = (edits, ++loads);
+                (accounts, installed) = await Task.Run(() =>
+                    (backend.Accounts(), Enum.GetValues<Provider>().ToDictionary(p => p, backend.Installed)));
+            }
+            while (before != edits);
+            // A load that started later has already shown a newer list.
+            if (load > merged) { Merge(accounts, installed); merged = load; }
             loadError = "";
             Loaded = true;
         }
@@ -392,6 +408,7 @@ internal sealed class MainModel : Observable
             return true;
         }
         catch (Exception) when (cancel.IsCancellationRequested) { return null; }
+        catch (Exception) when (row.Account.Paused) { Pause(row); return null; }
         catch (Exception e)
         {
             var problem = e is OperationCanceledException
@@ -408,22 +425,28 @@ internal sealed class MainModel : Observable
         {
             row.Reading = false;
             if (held) readers.Release();
+            // It may only now be known whose account it is.
+            if (search.Length > 0) Arrange();
             UsageShown?.Invoke();
         }
     }
 
     private void ShowLimits(AccountRow row)
     {
-        row.Limits = row.RawLimits.Select(l => LimitRow.From(l, Settings, now())).ToList();
+        row.Limits = row.RawLimits.Select(l => LimitRow.From(l, Settings, now(), row.LastSuccess)).ToList();
         // An old figure says nothing about the pace now.
         var lines = row.UsageFailed ? [] : row.RawLimits.Where(_ => Settings.ShowPace)
-            .Select(l => (l.Name, End: Forecast.RunsOut(l, now()))).Where(l => l.End is not null)
-            .Select(l => $"At this pace, the {l.Name} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
-        if (row.SavedResets is { } saved)
+            .Select(l => (l.Name, End: Forecast.RunsOut(l, row.LastSuccess ?? now()))).Where(l => l.End > now())
+            .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
+        // Once one has expired, only a new reading can say how many are left.
+        if (row.SavedResets is { } saved && !(saved.FirstExpires <= now()))
             lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
-                + (saved.FirstExpires is { } end && end > now() ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
+                + (saved.FirstExpires is { } end ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
         row.Outlook = string.Join("\n", lines);
     }
+
+    /// The name of a limit inside a sentence.
+    private static string Inside(string limit) => limit == "Weekly" ? "weekly" : limit;
 
     private static void Pause(AccountRow row)
     {
@@ -449,7 +472,9 @@ internal sealed class MainModel : Observable
             var resets = Wording.Resets(limit.Resets, now());
             if (alert == UsageAlert.Low) Alert?.Invoke($"{app} usage is low", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}. {resets}".TrimEnd());
             if (alert == UsageAlert.UsedUp) Alert?.Invoke($"{app} limit used up", $"{name}. {resets}".TrimEnd());
-            if (alert == UsageAlert.Back) Alert?.Invoke($"{app} is available again", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}.");
+            if (alert == UsageAlert.Back)
+                Alert?.Invoke($"{app} limit is back", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}."
+                    + string.Concat(row.RawLimits.Where(l => l.Remaining <= 0).Select(l => $" The {Inside(l.Name)} limit is still used up.")));
         }
     }
 
@@ -531,6 +556,7 @@ internal sealed class MainModel : Observable
     {
         try { row.Account = await Task.Run(() => backend.Rename(row.Account, name)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be renamed."); }
+        edits++;
         Say($"Renamed to “{row.Name}”. Desktop shortcuts made before this still use the old name.");
         return null;
     }
@@ -540,9 +566,12 @@ internal sealed class MainModel : Observable
 
     public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused)
     {
+        var wasPaused = row.Account.Paused;
         try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused)); }
         catch (Exception e) { return Problem.Describe(e, "The details couldn’t be saved."); }
+        edits++;
         Arrange();
+        if (paused == wasPaused) return null;
         row.LastRead = null;
         _ = ReadUsageAsync(row);
         return null;

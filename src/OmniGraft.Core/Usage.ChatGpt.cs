@@ -71,17 +71,18 @@ public static partial class Usage
             .Select(c => c.Field("expiresAt").Date()).Where(d => d is not null).Min());
     }
 
-    /// Null for a plan whose name would mean nothing to the person.
+    /// The names Codex itself shows. Null for a plan it has no name for.
     internal static string? ChatGptPlan(string? type) => type switch
     {
         "free" => "Free",
         "go" => "Go",
         "plus" => "Plus",
-        "pro" => "Pro",
-        "prolite" => "Pro Lite",
-        "promax" => "Pro Max",
-        "team" or "business" => "Business",
+        "prolite" => "Pro 100",
+        "pro" => "Pro 200",
+        "promax" => "Pro 500",
+        "team" => "Business",
         not null when type.StartsWith("self_serve_business") => "Business",
+        "business" or "ent26" or "hc_consumption" or "law" or "finserv" => "Enterprise",
         not null when type.StartsWith("enterprise") => "Enterprise",
         not null when type.StartsWith("edu") => "Edu",
         _ => null,

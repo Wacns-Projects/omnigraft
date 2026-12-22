@@ -24,10 +24,10 @@ internal abstract class Observable : INotifyPropertyChanged
 /// <summary>One usage limit, ready to show. Bar and Pace are percentages of the bar's length.</summary>
 internal sealed record LimitRow(string Name, double Bar, string Left, string Resets, bool IsLow, double? Pace)
 {
-    public static LimitRow From(Limit limit, Settings settings, DateTimeOffset now)
+    public static LimitRow From(Limit limit, Settings settings, DateTimeOffset now, DateTimeOffset? read = null)
     {
         var left = Math.Clamp(limit.Remaining, 0, 100);
-        var pace = settings.ShowPace ? Forecast.EvenPace(limit, now) : null;
+        var pace = settings.ShowPace ? Forecast.EvenPace(limit, read ?? now) : null;
         return new(Wording.Capital(limit.Name), settings.ShowUsed ? 100 - left : left,
             settings.ShowUsed ? Wording.Used(left) : Wording.Left(left),
             settings.ShowCountdown ? Wording.ResetsIn(limit.Resets, now) : Wording.Resets(limit.Resets, now),
@@ -53,7 +53,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private SignIn? signIn;
     private IReadOnlyList<LimitRow> limits = [];
     private string usageNote = "";
-    private bool usageFailed, busy, hidesEmail, isMatch = true, isFirst;
+    private bool usageFailed, busy, hidesEmail, showsUsed, isMatch = true, isFirst;
     private string outlook = "", plan = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
@@ -64,7 +64,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
     public IReadOnlyList<LimitRow> Limits { get => limits; set => Set(ref limits, value); }
     /// Stands in for the bars, or explains why they are old.
-    public string UsageNote { get => usageNote; set => Set(ref usageNote, value); }
+    public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
@@ -72,6 +72,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Outlook { get => outlook; set => Set(ref outlook, value); }
     public string Plan { get => plan; set { if (plan != value) { plan = value; Changed(""); } } }
     public bool HidesEmail { get => hidesEmail; set { if (hidesEmail != value) { hidesEmail = value; Changed(""); } } }
+    public bool ShowsUsed { get => showsUsed; set { if (showsUsed != value) { showsUsed = value; Changed(""); } } }
     /// Fits what the person searches for.
     public bool IsMatch { get => isMatch; set => Set(ref isMatch, value); }
     /// The first one shown, so it needs no line above it.
@@ -126,7 +127,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";
-    public string TrayText => LowestLeft is { } left ? $"{Name}: {Wording.Left(left)}" : Name;
+    public string TrayText => LowestLeft is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
 }
 
 internal sealed class AppGroup(Provider provider) : Observable

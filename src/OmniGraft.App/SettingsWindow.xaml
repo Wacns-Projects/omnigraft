@@ -19,7 +19,7 @@
       <Setter Property="DockPanel.Dock" Value="Right" />
       <Setter Property="Width" Value="230" />
     </Style>
-    <Style TargetType="Label">
+    <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
       <Setter Property="Padding" Value="0" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
@@ -62,7 +62,7 @@
           <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value"
                     SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" AutomationProperties.Name="Icon by the clock shows" />
         </DockPanel>
-        <CheckBox IsChecked="{Binding ShowPace}">
+        <CheckBox IsChecked="{Binding ShowPace}" AutomationProperties.Name="Show the pace: a mark on each bar for even use, and when a limit would run out">
           <AccessText Text="Sho_w the pace: a mark on each bar for even use, and when a limit would run out" TextWrapping="Wrap" />
         </CheckBox>
 

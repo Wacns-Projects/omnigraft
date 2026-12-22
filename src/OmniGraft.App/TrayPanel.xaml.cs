@@ -17,6 +17,7 @@ internal partial class TrayPanel : Window
     private readonly Action showMain;
     private System.Drawing.Point anchor;
     private DateTime hidden;
+    private bool wasOpen;
 
     public TrayPanel(MainModel model, Action showMain)
     {
@@ -24,7 +25,7 @@ internal partial class TrayPanel : Window
         DataContext = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = 400 * TextSize.Scale;
+        Width = 470 * TextSize.Scale;
         Deactivated += (_, _) => Leave();
         SizeChanged += (_, _) => Place();
         DpiChanged += (_, _) => Place();
@@ -38,16 +39,31 @@ internal partial class TrayPanel : Window
         };
     }
 
-    /// Shows it near the mouse, which is on the icon, or puts it away again.
+    /// The mouse button went down on the icon. That alone takes the focus away and hides the panel,
+    /// so whether the click is meant to close it has to be noted now.
+    public void Pressed() => wasOpen = IsVisible || DateTime.UtcNow - hidden < TimeSpan.FromMilliseconds(400);
+
+    /// Shows it near the icon, or puts it away again.
     public void Toggle()
     {
-        // The click that asks for it has already taken the focus away from it.
-        if (IsVisible || DateTime.UtcNow - hidden < TimeSpan.FromMilliseconds(400)) { Leave(); return; }
-        anchor = Forms.Cursor.Position;
+        var close = wasOpen || IsVisible;
+        wasOpen = false;
+        if (close) { Leave(); return; }
+        anchor = NearIcon();
         model.ShowUsage();
         Show();
         Place();
         Activate();
+    }
+
+    /// The mouse, when it is on the taskbar. Otherwise the icon was chosen from the keyboard or from
+    /// the hidden icons, and the end of the main taskbar is the best guess.
+    private static System.Drawing.Point NearIcon()
+    {
+        var mouse = Forms.Cursor.Position;
+        if (!Forms.Screen.FromPoint(mouse).WorkingArea.Contains(mouse)) return mouse;
+        var (all, free) = (Forms.Screen.PrimaryScreen!.Bounds, Forms.Screen.PrimaryScreen.WorkingArea);
+        return new(free.Left > all.Left ? free.Left : free.Right, free.Top > all.Top ? free.Top : free.Bottom);
     }
 
     private void Leave()

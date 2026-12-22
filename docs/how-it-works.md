@@ -9,6 +9,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
     %USERPROFILE%\.omnigraft\
       accounts.json                       the list of accounts
       settings.json                       the desktop app's settings
+      defaults.json                       groups and notes of the default accounts
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
 
