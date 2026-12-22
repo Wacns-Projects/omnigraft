@@ -386,7 +386,7 @@ public class AppTests
     public async Task An_update_is_offered_once_and_installed_only_when_asked()
     {
         var backend = new FakeBackend { NewVersion = "9.0.0" };
-        var model = new MainModel(backend);
+        var model = new MainModel(backend) { DownloadsUpdates = false };
         int alerts = 0, ready = 0;
         model.Alert += (_, _) => alerts++;
         model.ReadyToUpdate += () => ready++;
@@ -402,6 +402,59 @@ public class AppTests
         backend.UpdateProblem = null;
         await model.UpdateAsync();
         Assert.Equal((1, true), (ready, backend.Installing));
+    }
+
+    [Fact]
+    public async Task An_update_downloads_by_itself_and_only_asks_for_a_restart()
+    {
+        var backend = new FakeBackend { NewVersion = "9.0.0" };
+        var time = Now;
+        var model = new MainModel(backend, () => time);
+        var alerts = new List<string>();
+        var ready = 0;
+        model.Alert += (title, _) => alerts.Add(title);
+        model.ReadyToUpdate += () => ready++;
+        await model.CheckForUpdateAsync();
+        Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "_Restart now", true), (model.UpdateOffer, model.UpdateAction, model.CanUpdate));
+        Assert.Equal((1, false, 0), (backend.Downloads, backend.Installing, ready));
+        time = time.AddHours(13);
+        await model.CheckForUpdateAsync();
+        Assert.Equal((2, 1), (backend.UpdateChecks, backend.Downloads));
+        Assert.Equal(["OmniGraft 9.0.0 is ready"], alerts);
+
+        backend.InstallProblem = new GraftException("Finish there.");
+        await model.UpdateAsync();
+        Assert.Equal((0, "Finish there.", true), (ready, model.Message, model.UpdateIsReady));
+        backend.InstallProblem = null;
+        await model.UpdateAsync();
+        Assert.Equal((1, true, 1), (ready, backend.Installing, backend.Downloads));
+
+        backend.NewVersion = "9.1.0";
+        time = time.AddHours(13);
+        await model.CheckForUpdateAsync();
+        Assert.Equal((2, "OmniGraft 9.1.0 is ready. Restart to install it."), (backend.Downloads, model.UpdateOffer));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_update_that_cannot_download_by_itself_is_offered_and_tried_again(bool metered)
+    {
+        var backend = new FakeBackend { NewVersion = "9.0.0", Metered = metered, UpdateProblem = metered ? null : new GraftException("No connection.") };
+        var time = Now;
+        var model = new MainModel(backend, () => time);
+        var alerts = new List<string>();
+        model.Alert += (title, _) => alerts.Add(title);
+        await model.CheckForUpdateAsync();
+        time = time.AddHours(13);
+        await model.CheckForUpdateAsync();
+        Assert.Equal(("OmniGraft 9.0.0 is available.", "_Install and restart", ""), (model.UpdateOffer, model.UpdateAction, model.Message));
+        Assert.Equal(metered ? 0 : 2, backend.Downloads);
+        (backend.Metered, backend.UpdateProblem) = (false, null);
+        time = time.AddHours(13);
+        await model.CheckForUpdateAsync();
+        Assert.True(model.UpdateIsReady);
+        Assert.Equal(["OmniGraft 9.0.0 is available", "OmniGraft 9.0.0 is ready"], alerts);
     }
 
     [Fact]
@@ -791,12 +844,15 @@ public class AppTests
         public bool StartsWithWindows { get; set; }
         public string? NewVersion { get; set; }
         public Exception? UpdateProblem { get; set; }
+        public Exception? InstallProblem { get; set; }
+        public bool Metered { get; set; }
+        public int Downloads { get; private set; }
         public int UpdateChecks { get; private set; }
         public bool Installing { get; private set; }
         public Task<string?> FindUpdate() { UpdateChecks++; return CheckAnswer?.Task ?? Task.FromResult(NewVersion); }
         public TaskCompletionSource<string?>? CheckAnswer { get; set; }
-        public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
-        public void InstallUpdateAfterExit() => Installing = true;
+        public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => ++Downloads > 0 && UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
+        public void InstallUpdateAfterExit() { if (InstallProblem is { } e) throw e; Installing = true; }
         public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
         public Account Add(Provider provider, string name) => throw new NotSupportedException();
         public Account Import(string name, Offer offer) => imported = Made(name);

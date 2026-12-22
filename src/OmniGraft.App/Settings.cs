@@ -20,6 +20,7 @@ internal sealed class Settings
     public bool AlertWhenUsedUp { get; set; } = true;
     public bool AlertWhenBack { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
+    public bool DownloadUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }
     public Theme Theme { get; set; }
     /// Shows how much of a limit is used instead of how much is left.

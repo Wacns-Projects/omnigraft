@@ -12,6 +12,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | Version | Theme | Features |
 |---|---|---|
 | 0.2 | See everything at a glance | Done |
+| 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens, cost and history | 36 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
@@ -71,6 +72,12 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Percentage on the tray icon**: The lowest limit of all accounts, or of one you choose.
 - [x] **Settings window**: All choices in one place.
 - [x] **Light, dark or Windows look**
+
+## 0.2.1: Automatic updates
+
+- [x] **Updates download by themselves**: OmniGraft then only asks for a restart. It can be turned off in Settings.
+- [x] **No large downloads on a metered connection**: There it asks before downloading.
+- [x] **Restart to update from the tray menu**
 
 ## 0.3: Tokens, cost and history
 
@@ -266,7 +273,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
 - [ ] **Check for and install app updates** *(partly there)*: The app finds a new version, downloads it with progress, installs it and restarts, with choices such as cancel, skip, how often and test versions.
-- [ ] **Update by itself in the background**: New versions install quietly when no window is open, unless you ask it to wait.
+- [ ] **Install updates without asking**: New versions install quietly when no window is open. Off by default.
 - [ ] **Update notification with buttons and icon mark** *(partly there)*: A Windows notification offers Install and shows progress, and a small dot on the icon says an update is waiting.
 - [ ] **What's new**: Shows the main changes before or once after an update, with a link to all release notes.
 - [ ] **Installer, portable copy and ARM version** *(partly there)*: Install without administrator rights, run from an unpacked folder, or use a version made for ARM PCs.

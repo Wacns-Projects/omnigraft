@@ -83,6 +83,10 @@
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />
         <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" />
         <CheckBox Content="Check for updates _automatically" IsChecked="{Binding ChecksForUpdates}" />
+        <CheckBox IsChecked="{Binding DownloadsUpdates}" IsEnabled="{Binding ChecksForUpdates}"
+                  AutomationProperties.Name="Download updates by itself, and only ask to restart. Not on a metered connection.">
+          <AccessText Text="_Download updates by itself, and only ask to restart. Not on a metered connection." TextWrapping="Wrap" />
+        </CheckBox>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

@@ -21,6 +21,8 @@ internal sealed class MainModel : Observable
     private IReadOnlyList<Offer> imports = [];
     private string? newVersion;
     private string updateOffer = "";
+    private string? readyVersion;
+    private (string Version, bool Ready)? told;
     private string search = "";
     private int edits, loads, merged;
     private string updateMessage = "";
@@ -161,9 +163,24 @@ internal sealed class MainModel : Observable
         }
     }
 
+    public bool DownloadsUpdates
+    {
+        get => Settings.DownloadUpdates;
+        set
+        {
+            Settings.DownloadUpdates = value;
+            Changed();
+            SaveSettings();
+        }
+    }
+
     /// Raised when a downloaded update is waiting for the app to quit.
     public event Action? ReadyToUpdate;
     public string UpdateOffer { get => updateOffer; private set => Set(ref updateOffer, value); }
+    /// Downloaded, so that only a restart is left.
+    public bool UpdateIsReady => newVersion is not null && readyVersion == newVersion;
+    public string UpdateAction => UpdateIsReady ? "_Restart now" : "_Install and restart";
+    public string UpdateActionName => UpdateIsReady ? "Restart OmniGraft to install the update" : "Install the update and restart OmniGraft";
     public bool CanUpdate => !updating && !checking;
     public bool CanCheck => CanUpdate;
 
@@ -186,12 +203,16 @@ internal sealed class MainModel : Observable
                 UpdateOffer = "";
                 if (checkAsked) SayUpdate($"{Version} is the newest version.");
             }
-            else if (found != newVersion)
-            {
-                UpdateOffer = $"OmniGraft {found} is available.";
-                if (!checkAsked) Alert?.Invoke($"OmniGraft {found} is available", "Open OmniGraft to install it.");
-            }
             newVersion = found;
+            if (found is null || UpdateIsReady) return;
+            UpdateOffer = Offered(found);
+            var ready = Settings.DownloadUpdates && await Task.Run(() => !backend.Metered) && await FetchAsync(found);
+            // Told once for each version, and once more if it could only be downloaded later.
+            if (told == (found, ready) || told == (found, true)) return;
+            told = (found, ready);
+            if (checkAsked) return;
+            if (ready) Alert?.Invoke($"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.");
+            else Alert?.Invoke($"OmniGraft {found} is available", "Open OmniGraft to install it.");
         }
         // Nobody asked, and the next check is hours away.
         catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
@@ -202,8 +223,37 @@ internal sealed class MainModel : Observable
         }
     }
 
+    private string Offered(string version) =>
+        UpdateIsReady ? $"OmniGraft {version} is ready. Restart to install it." : $"OmniGraft {version} is available.";
+
+    /// Downloads without being asked. When that fails, the update can still be installed by hand.
+    private async Task<bool> FetchAsync(string version)
+    {
+        try { await DownloadAsync(version); }
+        catch (Exception) { }
+        UpdateOffer = Offered(version);
+        return UpdateIsReady;
+    }
+
+    private async Task DownloadAsync(string version)
+    {
+        var running = true;
+        UpdateOffer = $"Downloading OmniGraft {version}…";
+        // The last reports can arrive after the end.
+        var progress = new Progress<int>(done => { if (running) UpdateOffer = $"Downloading OmniGraft {version}… {done}%"; });
+        try
+        {
+            await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, quitting.Token));
+            readyVersion = version;
+        }
+        finally { running = false; }
+    }
+
     private void UpdateStateChanged()
     {
+        Changed(nameof(UpdateIsReady));
+        Changed(nameof(UpdateAction));
+        Changed(nameof(UpdateActionName));
         Changed(nameof(CanUpdate));
         Changed(nameof(CanCheck));
     }
@@ -225,16 +275,14 @@ internal sealed class MainModel : Observable
         ClearUpdateMessage();
         try
         {
-            UpdateOffer = $"Downloading OmniGraft {version}…";
-            var progress = new Progress<int>(done => { if (updating) UpdateOffer = $"Downloading OmniGraft {version}… {done}%"; });
-            await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, quitting.Token));
+            if (!UpdateIsReady) await DownloadAsync(version);
             await Task.Run(backend.InstallUpdateAfterExit);
             ReadyToUpdate?.Invoke();
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
-            UpdateOffer = $"OmniGraft {version} is available.";
+            UpdateOffer = Offered(version);
             SayUpdate(Problem.Describe(e, "The update couldn’t be installed."), true);
         }
         finally

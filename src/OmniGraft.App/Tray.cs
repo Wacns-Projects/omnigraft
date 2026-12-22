@@ -86,7 +86,9 @@ internal sealed class Tray : IDisposable
         {
             Checked = model.StartsWithWindows,
         });
-        items.Add("Check for updates", null, async (_, _) => { show(); await model.CheckForUpdateAsync(asked: true); });
+        if (model.UpdateIsReady)
+            items.Add("Restart to update", null, async (_, _) => { show(); await model.UpdateAsync(); });
+        else items.Add("Check for updates", null, async (_, _) => { show(); await model.CheckForUpdateAsync(asked: true); });
         items.Add("Quit", null, (_, _) => quit());
     }
 

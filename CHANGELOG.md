@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.2.1
+
+- Updates download by themselves, and OmniGraft only asks for a restart to install them.
+  On a metered connection it asks first. You can turn this off in Settings.
+
 ## 0.2.0
 
 - Click the icon near the clock for a small panel with every account's limits. The icon

@@ -73,10 +73,10 @@ Get-FileHash .\OmniGraft-*-Setup.exe -Algorithm SHA256
 There is also a portable zip. Unpack the whole folder and run `OmniGraft.exe`.
 
 Once installed, OmniGraft looks for a new version on GitHub when it starts and twice
-a day, and tells you when there is one. It downloads and installs it only when you
-choose **Install and restart**. Finish any `omnigraft` session in a terminal first.
-Your accounts are kept. You can turn the check off in
-**Settings**. The portable copy does not update itself.
+a day, downloads it, and tells you when it is ready. It installs it only when you
+choose **Restart now**. Finish any `omnigraft` session in a terminal first.
+Your accounts are kept. On a metered connection it asks before downloading. You can
+turn the download or the whole check off in **Settings**. The portable copy does not update itself.
 
 `OmniGraft-<version>-full.nupkg` and `releases.win.json` in a release are for this
 check. You don't need to download them.

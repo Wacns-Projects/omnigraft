@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using OmniGraft.Core;
 using Velopack;
 using Velopack.Locators;
@@ -30,7 +31,6 @@ internal sealed class Updates(IVelopackLocator? locator = null)
     public async Task DownloadAsync(Action<int> progress, CancellationToken cancel)
     {
         var update = found ?? throw new GraftException("Check for updates first.");
-        StopIfInUse();
         try { await manager.Value.DownloadUpdatesAsync(update, progress, cancel); }
         catch (Exception e) when (IsConnection(e)) { throw new GraftException("The update couldn't be downloaded. Check your connection, then try again."); }
     }
@@ -61,6 +61,22 @@ internal sealed class Updates(IVelopackLocator? locator = null)
             }
         return found;
     }
+
+    /// A download this size could cost money, for example through a phone. Unknown counts as not metered, like in Windows.
+    public static bool IsMetered()
+    {
+        try
+        {
+            var type = Type.GetTypeFromCLSID(new("DCB00C01-570F-4A9B-8D69-199FDBA5723B"))!;
+            ((INetworkCostManager)Activator.CreateInstance(type)!).GetCost(out var cost, 0);
+            const uint fixedPlan = 2, payPerUse = 4, overLimit = 0x10000, roaming = 0x40000;
+            return (cost & (fixedPlan | payPerUse | overLimit | roaming)) != 0;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException) { return false; }
+    }
+
+    [ComImport, Guid("DCB00008-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface INetworkCostManager { void GetCost(out uint cost, nint address); }
 
     private static bool IsConnection(Exception e) => e is HttpRequestException or HttpIOException or TimeoutException
         or IOException { InnerException: SocketException } or TaskCanceledException { InnerException: TimeoutException };

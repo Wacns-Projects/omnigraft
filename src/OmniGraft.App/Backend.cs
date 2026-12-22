@@ -44,6 +44,7 @@ internal interface IBackend
 
     /// The newer version, or null when there is none.
     Task<string?> FindUpdate();
+    bool Metered { get; }
     Task DownloadUpdate(Action<int> progress, CancellationToken cancel);
     void InstallUpdateAfterExit();
 }
@@ -133,6 +134,7 @@ internal sealed class LiveBackend : IBackend
 
     private readonly Updates updates = new();
     public Task<string?> FindUpdate() => updates.FindAsync();
+    public bool Metered => Updates.IsMetered();
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
     public void InstallUpdateAfterExit() => updates.InstallAfterExit();
 
