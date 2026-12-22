@@ -10,8 +10,7 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <!-- The amount left is also written beside each bar, so the colour only repeats it. -->
-  <Style x:Key="UsageBar" TargetType="ProgressBar">
+  <Style x:Key="PlainBar" TargetType="ProgressBar">
     <Setter Property="Height" Value="6" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Focusable" Value="False" />
@@ -28,6 +27,10 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <!-- The amount left is also written beside each bar, so the colour only repeats it. -->
+  <Style x:Key="UsageBar" TargetType="ProgressBar" BasedOn="{StaticResource PlainBar}">
     <Style.Triggers>
       <DataTrigger Binding="{Binding IsLow}" Value="True">
         <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />

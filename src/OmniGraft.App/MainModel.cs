@@ -45,6 +45,9 @@ internal sealed class MainModel : Observable
     public event Action? MessageShown;
 
     public Settings Settings { get; }
+    /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
+    public TokensModel Tokens() => new(backend, Rows.Select(r => r.Account).ToList(), now, quitting.Token);
+
     public ObservableCollection<AppGroup> Groups { get; } = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p)));
     public IEnumerable<AccountRow> Rows => Groups.SelectMany(g => g.Rows);
 

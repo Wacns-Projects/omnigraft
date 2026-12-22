@@ -69,7 +69,10 @@ public static partial class Prices
     private static Price Flat(double input, double read, double output) => new(input, read, input, input, output);
 
     /// Null for a model the list doesn't have. A similar name is no reason to guess.
-    public static Price? For(string model) => List.GetValueOrDefault(Ending().Replace(model.ToLowerInvariant(), ""));
+    public static Price? For(string model) => Known.GetOrAdd(model, m => List.GetValueOrDefault(Ending().Replace(m.ToLowerInvariant(), "")));
+
+    // Asked for every reply, and there can be hundreds of thousands.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Price?> Known = new();
 
     // The date of a version, and the mark of a longer context, which cost nothing extra.
     [GeneratedRegex(@"(-\d{8})?(\[1m\])?$")]

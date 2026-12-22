@@ -72,6 +72,39 @@ internal sealed class DemoBackend : IBackend
         };
     }
 
+    public IReadOnlyList<TokenUse> SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
+    public void ForgetTokens(Account account) { }
+
+    /// The same made-up chats each time, over the last 60 days.
+    public IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)
+    {
+        var (models, share) = Id(account) switch
+        {
+            "Claude/default" => (new[] { "claude-opus-5-6", "claude-opus-5-6", "claude-haiku-5-5" }, 1.0),
+            "Claude/work" => (["claude-sonnet-5-6", "claude-opus-5-6"], 0.7),
+            "ChatGpt/default" => (["gpt-6-sol", "gpt-6-sol", ""], 0.5),
+            "ChatGpt/work" => (["gpt-6-astra"], 0.2),
+            _ => ([], 0),
+        };
+        if (models.Length == 0) return [];
+        string[] projects = ["web-shop", "reports", "website", "app"];
+        var random = new Random(Id(account).Sum(c => c));
+        var uses = new List<TokenUse>();
+        for (var day = 59; day >= 0; day--)
+        {
+            var date = DateTimeOffset.Now.AddDays(-day);
+            if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday && random.Next(3) > 0) continue;
+            for (var chat = 0; chat < 3; chat++)
+            {
+                var (model, project) = (models[random.Next(models.Length)], projects[Math.Min(random.Next(4), random.Next(4))]);
+                for (var reply = 0; reply < 12; reply++)
+                    uses.Add(new(date.AddHours(-random.Next(0, 9)), model, $@"C:\Users\you\Projects\{project}", $"{day}-{chat}", (long)(random.Next(200, 3000) * share),
+                        (long)(random.Next(20_000, 160_000) * share), (long)(random.Next(500, 9000) * share), 0, (long)(random.Next(300, 6000) * share)));
+            }
+        }
+        return uses.OrderBy(u => u.At).ToList();
+    }
+
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }
 
     public Account Add(Provider provider, string name) => Insert(Made(provider, Check(provider, name)));

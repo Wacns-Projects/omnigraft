@@ -72,5 +72,17 @@ internal static class Wording
         };
     }
 
+    /// Three figures at most, so that amounts can be compared at a glance.
+    public static string Tokens(long count, CultureInfo? culture = null)
+    {
+        var (size, unit) = count switch { >= 999_500_000 => (1e9, " B"), >= 999_500 => (1e6, " M"), >= 1000 => (1e3, " K"), _ => (1.0, "") };
+        var number = count / size;
+        return number.ToString(unit == "" || number >= 99.95 ? "0" : number >= 9.995 ? "0.#" : "0.##", culture ?? CultureInfo.CurrentCulture) + unit;
+    }
+
+    /// In US dollars, as the price lists are.
+    public static string Dollars(double amount, CultureInfo? culture = null) => amount is > 0 and < 0.01 ? "<$0.01"
+        : (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);
+
     public static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
 }

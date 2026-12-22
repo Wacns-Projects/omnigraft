@@ -140,6 +140,7 @@
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <DockPanel LastChildFill="False">
         <Button Content="_Settings" Click="ShowSettings" />
+        <Button Content="T_okens and cost" Click="ShowTokens" IsEnabled="{Binding ShowsList}" Margin="8,0,0,0" AutomationProperties.Name="Tokens and cost" />
         <Button DockPanel.Dock="Right" Content="Check _now" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="Check for updates now" />
         <TextBlock DockPanel.Dock="Right" Text="{x:Static local:MainModel.Version}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" />
       </DockPanel>

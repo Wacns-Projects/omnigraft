@@ -22,6 +22,11 @@ internal interface IBackend
     Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
     IReadOnlyList<Offer> ToImport();
 
+    /// The tokens counted before, without looking for new ones.
+    IReadOnlyList<TokenUse> SavedTokens(Account account);
+    IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel);
+    void ForgetTokens(Account account);
+
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
@@ -89,6 +94,11 @@ internal sealed class LiveBackend : IBackend
                 .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source, l.File is null ? null : l))),
         ];
     }
+
+    private TokenLog Tokens => new(store.Root);
+    public IReadOnlyList<TokenUse> SavedTokens(Account account) => Tokens.Saved(account);
+    public IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
+    public void ForgetTokens(Account account) => Tokens.Forget(account);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder

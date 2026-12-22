@@ -70,6 +70,19 @@ internal partial class MainWindow : Window
     private async void MoveUp(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: true);
     private async void MoveDown(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: false);
     private void ShowSettings(object sender, RoutedEventArgs e) => new SettingsWindow(model) { Owner = this }.ShowDialog();
+
+    private TokensWindow? tokens;
+    private void ShowTokens(object sender, RoutedEventArgs e)
+    {
+        if (tokens is null)
+        {
+            tokens = new(model.Tokens()) { Owner = this };
+            tokens.Closed += (_, _) => tokens = null;
+            tokens.Show();
+        }
+        tokens.Activate();
+    }
+
     private void Find(object sender, RoutedEventArgs e) { if (model.CanSearch) { SearchBox.Focus(); SearchBox.SelectAll(); } }
     private void SearchKey(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) model.Search = ""; }
 

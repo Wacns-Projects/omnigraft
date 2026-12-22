@@ -756,6 +756,96 @@ public class AppTests
         Assert.Equal("", model.ImportOffer);
     }
 
+    private static TokenUse Used(DateTimeOffset at, long output, string model = "claude-opus-5-6", string project = @"C:\work\shop", string chat = "a") =>
+        new(at, model, project, chat, 0, 0, 0, 0, output);
+
+    private static async Task<TokensModel> Counted(FakeBackend backend, DateTimeOffset now, Period period = Period.Week)
+    {
+        var model = new MainModel(backend, () => now);
+        await model.LoadAsync();
+        var tokens = model.Tokens();
+        tokens.Period = period;
+        await tokens.CountAsync();
+        return tokens;
+    }
+
+    [Fact]
+    public async Task Tokens_are_added_up_split_and_compared_with_the_time_before()
+    {
+        var now = new DateTimeOffset(new DateTime(2030, 5, 14, 10, 0, 0));
+        var backend = new FakeBackend();
+        // The second is from the seven days before, but later in the day than now.
+        backend.Tokens["work"] = [Used(now.AddDays(-9), 500_000), Used(now.AddDays(-7).AddHours(1), 9_000_000), Used(now.AddDays(-1), 1_000_000), Used(now, 500_000, project: @"C:\WORK\shop", chat: "b")];
+        backend.Tokens["default"] = [Used(now, 250_000, "someone-else", @"D:\other")];
+        var model = await Counted(backend, now);
+        Assert.Equal(("1.75 M", "$30.00+", "Price: 3 times the 7 days before"), (model.Total, model.Price, model.Change));
+        Assert.Contains("250 K tokens", model.PriceNote);
+        Assert.Equal(7, model.Bars.Count);
+        Assert.Equal((0.5, 1.0), (model.Bars[^1].Height, model.Bars[^2].Height));
+        Assert.EndsWith("nothing", model.Bars[0].Spoken);
+        Assert.Equal([("Claude: work", "$30.00"), ("Claude: Default", "")], model.Lines.Select(l => (l.Name, l.Price)));
+
+        model.Split = SplitBy.Project;
+        await Until(() => model.Lines[0].Name == "shop");
+        Assert.Equal(["shop", "other"], model.Lines.Select(l => l.Name));
+        model.Split = SplitBy.Chat;
+        await Until(() => model.Lines.Count == 3);
+        model.ByPrice = false;
+        await Until(() => model.Change.StartsWith("Tokens"));
+        model.Account = "Claude/";
+        await Until(() => model.Total == "250 K");
+        Assert.Equal("Unknown", model.Price);
+        Assert.Equal(2, (await model.ExportAsync()).TrimEnd().Split('\n').Length);
+        model.Account = null;
+        Assert.Equal("Claude/", model.Account);
+    }
+
+    [Fact]
+    public async Task Records_that_cannot_be_read_leave_the_other_accounts_counted()
+    {
+        var backend = new FakeBackend { TokenProblem = new IOException("no") };
+        backend.Tokens["new"] = [Used(Now, 1000)];
+        var model = await Counted(backend, Now, Period.All);
+        Assert.Contains("Claude: work", model.Problem);
+        Assert.True(model.HasUse && model.CanCount);
+        backend.TokenProblem = null;
+        await model.CountAsync(again: true);
+        Assert.Equal("", model.Problem);
+        Assert.Contains("work", backend.Forgotten);
+        model.Close();
+        await model.CountAsync();
+        Assert.True(model.CanCount);
+    }
+
+    [Fact]
+    public async Task A_period_without_tokens_says_so_and_can_be_left()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [Used(Now.AddDays(-400), 1000)];
+        var model = await Counted(backend, Now, Period.Today);
+        Assert.True(model.IsEmpty);
+        model.Period = Period.All;
+        await Until(() => model.HasUse);
+        Assert.InRange(model.Bars.Count, 13, 15);
+        Assert.False(model.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(999, "999")]
+    [InlineData(1000, "1 K")]
+    [InlineData(12_345, "12.3 K")]
+    [InlineData(999_499, "999 K")]
+    [InlineData(999_500, "1 M")]
+    [InlineData(26_850_280_355, "26.9 B")]
+    public void Large_counts_are_short(long count, string expected) => Assert.Equal(expected, Wording.Tokens(count, British));
+
+    [Fact]
+    public void Small_and_large_prices_are_readable()
+    {
+        Assert.Equal(["$0.00", "<$0.01", "$1.50", "$12,865"], new[] { 0, 0.001, 1.5, 12_864.89 }.Select(d => Wording.Dollars(d, British)));
+    }
+
     [Fact]
     public async Task The_tray_menu_lists_accounts_by_app_with_their_lowest_limit()
     {
@@ -818,6 +908,13 @@ public class AppTests
         /// Holds up every usage read until it is finished.
         public TaskCompletionSource? Slow { get; set; }
         public Offer? Offer { get; set; }
+        public Dictionary<string, List<TokenUse>> Tokens { get; } = [];
+        public Exception? TokenProblem { get; set; }
+        public List<string> Forgotten { get; } = [];
+        public IReadOnlyList<TokenUse> SavedTokens(Account account) => [];
+        public IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) =>
+            TokenProblem is { } e && account.Name == "work" ? throw e : Tokens.GetValueOrDefault(account.Name) ?? [];
+        public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
         public bool Antigravity { get; set; }
         public string? Caution { get; set; }
         private Account? imported;
