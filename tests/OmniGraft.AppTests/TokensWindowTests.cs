@@ -35,6 +35,50 @@ public sealed class TokensWindowTests
         if (problem is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(problem);
     }
 
+    [Theory]
+    [InlineData(440, 1)]
+    [InlineData(680, 1)]
+    [InlineData(860, 1)]
+    [InlineData(1360, 2)]
+    public void A_long_answer_about_updates_fits_beside_its_button(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new NoUpdates());
+            await model.LoadAsync();
+            var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            window.Show();
+            window.Width = width;
+            await model.CheckForUpdateAsync(asked: true);
+            await Task.Delay(300);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var root = (FrameworkElement)window.FindName("Root");
+            Rect Box(FrameworkElement e) => e.TransformToAncestor(root).TransformBounds(new(0, 0, e.ActualWidth, e.ActualHeight));
+            var text = (TextBlock)window.FindName("UpdateText");
+            Assert.StartsWith("The connection", text.Text);
+            var needed = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontFamily = text.FontFamily, TextWrapping = TextWrapping.Wrap };
+            needed.Measure(new(text.ActualWidth, double.PositiveInfinity));
+            Assert.InRange(needed.DesiredSize.Height, 1, text.ActualHeight + 1);
+            var all = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "Check _now").Append<FrameworkElement>(text).Select(Box).ToList();
+            Assert.Equal(4, all.Count);
+            foreach (var one in all)
+            {
+                Assert.True(one.Left >= 0 && one.Right <= root.ActualWidth + 0.5 && one.Bottom <= root.ActualHeight + 0.5, $"{one} is outside {root.ActualWidth}x{root.ActualHeight}");
+                Assert.DoesNotContain(all, other => other != one && Rect.Intersect(one, other) is { IsEmpty: false, Width: > 1, Height: > 1 });
+            }
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    private sealed class NoUpdates : DemoBackend, IBackend
+    {
+        Task<string?> IBackend.FindUpdate() => throw new GraftException(
+            "The connection to GitHub was closed before it answered. Windows said: The remote party ended the connection without completing the handshake. Check your connection, then try again.");
+    }
+
     [Fact]
     public void The_filter_keeps_its_choice_and_every_name_fits_a_narrow_window() => OnWindowThread(async () =>
     {

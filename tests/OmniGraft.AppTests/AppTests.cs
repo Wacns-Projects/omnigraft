@@ -507,13 +507,19 @@ public class AppTests
     public async Task Updates_are_checked_by_themselves_only_when_that_is_on()
     {
         var backend = new FakeBackend();
-        var model = new MainModel(backend) { ChecksForUpdates = false };
+        var time = Now;
+        var model = new MainModel(backend, () => time) { ChecksForUpdates = false };
         await model.CheckForUpdateAsync();
         Assert.Equal(0, backend.UpdateChecks);
         await model.CheckForUpdateAsync(asked: true);
         Assert.Equal((1, ""), (backend.UpdateChecks, model.UpdateOffer));
         Assert.Contains("newest", model.UpdateStatus);
         Assert.Equal((false, ""), (model.UpdateFailed, model.Message));
+        model.ShowUsage();
+        Assert.Contains("newest", model.UpdateStatus);
+        time = time.AddMinutes(6);
+        model.ShowUsage();
+        Assert.Equal(MainModel.Version, model.UpdateStatus);
     }
 
     [Fact]
