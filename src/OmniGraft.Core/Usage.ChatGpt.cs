@@ -1,0 +1,73 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace OmniGraft.Core;
+
+public static partial class Usage
+{
+    // The overrides, the message order and the field names follow CodexClient.swift in
+    // Codex Account Switcher, (c) 2026 liuzhao1225, MIT.
+    private static readonly string[] CodexArguments =
+        ["app-server", "-c", "cli_auth_credentials_store=\"file\"", "-c", "features.plugins=false",
+         "-c", "features.remote_plugin=false", "-c", "features.apps=false", "-c", "features.shell_snapshot=false"];
+
+    internal static ProcessStartInfo CodexStart(Account account, string exe) => CommandStart(account, exe, CodexArguments);
+
+    internal static Task<IReadOnlyList<Limit>> AskCodexAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancel,
+        TimeSpan? timeToFinish = null) =>
+        WithCommandAsync(start, timeout, "ChatGPT", async (process, stop) =>
+        {
+            await SendAsync("""{"method":"initialize","id":0,"params":{"clientInfo":{"name":"omnigraft","title":"OmniGraft","version":"0.1.0"}}}""");
+            await AnswerAsync(0);
+            await SendAsync("""{"method":"initialized","params":{}}""");
+            await SendAsync("""{"method":"account/rateLimits/read","id":1,"params":{}}""");
+            return ParseCodex(await AnswerAsync(1));
+
+            async Task SendAsync(string message)
+            {
+                await process.StandardInput.WriteAsync((message + "\n").AsMemory(), stop);
+                await process.StandardInput.FlushAsync(stop);
+            }
+
+            async Task<JsonElement> AnswerAsync(int id)
+            {
+                // A read already waiting on a pipe can't always be cancelled, so the wait is.
+                while (await process.StandardOutput.ReadLineAsync(CancellationToken.None).AsTask().WaitAsync(stop) is { } line)
+                    if (CodexAnswer(line, id) is { } answer) return answer;
+                throw new GraftException("The ChatGPT command stopped before it reported usage. Update it, then try again.");
+            }
+        }, cancel, timeToFinish);
+
+    /// The result, if this line answers that request. Log lines, notifications and other answers give null.
+    internal static JsonElement? CodexAnswer(string line, int id)
+    {
+        if (JsonFields.Parse(line) is not { } message || message.Field("method") is not null
+            || message.Field("id").Number() != id) return null;
+        return message.Field("result")
+            // The server's own words may name the account.
+            ?? throw new GraftException("ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key.");
+    }
+
+    internal static IReadOnlyList<Limit> ParseCodex(JsonElement result)
+    {
+        var limits = result.Field("rateLimitsByLimitId").Field("codex") ?? result.Field("rateLimits");
+        var found = new List<Limit>();
+        foreach (var name in new[] { "primary", "secondary" })
+        {
+            var window = limits.Field(name);
+            if (window.Field("usedPercent").Number() is not { } used) continue;
+            var minutes = window.Field("windowDurationMins").Number() ?? window.Field("durationMinutes").Number();
+            found.Add(LimitFromUsed(DurationName(minutes), used, window.Field("resetsAt").Date()));
+        }
+        return found.Count > 0 ? found : throw new GraftException("ChatGPT didn't report any limits for this account.");
+    }
+
+    internal static string DurationName(double? minutes) => minutes switch
+    {
+        null or <= 0 => "Usage",
+        10080 => "Weekly",
+        >= 2880 => $"{Math.Round(minutes.Value / 1440)}-day",
+        _ when minutes % 60 == 0 => $"{minutes / 60}-hour",
+        _ => $"{minutes}-minute",
+    };
+}

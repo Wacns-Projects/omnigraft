@@ -1,0 +1,129 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Made-up accounts held in memory, one for each state a row can be in.</summary>
+internal sealed class DemoBackend : IBackend
+{
+    private readonly Lock gate = new();
+    private readonly List<Account> accounts;
+    private readonly HashSet<string> open = ["Claude/default", "Claude/work", "Antigravity/default"];
+    private readonly List<Offer> imports =
+    [
+        new(Provider.Claude, "Side project", "Claude Graft", @"C:\Users\you\Claude\side-project", null),
+        new(Provider.ChatGpt, "client", "Codex Account Switcher", null, "codex-switcher:demo"),
+    ];
+    private readonly Settings settings = new();
+    /// Antigravity shows as missing when false.
+    private readonly bool antigravity;
+
+    public DemoBackend(bool antigravity = true)
+    {
+        this.antigravity = antigravity;
+        accounts =
+        [
+            Account.Default(Provider.Claude), Made(Provider.Claude, "work"), Made(Provider.Claude, "studio") with { Imported = true },
+            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work"), Made(Provider.ChatGpt, "research"),
+            Account.Default(Provider.Antigravity),
+        ];
+    }
+
+    private static Account Made(Provider provider, string name) => new()
+    {
+        Provider = provider, Name = name, DataDir = $@"C:\Users\you\.omnigraft\profiles\{Providers.Key(provider)}\{name}\data",
+        HomeDir = $@"C:\Users\you\.omnigraft\profiles\{Providers.Key(provider)}\{name}\home",
+    };
+
+    private static string Id(Account a) => $"{a.Provider}/{a.Name}";
+
+    public IReadOnlyList<Account> Accounts()
+    {
+        lock (gate) return accounts.OrderBy(a => a.Provider).ThenBy(a => !a.IsDefault).ToList();
+    }
+
+    public bool Installed(Provider provider) => provider != Provider.Antigravity || antigravity;
+    public IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).ToList(); }
+
+    public SignIn ReadSignIn(Account a) => Id(a) switch
+    {
+        "Claude/default" => new(true, null),
+        "Claude/work" => new(true, null),
+        "Claude/studio" => new(true, null),
+        "ChatGpt/default" => new(true, "you@example.com"),
+        "ChatGpt/work" => new(true, "you@work.example"),
+        "Antigravity/default" => new(true, null),
+        _ => new(false, null),
+    };
+
+    public async Task<IReadOnlyList<Limit>> ReadUsage(Account a, CancellationToken cancel)
+    {
+        await Task.Delay(300, cancel);
+        var now = DateTimeOffset.Now;
+        IReadOnlyList<Limit> Both(double five, double hours, double week, double days) =>
+            [new("5-hour", five, now.AddHours(hours)), new("Weekly", week, now.AddDays(days))];
+        return Id(a) switch
+        {
+            "Claude/default" => Both(72, 2.4, 58, 3.2),
+            "Claude/work" => Both(6.4, 0.8, 41, 5.1),
+            "Claude/studio" => Both(100, 5, 83, 1),
+            "ChatGpt/default" => Both(35, 3.3, 64, 2.2),
+            "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again in 10 minutes."),
+            _ => Both(88, 4.1, 91, 6),
+        };
+    }
+
+    public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }
+
+    public Account Add(Provider provider, string name) => Insert(Made(provider, Check(provider, name)));
+
+    public Account Import(string name, Offer offer)
+    {
+        lock (gate) imports.Remove(offer);
+        var made = Made(offer.Provider, Check(offer.Provider, name));
+        return Insert(offer.DataDir is null ? made : made with { Imported = true, DataDir = offer.DataDir });
+    }
+
+    public Account Rename(Account account, string name)
+    {
+        var renamed = account with { Name = Check(account.Provider, name) };
+        lock (gate)
+        {
+            accounts[accounts.IndexOf(account)] = renamed;
+            if (open.Remove(Id(account))) open.Add(Id(renamed));
+        }
+        return renamed;
+    }
+
+    public void Remove(Account account, bool deleteFiles)
+    {
+        lock (gate)
+        {
+            if (open.Contains(Id(account))) throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
+            accounts.Remove(account);
+        }
+    }
+
+    public string? Warning(Account account) => null;
+    public void Open(Account account) { lock (gate) open.Add(Id(account)); }
+    public bool Close(Account account) { lock (gate) open.Remove(Id(account)); return true; }
+    public void CreateShortcut(Account account) { }
+    public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
+    public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
+    public Settings LoadSettings() => settings;
+    public void SaveSettings(Settings changed) { }
+    public bool StartsWithWindows { get; set; }
+
+    private Account Insert(Account account) { lock (gate) accounts.Add(account); return account; }
+
+    private string Check(Provider provider, string name)
+    {
+        name = name.Trim();
+        lock (gate)
+        {
+            if (name.Length == 0) throw new GraftException("Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'.");
+            if (accounts.Any(a => a.Provider == provider && a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                throw new GraftException($"There is already a {Providers.Label(provider)} account called '{name}'.");
+        }
+        return name;
+    }
+}

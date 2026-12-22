@@ -19,11 +19,13 @@ public static class CommandLine
 
     public static string? Option(string[] args, string name)
     {
+        string? value = null;
         for (var i = 1; i < args.Length; i++)
         {
-            if (args[i].StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) return args[i][(name.Length + 1)..];
-            if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) return args[i + 1];
+            // The last one counts, as in Chromium.
+            if (args[i].StartsWith(name + "=", StringComparison.OrdinalIgnoreCase)) value = args[i][(name.Length + 1)..];
+            else if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length) value = args[++i];
         }
-        return null;
+        return value;
     }
 }

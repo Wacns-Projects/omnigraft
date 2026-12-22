@@ -1,9 +1,159 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+
+[assembly: InternalsVisibleTo("OmniGraft.Tests")]
+
 namespace OmniGraft.Core;
 
 /// <summary>Reads an account's usage limits from the service that sets them.</summary>
-public static class Usage
+public static partial class Usage
 {
+    private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
+    // A login being renewed is lost if the command is stopped before it saves the new one.
+    private static readonly TimeSpan TimeToFinish = TimeSpan.FromSeconds(60);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Task, bool> Endings = new();
+
+    /// Waits until every command started here has ended. For a program about to exit, which could no longer end them.
+    public static Task FinishAsync() => Task.WhenAll(Endings.Keys);
+
     /// Throws GraftException with a message for the person when it can't be read.
-    public static Task<IReadOnlyList<Limit>> ReadAsync(Account account, CancellationToken cancel = default) =>
-        throw new NotImplementedException();
+    public static async Task<IReadOnlyList<Limit>> ReadAsync(Account account, CancellationToken cancel = default)
+    {
+        if (SignIn.Read(account).SignedIn == false)
+            throw new GraftException("Not signed in yet. Open this account and sign in once.");
+        return account.Provider switch
+        {
+            Provider.ChatGpt => await AskCodexAsync(CodexStart(account, Apps.Cli(Provider.ChatGpt)), CommandTimeout, cancel),
+            Provider.Claude => await ReadClaudeAsync(account.DataDir ?? DefaultClaudeData(),
+                account.HomeDir ?? DefaultClaudeHome, ClaudeHttp, DateTimeOffset.UtcNow, cancel),
+            _ => await ReadAntigravityAsync(account, cancel),
+        };
+    }
+
+    private static ProcessStartInfo CommandStart(Account account, string exe, string[] args)
+    {
+        var plan = Launcher.CliPlan(account, exe, args);
+        // A CODEX_HOME or API key set for one account would make "default" answer for that one.
+        if (account.IsDefault)
+        {
+            var clean = new Dictionary<string, string?>(Launcher.DesktopPlan(account, new(exe, null)).Environment, StringComparer.OrdinalIgnoreCase);
+            // A folder the person moved Codex to is still the default account's.
+            if (account.Provider == Provider.ChatGpt && Launcher.ChosenHome("CODEX_HOME") is { } home) clean["CODEX_HOME"] = home;
+            plan = plan with { Environment = clean };
+        }
+        return Launcher.StartInfo(plan);
+    }
+
+    /// Starts a command with no window, hands it to the caller, and always ends it, if need be after returning.
+    private static async Task<T> WithCommandAsync<T>(ProcessStartInfo start, TimeSpan timeout, string app,
+        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null)
+    {
+        start.CreateNoWindow = true;
+        start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
+        // Encoding.UTF8 would put a byte order mark before the first message.
+        start.StandardInputEncoding = start.StandardOutputEncoding = new UTF8Encoding(false);
+
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(timeout);
+        Process? process = null;
+        var answered = false;
+        try
+        {
+            process = Process.Start(start) ?? throw new GraftException($"The {app} command didn't start.");
+            // Left unread, a full error pipe would stop the command. What it says may name the account, so it is dropped.
+            _ = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
+            var answer = await use(process, limit.Token);
+            answered = true;
+            return answer;
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            throw new GraftException($"{app} took too long to report usage. Try again in a moment.");
+        }
+        catch (Exception e) when (e is Win32Exception or IOException)
+        {
+            throw new GraftException($"The {app} command couldn't be run or stopped early. Check that it works in a terminal.");
+        }
+        finally
+        {
+            if (process is not null)
+            {
+                // After an answer it has nothing left to save.
+                var ending = EndAsync(process, answered ? TimeSpan.FromSeconds(2) : timeToFinish ?? TimeToFinish);
+                Endings[ending] = true;
+                _ = ending.ContinueWith(e => Endings.TryRemove(e, out _), TaskScheduler.Default);
+            }
+        }
+    }
+
+    // Closing its input lets the command finish saving a login it has just renewed.
+    private static async Task EndAsync(Process process, TimeSpan timeToFinish)
+    {
+        using var ending = process;
+        try { process.StandardInput.Close(); } catch (Exception e) when (e is IOException or InvalidOperationException) { }
+        // Nobody reads its output any more, and a full pipe would stop it.
+        _ = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
+        using var grace = new CancellationTokenSource(timeToFinish);
+        try { await process.WaitForExitAsync(grace.Token); } catch (OperationCanceledException) { }
+        // Even when it has exited by itself, something it started may not have.
+        try { process.Kill(entireProcessTree: true); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or AggregateException) { }
+    }
+
+    private static Limit LimitFromUsed(string name, double used, DateTimeOffset? resets) =>
+        new(name, Math.Clamp(100 - used, 0, 100), resets);
+}
+
+/// <summary>Reads fields that may be missing, null or of another type; each of those gives null.</summary>
+internal static class JsonFields
+{
+    public static JsonElement? Field(this JsonElement? parent, string name) =>
+        parent is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value)
+            && value.ValueKind != JsonValueKind.Null ? value : null;
+
+    public static JsonElement? Field(this JsonElement parent, string name) => Field((JsonElement?)parent, name);
+
+    public static string? Text(this JsonElement? value)
+    {
+        try { return value is { ValueKind: JsonValueKind.String } v && v.GetString() is { Length: > 0 } text ? text : null; }
+        catch (InvalidOperationException) { return null; } // half of a surrogate pair
+    }
+
+    public static double? Number(this JsonElement? value) =>
+        value is { ValueKind: JsonValueKind.Number } v && v.TryGetDouble(out var number) && double.IsFinite(number) ? number : null;
+
+    public static IEnumerable<JsonElement> Items(this JsonElement? value) =>
+        value is { ValueKind: JsonValueKind.Array } v ? v.EnumerateArray() : [];
+
+    /// A date as text or as seconds since 1970. The services send 1970 itself for "none".
+    public static DateTimeOffset? Date(this JsonElement? value)
+    {
+        DateTimeOffset? date = null;
+        if (value.Number() is > 0 and <= 253402300799 and var seconds) date = DateTimeOffset.FromUnixTimeSeconds((long)seconds);
+        else if (value.Text() is { } text && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)) date = parsed;
+        return date?.Year > 1970 ? date : null;
+    }
+
+    public static JsonElement? Parse(string text)
+    {
+        try { return JsonSerializer.Deserialize<JsonElement>(text); }
+        catch (JsonException) { return null; }
+    }
+
+    /// Null when the file is missing or can't be read.
+    public static JsonElement? ReadFile(string path)
+    {
+        try
+        {
+            // The app that owns the file must still be able to replace it meanwhile.
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return JsonSerializer.Deserialize<JsonElement>(file);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
+    }
 }

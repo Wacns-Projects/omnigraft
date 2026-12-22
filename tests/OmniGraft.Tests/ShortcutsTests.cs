@@ -1,0 +1,65 @@
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+public sealed class ShortcutsTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("omnigraft-links-").FullName;
+    private string Launcher => Path.Combine(_folder, "Omni Graft", "OmniGraft.exe");
+    private static readonly Account Work = new() { Provider = Provider.ChatGpt, Name = "work", DataDir = @"C:\d", HomeDir = @"C:\h" };
+
+    public void Dispose() => Directory.Delete(_folder, true);
+
+    [Fact]
+    public void Opens_the_account_through_the_launcher()
+    {
+        var path = Shortcuts.Create(Work, Launcher, _folder);
+        Assert.Equal(Path.Combine(_folder, "ChatGPT (work).lnk"), path);
+        var link = Shortcuts.Read(path);
+        Assert.Equal(Launcher, link.Target, ignoreCase: true);
+        Assert.Equal("--open chatgpt work", link.Arguments);
+        Assert.NotEmpty(link.Icon);
+    }
+
+    [Fact]
+    public void Making_it_again_reuses_the_same_shortcut()
+    {
+        Assert.Equal(Shortcuts.Create(Work, Launcher, _folder), Shortcuts.Create(Work, Launcher, _folder));
+        Assert.Single(Directory.GetFiles(_folder, "*.lnk"));
+    }
+
+    [Fact]
+    public void A_shortcut_to_something_else_is_kept()
+    {
+        var other = Shortcuts.Create(Work, Path.Combine(_folder, "Other.exe"), _folder);
+        var before = File.ReadAllBytes(other);
+        Assert.Equal(Path.Combine(_folder, "ChatGPT (work) 2.lnk"), Shortcuts.Create(Work, Launcher, _folder));
+        Assert.Equal(before, File.ReadAllBytes(other));
+    }
+
+    [Fact]
+    public void A_file_that_is_not_a_shortcut_is_kept()
+    {
+        var file = Path.Combine(_folder, "ChatGPT (work).lnk");
+        File.WriteAllText(file, "not a shortcut");
+        Assert.NotEqual(file, Shortcuts.Create(Work, Launcher, _folder));
+        Assert.Equal("not a shortcut", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void A_missing_folder_is_explained() =>
+        Assert.Throws<GraftException>(() => Shortcuts.Create(Work, Launcher, Path.Combine(_folder, "none")));
+
+    [Fact]
+    public void An_unknown_desktop_is_not_the_current_folder() =>
+        Assert.Throws<GraftException>(() => Shortcuts.Create(Work, Launcher, ""));
+
+    [Fact]
+    public void A_store_app_does_not_lend_its_icon()
+    {
+        Assert.Equal(Launcher, Shortcuts.IconFor(null, Launcher));
+        Assert.Equal(Launcher, Shortcuts.IconFor(new(@"C:\Program Files\WindowsApps\App_1\app\App.exe", "x!App"), Launcher));
+        Assert.Equal(@"C:\Apps\App.exe", Shortcuts.IconFor(new(@"C:\Apps\App.exe", null), Launcher));
+    }
+}

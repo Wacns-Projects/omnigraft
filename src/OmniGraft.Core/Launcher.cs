@@ -1,5 +1,8 @@
 using System.Collections;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace OmniGraft.Core;
 
@@ -13,9 +16,10 @@ public static class Launcher
 
     // Any of these would answer for the chosen account, or leak one app's session into another.
     private static readonly string[] Overrides =
-        ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "OPENAI_API_KEY", "GEMINI_API_KEY",
-         "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "ELECTRON_RUN_AS_NODE", "CLAUDECODE"];
-    private static readonly string[] OverridePrefixes = ["CLAUDE_", "CODEX_", "AGY_", "ANTIGRAVITY_", "JETSKI_"];
+        ["GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "ELECTRON_RUN_AS_NODE", "CLAUDECODE"];
+    // Whole families, because besides keys they hold addresses and headers that would send a login elsewhere.
+    private static readonly string[] OverridePrefixes =
+        ["ANTHROPIC_", "OPENAI_", "GEMINI_", "GOOGLE_GEMINI_", "CLAUDE_", "CODEX_", "AGY_", "ANTIGRAVITY_", "JETSKI_"];
 
     public static LaunchPlan DesktopPlan(Account account, Apps.Desktop app)
     {
@@ -28,11 +32,32 @@ public static class Launcher
     }
 
     public static LaunchPlan CliPlan(Account account, string exe, IReadOnlyList<string> args) =>
-        new(exe, args, account.IsDefault ? new Dictionary<string, string?>() : Isolated(account));
+        new(exe, args, account.IsDefault ? Unredirected() : Isolated(account));
+
+    /// In a terminal that belongs to one account, variables that lead to its folders would
+    /// send every other account, the default included, to the same place.
+    private static Dictionary<string, string?> Unredirected()
+    {
+        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in new[] { "USERPROFILE", "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH" })
+            if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value && Files.IsInside(value, AccountStore.DefaultRoot))
+                env[name] = null;
+        if (env.ContainsKey("USERPROFILE"))
+        {
+            env["USERPROFILE"] = RealHome;
+            env["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] = null;
+        }
+        return env;
+    }
+
+    /// The folder the person chose for a command's default account, or null when they left it alone.
+    internal static string? ChosenHome(string variable) =>
+        Environment.GetEnvironmentVariable(variable) is { } folder && Path.IsPathFullyQualified(folder)
+            && !Files.IsInside(folder, AccountStore.DefaultRoot) ? folder : null;
 
     private static Dictionary<string, string?> Clean()
     {
-        var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var env = Unredirected();
         foreach (var name in Overrides) env[name] = null;
         foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
         {
@@ -72,7 +97,20 @@ public static class Launcher
         return env;
     }
 
-    public static void Prepare(Account account, string realHome)
+    public static void Prepare(Account account, string realHome) => Prepare(account, realHome, new Dictionary<string, string>());
+
+    internal static void Prepare(Account account) => Prepare(account, RealHome, MovedFolders(
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+
+    /// OneDrive's folder backup moves these two out of the home folder. Windows may give no
+    /// answer, or the account's own folder, when OmniGraft runs inside an Antigravity account.
+    internal static Dictionary<string, string> MovedFolders(string desktop, string documents) =>
+        new[] { ("Desktop", desktop), ("Documents", documents) }
+            .Where(f => f.Item2.Length > 0 && Directory.Exists(f.Item2) && !Files.IsInside(f.Item2, AccountStore.DefaultRoot))
+            .ToDictionary(f => f.Item1, f => f.Item2);
+
+    internal static void Prepare(Account account, string realHome, IReadOnlyDictionary<string, string> moved)
     {
         if (account.IsDefault) return;
         if (account.Imported && !Directory.Exists(account.DataDir))
@@ -82,9 +120,12 @@ public static class Launcher
         if (account.Provider != Provider.Antigravity) return;
         foreach (var folder in SharedHomeFolders)
         {
-            var target = Path.Combine(realHome, folder);
+            var target = moved.GetValueOrDefault(folder) ?? Path.Combine(realHome, folder);
             var link = Path.Combine(account.HomeDir!, folder);
-            if (Directory.Exists(target) && !Path.Exists(link)) Files.CreateJunction(link, target);
+            if (!Directory.Exists(target) || Path.Exists(link)) continue;
+            // Another opening may have just made it, and a folder on a network drive
+            // can't be linked. Neither should stop the app from opening.
+            try { Files.CreateJunction(link, target); } catch (IOException) { }
         }
     }
 
@@ -94,31 +135,91 @@ public static class Launcher
     public static void Open(Account account)
     {
         var app = Apps.RequireDesktop(account.Provider);
-        Prepare(account, RealHome);
+        Prepare(account);
         var plan = DesktopPlan(account, app);
         if (plan.AppUserModelId is { } id)
         {
-            Apps.Activate(id, string.Join(' ', plan.Arguments.Select(a => a.Contains(' ') ? $"\"{a}\"" : a)));
+            Apps.Activate(id, ActivationArguments(plan));
             return;
         }
         var start = StartInfo(plan);
         // Electron would otherwise log into, and hold open, the console that started it.
         start.Environment["ELECTRON_NO_ATTACH_CONSOLE"] = "1";
-        using var process = Process.Start(start) ?? throw new GraftException("The app didn't start.");
+        KeepOutputToOurselves();
+        using var process = Start(start);
+    }
+
+    // The app would inherit a pipe that a script reads our output from, and the script would wait until the app closes.
+    internal static void KeepOutputToOurselves()
+    {
+        const uint inherit = 1;
+        foreach (var standard in new[] { -10, -11, -12 }) SetHandleInformation(GetStdHandle(standard), inherit, 0);
+    }
+
+    [DllImport("kernel32.dll")] private static extern nint GetStdHandle(int which);
+    [DllImport("kernel32.dll")] private static extern bool SetHandleInformation(nint handle, uint mask, uint flags);
+
+    // These choose who pays or where requests go. The rest of the family are preferences.
+    private static readonly string[] ClaudeKeys =
+        ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_OAUTH_TOKEN"];
+
+    /// What to know before opening an account, or null. Windows starts a packaged Claude with
+    /// the person's saved variables, which can't be taken out as they are for the other apps.
+    public static string? Warning(Account account) =>
+        account.Provider == Provider.Claude && !account.IsDefault && Apps.FindDesktop(Provider.Claude)?.AppUserModelId is not null
+            ? KeyWarning(SavedVariables()) : null;
+
+    internal static string? KeyWarning(IEnumerable<string> saved)
+    {
+        var found = ClaudeKeys.Intersect(saved, StringComparer.OrdinalIgnoreCase).ToList();
+        return found.Count == 0 ? null
+            : $"Windows has {string.Join(" and ", found)} saved for every program. Claude Code inside this Claude may use "
+                + "that instead of the account. To prevent that, delete it in Windows' environment variable settings.";
+    }
+
+    /// Names only: the values can be secret.
+    private static IEnumerable<string> SavedVariables()
+    {
+        foreach (var (root, path) in new[] { (Registry.CurrentUser, "Environment"),
+                     (Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment") })
+        {
+            string[] names = [];
+            try
+            {
+                using var key = root.OpenSubKey(path);
+                names = key?.GetValueNames() ?? [];
+            }
+            // Not a reason to keep the account from opening.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+            foreach (var name in names) yield return name;
+        }
+    }
+
+    /// The arguments as the single string that activation takes.
+    public static string ActivationArguments(LaunchPlan plan) => string.Join(' ', plan.Arguments.Select(Quoted));
+
+    // A backslash before the closing quote has to be doubled. No path has a quote inside it.
+    private static string Quoted(string argument) => !argument.Contains(' ') ? argument
+        : $"\"{argument}{new string('\\', argument.Length - argument.TrimEnd('\\').Length)}\"";
+
+    private static Process Start(ProcessStartInfo start)
+    {
+        try { return Process.Start(start) ?? throw new GraftException($"{start.FileName} didn't start."); }
+        catch (Win32Exception e) { throw new GraftException($"{start.FileName} didn't start: {e.Message}"); }
     }
 
     /// Runs the vendor's command in this console and returns its exit code.
     public static int Run(Account account, IReadOnlyList<string> args)
     {
         var exe = Apps.Cli(account.Provider);
-        Prepare(account, RealHome);
+        Prepare(account);
         var start = StartInfo(CliPlan(account, exe, args));
         start.WorkingDirectory = Environment.CurrentDirectory;
         ConsoleCancelEventHandler leaveToChild = (_, e) => e.Cancel = true;
         Console.CancelKeyPress += leaveToChild;
         try
         {
-            using var process = Process.Start(start) ?? throw new GraftException("The command didn't start.");
+            using var process = Start(start);
             process.WaitForExit();
             return process.ExitCode;
         }

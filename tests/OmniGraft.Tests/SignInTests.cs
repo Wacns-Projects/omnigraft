@@ -1,0 +1,128 @@
+using System.Buffers.Text;
+using System.Text;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+public sealed class SignInTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("og-signin-").FullName;
+    public void Dispose() => Files.DeleteTree(_root);
+
+    private void Write(string name, string text)
+    {
+        var path = Path.Combine(_root, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    private SignIn Read(Provider provider) => SignIn.Read(provider, _root, _root);
+
+    private static string Jwt(string payload) => "e30." + Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload)) + ".sig";
+
+    [Fact]
+    public void ChatGpt_email_comes_from_the_id_token()
+    {
+        Write("auth.json", $$$"""{"OPENAI_API_KEY":null,"tokens":{"refresh_token":"r","id_token":"{{{Jwt("""{"email":"you@example.com"}""")}}}"}}""");
+        Assert.Equal(new SignIn(true, "you@example.com"), Read(Provider.ChatGpt));
+    }
+
+    [Theory]
+    [InlineData("""{"OPENAI_API_KEY":"k"}""", true)]
+    [InlineData("""{"tokens":{"refresh_token":"r","id_token":7}}""", true)]
+    [InlineData("""{"tokens":{"refresh_token":"","id_token":"a.b.c"},"OPENAI_API_KEY":""}""", false)]
+    [InlineData("""{"tokens":null}""", false)]
+    [InlineData("{}", false)]
+    [InlineData("[]", null)]
+    [InlineData("{half", null)]
+    [InlineData("", null)]
+    public void ChatGpt_login_file_may_be_partial(string text, bool? signedIn)
+    {
+        Write("auth.json", text);
+        Assert.Equal(new SignIn(signedIn, null), Read(Provider.ChatGpt));
+    }
+
+    [Fact]
+    public void Nothing_saved_means_not_signed_in()
+    {
+        Assert.Equal(new SignIn(false, null), Read(Provider.ChatGpt));
+        Assert.Equal(new SignIn(false, null), Read(Provider.Claude));
+        Assert.Equal(new SignIn(null, null), Read(Provider.Antigravity));
+    }
+
+    [Fact]
+    public void Only_Claude_needs_a_word_before_signing_in()
+    {
+        Assert.Contains("email", SignIn.Caution(Provider.Claude));
+        Assert.Null(SignIn.Caution(Provider.ChatGpt));
+        Assert.Null(SignIn.Caution(Provider.Antigravity));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("a.b")]
+    [InlineData("a.!!!.c")]
+    [InlineData("a.bm90IGpzb24.c")]
+    public void Malformed_id_tokens_give_no_email(string? jwt) => Assert.Null(SignIn.EmailIn(jwt));
+
+    [Fact]
+    public void Id_token_without_an_email_gives_none()
+    {
+        Assert.Null(SignIn.EmailIn(Jwt("{}")));
+        Assert.Null(SignIn.EmailIn(Jwt("""{"email":null}""")));
+        Assert.Null(SignIn.EmailIn(Jwt("[]")));
+    }
+
+    [Theory]
+    [InlineData("""{"oauth:tokenCacheV2":"x"}""", true)]
+    [InlineData("""{"oauth:tokenCache":"x"}""", true)]
+    [InlineData("""{"oauth:tokenCache":null}""", false)]
+    [InlineData("""{"theme":"dark"}""", false)]
+    [InlineData("{half", null)]
+    public void Claude_is_signed_in_when_a_token_cache_is_saved(string config, bool? signedIn)
+    {
+        Write("config.json", config);
+        Assert.Equal(new SignIn(signedIn, null), Read(Provider.Claude));
+    }
+
+    [Fact]
+    public void Claude_command_line_login_counts()
+    {
+        Write(".credentials.json", "{}");
+        Assert.Equal(new SignIn(true, null), Read(Provider.Claude));
+    }
+
+    [Theory]
+    [InlineData(@".gemini\oauth_token", true)]
+    [InlineData(@".gemini\one\two\example-OAuth-Token.json", true)]
+    [InlineData(@".gemini\one\two\three\oauth-token", null)]
+    [InlineData(@".gemini\oauth-token\settings.json", null)]
+    [InlineData(@"oauth-token", null)]
+    public void Antigravity_token_file_is_looked_for_nearby(string file, bool? signedIn)
+    {
+        Write(file, "x");
+        Assert.Equal(new SignIn(signedIn, null), Read(Provider.Antigravity));
+    }
+
+    [Fact]
+    public void Antigravity_search_does_not_follow_links()
+    {
+        Write(@"elsewhere\oauth-token", "x");
+        Directory.CreateDirectory(Path.Combine(_root, ".gemini"));
+        Files.CreateJunction(Path.Combine(_root, ".gemini", "link"), Path.Combine(_root, "elsewhere"));
+        Assert.Null(Read(Provider.Antigravity).SignedIn);
+
+        Directory.CreateDirectory(Path.Combine(_root, "home"));
+        Files.CreateJunction(Path.Combine(_root, "home", ".gemini"), Path.Combine(_root, "elsewhere"));
+        Assert.Null(SignIn.Read(Provider.Antigravity, null, Path.Combine(_root, "home")).SignedIn);
+    }
+
+    [Fact]
+    public void Default_Antigravity_is_unknown_and_bad_folders_do_not_throw()
+    {
+        Assert.Equal(new SignIn(null, null), SignIn.Read(Account.Default(Provider.Antigravity)));
+        Assert.Equal(new SignIn(null, null), SignIn.Read(Provider.Claude, null, _root));
+    }
+}

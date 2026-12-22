@@ -15,8 +15,33 @@ public static class Files
         catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { return false; }
     }
 
-    public static bool IsInside(string path, string root) =>
-        Full(path).StartsWith(Full(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    public static bool IsInside(string path, string root)
+    {
+        root = Full(root);
+        if (!Path.EndsInDirectorySeparator(root)) root += Path.DirectorySeparatorChar;
+        path = Full(path);
+        return path.Length > root.Length && path.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// A junction or symbolic link, whether or not its target still exists.
+    public static bool IsLink(string path)
+    {
+        var info = new DirectoryInfo(path);
+        return info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint);
+    }
+
+    /// Windows won't replace a file while someone reads it, or open it while it is replaced.
+    internal static T Retry<T>(Func<T> action)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return action(); }
+            catch (Exception e) when (attempt < 100 && (e is UnauthorizedAccessException || IsInUse(e))) { Thread.Sleep(20); }
+        }
+    }
+
+    // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
+    internal static bool IsInUse(Exception e) => e is IOException && (e.HResult & 0xFFFF) is 32 or 33;
 
     /// Readers see the old file or the new one, never half of it.
     public static void WriteAtomic(string path, string text)
@@ -25,8 +50,14 @@ public static class Files
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            File.WriteAllText(temp, text);
-            File.Move(temp, path, overwrite: true);
+            // Not CreateNew: seen on Windows 11 build 26300 to fail with "already exists" in a folder reached through a junction.
+            using (var file = new FileStream(temp, FileMode.Create))
+            {
+                file.Write(Encoding.UTF8.GetBytes(text));
+                // On the disk before the rename, or a power cut could leave an empty file.
+                file.Flush(flushToDisk: true);
+            }
+            Retry(() => { File.Move(temp, path, overwrite: true); return true; });
         }
         finally { File.Delete(temp); }
     }
@@ -38,6 +69,7 @@ public static class Files
         if (!info.Exists) return;
         if (!info.Attributes.HasFlag(FileAttributes.ReparsePoint))
         {
+            if (info.Attributes.HasFlag(FileAttributes.ReadOnly)) info.Attributes &= ~FileAttributes.ReadOnly;
             foreach (var child in info.GetDirectories()) DeleteTree(child.FullName);
             foreach (var file in info.GetFiles())
             {
@@ -55,7 +87,10 @@ public static class Files
         target = Path.GetFullPath(target);
         if (target.StartsWith(@"\\")) throw new IOException("A junction needs a local target.");
         if (Path.Exists(link)) throw new IOException($"{link} already exists.");
-        Directory.CreateDirectory(link);
+        // Made under another name and then renamed, so that two openings of an account
+        // at once can't undo each other's link, and a crash can't leave an empty folder in its place.
+        var temp = link + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        Directory.CreateDirectory(temp);
         try
         {
             var substitute = Encoding.Unicode.GetBytes(@"\??\" + target);
@@ -68,11 +103,12 @@ public static class Files
             BitConverter.GetBytes((ushort)display.Length).CopyTo(data, 14);
             substitute.CopyTo(data, 16);
             display.CopyTo(data, 18 + substitute.Length);
-            using var handle = CreateFile(link, 0x40000000, 0, 0, 3, 0x02200000, 0);
-            if (handle.IsInvalid || !DeviceIoControl(handle, 0x000900A4, data, data.Length, 0, 0, out _, 0))
-                throw new IOException($"Could not link {link}.", new Win32Exception(Marshal.GetLastWin32Error()));
+            using (var handle = CreateFile(temp, 0x40000000, 0, 0, 3, 0x02200000, 0))
+                if (handle.IsInvalid || !DeviceIoControl(handle, 0x000900A4, data, data.Length, 0, 0, out _, 0))
+                    throw new IOException($"Could not link {link}.", new Win32Exception(Marshal.GetLastWin32Error()));
+            Directory.Move(temp, link);
         }
-        catch { Directory.Delete(link); throw; }
+        catch { Directory.Delete(temp); throw; }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

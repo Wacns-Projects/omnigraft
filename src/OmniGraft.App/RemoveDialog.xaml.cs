@@ -1,0 +1,56 @@
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Media;
+
+namespace OmniGraft.App;
+
+internal partial class RemoveDialog : Window
+{
+    private readonly MainModel model;
+    private readonly AccountRow row;
+
+    public RemoveDialog(Window owner, MainModel model, AccountRow row)
+    {
+        this.model = model;
+        this.row = row;
+        InitializeComponent();
+        Owner = owner;
+        Title = $"Remove {row.FullName}";
+        Question.Text = $"Remove “{row.Name}” from OmniGraft?";
+        if (row.Account.Imported)
+        {
+            Choices.Visibility = Visibility.Collapsed;
+            Explanation.Visibility = Visibility.Visible;
+            Explanation.Text = "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
+        }
+        if (row.WillClose)
+        {
+            Choices.Visibility = Visibility.Collapsed;
+            Fail($"“{row.Name}” is open. Close it first, then remove it.");
+        }
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        Loaded += (_, _) => Cancel.Focus();
+    }
+
+    private void ChoiceChanged(object sender, RoutedEventArgs e)
+    {
+        // Also raised while the window is still being built.
+        if (Accept is not null) Accept.Content = Delete.IsChecked == true ? "Remove and delete files" : "Remove";
+    }
+
+    private async void AcceptClick(object sender, RoutedEventArgs e)
+    {
+        Accept.IsEnabled = false;
+        if (await model.RemoveAsync(row, Delete.IsChecked == true) is { } problem) Fail(problem);
+        else Close();
+    }
+
+    private void Fail(string problem)
+    {
+        Accept.IsEnabled = !row.WillClose;
+        Problem.Text = problem;
+        Problem.Visibility = Visibility.Visible;
+        UIElementAutomationPeer.CreatePeerForElement(Problem).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+}

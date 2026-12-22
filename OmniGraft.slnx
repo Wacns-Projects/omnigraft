@@ -3,4 +3,5 @@
   <Project Path="src/OmniGraft.Cli/OmniGraft.Cli.csproj" />
   <Project Path="src/OmniGraft.App/OmniGraft.App.csproj" />
   <Project Path="tests/OmniGraft.Tests/OmniGraft.Tests.csproj" />
+  <Project Path="tests/OmniGraft.AppTests/OmniGraft.AppTests.csproj" />
 </Solution>

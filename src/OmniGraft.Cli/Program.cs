@@ -1,1 +1,388 @@
-return 0;
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using OmniGraft.Core;
+
+try
+{
+    return await Dispatch(args);
+}
+catch (UsageError e)
+{
+    Console.Error.WriteLine(e.Message);
+    Console.Error.WriteLine("Run 'omnigraft help' to see every command.");
+    return 2;
+}
+catch (GraftException e)
+{
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
+catch (Exception e)
+{
+    Console.Error.WriteLine($"Something went wrong: {e.Message}");
+    return 1;
+}
+
+static async Task<int> Dispatch(string[] args)
+{
+    if (args.Length == 0) return ShowHelp();
+    var command = args[0].ToLowerInvariant();
+    var rest = args[1..];
+
+    // Everything after the name belongs to the vendor's command, --help included.
+    if (command == "run" && rest.FirstOrDefault() is not ("--help" or "-h")) return Run(rest);
+
+    if (command is "help" or "--help" or "-h" or "/?" || rest.Any(a => a is "--help" or "-h")) return ShowHelp();
+    switch (command)
+    {
+        case "--version" or "-v" or "version":
+            Console.WriteLine("omnigraft " + Assembly.GetExecutingAssembly().GetName().Version!.ToString(3));
+            return 0;
+        case "list": return List(Read(rest, "omnigraft list [--json]", 0, 0, "--json"));
+        case "add": return Add(Read(rest, "omnigraft add <app> <name>", 2, 2));
+        case "open": return Open(Read(rest, "omnigraft open <app> <name>", 2, 2));
+        case "close": return Close(Read(rest, "omnigraft close <app> <name>", 2, 2));
+        case "login": return Login(Read(rest, "omnigraft login <app> <name>", 2, 2));
+        case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
+        case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
+        case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
+        case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher", 1, 1));
+        case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
+        case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
+        default: throw new UsageError($"There is no command called '{args[0]}'.");
+    }
+}
+
+static Input Read(string[] args, string usage, int least, int most, params string[] options)
+{
+    var words = args.Where(a => !a.StartsWith('-')).ToArray();
+    var chosen = args.Where(a => a.StartsWith('-')).Select(a => a.ToLowerInvariant()).ToHashSet();
+    if (chosen.FirstOrDefault(o => !options.Contains(o)) is { } unknown)
+        throw new UsageError($"'{unknown}' isn't an option here. Usage: {usage}");
+    if (words.Length < least || words.Length > most) throw new UsageError($"Usage: {usage}");
+    return new(words, chosen);
+}
+
+static Provider App(string text)
+{
+    try { return Providers.Parse(text); }
+    catch (GraftException e) { throw new UsageError(e.Message); }
+}
+
+static AccountStore Store() => new(AccountStore.DefaultRoot);
+static Account Chosen(Input input) => Store().Find(App(input.Words[0]), input.Words[1]);
+static string Title(Account a) => $"{Providers.Label(a.Provider)} ({a.Name})";
+static string Command(string verb, Account a) => $"omnigraft {verb} {Providers.Key(a.Provider)} {a.Name}";
+
+static int ShowHelp()
+{
+    Console.WriteLine(Help.Text);
+    return 0;
+}
+
+static int List(Input input)
+{
+    List<Running.Entry>? processes = null;
+    try { processes = Running.Snapshot(); }
+    catch (GraftException e) { Console.Error.WriteLine(e.Message); } // The rest of the list is still worth showing.
+    var apps = Enum.GetValues<Provider>().ToDictionary(p => p, Apps.FindDesktop);
+    var rows = Store().All().Select(a => (Account: a, Open: processes is null ? (bool?)null : Running.Find(a, processes, apps[a.Provider]) is not null, Login: SignIn.Read(a))).ToList();
+    if (input.Has("--json"))
+    {
+        WriteJson(rows.Select(r => new
+        {
+            app = Providers.Key(r.Account.Provider), name = r.Account.Name, isDefault = r.Account.IsDefault,
+            open = r.Open, signedIn = r.Login.SignedIn, email = r.Login.Email,
+            imported = r.Account.Imported, dataFolder = r.Account.DataDir, homeFolder = r.Account.HomeDir,
+        }));
+        return 0;
+    }
+    WriteTable(["APP", "NAME", "OPEN", "SIGNED IN"], rows.Select(r => new[]
+    {
+        Providers.Label(r.Account.Provider), r.Account.Name, r.Open switch { true => "yes", false => "no", null => "unknown" },
+        r.Login.SignedIn switch { true => r.Login.Email ?? "yes", false => "no", null => "unknown" },
+    }));
+    return 0;
+}
+
+static int Add(Input input)
+{
+    var account = Store().Add(App(input.Words[0]), input.Words[1]);
+    Console.WriteLine($"Added {Title(account)}. Its files are in {Path.GetDirectoryName(account.HomeDir)}.");
+    Console.WriteLine($"To sign in, run '{Command("open", account)}' and sign in there.");
+    if (SignIn.Caution(account.Provider) is { } caution) Console.WriteLine(caution);
+    if (account.Provider != Provider.Antigravity)
+        Console.WriteLine($"To sign in to the {Apps.CliName(account.Provider)} command, run '{Command("login", account)}'.");
+    return 0;
+}
+
+static int Open(Input input)
+{
+    var account = Chosen(input);
+    if (Launcher.Warning(account) is { } warning) Console.Error.WriteLine(warning);
+    Launcher.Open(account);
+    Console.WriteLine($"Opening {Title(account)}.");
+    if (!account.IsDefault && SignIn.Caution(account.Provider) is { } caution && SignIn.Read(account).SignedIn == false) Console.WriteLine(caution);
+    return 0;
+}
+
+static int Close(Input input)
+{
+    var account = Chosen(input);
+    if (Running.Find(account) is null)
+    {
+        Console.WriteLine($"{Title(account)} isn't open.");
+        return 0;
+    }
+    if (!Running.Close(account, TimeSpan.FromSeconds(15)))
+        throw new GraftException($"{Title(account)} is still open. It may be keeping itself in the tray: "
+            + "right-click its icon near the clock and choose Quit there.");
+    Console.WriteLine($"Closed {Title(account)}.");
+    return 0;
+}
+
+static int Run(string[] args)
+{
+    if (args.Length < 2) throw new UsageError("Usage: omnigraft run <app> <name> [--] [args...]");
+    var account = Store().Find(App(args[0]), args[1]);
+    return Launcher.Run(account, args[2..] is ["--", .. var after] ? after : args[2..]);
+}
+
+static int Login(Input input)
+{
+    var account = Chosen(input);
+    if (account.IsDefault)
+        throw new GraftException("The default account is the one you already use, and signing in again here could sign you out of it. "
+            + $"Sign in from {Providers.Label(account.Provider)} itself, or add another account with 'omnigraft add'.");
+    switch (account.Provider)
+    {
+        case Provider.ChatGpt: return Launcher.Run(account, ["login"]);
+        case Provider.Claude:
+            Console.WriteLine($"This signs in the claude command. The desktop app has its own sign-in: run '{Command("open", account)}'.");
+            return Launcher.Run(account, ["auth", "login"]);
+        default:
+            Console.WriteLine("Antigravity has no separate sign-in command.");
+            Console.WriteLine($"Run '{Command("open", account)}' and sign in inside the app, or run '{Command("run", account)}' and sign in when it asks.");
+            return 0;
+    }
+}
+
+static async Task<int> ShowUsage(Input input)
+{
+    IReadOnlyList<Account> accounts = input.Words.Length switch
+    {
+        0 => Store().All(),
+        1 => Store().All().Where(a => a.Provider == App(input.Words[0])).ToList(),
+        _ => [Chosen(input)],
+    };
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var readings = await Task.WhenAll(accounts.Select(a => Task.Run(() => ReadUsage(a, timeout.Token))));
+
+    if (input.Has("--json"))
+        WriteJson(readings.Select(r => new
+        {
+            app = Providers.Key(r.Account.Provider), name = r.Account.Name,
+            limits = r.Limits.Select(l => new { name = l.Name, remainingPercent = l.Remaining, resets = l.Resets }), error = r.Error,
+        }));
+    else
+    {
+        var rows = readings.Where(r => r.Error is null).SelectMany(r => r.Limits.Count == 0
+            ? [[Providers.Label(r.Account.Provider), r.Account.Name, "none reported", "-", "-"]]
+            : r.Limits.Select(l => new[]
+            {
+                // Rounded down, so a limit never looks better than it is.
+                Providers.Label(r.Account.Provider), r.Account.Name, l.Name, $"{Math.Floor(l.Remaining):0}%",
+                l.Resets?.ToLocalTime().ToString("ddd d MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-",
+            })).ToList();
+        if (rows.Count > 0) WriteTable(["APP", "NAME", "LIMIT", "LEFT", "RESETS"], rows);
+        foreach (var r in readings.Where(r => r.Error is not null)) Console.Error.WriteLine($"{Title(r.Account)}: {r.Error}");
+    }
+    // One that took too long may still be saving a sign-in.
+    await Usage.FinishAsync();
+    return readings.All(r => r.Error is not null) ? 1 : 0;
+}
+
+static async Task<Reading> ReadUsage(Account account, CancellationToken cancel)
+{
+    try { return new(account, await Usage.ReadAsync(account, cancel), null); }
+    catch (GraftException e) { return new(account, [], e.Message); }
+    catch (OperationCanceledException) { return new(account, [], "The service took too long to answer. Try again later."); }
+    catch (Exception e) { return new(account, [], $"Its usage couldn't be read ({e.GetType().Name})."); }
+}
+
+static int Rename(Input input)
+{
+    var renamed = Store().Rename(App(input.Words[0]), input.Words[1], input.Words[2]);
+    Console.WriteLine($"Renamed '{input.Words[1]}' to {Title(renamed)}.");
+    Console.WriteLine($"A desktop shortcut with the old name no longer works. To make a new one, run '{Command("shortcut", renamed)}'.");
+    return 0;
+}
+
+static int Remove(Input input)
+{
+    var account = Chosen(input);
+    if (account.IsDefault) throw new GraftException("The default account belongs to the app itself and can't be removed.");
+    RefuseIfOpen(account);
+
+    var delete = input.Has("--delete-data");
+    // An imported account's data folder still belongs to the tool that made it.
+    string[] own = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
+    if (delete)
+    {
+        Console.WriteLine($"This deletes the saved sign-in, settings and local history of {Title(account)}, and can't be undone:");
+        foreach (var folder in own) Console.WriteLine("  " + folder);
+        if (!input.Has("--yes") && !Confirm())
+        {
+            Console.WriteLine("Nothing was changed.");
+            return 1;
+        }
+        // It may have been opened while the question was on screen.
+        RefuseIfOpen(account);
+    }
+    Store().Remove(account.Provider, account.Name, delete);
+
+    Console.WriteLine($"Removed {Title(account)} from the list.");
+    if (!delete)
+    {
+        Console.WriteLine("Its files were kept, including any saved sign-in:");
+        foreach (var folder in own) Console.WriteLine("  " + folder);
+    }
+    else Console.WriteLine("Its files were deleted.");
+    if (account.Imported) Console.WriteLine($"The app data still belongs to the tool it was imported from and was kept in {account.DataDir}.");
+    return 0;
+}
+
+static void RefuseIfOpen(Account account)
+{
+    if (Running.Find(account) is not null)
+        throw new GraftException($"{Title(account)} is open. Quit it first, then remove it.");
+}
+
+static bool Confirm()
+{
+    if (Console.IsInputRedirected)
+        throw new GraftException("There is nobody here to confirm this, so nothing was changed. Add --yes to delete without asking.");
+    Console.Write("Type yes to delete: ");
+    return Console.ReadLine()?.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase) == true;
+}
+
+static int Import(Input input)
+{
+    if (input.Words[0].Equals("codex-switcher", StringComparison.OrdinalIgnoreCase)) return ImportSwitcher();
+    if (!input.Words[0].Equals("claude-graft", StringComparison.OrdinalIgnoreCase))
+        throw new UsageError($"OmniGraft can't import from '{input.Words[0]}'. Usage: omnigraft import claude-graft|codex-switcher");
+    var profiles = ClaudeGraft.Find();
+    if (profiles.Count == 0)
+    {
+        Console.WriteLine("No Claude Graft profiles were found. A profile shows up here after it has been opened once.");
+        return 0;
+    }
+    var store = Store();
+    foreach (var profile in profiles)
+    {
+        var saved = store.Saved();
+        if (saved.FirstOrDefault(a => a.DataDir is { } folder && Files.Same(folder, profile.DataDir)) is { } known)
+        {
+            Console.WriteLine($"Skipped '{profile.Name}': it is already here as {Title(known)}.");
+            continue;
+        }
+        var name = ClaudeGraft.AccountName(profile.Name, saved.Where(a => a.Provider == Provider.Claude).Select(a => a.Name));
+        Console.WriteLine($"Imported '{profile.Name}' as {Title(store.Import(Provider.Claude, name, profile.DataDir))}.");
+    }
+    Console.WriteLine("Imported profiles stay where Claude Graft keeps them, and both tools can open them.");
+    return 0;
+}
+
+static int ImportSwitcher()
+{
+    var logins = CodexSwitcher.Find();
+    if (logins.Count == 0)
+    {
+        Console.WriteLine("Codex Account Switcher has no accounts besides the active ones, which are the default accounts here.");
+        return 0;
+    }
+    var store = Store();
+    foreach (var login in logins)
+    {
+        var saved = store.Saved();
+        if (saved.FirstOrDefault(a => a.Source == login.Source) is { } known)
+        {
+            Console.WriteLine($"Skipped '{login.Name}': it is already here as {Title(known)}.");
+            continue;
+        }
+        var name = ClaudeGraft.AccountName(login.Name, saved.Where(a => a.Provider == login.Provider).Select(a => a.Name));
+        Console.WriteLine($"Added '{login.Name}' as {Title(store.Add(login.Provider, name, login.Source))}.");
+    }
+    Console.WriteLine("Open each one and sign in once. Saved logins aren't copied, because sharing one would sign one of the tools out.");
+    return 0;
+}
+
+static int Shortcut(Input input)
+{
+    var account = Chosen(input);
+    var launcher = FindLauncher() ?? throw new GraftException(
+        "OmniGraft.exe, which the shortcut would open, isn't in the folder above this command or beside it. Install OmniGraft again to put it back.");
+    Console.WriteLine($"Created {Shortcuts.Create(account, launcher)}.");
+    return 0;
+}
+
+// Released as OmniGraft.exe with this command in a "cli" folder below it. Windows
+// ignores case, so the name on disk is what tells the app from omnigraft.exe itself.
+static string? FindLauncher()
+{
+    var here = Files.Full(AppContext.BaseDirectory);
+    return new[] { Path.GetDirectoryName(here), here }.OfType<string>()
+        .SelectMany(folder => Directory.EnumerateFiles(folder, "OmniGraft.exe"))
+        .FirstOrDefault(file => Path.GetFileName(file) == "OmniGraft.exe");
+}
+
+static int Doctor()
+{
+    WriteTable(["APP", "DESKTOP APP", "COMMAND"], Enum.GetValues<Provider>().Select(p => new[]
+    {
+        Providers.Label(p), Installed(Apps.FindDesktop(p)?.Exe), $"{Apps.CliName(p)}: {Installed(Apps.FindCli(p))}",
+    }));
+    Console.WriteLine();
+    var store = Store();
+    Console.WriteLine($"OmniGraft folder:  {store.Root}{(Directory.Exists(store.Root) ? "" : " (made when you add the first account)")}");
+    Console.WriteLine($"Shortcuts:         {(FindLauncher() is { } launcher ? "open " + launcher : "not available, OmniGraft.exe was not found")}");
+    try { Console.WriteLine($"Accounts file:     fine, {store.Saved().Count} added"); }
+    catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException)
+    {
+        Console.WriteLine($"Accounts file:     problem. {e.Message}");
+        return 1;
+    }
+    return 0;
+}
+
+static string Installed(string? exe)
+{
+    if (exe is null) return "not found";
+    // A Store app's folder is Name_version_arch__publisher; its exe can carry Chromium's version instead.
+    var parts = exe.Split('\\');
+    var store = Array.FindIndex(parts, p => p.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
+    if (store >= 0 && store + 1 < parts.Length && parts[store + 1].Split('_') is [_, var packaged, ..]) return "found, " + packaged;
+    try { return FileVersionInfo.GetVersionInfo(exe).ProductVersion is { Length: > 0 } version ? "found, " + version.Trim() : "found"; }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "found"; }
+}
+
+static void WriteJson<T>(T value) =>
+    Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
+
+static void WriteTable(string[] header, IEnumerable<string[]> body)
+{
+    var rows = body.Prepend(header).ToList();
+    var widths = header.Select((_, column) => rows.Max(r => r[column].Length)).ToArray();
+    foreach (var row in rows)
+        Console.WriteLine(string.Join("  ", row.Select((cell, column) => cell.PadRight(widths[column]))).TrimEnd());
+}
+
+internal sealed record Input(string[] Words, HashSet<string> Options)
+{
+    public bool Has(string option) => Options.Contains(option);
+}
+
+internal sealed record Reading(Account Account, IReadOnlyList<Limit> Limits, string? Error);
+
+internal sealed class UsageError(string message) : Exception(message);

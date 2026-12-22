@@ -1,0 +1,48 @@
+internal static class Help
+{
+    public const string Text = """
+        omnigraft: use several Claude, ChatGPT and Antigravity accounts side by side.
+
+        Usage: omnigraft <command>
+
+        Accounts
+          list [--json]                      Show every account, and which are open and signed in
+          add <app> <name>                   Add an account
+          rename <app> <old> <new>           Give an account another name
+          remove <app> <name>                Take an account off the list and keep its files
+              --delete-data                  Delete its files too, after asking
+              --yes                          Don't ask
+          import claude-graft                Add the profiles you made in Claude Graft
+          import codex-switcher              Add the accounts in Codex Account Switcher, by name
+
+        Desktop apps
+          open <app> <name>                  Open the app as an account
+          close <app> <name>                 Ask the app to close
+          shortcut <app> <name>              Put a shortcut for an account on the desktop
+
+        Command line
+          run <app> <name> [--] [args...]    Run claude, codex or agy as an account
+          login <app> <name>                 Sign that command in
+
+        Information
+          usage [<app> [<name>]] [--json]    Show how much of each limit is left
+          doctor                             Check what is installed and what OmniGraft can find
+          help                               Show this text
+          --version                          Show the version
+
+        <app> is claude, chatgpt or antigravity. 'codex' and 'agy' work too.
+        The account you already use in each app is called 'default'.
+
+        Examples
+          omnigraft add chatgpt work
+          omnigraft open chatgpt work
+          omnigraft login claude work
+          omnigraft run claude work
+          omnigraft run codex work -- exec "explain this project"
+          omnigraft usage claude
+
+        Exit codes: 0 worked, 1 failed, 2 the command was typed wrongly.
+        'run' and 'login' return the exit code of the command they run.
+        'usage' fails only when no account could be read.
+        """;
+}

@@ -19,6 +19,8 @@ public sealed record Account
     public string? HomeDir { get; init; }
     /// The data folder belongs to another tool, so it is never deleted.
     public bool Imported { get; init; }
+    /// The entry in another tool's list that this account was made from.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; init; }
     public DateTimeOffset Created { get; init; }
 
     [JsonIgnore] public bool IsDefault => DataDir is null;

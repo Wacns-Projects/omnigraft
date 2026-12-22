@@ -1,0 +1,167 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using Microsoft.Win32;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>An account another tool has. With a data folder it is used where it is;
+/// without one, a new account is made that needs a sign-in.</summary>
+internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source);
+
+/// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
+internal interface IBackend
+{
+    IReadOnlyList<Account> Accounts();
+    bool Installed(Provider provider);
+    IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> accounts);
+    SignIn ReadSignIn(Account account);
+    Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel);
+    IReadOnlyList<Offer> ToImport();
+
+    Account Add(Provider provider, string name);
+    Account Import(string name, Offer offer);
+    Account Rename(Account account, string name);
+    void Remove(Account account, bool deleteFiles);
+    /// What to know before opening the account, or null.
+    string? Warning(Account account);
+    void Open(Account account);
+    bool Close(Account account);
+    void CreateShortcut(Account account);
+    void OpenTerminal(Account account);
+    void ShowFolder(Account account);
+
+    Settings LoadSettings();
+    void SaveSettings(Settings settings);
+    bool StartsWithWindows { get; set; }
+}
+
+internal sealed class LiveBackend : IBackend
+{
+    private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private static string StartCommand => $"\"{Environment.ProcessPath}\" --background";
+    private readonly AccountStore store = new(AccountStore.DefaultRoot);
+
+    public IReadOnlyList<Account> Accounts() => store.All();
+    public bool Installed(Provider provider) => Apps.FindDesktop(provider) is not null;
+
+    public IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> accounts)
+    {
+        var processes = Running.Snapshot();
+        var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
+        return accounts.Where(a => Running.Find(a, processes, apps[a.Provider]) is not null).ToList();
+    }
+
+    public SignIn ReadSignIn(Account account) => SignIn.Read(account);
+    public Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, cancel);
+
+    public IReadOnlyList<Offer> ToImport()
+    {
+        var saved = store.Saved();
+        // One tool's unreadable list only means it has nothing to offer.
+        IEnumerable<Offer> From(Func<IEnumerable<Offer>> find) { try { return find().ToList(); } catch (GraftException) { return []; } }
+        return
+        [
+            .. From(() => ClaudeGraft.Find().Where(p => !saved.Any(a => Files.Same(a.DataDir!, p.DataDir)))
+                .Select(p => new Offer(Provider.Claude, p.Name, "Claude Graft", p.DataDir, null))),
+            .. From(() => CodexSwitcher.Find().Where(l => !saved.Any(a => a.Source == l.Source))
+                .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source))),
+        ];
+    }
+
+    public Account Add(Provider provider, string name) => store.Add(provider, name);
+    public Account Import(string name, Offer offer) => offer.DataDir is { } folder
+        ? store.Import(offer.Provider, name, folder)
+        : store.Add(offer.Provider, name, offer.Source);
+    public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
+
+    public void Remove(Account account, bool deleteFiles)
+    {
+        if (Running.Find(account) is not null)
+            throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
+        store.Remove(account.Provider, account.Name, deleteFiles);
+    }
+
+    public string? Warning(Account account) => Launcher.Warning(account);
+    public void Open(Account account) => Launcher.Open(account);
+    public bool Close(Account account) => Running.Close(account, TimeSpan.FromSeconds(10));
+    public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
+
+    public void OpenTerminal(Account account)
+    {
+        var tool = CommandTool.Find(AppContext.BaseDirectory, Environment.GetEnvironmentVariable("PATH") ?? "")
+            ?? throw new GraftException("The omnigraft command isn't installed, so a terminal can't be opened as this account. " +
+                                        "Put omnigraft.exe in a folder on your PATH and try again.");
+        Apps.Cli(account.Provider);
+        // The pause keeps an error readable; without one the window closes with the command.
+        using var process = Process.Start(new ProcessStartInfo("cmd.exe", CommandTool.Arguments(tool, account))
+        {
+            UseShellExecute = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        });
+    }
+
+    public void ShowFolder(Account account)
+    {
+        var folder = account.Imported ? account.DataDir! : Path.GetDirectoryName(account.DataDir!)!;
+        if (!Directory.Exists(folder)) throw new GraftException($"{folder} is missing.");
+        using var process = Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } });
+    }
+
+    public Settings LoadSettings() => Settings.Load(store.Root);
+    public void SaveSettings(Settings settings) => settings.Save(store.Root);
+
+    public bool StartsWithWindows
+    {
+        get
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            return key?.GetValue("OmniGraft") as string == StartCommand;
+        }
+        set
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            if (value) key.SetValue("OmniGraft", StartCommand);
+            else key.DeleteValue("OmniGraft", throwOnMissingValue: false);
+        }
+    }
+}
+
+/// <summary>Finds omnigraft.exe. This app has the same file name on Windows, so
+/// only a console program counts.</summary>
+internal static class CommandTool
+{
+    public static string? Find(string appFolder, string path) =>
+        new[] { Path.Combine(appFolder, "cli"), Path.Combine(appFolder, "bin") }
+            .Concat(path.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim('"', ' ')))
+            .Where(Path.IsPathFullyQualified)
+            .Select(folder => Path.Combine(folder, "omnigraft.exe"))
+            .FirstOrDefault(IsConsoleProgram);
+
+    public static string Arguments(string tool, Account account) =>
+        $"/d /c \"\"{tool}\" run {Providers.Key(account.Provider)} {account.Name} || pause\"";
+
+    public static bool IsConsoleProgram(string exe)
+    {
+        try
+        {
+            using var reader = new BinaryReader(new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            reader.BaseStream.Position = 0x3C;
+            // Signature and file header are 24 bytes; the subsystem is 68 into the optional header.
+            reader.BaseStream.Position = reader.ReadInt32() + 24 + 68;
+            return reader.ReadUInt16() == 3;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+}
+
+internal static class Problem
+{
+    /// The message for the person: our own words when we have them, a plain fallback otherwise.
+    public static string Describe(Exception e, string fallback) => e switch
+    {
+        GraftException => e.Message,
+        UnauthorizedAccessException => fallback + " Windows denied access to a file it needs.",
+        IOException or Win32Exception => $"{fallback} Windows said: {e.Message}",
+        _ => fallback,
+    };
+}

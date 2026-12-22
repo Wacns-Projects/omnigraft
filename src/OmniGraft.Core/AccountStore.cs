@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace OmniGraft.Core;
@@ -18,19 +20,26 @@ public sealed class AccountStore(string root)
 
     public IReadOnlyList<Account> Saved()
     {
-        if (!File.Exists(ListFile)) return [];
         try
         {
-            var list = JsonSerializer.Deserialize<List<Account>>(File.ReadAllText(ListFile), Json);
-            if (list is null || list.Any(a => a?.DataDir is null || a.HomeDir is null || string.IsNullOrEmpty(a.Name)))
-                throw new JsonException();
-            return list;
+            // Strict, or a list saved in another encoding would quietly name different folders.
+            var text = Files.Retry(() => File.ReadAllText(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)));
+            var list = JsonSerializer.Deserialize<List<Account>>(text, Json);
+            return list is not null && list.All(IsUsable) ? list : throw new JsonException();
         }
-        catch (JsonException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
+        catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
             throw new GraftException($"{ListFile} can't be read, so nothing was changed. Fix it or move it aside.");
         }
     }
+
+    private static bool IsUsable(Account? a) =>
+        a is not null && Enum.IsDefined(a.Provider) && a.Name is not null && IsWord(a.Name) && !IsReserved(a.Name)
+        && IsFullPath(a.DataDir) && IsFullPath(a.HomeDir);
+
+    private static bool IsFullPath(string? path) =>
+        path is not null && !path.Contains('\0') && Path.IsPathFullyQualified(path);
 
     /// Every account, with each app's own default first.
     public IReadOnlyList<Account> All()
@@ -44,16 +53,19 @@ public sealed class AccountStore(string root)
         All().FirstOrDefault(a => a.Provider == provider && Named(a, name))
         ?? throw new GraftException($"No {Providers.Label(provider)} account called '{name}'. Run 'omnigraft list' to see them.");
 
-    public Account Add(Provider provider, string name) => Locked(list =>
+    public Account Add(Provider provider, string name, string? source = null) => Locked(list =>
     {
+        if (source is not null && list.Any(a => a.Source == source))
+            throw new GraftException($"'{name}' was already imported.");
         name = CheckName(list, provider, name);
         // A folder left from a removed account still holds its login.
         var folder = Path.Combine(Profiles, Providers.Key(provider), name);
-        for (var n = 2; Path.Exists(folder); n++)
+        // One missing from the disk may still belong to an account that was renamed.
+        for (var n = 2; Path.Exists(folder) || list.Any(a => Files.IsInside(a.DataDir!, folder) || Files.IsInside(a.HomeDir!, folder)); n++)
             folder = Path.Combine(Profiles, Providers.Key(provider), $"{name}-{n}");
         var account = new Account
         {
-            Provider = provider, Name = name, Created = DateTimeOffset.UtcNow,
+            Provider = provider, Name = name, Source = source, Created = DateTimeOffset.UtcNow,
             DataDir = Path.Combine(folder, "data"), HomeDir = Path.Combine(folder, "home"),
         };
         Directory.CreateDirectory(account.DataDir);
@@ -67,6 +79,7 @@ public sealed class AccountStore(string root)
     {
         if (list.Any(a => Files.Same(a.DataDir!, dataDir)))
             throw new GraftException($"{dataDir} is already in the list.");
+        if (!Directory.Exists(dataDir)) throw new GraftException($"There is no folder at '{dataDir}'.");
         name = CheckName(list, provider, name);
         var account = new Account
         {
@@ -95,14 +108,21 @@ public sealed class AccountStore(string root)
     {
         var index = IndexOf(list, provider, name);
         var account = list[index];
+        if (IsOpen(account))
+            throw new GraftException($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again.");
         if (deleteData)
         {
-            foreach (var folder in new[] { account.Imported ? null : account.DataDir, account.HomeDir })
+            string[] folders = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
+            // All of them first, so that a refusal deletes nothing.
+            foreach (var folder in folders)
+                if (!IsOwn(folder, account, list))
+                    throw new GraftException($"{folder} isn't a folder OmniGraft made for this account alone, so nothing was deleted.");
+            SetAside(folders, account);
+            try { foreach (var folder in folders) Files.DeleteTree(Aside(folder)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                if (folder is null) continue;
-                if (!Files.IsInside(folder, Profiles))
-                    throw new GraftException($"{folder} is outside OmniGraft's folder, so it was not deleted.");
-                Files.DeleteTree(folder);
+                throw new GraftException($"Only some files of '{account.Name}' could be deleted, so it is no longer signed in. "
+                    + "Remove it again to delete the rest.");
             }
             var parent = Path.GetDirectoryName(account.HomeDir!)!;
             if (Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
@@ -110,6 +130,54 @@ public sealed class AccountStore(string root)
         list.RemoveAt(index);
         return account;
     });
+
+    // Always the same name, so that removing again finds what an interrupted removal left.
+    private static string Aside(string folder) => Files.Full(folder) + ".removing";
+
+    /// Windows won't rename a folder while a file in it is open, so a command still running as
+    /// the account is noticed here, before anything is deleted.
+    private static void SetAside(string[] folders, Account account)
+    {
+        var moved = new List<string>();
+        try
+        {
+            foreach (var folder in folders)
+            {
+                Files.DeleteTree(Aside(folder));
+                if (!Directory.Exists(folder)) continue;
+                Directory.Move(folder, Aside(folder));
+                moved.Add(folder);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            foreach (var folder in moved) Files.Retry(() => { Directory.Move(Aside(folder), folder); return true; });
+            throw new GraftException($"Some files of '{account.Name}' are in use, so nothing was deleted. "
+                + $"Close {Providers.Label(account.Provider)} and any command using this account, then try again.");
+        }
+    }
+
+    /// The list can be edited by hand, so a folder is deleted only if it is one Add or
+    /// Import would make, no other account uses it, and no link leads out on the way to it.
+    private bool IsOwn(string folder, Account account, List<Account> list)
+    {
+        folder = Files.Full(folder);
+        if (!Files.IsInside(folder, Profiles)) return false;
+        var parts = Path.GetRelativePath(Profiles, folder).Split(Path.DirectorySeparatorChar);
+        if (parts.Length != 3 || !parts[0].Equals(Providers.Key(account.Provider), StringComparison.OrdinalIgnoreCase)
+            || !parts[1].All(IsWordCharacter) || parts[2].ToLowerInvariant() is not ("data" or "home")) return false;
+        if (list.Any(a => !ReferenceEquals(a, account) && (Files.Same(a.DataDir!, folder) || Files.Same(a.HomeDir!, folder)))) return false;
+        return !Files.IsLink(Profiles) && !Files.IsLink(Path.Combine(Profiles, parts[0]))
+            && !Files.IsLink(Path.Combine(Profiles, parts[0], parts[1]));
+    }
+
+    // Chromium holds this file open for as long as the app uses the folder.
+    private static bool IsOpen(Account account)
+    {
+        try { using var file = new FileStream(Path.Combine(account.DataDir!, "lockfile"), FileMode.Open, FileAccess.Read, FileShare.None); }
+        catch (Exception e) { return Files.IsInUse(e); }
+        return false;
+    }
 
     private static bool Named(Account a, string name) => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
 
@@ -124,14 +192,18 @@ public sealed class AccountStore(string root)
     private static string CheckName(List<Account> list, Provider provider, string name)
     {
         name = name.Trim();
-        // The name becomes a folder and a command-line word.
-        if (name.Length is 0 or > 40 || !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') || name[0] == '-')
+        if (!IsWord(name))
             throw new GraftException("Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'.");
         if (IsReserved(name)) throw new GraftException($"'{name}' is reserved. Choose another name.");
         if (list.Any(a => a.Provider == provider && Named(a, name)))
             throw new GraftException($"There is already a {Providers.Label(provider)} account called '{name}'.");
         return name;
     }
+
+    // The name becomes a folder and a command-line word.
+    private static bool IsWord(string name) => name.Length is > 0 and <= 40 && name.All(IsWordCharacter) && name[0] != '-';
+
+    private static bool IsWordCharacter(char c) => char.IsAsciiLetterOrDigit(c) || c is '-' or '_';
 
     private static bool IsReserved(string name)
     {
@@ -142,20 +214,32 @@ public sealed class AccountStore(string root)
 
     private T Locked<T>(Func<List<Account>, T> change)
     {
-        Directory.CreateDirectory(Root);
-        FileStream? gate = null;
-        for (var attempt = 0; gate is null; attempt++)
+        try
         {
-            try { gate = new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) when (attempt < 50) { Thread.Sleep(100); }
-            catch (IOException) { throw new GraftException("Another OmniGraft is busy. Try again in a moment."); }
-        }
-        using (gate)
-        {
+            Directory.CreateDirectory(Root);
+            using var gate = Gate();
             var list = Saved().ToList();
             var result = change(list);
             Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json));
             return result;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new GraftException($"The change to the account list couldn't be saved. {e.Message}");
+        }
+    }
+
+    private FileStream Gate()
+    {
+        for (var waited = Stopwatch.StartNew(); ;)
+        {
+            try { return new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+            catch (IOException e) when (Files.IsInUse(e))
+            {
+                if (waited.Elapsed > TimeSpan.FromSeconds(10))
+                    throw new GraftException("Another OmniGraft is busy. Try again in a moment.");
+                Thread.Sleep(Random.Shared.Next(10, 50));
+            }
         }
     }
 }

@@ -1,0 +1,475 @@
+using System.Globalization;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+public class AppTests
+{
+    private static readonly DateTimeOffset Now = new(2030, 5, 14, 10, 0, 0, TimeSpan.FromHours(2)); // a Tuesday
+    private static readonly CultureInfo British = CultureInfo.GetCultureInfo("en-GB");
+
+    [Theory]
+    [InlineData(2, "Resets 12:00")]
+    [InlineData(20, "Resets tomorrow 06:00")]
+    [InlineData(72, "Resets Fri 10:00")]
+    [InlineData(168, "Resets 21 May")]
+    [InlineData(-1, "Resets now")]
+    public void Reset_times_read_naturally(int hours, string expected) =>
+        Assert.Equal(expected, Wording.Resets(Now.AddHours(hours), Now, British));
+
+    [Fact]
+    public void Reset_times_use_the_local_clock()
+    {
+        Assert.Equal("Resets 12:00", Wording.Resets(new DateTimeOffset(2030, 5, 14, 10, 0, 0, TimeSpan.Zero), Now, British));
+        Assert.Equal("", Wording.Resets(null, Now, British));
+    }
+
+    [Theory]
+    [InlineData(100, "100% left")]
+    [InlineData(9.9, "9% left")]
+    [InlineData(0.4, "<1% left")]
+    [InlineData(0, "None left")]
+    public void The_amount_left_is_never_rounded_up(double left, string expected) => Assert.Equal(expected, Wording.Left(left));
+
+    private static Limit Low(DateTimeOffset? resets, double left = 5) => new("5-hour", left, resets);
+
+    [Fact]
+    public void A_low_limit_alerts_once_per_window()
+    {
+        var settings = new Settings();
+        Assert.False(LowUsage.Due(settings, "a", Low(Now.AddHours(2), 10), Now));
+        Assert.True(LowUsage.Due(settings, "a", Low(Now.AddHours(2)), Now));
+        Assert.False(LowUsage.Due(settings, "a", Low(Now.AddHours(2).AddSeconds(3), 2), Now));
+        Assert.False(LowUsage.Due(settings, "a", Low(null, 2), Now));
+        Assert.True(LowUsage.Due(settings, "b", Low(Now.AddHours(2)), Now));
+        Assert.True(LowUsage.Due(settings, "a", new("Weekly", 3, Now.AddDays(3)), Now));
+        Assert.True(LowUsage.Due(settings, "a", Low(Now.AddHours(7)), Now.AddHours(3)));
+    }
+
+    [Fact]
+    public void Without_a_reset_time_a_recovery_starts_a_new_window()
+    {
+        var settings = new Settings();
+        Assert.True(LowUsage.Due(settings, "a", Low(null), Now));
+        Assert.False(LowUsage.Due(settings, "a", Low(null, 1), Now));
+        Assert.False(LowUsage.Due(settings, "a", Low(null, 90), Now));
+        Assert.True(LowUsage.Due(settings, "a", Low(null), Now));
+    }
+
+    [Fact]
+    public void Alerts_can_be_turned_off() =>
+        Assert.False(LowUsage.Due(new Settings { AlertBelow = 0 }, "a", Low(Now.AddHours(1), 0), Now));
+
+    [Fact]
+    public void Settings_survive_a_restart_and_a_damaged_file()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            Assert.Equal(10, Settings.Load(folder).AlertBelow);
+            new Settings { AlertBelow = 20, ToldAboutTray = true, Alerted = { ["a|Weekly"] = Now } }.Save(folder);
+            var read = Settings.Load(folder);
+            Assert.Equal((20, true, Now), (read.AlertBelow, read.ToldAboutTray, read.Alerted["a|Weekly"]));
+            File.WriteAllText(Path.Combine(folder, "settings.json"), "{ oops");
+            Assert.Equal(10, Settings.Load(folder).AlertBelow);
+            File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "AlertBelow": 73, "Alerted": null }""");
+            Assert.Equal(10, Settings.Load(folder).AlertBelow);
+            Assert.Empty(Settings.Load(folder).Alerted);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public void Options_are_read_strictly()
+    {
+        Assert.Equal((Provider.ChatGpt, "work"), Options.Parse(["--open", "codex", "work"]).Open);
+        Assert.True(Options.Parse(["--background"]).Background);
+        Assert.Equal(2, Options.Parse(["--demo", "--text-scale", "200"]).TextScale);
+        foreach (var bad in new string[][] { ["--dmeo"], ["--open", "claude"], ["--open", "word", "a"], ["--theme", "dark"],
+                     ["--screenshot", "a.png"], ["--demo", "--theme", "pink"], ["--demo", "--open", "claude", "a"], ["--demo", "--text-scale", "9"] })
+            Assert.Throws<GraftException>(() => Options.Parse(bad));
+    }
+
+    [Fact]
+    public void Only_a_console_program_counts_as_the_command()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            var system = Environment.SystemDirectory;
+            // The app itself, a window program, has the same file name.
+            File.Copy(Path.Combine(system, "notepad.exe"), Path.Combine(folder, "OmniGraft.exe"));
+            Assert.Null(CommandTool.Find(folder, folder + ";relative;;"));
+            Directory.CreateDirectory(Path.Combine(folder, "cli"));
+            var tool = Path.Combine(folder, "cli", "omnigraft.exe");
+            File.Copy(Path.Combine(system, "where.exe"), tool);
+            Assert.Equal(tool, CommandTool.Find(folder, ""));
+            Assert.Equal(tool, CommandTool.Find(system, $"\"{Path.Combine(folder, "cli")}\""));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    private sealed class Clock { public DateTimeOffset Now = AppTests.Now; }
+
+    private static async Task<(MainModel Model, FakeBackend Backend, Clock Clock)> Loaded()
+    {
+        var (backend, clock) = (new FakeBackend(), new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        return (model, backend, clock);
+    }
+
+    private static AccountRow Row(MainModel model, string name) => model.Rows.Single(r => r.Name == name);
+
+    [Fact]
+    public async Task Usage_is_read_at_most_once_a_minute_and_never_when_signed_out()
+    {
+        var (model, backend, clock) = await Loaded();
+        Assert.Equal(["work"], backend.Reads);
+        Assert.Contains("sign in", Row(model, "new").UsageNote);
+        clock.Now += TimeSpan.FromSeconds(59);
+        await model.RefreshAsync(asked: true);
+        Assert.Single(backend.Reads);
+        Assert.Contains("checked less than a minute", model.Message);
+        clock.Now += TimeSpan.FromSeconds(1);
+        await model.RefreshAsync();
+        Assert.Equal(2, backend.Reads.Count);
+    }
+
+    [Fact]
+    public async Task Refresh_and_the_open_check_never_read_the_same_account_together()
+    {
+        var backend = new FakeBackend { SignedOut = true };
+        var model = new MainModel(backend);
+        backend.Open.Add("work");
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        await model.PollAsync();
+        Assert.Empty(backend.Reads);
+        backend.SignedOut = false;
+        await Task.WhenAll(model.PollAsync(), model.RefreshAsync(), model.PollAsync());
+        await Until(() => Row(model, "work").Limits.Count > 0);
+        Assert.Single(backend.Reads);
+    }
+
+    private static async Task Until(Func<bool> done)
+    {
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); !done(); await Task.Delay(10))
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task A_slow_read_does_not_hold_up_the_open_check()
+    {
+        var backend = new FakeBackend { SignedOut = true };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        backend.SignedOut = false;
+        backend.Open.Add("work");
+        backend.Slow = new();
+        await model.PollAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        backend.Open.Add("new");
+        await model.PollAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(Row(model, "new").IsOpen);
+        backend.Slow.SetResult();
+        await Until(() => Row(model, "work").Limits.Count > 0);
+    }
+
+    [Fact]
+    public async Task An_import_during_a_refresh_is_read_too()
+    {
+        var backend = new FakeBackend { Slow = new(), Offer = new(Provider.Claude, "Side", "Claude Graft", @"X:\side", null) };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        var refresh = model.RefreshAsync();
+        Assert.Equal("Refreshing…", model.RefreshState);
+        var import = model.ImportAsync();
+        await Until(() => backend.Reads.Contains("side"));
+        backend.Slow.SetResult();
+        await Task.WhenAll(refresh, import);
+        Assert.Equal(2, Row(model, "side").Limits.Count);
+        Assert.Equal("Signed in", Row(model, "side").Identity);
+        Assert.StartsWith("Updated", model.RefreshState);
+    }
+
+    [Fact]
+    public async Task Antigravity_is_not_asked_by_itself_before_a_sign_in_is_found()
+    {
+        var clock = new Clock();
+        var backend = new FakeBackend { Antigravity = true };
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        Assert.DoesNotContain("agy", backend.Reads);
+        Assert.Contains("choose Refresh", Row(model, "agy").UsageNote);
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshAsync(asked: true);
+        Assert.Contains("agy", backend.Reads);
+        // It answered, so it is signed in.
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshAsync();
+        Assert.Equal(2, backend.Reads.Count(r => r == "agy"));
+    }
+
+    [Fact]
+    public async Task Nothing_is_called_updated_when_every_read_failed()
+    {
+        var backend = new FakeBackend { UsageProblem = new GraftException("Offline.") };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        await model.RefreshAsync(asked: true);
+        Assert.Equal("", model.Updated);
+        Assert.Equal("", model.Message);
+    }
+
+    [Fact]
+    public async Task Old_figures_carry_their_day_and_drop_limits_that_have_reset()
+    {
+        var (model, backend, clock) = await Loaded();
+        backend.UsageProblem = new GraftException("The login has expired.");
+        clock.Now += TimeSpan.FromHours(20);
+        await model.RefreshAsync();
+        var row = Row(model, "work");
+        Assert.Equal("Weekly", Assert.Single(row.Limits).Name);
+        Assert.Equal(60, row.LowestLeft);
+        Assert.Contains("yesterday", row.UsageNote);
+        Assert.Equal("10:00", Wording.At(Now, Now.AddHours(1), British));
+        Assert.Equal("14 May 10:00", Wording.At(Now, Now.AddDays(3), British));
+    }
+
+    [Fact]
+    public async Task A_warning_is_shown_before_opening_only_once()
+    {
+        var (model, backend, _) = await Loaded();
+        backend.Caution = "Careful.";
+        await model.OpenAsync(Row(model, "work"));
+        Assert.Equal("Careful.", model.Message);
+        model.Say("");
+        await model.OpenAsync(Row(model, "work"));
+        Assert.Equal("", model.Message);
+    }
+
+    [Fact]
+    public async Task Adding_a_Claude_account_says_how_to_sign_in()
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        await model.AddAsync(Provider.Claude, "extra");
+        Assert.Contains("email address", model.Message);
+        await model.AddAsync(Provider.ChatGpt, "extra");
+        Assert.DoesNotContain("email address", model.Message);
+    }
+
+    [Fact]
+    public async Task List_items_have_names_a_screen_reader_can_say()
+    {
+        var (model, _, _) = await Loaded();
+        Assert.Equal("Claude", model.Groups[0].ToString());
+        Assert.StartsWith("Claude account work", Row(model, "work").ToString());
+        Assert.StartsWith("5-hour limit, Low: 6% left", Row(model, "work").Limits[0].ToString());
+    }
+
+    [Fact]
+    public void Each_home_folder_has_its_own_running_copy()
+    {
+        Assert.Equal(Program.InstanceName(@"C:\Users\you\.omnigraft"), Program.InstanceName(@"c:\users\YOU\x\..\.omnigraft\"));
+        Assert.NotEqual(Program.InstanceName(@"C:\Users\you\.omnigraft"), Program.InstanceName(@"C:\dev"));
+    }
+
+    [Fact]
+    public void An_old_shortcut_is_explained_without_the_command()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            var store = new AccountStore(folder);
+            store.Add(Provider.Claude, "client");
+            Assert.Equal("client", Program.ForShortcut(store, Provider.Claude, "CLIENT").Name);
+            var message = Assert.Throws<GraftException>(() => Program.ForShortcut(store, Provider.Claude, "work")).Message;
+            Assert.Contains("create a new one", message);
+            Assert.DoesNotContain("omnigraft list", message);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task Refresh_picks_up_accounts_changed_elsewhere()
+    {
+        var (model, backend, _) = await Loaded();
+        var kept = Row(model, "work");
+        backend.Hidden = "new";
+        await model.RefreshAsync();
+        Assert.DoesNotContain(model.Rows, r => r.Name == "new");
+        Assert.Same(kept, Row(model, "work"));
+    }
+
+    [Fact]
+    public async Task A_failed_read_shows_on_the_row_and_keeps_the_old_figures()
+    {
+        var (model, backend, clock) = await Loaded();
+        Assert.Equal(6, Row(model, "work").LowestLeft);
+        backend.UsageProblem = new GraftException("Claude didn't answer.");
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshAsync();
+        var row = Row(model, "work");
+        Assert.True(row.UsageFailed);
+        Assert.EndsWith("Claude didn't answer.", row.UsageNote);
+        Assert.Equal(2, row.Limits.Count);
+        Assert.Equal("", model.Message);
+
+        backend.UsageProblem = new InvalidOperationException("secret detail");
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshAsync();
+        Assert.DoesNotContain("secret", row.UsageNote);
+    }
+
+    [Fact]
+    public async Task A_low_limit_raises_one_alert()
+    {
+        var alerts = new List<string>();
+        var clock = new Clock();
+        var model = new MainModel(new FakeBackend(), () => clock.Now);
+        model.Alert += (title, text) => alerts.Add(title + ": " + text);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshAsync();
+        Assert.StartsWith("Claude usage is low: work: 5-hour limit, 6% left. Resets", Assert.Single(alerts));
+    }
+
+    [Fact]
+    public async Task The_default_account_is_first_and_is_never_closed_from_here()
+    {
+        var (model, backend, _) = await Loaded();
+        Assert.True(model.Groups[0].Rows[0].Account.IsDefault);
+        backend.Open.UnionWith(["default", "work"]);
+        await model.PollAsync();
+        Assert.Equal("Show", model.Groups[0].Rows[0].Action);
+        Assert.False(model.Groups[0].Rows[0].HasMenu);
+        Assert.Equal("Close", Row(model, "work").Action);
+        // Nothing to open for an app that isn't there.
+        Assert.False(model.Groups[1].HasRows);
+        Assert.Contains("isn’t installed", model.Groups[1].Missing);
+    }
+
+    [Fact]
+    public async Task An_unreadable_list_is_explained_and_can_be_tried_again()
+    {
+        var backend = new FakeBackend { ListProblem = new GraftException("accounts.json can't be read.") };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        Assert.Equal("accounts.json can't be read.", model.LoadError);
+        Assert.False(model.ShowsList);
+        backend.ListProblem = null;
+        await model.LoadAsync();
+        Assert.True(model.ShowsList);
+    }
+
+    [Fact]
+    public async Task The_demo_adds_renames_imports_and_removes()
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        Assert.Contains("already", await model.AddAsync(Provider.Claude, "work"));
+        Assert.Null(await model.AddAsync(Provider.Claude, "extra"));
+        Assert.Null(await model.RenameAsync(Row(model, "extra"), "other"));
+        await model.PollAsync();
+        var row = Row(model, "other");
+        Assert.Contains("open", await model.RemoveAsync(row, false));
+        await model.CloseAsync(row);
+        Assert.Null(await model.RemoveAsync(row, false));
+        Assert.DoesNotContain(model.Rows, r => r.Name == "other");
+        await model.ImportAsync();
+        Assert.Equal("From Claude Graft", Row(model, "side-project").Origin);
+        Assert.Equal("", model.ImportOffer);
+    }
+
+    [Fact]
+    public async Task The_tray_menu_lists_accounts_by_app_with_their_lowest_limit()
+    {
+        var (model, _, _) = await Loaded();
+        using var menu = new System.Windows.Forms.ContextMenuStrip();
+        Tray.Fill(menu.Items, model, () => { }, () => { });
+        var items = menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Select(i => i.Text!.Trim()).Where(t => t.Length > 0);
+        Assert.Equal(["Show OmniGraft", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Quit"], items);
+        Assert.False(menu.Items[2].Enabled);
+    }
+
+    /// A missing theme colour fails silently, and high contrast can't be tried here without changing Windows.
+    [Theory]
+    [InlineData("Light")]
+    [InlineData("Dark")]
+    [InlineData("HC")]
+    public void Every_theme_has_the_colours_the_window_uses(string theme)
+    {
+        _ = System.IO.Packaging.PackUriHelper.UriSchemePack;
+        _ = System.Windows.Application.ResourceAssembly;
+        var colours = new System.Windows.ResourceDictionary
+        {
+            Source = new Uri($"/PresentationFramework.Fluent;component/Themes/Fluent.{theme}.xaml", UriKind.Relative),
+        };
+        var used = Directory.GetFiles(AppSource(), "*.xaml")
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), @"\{DynamicResource (\w+)\}"))
+            .Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.NotEmpty(used);
+        used.Add("SolidBackgroundFillColorBaseBrush");
+        Assert.DoesNotContain(used, key => !colours.Contains(key));
+    }
+
+    private static string AppSource([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+        Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src", "OmniGraft.App");
+
+    /// One signed-in and one new Claude account; the other apps aren't installed.
+    private sealed class FakeBackend : IBackend
+    {
+        private readonly Settings settings = new();
+        public List<string> Reads { get; } = [];
+        public HashSet<string> Open { get; } = [];
+        public Exception? UsageProblem { get; set; }
+        public Exception? ListProblem { get; set; }
+        /// Holds up every usage read until it is finished.
+        public TaskCompletionSource? Slow { get; set; }
+        public Offer? Offer { get; set; }
+        public bool Antigravity { get; set; }
+        public string? Caution { get; set; }
+        private Account? imported;
+
+        private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
+
+        public IReadOnlyList<Account> Accounts() => ListProblem is { } e ? throw e
+            : new[] { Account.Default(Provider.Claude), Made("work"), Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
+                .Concat(imported is null ? [] : [imported])
+                .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
+                .Where(a => a.Name != Hidden).ToList();
+        public bool SignedOut { get; set; }
+        public string? Hidden { get; set; }
+        public bool Installed(Provider provider) => provider == Provider.Claude || Antigravity && provider == Provider.Antigravity;
+        public IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> accounts) => accounts.Where(a => Open.Contains(a.Name)).ToList();
+        public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
+            : new(account.Name is "work" or "side" && !SignedOut, null);
+        public async Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel)
+        {
+            lock (Reads) Reads.Add(account.Name);
+            if (Slow is { } slow) await slow.Task;
+            return UsageProblem is { } e ? throw e : [new("5-hour", 6, Now.AddHours(3)), new("weekly", 60, Now.AddDays(3))];
+        }
+        public Settings LoadSettings() => settings;
+        public void SaveSettings(Settings changed) { }
+        public bool StartsWithWindows { get; set; }
+        public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
+        public Account Add(Provider provider, string name) => throw new NotSupportedException();
+        public Account Import(string name, Offer offer) => imported = Made(name);
+        public Account Rename(Account account, string name) => throw new NotSupportedException();
+        public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
+        public string? Warning(Account account) => Caution;
+        void IBackend.Open(Account account) { }
+        public bool Close(Account account) => throw new NotSupportedException();
+        public void CreateShortcut(Account account) => throw new NotSupportedException();
+        public void OpenTerminal(Account account) => throw new NotSupportedException();
+        public void ShowFolder(Account account) => throw new NotSupportedException();
+    }
+}

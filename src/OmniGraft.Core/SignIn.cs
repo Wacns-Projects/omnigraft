@@ -1,8 +1,91 @@
+using System.Buffers.Text;
+using System.Text;
+using System.Text.Json;
+
 namespace OmniGraft.Core;
 
 /// <summary>Whether an account is signed in, and as whom. Null means it can't be told.</summary>
 public sealed record SignIn(bool? SignedIn, string? Email)
 {
+    private static readonly SignIn Unknown = new(null, null);
+
     /// Reads local files only. Never throws.
-    public static SignIn Read(Account account) => throw new NotImplementedException();
+    public static SignIn Read(Account account)
+    {
+        try
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return account.Provider switch
+            {
+                Provider.ChatGpt => Read(account.Provider, null, account.HomeDir ?? Launcher.ChosenHome("CODEX_HOME") ?? Path.Combine(home, ".codex")),
+                Provider.Claude => Read(account.Provider, account.DataDir ?? Usage.DefaultClaudeData(),
+                    account.HomeDir ?? Usage.DefaultClaudeHome),
+                // The default login is in Credential Manager, which is not ours to read.
+                _ => account.HomeDir is { } own ? Read(account.Provider, null, own) : Unknown,
+            };
+        }
+        catch (Exception) { return Unknown; }
+    }
+
+    /// What to know before signing in to an extra account, or null.
+    // Google, company and emailed-link sign-ins come back as a claude:// link, which Windows gives to one
+    // registered Claude, whichever asked. See ClaudeLinks.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
+    public static string? Caution(Provider provider) => provider == Provider.Claude
+        ? "Sign in with your email address and the code Claude emails you, not with Google, your company or an emailed link: those finish in the browser, which can sign in your usual Claude instead."
+        : null;
+
+    /// The same, for the folders given.
+    internal static SignIn Read(Provider provider, string? dataDir, string homeDir)
+    {
+        try
+        {
+            return provider switch
+            {
+                Provider.ChatGpt => ChatGpt(Path.Combine(homeDir, "auth.json")),
+                Provider.Claude => Claude(dataDir!, homeDir),
+                _ => Antigravity(Path.Combine(homeDir, ".gemini")),
+            };
+        }
+        catch (Exception) { return Unknown; }
+    }
+
+    private static SignIn ChatGpt(string file)
+    {
+        if (!File.Exists(file)) return new(false, null);
+        if (JsonFields.ReadFile(file) is not { ValueKind: JsonValueKind.Object } auth) return Unknown;
+        var tokens = auth.Field("tokens");
+        var signedIn = tokens.Field("refresh_token").Text() is not null || auth.Field("OPENAI_API_KEY").Text() is not null;
+        return new(signedIn, signedIn ? EmailIn(tokens.Field("id_token").Text()) : null);
+    }
+
+    /// The email in a JWT's middle part. The signature isn't checked: this is only a label.
+    internal static string? EmailIn(string? jwt)
+    {
+        if (jwt?.Split('.') is not [_, var payload, _]) return null;
+        try { return JsonFields.Parse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(payload)))?.Field("email").Text(); }
+        catch (FormatException) { return null; }
+    }
+
+    private static SignIn Claude(string dataDir, string homeDir)
+    {
+        if (File.Exists(Path.Combine(homeDir, ".credentials.json"))) return new(true, null);
+        var file = Path.Combine(dataDir, "config.json");
+        if (!File.Exists(file)) return new(false, null);
+        return JsonFields.ReadFile(file) is { ValueKind: JsonValueKind.Object } config
+            ? new(Usage.ClaudeCacheKeys.Any(k => config.Field(k) is not null), null) : Unknown;
+    }
+
+    private static SignIn Antigravity(string folder)
+    {
+        var info = new DirectoryInfo(folder);
+        if (!info.Exists || info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Unknown;
+        var found = info.EnumerateFiles("*", new EnumerationOptions
+        {
+            RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true,
+            AttributesToSkip = FileAttributes.ReparsePoint,
+        }).Any(f => f.Name.Contains("oauth", StringComparison.OrdinalIgnoreCase)
+            && f.Name.Contains("token", StringComparison.OrdinalIgnoreCase));
+        // The file's name isn't confirmed yet, so not finding one proves nothing.
+        return found ? new(true, null) : Unknown;
+    }
 }

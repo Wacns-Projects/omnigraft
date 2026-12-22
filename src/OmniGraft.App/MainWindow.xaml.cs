@@ -1,0 +1,111 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Media;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+internal partial class MainWindow : Window
+{
+    public static readonly DependencyProperty IsNarrowProperty =
+        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(MainWindow));
+
+    private readonly MainModel model;
+
+    public MainWindow(MainModel model)
+    {
+        this.model = model;
+        DataContext = model;
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(860 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 660;
+        model.MessageShown += () => (UIElementAutomationPeer.FromElement(MessageText)
+            ?? UIElementAutomationPeer.CreatePeerForElement(MessageText)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    /// Usage moves under the name when there isn't room beside it.
+    public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    /// How much of the list is scrolled out of view.
+    public double HiddenHeight => Scroller.ScrollableHeight * TextSize.Scale;
+
+    private static AccountRow Row(object sender) => (AccountRow)((FrameworkElement)sender).DataContext;
+
+    private async void OpenOrClose(object sender, RoutedEventArgs e)
+    {
+        var row = Row(sender);
+        await (row.WillClose ? model.CloseAsync(row) : model.OpenAsync(row));
+    }
+
+    private void ShowMenu(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.ContextMenu.PlacementTarget = button;
+        button.ContextMenu.Placement = PlacementMode.Bottom;
+        button.ContextMenu.IsOpen = true;
+    }
+
+    // Popups don't inherit the scale of the window they belong to.
+    private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
+
+    private async void BringForward(object sender, RoutedEventArgs e) => await model.OpenAsync(Row(sender));
+
+    private void AddAccount(object sender, RoutedEventArgs e)
+    {
+        if (model.ShowsList) NameDialog.Add(this, model).ShowDialog();
+    }
+
+    private void Rename(object sender, RoutedEventArgs e) => NameDialog.Rename(this, model, Row(sender)).ShowDialog();
+
+    private void Remove(object sender, RoutedEventArgs e) => new RemoveDialog(this, model, Row(sender)).ShowDialog();
+
+    private async void CreateShortcut(object sender, RoutedEventArgs e)
+    {
+        var row = Row(sender);
+        await model.DoAsync(b => b.CreateShortcut(row.Account), $"A shortcut to “{row.Name}” is on your desktop.", "The shortcut couldn’t be created.");
+    }
+
+    private async void OpenTerminal(object sender, RoutedEventArgs e)
+    {
+        var account = Row(sender).Account;
+        await model.DoAsync(b => b.OpenTerminal(account), "", "The terminal couldn’t be opened.");
+    }
+
+    private async void ShowFolder(object sender, RoutedEventArgs e)
+    {
+        var account = Row(sender).Account;
+        await model.DoAsync(b => b.ShowFolder(account), "", "The folder couldn’t be opened.");
+    }
+
+    private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
+    private async void Import(object sender, RoutedEventArgs e) => await model.ImportAsync();
+    private void Dismiss(object sender, RoutedEventArgs e) => model.Say("");
+
+    private async void TryAgain(object sender, RoutedEventArgs e)
+    {
+        await model.LoadAsync();
+        await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+    }
+}
+
+/// <summary>Shows something only when its text isn't empty.</summary>
+internal sealed class TextToVisibility : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+/// <summary>The "Text size" setting in Windows, which WPF doesn't apply by itself.</summary>
+internal static class TextSize
+{
+    public static double Scale { get; set; } =
+        Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility", "TextScaleFactor", 100) is int percent
+            ? Math.Clamp(percent, 100, 225) / 100.0 : 1;
+}

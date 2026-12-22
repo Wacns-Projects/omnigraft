@@ -1,0 +1,69 @@
+name: Bug report
+description: Something did not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Leave out tokens, emails, account names and your Windows user name.**
+        Check screenshots too. Never attach files from the `.omnigraft` folder.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which app is it about?
+      multiple: true
+      options: [Claude, ChatGPT / Codex, Antigravity, OmniGraft itself]
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. omnigraft add chatgpt work
+        2. omnigraft open chatgpt work
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: OmniGraft version
+      description: Shown by `omnigraft --version`.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: Version of the app it is about
+      placeholder: ChatGPT 26.1215
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `omnigraft doctor`
+      description: Its paths contain your Windows user name. Replace it with "you" before pasting.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send this
+      options:
+        - label: I removed tokens, emails, account names and my user name.
+          required: true

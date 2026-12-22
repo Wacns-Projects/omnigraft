@@ -1,0 +1,46 @@
+using System.Globalization;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>What the command line asked for. Anything unknown is refused, so a
+/// mistyped --demo never starts the real app.</summary>
+internal sealed record Options
+{
+    public bool Background { get; init; }
+    public bool Demo { get; init; }
+    public string? Screenshot { get; init; }
+    public string? Theme { get; init; }
+    public double? TextScale { get; init; }
+    public (Provider Provider, string Name)? Open { get; init; }
+
+    public static Options Parse(string[] args)
+    {
+        var options = new Options();
+        for (var i = 0; i < args.Length; i++)
+        {
+            var option = args[i];
+            string Next(string what) => ++i < args.Length ? args[i] : throw new GraftException($"{option} needs {what}.");
+            options = args[i] switch
+            {
+                "--background" => options with { Background = true },
+                "--demo" => options with { Demo = true },
+                "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
+                "--theme" => options with { Theme = Next("light or dark") },
+                "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
+                "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
+                _ => throw new GraftException($"OmniGraft doesn't know the option '{args[i]}'."),
+            };
+        }
+        if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
+        if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && options.TextScale is not null)
+            throw new GraftException("--screenshot, --theme and --text-scale only work together with --demo.");
+        if (options.Open is not null && (options.Demo || options.Background))
+            throw new GraftException("--open can't be combined with other options.");
+        return options;
+    }
+
+    private static double Percent(string text) =>
+        double.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value is >= 100 and <= 225
+            ? value / 100 : throw new GraftException("--text-scale needs a percentage from 100 to 225.");
+}

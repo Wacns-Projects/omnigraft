@@ -1,0 +1,306 @@
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+/// <summary>For tests that change variables of the whole process.</summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class ProcessEnvironment { public const string Name = "process environment"; }
+
+[Collection(ProcessEnvironment.Name)]
+public sealed class LauncherTests : IDisposable
+{
+    private const string Data = @"C:\graft 100%\é\data", Home = @"C:\graft 100%\é\home";
+    private static readonly Apps.Desktop Packaged = new(@"C:\Program Files\WindowsApps\x\app\x.exe", "Family_id!App");
+    private static readonly Apps.Desktop Plain = new(@"C:\apps\x.exe", null);
+
+    private static readonly string[] Removed =
+        ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS",
+         "OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_ORGANIZATION", "GEMINI_API_KEY", "GOOGLE_API_KEY",
+         "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_GEMINI_BASE_URL", "ELECTRON_RUN_AS_NODE", "CLAUDECODE",
+         "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "claude_test_x", "CODEX_HOME", "CODEX_API_KEY",
+         "CODEX_ELECTRON_USER_DATA_PATH", "AGY_TEST_X", "ANTIGRAVITY_TEST_X", "JETSKI_TEST_X"];
+    private static readonly string[] Kept =
+        ["CLAUDE_CODE_GIT_BASH_PATH", "CODEX_CA_CERTIFICATE", "CLAUDE_TEST_CA_CERTS", "NODE_EXTRA_CA_CERTS", "OMNIGRAFT_TEST_X"];
+
+    private readonly ScratchFolder _temp = new();
+    private readonly Dictionary<string, string?> _before = [];
+
+    public LauncherTests()
+    {
+        foreach (var name in Removed.Concat(Kept)) Set(name, "from outside");
+        // Given a value, so that the plans don't depend on this PC's own config files.
+        Set("GIT_CONFIG_GLOBAL", @"C:\mine\gitconfig");
+        Set("NPM_CONFIG_USERCONFIG", @"C:\mine\npmrc");
+    }
+
+    private void Set(string name, string? value)
+    {
+        _before.TryAdd(name, Environment.GetEnvironmentVariable(name));
+        Environment.SetEnvironmentVariable(name, value);
+    }
+
+    public void Dispose()
+    {
+        foreach (var (name, value) in _before) Environment.SetEnvironmentVariable(name, value);
+        _temp.Dispose();
+    }
+
+    private static Account Extra(Provider provider) =>
+        new() { Provider = provider, Name = "work", DataDir = Data, HomeDir = Home };
+
+    /// Checks the plan and the variables the program would really get.
+    private static void HasOnly(LaunchPlan plan, params (string Name, string Value)[] expected)
+    {
+        Assert.Equal(expected.OrderBy(e => e.Name), plan.Environment.Where(e => e.Value is not null)
+            .Select(e => (e.Key, e.Value!)).OrderBy(e => e.Key));
+        var final = Launcher.StartInfo(plan).Environment;
+        foreach (var name in Removed.Where(n => !expected.Any(e => e.Name == n))) Assert.False(final.ContainsKey(name), name);
+        foreach (var name in Kept) Assert.Equal("from outside", final[name]);
+        foreach (var (name, value) in expected) Assert.Equal(value, final[name]);
+    }
+
+    [Fact]
+    public void ClaudePlans()
+    {
+        var desktop = Launcher.DesktopPlan(Extra(Provider.Claude), Packaged);
+        HasOnly(desktop, ("CLAUDE_CONFIG_DIR", Home));
+        Assert.Equal(["--user-data-dir=" + Data], desktop.Arguments);
+        Assert.Equal(Packaged.AppUserModelId, desktop.AppUserModelId);
+        Assert.Null(Launcher.DesktopPlan(Extra(Provider.Claude), Plain).AppUserModelId);
+        HasOnly(Launcher.CliPlan(Extra(Provider.Claude), "claude.exe", []), ("CLAUDE_CONFIG_DIR", Home));
+    }
+
+    [Fact]
+    public void ChatGptPlans()
+    {
+        var desktop = Launcher.DesktopPlan(Extra(Provider.ChatGpt), Packaged);
+        HasOnly(desktop, ("CODEX_HOME", Home), ("CODEX_ELECTRON_USER_DATA_PATH", Data));
+        Assert.Equal(["--user-data-dir=" + Data], desktop.Arguments);
+        Assert.Null(desktop.AppUserModelId); // Activation would lose the variables.
+        HasOnly(Launcher.CliPlan(Extra(Provider.ChatGpt), "codex.exe", []), ("CODEX_HOME", Home));
+    }
+
+    [Fact]
+    public void AntigravityPlans()
+    {
+        (string, string)[] expected = [("USERPROFILE", Home), ("HOME", Home), ("AGY_CLI_FORCE_FILE_TOKEN_STORAGE", "1")];
+        var desktop = Launcher.DesktopPlan(Extra(Provider.Antigravity), Plain);
+        HasOnly(desktop, expected);
+        Assert.Equal(["--user-data-dir=" + Data], desktop.Arguments);
+        var cli = Launcher.CliPlan(Extra(Provider.Antigravity), "agy.exe", []);
+        HasOnly(cli, expected);
+        Assert.Equal(@"C:\mine\gitconfig", Launcher.StartInfo(cli).Environment["GIT_CONFIG_GLOBAL"]);
+        Assert.Equal(@"C:\mine\npmrc", Launcher.StartInfo(cli).Environment["NPM_CONFIG_USERCONFIG"]);
+    }
+
+    [Theory]
+    [InlineData(Provider.Claude)]
+    [InlineData(Provider.ChatGpt)]
+    [InlineData(Provider.Antigravity)]
+    public void DefaultAccountsAreNotRedirected(Provider provider)
+    {
+        var desktop = Launcher.DesktopPlan(Account.Default(provider), Packaged);
+        HasOnly(desktop);
+        Assert.Empty(desktop.Arguments);
+        Assert.Equal(Packaged.AppUserModelId, desktop.AppUserModelId);
+
+        var cli = Launcher.CliPlan(Account.Default(provider), "x.exe", ["--help"]);
+        Assert.Empty(cli.Environment);
+        Assert.Equal(["--help"], cli.Arguments);
+    }
+
+    [Theory]
+    [InlineData(Provider.Claude)]
+    [InlineData(Provider.ChatGpt)]
+    [InlineData(Provider.Antigravity)]
+    public void AnAccountsTerminalDoesNotRedirectOtherAccounts(Provider provider)
+    {
+        // As in a terminal inside an Antigravity account that was itself started from others.
+        Set("OMNIGRAFT_HOME", _temp.Root);
+        var home = _temp.At("profiles", "antigravity", "other", "home");
+        foreach (var name in new[] { "USERPROFILE", "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH" }) Set(name, home);
+        Set("AGY_CLI_FORCE_FILE_TOKEN_STORAGE", "1");
+        var real = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        foreach (var account in new[] { Account.Default(provider), Extra(provider) })
+        foreach (var plan in new[] { Launcher.DesktopPlan(account, Plain), Launcher.CliPlan(account, "x.exe", []) })
+        {
+            var final = Launcher.StartInfo(plan).Environment;
+            Assert.DoesNotContain(home, final.Values);
+            var moved = provider == Provider.Antigravity && !account.IsDefault;
+            Assert.Equal(moved ? Home : real, final["USERPROFILE"]);
+            Assert.Equal(moved, final.ContainsKey("AGY_CLI_FORCE_FILE_TOKEN_STORAGE"));
+        }
+    }
+
+    [Fact]
+    public void CommandArgumentsAreKeptAsGiven()
+    {
+        string[] args = ["exec", "say \"hi there\"", "", @"C:\a b\", "100%", "é", "--", "&calc"];
+        var plan = Launcher.CliPlan(Extra(Provider.ChatGpt), "codex.exe", args);
+        Assert.Equal(args, Launcher.StartInfo(plan).ArgumentList);
+    }
+
+    [Theory]
+    [InlineData(@"C:\plain\data")]
+    [InlineData(@"C:\with spaces\data dir")]
+    [InlineData(@"C:\100%TEMP%\é 日本\data")]
+    [InlineData(@"C:\with spaces\")]
+    public void ActivationArgumentsReadBackAsOneArgument(string folder)
+    {
+        var plan = Launcher.DesktopPlan(Extra(Provider.Claude) with { DataDir = folder }, Packaged);
+        var args = CommandLine.Parse("claude.exe " + Launcher.ActivationArguments(plan));
+        Assert.Equal(["claude.exe", "--user-data-dir=" + folder], args);
+    }
+
+    [Fact]
+    public void CommandsAreFoundFromInsideAnAntigravityAccount()
+    {
+        var agy = _temp.File("", "local", "agy", "bin", "agy.exe");
+        Set("LOCALAPPDATA", _temp.At("local"));
+        Set("USERPROFILE", _temp.At("work", "home"));
+        Assert.Equal(agy, Apps.FindCli(Provider.Antigravity));
+    }
+
+    [Fact]
+    public void ClaudeFoldersAreFoundFromInsideAnAntigravityAccount()
+    {
+        Set("APPDATA", _temp.At("roaming"));
+        Set("LOCALAPPDATA", _temp.At("local"));
+        Set("USERPROFILE", _temp.At("work", "home"));
+        _temp.File("""[{"name":"Work","folder":"Claude-Work"},{"name":"Home","folder":"Claude-Home"}]""", "roaming", "ClaudeGraft", "shortcuts.json");
+        _temp.File("{}", "roaming", "Claude-Work", "Local State");
+        _temp.File("{}", "local", "Claude-Data", "Claude-Home", "Local State");
+        Assert.Equal([_temp.At("roaming", "Claude-Work"), _temp.At("local", "Claude-Data", "Claude-Home")],
+            ClaudeGraft.Find().Select(p => p.DataDir));
+        Assert.StartsWith(_temp.Root, Usage.DefaultClaudeData());
+    }
+
+    [Fact]
+    public void CommandsAreNotTakenFromARelativeFolder()
+    {
+        var agy = _temp.File("", "tools é", "agy.exe");
+        Set("LOCALAPPDATA", _temp.At("local"));
+        Set("PATH", Path.GetRelativePath(Environment.CurrentDirectory, _temp.At("tools é")));
+        Assert.Null(Apps.FindCli(Provider.Antigravity));
+        Set("PATH", $"C:\\none;;\"{_temp.At("tools é")}\"");
+        Assert.Equal(agy, Apps.FindCli(Provider.Antigravity));
+    }
+
+    private Account Saved(Provider provider) => new()
+    {
+        Provider = provider, Name = "work", DataDir = _temp.At("work", "data"), HomeDir = _temp.At("work", "home"),
+    };
+
+    [Fact]
+    public void AntigravitySharesOnlyTheListedHomeFolders()
+    {
+        foreach (var name in new[] { ".ssh", ".config", "Documents", ".gemini", ".codex", ".claude", "AppData", "Other" })
+            _temp.File(name, "real home", name, "file.txt");
+        var account = Saved(Provider.Antigravity);
+        // This one the profile already has for itself.
+        var own = _temp.File("own", "work", "home", ".config", "own.txt");
+
+        for (var i = 0; i < 2; i++)
+        {
+            Launcher.Prepare(account, _temp.At("real home"));
+            Assert.Equal([".config", ".ssh", "Documents"],
+                Directory.GetFileSystemEntries(account.HomeDir!).Select(e => Path.GetFileName(e)!).Order(StringComparer.Ordinal));
+            Assert.Equal(".ssh", File.ReadAllText(Path.Combine(account.HomeDir!, ".ssh", "file.txt")));
+            Assert.Equal("own", File.ReadAllText(own));
+            Assert.False(File.Exists(Path.Combine(account.HomeDir!, ".config", "file.txt")));
+        }
+    }
+
+    [Fact]
+    public void AMovedDesktopAndDocumentsAreLinkedWhereTheyAre()
+    {
+        Set("OMNIGRAFT_HOME", _temp.At("omnigraft"));
+        _temp.File("cloud", "OneDrive", "Documents", "file.txt");
+        _temp.File("home", "real home", "Desktop", "file.txt");
+        var inside = _temp.Folder("omnigraft", "Desktop");
+        Assert.Empty(Launcher.MovedFolders("", _temp.At("missing")));
+        var moved = Launcher.MovedFolders(inside, _temp.At("OneDrive", "Documents"));
+        var account = Saved(Provider.Antigravity);
+        Launcher.Prepare(account, _temp.At("real home"), moved);
+        Assert.Equal("cloud", File.ReadAllText(Path.Combine(account.HomeDir!, "Documents", "file.txt")));
+        Assert.Equal("home", File.ReadAllText(Path.Combine(account.HomeDir!, "Desktop", "file.txt")));
+    }
+
+    [Fact]
+    public void AFolderThePersonChoseIsTheDefaultAccounts()
+    {
+        Set("OMNIGRAFT_HOME", _temp.At("omnigraft"));
+        var codex = _temp.Folder("codex");
+        _temp.File("""{"OPENAI_API_KEY":"made-up"}""", "codex", "auth.json");
+        Set("CODEX_HOME", codex);
+        Set("CLAUDE_CONFIG_DIR", _temp.At("claude"));
+        var start = Usage.CodexStart(Account.Default(Provider.ChatGpt), "codex.exe").Environment;
+        Assert.Equal(codex, start["CODEX_HOME"]);
+        Assert.False(start.ContainsKey("OPENAI_API_KEY"));
+        Assert.Equal(new SignIn(true, null), SignIn.Read(Account.Default(Provider.ChatGpt)));
+        Assert.Equal(_temp.At("claude"), Usage.DefaultClaudeHome);
+        Assert.Equal(Home, Usage.CodexStart(Extra(Provider.ChatGpt), "codex.exe").Environment["CODEX_HOME"]);
+
+        foreach (var other in new[] { _temp.At("omnigraft", "profiles", "chatgpt", "work", "home"), "relative", "" })
+        {
+            Set("CODEX_HOME", other);
+            Assert.Null(Launcher.ChosenHome("CODEX_HOME"));
+            Assert.False(Usage.CodexStart(Account.Default(Provider.ChatGpt), "codex.exe").Environment.ContainsKey("CODEX_HOME"));
+        }
+    }
+
+    [Fact]
+    public void ASavedKeyIsNamedBeforeClaudeOpens()
+    {
+        Assert.Null(Launcher.KeyWarning(["Path", "CLAUDE_CODE_GIT_BASH_PATH", "ANTHROPIC_MODEL"]));
+        Assert.Contains("ANTHROPIC_API_KEY", Launcher.KeyWarning(["Path", "anthropic_api_key"]));
+        Assert.Null(Launcher.Warning(Account.Default(Provider.Claude)));
+        Assert.Null(Launcher.Warning(Extra(Provider.ChatGpt)));
+    }
+
+    [Fact]
+    public void SignInFoldersAreNeverShared() =>
+        Assert.Empty(Launcher.SharedHomeFolders.Intersect([".gemini", ".codex", ".claude", ".omnigraft", "AppData"], StringComparer.OrdinalIgnoreCase));
+
+    [Fact]
+    public void SeveralOpensAtOnceCanAllPrepare()
+    {
+        foreach (var name in Launcher.SharedHomeFolders) _temp.File(name, "real home", name, "file.txt");
+        for (var round = 0; round < 10; round++)
+        {
+            var account = Saved(Provider.Antigravity) with { HomeDir = _temp.At("home" + round) };
+            Parallel.For(0, 4, _ => Launcher.Prepare(account, _temp.At("real home")));
+            Assert.All(Launcher.SharedHomeFolders,
+                name => Assert.Equal(name, File.ReadAllText(Path.Combine(account.HomeDir!, name, "file.txt"))));
+        }
+    }
+
+    [Theory]
+    [InlineData(Provider.Claude)]
+    [InlineData(Provider.ChatGpt)]
+    public void OtherAppsShareNothing(Provider provider)
+    {
+        _temp.Folder("real home", ".ssh");
+        var account = Saved(provider);
+        Launcher.Prepare(account, _temp.At("real home"));
+        Assert.True(Directory.Exists(account.DataDir));
+        Assert.Empty(Directory.GetFileSystemEntries(account.HomeDir!));
+    }
+
+    [Fact]
+    public void PreparingADefaultAccountDoesNothing()
+    {
+        Launcher.Prepare(Account.Default(Provider.Antigravity), _temp.Folder("real home", ".ssh"));
+        Assert.Equal([_temp.At("real home")], Directory.GetFileSystemEntries(_temp.Root));
+    }
+
+    [Fact]
+    public void AMissingImportedFolderIsNotMadeAgain()
+    {
+        var account = Saved(Provider.Claude) with { Imported = true };
+        Assert.Throws<GraftException>(() => Launcher.Prepare(account, _temp.Root));
+        Assert.False(Path.Exists(account.DataDir));
+    }
+}

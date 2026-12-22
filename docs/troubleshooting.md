@@ -1,0 +1,89 @@
+# Troubleshooting
+
+Start with:
+
+```powershell
+omnigraft doctor
+```
+
+It shows which apps and commands OmniGraft can find, and whether the account list
+can be read.
+
+## Windows says the installer is not recognised
+
+The installer is not code-signed, so SmartScreen warns about it. Check the file
+against `SHA256SUMS.txt` from the same release before you run it.
+
+## "omnigraft" is not recognised
+
+The installer does not add the command to your PATH. See
+[The omnigraft command](../README.md#the-omnigraft-command). Open a new terminal
+after you change PATH.
+
+If typing `omnigraft` opens the desktop window, PATH points at the main folder.
+Change it to the `cli` folder inside.
+
+## Signing in to an extra account opens or changes the usual one
+
+Your browser probably sent the sign-in link to the usual copy of the app. Windows
+gives these links to one copy, whichever asked. Closing the usual copy is not
+expected to help, because Windows would open it again for the link.
+
+1. Open the usual copy and check which account it is signed in to. If it changed,
+   sign in to your usual account there again.
+2. Open the extra account from OmniGraft and sign in again. For Claude, use your email
+   address and the code it emails you, not Google or company sign-in.
+
+If your usual account was signed out, please report it with the app's version.
+
+## Your browser signs in as the wrong person
+
+The browser is probably already signed in to the provider. Sign out there, or use a
+private window or another browser profile for the sign-in page.
+
+## "isn't installed"
+
+OmniGraft looks for the Windows desktop app and the command in their usual places.
+The command is also looked for on your PATH. Only an `.exe` counts, so a command
+installed through npm may not be found. Install the provider's Windows version.
+
+## An account is still open after you close it
+
+The app may be keeping itself in the tray. Right-click its icon near the clock and
+choose Quit.
+
+## Usage cannot be read
+
+- **Claude:** if it says the login has expired, open that Claude once and try again.
+  If it says there were too many checks, wait a few minutes.
+- **ChatGPT:** the `codex` command must be installed and the account signed in with
+  a ChatGPT plan, not an API key.
+- **Antigravity:** the `agy` command must be installed, up to date and signed in. For
+  an extra account, choose **Refresh** once after you sign in. Until then OmniGraft
+  may not be able to tell that you did, and does not ask by itself.
+
+## accounts.json can't be read
+
+Nothing was changed. Rename `%USERPROFILE%\.omnigraft\accounts.json` to keep a copy,
+then fix it or restore it from a backup. Without the file, OmniGraft starts with an
+empty list. The account folders are still in `profiles`.
+
+## You removed an account and want it back
+
+Unless you chose to delete its files, they are still in
+`%USERPROFILE%\.omnigraft\profiles`. Adding an account with the same name makes a
+new, empty folder. OmniGraft does not reuse the old one by itself.
+
+## Something is missing in Antigravity
+
+An extra Antigravity account has its own home folder, linked to
+[some of your real folders](how-it-works.md#antigravity). A tool that keeps its
+settings elsewhere in your home folder will not find them. Do not delete the
+account's folder by hand to start again, because of those links. Use
+`omnigraft remove antigravity <name> --delete-data`.
+
+## Reporting a problem
+
+Open an issue with the app's version and the output of `omnigraft doctor`. Its paths
+contain your Windows user name, so replace that first. Leave out tokens, emails and
+the contents of `.omnigraft`.

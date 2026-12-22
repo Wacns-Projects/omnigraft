@@ -1,0 +1,189 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace OmniGraft.Core;
+
+// Reading Claude's saved login and its usage follows ClaudeCredentials.cs, ClaudeInstallation.cs and
+// UsageApi.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
+public static partial class Usage
+{
+    internal static readonly string[] ClaudeCacheKeys = ["oauth:tokenCacheV2", "oauth:tokenCache"];
+
+    private static readonly HttpClient ClaudeHttp =
+        new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+
+    /// Not a record, so that nothing prints the value by accident.
+    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage)
+    {
+        public string Value => value;
+        public DateTimeOffset Expires => expires;
+        public bool ReadsUsage => readsUsage;
+    }
+
+    internal static string DefaultClaudeHome =>
+        Launcher.ChosenHome("CLAUDE_CONFIG_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+
+    internal static string DefaultClaudeData() => ClaudeDataFolder(
+        Apps.FindDesktop(Provider.Claude)?.AppUserModelId?.Split('!')[0], Apps.Roaming, Apps.Local);
+
+    /// Family is null when Claude isn't installed as a Windows package.
+    internal static string ClaudeDataFolder(string? family, string roaming, string local)
+    {
+        var plain = Path.Combine(roaming, "Claude");
+        if (family is null) return plain;
+        // Windows gives a packaged app a private AppData, and newer versions moved out of it again.
+        // An emptied folder can stay behind at the old place.
+        return new[]
+        {
+            Path.Combine(local, "Claude-Data", family.ToLowerInvariant()),
+            Path.Combine(local, "Packages", family, "LocalCache", "Roaming", "Claude"),
+            plain,
+        }.FirstOrDefault(f => File.Exists(Path.Combine(f, "Local State")) && File.Exists(Path.Combine(f, "config.json"))) ?? plain;
+    }
+
+    internal static async Task<IReadOnlyList<Limit>> ReadClaudeAsync(string dataDir, string homeDir, HttpClient http,
+        DateTimeOffset now, CancellationToken cancel)
+    {
+        var token = FindClaudeToken(dataDir, homeDir, now);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
+        try
+        {
+            using var response = await http.SendAsync(request, cancel);
+            if (response.StatusCode != HttpStatusCode.OK)
+                throw new GraftException(response.StatusCode switch
+                {
+                    HttpStatusCode.TooManyRequests => "Claude is getting too many usage checks. Wait a few minutes, then try again.",
+                    HttpStatusCode.Unauthorized => "Claude didn't accept this account's saved login. Open that Claude once to refresh it, then try again.",
+                    var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
+                });
+            return ParseClaude(await response.Content.ReadAsStringAsync(cancel));
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            throw new GraftException("Claude took too long to report usage. Try again in a moment.");
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException)
+        {
+            throw new GraftException("Claude couldn't be reached. Check your internet connection.");
+        }
+    }
+
+    /// An access token that still works: the desktop app's, else the command line's.
+    /// Refresh tokens are never used. Each works once, so using one would sign Claude out.
+    internal static string FindClaudeToken(string dataDir, string homeDir, DateTimeOffset now)
+    {
+        var desktop = DesktopTokens(dataDir, out var unreadable);
+        var commandLine = CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json")));
+        if (Best(desktop, now) is { } token) return token.Value;
+        if (commandLine is not null && Best([commandLine], now) is { } other) return other.Value;
+        throw new GraftException(
+            desktop.Count > 0 || commandLine is not null ? "This account's saved Claude login has expired. Open that Claude once to refresh it, then try again."
+            : unreadable ? "This account's saved Claude login can't be read. Open that Claude once, then try again."
+            : "This Claude account isn't signed in. Open it and sign in first.");
+    }
+
+    // Two minutes, so that it doesn't run out on the way.
+    internal static ClaudeToken? Best(IEnumerable<ClaudeToken> tokens, DateTimeOffset now) =>
+        tokens.Where(t => t.ReadsUsage && t.Expires > now.AddMinutes(2)).MaxBy(t => t.Expires);
+
+    private static List<ClaudeToken> DesktopTokens(string dataDir, out bool unreadable)
+    {
+        unreadable = false;
+        var config = JsonFields.ReadFile(Path.Combine(dataDir, "config.json"));
+        if (ClaudeCacheKeys.Select(k => config.Field(k).Text()).FirstOrDefault(v => v is not null) is not { } sealedCache) return [];
+        byte[]? plain = null;
+        try
+        {
+            if (SafeStorageKey(JsonFields.ReadFile(Path.Combine(dataDir, "Local State"))) is { } key)
+                plain = Decrypt(Convert.FromBase64String(sealedCache), key);
+            unreadable = plain is null;
+            return plain is null ? [] : ParseTokenCache(plain);
+        }
+        catch (Exception e) when (e is FormatException or CryptographicException or JsonException)
+        {
+            unreadable = true;
+            return [];
+        }
+        finally { CryptographicOperations.ZeroMemory(plain); }
+    }
+
+    // "DPAPI" and then the key, which Windows unlocks for the signed-in person only.
+    private static byte[]? SafeStorageKey(JsonElement? localState)
+    {
+        if (localState.Field("os_crypt").Field("encrypted_key").Text() is not { } text) return null;
+        var wrapped = Convert.FromBase64String(text);
+        return wrapped.AsSpan().StartsWith("DPAPI"u8)
+            ? ProtectedData.Unprotect(wrapped[5..], null, DataProtectionScope.CurrentUser) : null;
+    }
+
+    // Chromium's format: "v10", a 12-byte nonce, the text, a 16-byte tag.
+    internal static byte[]? Decrypt(byte[] data, byte[] key)
+    {
+        if (data.Length < 31 || !data.AsSpan().StartsWith("v10"u8)) return null;
+        var plain = new byte[data.Length - 31];
+        using var gcm = new AesGcm(key, 16);
+        gcm.Decrypt(data.AsSpan(3, 12), data.AsSpan(15, plain.Length), data.AsSpan(^16), plain);
+        return plain;
+    }
+
+    /// Each entry also holds a refresh token, which is left alone.
+    internal static List<ClaudeToken> ParseTokenCache(ReadOnlySpan<byte> json)
+    {
+        var root = JsonSerializer.Deserialize<JsonElement>(json);
+        var tokens = new List<ClaudeToken>();
+        if (root.ValueKind != JsonValueKind.Object) return tokens;
+        foreach (var entry in root.EnumerateObject())
+            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name)) is { } token)
+                tokens.Add(token);
+        return tokens;
+    }
+
+    internal static ClaudeToken? CommandLineToken(JsonElement? credentials)
+    {
+        var login = credentials.Field("claudeAiOauth");
+        return Token(login.Field("accessToken"), login.Field("expiresAt"), true);
+    }
+
+    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage) =>
+        // Anything else can't go in a header, and the error for trying could quote it.
+        value.Text() is { } text && text.All(c => c is > ' ' and < '\x7f')
+            && expires.Number() is >= 0 and <= 253402300799999 and var milliseconds
+            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage) : null;
+
+    // An entry's name ends in "https://host:scope scope". One that names no host gets the benefit of the doubt,
+    // but a token from another host must never be sent to this one.
+    private static bool ReadsUsage(string name)
+    {
+        if (!name.Contains("://")) return true;
+        var match = Regex.Match(name, @"https://api\.anthropic\.com/?(?::(?!\d)(?<scopes>[^/]*))?$", RegexOptions.IgnoreCase);
+        var scopes = match.Groups["scopes"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return match.Success && (scopes.Length == 0 || scopes.Contains("user:profile"));
+    }
+
+    internal static IReadOnlyList<Limit> ParseClaude(string body)
+    {
+        if (JsonFields.Parse(body) is not { ValueKind: JsonValueKind.Object } root) throw Unreadable();
+        var limits = new List<Limit>();
+        foreach (var (field, name) in new[] { ("five_hour", "5-hour"), ("seven_day", "Weekly") })
+        {
+            // Missing or null means the plan has no such limit. Anything else unreadable must not look like that.
+            if (root.Field(field) is not { } window) continue;
+            var used = window.Field("utilization").Number() ?? throw Unreadable();
+            limits.Add(LimitFromUsed(name, used, window.Field("resets_at").Date()));
+        }
+        foreach (var limit in root.Field("limits").Items())
+            if (limit.Field("kind").Text() == "weekly_scoped"
+                && limit.Field("scope").Field("model").Field("display_name").Text() is { } model
+                && (limit.Field("percent").Number() ?? limit.Field("utilization").Number()) is { } used)
+                limits.Add(LimitFromUsed($"{model} weekly", used, limit.Field("resets_at").Date()));
+        return limits.Count > 0 ? limits : throw new GraftException("Claude didn't report any limits for this account.");
+
+        static GraftException Unreadable() => new("Claude's usage answer has changed and can't be read. Check for an OmniGraft update.");
+    }
+}

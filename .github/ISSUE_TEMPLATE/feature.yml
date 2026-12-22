@@ -1,0 +1,11 @@
+name: Suggestion
+description: Something OmniGraft could do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the problem first, then any idea you have for solving it.
+    validations:
+      required: true

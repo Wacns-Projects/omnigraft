@@ -1,0 +1,68 @@
+namespace OmniGraft.Core;
+
+public static partial class Usage
+{
+    private static async Task<IReadOnlyList<Limit>> ReadAntigravityAsync(Account account, CancellationToken cancel)
+    {
+        var start = AntigravityStart(account, Apps.Cli(Provider.Antigravity));
+        // Links the person's folders before agy can make its own in their place.
+        Launcher.Prepare(account);
+        return await AskAntigravityAsync(start, CommandTimeout, cancel);
+    }
+
+    // "/usage" must reach agy exactly as written: a shell such as Git Bash turns it into a file path,
+    // and agy would then spend quota answering it as a question.
+    internal static System.Diagnostics.ProcessStartInfo AntigravityStart(Account account, string exe)
+    {
+        var start = CommandStart(account, exe, ["-p", "/usage", "--output-format", "json", "--print-timeout", "20s"]);
+        start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true";
+        return start;
+    }
+
+    // Programs that answered /usage as a question, which spends quota. They aren't asked again until they are updated.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Exe, DateTime Saved), bool> TooOld = new();
+
+    internal static async Task<IReadOnlyList<Limit>> AskAntigravityAsync(System.Diagnostics.ProcessStartInfo start,
+        TimeSpan timeout, CancellationToken cancel)
+    {
+        var program = (start.FileName, File.GetLastWriteTimeUtc(start.FileName));
+        if (TooOld.ContainsKey(program)) throw CannotReport();
+        var output = await WithCommandAsync(start, timeout, "Antigravity", async (process, stop) =>
+        {
+            process.StandardInput.Close();
+            return await process.StandardOutput.ReadToEndAsync(CancellationToken.None).WaitAsync(stop);
+        }, cancel);
+        if (AnsweredAsQuestion(output)) TooOld[program] = true;
+        return ParseAntigravity(output);
+    }
+
+    private static bool AnsweredAsQuestion(string output) =>
+        JsonFields.Parse(output) is { } answer && answer.Field("status").Text() == "SUCCESS"
+        && answer.Field("command").Field("name").Text() != "usage";
+
+    private static GraftException CannotReport() =>
+        new("This version of the Antigravity command can't report usage. Update it, then try again.");
+
+    internal static IReadOnlyList<Limit> ParseAntigravity(string output)
+    {
+        if (JsonFields.Parse(output) is not { } answer || answer.Field("status").Text() != "SUCCESS")
+            throw new GraftException("Antigravity couldn't report usage. Check that this account is signed in.");
+        if (AnsweredAsQuestion(output)) throw CannotReport();
+
+        var limits = new List<Limit>();
+        foreach (var group in answer.Field("command").Field("data").Field("groups").Items())
+        foreach (var bucket in group.Field("buckets").Items())
+            if (bucket.Field("remaining_fraction").Number() is { } left)
+                limits.Add(new(AntigravityName(group.Field("name").Text(), bucket.Field("window").Text()),
+                    Math.Clamp(left * 100, 0, 100), bucket.Field("reset_time").Date()));
+        return limits.Count > 0 ? limits : throw new GraftException("Antigravity didn't report any limits for this account.");
+    }
+
+    private static string AntigravityName(string? group, string? window)
+    {
+        window = window switch { "5h" => "5-hour", null => "usage", _ => window };
+        if (group is null) return char.ToUpperInvariant(window[0]) + window[1..];
+        if (group.EndsWith(" models", StringComparison.OrdinalIgnoreCase)) group = group[..^7];
+        return $"{group} {window}";
+    }
+}

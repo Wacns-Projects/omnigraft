@@ -9,10 +9,15 @@ public static class Apps
 {
     public sealed record Desktop(string Exe, string? AppUserModelId);
 
-    private static readonly string[] ClaudeFamilies = ["Claude_pzs8sxrjxfjjc", "AnthropicPBC.Claude_fnn82j28hfe8t"];
+    internal static readonly string[] ClaudeFamilies = ["Claude_pzs8sxrjxfjjc", "AnthropicPBC.Claude_fnn82j28hfe8t"];
     private static readonly string[] ChatGptFamilies = ["OpenAI.Codex_2p2nqsd0c76g0"];
 
-    private static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    // Windows works these folders out from USERPROFILE, which is an account's own folder
+    // when OmniGraft is started from inside an Antigravity account.
+    internal static string Local => Environment.GetEnvironmentVariable("LOCALAPPDATA") is { Length: > 0 } local
+        ? local : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    internal static string Roaming => Environment.GetEnvironmentVariable("APPDATA") is { Length: > 0 } roaming
+        ? roaming : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     public static Desktop? FindDesktop(Provider provider) => provider switch
@@ -43,7 +48,9 @@ public static class Apps
         };
         if (File.Exists(known)) return known;
         return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
-            .Select(folder => { try { return Path.Combine(folder.Trim('"'), exe); } catch (ArgumentException) { return ""; } })
+            .Select(folder => folder.Trim('"', ' '))
+            // A relative entry would run whatever is in the current folder.
+            .Where(Path.IsPathFullyQualified).Select(folder => Path.Combine(folder, exe))
             .FirstOrDefault(File.Exists);
     }
 

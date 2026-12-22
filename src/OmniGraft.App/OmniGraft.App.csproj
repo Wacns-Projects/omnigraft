@@ -4,8 +4,20 @@
     <AssemblyName>OmniGraft</AssemblyName>
     <RootNamespace>OmniGraft.App</RootNamespace>
     <UseWPF>true</UseWPF>
+    <!-- For the tray icon only. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\OmniGraft.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WPF0001: ThemeMode is marked experimental. WFO0003: WPF needs the DPI setting in the manifest. -->
+    <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+    <Resource Include="Assets\OmniGraft.ico" />
+    <InternalsVisibleTo Include="OmniGraft.AppTests" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="..\OmniGraft.Core\OmniGraft.Core.csproj" />
   </ItemGroup>
 </Project>

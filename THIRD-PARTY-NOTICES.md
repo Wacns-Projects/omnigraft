@@ -1,0 +1,121 @@
+# Third-party notices
+
+OmniGraft is under the MIT licence in [LICENSE](LICENSE). It contains or uses the
+work below.
+
+## Claude Graft
+
+<https://github.com/aaditya-v-more/claude-graft>
+
+Parts of OmniGraft are adapted from this project. Each adapted part carries a
+credit in the source.
+
+```text
+MIT License
+
+Copyright (c) 2026 Aaditya Vitthal More
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Codex Account Switcher
+
+<https://github.com/liuzhao1225/codex-account-switcher>
+
+Used as a reference for how Codex and Antigravity store sign-ins and report
+usage. Any adapted part carries a credit in the source.
+
+```text
+MIT License
+
+Copyright (c) 2026 liuzhao1225
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Velopack
+
+<https://github.com/velopack/velopack>
+
+Makes the installer. Its setup, update and uninstall program is part of the
+installed app.
+
+```text
+Copyright © 2021 Caelan Sayler
+Copyright © 2024 Velopack Ltd.
+
+Permission is hereby granted,  free of charge,  to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to  use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+```
+
+## .NET
+
+Released copies include the .NET runtime and the Windows Desktop runtime, which are
+under the MIT licence, copyright .NET Foundation and Contributors. Their full
+licences and notices are in the `licenses` folder of each release.
+
+## NuGet packages
+
+Included in OmniGraft:
+
+| Package | Version | Licence | Copyright |
+|---|---|---|---|
+| System.Management | 10.0.0 | MIT | Microsoft Corporation |
+| System.CodeDom (needed by System.Management) | 10.0.0 | MIT | Microsoft Corporation |
+| System.Security.Cryptography.ProtectedData | 10.0.0 | MIT | Microsoft Corporation |
+| Velopack | 1.2.161 | MIT | Velopack Ltd. |
+
+Used only to test OmniGraft, and not included in it:
+
+| Package | Version | Licence | Copyright |
+|---|---|---|---|
+| Microsoft.NET.Test.Sdk | 17.14.1 | MIT | Microsoft Corporation |
+| xunit | 2.9.3 | Apache-2.0 | .NET Foundation |
+| xunit.runner.visualstudio | 3.1.4 | Apache-2.0 | .NET Foundation |
