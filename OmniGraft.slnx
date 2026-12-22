@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/OmniGraft.Core/OmniGraft.Core.csproj" />
+  <Project Path="src/OmniGraft.Cli/OmniGraft.Cli.csproj" />
+  <Project Path="src/OmniGraft.App/OmniGraft.App.csproj" />
+  <Project Path="tests/OmniGraft.Tests/OmniGraft.Tests.csproj" />
+</Solution>

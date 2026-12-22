@@ -1,0 +1,57 @@
+using System.Text.Json.Serialization;
+
+namespace OmniGraft.Core;
+
+[JsonConverter(typeof(JsonStringEnumConverter<Provider>))]
+public enum Provider { Claude, ChatGpt, Antigravity }
+
+/// <summary>One account. The built-in default account has no folders: it is the
+/// vendor's own profile, which OmniGraft opens but never writes to.</summary>
+public sealed record Account
+{
+    public const string DefaultName = "default";
+
+    public required Provider Provider { get; init; }
+    public required string Name { get; init; }
+    /// The folder passed as --user-data-dir. Null for the default account.
+    public string? DataDir { get; init; }
+    /// CODEX_HOME, CLAUDE_CONFIG_DIR or, for Antigravity, the home folder.
+    public string? HomeDir { get; init; }
+    /// The data folder belongs to another tool, so it is never deleted.
+    public bool Imported { get; init; }
+    public DateTimeOffset Created { get; init; }
+
+    [JsonIgnore] public bool IsDefault => DataDir is null;
+
+    public static Account Default(Provider provider) => new() { Provider = provider, Name = DefaultName };
+}
+
+/// <summary>How to start a program as an account. A null value removes a variable.</summary>
+public sealed record LaunchPlan(string Exe, IReadOnlyList<string> Arguments,
+    IReadOnlyDictionary<string, string?> Environment, string? AppUserModelId = null);
+
+/// <summary>A usage limit, as the percentage left.</summary>
+public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets);
+
+/// <summary>Something the person can act on; shown without a stack trace.</summary>
+public sealed class GraftException(string message) : Exception(message);
+
+public static class Providers
+{
+    public static string Label(Provider p) => p switch
+    {
+        Provider.Claude => "Claude",
+        Provider.ChatGpt => "ChatGPT",
+        _ => "Antigravity",
+    };
+
+    public static string Key(Provider p) => p.ToString().ToLowerInvariant();
+
+    public static Provider Parse(string text) => text.ToLowerInvariant() switch
+    {
+        "claude" => Provider.Claude,
+        "chatgpt" or "codex" or "openai" => Provider.ChatGpt,
+        "antigravity" or "agy" => Provider.Antigravity,
+        _ => throw new GraftException($"Unknown app '{text}'. Use claude, chatgpt or antigravity."),
+    };
+}

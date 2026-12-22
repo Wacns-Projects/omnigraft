@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>OmniGraft</AssemblyName>
+    <RootNamespace>OmniGraft.App</RootNamespace>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OmniGraft.Core\OmniGraft.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,85 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace OmniGraft.Core;
+
+public static class Files
+{
+    public static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    public static bool Same(string a, string b)
+    {
+        try { return Full(a).Equals(Full(b), StringComparison.OrdinalIgnoreCase); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException) { return false; }
+    }
+
+    public static bool IsInside(string path, string root) =>
+        Full(path).StartsWith(Full(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// Readers see the old file or the new one, never half of it.
+    public static void WriteAtomic(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, text);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally { File.Delete(temp); }
+    }
+
+    /// Deletes a folder, dropping links inside it without touching their targets.
+    public static void DeleteTree(string path)
+    {
+        var info = new DirectoryInfo(path);
+        if (!info.Exists) return;
+        if (!info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            foreach (var child in info.GetDirectories()) DeleteTree(child.FullName);
+            foreach (var file in info.GetFiles())
+            {
+                if (file.IsReadOnly) file.IsReadOnly = false;
+                file.Delete();
+            }
+        }
+        Directory.Delete(path);
+    }
+
+    // Adapted from Junction.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
+    // Symbolic links need administrator rights; junctions do not.
+    public static void CreateJunction(string link, string target)
+    {
+        target = Path.GetFullPath(target);
+        if (target.StartsWith(@"\\")) throw new IOException("A junction needs a local target.");
+        if (Path.Exists(link)) throw new IOException($"{link} already exists.");
+        Directory.CreateDirectory(link);
+        try
+        {
+            var substitute = Encoding.Unicode.GetBytes(@"\??\" + target);
+            var display = Encoding.Unicode.GetBytes(target);
+            var data = new byte[20 + substitute.Length + display.Length];
+            BitConverter.GetBytes(0xA0000003u).CopyTo(data, 0);
+            BitConverter.GetBytes((ushort)(data.Length - 8)).CopyTo(data, 4);
+            BitConverter.GetBytes((ushort)substitute.Length).CopyTo(data, 10);
+            BitConverter.GetBytes((ushort)(substitute.Length + 2)).CopyTo(data, 12);
+            BitConverter.GetBytes((ushort)display.Length).CopyTo(data, 14);
+            substitute.CopyTo(data, 16);
+            display.CopyTo(data, 18 + substitute.Length);
+            using var handle = CreateFile(link, 0x40000000, 0, 0, 3, 0x02200000, 0);
+            if (handle.IsInvalid || !DeviceIoControl(handle, 0x000900A4, data, data.Length, 0, 0, out _, 0))
+                throw new IOException($"Could not link {link}.", new Win32Exception(Marshal.GetLastWin32Error()));
+        }
+        catch { Directory.Delete(link); throw; }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFile(string name, uint access, uint share, nint security,
+        uint disposition, uint flags, nint template);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool DeviceIoControl(SafeFileHandle handle, uint code, byte[] input, int inputLength,
+        nint output, int outputLength, out int returned, nint overlapped);
+}

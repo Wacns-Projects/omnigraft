@@ -1,0 +1,117 @@
+using System.Runtime.InteropServices;
+using System.Xml.Linq;
+
+namespace OmniGraft.Core;
+
+/// <summary>Where each vendor's programs are. Looked up on every launch, because
+/// a Store update moves the folder.</summary>
+public static class Apps
+{
+    public sealed record Desktop(string Exe, string? AppUserModelId);
+
+    private static readonly string[] ClaudeFamilies = ["Claude_pzs8sxrjxfjjc", "AnthropicPBC.Claude_fnn82j28hfe8t"];
+    private static readonly string[] ChatGptFamilies = ["OpenAI.Codex_2p2nqsd0c76g0"];
+
+    private static string Local => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    public static Desktop? FindDesktop(Provider provider) => provider switch
+    {
+        Provider.Claude => Existing(Path.Combine(Local, "AnthropicClaude", "claude.exe")) ?? Packaged(ClaudeFamilies),
+        Provider.ChatGpt => Packaged(ChatGptFamilies),
+        _ => Existing(Path.Combine(Local, "Programs", "antigravity", "Antigravity.exe")),
+    };
+
+    public static Desktop RequireDesktop(Provider provider) => FindDesktop(provider)
+        ?? throw new GraftException($"{Providers.Label(provider)} for Windows isn't installed.");
+
+    public static string CliName(Provider provider) => provider switch
+    {
+        Provider.Claude => "claude",
+        Provider.ChatGpt => "codex",
+        _ => "agy",
+    };
+
+    public static string? FindCli(Provider provider)
+    {
+        var exe = CliName(provider) + ".exe";
+        var known = provider switch
+        {
+            Provider.Claude => Path.Combine(Home, ".local", "bin", exe),
+            Provider.ChatGpt => Path.Combine(Local, "Programs", "OpenAI", "Codex", "bin", exe),
+            _ => Path.Combine(Local, "agy", "bin", exe),
+        };
+        if (File.Exists(known)) return known;
+        return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(folder => { try { return Path.Combine(folder.Trim('"'), exe); } catch (ArgumentException) { return ""; } })
+            .FirstOrDefault(File.Exists);
+    }
+
+    public static string Cli(Provider provider) => FindCli(provider)
+        ?? throw new GraftException($"The '{CliName(provider)}' command isn't installed.");
+
+    private static Desktop? Existing(string exe) => File.Exists(exe) ? new(exe, null) : null;
+
+    private static Desktop? Packaged(string[] families)
+    {
+        foreach (var family in families)
+        foreach (var folder in PackageFolders(family))
+        {
+            try
+            {
+                if (FromManifest(folder, File.ReadAllText(Path.Combine(folder, "AppxManifest.xml")), family) is { } app
+                    && File.Exists(app.Exe)) return app;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException) { }
+        }
+        return null;
+    }
+
+    public static Desktop? FromManifest(string folder, string manifest, string family)
+    {
+        var app = XDocument.Parse(manifest).Descendants().FirstOrDefault(e => e.Name.LocalName == "Application");
+        return app?.Attribute("Id")?.Value is { Length: > 0 } id && app.Attribute("Executable")?.Value is { Length: > 0 } exe
+            ? new(Path.GetFullPath(Path.Combine(folder, exe)), family + "!" + id) : null;
+    }
+
+    // Package lookup and activation follow PackagedClaude.cs in Claude Graft,
+    // (c) 2026 Aaditya Vitthal More, MIT.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetPackagesByPackageFamily(string family, ref uint count, nint[]? names, ref uint length, char[]? buffer);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetPackagePathByFullName(string name, ref uint length, char[]? path);
+
+    private static IEnumerable<string> PackageFolders(string family)
+    {
+        uint count = 0, length = 0;
+        const int insufficientBuffer = 122;
+        if (GetPackagesByPackageFamily(family, ref count, null, ref length, null) != insufficientBuffer) yield break;
+        var names = new nint[count];
+        var buffer = new char[length];
+        if (GetPackagesByPackageFamily(family, ref count, names, ref length, buffer) != 0) yield break;
+        foreach (var name in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries).Take((int)count))
+        {
+            uint size = 0;
+            if (GetPackagePathByFullName(name, ref size, null) != insufficientBuffer) continue;
+            var path = new char[size];
+            if (GetPackagePathByFullName(name, ref size, path) == 0) yield return new string(path, 0, (int)size - 1);
+        }
+    }
+
+    public static void Activate(string appUserModelId, string arguments)
+    {
+        var manager = (IApplicationActivationManager)new ApplicationActivationManager();
+        var result = manager.ActivateApplication(appUserModelId, arguments, 2, out _);
+        if (result < 0) throw new GraftException($"Windows couldn't open the app (0x{result:X8}).");
+    }
+
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+    private class ApplicationActivationManager;
+
+    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IApplicationActivationManager
+    {
+        [PreserveSig] int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id,
+            [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint processId);
+    }
+}
