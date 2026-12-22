@@ -83,6 +83,13 @@ the same release:
 Get-FileHash .\OmniGraft-*-Setup.exe -Algorithm SHA256
 ```
 
+From 0.3.1, the [GitHub CLI](https://cli.github.com) can also prove that a file was built by this
+project on GitHub:
+
+```powershell
+gh attestation verify (Get-Item .\OmniGraft-*-Setup.exe) --repo wacns/omnigraft
+```
+
 Prefer not to install? Download the portable zip, unpack the whole folder and run
 `OmniGraft.exe`. The portable copy does not update itself.
 

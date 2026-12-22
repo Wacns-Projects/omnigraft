@@ -1,4 +1,4 @@
-# The headings of GitHub's generated release notes. pr-title.yml adds the labels.
+# The headings of GitHub's generated release notes. pull-request.yml adds the labels.
 changelog:
   exclude:
     labels: [skip notes]

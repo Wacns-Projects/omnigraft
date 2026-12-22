@@ -51,6 +51,9 @@ app, contact a provider, or read a real sign-in.
 - Say what you tested by hand, and with which app versions.
 - Check that nothing contains a token, email, account name or your user folder.
 
+`main` is protected. A pull request can be merged when GitHub has built and tested it, checked its
+title, and looked for security problems in the code and in new packages.
+
 ## Making a release
 
 1. Set the version in `Directory.Build.props` and update `CHANGELOG.md`, in a pull request such as

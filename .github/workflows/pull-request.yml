@@ -1,15 +1,15 @@
-name: Pull request title
+name: Pull request
 
-# pull_request_target may write labels on pull requests from forks. That is safe only because
-# this job never checks out or runs anything from the pull request. Keep it so.
+# Not pull_request_target, which would let pull requests from forks run with write access. Theirs
+# get the same checks, but a maintainer sets their labels.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions: {}
 
 concurrency:
-  group: pr-title-${{ github.event.pull_request.number }}
+  group: pull-request-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -17,7 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      issues: write # to create a missing label
       pull-requests: write
     steps:
       - name: Check the title and set its label
@@ -26,6 +25,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
           TITLE: ${{ github.event.pull_request.title }}
+          OWN: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           pattern='^(feat|fix|perf|docs|refactor|test|build|ci|chore|style|revert)(\([a-z0-9-]+\))?(!)?: (.+)$'
           if ! [[ $TITLE =~ $pattern ]] || (( ${#BASH_REMATCH[4]} > 72 )); then
@@ -33,22 +33,34 @@ jobs:
             exit 1
           fi
           case ${BASH_REMATCH[1]} in
-            feat) want='enhancement' color=a2eeef ;;
-            fix) want='bug' color=d73a4a ;;
-            perf) want='performance' color=fbca04 ;;
-            docs) want='documentation' color=0075ca ;;
-            revert) want='' color='' ;;
-            *) want='maintenance' color=c5def5 ;;
+            feat) want='enhancement' ;;
+            fix) want='bug' ;;
+            perf) want='performance' ;;
+            docs) want='documentation' ;;
+            revert) want='' ;;
+            *) want='maintenance' ;;
           esac
           if [[ -n ${BASH_REMATCH[3]} ]]; then breaking='breaking change'; else breaking=''; fi
 
+          if [[ $OWN != true ]]; then exit 0; fi
           labels="repos/$GH_REPO/issues/$NUMBER/labels"
-          existing=$(gh label list --limit 200 --json name --jq '.[].name')
-          ensure() { grep -qxF -- "$1" <<<"$existing" || gh label create "$1" --color "$2"; }
           current=$(gh api "$labels" --jq '.[].name')
           for label in enhancement bug performance documentation maintenance 'breaking change'; do
             if [[ $label == "$want" || $label == "$breaking" ]]; then continue; fi
             if grep -qxF -- "$label" <<<"$current"; then gh api -X DELETE "$labels/${label// /%20}" --silent; fi
           done
-          if [[ -n $want ]]; then ensure "$want" "$color"; gh api "$labels" -f "labels[]=$want" --silent; fi
-          if [[ -n $breaking ]]; then ensure "$breaking" b60205; gh api "$labels" -f "labels[]=$breaking" --silent; fi
+          if [[ -n $want ]]; then gh api "$labels" -f "labels[]=$want" --silent; fi
+          if [[ -n $breaking ]]; then gh api "$labels" -f "labels[]=$breaking" --silent; fi
+
+  areas:
+    needs: title # both set labels, and this one writes the whole list
+    if: github.event.action != 'edited' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # to read labeler.yml
+      pull-requests: write
+    steps:
+      - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+        with:
+          sync-labels: true

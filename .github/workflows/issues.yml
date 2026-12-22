@@ -1,0 +1,80 @@
+name: Issues
+
+on:
+  issues:
+    types: [opened]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 5 * * *'
+
+permissions: {}
+
+jobs:
+  # The answers in a bug report say which app it is about and how bad it is.
+  sort:
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Label it from its answers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          answer() { tr -d '\r' <<<"$BODY" | awk -v heading="### $1" '$0 == heading { on = 1; next } /^### / { on = 0 } on && NF'; }
+          labels=()
+          apps="$(answer 'Which app is it about?')$(answer 'Which apps is it for?')"
+          [[ $apps == *Claude* ]] && labels+=(-f 'labels[]=claude')
+          [[ $apps == *ChatGPT* ]] && labels+=(-f 'labels[]=chatgpt')
+          [[ $apps == *Antigravity* ]] && labels+=(-f 'labels[]=antigravity')
+          case $(answer 'How much does it get in the way?') in
+            'A little'*) labels+=(-f 'labels[]=impact: low') ;;
+            'Quite a lot'*) labels+=(-f 'labels[]=impact: medium') ;;
+            'Badly'*) labels+=(-f 'labels[]=impact: high') ;;
+          esac
+          if (( ${#labels[@]} )); then gh api "repos/$GH_REPO/issues/$NUMBER/labels" "${labels[@]}" --silent; fi
+
+  # The person asked has answered, so it no longer waits.
+  answered:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.comment.user.login == github.event.issue.user.login
+      && contains(github.event.issue.labels.*.name, 'waiting for reply')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Take the label off
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh api -X DELETE "repos/$GH_REPO/issues/$NUMBER/labels/waiting%20for%20reply" --silent
+
+  # Only what waits for an answer is ever closed. Ideas and known bugs stay open.
+  unanswered:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write # to remember where it stopped
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          only-labels: waiting for reply
+          days-before-stale: 30
+          days-before-close: 14
+          stale-issue-label: stale
+          stale-pr-label: stale
+          stale-issue-message: This has waited 30 days for an answer. It closes in 14 days unless you reply.
+          stale-pr-message: This has waited 30 days for an answer. It closes in 14 days unless you reply.
+          close-issue-message: Closed because no answer came. Reply if it still happens, and it can be opened again.
+          close-pr-message: Closed because no answer came. Reply if you want to go on, and it can be opened again.
