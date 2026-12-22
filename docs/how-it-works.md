@@ -140,7 +140,12 @@ OmniGraft counts tokens from the records the tools already keep:
 The first count reads everything, which can take a minute if there are many gigabytes.
 After that only new records are read. The counts are kept in `tokens` in OmniGraft's
 folder, so they stay when a tool deletes its old chats. They hold times, model names,
-project folders and numbers. **Start over** forgets them and counts again.
+project folders and numbers. **Start over** forgets them and counts again, and removing an
+account removes its counts.
+
+Claude Code deletes chats that were not used for 30 days, or for as long as
+`cleanupPeriodDays` in its settings says. Chats deleted before OmniGraft counted them are
+missing, so the window compares two periods only when it knows that both are complete.
 
 A Git worktree in `.claude\worktrees` counts towards its project.
 
