@@ -264,7 +264,7 @@ public sealed class LauncherTests : IDisposable
         Assert.Null(Launcher.KeyWarning(["Path", "CLAUDE_CODE_GIT_BASH_PATH", "ANTHROPIC_MODEL"]));
         Assert.Contains("ANTHROPIC_API_KEY", Launcher.KeyWarning(["Path", "anthropic_api_key"]));
         Assert.Null(Launcher.Warning(Account.Default(Provider.Claude)));
-        Assert.Null(Launcher.Warning(Extra(Provider.ChatGpt)));
+        Assert.Null(Launcher.Warning(Extra(Provider.Antigravity)));
     }
 
     [Fact]
