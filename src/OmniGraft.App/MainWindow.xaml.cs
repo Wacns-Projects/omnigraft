@@ -40,7 +40,8 @@ internal partial class MainWindow : Window
     private async void OpenOrClose(object sender, RoutedEventArgs e)
     {
         var row = Row(sender);
-        await (row.WillClose ? model.CloseAsync(row) : model.OpenAsync(row));
+        if (!row.WillClose) await model.OpenAsync(row);
+        else if (AccountTray.Confirm(this, row, "Close")) await model.CloseAsync(row);
     }
 
     private void ShowMenu(object sender, RoutedEventArgs e)
@@ -59,7 +60,7 @@ internal partial class MainWindow : Window
     private async void Quit(object sender, RoutedEventArgs e)
     {
         var row = Row(sender);
-        if (AccountTray.Confirm(this, row)) await model.QuitAsync(row);
+        if (AccountTray.Confirm(this, row, "Quit")) await model.QuitAsync(row);
     }
 
     private void AddAccount(object sender, RoutedEventArgs e)

@@ -85,11 +85,14 @@ folder to compare, so it is the program started without one. Scripts that an app
 agent runs with the app's own program are left out.
 
 Closing an account asks its window to close, the same as the X button. Some apps
-keep running without a window when you do that. ChatGPT gives its icon near the clock
-a fixed ID, so Windows shows that icon for only one copy, and the others have none.
-While OmniGraft runs, it adds an icon of its own for each open extra ChatGPT account.
-**Quit** therefore stops an account from OmniGraft, the way Windows does when you sign
-out: the app is told to save, gets a few seconds, and is then stopped.
+keep running without a window when you do that, so OmniGraft then stops them, after
+asking you first. `omnigraft close` only asks, unless you add `--quit`. Stopping
+works the way Windows does it when you sign out: the app is told to save, gets a few
+seconds, and is then stopped.
+
+ChatGPT gives its icon near the clock a fixed ID, so Windows shows that icon for only
+one copy, and the others have none. While OmniGraft runs, it adds an icon of its own
+for each open extra ChatGPT account.
 
 ## ChatGPT's sandbox
 

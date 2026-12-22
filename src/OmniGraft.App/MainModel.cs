@@ -376,6 +376,7 @@ internal sealed class MainModel : Observable
         await PollAsync();
     }
 
+    /// Closes the account for good. An app that only hides its window is stopped, so ask the person first.
     public async Task CloseAsync(AccountRow row)
     {
         if (row.Busy) return;
@@ -385,10 +386,12 @@ internal sealed class MainModel : Observable
             switch (await Task.Run(() => backend.Close(row.Account)))
             {
                 case CloseResult.Hidden:
-                    Say($"The “{row.Name}” window is closed, but {Providers.Label(row.Account.Provider)} keeps running without one. To stop it, choose Quit in its … menu.");
+                // A ChatGPT that is signed out does not answer at all. It has no unsaved files to ask about.
+                case CloseResult.StillOpen when row.Account.Provider == Provider.ChatGpt:
+                    await Task.Run(() => backend.Quit(row.Account));
                     break;
                 case CloseResult.StillOpen:
-                    Say($"“{row.Name}” is still open. It may be asking you something: check its window.", true);
+                    Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its … menu.", true);
                     break;
             }
         }

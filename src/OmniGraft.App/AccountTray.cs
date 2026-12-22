@@ -36,14 +36,14 @@ internal sealed class AccountTray(MainModel model, Func<Account, string?> pictur
         };
         icon.MouseClick += async (_, e) => { if (e.Button == Forms.MouseButtons.Left) await model.OpenAsync(row); };
         icon.ContextMenuStrip.Items.Add($"Show {row.Name}", null, async (_, _) => await model.OpenAsync(row));
-        icon.ContextMenuStrip.Items.Add("Quit…", null, async (_, _) => { if (Confirm(null, row)) await model.QuitAsync(row); });
+        icon.ContextMenuStrip.Items.Add("Quit…", null, async (_, _) => { if (Confirm(null, row, "Quit")) await model.QuitAsync(row); });
         icon.Visible = true;
         return icon;
     }
 
-    internal static bool Confirm(Window? owner, AccountRow row)
+    internal static bool Confirm(Window? owner, AccountRow row, string action)
     {
-        var text = $"Quit {row.FullName}?\n\nIt stops completely, along with anything it is still working on. You stay signed in.";
+        var text = $"{action} {row.FullName}?\n\nIt stops completely, along with anything it is still working on. You stay signed in.";
         return (owner is null ? MessageBox.Show(text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Question)
             : MessageBox.Show(owner, text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Question)) == MessageBoxResult.OK;
     }

@@ -47,12 +47,14 @@ OmniGraft looks for the Windows desktop app and the command in their usual place
 The command is also looked for on your PATH. Only an `.exe` counts, so a command
 installed through npm may not be found. Install the provider's Windows version.
 
-## An account is still open after you close it
+## An account says "Open, hidden"
 
-ChatGPT keeps running when its window is closed, and other apps may too.
-OmniGraft then says "Open, hidden". Choose **Show** to get the window back, or
-**…** > **Quit** to stop it completely. While OmniGraft runs, each open extra ChatGPT account
-also has an icon near the clock with the same two choices.
+ChatGPT keeps running when you close its window with the X, and other apps may too.
+Choose **Show** to get the window back, or
+**…** > **Quit** to stop it completely. While OmniGraft runs, each open extra
+ChatGPT account also has an icon near the clock with the same two choices.
+
+**Close** in OmniGraft stops an account completely, without hiding it first.
 
 ## Usage cannot be read
 

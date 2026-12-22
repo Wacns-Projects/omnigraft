@@ -240,7 +240,7 @@ public class AppTests
     }
 
     [Fact]
-    public async Task An_account_closed_to_the_tray_offers_its_window_back()
+    public async Task Closing_stops_an_app_that_only_hides_and_a_hidden_one_can_be_shown_or_quit()
     {
         var backend = new FakeBackend { Open = { "work" } };
         var model = new MainModel(backend);
@@ -249,9 +249,19 @@ public class AppTests
         var row = Row(model, "work");
         Assert.Equal("Close", row.Action);
         await model.CloseAsync(row);
-        Assert.Equal(("Show", "Open, hidden", false), (row.Action, row.State, row.WillClose));
-        Assert.False(model.MessageIsError);
+        Assert.Equal(("Open", "Closed", ""), (row.Action, row.State, model.Message));
+        // It may be asking about unsaved work, so it is left to the person.
+        backend.Windowless.Clear();
+        backend.Open.Add("work");
+        backend.Stubborn = true;
+        await model.PollAsync();
+        await model.CloseAsync(row);
+        Assert.Equal(("Close", true), (row.Action, model.MessageIsError));
         Assert.Contains("Quit", model.Message);
+        // Its own X button hides it.
+        backend.Windowless.Add("work");
+        await model.PollAsync();
+        Assert.Equal(("Show", "Open, hidden", false), (row.Action, row.State, row.WillClose));
         Assert.True(row.CanQuit);
         await model.QuitAsync(row);
         Assert.Equal(("Open", "Closed", false, ""), (row.Action, row.State, row.CanQuit, model.Message));
@@ -597,7 +607,8 @@ public class AppTests
         public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
         public string? Warning(Account account) => Caution;
         void IBackend.Open(Account account) { }
-        public CloseResult Close(Account account) { Windowless.Add(account.Name); return CloseResult.Hidden; }
+        public CloseResult Close(Account account) { if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
+        public bool Stubborn { get; set; }
         public void Quit(Account account) => Open.Remove(account.Name);
         public void CreateShortcut(Account account) => throw new NotSupportedException();
         public void OpenTerminal(Account account) => throw new NotSupportedException();

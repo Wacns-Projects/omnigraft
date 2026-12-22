@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.1.4
+
+- **Close** now closes an account completely, after asking, instead of leaving ChatGPT
+  running without a window.
+
 ## 0.1.3
 
 - Give each open extra ChatGPT account its own icon near the clock, to show or quit it.
