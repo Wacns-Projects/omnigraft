@@ -3,7 +3,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-internal enum Period { Today, Week, Month, All }
+internal enum Period { Today, Week, Month, All, Own }
 internal enum SplitBy { Account, Model, Project, Chat }
 
 /// <summary>One column of the chart. Height is a part of the highest, from 0 to 1.</summary>
@@ -25,7 +25,10 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
 internal sealed class TokensModel : Observable
 {
     internal const int MostLines = 50;
+    private const int MostDays = 62;
     private const string Every = "";
+    /// Neither app was there before. An earlier day typed by mistake would need thousands of columns.
+    private static readonly DateTime Oldest = new(2020, 1, 1);
 
     private sealed record View(string Total, string Change, string Price, string PriceNote, string Reused, string ReusedNote, string Parts,
         IReadOnlyList<TokenBar> Bars, string From, string To, string Highest, IReadOnlyList<TokenLine> Lines, string More)
@@ -49,11 +52,17 @@ internal sealed class TokensModel : Observable
     private SplitBy split;
     private string account = Every, state = "", problem = "";
     private bool byPrice = true, counting, relisting;
+    private DateTime ownFrom, ownTo;
+    /// The last dates that made sense, which are the ones on screen.
+    private (DateTime First, DateTime Last) own;
+    private string notADate = "";
     private int asked;
 
     public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting)
     {
         (this.backend, this.listed, this.now) = (backend, listed, now);
+        var today = now().LocalDateTime.Date;
+        own = (ownFrom, ownTo) = (today.AddDays(-29), today);
         LookAtAccounts();
         closed = CancellationTokenSource.CreateLinkedTokenSource(quitting);
     }
@@ -77,7 +86,40 @@ internal sealed class TokensModel : Observable
         Changed(nameof(Account));
     }
 
-    public Period Period { get => period; set { Set(ref period, value); _ = ShowAsync(); } }
+    public Period Period { get => period; set { Set(ref period, value); notADate = ""; Changed(nameof(IsOwn)); _ = ShowAsync(); } }
+    public bool IsOwn => period == Period.Own;
+    /// The first and last day of the person's own dates, both included. A box that was emptied hands back null.
+    public DateTime? OwnFrom { get => ownFrom; set => Choose(value ?? ownFrom, ownTo); }
+    public DateTime? OwnTo { get => ownTo; set => Choose(ownFrom, value ?? ownTo); }
+    /// Both boxes keep what was chosen, so that they can be changed in any order.
+    public string DateProblem => notADate.Length > 0 ? notADate : ownFrom > ownTo ? "The first day must not be after the last day." : "";
+
+    private void Choose(DateTime first, DateTime last)
+    {
+        (ownFrom, ownTo, notADate) = (first.Date, last.Date, "");
+        Changed(nameof(OwnFrom));
+        Changed(nameof(OwnTo));
+        Changed(nameof(DateProblem));
+        if (ownFrom > ownTo) return;
+        own = (ownFrom, ownTo);
+        _ = ShowAsync();
+    }
+
+    /// The box goes back to the day it had.
+    public void RefuseDate(string text)
+    {
+        notADate = $"“{text}” isn’t a date. Type one like {now().LocalDateTime.ToString("d", Wording.Dates)}.";
+        Changed(nameof(DateProblem));
+    }
+
+    /// What was refused is no longer in the box.
+    public void ForgetRefused()
+    {
+        if (notADate.Length == 0) return;
+        notADate = "";
+        Changed(nameof(DateProblem));
+    }
+
     public SplitBy Split { get => split; set { Set(ref split, value); _ = ShowAsync(); } }
     /// Whether the chart and the order of the list follow the price instead of the number of tokens.
     public bool ByPrice { get => byPrice; set { Set(ref byPrice, value); _ = ShowAsync(); } }
@@ -109,7 +151,7 @@ internal sealed class TokensModel : Observable
     public bool CanCount => !counting;
     private bool LeavesOutAntigravity { get; set; }
 
-    public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Prices.Checked:d MMMM yyyy}. It is not what your plan costs. "
+    public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Prices.Checked.ToString("d MMMM yyyy", Wording.Dates)}. It is not what your plan costs. "
         + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. Claude Code inside an extra Claude window may be counted under Default."
         + (LeavesOutAntigravity ? " Antigravity doesn’t save counts, so it isn’t here." : "");
 
@@ -192,43 +234,53 @@ internal sealed class TokensModel : Observable
     private List<(Account Account, TokenCount Count)> Chosen() =>
         accounts.Where(a => (account == Every || Key(a) == account) && counted.ContainsKey(Key(a))).Select(a => (a, counted[Key(a)])).ToList();
 
-    private (DateTime First, int Days) Start(DateTime time) => period switch
+    /// The first moment, the first moment after it, and the number of days.
+    private (DateTime First, DateTime End, int Days) Start(DateTime time)
     {
-        Period.Today => (time.Date, 1),
-        Period.Week => (time.Date.AddDays(-6), 7),
-        Period.Month => (time.Date.AddDays(-29), 30),
-        _ => (DateTime.MinValue, 0),
-    };
+        var tomorrow = time.Date.AddDays(1);
+        if (period == Period.All) return (DateTime.MinValue, DateTime.MaxValue, 0);
+        // Days still to come have nothing to show or to compare.
+        var (first, end) = period switch
+        {
+            Period.Today => (time.Date, tomorrow),
+            Period.Week => (tomorrow.AddDays(-7), tomorrow),
+            Period.Month => (tomorrow.AddDays(-30), tomorrow),
+            _ => (own.First > Oldest ? own.First : Oldest, own.Last < tomorrow ? own.Last.AddDays(1) : tomorrow),
+        };
+        return (first, end, (end - first).Days);
+    }
 
     private async Task ShowAsync()
     {
         var turn = ++asked;
-        var (uses, time, choice) = (Chosen(), now().LocalDateTime, (period, split, byPrice));
-        var (first, days) = Start(time);
+        var (uses, time, choice) = (Chosen(), now().LocalDateTime, (split, byPrice));
+        var (first, end, days) = Start(time);
         // Hundreds of thousands of replies take a moment to add up.
-        var made = await Task.Run(() => Make(uses, time, first, days, choice.period, choice.split, choice.byPrice));
+        var made = await Task.Run(() => Make(uses, time, first, end, days, choice.split, choice.byPrice));
         if (turn != asked) return; // Something else was chosen meanwhile.
         view = made with { Made = time };
         Changed("");
     }
 
-    private static View Make(List<(Account Account, TokenCount Count)> accounts, DateTime time, DateTime first, int days, Period period, SplitBy split, bool byPrice)
+    private static View Make(List<(Account Account, TokenCount Count)> accounts, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice)
     {
         var every = accounts.SelectMany(a => a.Count.Uses.Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
-        var chosen = every.Where(u => u.At >= first).ToList();
+        var chosen = every.Where(u => u.At >= first && u.At < end).ToList();
         if (chosen.Count == 0) return Nothing;
+        // How far the period has come.
+        var last = time < end ? time : end.AddTicks(-1);
         var sum = TokenSum.Of(chosen.Select(u => u.Use));
 
         // As far into the period before as this one has come, or a day just begun would always look quiet.
         var change = "";
         // An app that deletes old chats would make the period before look quiet as well.
-        if (period != Period.All && accounts.All(a => a.Count.Uses.Count == 0 || a.Count.Whole.LocalDateTime <= first.AddDays(-days)))
+        if (days > 0 && accounts.All(a => a.Count.Uses.Count == 0 || a.Count.Whole.LocalDateTime <= first.AddDays(-days)))
         {
-            var before = TokenSum.Of(every.Where(u => u.At >= first.AddDays(-days) && u.At <= time.AddDays(-days)).Select(u => u.Use));
+            var before = TokenSum.Of(every.Where(u => u.At >= first.AddDays(-days) && u.At <= last.AddDays(-days)).Select(u => u.Use));
             // Tokens without a price would make a price that only seems to fall or rise.
             var priced = byPrice && sum.Unpriced == 0 && before.Unpriced == 0;
             var (is_, was) = priced ? (sum.Cost, before.Cost) : (sum.Total, (double)before.Total);
-            var than = period switch { Period.Today => "yesterday by this time", Period.Week => "the 7 days before", _ => "the 30 days before" };
+            var than = days > 1 ? $"the {days:N0} days before" : first == time.Date ? "yesterday by this time" : "the day before";
             if (was > 0) change = $"{(priced ? "Price" : "Tokens")}: " + (Math.Round((is_ / was - 1) * 100) switch
             {
                 0 => $"about the same as {than}",
@@ -241,8 +293,9 @@ internal sealed class TokensModel : Observable
         double Measure(TokenSum s) => byPrice ? s.Cost : s.Total;
         string Says(TokenSum s) => byPrice ? PriceOf(s) is { Length: > 0 } price ? price : "no known price" : $"{Wording.Tokens(s.Total)} tokens";
 
-        var begin = period == Period.All ? chosen.Min(u => u.At).Date : first;
-        var columns = Columns(begin, time, period);
+        // Months from before the first count say nothing.
+        var begin = days is > 0 and <= MostDays ? first : new[] { first, every.Min(u => u.At).Date }.Max();
+        var columns = Columns(begin, last > begin ? last : begin, hours: days == 1);
         var filled = new List<TokenUse>[columns.Count];
         foreach (var (_, use, at) in chosen)
         {
@@ -270,7 +323,7 @@ internal sealed class TokensModel : Observable
                 SplitBy.Account => (Title(g.Account), ""),
                 SplitBy.Model => (use.Model.Length > 0 ? use.Model : "Model not recorded", ""),
                 SplitBy.Project => (Folder(use.Project), use.Project),
-                _ => (Folder(use.Project), $"{g.First.At:g}, {Title(g.Account)}"),
+                _ => (Folder(use.Project), $"{g.First.At.ToString("g", Wording.Dates)}, {Title(g.Account)}"),
             };
             return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum), most > 0 ? Measure(g.Sum) / most * 100 : 0);
         }).ToList();
@@ -291,15 +344,15 @@ internal sealed class TokensModel : Observable
         : path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
 
     /// Hours for a day, days for up to two months, and months beyond that.
-    internal static List<(DateTime From, string Name)> Columns(DateTime begin, DateTime end, Period period)
+    internal static List<(DateTime From, string Name)> Columns(DateTime begin, DateTime end, bool hours)
     {
         var columns = new List<(DateTime, string)>();
-        if (period == Period.Today)
+        if (hours)
             for (var hour = 0; hour < 24; hour++) columns.Add((begin.AddHours(hour), begin.AddHours(hour).ToString("t")));
-        else if ((end - begin).TotalDays <= 62)
-            for (var day = begin.Date; day <= end; day = day.AddDays(1)) columns.Add((day, day.ToString("ddd d MMM")));
+        else if ((end - begin).TotalDays <= MostDays)
+            for (var day = begin.Date; day <= end; day = day.AddDays(1)) columns.Add((day, day.ToString("ddd d MMM", Wording.Dates)));
         else
-            for (var month = new DateTime(begin.Year, begin.Month, 1); month <= end; month = month.AddMonths(1)) columns.Add((month, month.ToString("MMM yyyy")));
+            for (var month = new DateTime(begin.Year, begin.Month, 1); month <= end; month = month.AddMonths(1)) columns.Add((month, month.ToString("MMM yyyy", Wording.Dates)));
         return columns;
     }
 }

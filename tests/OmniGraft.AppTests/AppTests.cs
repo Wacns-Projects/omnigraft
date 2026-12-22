@@ -1618,6 +1618,84 @@ public class AppTests
     }
 
     [Fact]
+    public async Task Own_dates_take_in_the_first_and_last_day_and_nothing_else()
+    {
+        static DateTimeOffset At(int day, int hour, int minute = 0) => new(new DateTime(2030, 5, day, hour, minute, 0));
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [Used(At(5, 0), 700), Used(At(7, 23, 59), 300), Used(At(8, 0), 1000), Used(At(10, 23, 59), 2000), Used(At(11, 0), 40_000)];
+        var model = await Counted(backend, At(20, 12), Period.Own);
+        Assert.Equal((new DateTime(2030, 4, 21), new DateTime(2030, 5, 20), 30), (model.OwnFrom, model.OwnTo, model.Bars.Count));
+        Assert.True(model.IsOwn);
+        model.ByPrice = false;
+        // The first day passes the last on the way there.
+        model.OwnFrom = new(2030, 6, 8);
+        Assert.Equal("The first day must not be after the last day.", model.DateProblem);
+        model.OwnTo = new(2030, 6, 10);
+        Assert.Equal("", model.DateProblem);
+        await Until(() => model.IsEmpty);
+        model.OwnFrom = new DateTime(2030, 5, 8, 15, 0, 0);
+        model.OwnTo = new(2030, 5, 10);
+        await Until(() => model.Total == "3 K");
+        Assert.Equal((3, "Tokens: 3 times the 3 days before"), (model.Bars.Count, model.Change));
+        Assert.Equal([1.0 / 2, 0, 1], model.Bars.Select(b => b.Height));
+        Assert.Equal((model.Bars[0].Spoken.Split(':')[0], model.Bars[^1].Spoken.Split(':')[0]), (model.From, model.To));
+        Assert.Equal(3, (await model.ExportAsync()).TrimEnd().Split('\n').Length);
+
+        // What makes no sense leaves the figures as they are, also when something else is chosen.
+        model.OwnFrom = new(2030, 5, 11);
+        Assert.NotEqual("", model.DateProblem);
+        model.Split = SplitBy.Project;
+        await Until(() => model.Lines[0].Name == "shop");
+        Assert.Equal("3 K", model.Total);
+        model.RefuseDate("soon");
+        Assert.StartsWith("“soon” isn’t a date.", model.DateProblem);
+        model.OwnFrom = null;
+        Assert.Equal((new DateTime(2030, 5, 11), "The first day must not be after the last day."), (model.OwnFrom, model.DateProblem));
+
+        model.OwnFrom = new(2030, 5, 10);
+        await Until(() => model.Total == "2 K");
+        Assert.Equal(24, model.Bars.Count);
+        Assert.Equal(1, model.Bars[23].Height);
+    }
+
+    [Fact]
+    public async Task Own_dates_are_compared_with_as_many_days_before_when_all_of_them_are_known()
+    {
+        var time = new DateTimeOffset(new DateTime(2030, 5, 20, 12, 0, 0));
+        var backend = new FakeBackend { Whole = time.AddDays(-6) };
+        // The second is later in the day than now.
+        backend.Tokens["work"] = [Used(time.AddDays(-5), 2000), Used(time.AddDays(-4), 1000), Used(time.AddDays(-2), 500), Used(time.AddDays(-2).AddHours(1), 9000), Used(time, 1000)];
+        var model = await Counted(backend, time, Period.Own);
+        Assert.Equal("", model.Change);
+        // Days to come don't count, so this is compared like the two days until now.
+        model.OwnTo = new(2030, 5, 31);
+        model.OwnFrom = new(2030, 5, 19);
+        await Until(() => model.Change == "Price: 2 times the 2 days before");
+        Assert.Equal(2, model.Bars.Count);
+        model.OwnFrom = new(2030, 5, 18);
+        model.OwnTo = new(2030, 5, 18);
+        await Until(() => model.Bars.Count == 24);
+        Assert.Equal("", model.Change);
+        model.OwnFrom = new(2030, 5, 16);
+        model.OwnTo = new(2030, 5, 16);
+        await Until(() => model.Change == "Price: 50% less than the day before");
+    }
+
+    [Fact]
+    public async Task Long_own_dates_show_months_from_the_first_count_on()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [Used(new(new DateTime(2030, 1, 20)), 1000), Used(new(new DateTime(2030, 4, 2)), 1000), Used(new(new DateTime(2030, 5, 2)), 1000)];
+        var model = await Counted(backend, new(new DateTime(2030, 5, 20)), Period.Own);
+        model.OwnFrom = DateTime.MinValue;
+        model.OwnTo = DateTime.MaxValue;
+        await Until(() => model.Bars.Count == 5);
+        model.OwnTo = new(2030, 4, 30);
+        await Until(() => model.Bars.Count == 4);
+        Assert.Equal((new DateTime(2030, 1, 1).ToString("MMM yyyy"), new DateTime(2030, 4, 1).ToString("MMM yyyy")), (model.From, model.To));
+    }
+
+    [Fact]
     public async Task An_open_tokens_window_follows_midnight_and_new_accounts()
     {
         var (time, backend) = (Now, new FakeBackend());

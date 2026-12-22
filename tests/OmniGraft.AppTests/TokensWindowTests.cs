@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using OmniGraft.App;
@@ -16,7 +18,7 @@ public sealed class TokensWindowTests
             .SelectMany(c => c is T found ? Inside<T>(c).Prepend(found) : Inside<T>(c));
 
     /// On a thread with windows, which xUnit doesn't have.
-    private static void OnWindowThread(Func<Task> action)
+    private static void OnWindowThread(Func<Task> action, string? culture = null)
     {
         Exception? problem = null;
         var thread = new Thread(() =>
@@ -30,6 +32,7 @@ public sealed class TokensWindowTests
             Dispatcher.Run();
         });
         thread.SetApartmentState(ApartmentState.STA);
+        if (culture is not null) thread.CurrentCulture = new(culture);
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromMinutes(1)));
         if (problem is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(problem);
@@ -291,4 +294,135 @@ public sealed class TokensWindowTests
         }
         window.Close();
     });
+
+    [Theory]
+    [InlineData(304, 1, 0)]
+    [InlineData(580, 2, 0)]
+    [InlineData(580, 2, 250)] // Less room for the calendar, above the box and below it.
+    public void Own_dates_can_be_typed_or_picked_and_fit_a_narrow_window(double width, double scale, double top) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new DemoBackend();
+            var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
+            var window = new TokensWindow(model) { Left = -20_000, Top = top, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width };
+#pragma warning disable WPF0001 // The calendar of the app's own look is larger.
+            window.ThemeMode = ThemeMode.Light;
+#pragma warning restore WPF0001
+            window.Show();
+            async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            while (!model.CanCount) await Task.Delay(20);
+            await Settle();
+            var (first, last) = ((DatePicker)window.FindName("FirstDay"), (DatePicker)window.FindName("LastDay"));
+            Assert.False(first.IsVisible);
+            Inside<ComboBox>(window).First().SelectedValue = Period.Own;
+            await Settle();
+            var today = DateTime.Today;
+            Assert.Equal((true, today.AddDays(-29), today), (first.IsVisible, first.SelectedDate, last.SelectedDate));
+
+            async Task Type(DatePicker into, string text)
+            {
+                var box = Inside<DatePickerTextBox>(into).Single();
+                Assert.Equal(System.Windows.Automation.AutomationProperties.GetName(into), System.Windows.Automation.AutomationProperties.GetName(box));
+                box.Text = text;
+                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+                await Settle();
+            }
+            var answer = (TextBlock)window.FindName("DateText");
+            await Type(last, "soon");
+            Assert.Equal((today, true), (last.SelectedDate, answer.IsVisible));
+            Assert.StartsWith("“soon” isn’t a date.", answer.Text);
+            await Type(last, "");
+            Assert.Equal((today, today.ToString("d")), (last.SelectedDate, last.Text));
+            await Type(last, today.AddDays(-40).ToString("d"));
+            Assert.Equal((today.AddDays(-40), "The first day must not be after the last day."), (model.OwnTo, answer.Text));
+
+            var root = (FrameworkElement)window.FindName("Root");
+            Rect Box(FrameworkElement e, FrameworkElement of) => e.TransformToAncestor(of).TransformBounds(new(0, 0, e.ActualWidth, e.ActualHeight));
+            foreach (var one in new FrameworkElement[] { first, last, answer }) Assert.InRange(Box(one, root).Right, 0, root.ActualWidth);
+            // The calendar grows with the text, and all of its weeks fit in the popup.
+            first.IsDropDownOpen = true;
+            await Settle();
+            var calendar = Inside<Calendar>(((Popup)first.Template.FindName("PART_Popup", first)).Child is { } child ? (Visual)VisualTreeHelper.GetParent(child) : first).Single();
+            var popup = (FrameworkElement)PresentationSource.FromVisual(calendar).RootVisual;
+            var height = Box(calendar, popup).Height;
+            Assert.All(Inside<CalendarDayButton>(calendar), d => Assert.InRange(Box(d, calendar).Bottom, 1, calendar.ActualHeight));
+            Assert.InRange(height, Math.Min(calendar.ActualHeight * scale, SystemParameters.WorkArea.Height * 0.4) - 1, popup.ActualHeight + 1);
+            // Escape puts the calendar away and leaves the window open.
+            var day = Inside<CalendarDayButton>(calendar).First();
+            foreach (var pressed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent })
+            {
+                var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(day), 0, Key.Escape) { RoutedEvent = pressed };
+                day.RaiseEvent(escape);
+                if (escape.Handled) break;
+            }
+            await Settle();
+            Assert.Equal((false, true), (first.IsDropDownOpen, window.IsVisible));
+
+            first.SelectedDate = today.AddDays(-45);
+            await Settle();
+            Assert.False(answer.IsVisible);
+            while (model.Bars.Count != 6) await Task.Delay(20);
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData("en-GB")]
+    [InlineData("th-TH")]
+    [InlineData("ar-SA")]
+    [InlineData("fa-IR")]
+    public void Own_dates_are_shown_and_suggested_as_the_boxes_read_them(string culture) => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend();
+        var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default) { Period = Period.Own };
+        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        while (!model.CanCount) await Task.Delay(20);
+        await Settle();
+        var today = DateTime.Today;
+        var last = (DatePicker)window.FindName("LastDay");
+        var box = Inside<DatePickerTextBox>(last).Single();
+        var shown = box.Text;
+        // Elsewhere these cultures count the years in another way.
+        Assert.Equal(culture == "en-GB", shown == today.ToString("d"));
+        async Task Type(string text)
+        {
+            box.Text = text;
+            box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+            await Settle();
+        }
+        void IsToday(string problem) => Assert.Equal((shown, today, today, problem), (box.Text, last.SelectedDate, model.OwnTo, model.DateProblem));
+
+        await Type("");
+        IsToday("");
+        await Type("soon");
+        Assert.StartsWith("“soon” isn’t a date. Type one like ", model.DateProblem);
+        IsToday(model.DateProblem);
+        // The day it already has is a good answer too, and so is what the message suggests.
+        await Type(today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        IsToday("");
+        await Type("soon");
+        var suggested = model.DateProblem.Split("like ")[1].TrimEnd('.');
+        await Type(today.AddDays(-3).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal((today.AddDays(-3), ""), (model.OwnTo, model.DateProblem));
+        await Type(suggested);
+        IsToday("");
+        // Correcting it takes the message away, before Enter.
+        await Type("soon");
+        box.Text = shown[..^1];
+        Assert.Equal("", model.DateProblem);
+        box.Text = shown;
+
+        // The chart names the same months and days.
+        while (model.Bars.Count != 30) await Task.Delay(20);
+        var day = new DateTime(2030, 5, 7);
+        Assert.Contains("7", TokensModel.Columns(day, day, hours: false).Single().Name);
+        Assert.Contains("2030", TokensModel.Columns(new(2030, 1, 1), day, hours: false)[^1].Name);
+        window.Close();
+    }, culture);
 }
