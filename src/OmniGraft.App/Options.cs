@@ -29,15 +29,15 @@ internal sealed record Options
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },
-                "--view" => options with { View = Next("panel, settings, details, tokens, news or limits") },
+                "--view" => options with { View = Next("panel, settings, details, tokens, news, limits or limit") },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
                 "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
                 _ => throw new GraftException($"OmniGraft doesn't know the option '{args[i]}'."),
             };
         }
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
-        if (options.View is not (null or "panel" or "settings" or "details" or "tokens" or "news" or "limits") || options.View is not null && options.Screenshot is null)
-            throw new GraftException("--view needs panel, settings, details, tokens, news or limits, and --screenshot.");
+        if (options.View is not (null or "panel" or "settings" or "details" or "tokens" or "news" or "limits" or "limit") || options.View is not null && options.Screenshot is null)
+            throw new GraftException("--view needs panel, settings, details, tokens, news, limits or limit, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && options.TextScale is not null)
             throw new GraftException("--screenshot, --theme and --text-scale only work together with --demo.");
         if (options.Open is not null && (options.Demo || options.Background))

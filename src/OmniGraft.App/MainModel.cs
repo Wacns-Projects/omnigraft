@@ -57,6 +57,7 @@ internal sealed class MainModel : Observable
     public event Action? MessageShown;
 
     public Settings Settings { get; }
+    public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
     public TokensModel Tokens() => new(backend, () => AllRows.Select(r => r.Account).ToList(), now, quitting.Token, Windows);
 
@@ -546,6 +547,8 @@ internal sealed class MainModel : Observable
         // One under way may only look at the sign-in. If it does read, the next one is refused.
         var before = row.LastSuccess;
         while (row.Reading) await Task.Delay(50);
+        // Its sign-in isn't ours to use any more.
+        if (!AllRows.Contains(row)) { (row.Asked, row.AskedAt) = ("", null); return; }
         var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
         (row.Asked, row.AskedAt) = (read == true ? $"Updated {now():t}" : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? "" : Refusal(row), now());
         SaveFigures();

@@ -22,6 +22,19 @@ public sealed class LastFiguresTests : IDisposable
         Assert.Equal(figures with { Limits = read.Limits }, read);
     }
 
+    [Fact]
+    public void What_a_limit_covers_is_kept_and_a_file_without_it_still_loads()
+    {
+        void Save(Limit limit) => new LastFigures(root).Save(new Dictionary<string, Figures> { ["a"] = new(Now, Now, [limit]) });
+        Limit Read() => Assert.Single(Assert.Single(new LastFigures(root).Load()).Value.Limits);
+        var limit = new Limit("Example weekly", 50, null, Extra: true) { Covers = "Example" };
+        Save(limit);
+        Assert.Equal(limit, Read());
+        Save(limit with { Covers = null });
+        Assert.DoesNotContain("Covers", File.ReadAllText(Path.Combine(root, "limits.json")));
+        Assert.Equal(limit with { Covers = null }, Read());
+    }
+
     [Theory]
     [InlineData("{ oops")]
     [InlineData("[]")]

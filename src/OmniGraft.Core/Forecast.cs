@@ -16,6 +16,10 @@ public static class Forecast
         return end < limit.Resets ? end : null;
     }
 
+    /// Whether what is left will do until the reset if use goes on as it has. Not when it is too early to say, or nothing is used or left.
+    public static bool Lasts(Limit limit, DateTimeOffset now) =>
+        Passed(limit, now) >= TooEarly && limit.Remaining is > 0 and < 100 && RunsOut(limit, now) is null;
+
     /// The percentage that would be left if the limit were used evenly up to its reset.
     public static double? EvenPace(Limit limit, DateTimeOffset now) => (1 - Passed(limit, now)) * 100;
 

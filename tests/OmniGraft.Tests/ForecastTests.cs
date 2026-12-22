@@ -26,6 +26,17 @@ public class ForecastTests
     [InlineData(25, 6)]    // resets further away than the window is long
     public void Otherwise_there_is_no_forecast(double left, double hoursToReset) => Assert.Null(Forecast.RunsOut(FiveHour(left, hoursToReset), Now));
 
+    [Theory]
+    [InlineData(80, 3, true)]
+    [InlineData(60, 3, true)]
+    [InlineData(25, 3, false)]    // runs out before it
+    [InlineData(50, 4.9, false)]  // too early to say
+    [InlineData(100, 2, false)]   // nothing used
+    [InlineData(0, 2, false)]     // already out
+    [InlineData(80, -1, false)]   // reset since
+    [InlineData(80, 6, false)]    // resets further away than the window is long
+    public void Only_a_limit_in_use_is_said_to_last(double left, double hoursToReset, bool lasts) => Assert.Equal(lasts, Forecast.Lasts(FiveHour(left, hoursToReset), Now));
+
     [Fact]
     public void A_window_began_its_length_before_it_resets()
     {

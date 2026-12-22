@@ -38,6 +38,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   or folders with `--model` and `--project`.
 - See in **Tokens and cost** how many tokens were used on this PC since each limit last reset,
   with the estimated price.
+- Open a limit to see more about it: **Limits in detail** in the **…** menu of an account shows
+  what is left and used, when the limit resets, how long it runs, what it covers and your pace.
 
 ## 0.3.1
 

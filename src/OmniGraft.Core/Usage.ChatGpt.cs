@@ -91,7 +91,7 @@ public static partial class Usage
             var minutes = window.Field("windowDurationMins").Number() ?? window.Field("durationMinutes").Number();
             var length = DurationName(minutes);
             yield return LimitFromUsed(of is null ? length : $"{Tidy(of)} {(length == "Weekly" || length == "Usage" ? length.ToLowerInvariant() : length)}", used, window.Field("resetsAt").Date(),
-                minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null) with { Extra = of is not null };
+                minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null) with { Extra = of is not null, Covers = of is null ? null : Tidy(of) };
         }
     }
 

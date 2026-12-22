@@ -172,8 +172,8 @@ public sealed class UsageTests : IDisposable
 
     [Fact]
     public void Antigravity_limits_carry_their_group() => Assert.Equal(
-        [new Limit("Gemini weekly", 50, new(2026, 12, 29, 8, 48, 35, TimeSpan.Zero), Week), new Limit("Gemini 5-hour", 25, null, FiveHours),
-         new Limit("Claude and GPT weekly", 100, null, Week)],
+        [new Limit("Gemini weekly", 50, new(2026, 12, 29, 8, 48, 35, TimeSpan.Zero), Week) { Covers = "Gemini Models" }, new Limit("Gemini 5-hour", 25, null, FiveHours) { Covers = "Gemini Models" },
+         new Limit("Claude and GPT weekly", 100, null, Week) { Covers = "Claude and GPT models" }],
         Usage.ParseAntigravity(AntigravityAnswer));
 
     [Theory]
@@ -243,7 +243,7 @@ public sealed class UsageTests : IDisposable
                {"kind":"weekly_scoped","scope":{"model":{"display_name":"Example"}},"percent":30,"resets_at":null}]}
             """);
         Assert.Equal([new Limit("5-hour", 74.5, new(2026, 12, 22, 15, 0, 0, TimeSpan.Zero), FiveHours),
-            new Limit("Weekly", 0, DateTimeOffset.FromUnixTimeSeconds(1798000000), Week), new Limit("Example weekly", 70, null, Week, Extra: true)], limits);
+            new Limit("Weekly", 0, DateTimeOffset.FromUnixTimeSeconds(1798000000), Week), new Limit("Example weekly", 70, null, Week, Extra: true) { Covers = "Example" }], limits);
     }
 
     [Fact]
@@ -550,6 +550,7 @@ public sealed class UsageTests : IDisposable
             """));
         Assert.Equal([("5-hour", 90, false), ("Code review weekly", 75, true), ("Codex Spark 5-hour", 0, true), ("Personal spending", 60, true)],
             report.Limits.Select(l => (l.Name, l.Remaining, l.Extra)));
+        Assert.Equal([null, "Code review", "Codex Spark", null], report.Limits.Select(l => l.Covers));
         Assert.Equal(new Spending(Balance: new(1234.5m, null)), report.Spending);
         Assert.Equal(("acc", "The workspace has no credits left."), (report.Allowance, report.Stopped));
     }
@@ -563,6 +564,7 @@ public sealed class UsageTests : IDisposable
              "a_one":{"limitName":"Spark","primary":{"usedPercent":2,"windowDurationMins":300}}}}
             """));
         Assert.Equal(["5-hour 99", "Spark 5-hour 98", "Spark 5-hour (A two) 97"], same.Limits.Select(l => $"{l.Name} {l.Remaining}"));
+        Assert.Equal([null, "Spark", "Spark"], same.Limits.Select(l => l.Covers));
         var other = Usage.ParseCodex(Json("""
             {"rateLimits":{"limitId":"new","primary":{"usedPercent":1,"windowDurationMins":300}},
              "rateLimitsByLimitId":{"new":{"primary":{"usedPercent":1,"windowDurationMins":300}}}}

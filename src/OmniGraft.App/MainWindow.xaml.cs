@@ -84,12 +84,14 @@ internal partial class MainWindow : Window
         // The row's other changes come here as well, and must not repeat it.
         if (sender is not TextBlock { DataContext: AccountRow row } text || Equals(text.Tag, row.Asked)) return;
         text.Tag = row.Asked;
-        if (row.Asked.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
+        // A window about the limits of this account reads it out itself.
+        if (row.Asked.Length > 0 && !OwnedWindows.OfType<LimitWindow>().Any()) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
     }
 
     private void Fold(object sender, RoutedEventArgs e) => Row(sender).Fold();
     private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();
     private void ShowDetails(object sender, RoutedEventArgs e) => new DetailsDialog(this, model, Row(sender)).ShowDialog();
+    private void ShowLimit(object sender, RoutedEventArgs e) => new LimitWindow(this, model, Row(sender)).ShowDialog();
     private async void MoveUp(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: true);
     private async void MoveDown(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: false);
     private void ShowSettings(object sender, RoutedEventArgs e) => new SettingsWindow(model) { Owner = this }.ShowDialog();
