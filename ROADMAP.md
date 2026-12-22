@@ -12,12 +12,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | Version | Theme | Features |
 |---|---|---|
 | 0.2 | **In progress:** See everything at a glance | 16 |
-| 0.3 | Tokens, cost and history | 33 |
+| 0.3 | Tokens, cost and history | 34 |
 | 0.4 | Chats and working agents | 30 |
-| 0.5 | Claude extras | 21 |
+| 0.5 | Claude extras | 22 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 47 |
-| 0.8 | The app itself | 41 |
+| 0.8 | The app itself | 42 |
 | 0.9 | Tools, providers and remote access | 39 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
@@ -98,6 +98,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Export usage data**: Saves usage figures as a spreadsheet or data file.
 - [ ] **Share picture and yearly review**: Makes a picture or recap of usage to share, with badges.
 - [ ] **Token counting settings**: Adds other folders or WSL, shows missing data, recounts, keeps totals after chats are deleted, or erases the record.
+- [ ] **List usage by account or by Claude**: Shows every account once, or each Claude with all the accounts it uses.
 
 ## 0.4: Chats and working agents
 
@@ -155,6 +156,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Dictate into any app**: Hold a key and speak, and the words are typed where the cursor is.
 - [ ] **Offline speech, own words and clean-up**: Recognises speech on the PC, corrects names, adds spoken shortcuts and can tidy or translate the text.
 - [ ] **Dictation history**: Keeps past dictations to copy again, with simple statistics.
+- [ ] **Copy dictated words to the clipboard**: Leaves the words on the clipboard as well as typing them. Off until you turn it on.
 
 ## 0.6: Widgets and smarter alerts
 
@@ -241,6 +243,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Clock and number format** *(partly there)*: Choose a 12 or 24 hour clock and how numbers and currency are written.
 - [ ] **Accessibility: screen reader, contrast and motion** *(partly there)*: Works with a screen reader and the keyboard, offers high contrast and colour-blind colours, and stops animations when asked.
 - [ ] **Start with Windows** *(partly there)*: The app opens when you sign in to the PC, and says so if Windows has blocked that.
+- [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
 - [ ] **Choose to start hidden or with the window** *(partly there)*: Decide whether signing in to Windows opens the window or only the icon near the clock.
 - [ ] **Choose what closing and a tray click do**: Decide whether the X hides or quits the app, and what a left click on its icon opens.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
@@ -349,9 +352,12 @@ the usual account. None is planned until that is settled, and any that is built 
 - **Install or connect to a separate gateway program**: Downloads, updates or links to a proxy such as CLIProxyAPI, here or on another computer, and moves login files to it.
 - **Other accounts answer in the Claude app**: When one account nears its limit, other accounts you listed answer in the same Claude Code conversation.
 - **Shared accounts for the Claude command and Pi**: Extends the same sharing to Claude Code in a terminal or editor and to the Pi coding agent.
+- **Reinstall the Pi add-on**: Puts the add-on back in Pi's folder if something else has changed it.
 - **Accounts that only lend their usage**: Signs in an account without its own window, shows its state, and lets you rename or remove it.
 - **Rules for which account is used next**: Picks the account by order, turn, priority, free room or soonest reset.
 - **Keep a conversation on one account**: A chat stays with the account that started it, unless that account runs out of room.
+- **Return to the preferred account**: A conversation that moved to another account goes back to the first choice once that has room again.
+- **Keep an account's own allowance out of Claude Code**: Claude Code in that Claude uses only the accounts added to it, and waits when they are all full. Chats stay with the account signed in.
 - **Limit which models an account may serve**: Ties certain models or special access to chosen accounts in the pool.
 - **Keep part of an account's quota back**: Stops automatic use of an account at a chosen level, such as 90% of the week, so some is left for you.
 - **Take an account out of the pool**: Pauses an account so that automatic use and switching skip it.
