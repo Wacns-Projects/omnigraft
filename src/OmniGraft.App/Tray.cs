@@ -40,7 +40,7 @@ internal sealed class Tray : IDisposable
         (string, int, System.Drawing.Size)? wanted = null;
         if (model.TrayLeft is { } left)
             // Rounded the same way as in the window.
-            wanted = ($"{(model.ShowUsed ? 100 - Math.Floor(left) : Math.Floor(left)):0}", TrayPicture.Colour(left < (model.AlertBelow == 0 ? 10 : model.AlertBelow)).ToArgb(),
+            wanted = ($"{(model.ShowUsed ? 100 - Math.Floor(left) : Math.Floor(left)):0}", TrayPicture.Colour(left < model.RedBelow).ToArgb(),
                 Forms.SystemInformation.SmallIconSize);
         if (wanted == drawn) return;
         var old = icon.Icon;

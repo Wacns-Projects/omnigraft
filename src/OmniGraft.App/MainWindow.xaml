@@ -71,6 +71,9 @@
                 <ItemsControl.Style>
                   <Style TargetType="ItemsControl">
                     <Style.Triggers>
+                      <DataTrigger Binding="{Binding DataContext.ShowsCards, ElementName=Main}" Value="True">
+                        <Setter Property="ItemTemplate" Value="{StaticResource CardLimit}" />
+                      </DataTrigger>
                       <DataTrigger Binding="{Binding DataContext.Rings, ElementName=Main}" Value="True">
                         <Setter Property="ItemTemplate" Value="{StaticResource RingLimit}" />
                         <Setter Property="ItemsPanel">
@@ -90,7 +93,7 @@
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
               <TextBlock Text="{Binding UsageNote}" Style="{StaticResource Quiet}" />
             </DockPanel>
-            <TextBlock Text="{Binding ReadNote}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
+            <TextBlock Text="{Binding ReadNote, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="NoteChanged" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
                        Visibility="{Binding ReadNote, Converter={StaticResource HasText}}" />
           </StackPanel>
 

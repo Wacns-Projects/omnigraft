@@ -8,6 +8,8 @@
       <TextBlock VerticalAlignment="Center">
         <Hyperlink Click="ShowReleases">All versions on GitHub</Hyperlink>
       </TextBlock>
+      <TextBlock x:Name="Trouble" VerticalAlignment="Center" Margin="12,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                 Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
     </DockPanel>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="True" AutomationProperties.Name="Changes in each version">
       <StackPanel x:Name="Versions" Margin="24,0,24,8" />

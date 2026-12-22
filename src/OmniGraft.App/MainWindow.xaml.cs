@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -28,14 +29,14 @@ internal partial class MainWindow : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(860 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        SizeChanged += (_, _) => (IsNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 380)));
+        SizeChanged += (_, _) => (IsNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 350)));
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
         model.RefreshAnswered += () => Announce(RefreshText);
     }
 
     /// WPF doesn't tell a screen reader about new text by itself.
-    private static void Announce(UIElement text) =>
+    internal static void Announce(UIElement text) =>
         (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
     /// Usage moves under the name when there isn't room beside it.
@@ -77,6 +78,15 @@ internal partial class MainWindow : Window
         if (model.ShowsList) NameDialog.Add(this, model).ShowDialog();
     }
 
+    private void NoteChanged(object? sender, DataTransferEventArgs e)
+    {
+        // Only an answer the person waits for. It has to be on screen before it can be read out.
+        // The row's other changes come here as well, and must not repeat it.
+        if (sender is not TextBlock { DataContext: AccountRow row } text || Equals(text.Tag, row.Asked)) return;
+        text.Tag = row.Asked;
+        if (row.Asked.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
+    }
+
     private void Fold(object sender, RoutedEventArgs e) => Row(sender).Fold();
     private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();
     private void ShowDetails(object sender, RoutedEventArgs e) => new DetailsDialog(this, model, Row(sender)).ShowDialog();
@@ -86,7 +96,11 @@ internal partial class MainWindow : Window
 
     private async void ShowNews(object sender, RoutedEventArgs e)
     {
-        if (model.NewsPage is { } page) await model.DoAsync(_ => News.OpenPage(page), "", "The page couldn’t be opened.");
+        if (model.NewsPage is { } page)
+        {
+            try { await Task.Run(() => News.OpenPage(page)); }
+            catch (Exception ex) { model.SayUpdate(Problem.Describe(ex, "The page couldn’t be opened."), true); }
+        }
         else new NewsWindow(model) { Owner = this }.ShowDialog();
     }
 

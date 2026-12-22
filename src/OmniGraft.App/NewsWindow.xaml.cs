@@ -9,11 +9,8 @@ namespace OmniGraft.App;
 /// <summary>What changed in each version, newest first.</summary>
 internal partial class NewsWindow : Window
 {
-    private readonly MainModel model;
-
     public NewsWindow(MainModel model)
     {
-        this.model = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Width);
@@ -54,6 +51,14 @@ internal partial class NewsWindow : Window
         }
     }
 
-    private async void ShowReleases(object sender, RoutedEventArgs e) =>
-        await model.DoAsync(_ => News.OpenPage(News.Releases), "", "The page couldn’t be opened.");
+    private async void ShowReleases(object sender, RoutedEventArgs e)
+    {
+        Trouble.Text = "";
+        try { await Task.Run(() => News.OpenPage(News.Releases)); }
+        catch (Exception ex)
+        {
+            Trouble.Text = Problem.Describe(ex, "The page couldn’t be opened.");
+            MainWindow.Announce(Trouble);
+        }
+    }
 }

@@ -68,6 +68,40 @@
     </StackPanel>
   </DataTemplate>
 
+  <!-- A card is too narrow for everything on one line. -->
+  <DataTemplate x:Key="CardLimit">
+    <DockPanel Margin="0,4,0,6">
+      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding LeftText}" FontSize="12" Margin="12,0,0,0">
+        <TextBlock.Style>
+          <Style TargetType="TextBlock">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding IsLow}" Value="True">
+                <Setter Property="FontWeight" Value="SemiBold" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </TextBlock.Style>
+      </TextBlock>
+        <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+      </DockPanel>
+      <TextBlock DockPanel.Dock="Bottom" Text="{Binding Resets}" Style="{StaticResource Quiet}" />
+      <Grid>
+      <ProgressBar Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}"
+                   AutomationProperties.Name="{Binding Spoken}" />
+      <!-- Where even use would be by now. The forecast says the same in words. -->
+      <Grid Visibility="{Binding ShowsPace, Converter={StaticResource Shown}}" ToolTip="Even use would be here by now">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="{Binding BeforePace}" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="{Binding AfterPace}" />
+        </Grid.ColumnDefinitions>
+        <Rectangle Grid.Column="1" Width="2" Height="12" Fill="{DynamicResource TextFillColorPrimaryBrush}" />
+      </Grid>
+      </Grid>
+    </DockPanel>
+  </DataTemplate>
+
   <DataTemplate DataType="{x:Type local:LimitRow}">
     <Grid Margin="0,2">
       <Grid.ColumnDefinitions>

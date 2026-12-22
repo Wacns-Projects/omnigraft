@@ -33,8 +33,8 @@ internal static class Listing
 
     public static IEnumerable<AccountRow> Sort(IEnumerable<AccountRow> rows, SortBy by) => by switch
     {
-        SortBy.LeastLeft => rows.OrderBy(r => r.LowestLeft ?? double.MaxValue),
-        SortBy.MostLeft => rows.OrderByDescending(r => r.LowestLeft ?? double.MinValue),
+        SortBy.LeastLeft => rows.OrderBy(r => r.Usable ?? double.MaxValue),
+        SortBy.MostLeft => rows.OrderByDescending(r => r.Usable ?? double.MinValue),
         SortBy.SoonestReset => rows.OrderBy(r => r.SoonestReset ?? DateTimeOffset.MaxValue),
         SortBy.Plan => rows.OrderBy(r => r.PlanText.Length == 0).ThenBy(r => r.PlanText, StringComparer.CurrentCultureIgnoreCase),
         SortBy.OpenFirst => rows.OrderBy(r => r.IsOpen != true),
@@ -54,13 +54,13 @@ internal static class Listing
     public static void Rank(IReadOnlyList<AccountRow> rows, Settings settings, DateTimeOffset now)
     {
         var current = rows.Where(r => r.IsCurrent && r.LowestLeft is not null).ToList();
-        var most = current.Count < 2 ? null : current.MaxBy(r => r.LowestLeft);
+        var most = current.Count < 2 ? null : current.MaxBy(r => r.Usable);
         // Two that are equal are both a good choice, so neither is "the" one.
-        if (most is not null && current.Count(r => r.LowestLeft >= most.LowestLeft) > 1) most = null;
+        if (most is not null && current.Count(r => r.Usable >= most.Usable) > 1) most = null;
         foreach (var row in rows)
             row.SharesWith = row.Allowance is null ? null : rows.FirstOrDefault(r => r != row && r.Allowance == row.Allowance);
         foreach (var row in rows)
-            row.Standing = !row.IsCurrent || row.LowestLeft is not { } left ? Standing.None
+            row.Standing = !row.IsCurrent || row.Usable is not { } left ? Standing.None
                 : left <= 0 ? Standing.UsedUp
                 : left < settings.RedBelow ? Standing.Low
                 // Worth using before it is gone. A 5-hour limit always resets soon, so that says nothing.

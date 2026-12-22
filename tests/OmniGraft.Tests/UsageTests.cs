@@ -238,7 +238,7 @@ public sealed class UsageTests : IDisposable
                {"kind":"weekly_scoped","scope":{"model":{"display_name":"Example"}},"percent":30,"resets_at":null}]}
             """);
         Assert.Equal([new Limit("5-hour", 74.5, new(2026, 12, 22, 15, 0, 0, TimeSpan.Zero), FiveHours),
-            new Limit("Weekly", 0, DateTimeOffset.FromUnixTimeSeconds(1798000000), Week), new Limit("Example weekly", 70, null, Week)], limits);
+            new Limit("Weekly", 0, DateTimeOffset.FromUnixTimeSeconds(1798000000), Week), new Limit("Example weekly", 70, null, Week, Extra: true)], limits);
     }
 
     [Fact]
@@ -342,6 +342,22 @@ public sealed class UsageTests : IDisposable
             report.Limits.Select(l => (l.Name, l.Remaining, l.Extra)));
         Assert.Equal(new Spending(Balance: new(1234.5m, null)), report.Spending);
         Assert.Equal(("acc", "The workspace has no credits left."), (report.Allowance, report.Stopped));
+    }
+
+    [Fact]
+    public void Codex_limits_never_share_a_name_and_none_is_listed_twice()
+    {
+        var same = Usage.ParseCodex(Json("""
+            {"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":1,"windowDurationMins":300}},
+             "a_two":{"limitName":"Spark","primary":{"usedPercent":3,"windowDurationMins":300}},
+             "a_one":{"limitName":"Spark","primary":{"usedPercent":2,"windowDurationMins":300}}}}
+            """));
+        Assert.Equal(["5-hour 99", "Spark 5-hour 98", "Spark 5-hour (A two) 97"], same.Limits.Select(l => $"{l.Name} {l.Remaining}"));
+        var other = Usage.ParseCodex(Json("""
+            {"rateLimits":{"limitId":"new","primary":{"usedPercent":1,"windowDurationMins":300}},
+             "rateLimitsByLimitId":{"new":{"primary":{"usedPercent":1,"windowDurationMins":300}}}}
+            """));
+        Assert.Equal("5-hour", Assert.Single(other.Limits).Name);
     }
 
     [Theory]

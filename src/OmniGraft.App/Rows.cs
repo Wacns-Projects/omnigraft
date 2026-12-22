@@ -61,7 +61,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private SignIn? signIn;
     private IReadOnlyList<LimitRow> limits = [];
     private string usageNote = "";
-    private bool usageFailed, busy, hidesEmail, showsUsed, isMatch = true, isFirst;
+    private bool restored, usageFailed, busy, hidesEmail, showsUsed, isMatch = true, isFirst;
     private Standing standing = Standing.None;
     private Layout layout;
     private bool unfolded, canMove = true;
@@ -97,18 +97,26 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
     public bool Reading { get; set; }
     /// Figures from the last time OmniGraft ran.
-    public bool Restored { get; set; }
+    public bool Restored { get => restored; set { if (restored != value) { restored = value; Changed(""); } } }
     /// The last time OmniGraft looked, even if there was nothing to ask the service.
     public DateTimeOffset? LastTried { get; set; }
+    /// What was saved about it has been looked up, which is right only once: later it is out of date.
+    public bool LookedUp { get; set; }
     public DateTimeOffset? WaitUntil { get; set; }
     /// Readings that have failed since one worked.
     public int Failures { get; set; }
+    /// Times in a row that the service asked to wait.
+    public int Refusals { get; set; }
     public DateTimeOffset? LastRead { get; set; }
     public DateTimeOffset? LastSuccess { get; set; }
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
     public SavedResets? SavedResets { get; set; }
     public Spending? Spending { get; set; }
     public string? Stopped { get; set; }
+    /// The last answer had no limit of a day or less.
+    public bool NoShortLimit { get; set; }
+    /// A mark of whose figures these are.
+    public string? Who { get; set; }
     /// The same for accounts that use up one allowance.
     public string? Allowance { get; set; }
     public AccountRow? SharesWith { get; set; }
@@ -154,6 +162,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// A limit for one kind of work only counts when there is no other.
     private IEnumerable<Limit> Main => Chosen.Any(l => !l.Limit.Extra) ? Chosen.Where(l => !l.Limit.Extra).Select(l => l.Limit) : Chosen.Select(l => l.Limit);
     public double? LowestLeft => Chosen.Count == 0 ? null : Main.Min(l => l.Remaining);
+    /// Nothing can be used once the service has stopped the account, whatever its limits say.
+    public double? Usable => IsCurrent && Stopped is not null && LowestLeft is not null ? 0 : LowestLeft;
     public DateTimeOffset? SoonestReset => Main.Min(l => l.Resets);
     /// Read by this run of OmniGraft, and the last reading worked.
     public bool IsCurrent => !usageFailed && !Restored;
@@ -173,7 +183,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public void Fold() { unfolded = !unfolded; Changed(""); }
     public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
     /// The limit with the least left, for the one line.
-    public LimitRow? Tightest => limits.Where(l => !l.IsExtra).DefaultIfEmpty(limits.FirstOrDefault()).MinBy(l => l?.Remaining);
+    public LimitRow? Tightest => (limits.Any(l => !l.IsExtra) ? limits.Where(l => !l.IsExtra) : limits).MinBy(l => l.Remaining);
     /// Only the person's own order can be changed by hand.
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;
@@ -184,7 +194,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";
-    public string TrayText => LowestLeft is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
+    public string TrayText => Usable is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
 }
 
 internal sealed class AppGroup(Provider provider) : Observable

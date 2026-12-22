@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
 namespace OmniGraft.App;
@@ -19,5 +20,17 @@ internal partial class SettingsWindow : Window
     }
 
     private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = this }.ShowDialog();
-    private async void ShowLog(object sender, RoutedEventArgs e) => LogProblem.Text = await model.ShowUsageLogAsync();
+
+    /// Accounts of an app that is hidden can't be chosen for the icon.
+    private void AppsChanged(object sender, RoutedEventArgs e)
+    {
+        TrayChoice.ItemsSource = model.TrayChoices;
+        TrayChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+    }
+
+    private async void ShowLog(object sender, RoutedEventArgs e)
+    {
+        LogProblem.Text = await model.ShowUsageLogAsync();
+        if (LogProblem.Text.Length > 0) MainWindow.Announce(LogProblem);
+    }
 }
