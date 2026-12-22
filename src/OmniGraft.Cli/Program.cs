@@ -215,7 +215,7 @@ static async Task<int> ShowUsage(Input input)
         WriteJson(readings.Select(r => new
         {
             app = Providers.Key(r.Account.Provider), name = r.Account.Name,
-            plan = r.Usage.Plan, savedResets = r.Usage.SavedResets?.Count,
+            plan = r.Usage.Plan, source = r.Usage.Source, savedResets = r.Usage.SavedResets?.Count,
             credits = r.Usage.Spending?.Balance, unlimitedCredits = r.Usage.Spending?.Unlimited == true, extraUsageSpent = r.Usage.Spending?.Spent, extraUsageAllowed = r.Usage.Spending?.Allowed, stopped = r.Usage.Stopped,
             limits = r.Usage.Limits.Select(l => new
             {
@@ -233,6 +233,8 @@ static async Task<int> ShowUsage(Input input)
                 l.Resets?.ToLocalTime().ToString("ddd d MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-",
             })).ToList();
         if (rows.Count > 0) WriteTable(["APP", "NAME", "PLAN", "LIMIT", "LEFT", "RESETS"], rows);
+        foreach (var r in readings)
+            if (LimitSource.ToName(r.Usage.Source, r.Account.ReadFrom) is { } name) Console.WriteLine($"{Title(r.Account)}: read with {name}'s sign-in.");
         foreach (var r in readings.Where(r => r.Error is not null)) Console.Error.WriteLine($"{Title(r.Account)}: {r.Error}");
     }
     // One that took too long may still be saving a sign-in.

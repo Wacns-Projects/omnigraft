@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Security.Cryptography;
@@ -14,6 +15,7 @@ public sealed class UsageTests : IDisposable
     private const string FiveHourOnly = """{"five_hour":{"utilization":25,"resets_at":"2026-12-22T15:00:00Z"}}""";
 
     private readonly string _root = Directory.CreateTempSubdirectory("og-usage-").FullName;
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _refused = new();
     public void Dispose() => Files.DeleteTree(_root);
 
     private static JsonElement Json(string text) => JsonSerializer.Deserialize<JsonElement>(text);
@@ -327,7 +329,78 @@ public sealed class UsageTests : IDisposable
         File.WriteAllText(path, JsonSerializer.Serialize(new Dictionary<string, string> { ["oauth:tokenCacheV2"] = Convert.ToBase64String(data) }));
         Assert.Contains("can't be read", FindError());
 
-        string FindError() => Message(() => Usage.FindClaudeToken(_root, _root, Now));
+        string FindError() => Message(() => Usage.FindClaudeToken(_root, _root, Now, null, _refused));
+    }
+
+    [Fact]
+    public async Task Claude_is_read_with_the_sign_in_that_was_chosen_and_no_other()
+    {
+        WriteDesktopLogin("desktop-token", 60);
+        WriteCommandLineLogin("cli-token", 60);
+        foreach (var (from, token, source) in new[] { ("command", "cli-token", "command"), ("app", "desktop-token", "app"), ("browser", "desktop-token", "app"), (null, "desktop-token", "app") })
+        {
+            var web = new Web(HttpStatusCode.OK, FiveHourOnly);
+            Assert.Equal(source, (await ReadClaude(web, from)).Source);
+            Assert.Equal(("Bearer " + token, 1), (web.Authorization, web.Requests));
+        }
+        WriteDesktopLogin("desktop-token", -5);
+        Assert.Contains("Claude app's saved login has expired", Error("app"));
+        File.Delete(Path.Combine(_root, "config.json"));
+        Assert.Contains("Claude app isn't signed in", Error("app"));
+        WriteCommandLineLogin("cli-token", -5);
+        Assert.Contains("Claude Code's saved login has expired", Error("command"));
+        File.Delete(Path.Combine(_root, ".credentials.json"));
+        WriteDesktopLogin("desktop-token", 60);
+        Assert.Contains("Claude Code isn't signed in", Error("command"));
+
+        string Error(string from) => Message(() => Usage.FindClaudeToken(_root, _root, Now, from, _refused));
+    }
+
+    [Fact]
+    public async Task A_refused_Claude_login_costs_one_request_and_the_next_reading_uses_the_other()
+    {
+        WriteDesktopLogin("desktop-token", 60);
+        WriteCommandLineLogin("cli-token", 60);
+        Assert.Equal("Bearer desktop-token", await Asked(HttpStatusCode.Unauthorized));
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.OK, 1));
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.Unauthorized, 2));
+        // Both were refused, which may pass: they take turns, one a reading.
+        Assert.Equal("Bearer desktop-token", await Asked(HttpStatusCode.Unauthorized, 3));
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.Unauthorized, 4));
+        Assert.Equal("Bearer desktop-token", await Asked(HttpStatusCode.OK, 5));
+        Assert.Equal("Bearer desktop-token", await Asked(HttpStatusCode.OK, 6));
+        // A choice is kept to, refused or not.
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.Unauthorized, 7, "command"));
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.Unauthorized, 8, "command"));
+        // A login that was renewed is a new one.
+        await Asked(HttpStatusCode.Unauthorized, 9);
+        WriteDesktopLogin("renewed-token", 60);
+        Assert.Equal("Bearer renewed-token", await Asked(HttpStatusCode.OK, 10));
+        Assert.DoesNotContain(_refused.Keys, k => k.Contains("token"));
+    }
+
+    [Fact]
+    public async Task Trouble_other_than_a_refused_login_does_not_change_which_one_is_used()
+    {
+        WriteDesktopLogin("desktop-token", 60);
+        WriteCommandLineLogin("cli-token", 60);
+        foreach (var web in new[] { new Web(HttpStatusCode.TooManyRequests, ""), new Web(HttpStatusCode.InternalServerError, ""),
+            new Web(0, "", new HttpRequestException("x")), new Web(0, "", new TaskCanceledException()) })
+        {
+            await Assert.ThrowsAnyAsync<GraftException>(() => ReadClaude(web));
+            Assert.Equal(1, web.Requests);
+        }
+        Assert.Equal("Bearer desktop-token", await Asked(HttpStatusCode.OK));
+    }
+
+    /// The login that one reading used.
+    private async Task<string?> Asked(HttpStatusCode status, int minute = 0, string? from = null)
+    {
+        var web = new Web(status, FiveHourOnly);
+        try { await ReadClaude(web, from, Now.AddMinutes(minute)); }
+        catch (GraftException e) when (status != HttpStatusCode.OK) { Assert.DoesNotContain("token", e.Message); }
+        Assert.Equal(1, web.Requests);
+        return web.Authorization;
     }
 
     [Fact]
@@ -392,7 +465,7 @@ public sealed class UsageTests : IDisposable
 
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "too many")]
-    [InlineData(HttpStatusCode.Unauthorized, "Open that Claude once")]
+    [InlineData(HttpStatusCode.Unauthorized, "Use Claude Code once")]
     [InlineData(HttpStatusCode.Redirect, "302")]
     [InlineData(HttpStatusCode.InternalServerError, "500")]
     public async Task Claude_refusals_are_plain_and_quote_nothing(HttpStatusCode status, string expected)
@@ -500,8 +573,8 @@ public sealed class UsageTests : IDisposable
         catch (ArgumentException) { return true; }
     }
 
-    private Task<UsageReport> ReadClaude(Web web) =>
-        Usage.ReadClaudeAsync(_root, _root, new HttpClient(web), Now, () => { }, default);
+    private Task<UsageReport> ReadClaude(Web web, string? from = null, DateTimeOffset? now = null) =>
+        Usage.ReadClaudeAsync(_root, _root, new HttpClient(web), now ?? Now, () => { }, default, from, _refused);
 
     private void WriteCommandLineLogin(string token, int minutes) => File.WriteAllText(Path.Combine(_root, ".credentials.json"),
         $$$"""{"claudeAiOauth":{"accessToken":"{{{token}}}","refreshToken":"r","expiresAt":{{{Ms(minutes)}}}}}""");
@@ -524,9 +597,11 @@ public sealed class UsageTests : IDisposable
     private sealed class Web(HttpStatusCode status, string body, Exception? error = null) : HttpMessageHandler
     {
         public string? Authorization, Address;
+        public int Requests;
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
         {
+            Requests++;
             if (error is not null) throw error;
             Authorization = request.Headers.Authorization?.ToString();
             Address = request.RequestUri?.ToString();

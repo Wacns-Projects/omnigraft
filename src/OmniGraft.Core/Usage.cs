@@ -35,7 +35,7 @@ public static partial class Usage
             {
                 Provider.ChatGpt => await ReadCodexAsync(account, Take, cancel),
                 Provider.Claude => await ReadClaudeAsync(account.DataDir ?? DefaultClaudeData(),
-                    account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel),
+                    account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, account.ReadFrom, RefusedLogins),
                 _ => new(await ReadAntigravityAsync(account, Take, cancel)),
             };
             gate.Answered(account);

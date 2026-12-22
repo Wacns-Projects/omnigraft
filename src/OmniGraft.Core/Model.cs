@@ -28,10 +28,31 @@ public sealed record Account
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; init; }
     /// Its usage isn't checked.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Paused { get; init; }
+    /// The sign-in its limits are read with, one of LimitSource. Null, or a word from a newer version, means automatic.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ReadFrom { get; init; }
 
     [JsonIgnore] public bool IsDefault => DataDir is null;
 
     public static Account Default(Provider provider) => new() { Provider = provider, Name = DefaultName };
+}
+
+/// <summary>The two sign-ins a Claude account can have. Words and not an enum, because one that
+/// isn't known would make the whole account list unreadable.</summary>
+public static class LimitSource
+{
+    public const string App = "app", Command = "command";
+
+    /// Null for anything else.
+    public static string? Known(string? source) => source is App or Command ? source : null;
+
+    /// Whose sign-in was used. The two can belong to different people, so it is named whenever it isn't the usual one
+    /// or the person chose. Otherwise null.
+    public static string? ToName(string? source, string? chosen) => source switch
+    {
+        Command => "Claude Code",
+        App when Known(chosen) is not null => "the Claude app",
+        _ => null,
+    };
 }
 
 /// <summary>How to start a program as an account. A null value removes a variable.</summary>
@@ -54,6 +75,8 @@ public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = nul
     public Spending? Spending { get; init; }
     /// Why the service stopped the account, when that isn't one of its limits.
     public string? Stopped { get; init; }
+    /// The sign-in it was read with, one of LimitSource. Null when the app has only one.
+    public string? Source { get; init; }
     /// The same for two entries that use up one allowance. Never saved or shown.
     public string? Allowance { get; init; }
 }

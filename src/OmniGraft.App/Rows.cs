@@ -65,7 +65,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private Standing standing = Standing.None;
     private Layout layout;
     private bool unfolded, canMove = true;
-    private string outlook = "", plan = "", paid = "", asked = "", age = "";
+    private string outlook = "", readWith = "", plan = "", paid = "", asked = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
@@ -81,6 +81,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
     /// What to expect: when a limit runs out, and resets that are saved up.
     public string Outlook { get => outlook; set => Set(ref outlook, value); }
+    /// Which sign-in the figures come from, when that is worth saying.
+    public string ReadWith { get => readWith; set { if (readWith != value) { readWith = value; Changed(""); } } }
     public string Plan { get => plan; set { if (plan != value) { plan = value; Changed(""); } } }
     /// Until when the plan is paid, in words.
     public string Paid { get => paid; set { if (paid != value) { paid = value; Changed(""); } } }
@@ -115,6 +117,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public SavedResets? SavedResets { get; set; }
     public Spending? Spending { get; set; }
     public string? Stopped { get; set; }
+    /// The sign-in these figures were read with, as in UsageReport.
+    public string? Source { get; set; }
     /// The last answer had no limit of a day or less.
     public bool NoShortLimit { get; set; }
     /// A mark of whose figures these are.
@@ -157,7 +161,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Note }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Note, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;

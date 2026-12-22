@@ -34,16 +34,23 @@ public sealed class AccountStoreTests : IDisposable
     public void DetailsStayWithTheAccountAndTheDefaultHasThemToo()
     {
         _store.Add(Provider.Claude, "work");
-        _store.Describe(Provider.Claude, "WORK", "  Client \r\n A ", new string('n', 300), true);
-        _store.Describe(Provider.ChatGpt, "default", "Mine", " ", false);
+        _store.Describe(Provider.Claude, "WORK", "  Client \r\n A ", new string('n', 300), true, "command");
+        _store.Describe(Provider.ChatGpt, "default", "Mine", " ", false, "app");
+        _store.Describe(Provider.Claude, "default", null, null, false, "app");
         _store.Rename(Provider.Claude, "work", "job");
         var again = new AccountStore(_store.Root);
         var job = again.Find(Provider.Claude, "job");
-        Assert.Equal(("Client A", 200, true), (job.Group, job.Note!.Length, job.Paused));
+        Assert.Equal(("Client A", 200, true, "command"), (job.Group, job.Note!.Length, job.Paused, job.ReadFrom));
         var own = again.Find(Provider.ChatGpt, "default");
         Assert.True(own.IsDefault);
         Assert.Equal(("Mine", null, false), (own.Group, own.Note, own.Paused));
-        Assert.Null(again.Find(Provider.Claude, "default").Group);
+        // Only Claude has two sign-ins to choose from.
+        Assert.Null(own.ReadFrom);
+        Assert.Equal((null, "app"), (again.Find(Provider.Claude, "default").Group, again.Find(Provider.Claude, "default").ReadFrom));
+        // A word from a newer version neither hides the accounts nor is saved again.
+        File.WriteAllText(Path.Combine(_store.Root, "accounts.json"), File.ReadAllText(Path.Combine(_store.Root, "accounts.json")).Replace("\"command\"", "\"browser\""));
+        Assert.Equal("browser", again.Find(Provider.Claude, "job").ReadFrom);
+        Assert.Null(again.Describe(Provider.Claude, "job", null, null, false, "browser").ReadFrom);
         File.WriteAllText(Path.Combine(_store.Root, "defaults.json"), "[null, oops");
         Assert.Equal(4, again.All().Count);
     }

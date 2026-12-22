@@ -1,9 +1,10 @@
 using System.Windows;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>The group, the note and the usage checks of one account.</summary>
+/// <summary>The group, the note and how the usage of one account is checked.</summary>
 internal partial class DetailsDialog : Window
 {
     private readonly MainModel model;
@@ -17,17 +18,20 @@ internal partial class DetailsDialog : Window
         Title = "Details of " + row.FullName;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
         GroupBox.ItemsSource = model.GroupNames;
         GroupBox.Text = row.Group;
         NoteBox.Text = row.Note;
         ChecksUsage.IsChecked = !row.Account.Paused;
+        Source.Visibility = row.Account.Provider == Provider.Claude ? Visibility.Visible : Visibility.Collapsed;
+        SourceChoice.SelectedValue = LimitSource.Known(row.Account.ReadFrom) ?? "";
         Loaded += (_, _) => GroupBox.Focus();
     }
 
     private async void AcceptClick(object sender, RoutedEventArgs e)
     {
         Accept.IsEnabled = false;
-        var problem = await model.DescribeAsync(row, GroupBox.Text, NoteBox.Text, ChecksUsage.IsChecked != true);
+        var problem = await model.DescribeAsync(row, GroupBox.Text, NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue));
         Accept.IsEnabled = true;
         if (problem is null) { Close(); return; }
         Problem.Text = problem;

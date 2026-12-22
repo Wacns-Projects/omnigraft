@@ -31,7 +31,7 @@ internal interface IBackend
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
     Account Rename(Account account, string name);
-    Account Describe(Account account, string group, string note, bool paused);
+    Account Describe(Account account, string group, string note, bool paused, string? readFrom);
     void Move(Account account, bool up);
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
@@ -111,7 +111,7 @@ internal sealed class LiveBackend : IBackend
         : store.Add(offer.Provider, name, offer.Source);
     public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
-    public Account Describe(Account account, string group, string note, bool paused) => store.Describe(account.Provider, account.Name, group, note, paused);
+    public Account Describe(Account account, string group, string note, bool paused, string? readFrom) => store.Describe(account.Provider, account.Name, group, note, paused, readFrom);
     public void Move(Account account, bool up) => store.Move(account.Provider, account.Name, up);
 
     public void Remove(Account account, bool deleteFiles)

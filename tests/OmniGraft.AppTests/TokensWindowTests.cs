@@ -139,6 +139,94 @@ public sealed class TokensWindowTests
         Assert.Contains(model.Groups[0].Rows[0].Limits, l => l.Name == "Week");
     });
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_choice_of_sign_in_is_for_Claude_only_and_Save_stays_on_the_screen(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend());
+            await model.LoadAsync();
+            async Task<DetailsDialog> Show(AccountRow row)
+            {
+                var made = new DetailsDialog(null, model, row) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+                made.Show();
+                // As small as a screen of 1366 by 768 with a taskbar.
+                made.MaxHeight = Math.Min(made.MaxHeight, 720);
+                await made.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                return made;
+            }
+            ComboBox Choice(DetailsDialog d) => (ComboBox)d.FindName("SourceChoice");
+
+            var chatGpt = await Show(model.Rows.First(r => r.Account.Provider == Provider.ChatGpt));
+            Assert.False(Choice(chatGpt).IsVisible);
+            chatGpt.Close();
+
+            var studio = model.Rows.Single(r => r.Name == "studio");
+            var dialog = await Show(studio);
+            var choice = Choice(dialog);
+            Assert.True(choice.IsVisible && choice.IsEnabled);
+            Assert.Equal("command", choice.SelectedValue);
+            Assert.Equal("Read limits with", System.Windows.Automation.AutomationProperties.GetName(choice));
+            Assert.StartsWith("Automatic uses", System.Windows.Automation.AutomationProperties.GetHelpText(choice));
+            var checks = (CheckBox)dialog.FindName("ChecksUsage");
+            // The command reads an account that is named, checks or not.
+            checks.IsChecked = false;
+            Assert.True(choice.IsEnabled);
+            checks.IsChecked = true;
+            var root = (FrameworkElement)dialog.FindName("Root");
+            var save = (Button)dialog.FindName("Accept");
+            Assert.InRange(save.TransformToAncestor(root).Transform(new(0, save.ActualHeight)).Y, 1, root.ActualHeight);
+            Assert.InRange(dialog.ActualHeight, 1, 720);
+            Assert.InRange(root.ActualHeight * scale, 1, 720);
+            choice.SelectedIndex = 0;
+            save.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            for (var i = 0; i < 100 && dialog.IsVisible; i++) await Task.Delay(20);
+            Assert.False(dialog.IsVisible);
+            Assert.Null(studio.Account.ReadFrom);
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_sign_in_is_named_in_a_folded_row_and_in_the_panel(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend()) { Layout = Layout.Lines };
+            await model.LoadAsync();
+            await model.RefreshAsync();
+            var studio = model.Rows.Single(r => r.Name == "studio");
+            Assert.True(studio.IsFolded);
+            Assert.EndsWith(studio.ReadWith, studio.Spoken);
+            var main = new MainWindow(model) { Left = -20_000, Top = 0, Width = 440 * scale, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            // The panel itself would move to the clock, on the screen of whoever runs this.
+            var panel = new TrayPanel(model, () => { });
+            var (inPanel, content) = ((FrameworkElement)panel.FindName("Root"), panel.Content);
+            panel.Content = null;
+            var host = new Window { Left = -20_000, Top = 0, Width = panel.Width, Resources = panel.Resources, DataContext = model, Content = content, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            foreach (var (window, root) in new[] { (main, (FrameworkElement)main.FindName("List")), (host, inPanel) })
+            {
+                window.Show();
+                await Task.Delay(100);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                // Once: the other accounts are read the usual way.
+                var text = Assert.Single(Inside<TextBlock>(root), t => t.IsVisible && t.Text.StartsWith("Read with"));
+                Assert.Equal("Read with Claude Code’s sign-in.", text.Text);
+                Assert.InRange(text.TransformToAncestor(root).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, root.ActualWidth + 0.5);
+                window.Close();
+            }
+        }
+        finally { TextSize.Scale = before; }
+    });
+
     [Fact]
     public void Hiding_an_app_takes_its_accounts_out_of_the_choices_for_the_icon() => OnWindowThread(async () =>
     {
