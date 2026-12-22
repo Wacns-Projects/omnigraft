@@ -45,8 +45,10 @@ static async Task<int> Dispatch(string[] args)
         case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
         case "login": return Login(Read(rest, "omnigraft login <app> <name>", 2, 2));
         case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
-        case "tokens": return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month] [--by-model|--by-project|--by-day] [--json|--csv]", 0, 2,
-            "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"));
+        case "tokens":
+            var file = TakeValue(ref rest, "--out", "a file name");
+            return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month] [--by-model|--by-project|--by-day] [--json|--csv [--out <file>]]", 0, 2,
+                "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"), file);
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
@@ -54,6 +56,16 @@ static async Task<int> Dispatch(string[] args)
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
     }
+}
+
+static string? TakeValue(ref string[] args, string option, string what)
+{
+    var at = Array.FindIndex(args, a => a.Equals(option, StringComparison.OrdinalIgnoreCase));
+    if (at < 0) return null;
+    if (at + 1 == args.Length || args[at + 1].Length == 0 || args[at + 1][0] == '-') throw new UsageError($"{option} needs {what}.");
+    var value = args[at + 1];
+    args = [.. args[..at], .. args[(at + 2)..]];
+    return value;
 }
 
 static Input Read(string[] args, string usage, int least, int most, params string[] options)
@@ -227,11 +239,12 @@ static async Task<int> ShowUsage(Input input)
     return readings.All(r => r.Error is not null) ? 1 : 0;
 }
 
-static int Tokens(Input input)
+static int Tokens(Input input, string? file)
 {
     string? One(params string[] options) => options.Where(input.Has).ToList() is var given && given.Count < 2 ? given.FirstOrDefault()
         : throw new UsageError($"Choose one of {string.Join(", ", options)}.");
     var (period, by, form) = (One("--today", "--week", "--month"), One("--by-model", "--by-project", "--by-day"), One("--json", "--csv"));
+    if (file is not null && form != "--csv") throw new UsageError("--out works only with --csv.");
     if (form == "--csv" && by is not null) throw new UsageError("--csv lists every reply, so it can't be combined with --by-model, --by-project or --by-day.");
     if (input.Words.Length > 0 && !TokenLog.Supports(App(input.Words[0])))
         throw new GraftException("Antigravity doesn't save how many tokens it used, so there is nothing to count.");
@@ -256,8 +269,15 @@ static int Tokens(Input input)
         uses.AddRange(log.Update(account, progress).Uses.Where(u => u.At.LocalDateTime >= first).Select(u => (account, u)));
         if (shown >= 0) Console.Error.WriteLine();
     }
+    if (file is not null)
+    {
+        File.WriteAllText(file, TokenExport.Csv(uses), new System.Text.UTF8Encoding(true));
+        Console.WriteLine($"Saved {uses.Count} replies in {Path.GetFullPath(file)}.");
+        return 0;
+    }
     // Otherwise a folder name in another alphabet becomes question marks. A spreadsheet needs the mark at the start.
-    if (Console.IsOutputRedirected)
+    // Not for a pipe, where PowerShell expects what the console uses.
+    if (Output.IsFile)
         Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(form == "--csv")) { AutoFlush = true });
     if (form == "--csv") { Console.Write(TokenExport.Csv(uses)); return 0; }
 
@@ -478,6 +498,13 @@ static void WriteTable(string[] header, IEnumerable<string[]> body)
     var widths = header.Select((_, column) => rows.Max(r => r[column].Length)).ToArray();
     foreach (var row in rows)
         Console.WriteLine(string.Join("  ", row.Select((cell, column) => cell.PadRight(widths[column]))).TrimEnd());
+}
+
+internal static partial class Output
+{
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint GetStdHandle(int which);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern int GetFileType(nint handle);
+    public static bool IsFile => Console.IsOutputRedirected && GetFileType(GetStdHandle(-11)) == 1;
 }
 
 internal sealed record Input(string[] Words, HashSet<string> Options)

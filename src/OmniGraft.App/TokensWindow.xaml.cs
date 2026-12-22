@@ -18,6 +18,8 @@ internal partial class TokensWindow : Window
         DataContext = this.model = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        // Narrower than this, the figures would be cut off.
+        MinWidth = Math.Min(Math.Max(460, 290 * TextSize.Scale), SystemParameters.WorkArea.Width);
         Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         Loaded += async (_, _) => await model.CountAsync();

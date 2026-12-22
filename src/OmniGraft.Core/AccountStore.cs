@@ -115,6 +115,7 @@ public sealed class AccountStore(string root)
             DataDir = Path.Combine(folder, "data"), HomeDir = Path.Combine(folder, "home"),
         };
         Directory.CreateDirectory(account.DataDir);
+        new TokenLog(Root).Forget(account);
         Directory.CreateDirectory(account.HomeDir);
         list.Add(account);
         return account;

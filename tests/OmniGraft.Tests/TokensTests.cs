@@ -120,7 +120,7 @@ public sealed class TokensTests : IDisposable
         log.Update(claude);
         var file = Assert.Single(Directory.GetFiles(Path.Combine(root, "tokens")));
         var good = File.ReadAllBytes(file);
-        foreach (var bad in new[] { [], good[..(good.Length / 2)], good[..^1], "OGTK"u8.ToArray(), [.. good[..24], 255, 255, 255, 127, .. good[28..]], Encoding.UTF8.GetBytes("something else entirely") })
+        foreach (var bad in new[] { [], good[..(good.Length / 2)], good[..^1], "OGTK"u8.ToArray(), [.. good[..24], 255, 255, 255, 127, .. good[28..]], [.. good[..28], 255, 255, 255, 255, 15, .. good[33..]], Encoding.UTF8.GetBytes("something else entirely") })
         {
             File.WriteAllBytes(file, bad);
             Assert.Empty(log.Saved(claude).Uses);
@@ -180,6 +180,15 @@ public sealed class TokensTests : IDisposable
         File.WriteAllText(Path.Combine(claude.HomeDir!, "settings.json"), """{"cleanupPeriodDays":365}""");
         later.Forget(claude);
         Assert.Equal(time.AddDays(-365), later.Update(claude).Whole);
+        // Counted every day, but not used for longer than chats are kept.
+        File.Delete(Path.Combine(claude.HomeDir!, "settings.json"));
+        later.Forget(claude);
+        first = later.Update(claude).Whole;
+        for (var day = 0; day < 40; day++)
+        {
+            time = time.AddDays(1.1);
+            Assert.Equal(first, later.Update(claude).Whole);
+        }
         CodexFile(Meta + Record("a", Counts(1, 0, 1)));
         Assert.Equal(DateTimeOffset.MinValue, later.Update(codex).Whole);
     }
@@ -205,6 +214,19 @@ public sealed class TokensTests : IDisposable
         Assert.Single(new TokenLog(root).Update(account).Uses);
         store.Remove(Provider.Claude, "gone", deleteData: false);
         Assert.Empty(Directory.GetFiles(Path.Combine(root, "tokens")));
+    }
+
+    private sealed class Then(Action action) : IProgress<double> { public void Report(double value) => action(); }
+
+    [Fact]
+    public void AnAccountRemovedWhileItIsCountedDoesNotPassItsCountsOn()
+    {
+        var store = new AccountStore(root);
+        var account = store.Add(Provider.Claude, "gone");
+        Claude("a.jsonl", Reply("1", 5), Path.Combine(account.HomeDir!, "projects", "p"));
+        new TokenLog(root).Update(account, new Then(() => store.Remove(Provider.Claude, "gone", deleteData: true)));
+        Assert.False(Directory.Exists(Path.Combine(root, "tokens")) && Directory.EnumerateFiles(Path.Combine(root, "tokens")).Any());
+        Assert.Empty(new TokenLog(root).Update(store.Add(Provider.Claude, "gone")).Uses);
     }
 
     [Fact]

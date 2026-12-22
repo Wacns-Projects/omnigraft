@@ -832,6 +832,19 @@ public class AppTests
     }
 
     [Fact]
+    public async Task An_account_removed_while_tokens_are_counted_is_left_out()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [Used(Now, 1000)];
+        var work = backend.Accounts().First(a => a.Name == "work");
+        var looks = 0;
+        var model = new TokensModel(backend, () => ++looks < 4 ? [work] : [], () => Now, default);
+        await model.CountAsync();
+        Assert.False(model.HasUse);
+        Assert.Contains("work", backend.Forgotten);
+    }
+
+    [Fact]
     public async Task Records_that_cannot_be_read_leave_the_other_accounts_counted()
     {
         var backend = new FakeBackend { TokenProblem = new IOException("no") };

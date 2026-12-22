@@ -49,7 +49,7 @@ internal static class TokenRecords
         // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         IEnumerable<FileInfo> In(string folder, string pattern) =>
-            Directory.Exists(folder) && (account.IsDefault || !OmniGraft.Core.Files.IsLink(folder)) ? new DirectoryInfo(folder).EnumerateFiles(pattern, options) : [];
+            Directory.Exists(folder) && (account.IsDefault || !OmniGraft.Core.Files.IsLink(folder) && !OmniGraft.Core.Files.IsLink(Home(account))) ? new DirectoryInfo(folder).EnumerateFiles(pattern, options) : [];
 
         if (account.Provider == Provider.ChatGpt)
         {

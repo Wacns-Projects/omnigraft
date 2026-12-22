@@ -31,6 +31,7 @@ internal static class Help
               --today, --week, --month       Only today, the last 7 days or the last 30
               --by-model, --by-project, --by-day
               --json, --csv                  For other programs. --csv lists every reply
+              --csv --out <file>             Save that list as a file for a spreadsheet
           doctor                             Check what is installed and what OmniGraft can find
           help                               Show this text
           --version                          Show the version

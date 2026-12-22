@@ -138,6 +138,7 @@ internal sealed class TokensModel : Observable
             var failed = new List<string>();
             foreach (var a in accounts)
             {
+                if (!IsListed(a)) continue;
                 try
                 {
                     // Made here, so that it reports on this thread.
@@ -149,6 +150,13 @@ internal sealed class TokensModel : Observable
                     }, cancel);
                 }
                 catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); }
+                if (!IsListed(a))
+                {
+                    // Removed while it was counted, which wrote its counts again.
+                    counted.Remove(Key(a));
+                    try { await Task.Run(() => backend.ForgetTokens(a), CancellationToken.None); }
+                    catch (Exception e) when (IsUnreadable(e)) { }
+                }
                 await ShowAsync();
             }
             if (failed.Count > 0) Problem = $"The records of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment.";
@@ -162,6 +170,7 @@ internal sealed class TokensModel : Observable
         }
     }
 
+    private bool IsListed(Account a) => listed().Any(b => Key(a) == Key(b));
     private static bool IsUnreadable(Exception e) => e is IOException or UnauthorizedAccessException or GraftException or AggregateException;
 
     public void Close() => closed.Cancel();

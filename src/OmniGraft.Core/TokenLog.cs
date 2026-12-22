@@ -67,14 +67,26 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
                         done += f.Size.Value;
                         progress?.Report((double)done / all);
                         // The first count can take a while, and closing the window must not lose it.
-                        if (saved.Elapsed > TimeSpan.FromSeconds(20)) { Save(path, index); saved.Restart(); }
+                        if (saved.Elapsed > TimeSpan.FromSeconds(20)) { SaveFor(account, path, index); saved.Restart(); }
                     }
                 });
                 index.Counted = started;
             }
-            finally { lock (known) Save(path, index); }
+            finally { lock (known) SaveFor(account, path, index); }
+        }
+        // Finding nothing new is a count too, but not worth a write each time.
+        else if (known.Count > 0 && (index.Counted is not { } saved || started - saved > TimeSpan.FromDays(1)))
+        {
+            index.Counted = started;
+            SaveFor(account, path, index);
         }
         return Result(index);
+    }
+
+    /// Unless the account's files were deleted meanwhile: a new one of that name would begin with these counts.
+    private static void SaveFor(Account account, string path, Index index)
+    {
+        if (account.IsDefault || Directory.Exists(account.HomeDir)) Save(path, index);
     }
 
     /// Drops what was counted, so that the next Update counts again. Chats the app has deleted are then gone from the totals.
@@ -164,7 +176,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
             return index;
         }
         // Damaged, or from a newer version: it is counted again, and the old one is put aside.
-        catch (Exception e) when (e is EndOfStreamException or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException)
+        catch (Exception e) when (e is IOException or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException)
         {
             File.Move(path, path + Damaged, overwrite: true);
             return new();
