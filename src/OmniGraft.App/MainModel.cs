@@ -153,7 +153,8 @@ internal sealed class MainModel : Observable
         }
     }
 
-    public static string Version => "OmniGraft " + (typeof(MainModel).Assembly.GetName().Version?.ToString(3) ?? "");
+    public static string VersionNumber => typeof(MainModel).Assembly.GetName().Version?.ToString(3) ?? "";
+    public static string Version => "OmniGraft " + VersionNumber;
 
     public bool ChecksForUpdates
     {
@@ -182,7 +183,20 @@ internal sealed class MainModel : Observable
     public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); } }
     public bool OffersUpdate => updateOffer.Length > 0;
     /// Beside the button, so that the answer is where the person looks for it.
-    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…" : Version;
+    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…"
+        : HasNews ? $"Updated to {Version}." : Version;
+    public bool HasNews => Settings.NewsSeen != VersionNumber;
+    /// The page about the version on offer, whose changes this copy can't know yet. Null when the news is in the app.
+    public string? NewsPage => OffersUpdate && newVersion is { } version ? $"{News.Releases}/tag/v{version}" : null;
+
+    public void SawNews()
+    {
+        if (!HasNews) return;
+        Settings.NewsSeen = VersionNumber;
+        SaveSettings();
+        Changed(nameof(UpdateStatus));
+    }
+
     public bool UpdateFailed => updateFailed;
     /// Raised when the person asked and there is an answer.
     public event Action? UpdateAnswered;

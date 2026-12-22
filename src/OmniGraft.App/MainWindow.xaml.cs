@@ -75,6 +75,12 @@ internal partial class MainWindow : Window
     private async void MoveDown(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: false);
     private void ShowSettings(object sender, RoutedEventArgs e) => new SettingsWindow(model) { Owner = this }.ShowDialog();
 
+    private async void ShowNews(object sender, RoutedEventArgs e)
+    {
+        if (model.NewsPage is { } page) await model.DoAsync(_ => News.OpenPage(page), "", "The page couldn’t be opened.");
+        else new NewsWindow(model) { Owner = this }.ShowDialog();
+    }
+
     private TokensWindow? tokens;
     private void ShowTokens(object sender, RoutedEventArgs e)
     {

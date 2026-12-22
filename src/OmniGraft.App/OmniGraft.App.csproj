@@ -16,6 +16,8 @@
     <Using Remove="System.Drawing" />
     <Using Include="System.IO" />
     <Resource Include="Assets\OmniGraft.ico" />
+    <!-- Shown as "What's new". -->
+    <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <InternalsVisibleTo Include="OmniGraft.AppTests" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="..\OmniGraft.Core\OmniGraft.Core.csproj" />
