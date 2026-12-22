@@ -39,7 +39,7 @@ public static class TokenExport
         return text.ToString();
     }
 
-    private static string Cell(string value)
+    internal static string Cell(string value)
     {
         // A spreadsheet would run a folder name that begins like this.
         if (value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t') value = "'" + value;

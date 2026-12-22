@@ -127,14 +127,20 @@ public sealed class SignInTests : IDisposable
     public void Claude_is_signed_in_when_a_token_cache_is_saved(string config, bool? signedIn)
     {
         Write("config.json", config);
-        Assert.Equal(new SignIn(signedIn, null), Read(Provider.Claude));
+        Assert.Equal(new SignIn(signedIn, null) { OutOfCommand = signedIn == true }, Read(Provider.Claude));
     }
 
-    [Fact]
-    public void Claude_command_line_login_counts()
+    [Theory]
+    [InlineData("""{"claudeAiOauth":{}}""", null, true, false)]
+    [InlineData("""{"claudeAiOauth":{}}""", "{half", false, false)]
+    [InlineData("""{"claudeAiOauth":{}}""", """{"oauth:tokenCache":"x"}""", false, false)]
+    [InlineData("{half", """{"oauth:tokenCache":"x"}""", false, false)]
+    [InlineData("{}", """{"oauth:tokenCache":"x"}""", false, true)]
+    public void Claude_command_line_login_counts_and_a_missing_sign_in_is_told_apart(string command, string? app, bool outOfApp, bool outOfCommand)
     {
-        Write(".credentials.json", "{}");
-        Assert.Equal(new SignIn(true, null), Read(Provider.Claude));
+        Write(".credentials.json", command);
+        if (app is not null) Write("config.json", app);
+        Assert.Equal(new SignIn(true, null) { OutOfApp = outOfApp, OutOfCommand = outOfCommand }, Read(Provider.Claude));
     }
 
     [Theory]

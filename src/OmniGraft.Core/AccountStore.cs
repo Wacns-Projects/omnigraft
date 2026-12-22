@@ -120,6 +120,7 @@ public sealed class AccountStore(string root)
         };
         Directory.CreateDirectory(account.DataDir);
         new TokenLog(Root).Forget(account);
+        new LimitHistory(Root).Forget(account);
         // Not in Remove: the same sign-in can be added again from another tool, and its wait isn't over.
         new ReadGate(Root).Forget(account);
         Directory.CreateDirectory(account.HomeDir);
@@ -141,6 +142,7 @@ public sealed class AccountStore(string root)
             HomeDir = Path.Combine(Profiles, Providers.Key(provider), name + "-" + Guid.NewGuid().ToString("N")[..6], "home"),
         };
         Directory.CreateDirectory(account.HomeDir);
+        new LimitHistory(Root).Forget(account);
         list.Add(account);
         return account;
     });
@@ -182,6 +184,7 @@ public sealed class AccountStore(string root)
         }
         // Nothing would show them again, not even a new account of this name.
         new TokenLog(Root).Forget(account);
+        new LimitHistory(Root).Forget(account);
         list.RemoveAt(index);
         return account;
     });
@@ -265,6 +268,16 @@ public sealed class AccountStore(string root)
         var n = name.ToLowerInvariant();
         return n is Account.DefaultName or "con" or "prn" or "aux" or "nul"
             || (n.Length == 4 && (n.StartsWith("com") || n.StartsWith("lpt")) && char.IsAsciiDigit(n[3]));
+    }
+
+    /// Does something unless the account was removed meanwhile, which waits until it is done.
+    public void WhileListed(Account account, Action action)
+    {
+        if (account.IsDefault) { action(); return; }
+        Directory.CreateDirectory(Root);
+        using var gate = Gate();
+        // The same folder can be added again, as another account.
+        if (Saved().Any(a => a.Created == account.Created && Files.Same(a.DataDir!, account.DataDir!))) action();
     }
 
     private T Locked<T>(Func<List<Account>, T> change)

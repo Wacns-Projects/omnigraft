@@ -18,6 +18,10 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     /// Usage.OrganisationMark, where it was asked for.
     public string? Organisation { get; init; }
 
+    /// Which of a Claude account's two sign-ins is missing, while the other one is there.
+    public bool OutOfApp { get; init; }
+    public bool OutOfCommand { get; init; }
+
     /// Reads local files only. Never throws.
     public static SignIn Read(Account account)
     {
@@ -91,11 +95,14 @@ public sealed record SignIn(bool? SignedIn, string? Email)
 
     private static SignIn Claude(string dataDir, string homeDir)
     {
-        if (File.Exists(Path.Combine(homeDir, ".credentials.json"))) return new(true, null);
-        var file = Path.Combine(dataDir, "config.json");
-        if (!File.Exists(file)) return new(false, null);
-        return JsonFields.ReadFile(file) is { ValueKind: JsonValueKind.Object } config
-            ? new(Usage.ClaudeCacheKeys.Any(k => config.Field(k) is not null), null) : Unknown;
+        var (commandFile, appFile) = (Path.Combine(homeDir, ".credentials.json"), Path.Combine(dataDir, "config.json"));
+        var hasCommandFile = File.Exists(commandFile);
+        // Null when a file is there but can't be read.
+        static bool? Has(string file, IEnumerable<string> names) => !File.Exists(file) ? false
+            : JsonFields.ReadFile(file) is { ValueKind: JsonValueKind.Object } saved ? names.Any(n => saved.Field(n) is not null) : null;
+        var (command, app) = (Has(commandFile, ["claudeAiOauth"]), Has(appFile, Usage.ClaudeCacheKeys));
+        bool? signedIn = hasCommandFile ? true : app;
+        return new(signedIn, null) { OutOfApp = signedIn == true && app == false, OutOfCommand = signedIn == true && command == false };
     }
 
     private static SignIn Antigravity(string folder)

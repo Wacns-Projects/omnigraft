@@ -45,6 +45,14 @@ internal interface IBackend
 
     IReadOnlyDictionary<string, Figures> LoadFigures();
     void SaveFigures(IReadOnlyDictionary<string, Figures> figures);
+    /// Every past reading of the account's limits that is kept, whoever was signed in.
+    IReadOnlyList<LimitReading> LoadHistory(Account account);
+    void AddHistory(Account account, IReadOnlyList<LimitReading> readings);
+    void ClearHistory(Account account);
+    /// Drops the readings that don't say whose they are, of one sign-in or, with null, of all.
+    void ClearUnknownHistory(Account account, DateTimeOffset now, string? source);
+    /// Drops what every account has kept for too long.
+    void TrimHistory(DateTimeOffset now);
     void LogUsage(string line);
     void ShowUsageLog();
 
@@ -157,6 +165,18 @@ internal sealed class LiveBackend : IBackend
     private UsageLog Log { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Last.Load();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Last.Save(all);
+    private LimitHistory History { get; } = new(AccountStore.DefaultRoot);
+    public IReadOnlyList<LimitReading> LoadHistory(Account account) => History.Load(account);
+    public void AddHistory(Account account, IReadOnlyList<LimitReading> readings) => store.WhileListed(account, () => History.Add(account, readings));
+    public void ClearHistory(Account account) => History.Forget(account);
+    public void ClearUnknownHistory(Account account, DateTimeOffset now, string? source) => store.WhileListed(account, () => History.ForgetUnknown(account, now, source));
+    public void TrimHistory(DateTimeOffset now)
+    {
+        foreach (var account in store.All())
+            try { store.WhileListed(account, () => History.Trim(account, now)); }
+            // One file that is in use must not keep the others.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
     public void LogUsage(string line) => Log.Write(line);
     public void ShowUsageLog()
     {

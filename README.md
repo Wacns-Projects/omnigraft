@@ -35,6 +35,8 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See each account's plan, and when a limit would run out at your current pace.
 - Open a limit to see more about it, such as how long it runs and what it covers.
 - Sort and filter accounts, and show them as a list, single lines or cards.
+- See how each limit went over the last hours, days or weeks, with its resets, and save it as a
+  spreadsheet file.
 - Choose which apps and limits to show and in what order, keep some limits at the top, and choose how
   often they are read.
 - See credits and extra spending, where Claude or ChatGPT reports them.
@@ -217,7 +219,11 @@ variables saved for your PC, so Claude Code inside it may use a saved
   in `.omnigraft\tokens`. This happens when you open **Tokens and cost**, when a limit resets while
   it is open and when you run `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
-  the next start. A log of usage checks is kept only if you turn it on. `.omnigraft\checks` holds
+  the next start. Past limits are kept for 90 days in `.omnigraft\history`, to draw them, and older ones are
+  removed once a day while OmniGraft runs. A line holds the time,
+  the limit's name, the percentage left, when it resets, which sign-in was used and a short code
+  that tells people, workspaces and organisations apart without naming them. You can clear them for each account,
+  turn this off in **Settings**, or remove that folder to erase them all. A log of usage checks is kept only if you turn it on. `.omnigraft\checks` holds
   when each account was last asked for, how long it is left alone and how often in a row the
   service asked for that, so that the app and the command together read it at most once a minute.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on

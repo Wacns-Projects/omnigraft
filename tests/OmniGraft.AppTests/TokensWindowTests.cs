@@ -335,6 +335,140 @@ public sealed class TokensWindowTests
         finally { TextSize.Scale = before; }
     });
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_history_of_a_limit_is_drawn_exported_and_cleared_beside_its_buttons(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        var file = Path.GetTempFileName();
+        try
+        {
+            var (backend, clock) = (new FakeBackend { Source = LimitSource.App, Organisation = "A", Left = 42 }, new Clock());
+            backend.History["work"] = [new(clock.Now.AddDays(-3), "5-hour", 7, clock.Now.AddDays(-2.9), "app", "A"), new(clock.Now.AddHours(-3), "5-hour", 30, clock.Now.AddHours(-1), "app", "A"),
+                new(clock.Now.AddHours(-2), "5-hour", 1, clock.Now.AddHours(-1), "app", "B")];
+            var model = new MainModel(backend, () => clock.Now);
+            await model.LoadAsync();
+            await model.RefreshAsync();
+            var row = model.Rows.Single(r => r.Name == "work");
+            var window = new LimitWindow(null, model, row, "5-hour") { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+            window.Show();
+            window.MaxHeight = Math.Min(window.MaxHeight, 720);
+            T Find<T>(string name) => (T)window.FindName(name);
+            var (chart, summary, status, period) = (Find<LimitChart>("Chart"), Find<TextBlock>("Summary"), Find<TextBlock>("HistoryStatus"), Find<ComboBox>("PeriodBox"));
+            async Task Until(Func<bool> done)
+            {
+                for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10);
+                Assert.True(done());
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            void Press(string name) => Find<Button>(name).RaiseEvent(new(ButtonBase.ClickEvent));
+            await Until(() => summary.Text.StartsWith("Least: 30% left"));
+            Assert.Equal(1, period.SelectedValue);
+            Assert.True(chart.IsVisible && chart.ActualWidth > 100);
+            Assert.Equal("Chart of past limits. " + summary.Text, AutomationProperties.GetName(chart));
+            Assert.Equal(Visibility.Collapsed, Find<TextBlock>("Whose").Visibility);
+
+            period.SelectedValue = 7;
+            Assert.StartsWith("Least: 7% left", summary.Text);
+            // The person's choice holds for the next limit too.
+            Find<ComboBox>("LimitBox").SelectedValue = "weekly";
+            Assert.Equal((7, "Least: 60% left"), (period.SelectedValue, summary.Text[..15]));
+            Find<ComboBox>("LimitBox").SelectedValue = "5-hour";
+
+            window.ChooseFile = () => null;
+            Press("ExportButton");
+            Assert.Equal("", status.Text);
+            window.ChooseFile = () => file;
+            Press("ExportButton");
+            await Until(() => status.Text == "Saved.");
+            // Those of the other person are left out, and a file that begins with letters is what Excel opens.
+            var lines = await File.ReadAllLinesAsync(file);
+            Assert.Equal(5, lines.Length);
+            Assert.DoesNotContain(lines, l => l.Contains(",1,"));
+            window.ChooseFile = () => Path.Combine(file, "no-folder.csv");
+            Press("ExportButton");
+            await Until(() => status.Text.StartsWith("The file couldn’t be saved."));
+            var content = (FrameworkElement)Find<ScrollViewer>("Scroller").Content;
+            foreach (var part in Inside<FrameworkElement>(content).Where(e => e is TextBlock or Button or LimitChart && e.IsVisible && e.ActualWidth > 0))
+                Assert.InRange(part.TransformToAncestor(content).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
+            Assert.InRange(window.ActualHeight, 1, 720);
+
+            var question = "";
+            window.Confirm = text => { question = text; return false; };
+            Press("ClearButton");
+            Assert.Contains("work", question);
+            Assert.NotEmpty(backend.History["work"]);
+            window.Confirm = _ => true;
+            Press("ClearButton");
+            await Until(() => summary.Text.StartsWith("No history yet."));
+            Assert.Equal(("History cleared.", false), (status.Text, backend.History.ContainsKey("work")));
+            Assert.False(chart.IsVisible || Find<Button>("ExportButton").IsEnabled);
+            Assert.True(Find<Button>("ClearButton").IsEnabled);
+
+            // A new reading shows by itself, and one that names nobody says so.
+            (backend.Source, backend.Organisation) = (LimitSource.Command, null);
+            clock.Now = clock.Now.AddMinutes(2);
+            await model.RefreshAsync(asked: true);
+            await Until(() => summary.Text.StartsWith("Least: 42% left"));
+            Assert.Equal(("", Visibility.Visible), (status.Text, Find<TextBlock>("Whose").Visibility));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; File.Delete(file); }
+    });
+
+    [Fact]
+    public void The_history_of_somebody_else_goes_before_the_new_one_is_read() => OnWindowThread(async () =>
+    {
+        var (backend, clock) = (new FakeBackend { Source = LimitSource.App, Organisation = "A", Left = 42 }, new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var window = new LimitWindow(null, model, model.Rows.Single(r => r.Name == "work"), "5-hour") { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        var (summary, export) = ((TextBlock)window.FindName("Summary"), (Button)window.FindName("ExportButton"));
+        async Task Until(Func<bool> done)
+        {
+            for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10);
+            Assert.True(done());
+        }
+        await Until(() => summary.Text.StartsWith("Least: 42% left") && export.IsEnabled);
+
+        backend.HistoryReady.Reset();
+        (backend.Organisation, backend.Left) = ("B", 90);
+        clock.Now = clock.Now.AddMinutes(2);
+        await model.RefreshAsync(asked: true);
+        try { Assert.Equal((false, false), (summary.Text.Contains("42%"), export.IsEnabled)); }
+        finally { backend.HistoryReady.Set(); }
+        await Until(() => summary.Text.StartsWith("Least: 90% left") && export.IsEnabled);
+        window.Close();
+    });
+
+    [Fact]
+    public void A_window_that_grows_with_its_history_stays_on_the_screen() => OnWindowThread(async () =>
+    {
+        var (backend, clock) = (new FakeBackend { Source = LimitSource.App, Organisation = "A" }, new Clock());
+        backend.History["work"] = [.. Enumerable.Range(1, 40).Reverse().Select(i => new LimitReading(clock.Now.AddHours(-6 * i), "5-hour", 50, clock.Now.AddHours(-6 * i + 1), "app", "A"))];
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var window = new LimitWindow(null, model, model.Rows.Single(r => r.Name == "work"), "5-hour") { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        var source = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(window);
+        var bottom = source.CompositionTarget.TransformFromDevice.Transform(new Point(0, System.Windows.Forms.Screen.FromHandle(source.Handle).WorkingArea.Bottom)).Y;
+        // Its end is where the screen ends, and the history isn't there yet.
+        window.Top = bottom - window.ActualHeight;
+        var (top, height) = (window.Top, window.ActualHeight);
+        ((ComboBox)window.FindName("PeriodBox")).SelectedValue = 30;
+        var spans = (ItemsControl)window.FindName("Spans");
+        for (var i = 0; i < 500 && spans.Items.Count == 0; i++) await Task.Delay(10);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.True(window.ActualHeight > height && window.Top < top);
+        Assert.InRange(window.Top + window.ActualHeight, 1, bottom + 1);
+        window.Close();
+    });
+
     [Fact]
     public void A_removed_account_shows_no_limits_and_is_not_read_again() => OnWindowThread(async () =>
     {

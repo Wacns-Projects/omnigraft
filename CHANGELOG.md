@@ -40,6 +40,11 @@ Versions follow [Semantic Versioning](https://semver.org).
   with the estimated price.
 - Open a limit to see more about it: **Limits in detail** in the **…** menu of an account shows
   what is left and used, when the limit resets, how long it runs, what it covers and your pace.
+- See how a limit went over the last 24 hours, or 7, 30 or 90 days: **Limits in detail** draws
+  its past with a line at each reset. Save it as a spreadsheet file, clear it, or turn the
+  history off in **Settings**.
+- Past limits stay on your PC for 90 days, as percentages only. Only those of the person,
+  ChatGPT workspace or Claude organisation signed in now are shown, where the sign-in says so.
 
 ## 0.3.1
 

@@ -105,6 +105,7 @@ internal sealed class MainModel : Observable
     public bool OpenOnesMoreOften { get => Settings.OpenOnesMoreOften; set => Choose(() => Settings.OpenOnesMoreOften = value); }
     public bool RefreshesByTime => Settings.RefreshEvery > 0;
     public bool KeepUsageLog { get => Settings.KeepUsageLog; set => Choose(() => Settings.KeepUsageLog = value); }
+    public bool KeepHistory { get => Settings.KeepHistory; set => Choose(() => Settings.KeepHistory = value); }
     public SortBy Sort { get => Settings.Sort; set => Choose(() => Settings.Sort = value); }
     /// Not saved: a list that starts with accounts missing would only puzzle.
     public Filter Filter { get => filter; set { filter = value; Changed(""); Arrange(); } }
@@ -581,6 +582,7 @@ internal sealed class MainModel : Observable
             // The omnigraft command, or Setup of one of the apps, may have changed the list.
             await LoadAsync();
             if (!ShowsList) return;
+            TrimHistory();
             read = await Task.WhenAll(Rows.Where(which).ToList().Select(r => ReadUsageAsync(r, asked, service)));
             SaveFigures();
             // Before the answer, which is shown and read out at once.
@@ -628,6 +630,10 @@ internal sealed class MainModel : Observable
             var wasOut = row.SignIn is { SignedIn: false };
             row.SignIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
             ShowPaid(row);
+            // Whoever signs in next may be somebody else, and not every sign-in says who that is. Each time, as it may have failed before.
+            if (row.SignIn.SignedIn == false) Save(() => backend.ClearUnknownHistory(account, now(), null));
+            if (row.SignIn.OutOfApp) Save(() => backend.ClearUnknownHistory(account, now(), LimitSource.App));
+            if (row.SignIn.OutOfCommand) Save(() => backend.ClearUnknownHistory(account, now(), LimitSource.Command));
             if (row.Account.Paused)
             {
                 Pause(row);
@@ -680,6 +686,8 @@ internal sealed class MainModel : Observable
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
             // Claude Code's sign-in doesn't say whose it is, and the app's may be for another organisation than a moment ago.
             row.Who = report.Source is null ? WhoIs(row) : report.Who;
+            // One email address can have a plan of its own and a place in some workspaces.
+            row.WhosePast = Figures.Mark(account, row.Allowance) ?? row.Who;
             row.FreeFor = row.Plan == "Free" ? row.Who ?? "" : null;
             ShowPaid(row);
             row.LastSuccess = now();
@@ -688,6 +696,11 @@ internal sealed class MainModel : Observable
             ShowLimits(row);
             Warn(row);
             Log(row, "read");
+            if (Settings.KeepHistory)
+            {
+                var readings = report.Limits.Select(l => new LimitReading(row.LastSuccess.Value, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast)).ToList();
+                Save(() => backend.AddHistory(account, readings));
+            }
             SaveFigures();
             return true;
         }
@@ -767,7 +780,7 @@ internal sealed class MainModel : Observable
             // A wait holds for an account whose checks are off too, as they can be turned on again.
             if (limits.Count == 0 || row.Account.Paused) continue;
             (row.RawLimits, row.Plan, row.SavedResets) = (limits, known.Plan ?? "", known.SavedResets);
-            (row.Spending, row.Who, row.Source) = (known.Spending, known.Who, known.Source);
+            (row.Spending, row.Who, row.WhosePast, row.Source) = (known.Spending, known.Who, known.WhosePast ?? known.Who, known.Source);
             (row.Restored, row.LastSuccess, row.LastRead) = (true, known.Read, row.LastRead ?? known.Read);
         }
     }
@@ -781,10 +794,43 @@ internal sealed class MainModel : Observable
         var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery || r.FreeFor is not null).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
-                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), Source = r.Source,
+                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), WhosePast = r.WhosePast, Source = r.Source,
             });
         // One after the other, so that the newest is what stays. Without them, the next start only shows less.
-        saving = saving.ContinueWith(_ => { try { backend.SaveFigures(all); } catch (Exception) { } }, TaskScheduler.Default);
+        Save(() => backend.SaveFigures(all));
+    }
+
+    private void Save(Action action) => saving = saving.ContinueWith(_ => { try { action(); } catch (Exception) { } }, TaskScheduler.Default);
+
+    private DateTimeOffset? trimmed;
+
+    /// Once a day, for every account, also those that are no longer read.
+    private void TrimHistory()
+    {
+        var at = now();
+        if (trimmed is { } last && (at - last).Duration() < TimeSpan.FromDays(1)) return;
+        trimmed = at;
+        Save(() => backend.TrimHistory(at));
+    }
+
+    /// The past readings of the person and organisation whose figures the row shows, and of the sign-in they were read with. The oldest first.
+    public async Task<IReadOnlyList<LimitReading>> HistoryAsync(AccountRow row)
+    {
+        await saving;
+        var account = row.Account;
+        var all = await Task.Run(() => backend.LoadHistory(account));
+        // Compared last, as somebody else can have signed in meanwhile.
+        return row.LastSuccess is null ? [] : all.Where(r => r.Source == row.Source && r.Who == row.WhosePast && r.At > now().AddDays(-LimitHistory.KeptDays)).ToList();
+    }
+
+    /// Erases the past readings of an account, whoever they are of. Returns what is wrong, or null.
+    public async Task<string?> ClearHistoryAsync(AccountRow row)
+    {
+        var (account, problem) = (row.Account, (Exception?)null);
+        // In turn, or a reading that is still being saved would bring the file back.
+        Save(() => { try { backend.ClearHistory(account); } catch (Exception e) { problem = e; } });
+        await saving;
+        return problem is null ? null : Problem.Describe(problem, "The history couldn’t be cleared.");
     }
 
     private void Log(AccountRow row, string what)
@@ -843,7 +889,7 @@ internal sealed class MainModel : Observable
     private static void Forget(AccountRow row)
     {
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
-        (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, false);
+        (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
         (row.Plan, row.Outlook, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", false, false);
     }
 

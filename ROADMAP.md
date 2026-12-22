@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 11 |
+| 0.3.2 | History, subscriptions and deeper figures | 10 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -123,7 +123,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.3.2: History, subscriptions and deeper figures
 
 - [x] **One reading a minute for the command too**: The app and `omnigraft usage` share the once-a-minute rule and any wait a service asks for.
-- [ ] **Limit history charts**: Charts past limit readings over hours or weeks, with resets marked, and can be exported or cleared.
+- [x] **Limit history charts**: Charts past limit readings over hours, days or weeks, with resets marked, and can be exported or cleared.
 - [x] **Subscription end date**: Shows until when a ChatGPT plan is paid, as saved at sign-in, and marks old information.
 - [ ] **Own subscription list**: Keeps typed-in plans, prices and renewal dates with a calendar.
 - [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.

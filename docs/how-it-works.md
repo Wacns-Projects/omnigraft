@@ -11,6 +11,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       settings.json                       the desktop app's settings
       defaults.json                       groups, notes and usage choices of the default accounts
       limits.json                         the last limits that were read
+      history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
       tokens\                             token counts, without any text
       checks\                             when each account was last asked for, and for how long it waits
@@ -161,6 +162,27 @@ the service gives: a model for Claude, a model or kind of work for ChatGPT, and 
 Antigravity. Services don't say whether use of a model with a limit of its own also counts towards the
 general limits, so OmniGraft doesn't either. The pace goes by the time of the last reading, and is
 left out when the figures are from an earlier run or the last reading failed.
+
+The same window draws the past of a limit over 24 hours, or 7, 30 or 90 days. OmniGraft adds to it
+each time it reads an account, and never reads one for it. `omnigraft usage` adds nothing. Each account
+has a file in `history` with a line for each limit: the time, the limit's name, the percentage left, when
+it resets, which sign-in was used and a short code of the person, and of their ChatGPT
+workspace, or of the Claude organisation. No email address, name,
+plan or money is in it. A limit that didn't change gets a line about once an hour, so a longer gap means that nothing
+was read. A reset is marked at the time the service gave, or at the first reading with clearly more left
+when it came early.
+
+Only the past of the person, workspace or organisation signed in now is shown and exported, and the two
+sign-ins of a Claude account are kept apart. If ChatGPT doesn't name the workspace, OmniGraft goes by the
+email address alone. Claude Code, Antigravity and some older sign-ins don't say whose they are. Their past
+is erased when OmniGraft looks and finds the account signed out. Of Claude's two sign-ins, each has its own
+past erased when it is missing, even if the other one is still there. OmniGraft can't see a sign-out of Antigravity, or one that is followed by another sign-in before
+it looks again. If somebody else signs in then, their limits are mixed with the earlier ones, so the
+window says to clear the history. **Clear history**
+erases an account's file, whoever the readings are of. Removing an account does too, and **Settings** can
+turn the history off, which keeps what is there. Lines older than 90 days are
+never shown or exported. They are removed once a day while OmniGraft runs, also with the history or an
+account's checks turned off.
 
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.

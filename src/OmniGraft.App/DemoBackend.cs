@@ -60,7 +60,8 @@ internal class DemoBackend : IBackend
         await Task.Delay(300, cancel);
         var now = DateTimeOffset.Now;
         UsageReport Both(double five, double hours, double week, double days, string? plan = null, SavedResets? saved = null, params Limit[] more) =>
-            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7)), .. more], plan, saved) { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null };
+            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7)), .. more], plan, saved) 
+            { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null, Who = a.Provider == Provider.Claude && a.ReadFrom != LimitSource.Command ? "DEMO" : null };
         return Id(a) switch
         {
             "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x", null, new Limit("Fable weekly", 47, now.AddDays(3.2), TimeSpan.FromDays(7), Extra: true) { Covers = "Fable" })
@@ -171,6 +172,32 @@ internal class DemoBackend : IBackend
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
     public IReadOnlyDictionary<string, Figures> LoadFigures() => new Dictionary<string, Figures>();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> figures) { }
+    private readonly Dictionary<string, List<LimitReading>> history = [];
+    public IReadOnlyList<LimitReading> LoadHistory(Account account) { lock (gate) return history.GetValueOrDefault(Id(account))?.ToList() ?? []; }
+    public void ClearHistory(Account account) { lock (gate) history[Id(account)] = []; }
+    public void ClearUnknownHistory(Account account, DateTimeOffset now, string? source) { }
+    public void TrimHistory(DateTimeOffset now) { }
+    /// The first reading brings a made-up past of 30 days that ends with it.
+    public void AddHistory(Account account, IReadOnlyList<LimitReading> readings)
+    {
+        lock (gate)
+            if (history.TryGetValue(Id(account), out var past)) past.AddRange(readings);
+            else history[Id(account)] = [.. readings.SelectMany(Before).OrderBy(r => r.At), .. readings];
+    }
+
+    private static IEnumerable<LimitReading> Before(LimitReading now)
+    {
+        var (window, step, random) = (now.Name == "5-hour" ? TimeSpan.FromHours(5) : TimeSpan.FromDays(7), TimeSpan.FromMinutes(30), new Random(now.Name.Length));
+        for (var reset = now.Resets!.Value; reset > now.At.AddDays(-30); reset -= window)
+        {
+            var (start, end) = (reset - window, reset < now.At ? reset : now.At);
+            // Nobody works at night.
+            var least = reset > now.At ? now.Left : window.TotalDays < 1 && start.ToLocalTime().Hour is >= 20 or < 6 ? 100 : random.Next(3, 80);
+            for (var at = start; at < end; at += step)
+                yield return now with { At = at, Resets = reset, Left = 100 - Math.Floor((100 - least) * ((at - start) / (end - start))) };
+        }
+    }
+
     public void LogUsage(string line) { }
     public void ShowUsageLog() { }
     public Settings LoadSettings() => settings;

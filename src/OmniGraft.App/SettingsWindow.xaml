@@ -137,6 +137,7 @@
           </ComboBox>
         </DockPanel>
         <CheckBox Content="Refresh o_pen accounts every 3 minutes" IsChecked="{Binding OpenOnesMoreOften}" IsEnabled="{Binding RefreshesByTime}" />
+        <CheckBox Content="Keep a history of limits on this PC, for 90 days" IsChecked="{Binding KeepHistory}" />
         <DockPanel LastChildFill="False">
           <Button DockPanel.Dock="Right" Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />
           <CheckBox Content="Keep a log of usage checks on this PC" IsChecked="{Binding KeepUsageLog}" />

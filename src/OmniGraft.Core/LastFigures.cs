@@ -18,6 +18,8 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     public DateTimeOffset? WaitUntil { get; init; }
     /// Tells whether somebody else has signed in since, or another organisation is in use, without saying which.
     public string? Who { get; init; }
+    /// The mark that the past readings of the same allowance have.
+    public string? WhosePast { get; init; }
 
     public static string? Mark(Account account, string? who) => string.IsNullOrEmpty(who) ? null
         : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.DataDir}|{account.Created:O}|{who.ToUpperInvariant()}")))[..8];
