@@ -75,7 +75,7 @@ internal class DemoBackend : IBackend
     public TokenCount SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
     public void ForgetTokens(Account account) { }
 
-    /// The same made-up chats each time, over the last 60 days.
+    /// The same made-up chats each time, over the last 330 days, with less use further back.
     public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)
     {
         var (models, share) = Id(account) switch
@@ -88,13 +88,17 @@ internal class DemoBackend : IBackend
         };
         if (models.Length == 0) return new([], DateTimeOffset.MinValue);
         string[] projects = ["web-shop", "reports", "website", "app"];
-        var random = new Random(Id(account).Sum(c => c));
+        var (recent, older) = (new Random(Id(account).Sum(c => c)), new Random(Id(account).Length));
         var uses = new List<TokenUse>();
-        for (var day = 59; day >= 0; day--)
+        for (var day = 329; day >= 0; day--)
         {
+            // Some days off that all accounts share, or there would be no gaps.
+            if (day >= 60 && new Random(day).Next(4) == 0) continue;
+            var random = day < 60 ? recent : older;
             var date = DateTimeOffset.Now.AddDays(-day);
             if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday && random.Next(3) > 0) continue;
-            for (var chat = 0; chat < 3; chat++)
+            var chats = day < 60 ? 3 : random.Next(day < 200 ? 4 : 2);
+            for (var chat = 0; chat < chats; chat++)
             {
                 var (model, project) = (models[random.Next(models.Length)], projects[Math.Min(random.Next(4), random.Next(4))]);
                 for (var reply = 0; reply < 12; reply++)

@@ -192,6 +192,18 @@
             </StackPanel>
           </Border>
         </StackPanel>
+        <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasYear, Converter={StaticResource Shown}}">
+          <StackPanel>
+            <TextBlock Text="Activity in the last year" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="{Binding YearText}" TextWrapping="Wrap" Margin="0,4,0,10" />
+            <local:ActivityGrid x:Name="Calendar" Days="{Binding Year}" AutomationProperties.Name="{Binding YearText}"
+                                AutomationProperties.HelpText="The arrow keys move by a day or a week. Home and End go to the first and last day."
+                                Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource ControlStrongFillColorDefaultBrush}"
+                                Mark="{DynamicResource TextFillColorPrimaryBrush}" Months="{DynamicResource TextFillColorSecondaryBrush}" />
+            <TextBlock x:Name="DayText" Text="{Binding Chosen, ElementName=Calendar}" TextWrapping="Wrap" Margin="0,8,0,4" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Text="{Binding YearNote}" Style="{StaticResource Quiet}" />
+          </StackPanel>
+        </Border>
         <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" />
       </StackPanel>
     </ScrollViewer>

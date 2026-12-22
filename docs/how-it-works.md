@@ -183,6 +183,13 @@ missing, so the window compares two periods only when it knows that both are com
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
 
+The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
+account. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
+as going on until a day has passed without any. The four strengths of colour are quarters of the
+days with use, by price or by tokens. If chats may be missing from part of the year, the window
+says from when it is complete. All of it is worked out from the counts above, so nothing more is
+read or saved.
+
 Split by chat, the window can open a chat and list its replies with the time, model and
 tokens of each. A chat is named by its project and time, because its text is never kept.
 Its agents' replies are included, and what an advisor model used has a line of its own.

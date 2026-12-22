@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 15 |
+| 0.3.2 | History, subscriptions and deeper figures | 14 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -131,7 +131,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Share picture and yearly review**: Makes a picture or recap of usage to share, with badges.
 - [ ] **Tokens in the current limit window**: Counts tokens since a limit last reset.
 - [x] **Tokens for each reply**: Opens a chat to show the time, model, tokens and estimated price of each reply.
-- [ ] **Activity calendar**: Shows a year of activity with streaks.
+- [x] **Activity calendar**: Shows a year of activity with streaks.
 - [x] **Own dates**: Shows the tokens and cost between any two days.
 - [ ] **Token filters**: Shows only some models or folders, and lets `omnigraft tokens` take own dates and the same filters.
 - [ ] **Value of the plan and a budget**: Compares the estimated cost with the plan price, and can warn at a budget.

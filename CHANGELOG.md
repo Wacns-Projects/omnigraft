@@ -30,6 +30,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Fixed: if the Claude app has logins for several organisations, OmniGraft reads the limits of
   the one in use. When that login can't be used, it says so and doesn't show another
   organisation's limits.
+- See a year of activity in **Tokens and cost**, with a square for each day, your streak now
+  and your longest streak. Point at a day, or use the arrow keys, to read its figures.
 
 ## 0.3.1
 
