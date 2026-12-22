@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.1
+
+- Checking for updates now answers beside the **Check now** button, which becomes
+  **Restart now** when an update is ready.
+
 ## 0.3.0
 
 - **Tokens and cost**: a window that counts the tokens Claude Code and Codex used on this

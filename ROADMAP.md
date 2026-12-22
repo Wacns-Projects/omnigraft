@@ -97,6 +97,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.3.1: Limits and the account list
 
+- [x] **Update status beside the button**: Says beside **Check now** whether there is a new version, how far its download is, or why the check failed.
 - [ ] **Sort and filter accounts**: By what is left, when it resets, plan or state.
 - [ ] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
 - [ ] **Codex Spark and code review limits**: Adds bars for the extra limits Codex sets on code reviews and special models.

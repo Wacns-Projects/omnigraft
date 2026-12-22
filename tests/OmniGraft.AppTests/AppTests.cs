@@ -399,8 +399,8 @@ public class AppTests
         Assert.False(backend.Installing);
         backend.UpdateProblem = new GraftException("No connection.");
         await model.UpdateAsync();
-        Assert.Equal((0, false, true, "No connection."), (ready, backend.Installing, model.CanUpdate, model.Message));
-        Assert.Equal("OmniGraft 9.0.0 is available.", model.UpdateOffer);
+        Assert.Equal((0, false, true, "No connection."), (ready, backend.Installing, model.CanUpdate, model.UpdateStatus));
+        Assert.Equal((true, true, ""), (model.UpdateFailed, model.OffersUpdate, model.Message));
         backend.UpdateProblem = null;
         await model.UpdateAsync();
         Assert.Equal((1, true), (ready, backend.Installing));
@@ -426,7 +426,7 @@ public class AppTests
 
         backend.InstallProblem = new GraftException("Finish there.");
         await model.UpdateAsync();
-        Assert.Equal((0, "Finish there.", true), (ready, model.Message, model.UpdateIsReady));
+        Assert.Equal((0, "Finish there.", true), (ready, model.UpdateStatus, model.UpdateIsReady));
         backend.InstallProblem = null;
         await model.UpdateAsync();
         Assert.Equal((1, true, 1), (ready, backend.Installing, backend.Downloads));
@@ -450,7 +450,7 @@ public class AppTests
         await model.CheckForUpdateAsync();
         time = time.AddHours(13);
         await model.CheckForUpdateAsync();
-        Assert.Equal(("OmniGraft 9.0.0 is available.", "_Install and restart", ""), (model.UpdateOffer, model.UpdateAction, model.Message));
+        Assert.Equal(("OmniGraft 9.0.0 is available.", "_Install and restart", ""), (model.UpdateStatus, model.UpdateAction, model.Message));
         Assert.Equal(metered ? 0 : 2, backend.Downloads);
         (backend.Metered, backend.UpdateProblem) = (false, null);
         time = time.AddHours(13);
@@ -468,7 +468,8 @@ public class AppTests
         Assert.Equal(0, backend.UpdateChecks);
         await model.CheckForUpdateAsync(asked: true);
         Assert.Equal((1, ""), (backend.UpdateChecks, model.UpdateOffer));
-        Assert.Contains("newest", model.Message);
+        Assert.Contains("newest", model.UpdateStatus);
+        Assert.Equal((false, ""), (model.UpdateFailed, model.Message));
     }
 
     [Fact]
@@ -479,13 +480,17 @@ public class AppTests
         var model = new MainModel(backend, () => time);
         var first = model.CheckForUpdateAsync();
         Assert.False(model.CanCheck);
+        Assert.Equal("Checking for updates…", model.UpdateStatus);
+        var answers = 0;
+        model.UpdateAnswered += () => answers++;
         await model.CheckForUpdateAsync(asked: true); // Joins the one that is running.
         backend.CheckAnswer.SetException(new GraftException("No connection."));
         await first;
-        Assert.Equal(("No connection.", true), (model.Message, model.CanCheck));
+        Assert.Equal(("No connection.", true), (model.UpdateStatus, model.CanCheck));
+        Assert.Equal((1, true), (answers, model.UpdateFailed));
         backend.CheckAnswer = null;
         await model.CheckForUpdateAsync();
-        Assert.Equal((2, ""), (backend.UpdateChecks, model.Message));
+        Assert.Equal((2, MainModel.Version, false), (backend.UpdateChecks, model.UpdateStatus, model.UpdateFailed));
         time = time.AddHours(11);
         await model.CheckForUpdateAsync();
         Assert.Equal(2, backend.UpdateChecks);
