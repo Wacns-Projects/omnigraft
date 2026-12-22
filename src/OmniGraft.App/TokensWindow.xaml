@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         xmlns:local="clr-namespace:OmniGraft.App"
-        Title="Tokens and cost - OmniGraft" Icon="Assets/OmniGraft.ico" MinWidth="460" MinHeight="360" WindowStartupLocation="CenterOwner">
+        x:Name="Main" Title="Tokens and cost - OmniGraft" Icon="Assets/OmniGraft.ico" MinWidth="460" MinHeight="360" WindowStartupLocation="CenterOwner">
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
@@ -40,19 +40,31 @@
         <Grid Margin="0,6">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="90" />
+            <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" SharedSizeGroup="TokenCount" />
             <ColumnDefinition Width="Auto" SharedSizeGroup="TokenPrice" />
           </Grid.ColumnDefinitions>
-          <StackPanel Margin="0,0,16,0">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <StackPanel x:Name="Names" Margin="0,0,16,0">
             <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
             <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"
                        Visibility="{Binding Detail, Converter={StaticResource HasText}}" />
           </StackPanel>
-          <ProgressBar Grid.Column="1" Style="{StaticResource PlainBar}" Value="{Binding Share, Mode=OneWay}" AutomationProperties.Name="{Binding}" />
-          <TextBlock Grid.Column="2" Text="{Binding Tokens}" TextAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
-          <TextBlock Grid.Column="3" Text="{Binding PriceText}" TextAlignment="Right" VerticalAlignment="Center" Margin="20,0,0,0" MinWidth="56" />
+          <ProgressBar x:Name="Bar" Grid.Column="1" Width="90" Style="{StaticResource PlainBar}" Value="{Binding Share, Mode=OneWay}" AutomationProperties.Name="{Binding}" />
+          <TextBlock x:Name="Count" Grid.Column="2" Text="{Binding Tokens}" TextAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+          <TextBlock x:Name="Cost" Grid.Column="3" Text="{Binding PriceText}" TextAlignment="Right" VerticalAlignment="Center" Margin="20,0,0,0" MinWidth="56" />
         </Grid>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
+            <Setter TargetName="Names" Property="Grid.ColumnSpan" Value="4" />
+            <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
+            <Setter TargetName="Count" Property="Grid.Row" Value="1" />
+            <Setter TargetName="Cost" Property="Grid.Row" Value="1" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
       </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
@@ -67,12 +79,13 @@
 
   <DockPanel x:Name="Root" Background="Transparent">
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-      <DockPanel>
-        <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" ToolTip="Saves every reply on screen as a file for a spreadsheet" />
-        <Button Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="8,0,0,0" ToolTip="Forgets the counts and makes them again" />
-        <Button DockPanel.Dock="Right" Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" ToolTip="F5" AutomationProperties.Name="Count new chats" />
-        <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0" />
-      </DockPanel>
+      <!-- Wraps, so that every button stays in reach with large text. -->
+      <WrapPanel>
+        <Button Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
+        <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply on screen as a file for a spreadsheet" />
+        <Button Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="0,2,12,2" ToolTip="Forgets the counts and makes them again" />
+        <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+      </WrapPanel>
     </Border>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -84,7 +97,7 @@
             <ComboBoxItem Content="Last 30 days" Tag="{x:Static local:Period.Month}" />
             <ComboBoxItem Content="All time" Tag="{x:Static local:Period.All}" />
           </ComboBox>
-          <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding AccountChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key"
+          <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding AccountChoices}" DisplayMemberPath="Value" SelectedValuePath="Key"
                     SelectedValue="{Binding Account}" AutomationProperties.Name="Account" />
           <ComboBox Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ByPrice}" AutomationProperties.Name="Compare by">
             <ComboBoxItem Content="By price"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
@@ -92,45 +105,40 @@
           </ComboBox>
         </WrapPanel>
 
-        <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Assertive"
+        <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Assertive"
                    Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
         <TextBlock Text="No tokens were used in this period." Margin="0,16" Visibility="{Binding IsEmpty, Converter={StaticResource Shown}}" />
 
         <StackPanel Visibility="{Binding HasUse, Converter={StaticResource Shown}}">
           <Border Style="{StaticResource Card}" Margin="0,4,0,12">
             <StackPanel>
-              <Grid>
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Margin="0,0,12,0">
+              <WrapPanel>
+                <StackPanel MinWidth="160" MaxWidth="200" Margin="0,0,16,6">
                   <TextBlock Text="Estimated API price" Style="{StaticResource Quiet}" />
                   <TextBlock Text="{Binding Price}" Style="{StaticResource Figure}" />
                   <TextBlock Text="{Binding PriceNote}" Style="{StaticResource Quiet}" Visibility="{Binding PriceNote, Converter={StaticResource HasText}}" />
                 </StackPanel>
-                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                <StackPanel MinWidth="160" MaxWidth="200" Margin="0,0,16,6">
                   <TextBlock Text="Tokens" Style="{StaticResource Quiet}" />
                   <TextBlock Text="{Binding Total}" Style="{StaticResource Figure}" />
                 </StackPanel>
-                <StackPanel Grid.Column="2">
+                <StackPanel MinWidth="160" MaxWidth="200" Margin="0,0,16,6">
                   <TextBlock Text="Reused from cache" Style="{StaticResource Quiet}" />
                   <TextBlock Text="{Binding Reused}" Style="{StaticResource Figure}" />
                   <TextBlock Text="{Binding ReusedNote}" Style="{StaticResource Quiet}" Visibility="{Binding ReusedNote, Converter={StaticResource HasText}}" />
                 </StackPanel>
-              </Grid>
-              <TextBlock Text="{Binding Change}" Style="{StaticResource Quiet}" Margin="0,8,0,0" Visibility="{Binding Change, Converter={StaticResource HasText}}" />
+              </WrapPanel>
+              <TextBlock Text="{Binding Change}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding Change, Converter={StaticResource HasText}}" />
               <TextBlock Text="{Binding Parts}" Style="{StaticResource Quiet}" Margin="0,2,0,0" />
             </StackPanel>
           </Border>
 
           <Border Style="{StaticResource Card}" Margin="0,0,0,12">
             <StackPanel>
-              <DockPanel Margin="0,0,0,10">
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Highest}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" />
-                <TextBlock Text="{Binding ChartName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2" />
-              </DockPanel>
+              <WrapPanel Margin="0,0,0,10">
+                <TextBlock Text="{Binding ChartName}" FontWeight="SemiBold" Margin="0,0,16,0" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Text="{Binding Highest}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+              </WrapPanel>
               <ItemsControl ItemsSource="{Binding Bars}" Height="120" Focusable="False" AutomationProperties.Name="{Binding ChartName}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>

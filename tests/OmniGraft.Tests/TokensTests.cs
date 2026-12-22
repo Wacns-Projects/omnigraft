@@ -50,7 +50,7 @@ public sealed class TokensTests : IDisposable
     {
         Claude("a.jsonl", Reply("1", 50) + Reply("1", 50) + Reply("2", 7));
         Claude("b.jsonl", Reply("1", 50) + Reply("3", 1));
-        var uses = log.Update(claude);
+        var uses = log.Update(claude).Uses;
         Assert.Equal([1, 7, 50], uses.Select(u => u.Output).Order());
         var first = uses.Single(u => u.Output == 50);
         Assert.Equal((10, 2000, 100, 200, "a", @"C:\work\shop"), (first.Input, first.CacheRead, first.CacheWrite, first.CacheWriteLong, first.Session, first.Project));
@@ -60,7 +60,7 @@ public sealed class TokensTests : IDisposable
     public void AnAdvisorsTokensAreCountedForItsOwnModel()
     {
         Claude("a.jsonl", Reply("1", 50, extra: ""","iterations":[{"type":"message","output_tokens":50},{"type":"advisor_message","model":"claude-fable-5-2","input_tokens":900,"output_tokens":80}]"""));
-        Assert.Equal([("claude-fable-5-2", 80L), ("claude-opus-5-6", 50L)], log.Update(claude).Select(u => (u.Model, u.Output)).Order());
+        Assert.Equal([("claude-fable-5-2", 80L), ("claude-opus-5-6", 50L)], log.Update(claude).Uses.Select(u => (u.Model, u.Output)).Order());
     }
 
     [Fact]
@@ -68,20 +68,20 @@ public sealed class TokensTests : IDisposable
     {
         Claude("a.jsonl", Reply("1", 50, model: "<synthetic>") + "not json \"usage\" \"assistant\"\n" + "\n"
             + """{"type":"user","message":{"content":"\"assistant\" \"usage\""}}""" + "\n" + """{"type":"assistant","message":{"usage":null}}""" + "\n");
-        Assert.Empty(log.Update(claude));
+        Assert.Empty(log.Update(claude).Uses);
     }
 
     [Fact]
     public void OnlyWhatWasAddedIsReadAndAHalfWrittenLineWaits()
     {
         var next = Reply("2", 7);
-        var path = Claude("a.jsonl", Reply("1", 50) + next[..40]);
-        Assert.Single(log.Update(claude));
+        var path = Claude("a.jsonl", Reply("1", 50) + Reply("3", 1) + next[..40]);
+        Assert.Equal(2, log.Update(claude).Uses.Count);
         // Changes the part already read, which must not be looked at again.
         var text = File.ReadAllText(path).Replace("\"output_tokens\":50", "\"output_tokens\":99");
         File.WriteAllText(path, text + next[40..]);
-        Assert.Equal([7, 50], new TokenLog(root).Update(claude).Select(u => u.Output).Order());
-        Assert.All(log.Saved(claude), u => Assert.Equal(@"C:\work\shop", u.Project));
+        Assert.Equal([1, 7, 50], new TokenLog(root).Update(claude).Uses.Select(u => u.Output).Order());
+        Assert.All(log.Saved(claude).Uses, u => Assert.Equal(@"C:\work\shop", u.Project));
     }
 
     [Fact]
@@ -90,9 +90,9 @@ public sealed class TokensTests : IDisposable
         var path = Claude("a.jsonl", Reply("1", 50));
         log.Update(claude);
         File.Delete(path);
-        Assert.Single(log.Update(claude));
+        Assert.Single(log.Update(claude).Uses);
         log.Forget(claude);
-        Assert.Empty(log.Update(claude));
+        Assert.Empty(log.Update(claude).Uses);
         log.Forget(claude);
     }
 
@@ -100,7 +100,7 @@ public sealed class TokensTests : IDisposable
     public void SubagentsBelongToTheirChatAndCopiesToTheirProject()
     {
         Claude(@"chat\subagents\agent-1.jsonl", Reply("1", 50, cwd: @"C:\\work\\shop\\.claude\\worktrees\\fix-1\\src"));
-        var use = Assert.Single(log.Update(claude));
+        var use = Assert.Single(log.Update(claude).Uses);
         Assert.Equal(("chat", @"C:\work\shop"), (use.Session, use.Project));
     }
 
@@ -110,7 +110,7 @@ public sealed class TokensTests : IDisposable
         var agents = Path.Combine(claude.DataDir!, "local-agent-mode-sessions", "x", "local_1");
         Claude("a.jsonl", Reply("1", 50), Path.Combine(agents, ".claude", "projects", "p"));
         Claude("audit.jsonl", Reply("9", 50), agents);
-        Assert.Single(log.Update(claude));
+        Assert.Single(log.Update(claude).Uses);
     }
 
     [Fact]
@@ -120,12 +120,91 @@ public sealed class TokensTests : IDisposable
         log.Update(claude);
         var file = Assert.Single(Directory.GetFiles(Path.Combine(root, "tokens")));
         var good = File.ReadAllBytes(file);
-        foreach (var bad in new[] { [], good[..(good.Length / 2)], good[..^1], "OGTK"u8.ToArray(), Encoding.UTF8.GetBytes("something else entirely") })
+        foreach (var bad in new[] { [], good[..(good.Length / 2)], good[..^1], "OGTK"u8.ToArray(), [.. good[..24], 255, 255, 255, 127, .. good[28..]], Encoding.UTF8.GetBytes("something else entirely") })
         {
             File.WriteAllBytes(file, bad);
-            Assert.Empty(log.Saved(claude));
-            Assert.Single(log.Update(claude));
+            Assert.Empty(log.Saved(claude).Uses);
+            Assert.Single(log.Update(claude).Uses);
         }
+    }
+
+    [Fact]
+    public void AnIndexInUseIsNotReplaced()
+    {
+        var path = Claude("a.jsonl", Reply("1", 50));
+        log.Update(claude);
+        File.Delete(path);
+        Claude("b.jsonl", Reply("2", 7));
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(root, "tokens")));
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.ThrowsAny<IOException>(() => log.Update(claude));
+        Assert.Equal(2, log.Update(claude).Uses.Count);
+    }
+
+    [Fact]
+    public void AChatTheAppStillHasOpenIsCountedAsItGrows()
+    {
+        var path = CodexFile(Meta);
+        using var open = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        for (var n = 1; n < 4; n++)
+        {
+            open.Write(Encoding.UTF8.GetBytes(Record($"r{n}", Counts(100, 0, n))));
+            open.Flush(false);
+            Assert.Equal(n, log.Update(codex).Uses.Count);
+        }
+    }
+
+    [Fact]
+    public void AChatWhoseEndWasTakenBackIsReadAgain()
+    {
+        Claude("a.jsonl", Reply("1", 5) + Reply("2", 6));
+        log.Update(claude);
+        Claude("a.jsonl", Reply("1", 5) + Reply("3", 70) + Reply("4", 8));
+        Assert.Equal([5, 8, 70], log.Update(claude).Uses.Select(u => u.Output).Order());
+    }
+
+    [Fact]
+    public void ItSaysFromWhenOnNothingIsMissing()
+    {
+        var time = new DateTimeOffset(2030, 5, 14, 10, 0, 0, TimeSpan.Zero);
+        var later = new TokenLog(root, () => time);
+        Claude("a.jsonl", Reply("1", 5));
+        Assert.Equal(time.AddDays(-30), later.Update(claude).Whole);
+        var first = time;
+        time = time.AddDays(20);
+        Claude("b.jsonl", Reply("2", 5));
+        Assert.Equal(first.AddDays(-30), later.Update(claude).Whole);
+        Assert.Equal(first.AddDays(-30), later.Saved(claude).Whole);
+        // Chats came and went unseen while nobody counted.
+        time = time.AddDays(45);
+        Assert.Equal(time.AddDays(-30), later.Update(claude).Whole);
+        File.WriteAllText(Path.Combine(claude.HomeDir!, "settings.json"), """{"cleanupPeriodDays":365}""");
+        later.Forget(claude);
+        Assert.Equal(time.AddDays(-365), later.Update(claude).Whole);
+        CodexFile(Meta + Record("a", Counts(1, 0, 1)));
+        Assert.Equal(DateTimeOffset.MinValue, later.Update(codex).Whole);
+    }
+
+    [Fact]
+    public void AnAccountLinkedToAnothersChatsDoesNotCountThemToo()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        var other = claude with { Name = "other", HomeDir = Path.Combine(root, "other") };
+        Directory.CreateDirectory(other.HomeDir!);
+        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{Path.Combine(other.HomeDir!, "projects")}\" \"{Path.Combine(claude.HomeDir!, "projects")}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+        made.WaitForExit();
+        Assert.Empty(log.Update(other).Uses);
+        Directory.Delete(Path.Combine(other.HomeDir!, "projects"));
+    }
+
+    [Fact]
+    public void ARemovedAccountLeavesNoCount()
+    {
+        var store = new AccountStore(root);
+        var account = store.Add(Provider.Claude, "gone");
+        Claude("a.jsonl", Reply("1", 5), Path.Combine(account.HomeDir!, "projects", "p"));
+        Assert.Single(new TokenLog(root).Update(account).Uses);
+        store.Remove(Provider.Claude, "gone", deleteData: false);
+        Assert.Empty(Directory.GetFiles(Path.Combine(root, "tokens")));
     }
 
     [Fact]
@@ -141,7 +220,7 @@ public sealed class TokensTests : IDisposable
     {
         CodexFile(Meta + Total(Counts(1000, 600, 20), Counts(1000, 600, 20)) + Total(Counts(1000, 600, 20), Counts(1000, 600, 20), 2)
             + Total(Counts(3000, 2000, 50), Counts(2000, 1400, 30), 3));
-        var uses = log.Update(codex);
+        var uses = log.Update(codex).Uses;
         Assert.Equal([(400L, 600L, 20L), (600L, 1400L, 30L)], uses.Select(u => (u.Input, u.CacheRead, u.Output)));
         Assert.All(uses, u => Assert.Equal(("", @"C:\work\shop"), (u.Model, u.Project)));
     }
@@ -150,7 +229,7 @@ public sealed class TokensTests : IDisposable
     public void ACodexChatThatContinuesAnotherDoesNotCountThatOneAgain()
     {
         CodexFile(Meta + Total(Counts(9000, 0, 500), Counts(1000, 0, 20)));
-        Assert.Equal(1020, Assert.Single(log.Update(codex)).Total);
+        Assert.Equal(1020, Assert.Single(log.Update(codex).Uses).Total);
     }
 
     [Fact]
@@ -160,14 +239,14 @@ public sealed class TokensTests : IDisposable
             // The total leaves the first of these out, and is repeated before it moves on.
             + Record("a", Counts(500, 0, 9)) + Record("b", Counts(1000, 0, 20)) + Total(Counts(100, 0, 1), Counts(100, 0, 1), 2)
             + Total(Counts(1100, 0, 21), Counts(1000, 0, 20), 3));
-        Assert.Equal([("", 101L), ("gpt-6-sol", 509L), ("gpt-6-sol", 1020L)], log.Update(codex).Select(u => (u.Model, u.Total)).Order());
+        Assert.Equal([("", 101L), ("gpt-6-sol", 509L), ("gpt-6-sol", 1020L)], log.Update(codex).Uses.Select(u => (u.Model, u.Total)).Order());
     }
 
     [Fact]
     public void ACodexGuessAtTheSizeOfAChatIsNotUse()
     {
         CodexFile(Meta + Total(Counts(0, 0, 0).Replace("\"total_tokens\":0", "\"total_tokens\":40208"), Counts(0, 0, 0)));
-        Assert.Empty(log.Update(codex));
+        Assert.Empty(log.Update(codex).Uses);
     }
 
     [Fact]
@@ -175,32 +254,32 @@ public sealed class TokensTests : IDisposable
     {
         var text = Meta + Total(Counts(1000, 0, 20), Counts(1000, 0, 20));
         var plain = CodexFile(text);
-        Assert.Single(log.Update(codex));
+        Assert.Single(log.Update(codex).Uses);
         var packed = Path.Combine(codex.HomeDir!, "archived_sessions", "rollout-1.jsonl.zst");
         Directory.CreateDirectory(Path.GetDirectoryName(packed)!);
         using (var file = File.Create(packed))
         using (var stream = new ZstdSharp.CompressionStream(file)) stream.Write(Encoding.UTF8.GetBytes(text));
-        Assert.Single(log.Update(codex));
+        Assert.Single(log.Update(codex).Uses);
         File.Delete(plain);
-        Assert.Single(log.Update(codex));
+        Assert.Single(log.Update(codex).Uses);
         log.Forget(codex);
-        Assert.Equal(1020, Assert.Single(log.Update(codex)).Total);
+        Assert.Equal(1020, Assert.Single(log.Update(codex).Uses).Total);
         File.WriteAllText(packed, "not compressed at all");
-        Assert.Single(log.Update(codex));
+        Assert.Single(log.Update(codex).Uses);
     }
 
     [Fact]
     public void AntigravityHasNothingToCount()
     {
         Assert.False(TokenLog.Supports(Provider.Antigravity));
-        Assert.Empty(log.Update(Account.Default(Provider.Antigravity)));
+        Assert.Empty(log.Update(Account.Default(Provider.Antigravity)).Uses);
     }
 
     [Fact]
     public void LongLinesAreReadWhole()
     {
         Claude("a.jsonl", Reply("1", 50, extra: $",\"x\":\"{new string('y', 3 << 20)}\"") + Reply("2", 7));
-        Assert.Equal(2, log.Update(claude).Count);
+        Assert.Equal(2, log.Update(claude).Uses.Count);
     }
 
     private static TokenUse Use(string model, long input = 0, long read = 0, long write = 0, long hour = 0, long output = 0, bool fast = false) =>

@@ -23,8 +23,8 @@ internal interface IBackend
     IReadOnlyList<Offer> ToImport();
 
     /// The tokens counted before, without looking for new ones.
-    IReadOnlyList<TokenUse> SavedTokens(Account account);
-    IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel);
+    TokenCount SavedTokens(Account account);
+    TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel);
     void ForgetTokens(Account account);
 
     Account Add(Provider provider, string name);
@@ -96,8 +96,8 @@ internal sealed class LiveBackend : IBackend
     }
 
     private TokenLog Tokens => new(store.Root);
-    public IReadOnlyList<TokenUse> SavedTokens(Account account) => Tokens.Saved(account);
-    public IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
+    public TokenCount SavedTokens(Account account) => Tokens.Saved(account);
+    public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
     public void ForgetTokens(Account account) => Tokens.Forget(account);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);

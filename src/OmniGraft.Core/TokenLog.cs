@@ -1,30 +1,50 @@
+using System.Text.Json;
+
 namespace OmniGraft.Core;
+
+/// <summary>An account's replies. Before Whole some may be missing, because the app had deleted chats that were never counted.</summary>
+public sealed record TokenCount(IReadOnlyList<TokenUse> Uses, DateTimeOffset Whole);
 
 /// <summary>Counts each account's tokens and remembers them, so that only what is new has to be read. The counts of
 /// a chat stay after the app deletes it. They are kept in the tokens folder: times, models, folder names and numbers.</summary>
-public sealed class TokenLog(string root)
+public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
 {
     // Another number makes everything be counted again.
     private const int Version = 1;
     private static readonly byte[] Mark = "OGTK"u8.ToArray();
 
-    private sealed record Entry(long Size, long Changed, bool Packed, long Offset, string Project, List<TokenRecords.Found> Uses);
+    private sealed record Entry(long Size, long Changed, bool Packed, long Offset, ulong Tail, string Project, List<TokenRecords.Found> Uses);
+
+    private sealed class Index
+    {
+        public Dictionary<string, Entry> Files { get; } = [];
+        public DateTimeOffset Whole { get; set; } = DateTimeOffset.MinValue;
+        /// When it was last brought up to date, or null when it never was.
+        public DateTimeOffset? Counted { get; set; }
+    }
+
+    private readonly Func<DateTimeOffset> now = now ?? (() => DateTimeOffset.UtcNow);
 
     /// Antigravity keeps no counts that can be read.
     public static bool Supports(Provider provider) => TokenRecords.Supports(provider);
 
     private string PathOf(Account account) => Path.Combine(root, "tokens",
-        $"{Providers.Key(account.Provider)}-{(account.IsDefault ? Account.DefaultName : TokenRecords.Hash(Files.Full(account.HomeDir!).ToLowerInvariant()).ToString("x16"))}.bin");
+        $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(Files.Full(TokenRecords.Home(account)).ToLowerInvariant()):x16}.bin");
 
     /// What was counted before, without looking for more.
-    public IReadOnlyList<TokenUse> Saved(Account account) => Distinct(Load(PathOf(account)));
+    public TokenCount Saved(Account account) => Supports(account.Provider) ? Result(Load(PathOf(account))) : new([], DateTimeOffset.MinValue);
 
     /// Counts what is new and returns everything. Progress goes from 0 to 1.
-    public IReadOnlyList<TokenUse> Update(Account account, IProgress<double>? progress = null, CancellationToken cancel = default)
+    public TokenCount Update(Account account, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
-        if (!Supports(account.Provider)) return [];
+        if (!Supports(account.Provider)) return new([], DateTimeOffset.MinValue);
         var path = PathOf(account);
-        var known = Load(path);
+        var index = Load(path);
+        var known = index.Files;
+        var started = now();
+        // Whatever the app deleted since the last count, or before the first one, was missed.
+        var kept = TokenRecords.KeptFor(account) is { } days ? started.AddDays(-days) : DateTimeOffset.MinValue;
+        if (index.Counted is not { } last || last < kept) index.Whole = kept;
         var changed = TokenRecords.Files(account)
             .Select(f => (f.Key, f.File, Packed: f.File.Name.EndsWith(".zst"), Size: SizeOf(f.File)))
             .Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed))
@@ -47,25 +67,29 @@ public sealed class TokenLog(string root)
                         done += f.Size.Value;
                         progress?.Report((double)done / all);
                         // The first count can take a while, and closing the window must not lose it.
-                        if (saved.Elapsed > TimeSpan.FromSeconds(20)) { Save(path, known); saved.Restart(); }
+                        if (saved.Elapsed > TimeSpan.FromSeconds(20)) { Save(path, index); saved.Restart(); }
                     }
                 });
+                index.Counted = started;
             }
-            finally { lock (known) Save(path, known); }
+            finally { lock (known) Save(path, index); }
         }
-        return Distinct(known);
+        return Result(index);
     }
 
     /// Drops what was counted, so that the next Update counts again. Chats the app has deleted are then gone from the totals.
     public void Forget(Account account)
     {
-        try { Files.Retry(() => { File.Delete(PathOf(account)); return true; }); }
-        catch (DirectoryNotFoundException) { }
+        if (!Supports(account.Provider)) return;
+        foreach (var path in new[] { PathOf(account), PathOf(account) + Damaged })
+            try { Files.Retry(() => { File.Delete(path); return true; }); }
+            catch (DirectoryNotFoundException) { }
     }
 
     private static long? SizeOf(FileInfo file)
     {
-        try { return file.Length; }
+        // Windows doesn't keep the size in a folder's listing up to date while an app has the file open.
+        try { file.Refresh(); return file.Length; }
         catch (IOException) { return null; }
     }
 
@@ -77,13 +101,24 @@ public sealed class TokenLog(string root)
             using var raw = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
             using var stream = packed ? new ZstdSharp.DecompressionStream(raw) : (Stream)raw;
             // Claude only adds to a file, and each line there stands by itself.
-            var from = provider == Provider.Claude && old is not null && size >= old.Offset ? old.Offset : 0;
+            // It can also take the end back, and what follows is then not where it was.
+            var from = provider == Provider.Claude && old is not null && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
             var got = TokenRecords.Read(provider, key, stream, from, from > 0 ? old!.Project : "", cancel);
-            return new(size, changed, packed, got.Offset, got.Project, from > 0 ? [.. old!.Uses, .. got.Uses] : got.Uses);
+            return new(size, changed, packed, got.Offset, provider == Provider.Claude ? Tail(stream, got.Offset) : 0, got.Project, from > 0 ? [.. old!.Uses, .. got.Uses] : got.Uses);
         }
         // What was counted of it before still holds.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ZstdSharp.ZstdException) { return null; }
     }
+
+    /// Stands for the last bytes before a place in a file.
+    private static ulong Tail(Stream stream, long offset)
+    {
+        var bytes = new byte[Math.Min(offset, 256)];
+        stream.Seek(offset - bytes.Length, SeekOrigin.Begin);
+        return TokenRecords.Hash(bytes.AsSpan(0, stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)));
+    }
+
+    private static TokenCount Result(Index index) => new(Distinct(index.Files), index.Whole);
 
     /// A reply counts once, wherever and however often it was saved. A later copy can have the fuller count.
     private static List<TokenUse> Distinct(Dictionary<string, Entry> known)
@@ -97,44 +132,56 @@ public sealed class TokenLog(string root)
         return uses.Values.OrderBy(u => u.At).ToList();
     }
 
-    private static Dictionary<string, Entry> Load(string path)
+    private const string Damaged = ".damaged";
+
+    private static Index Load(string path)
     {
+        byte[] bytes;
+        // Any other failure goes up: starting afresh would lose the counts of chats that are gone.
+        try { bytes = Files.Retry(() => File.ReadAllBytes(path)); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         try
         {
-            var bytes = Files.Retry(() => File.ReadAllBytes(path));
             using var reader = new BinaryReader(new MemoryStream(bytes));
-            if (!reader.ReadBytes(Mark.Length).AsSpan().SequenceEqual(Mark) || reader.ReadInt32() != Version) return [];
-            var words = new string[reader.ReadInt32()];
+            if (!reader.ReadBytes(Mark.Length).AsSpan().SequenceEqual(Mark) || reader.ReadInt32() != Version) throw new FormatException();
+            var index = new Index { Whole = new(reader.ReadInt64(), TimeSpan.Zero) };
+            if (reader.ReadInt64() is > 0 and var counted) index.Counted = new(counted, TimeSpan.Zero);
+            var count = reader.ReadInt32();
+            if (count > bytes.Length) throw new FormatException();
+            var words = new string[count];
             for (var i = 0; i < words.Length; i++) words[i] = reader.ReadString();
-            var known = new Dictionary<string, Entry>();
             for (var files = reader.ReadInt32(); files > 0; files--)
             {
-                var (key, size, changed, packed, offset, project) = (reader.ReadString(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadBoolean(), reader.ReadInt64(), words[reader.ReadInt32()]);
+                var (key, size, changed, packed, offset, tail, project) = (reader.ReadString(), reader.ReadInt64(), reader.ReadInt64(), reader.ReadBoolean(), reader.ReadInt64(), reader.ReadUInt64(), words[reader.ReadInt32()]);
                 var session = TokenRecords.Session(key);
                 var uses = new List<TokenRecords.Found>();
                 for (var left = reader.ReadInt32(); left > 0; left--)
                     uses.Add(new(reader.ReadUInt64(), new(new(reader.ReadInt64(), TimeSpan.Zero), words[reader.ReadInt32()], project, session,
                         reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(),
                         reader.Read7BitEncodedInt64(), reader.ReadBoolean())));
-                known[key] = new(size, changed, packed, offset, project, uses);
+                index.Files[key] = new(size, changed, packed, offset, tail, project, uses);
             }
-            return known;
+            return index;
         }
-        // Missing or damaged: it is counted again.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException) { return []; }
+        // Damaged, or from a newer version: it is counted again, and the old one is put aside.
+        catch (Exception e) when (e is EndOfStreamException or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException)
+        {
+            File.Move(path, path + Damaged, overwrite: true);
+            return new();
+        }
     }
 
-    private static void Save(string path, Dictionary<string, Entry> known)
+    private static void Save(string path, Index index)
     {
         var words = new Dictionary<string, int>();
         int Word(string word) => words.TryGetValue(word, out var at) ? at : words[word] = words.Count;
         var body = new MemoryStream();
         using (var writer = new BinaryWriter(body, System.Text.Encoding.UTF8, leaveOpen: true))
         {
-            writer.Write(known.Count);
-            foreach (var (key, e) in known)
+            writer.Write(index.Files.Count);
+            foreach (var (key, e) in index.Files)
             {
-                writer.Write(key); writer.Write(e.Size); writer.Write(e.Changed); writer.Write(e.Packed); writer.Write(e.Offset);
+                writer.Write(key); writer.Write(e.Size); writer.Write(e.Changed); writer.Write(e.Packed); writer.Write(e.Offset); writer.Write(e.Tail);
                 writer.Write(Word(e.Project)); writer.Write(e.Uses.Count);
                 foreach (var (id, u) in e.Uses)
                 {
@@ -147,7 +194,7 @@ public sealed class TokenLog(string root)
         var file = new MemoryStream();
         using (var writer = new BinaryWriter(file, System.Text.Encoding.UTF8, leaveOpen: true))
         {
-            writer.Write(Mark); writer.Write(Version); writer.Write(words.Count);
+            writer.Write(Mark); writer.Write(Version); writer.Write(index.Whole.UtcTicks); writer.Write(index.Counted?.UtcTicks ?? 0); writer.Write(words.Count);
             foreach (var word in words.Keys) writer.Write(word);
         }
         body.WriteTo(file);

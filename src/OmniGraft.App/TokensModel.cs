@@ -28,27 +28,53 @@ internal sealed class TokensModel : Observable
     private const string Every = "";
 
     private sealed record View(string Total, string Change, string Price, string PriceNote, string Reused, string ReusedNote, string Parts,
-        IReadOnlyList<TokenBar> Bars, string From, string To, string Highest, IReadOnlyList<TokenLine> Lines, string More);
+        IReadOnlyList<TokenBar> Bars, string From, string To, string Highest, IReadOnlyList<TokenLine> Lines, string More)
+    {
+        /// The replies these figures are made of.
+        public IReadOnlyList<(Account Account, TokenUse Use)> Uses { get; init; } = [];
+        public DateTime Made { get; init; }
+    }
+
     private static readonly View Nothing = new("", "", "", "", "", "", "", [], "", "", "", [], "");
 
     private readonly IBackend backend;
-    private readonly IReadOnlyList<Account> accounts;
+    private readonly Func<IReadOnlyList<Account>> listed;
+    private IReadOnlyList<Account> accounts = [];
     private readonly Func<DateTimeOffset> now;
     private readonly CancellationTokenSource closed;
-    private readonly Dictionary<Account, IReadOnlyList<TokenUse>> counted = [];
+    private readonly Dictionary<string, TokenCount> counted = [];
+    private DateTimeOffset? done;
     private View view = Nothing;
     private Period period = Period.Month;
     private SplitBy split;
     private string account = Every, state = "", problem = "";
-    private bool byPrice = true, counting;
+    private bool byPrice = true, counting, relisting;
     private int asked;
 
-    public TokensModel(IBackend backend, IReadOnlyList<Account> accounts, Func<DateTimeOffset> now, CancellationToken quitting)
+    public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting)
     {
-        (this.backend, this.now) = (backend, now);
-        this.accounts = accounts.Where(a => TokenLog.Supports(a.Provider)).ToList();
+        (this.backend, this.listed, this.now) = (backend, listed, now);
+        LookAtAccounts();
         closed = CancellationTokenSource.CreateLinkedTokenSource(quitting);
-        LeavesOutAntigravity = accounts.Any(a => !TokenLog.Supports(a.Provider));
+    }
+
+    /// They can be added, renamed and removed while the window is open.
+    private void LookAtAccounts()
+    {
+        var all = listed();
+        accounts = all.Where(a => TokenLog.Supports(a.Provider)).ToList();
+        LeavesOutAntigravity = all.Count > accounts.Count;
+        foreach (var gone in counted.Keys.Except(accounts.Select(Key)).ToList()) counted.Remove(gone);
+        if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
+        List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
+        if (choices.SequenceEqual(AccountChoices)) return;
+        // The box would show nothing if its list changed under a choice, so it has none meanwhile.
+        relisting = true;
+        Changed(nameof(Account));
+        AccountChoices = choices;
+        Changed(nameof(AccountChoices));
+        relisting = false;
+        Changed(nameof(Account));
     }
 
     public Period Period { get => period; set { Set(ref period, value); _ = ShowAsync(); } }
@@ -56,9 +82,8 @@ internal sealed class TokensModel : Observable
     /// Whether the chart and the order of the list follow the price instead of the number of tokens.
     public bool ByPrice { get => byPrice; set { Set(ref byPrice, value); _ = ShowAsync(); } }
     /// A list that is being filled hands back null.
-    public string? Account { get => account; set { if (value is null) return; Set(ref account, value); _ = ShowAsync(); } }
-    public IReadOnlyList<KeyValuePair<string, string>> AccountChoices =>
-        [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
+    public string? Account { get => relisting ? null : account; set { if (value is null) return; Set(ref account, value); _ = ShowAsync(); } }
+    public IReadOnlyList<KeyValuePair<string, string>> AccountChoices { get; private set; } = [];
 
     public string Total => view.Total;
     public string Change => view.Change;
@@ -78,10 +103,11 @@ internal sealed class TokensModel : Observable
     public bool IsEmpty => !counting && !HasUse && problem.Length == 0;
 
     /// What is being counted, or when that was last done.
-    public string State { get => state; private set => Set(ref state, value); }
+    public string State => counting ? state : done is { } at ? $"Counted {Wording.At(at, now())}" : "";
+    private void Say(string text) { state = text; Changed(nameof(State)); }
     public string Problem { get => problem; private set { Set(ref problem, value); Changed(nameof(IsEmpty)); } }
     public bool CanCount => !counting;
-    private bool LeavesOutAntigravity { get; }
+    private bool LeavesOutAntigravity { get; set; }
 
     public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Prices.Checked:d MMMM yyyy}. It is not what your plan costs. "
         + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. Claude Code inside an extra Claude window may be counted under Default."
@@ -95,15 +121,18 @@ internal sealed class TokensModel : Observable
     {
         if (counting) return;
         counting = true;
+        state = "Counting…";
         Problem = "";
+        LookAtAccounts();
         Changed("");
         var cancel = closed.Token;
         try
         {
-            State = "Counting…";
             if (!again && counted.Count == 0)
             {
-                foreach (var a in accounts) counted[a] = await Task.Run(() => backend.SavedTokens(a), cancel);
+                foreach (var a in accounts)
+                    try { counted[Key(a)] = await Task.Run(() => backend.SavedTokens(a), cancel); }
+                    catch (Exception e) when (IsUnreadable(e)) { } // Counting it, below, says so.
                 await ShowAsync();
             }
             var failed = new List<string>();
@@ -112,18 +141,18 @@ internal sealed class TokensModel : Observable
                 try
                 {
                     // Made here, so that it reports on this thread.
-                    var progress = new Progress<double>(part => { if (counting) State = $"Counting {Title(a)}: {Math.Floor(part * 100):0}%"; });
-                    counted[a] = await Task.Run(() =>
+                    var progress = new Progress<double>(part => { if (counting) Say($"Counting {Title(a)}: {Math.Floor(part * 100):0}%"); });
+                    counted[Key(a)] = await Task.Run(() =>
                     {
                         if (again) backend.ForgetTokens(a);
                         return backend.CountTokens(a, progress, cancel);
                     }, cancel);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException or AggregateException) { failed.Add(Title(a)); }
+                catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); }
                 await ShowAsync();
             }
             if (failed.Count > 0) Problem = $"The records of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment.";
-            State = $"Counted {Wording.At(now(), now())}";
+            done = now();
         }
         catch (OperationCanceledException) { }
         finally
@@ -133,18 +162,26 @@ internal sealed class TokensModel : Observable
         }
     }
 
+    private static bool IsUnreadable(Exception e) => e is IOException or UnauthorizedAccessException or GraftException or AggregateException;
+
     public void Close() => closed.Cancel();
+
+    /// "Today" moves on at midnight, and so does what is on screen.
+    public Task LookAgainAsync()
+    {
+        Changed(nameof(State));
+        return view.Made != default && view.Made.Date != now().LocalDateTime.Date ? ShowAsync() : Task.CompletedTask;
+    }
 
     /// The replies on screen, for a file.
     public Task<string> ExportAsync()
     {
-        var (first, _) = Start(now().LocalDateTime);
-        var chosen = Chosen();
-        return Task.Run(() => TokenExport.Csv(chosen.SelectMany(c => c.Uses.Where(u => u.At.LocalDateTime >= first).Select(u => (c.Account, u)))));
+        var shown = view.Uses;
+        return Task.Run(() => TokenExport.Csv(shown));
     }
 
-    private List<(Account Account, IReadOnlyList<TokenUse> Uses)> Chosen() =>
-        counted.Where(c => account == Every || Key(c.Key) == account).Select(c => (c.Key, c.Value)).ToList();
+    private List<(Account Account, TokenCount Count)> Chosen() =>
+        accounts.Where(a => (account == Every || Key(a) == account) && counted.ContainsKey(Key(a))).Select(a => (a, counted[Key(a)])).ToList();
 
     private (DateTime First, int Days) Start(DateTime time) => period switch
     {
@@ -162,25 +199,28 @@ internal sealed class TokensModel : Observable
         // Hundreds of thousands of replies take a moment to add up.
         var made = await Task.Run(() => Make(uses, time, first, days, choice.period, choice.split, choice.byPrice));
         if (turn != asked) return; // Something else was chosen meanwhile.
-        view = made;
+        view = made with { Made = time };
         Changed("");
     }
 
-    private static View Make(List<(Account Account, IReadOnlyList<TokenUse> Uses)> accounts, DateTime time, DateTime first, int days, Period period, SplitBy split, bool byPrice)
+    private static View Make(List<(Account Account, TokenCount Count)> accounts, DateTime time, DateTime first, int days, Period period, SplitBy split, bool byPrice)
     {
-        var every = accounts.SelectMany(a => a.Uses.Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
+        var every = accounts.SelectMany(a => a.Count.Uses.Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
         var chosen = every.Where(u => u.At >= first).ToList();
         if (chosen.Count == 0) return Nothing;
         var sum = TokenSum.Of(chosen.Select(u => u.Use));
 
         // As far into the period before as this one has come, or a day just begun would always look quiet.
         var change = "";
-        if (period != Period.All)
+        // An app that deletes old chats would make the period before look quiet as well.
+        if (period != Period.All && accounts.All(a => a.Count.Uses.Count == 0 || a.Count.Whole.LocalDateTime <= first.AddDays(-days)))
         {
             var before = TokenSum.Of(every.Where(u => u.At >= first.AddDays(-days) && u.At <= time.AddDays(-days)).Select(u => u.Use));
-            var (is_, was) = byPrice ? (sum.Cost, before.Cost) : (sum.Total, (double)before.Total);
+            // Tokens without a price would make a price that only seems to fall or rise.
+            var priced = byPrice && sum.Unpriced == 0 && before.Unpriced == 0;
+            var (is_, was) = priced ? (sum.Cost, before.Cost) : (sum.Total, (double)before.Total);
             var than = period switch { Period.Today => "yesterday by this time", Period.Week => "the 7 days before", _ => "the 30 days before" };
-            if (was > 0) change = $"{(byPrice ? "Price" : "Tokens")}: " + (Math.Round((is_ / was - 1) * 100) switch
+            if (was > 0) change = $"{(priced ? "Price" : "Tokens")}: " + (Math.Round((is_ / was - 1) * 100) switch
             {
                 0 => $"about the same as {than}",
                 >= 100 => $"{is_ / was:0.#} times {than}",
@@ -231,7 +271,8 @@ internal sealed class TokensModel : Observable
             sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Dollars(sum.Saved)}" : "",
             $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}",
             bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {bars.MaxBy(b => b.Height)!.Spoken}" : "", lines,
-            groups.Count > MostLines ? $"The {MostLines} largest of {groups.Count:N0} are shown. Export has all of them." : "");
+            groups.Count > MostLines ? $"The {MostLines} largest of {groups.Count:N0} are shown. Export has all of them." : "")
+            { Uses = chosen.Select(u => (u.Account, u.Use)).ToList() };
     }
 
     /// "+" where part of the tokens has no known price, and nothing where none has.

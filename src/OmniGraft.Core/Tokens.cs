@@ -26,24 +26,40 @@ internal static class TokenRecords
 
     public static bool Supports(Provider provider) => provider != Provider.Antigravity;
 
+    /// The folder the account's tool keeps its records in.
+    internal static string Home(Account account) =>
+        account.HomeDir ?? (account.Provider == Provider.ChatGpt ? Launcher.DefaultCodexHome : Usage.DefaultClaudeHome);
+
+    /// After how many days without use the tool deletes a chat, or null when it never does.
+    internal static int? KeptFor(Account account)
+    {
+        if (account.Provider != Provider.Claude) return null;
+        const int usual = 30;
+        try
+        {
+            using var settings = JsonDocument.Parse(OmniGraft.Core.Files.Retry(() => File.ReadAllText(Path.Combine(Home(account), "settings.json"))));
+            return settings.RootElement.Field("cleanupPeriodDays").Number() is >= 0 and <= 36_500 and var days ? (int)days : usual;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return usual; }
+    }
+
     /// The records of an account. Key names a file wherever it is moved to, compressed or not.
     public static IEnumerable<(string Key, FileInfo File)> Files(Account account)
     {
-        // Never through a link, which could lead into another account.
+        // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         IEnumerable<FileInfo> In(string folder, string pattern) =>
-            Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles(pattern, options) : [];
+            Directory.Exists(folder) && (account.IsDefault || !OmniGraft.Core.Files.IsLink(folder)) ? new DirectoryInfo(folder).EnumerateFiles(pattern, options) : [];
 
         if (account.Provider == Provider.ChatGpt)
         {
-            var home = account.HomeDir ?? Launcher.DefaultCodexHome;
-            return new[] { "sessions", "archived_sessions" }.SelectMany(f => In(Path.Combine(home, f), "*.jsonl*"))
+            return new[] { "sessions", "archived_sessions" }.SelectMany(f => In(Path.Combine(Home(account), f), "*.jsonl*"))
                 .Where(f => f.Name.EndsWith(".jsonl") || f.Name.EndsWith(".jsonl.zst"))
                 // While one is being compressed, both are there.
                 .GroupBy(f => f.Name.Replace(".zst", "")).Select(g => (g.Key, g.MinBy(f => f.Name.Length)!));
         }
         if (account.Provider != Provider.Claude) return [];
-        var projects = Path.Combine(account.HomeDir ?? Usage.DefaultClaudeHome, "projects");
+        var projects = Path.Combine(Home(account), "projects");
         // The Claude app's own agents. Beside each is an audit file with the same replies again.
         var agents = Path.Combine(account.DataDir ?? Usage.DefaultClaudeData(), "local-agent-mode-sessions");
         var inside = $"{Path.DirectorySeparatorChar}.claude{Path.DirectorySeparatorChar}projects{Path.DirectorySeparatorChar}";
@@ -182,8 +198,8 @@ internal static class TokenRecords
     }
 
     /// The same on every run, unlike GetHashCode.
-    internal static ulong Hash(string text) =>
-        BitConverter.ToUInt64(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text)));
+    internal static ulong Hash(string text) => Hash(System.Text.Encoding.UTF8.GetBytes(text));
+    internal static ulong Hash(ReadOnlySpan<byte> bytes) => BitConverter.ToUInt64(System.Security.Cryptography.SHA256.HashData(bytes));
 
     /// Hands over each finished line, and returns where the last of them ended. The app may still be writing the next.
     internal static long EachLine(Stream stream, Action<ReadOnlyMemory<byte>> use, CancellationToken cancel)

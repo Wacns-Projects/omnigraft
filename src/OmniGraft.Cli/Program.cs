@@ -253,9 +253,12 @@ static int Tokens(Input input)
         {
             if ((int)(part * 100) is var now && now > shown) Console.Error.Write($"\rCounting {Title(account)}: {shown = now}% ");
         });
-        uses.AddRange(log.Update(account, progress).Where(u => u.At.LocalDateTime >= first).Select(u => (account, u)));
+        uses.AddRange(log.Update(account, progress).Uses.Where(u => u.At.LocalDateTime >= first).Select(u => (account, u)));
         if (shown >= 0) Console.Error.WriteLine();
     }
+    // Otherwise a folder name in another alphabet becomes question marks. A spreadsheet needs the mark at the start.
+    if (Console.IsOutputRedirected)
+        Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(form == "--csv")) { AutoFlush = true });
     if (form == "--csv") { Console.Write(TokenExport.Csv(uses)); return 0; }
 
     var groups = (by switch
@@ -282,7 +285,7 @@ static int Tokens(Input input)
             sum.Unpriced == sum.Total ? "-" : sum.Cost.ToString("$#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (sum.Unpriced > 0 ? "+" : "")];
     WriteTable([by switch { "--by-model" => "MODEL", "--by-project" => "PROJECT", "--by-day" => "DAY", _ => "ACCOUNT" }, "INPUT", "CACHE READ", "CACHE WRITE", "OUTPUT", "TOTAL", "API PRICE"],
         groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", all)] : []));
-    Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked:yyyy-MM-dd}, not what your plan costs."
+    Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}, not what your plan costs."
         + (all.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
     return 0;
 }

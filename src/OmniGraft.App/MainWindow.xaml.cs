@@ -80,6 +80,7 @@ internal partial class MainWindow : Window
             tokens.Closed += (_, _) => tokens = null;
             tokens.Show();
         }
+        if (tokens.WindowState == WindowState.Minimized) tokens.WindowState = WindowState.Normal;
         tokens.Activate();
     }
 

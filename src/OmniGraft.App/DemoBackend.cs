@@ -72,11 +72,11 @@ internal sealed class DemoBackend : IBackend
         };
     }
 
-    public IReadOnlyList<TokenUse> SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
+    public TokenCount SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
     public void ForgetTokens(Account account) { }
 
     /// The same made-up chats each time, over the last 60 days.
-    public IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)
+    public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)
     {
         var (models, share) = Id(account) switch
         {
@@ -86,7 +86,7 @@ internal sealed class DemoBackend : IBackend
             "ChatGpt/work" => (["gpt-6-astra"], 0.2),
             _ => ([], 0),
         };
-        if (models.Length == 0) return [];
+        if (models.Length == 0) return new([], DateTimeOffset.MinValue);
         string[] projects = ["web-shop", "reports", "website", "app"];
         var random = new Random(Id(account).Sum(c => c));
         var uses = new List<TokenUse>();
@@ -102,7 +102,7 @@ internal sealed class DemoBackend : IBackend
                         (long)(random.Next(20_000, 160_000) * share), (long)(random.Next(500, 9000) * share), 0, (long)(random.Next(300, 6000) * share)));
             }
         }
-        return uses.OrderBy(u => u.At).ToList();
+        return new(uses.OrderBy(u => u.At).ToList(), DateTimeOffset.MinValue);
     }
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }

@@ -778,7 +778,7 @@ public class AppTests
         backend.Tokens["work"] = [Used(now.AddDays(-9), 500_000), Used(now.AddDays(-7).AddHours(1), 9_000_000), Used(now.AddDays(-1), 1_000_000), Used(now, 500_000, project: @"C:\WORK\shop", chat: "b")];
         backend.Tokens["default"] = [Used(now, 250_000, "someone-else", @"D:\other")];
         var model = await Counted(backend, now);
-        Assert.Equal(("1.75 M", "$30.00+", "Price: 3 times the 7 days before"), (model.Total, model.Price, model.Change));
+        Assert.Equal(("1.75 M", "$30.00+", "Tokens: 3.5 times the 7 days before"), (model.Total, model.Price, model.Change));
         Assert.Contains("250 K tokens", model.PriceNote);
         Assert.Equal(7, model.Bars.Count);
         Assert.Equal((0.5, 1.0), (model.Bars[^1].Height, model.Bars[^2].Height));
@@ -790,14 +790,45 @@ public class AppTests
         Assert.Equal(["shop", "other"], model.Lines.Select(l => l.Name));
         model.Split = SplitBy.Chat;
         await Until(() => model.Lines.Count == 3);
-        model.ByPrice = false;
-        await Until(() => model.Change.StartsWith("Tokens"));
         model.Account = "Claude/";
         await Until(() => model.Total == "250 K");
         Assert.Equal("Unknown", model.Price);
         Assert.Equal(2, (await model.ExportAsync()).TrimEnd().Split('\n').Length);
         model.Account = null;
         Assert.Equal("Claude/", model.Account);
+    }
+
+    [Fact]
+    public async Task Periods_are_only_compared_when_all_of_both_is_known()
+    {
+        var backend = new FakeBackend { Whole = Now.AddDays(-30) };
+        backend.Tokens["work"] = [Used(Now.AddDays(-31), 1000), Used(Now.AddDays(-9), 500), Used(Now, 1000)];
+        var model = await Counted(backend, Now, Period.Month);
+        Assert.Equal("", model.Change);
+        model.Period = Period.Week;
+        await Until(() => model.Change == "Price: 2 times the 7 days before");
+    }
+
+    [Fact]
+    public async Task An_open_tokens_window_follows_midnight_and_new_accounts()
+    {
+        var (time, backend) = (Now, new FakeBackend());
+        backend.Tokens["work"] = [Used(Now, 1000)];
+        IReadOnlyList<Account> all = [Account.Default(Provider.Claude)];
+        var work = backend.Accounts().First(a => a.Name == "work");
+        var model = new TokensModel(backend, () => all, () => time, default) { Period = Period.Today };
+        await model.CountAsync();
+        Assert.True(model.IsEmpty);
+        all = [.. all, work];
+        await model.CountAsync();
+        Assert.Contains(model.AccountChoices, a => a.Value == "Claude: work");
+        Assert.True(model.HasUse);
+        var state = model.State;
+        time = time.AddDays(1);
+        Assert.Equal(2, (await model.ExportAsync()).TrimEnd().Split('\n').Length);
+        await model.LookAgainAsync();
+        Assert.True(model.IsEmpty);
+        Assert.NotEqual(state, model.State);
     }
 
     [Fact]
@@ -911,9 +942,10 @@ public class AppTests
         public Dictionary<string, List<TokenUse>> Tokens { get; } = [];
         public Exception? TokenProblem { get; set; }
         public List<string> Forgotten { get; } = [];
-        public IReadOnlyList<TokenUse> SavedTokens(Account account) => [];
-        public IReadOnlyList<TokenUse> CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) =>
-            TokenProblem is { } e && account.Name == "work" ? throw e : Tokens.GetValueOrDefault(account.Name) ?? [];
+        public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);
+        public DateTimeOffset Whole { get; set; }
+        public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) =>
+            TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name) ?? [], Whole);
         public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
         public bool Antigravity { get; set; }
         public string? Caution { get; set; }

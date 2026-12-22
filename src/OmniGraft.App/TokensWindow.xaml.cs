@@ -1,5 +1,6 @@
 using System.Text;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Media;
 
 namespace OmniGraft.App;
@@ -7,6 +8,9 @@ namespace OmniGraft.App;
 /// <summary>Tokens and their estimated price, from the records on this PC.</summary>
 internal partial class TokensWindow : Window
 {
+    public static readonly DependencyProperty IsNarrowProperty =
+        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(TokensWindow));
+
     private readonly TokensModel model;
 
     public TokensWindow(TokensModel model)
@@ -17,8 +21,20 @@ internal partial class TokensWindow : Window
         Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         Loaded += async (_, _) => await model.CountAsync();
+        Activated += async (_, _) => await model.LookAgainAsync();
+        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 520;
+        // Windows tells a screen reader only when asked to.
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TokensModel.Problem) && model.Problem.Length > 0)
+                (UIElementAutomationPeer.FromElement(ProblemText) ?? UIElementAutomationPeer.CreatePeerForElement(ProblemText))
+                    .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        };
         Closed += (_, _) => model.Close();
     }
+
+    /// The figures of a line go under its name when there isn't room beside it.
+    public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
 
     private async void Count(object sender, RoutedEventArgs e) => await model.CountAsync();
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
@@ -32,7 +48,7 @@ internal partial class TokensWindow : Window
 
     private async void Export(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-tokens-{DateTime.Now:yyyy-MM-dd}.csv", Filter = "Spreadsheet file (*.csv)|*.csv", DefaultExt = ".csv" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-tokens-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = "Spreadsheet file (*.csv)|*.csv", DefaultExt = ".csv" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
