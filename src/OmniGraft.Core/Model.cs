@@ -48,7 +48,13 @@ public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = nul
 public sealed record SavedResets(int Count, DateTimeOffset? FirstExpires);
 
 /// <summary>Something the person can act on; shown without a stack trace.</summary>
-public sealed class GraftException(string message) : Exception(message);
+public class GraftException(string message) : Exception(message);
+
+/// <summary>The service wants no more questions for a while. Wait is null when it didn't say how long.</summary>
+public sealed class BusyException(string message, TimeSpan? wait) : GraftException(message)
+{
+    public TimeSpan? Wait => wait;
+}
 
 public static class Providers
 {

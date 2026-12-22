@@ -56,10 +56,11 @@ public static partial class Usage
         try
         {
             using var response = await http.SendAsync(request, cancel);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                throw new BusyException("Claude is getting too many usage checks. Wait a few minutes, then try again.", WaitAsked(response.Headers.RetryAfter, now));
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new GraftException(response.StatusCode switch
                 {
-                    HttpStatusCode.TooManyRequests => "Claude is getting too many usage checks. Wait a few minutes, then try again.",
                     HttpStatusCode.Unauthorized => "Claude didn't accept this account's saved login. Open that Claude once to refresh it, then try again.",
                     var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
                 });
@@ -73,6 +74,13 @@ public static partial class Usage
         {
             throw new GraftException("Claude couldn't be reached. Check your internet connection.");
         }
+    }
+
+    /// At most a day, so that a wrong answer can't stop the checks for good. Zero says nothing useful.
+    internal static TimeSpan? WaitAsked(RetryConditionHeaderValue? asked, DateTimeOffset now)
+    {
+        var wait = asked?.Delta ?? asked?.Date - now;
+        return wait > TimeSpan.Zero ? TimeSpan.FromTicks(Math.Min(wait.Value.Ticks, TimeSpan.TicksPerDay)) : null;
     }
 
     /// An access token that still works: the desktop app's, else the command line's.

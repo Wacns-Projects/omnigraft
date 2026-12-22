@@ -371,6 +371,208 @@ public class AppTests
     private static AccountRow Row(MainModel model, string name) => model.Rows.Single(r => r.Name == name);
 
     [Fact]
+    public async Task Each_account_is_read_when_its_time_has_come()
+    {
+        var (model, backend, clock) = await Loaded();
+        async Task<int> After(double minutes)
+        {
+            backend.Reads.Clear();
+            clock.Now += TimeSpan.FromMinutes(minutes);
+            await model.RefreshDueAsync();
+            return backend.Reads.Count(n => n == "work");
+        }
+        Assert.Equal((0, 1), (await After(9), await After(1)));
+        // An open account is read more often, unless that is turned off.
+        backend.Open.Add("work");
+        await model.PollAsync();
+        Assert.Equal((0, 1), (await After(2), await After(1)));
+        model.OpenOnesMoreOften = false;
+        Assert.Equal(0, await After(5));
+        model.RefreshEvery = 60;
+        Assert.Equal((0, 1), (await After(50), await After(6)));
+        model.RefreshEvery = Settings.OnlyByHand;
+        Assert.Equal(0, await After(500));
+        await model.WindowShownAsync();
+        Assert.Empty(backend.Reads);
+        model.RefreshEvery = Settings.WhenShown;
+        Assert.Equal(0, await After(500));
+        await model.WindowShownAsync();
+        Assert.Contains("work", backend.Reads);
+        // Opened again at once, there is nothing new to read.
+        backend.Reads.Clear();
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.WindowShownAsync();
+        Assert.Empty(backend.Reads);
+    }
+
+    [Fact]
+    public async Task A_reading_that_fails_is_tried_again_sooner_and_less_often_each_time()
+    {
+        var (model, backend, clock) = await Loaded();
+        backend.UsageProblem = new GraftException("No connection.");
+        var gaps = new List<int>();
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshDueAsync();
+        for (var (minute, last) = (1, 0); minute <= 40; minute++)
+        {
+            backend.Reads.Clear();
+            clock.Now += TimeSpan.FromMinutes(1);
+            await model.RefreshDueAsync();
+            if (backend.Reads.Contains("work")) { gaps.Add(minute - last); last = minute; }
+        }
+        Assert.Equal([2, 4, 8, 10, 10], gaps);
+    }
+
+    [Fact]
+    public async Task A_service_that_asks_for_time_is_left_alone_even_when_the_person_asks()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(10);
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromMinutes(30));
+        await model.RefreshOneAsync(work);
+        Assert.Equal(("", true, clock.Now.AddMinutes(30)), (work.ReadNote, work.UsageFailed, work.WaitUntil));
+        Assert.Contains("asked to wait", work.UsageNote);
+        backend.UsageProblem = null;
+        backend.Reads.Clear();
+        clock.Now += TimeSpan.FromMinutes(20);
+        await model.RefreshOneAsync(work);
+        Assert.Empty(backend.Reads);
+        Assert.Contains("asked OmniGraft to wait until", work.ReadNote);
+        // Nor does closing OmniGraft get around it.
+        await model.Saved;
+        var next = new MainModel(backend, () => clock.Now);
+        await next.LoadAsync();
+        await next.RefreshOneAsync(Row(next, "work"));
+        Assert.DoesNotContain("work", backend.Reads);
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshOneAsync(work);
+        Assert.Equal((false, null, 0), (work.UsageFailed, work.WaitUntil, work.Failures));
+        // Without a time from the service, each wait is longer than the last.
+        backend.UsageProblem = new BusyException("Busy.", null);
+        foreach (var wait in new[] { 5, 10, 20, 40, 60, 60 })
+        {
+            clock.Now = (work.WaitUntil ?? clock.Now).AddMinutes(1);
+            await model.RefreshOneAsync(work);
+            Assert.Equal(clock.Now.AddMinutes(wait), work.WaitUntil);
+        }
+    }
+
+    [Fact]
+    public async Task Refreshing_one_account_reads_only_that_one_and_answers_there()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        backend.Reads.Clear();
+        await model.RefreshOneAsync(work);
+        Assert.Contains("less than a minute ago", work.ReadNote);
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.Slow = new();
+        var reading = model.RefreshOneAsync(work);
+        Assert.Equal("Refreshing…", work.ReadNote);
+        backend.Slow.SetResult();
+        await reading;
+        Assert.StartsWith("Updated ", work.ReadNote);
+        Assert.Equal(["work"], backend.Reads);
+        Assert.Equal("", model.Message);
+        clock.Now += TimeSpan.FromMinutes(1);
+        model.ShowUsage();
+        Assert.Equal("", work.ReadNote);
+    }
+
+    [Fact]
+    public async Task The_last_figures_show_at_once_with_their_age_and_raise_no_alarm()
+    {
+        var (first, backend, clock) = await Loaded();
+        await first.Saved;
+        Assert.DoesNotContain("default", backend.Figures.Values.Select(f => f.Who));
+        clock.Now += TimeSpan.FromHours(1);
+        var alerts = 0;
+        async Task<(MainModel Model, AccountRow Work)> Again()
+        {
+            var model = new MainModel(backend, () => clock.Now);
+            model.Alert += (_, _) => alerts++;
+            await model.LoadAsync();
+            return (model, Row(model, "work"));
+        }
+        var (model, work) = await Again();
+        Assert.Equal((2, true, ""), (work.Limits.Count, work.Restored, work.Outlook));
+        Assert.StartsWith("As of ", work.ReadNote);
+        Assert.Empty(model.Lowest);
+        backend.Reads.Clear();
+        await model.RefreshDueAsync();
+        Assert.Contains("work", backend.Reads);
+        Assert.Equal((false, ""), (work.Restored, work.ReadNote));
+        Assert.NotEmpty(model.Lowest);
+
+        // A limit that has reset since is left out, and so is what belonged to an account that is gone.
+        clock.Now += TimeSpan.FromHours(4);
+        (_, work) = await Again();
+        Assert.Equal("Weekly", Assert.Single(work.Limits).Name);
+        backend.Figures = backend.Figures.ToDictionary(f => f.Key, f => f.Value with { Created = clock.Now });
+        (_, work) = await Again();
+        Assert.Empty(work.Limits);
+        Assert.Equal(0, alerts);
+    }
+
+    [Fact]
+    public async Task Figures_of_somebody_who_signed_out_are_not_shown_to_the_next_person()
+    {
+        var (model, backend, clock) = await Loaded();
+        model.RefreshEvery = Settings.OnlyByHand;
+        await model.Saved;
+        Assert.All(backend.Figures.Values, f => Assert.Null(f.Who));
+        backend.Email = "one@example.com";
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshAsync(asked: true);
+        await model.Saved;
+        Assert.DoesNotContain("one", string.Concat(backend.Figures.Values.Select(f => f.Who)), StringComparison.OrdinalIgnoreCase);
+        async Task<AccountRow> Again()
+        {
+            var next = new MainModel(backend, () => clock.Now);
+            await next.LoadAsync();
+            await next.RefreshDueAsync();
+            return Row(next, "work");
+        }
+        Assert.Equal(2, (await Again()).Limits.Count);
+        backend.Email = "two@example.com";
+        var row = await Again();
+        Assert.Equal((0, "Choose Refresh to see this account’s usage."), (row.Limits.Count, row.UsageNote));
+    }
+
+    [Fact]
+    public async Task Old_figures_say_so_and_go_once_the_limit_has_reset()
+    {
+        var (model, _, clock) = await Loaded();
+        model.RefreshEvery = Settings.OnlyByHand;
+        var work = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(20);
+        model.ShowUsage();
+        Assert.StartsWith("As of ", work.ReadNote);
+        clock.Now += TimeSpan.FromHours(3);
+        model.ShowUsage();
+        Assert.Equal("Weekly", Assert.Single(work.Limits).Name);
+        clock.Now += TimeSpan.FromDays(3);
+        model.ShowUsage();
+        Assert.Equal((0, ""), (work.Limits.Count, work.ReadNote));
+        Assert.Contains("have reset since", work.UsageNote);
+    }
+
+    [Fact]
+    public async Task The_log_is_kept_only_when_asked_for()
+    {
+        var (model, backend, clock) = await Loaded();
+        Assert.Empty(backend.LogLines);
+        model.KeepUsageLog = true;
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.UsageProblem = new GraftException("No connection.");
+        await model.RefreshOneAsync(Row(model, "work"));
+        for (var i = 0; i < 100 && backend.LogLines.Count == 0; i++) await Task.Delay(20);
+        Assert.EndsWith("Claude account work: failed: No connection.", Assert.Single(backend.LogLines));
+        Assert.Equal("Nothing has been written yet.", await model.ShowUsageLogAsync());
+    }
+
+    [Fact]
     public async Task Usage_is_read_at_most_once_a_minute_and_never_when_signed_out()
     {
         var (model, backend, clock) = await Loaded();
@@ -379,7 +581,8 @@ public class AppTests
         clock.Now += TimeSpan.FromSeconds(59);
         await model.RefreshAsync(asked: true);
         Assert.Single(backend.Reads);
-        Assert.Contains("checked less than a minute", model.Message);
+        Assert.Contains("Checked less than a minute", model.RefreshState);
+        Assert.Equal("", model.Message);
         clock.Now += TimeSpan.FromSeconds(1);
         await model.RefreshAsync();
         Assert.Equal(2, backend.Reads.Count);
@@ -1027,19 +1230,26 @@ public class AppTests
                 .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
                 .Where(a => a.Name != Hidden).ToList();
         public bool SignedOut { get; set; }
+        public string? Email { get; set; }
         public string? Hidden { get; set; }
         public bool Installed(Provider provider) => provider == Provider.Claude || Antigravity && provider == Provider.Antigravity;
         public HashSet<string> Windowless { get; } = [];
         public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
             accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
         public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
-            : new(account.Name is "work" or "side" && !SignedOut, null);
+            : new(account.Name is "work" or "side" && !SignedOut, Email);
         public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
         {
             lock (Reads) Reads.Add(account.Name);
             if (Slow is { } slow) await slow.Task;
             return UsageProblem is { } e ? throw e : new([new("5-hour", 6, Now.AddHours(3)), new("weekly", 60, Now.AddDays(3))]);
         }
+        public Dictionary<string, Figures> Figures { get; set; } = [];
+        public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
+        public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Figures = new(all);
+        public List<string> LogLines { get; } = [];
+        public void LogUsage(string line) { lock (LogLines) LogLines.Add(line); }
+        public void ShowUsageLog() => throw new GraftException("Nothing has been written yet.");
         public Settings LoadSettings() => settings;
         public void SaveSettings(Settings changed) { }
         public bool StartsWithWindows { get; set; }

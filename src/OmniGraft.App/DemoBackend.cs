@@ -67,7 +67,7 @@ internal class DemoBackend : IBackend
             "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
             "ChatGpt/default" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
-            "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again in 10 minutes."),
+            "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself."),
             _ => Both(88, 4.1, 91, 6),
         };
     }
@@ -164,6 +164,10 @@ internal class DemoBackend : IBackend
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
+    public IReadOnlyDictionary<string, Figures> LoadFigures() => new Dictionary<string, Figures>();
+    public void SaveFigures(IReadOnlyDictionary<string, Figures> figures) { }
+    public void LogUsage(string line) { }
+    public void ShowUsageLog() { }
     public Settings LoadSettings() => settings;
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }
