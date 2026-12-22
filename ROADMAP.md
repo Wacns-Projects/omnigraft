@@ -13,7 +13,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 |---|---|---|
 | 0.2 | See everything at a glance | Done |
 | 0.2.1 | Automatic updates | Done |
-| 0.3 | Tokens, cost and history | 36 |
+| 0.3 | Tokens and cost | Done |
+| 0.3.1 | Limits and the account list | 20 |
+| 0.3.2 | History, subscriptions and deeper figures | 13 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -79,7 +81,21 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **No large downloads on a metered connection**: There it asks before downloading.
 - [x] **Restart to update from the tray menu**
 
-## 0.3: Tokens, cost and history
+## 0.3: Tokens and cost
+
+- [x] **Token totals**: Counts the tokens Claude Code and Codex used from the records on the PC, by type, for today, 7 days, 30 days or all time.
+- [x] **Tokens and cost by account**: Splits token use and cost by account.
+- [x] **Breakdown by model and project**: Splits tokens and cost by AI model and project folder, the largest first.
+- [x] **Costliest chats**: Ranks chats by price or tokens, named by project and time.
+- [x] **Usage charts**: Charts tokens or cost by hour, day or month.
+- [x] **Comparison with the period before**
+- [x] **Estimated cost**: Estimates what the counted tokens would cost if paid by use.
+- [x] **Cache use**: Shows how much text was reused from the cache and about what that saved.
+- [x] **Export usage data**: Saves the counts as a spreadsheet file, or as JSON from the command.
+- [x] **Totals that outlive the chats**: Keeps counts after a chat is deleted, and can count everything again.
+- [x] **Tokens from the command line**: `omnigraft tokens` shows the same figures in a terminal.
+
+## 0.3.1: Limits and the account list
 
 - [ ] **Sort and filter accounts**: By what is left, when it resets, plan or state.
 - [ ] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
@@ -100,23 +116,23 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Last figures shown at start**: Shows the last known limits at once when the program starts.
 - [ ] **Where limits are read from** *(partly there)*: Reads limits through the official commands or a saved sign-in, tries another when one fails, or lets the person pick.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
+- [ ] **List usage by account or by Claude**: Shows every account once, or each Claude with all the accounts it uses.
+
+## 0.3.2: History, subscriptions and deeper figures
+
 - [ ] **Limit history charts**: Charts past limit readings over hours or weeks, with resets marked, and can be exported or cleared.
 - [ ] **Subscription end and renewal date**: Shows until when a plan is paid, whether it renews, and marks old information.
 - [ ] **Own subscription list**: Keeps typed-in plans, prices and renewal dates with a calendar.
-- [ ] **Token totals**: Counts tokens used from the records on the PC, by type, for today, any period or the current limit window.
-- [ ] **Tokens and cost by account**: Splits token use and cost by account.
-- [ ] **Breakdown by model and project**: Splits tokens and cost by AI model and project folder, with top lists.
-- [ ] **Costliest sessions and details per message**: Ranks sessions by use and shows tokens for each message.
 - [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
-- [ ] **Usage charts and activity calendar**: Charts tokens or cost per hour, day, week or month, and shows a year of activity with streaks.
-- [ ] **Periods, filters and comparison**: Chooses dates, models or folders and compares with the period before.
-- [ ] **Estimated cost and value of the plan**: Estimates what the counted tokens would cost if paid by use, compares that with the plan price, and can warn at a budget.
 - [ ] **Own prices and currency**: Lets the person correct prices, match model names and show another currency.
-- [ ] **Cache use and speed**: Shows how much text was reused from the cache, what that saved, and how fast replies came.
-- [ ] **Export usage data**: Saves usage figures as a spreadsheet or data file.
 - [ ] **Share picture and yearly review**: Makes a picture or recap of usage to share, with badges.
-- [ ] **Token counting settings**: Adds other folders or WSL, shows missing data, recounts, keeps totals after chats are deleted, or erases the record.
-- [ ] **List usage by account or by Claude**: Shows every account once, or each Claude with all the accounts it uses.
+- [ ] **Tokens in the current limit window**: Counts tokens since a limit last reset.
+- [ ] **Tokens for each message**: Opens a chat to show the tokens of each message.
+- [ ] **Activity calendar**: Shows a year of activity with streaks.
+- [ ] **Own dates and filters**: Chooses any dates, and shows only some models or folders.
+- [ ] **Value of the plan and a budget**: Compares the estimated cost with the plan price, and can warn at a budget.
+- [ ] **Reply speed**: Shows how fast replies came.
+- [ ] **More places to count from**: Adds other folders or WSL, shows what is missing, and erases the record.
 
 ## 0.4: Chats and working agents
 

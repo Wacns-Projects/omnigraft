@@ -10,6 +10,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       accounts.json                       the list of accounts
       settings.json                       the desktop app's settings
       defaults.json                       groups and notes of the default accounts
+      tokens\                             token counts, without any text
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
 
@@ -124,6 +125,28 @@ They can't read the saved logins.
 
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.
+
+## Tokens and cost
+
+OmniGraft counts tokens from the records the tools already keep:
+
+- **Claude:** `projects` in each account's `.claude` folder, and the records of the agents
+  that the desktop app runs. A reply is saved several times, and is counted once. Tokens
+  used by an advisor model are added, because the total beside them leaves them out.
+- **ChatGPT:** `sessions` and `archived_sessions` in each account's Codex folder,
+  compressed ones too.
+- **Antigravity:** saves no counts that can be read, so it is left out.
+
+The first count reads everything, which can take a minute if there are many gigabytes.
+After that only new records are read. The counts are kept in `tokens` in OmniGraft's
+folder, so they stay when a tool deletes its old chats. They hold times, model names,
+project folders and numbers. **Start over** forgets them and counts again.
+
+A Git worktree in `.claude\worktrees` counts towards its project.
+
+The cost uses the public API list prices, which are part of OmniGraft and carry their
+date. It includes the higher prices for long prompts and fast mode. A model that isn't in
+the list gets no price, and the total then ends in `+`.
 
 ## Safety
 

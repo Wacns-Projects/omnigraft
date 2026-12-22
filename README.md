@@ -41,6 +41,17 @@ change account. OmniGraft also shows how much of each account's limits is left.
   <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with a bar for each limit of each account">
 </picture>
 
+**Tokens and cost**
+- Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat.
+- See what they would cost through the API, how much came from the cache and how that
+  compares with the period before.
+- Save the figures as a spreadsheet file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
+  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day and a list by account">
+</picture>
+
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
 does not move, change or remove it.
 
@@ -116,6 +127,7 @@ letters, digits, `-` and `_`.
 | `omnigraft list` | Shows every account, and which are open and signed in |
 | `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
+| `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
@@ -161,6 +173,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   even when that account reaches its limit.
 - **Usage can be unavailable.** ChatGPT needs the `codex` command and Antigravity
   needs the `agy` command. A service can also change how it reports usage.
+- **The cost is an estimate.** It uses the API list prices known when your version was
+  made, and is not what your plan charges. Antigravity saves no token counts.
 - **App updates can break this.** OmniGraft depends on how each app stores its data.
 - **Windows only.** There is no macOS or Linux version.
 
@@ -180,6 +194,10 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - To check for updates, the installed app asks GitHub for this project's releases. As
   with any download, GitHub sees your IP address. Nothing about you or your accounts is
   added, and you can turn the check off.
+- To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
+  It saves only times, model names, project folders and numbers, never text from a chat,
+  in `.omnigraft\tokens`. This happens when you open **Tokens and cost** or run
+  `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
   refresh token. The name of the plan is read from the same saved login.

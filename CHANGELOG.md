@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.0
+
+- **Tokens and cost**: a window that counts the tokens Claude Code and Codex used on this
+  PC and estimates what they would cost through the API. See them by day, account, model,
+  project or chat, compare with the period before, and see how much came from the cache.
+- Save the figures as a spreadsheet file.
+- `omnigraft tokens` shows the same in a terminal, or as JSON or CSV.
+- The counts are made on your PC, from records already there. Nothing is sent anywhere,
+  and no text from a chat is kept.
+- Antigravity does not save token counts, so it is not included.
+
 ## 0.2.1
 
 - Updates download by themselves, and OmniGraft only asks for a restart to install them.
