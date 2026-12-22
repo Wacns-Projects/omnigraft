@@ -73,6 +73,41 @@ public sealed class TokensWindowTests
         finally { TextSize.Scale = before; }
     });
 
+    [Theory]
+    [InlineData(440, 1)]
+    [InlineData(700, 1)]
+    [InlineData(1100, 2)]
+    public void Every_layout_keeps_its_buttons_inside_the_window(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend());
+            await model.LoadAsync();
+            await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+            var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            window.Show();
+            window.Width = width;
+            foreach (var layout in Enum.GetValues<Layout>())
+            foreach (var rings in new[] { false, true })
+            {
+                (model.Layout, model.Rings) = (layout, rings);
+                await Task.Delay(100);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                var list = (FrameworkElement)window.FindName("List");
+                var shown = Inside<Button>(list).Where(b => b.IsVisible).ToList();
+                Assert.True(shown.Count >= 14, $"{layout}: {shown.Count} buttons");
+                Assert.Equal(layout == Layout.Lines ? 7 : layout == Layout.FoldPlenty ? 4 : 0, shown.Count - 14);
+                Assert.All(shown, b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 0, list.ActualWidth + 0.5));
+                // A bar has a name for screen readers, and a ring too.
+                Assert.Equal(rings && layout is not Layout.Lines, Inside<Ring>(list).Any(r => r.IsVisible));
+            }
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
     private sealed class NoUpdates : DemoBackend, IBackend
     {
         Task<string?> IBackend.FindUpdate() => throw new GraftException(

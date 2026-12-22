@@ -32,11 +32,41 @@
   <!-- The amount left is also written beside each bar, so the colour only repeats it. -->
   <Style x:Key="UsageBar" TargetType="ProgressBar" BasedOn="{StaticResource PlainBar}">
     <Style.Triggers>
+      <DataTrigger Binding="{Binding IsAmber}" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+      </DataTrigger>
       <DataTrigger Binding="{Binding IsLow}" Value="True">
         <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>
+
+  <DataTemplate x:Key="RingLimit">
+    <StackPanel Orientation="Horizontal" Margin="0,4,20,4">
+      <Grid Width="48" Height="48">
+        <local:Ring Value="{Binding Bar}" Track="{DynamicResource ControlStrongFillColorDefaultBrush}" AutomationProperties.Name="{Binding Spoken}">
+          <local:Ring.Style>
+            <Style TargetType="local:Ring">
+              <Setter Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsAmber}" Value="True">
+                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsLow}" Value="True">
+                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </local:Ring.Style>
+        </local:Ring>
+        <TextBlock Text="{Binding Short}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+      </Grid>
+      <StackPanel VerticalAlignment="Center" Margin="10,0,0,0">
+        <TextBlock Text="{Binding Caption}" FontSize="12" />
+        <TextBlock Text="{Binding Resets}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" />
+      </StackPanel>
+    </StackPanel>
+  </DataTemplate>
 
   <DataTemplate DataType="{x:Type local:LimitRow}">
     <Grid Margin="0,2">

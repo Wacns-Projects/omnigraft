@@ -24,6 +24,19 @@ internal sealed class Settings
     /// Reads open accounts every few minutes, however long the others wait.
     public bool OpenOnesMoreOften { get; set; } = true;
     public bool KeepUsageLog { get; set; }
+    public SortBy Sort { get; set; }
+    public Layout Layout { get; set; }
+    /// Shows limits as rings instead of bars.
+    public bool Rings { get; set; }
+    /// Apps left out of the list and the checks.
+    public List<Provider> HiddenApps { get; set; } = [];
+    /// The order, names and visibility of limits, where the person changed them.
+    public List<LimitChoice> Limits { get; set; } = [];
+    public bool TightestFirst { get; set; }
+    public static readonly int[] RedChoices = [5, 10, 20], AmberChoices = [0, 20, 30, 50];
+    /// Bars turn red, and then amber, below these percentages. 0 means never.
+    public int RedBelow { get; set; } = 10;
+    public int AmberBelow { get; set; } = 30;
     public bool AlertWhenUsedUp { get; set; } = true;
     public bool AlertWhenBack { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
@@ -49,6 +62,8 @@ internal sealed class Settings
         try
         {
             if (JsonNode.Parse(File.ReadAllText(PathIn(root))) is not JsonObject saved) return settings;
+            // Before 0.3.1, bars turned red at the same level as the notification.
+            if (saved[nameof(RedBelow)] is null && saved[nameof(AlertBelow)] is { } level) saved[nameof(RedBelow)] = level.DeepClone();
             // One by one, so that a choice from another version costs only itself.
             foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
                 try
@@ -62,6 +77,12 @@ internal sealed class Settings
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return new(); }
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
+        if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
+        if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
+        settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
+        settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
+        if (!Enum.IsDefined(settings.Sort)) settings.Sort = SortBy.MyOrder;
+        if (!Enum.IsDefined(settings.Layout)) settings.Layout = Layout.Full;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
         return settings;
     }

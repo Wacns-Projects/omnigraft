@@ -32,6 +32,7 @@ internal sealed class MainModel : Observable
     private string? readyVersion;
     private (string Version, bool Ready)? told;
     private string search = "";
+    private Filter filter;
     private int edits, loads, merged;
     private string updateMessage = "";
     private bool checking, updating, checkAsked, updateFailed;
@@ -56,16 +57,19 @@ internal sealed class MainModel : Observable
 
     public Settings Settings { get; }
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
-    public TokensModel Tokens() => new(backend, () => Rows.Select(r => r.Account).ToList(), now, quitting.Token);
+    public TokensModel Tokens() => new(backend, () => AllRows.Select(r => r.Account).ToList(), now, quitting.Token);
 
     public ObservableCollection<AppGroup> Groups { get; } = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p)));
-    public IEnumerable<AccountRow> Rows => Groups.SelectMany(g => g.Rows);
+    /// Every account of the apps that are shown.
+    public IEnumerable<AccountRow> Rows => Groups.Where(g => !g.IsHidden).SelectMany(g => g.Rows);
+    /// Those of hidden apps too, for what isn’t about the list.
+    public IEnumerable<AccountRow> AllRows => Groups.SelectMany(g => g.Rows);
 
     public bool Loaded { get => loaded; private set { loaded = value; Changed(""); } }
     public string LoadError { get => loadError; private set { loadError = value; Changed(""); } }
     public bool ShowsLoading => !loaded && loadError.Length == 0;
     public bool ShowsList => loaded && loadError.Length == 0;
-    public bool ShowsWelcome => ShowsList && Rows.All(r => r.Account.IsDefault);
+    public bool ShowsWelcome => ShowsList && AllRows.All(r => r.Account.IsDefault);
 
     public string Message { get => message; private set => Set(ref message, value); }
     public bool MessageIsError { get => messageIsError; private set => Set(ref messageIsError, value); }
@@ -93,6 +97,32 @@ internal sealed class MainModel : Observable
     public bool OpenOnesMoreOften { get => Settings.OpenOnesMoreOften; set => Choose(() => Settings.OpenOnesMoreOften = value); }
     public bool RefreshesByTime => Settings.RefreshEvery > 0;
     public bool KeepUsageLog { get => Settings.KeepUsageLog; set => Choose(() => Settings.KeepUsageLog = value); }
+    public SortBy Sort { get => Settings.Sort; set => Choose(() => Settings.Sort = value); }
+    /// Not saved: a list that starts with accounts missing would only puzzle.
+    public Filter Filter { get => filter; set { filter = value; Changed(""); Arrange(); } }
+    public Layout Layout { get => Settings.Layout; set => Choose(() => Settings.Layout = value); }
+    public bool ShowsCards => Settings.Layout == Layout.Cards;
+    public bool Rings { get => Settings.Rings; set => Choose(() => Settings.Rings = value); }
+    public bool TightestFirst { get => Settings.TightestFirst; set => Choose(() => Settings.TightestFirst = value); }
+    public int RedBelow { get => Settings.RedBelow; set => Choose(() => Settings.RedBelow = value); }
+    public int AmberBelow { get => Settings.AmberBelow; set => Choose(() => Settings.AmberBelow = value); }
+    public bool ShowsClaude { get => Shows(Provider.Claude); set => Show(Provider.Claude, value); }
+    public bool ShowsChatGpt { get => Shows(Provider.ChatGpt); set => Show(Provider.ChatGpt, value); }
+    public bool ShowsAntigravity { get => Shows(Provider.Antigravity); set => Show(Provider.Antigravity, value); }
+    public bool HidesEverything => ShowsList && Groups.All(g => g.IsHidden);
+    private bool Shows(Provider app) => !Settings.HiddenApps.Contains(app);
+    private void Show(Provider app, bool shown)
+    {
+        if (shown == Shows(app)) return;
+        Choose(() => { if (shown) Settings.HiddenApps.Remove(app); else Settings.HiddenApps.Add(app); });
+        if (shown) _ = RefreshDueAsync();
+    }
+
+    /// Every limit seen so far, in the order it is shown.
+    public IReadOnlyList<LimitChoice> LimitChoices() => Settings.Limits.Concat(AllRows.SelectMany(r => r.RawLimits.Select(l => new LimitChoice(r.Account.Provider, l.Name))))
+        .DistinctBy(l => (l.App, l.Name)).OrderBy(l => l.App).ToList();
+    public void SaveLimitChoices(IEnumerable<LimitChoice> choices) => Choose(() => Settings.Limits = choices.ToList());
+
     public bool ShowUsed { get => Settings.ShowUsed; set => Choose(() => Settings.ShowUsed = value); }
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
@@ -128,19 +158,21 @@ internal sealed class MainModel : Observable
         ForgetOldAnswer();
         if (refreshNote.Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh("");
         foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
-        foreach (var row in Rows)
+        foreach (var group in Groups.Where(g => g.IsHidden == Shows(g.Provider))) group.IsHidden = !group.IsHidden;
+        foreach (var row in AllRows)
         {
+            (row.Layout, row.CanMove) = (Settings.Layout, Settings.Sort == SortBy.MyOrder);
             row.HidesEmail = Settings.HideEmails;
             row.ShowsUsed = Settings.ShowUsed;
             ShowLimits(row);
         }
-        if (search.Length > 0) Arrange();
+        Arrange();
         UsageShown?.Invoke();
     }
 
     /// Accounts whose figures are current, the one with the least left first.
     public IReadOnlyList<AccountRow> Lowest =>
-        Rows.Where(r => !r.UsageFailed && !r.Restored && r.LowestLeft is not null).OrderBy(r => r.LowestLeft).ToList();
+        Rows.Where(r => r.IsCurrent && r.LowestLeft is not null).OrderBy(r => r.LowestLeft).ToList();
 
     /// The percentage for the icon by the clock, or null for the logo.
     public double? TrayLeft => Settings.TrayShows switch
@@ -159,11 +191,20 @@ internal sealed class MainModel : Observable
     }
 
     public bool CanSearch => ShowsList && (search.Length > 0 || Rows.Count() > 5);
-    public bool FindsNothing => ShowsList && search.Trim().Length > 0 && !Rows.Any(r => r.IsMatch);
+    public bool CanSort => ShowsList && (filter != Filter.All || Settings.Sort != SortBy.MyOrder || Rows.Count() > 2);
+    public bool FindsNothing => ShowsList && !HidesEverything && (search.Trim().Length > 0 || filter != Filter.All) && !Rows.Any(r => r.IsMatch);
+    public void ShowAll() { search = ""; Filter = Filter.All; }
 
     private void Arrange()
     {
-        foreach (var group in Groups) group.Arrange(search.Trim());
+        foreach (var group in Groups)
+        {
+            Listing.Rank(group.Rows, Settings, now());
+            group.Together = Listing.Together(group.Rows, Settings);
+            group.Arrange(search.Trim(), filter, Settings.Sort);
+        }
+        Changed(nameof(CanSort));
+        Changed(nameof(HidesEverything));
         Changed(nameof(CanSearch));
         Changed(nameof(FindsNothing));
     }
@@ -429,7 +470,7 @@ internal sealed class MainModel : Observable
         polling = true;
         try
         {
-            var rows = Rows.ToList();
+            var rows = AllRows.ToList();
             var accounts = rows.Select(r => r.Account).ToList();
             var open = await Task.Run(() => backend.OpenAccounts(accounts));
             foreach (var row in rows.Where(r => !r.Busy))
@@ -438,9 +479,10 @@ internal sealed class MainModel : Observable
                 row.IsHidden = found?.Hidden == true;
                 row.IsOpen = found is not null;
             }
+            if (filter == Filter.Open || Settings.Sort == SortBy.OpenFirst) Arrange();
             Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.
-            foreach (var row in rows.Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
+            foreach (var row in Rows.ToList().Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
         }
         // The next check is seconds away, and the last known state is better than none.
         catch (Exception) { }
@@ -602,7 +644,7 @@ internal sealed class MainModel : Observable
             row.Reading = false;
             if (held) readers.Release();
             // It may only now be known whose account it is.
-            if (search.Length > 0) Arrange();
+            Arrange();
             UsageShown?.Invoke();
         }
     }
@@ -615,7 +657,7 @@ internal sealed class MainModel : Observable
     /// Shows what was known when OmniGraft last ran, until the first reading of this run.
     private void Restore()
     {
-        foreach (var row in Rows.Where(r => r is { LastTried: null, Restored: false, LastSuccess: null } && !r.Account.Paused))
+        foreach (var row in AllRows.Where(r => r is { LastTried: null, Restored: false, LastSuccess: null } && !r.Account.Paused))
         {
             if (Known(row) is not { } known || known.Read > now()) continue;
             if (known.WaitUntil > now()) row.WaitUntil = known.WaitUntil;
@@ -632,7 +674,7 @@ internal sealed class MainModel : Observable
     private void SaveFigures()
     {
         if (!ShowsList) return;
-        var all = Rows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now()).ToDictionary(r => Key(r.Account), r =>
+        var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now()).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
                 Plan = r.Plan.Length > 0 ? r.Plan : null, SavedResets = r.SavedResets, WaitUntil = r.WaitUntil, Who = r.Restored && r.SignIn is null ? Known(r)?.Who : WhoIs(r),
@@ -663,15 +705,20 @@ internal sealed class MainModel : Observable
             row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList();
             if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
         }
-        row.Limits = row.RawLimits.Select(l => LimitRow.From(l, Settings, now(), row.LastSuccess)).ToList();
+        row.Chosen = Listing.Choose(row.RawLimits, row.Account.Provider, Settings);
+        row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.LastSuccess, l.Label)).ToList();
         // An old figure says nothing about the pace now.
-        var lines = row.UsageFailed || row.Restored ? [] : row.RawLimits.Where(_ => Settings.ShowPace)
-            .Select(l => (l.Name, End: Forecast.RunsOut(l, row.LastSuccess ?? now()))).Where(l => l.End > now())
+        var lines = row.UsageFailed || row.Restored ? [] : row.Chosen.Where(_ => Settings.ShowPace)
+            .Select(l => (Name: l.Label, End: Forecast.RunsOut(l.Limit, row.LastSuccess ?? now()))).Where(l => l.End > now())
             .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
         // Once one has expired, only a new reading can say how many are left.
         if (row.SavedResets is { } saved && !(saved.FirstExpires <= now()))
             lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
                 + (saved.FirstExpires is { } end ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
+        // Claude and ChatGPT normally have one, so that its absence could look like a fault.
+        if (row.IsCurrent && row.Account.Provider != Provider.Antigravity && row.RawLimits.Count > 0 && !row.RawLimits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1)))
+            lines.Add("This account has no 5-hour limit.");
+        if (row.RawLimits.Count > 0 && row.Chosen.Count == 0) lines.Add("Every limit of this account is hidden. Choose in Settings which ones to show.");
         row.Outlook = string.Join("\n", lines);
         row.Age = Age(row);
     }
@@ -687,25 +734,25 @@ internal sealed class MainModel : Observable
 
     private static void Forget(AccountRow row)
     {
-        (row.RawLimits, row.Limits, row.SavedResets) = ([], [], null);
+        (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
         (row.Plan, row.Outlook, row.Age, row.UsageFailed, row.Restored) = ("", "", "", false, false);
     }
 
     private void Warn(AccountRow row)
     {
         var known = Settings.Alerted.Count;
-        var due = row.RawLimits.Select(l => (Limit: l, Alert: LowUsage.Check(Settings, Key(row.Account), l, now()))).ToList();
+        var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, Key(row.Account), l.Limit, now()))).ToList();
         if (known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
         var app = Providers.Label(row.Account.Provider);
-        foreach (var (limit, alert) in due)
+        foreach (var (limit, label, alert) in due)
         {
-            var name = $"{row.Name}: {Wording.Capital(limit.Name)} limit";
+            var name = $"{row.Name}: {Wording.Capital(label)} limit";
             var resets = Wording.Resets(limit.Resets, now());
             if (alert == UsageAlert.Low) Alert?.Invoke($"{app} usage is low", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}. {resets}".TrimEnd());
             if (alert == UsageAlert.UsedUp) Alert?.Invoke($"{app} limit used up", $"{name}. {resets}".TrimEnd());
             if (alert == UsageAlert.Back)
                 Alert?.Invoke($"{app} limit is back", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}."
-                    + string.Concat(row.RawLimits.Where(l => l.Remaining <= 0).Select(l => $" The {Inside(l.Name)} limit is still used up.")));
+                    + string.Concat(row.Chosen.Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")));
         }
     }
 
@@ -770,6 +817,8 @@ internal sealed class MainModel : Observable
         Account account;
         try { account = await Task.Run(() => backend.Add(provider, name)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be added."); }
+        // It would seem lost in a hidden app.
+        Show(provider, true);
         await LoadAsync();
         if (Rows.FirstOrDefault(r => r.Account.DataDir == account.DataDir) is not { } row) return null;
         _ = ReadUsageAsync(row);
@@ -793,7 +842,7 @@ internal sealed class MainModel : Observable
     }
 
     public IReadOnlyList<string> GroupNames =>
-        Rows.Select(r => r.Group).Where(g => g.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).Order().ToList();
+        AllRows.Select(r => r.Group).Where(g => g.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).Order().ToList();
 
     public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused)
     {
@@ -846,7 +895,7 @@ internal sealed class MainModel : Observable
             foreach (var offer in imports)
             {
                 var name = ClaudeGraft.AccountName(offer.Name,
-                    Rows.Where(r => r.Account.Provider == offer.Provider).Select(r => r.Account.Name).Concat(added));
+                    AllRows.Where(r => r.Account.Provider == offer.Provider).Select(r => r.Account.Name).Concat(added));
                 var account = await Task.Run(() => backend.Import(name, offer));
                 folders.Add(account.DataDir);
                 added.Add(name);

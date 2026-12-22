@@ -1,0 +1,185 @@
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+/// <summary>What the list shows, in which order, and what it says about each account.</summary>
+public sealed class ListingTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+    private static readonly TimeSpan Week = TimeSpan.FromDays(7), FiveHours = TimeSpan.FromHours(5);
+
+    private static AccountRow Row(string name, params Limit[] limits)
+    {
+        var row = new AccountRow(new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name }, true) { RawLimits = limits };
+        row.Chosen = Listing.Choose(limits, Provider.Claude, new());
+        return row;
+    }
+
+    private static AccountRow Weekly(string name, double left, double days = 4) => Row(name, new Limit("Weekly", left, Now.AddDays(days), Week));
+
+    private static string Names(IEnumerable<AccountRow> rows) => string.Join(" ", rows.Select(r => r.Name));
+
+    [Fact]
+    public void Accounts_sort_with_unknown_ones_last()
+    {
+        AccountRow[] rows = [Weekly("a", 50, 1), Row("none"), Weekly("b", 5, 3), Weekly("c", 90, 2)];
+        (rows[1].IsOpen, rows[2].Plan, rows[3].Plan) = (true, "Pro", "Max 5x");
+        Assert.Equal("a none b c", Names(Listing.Sort(rows, SortBy.MyOrder)));
+        Assert.Equal("b a c none", Names(Listing.Sort(rows, SortBy.LeastLeft)));
+        Assert.Equal("c a b none", Names(Listing.Sort(rows, SortBy.MostLeft)));
+        Assert.Equal("a c b none", Names(Listing.Sort(rows, SortBy.SoonestReset)));
+        Assert.Equal("c b a none", Names(Listing.Sort(rows, SortBy.Plan)));
+        Assert.Equal("none a b c", Names(Listing.Sort(rows, SortBy.OpenFirst)));
+    }
+
+    [Fact]
+    public void What_stands_out_is_the_most_urgent_thing()
+    {
+        AccountRow[] rows = [Weekly("out", 0), Weekly("low", 9.9), Weekly("soon", 60, 0.5), Weekly("most", 80), Weekly("plain", 70), Weekly("old", 99), Weekly("failed", 1)];
+        rows[5].Restored = rows[6].UsageFailed = true;
+        Listing.Rank(rows, new(), Now);
+        Assert.Equal([Standing.UsedUp, Standing.Low, Standing.ResetsSoon, Standing.MostLeft, Standing.None, Standing.None, Standing.None], rows.Select(r => r.Standing));
+        Assert.Equal("out low", Names(rows.Where(r => Listing.Fits(r, Filter.Low))));
+        Assert.Equal("soon most plain", Names(rows.Where(r => Listing.Fits(r, Filter.Plenty))));
+        Assert.Equal("failed", Names(rows.Where(r => Listing.Fits(r, Filter.Attention))));
+        // Neither of two equals is the best, and one alone has nothing to be compared with.
+        AccountRow[] equal = [Weekly("a", 80), Weekly("b", 80)];
+        Listing.Rank(equal, new(), Now);
+        Assert.All(equal, r => Assert.Equal(Standing.None, r.Standing));
+        Listing.Rank([equal[0]], new(), Now);
+        Assert.Equal(Standing.None, equal[0].Standing);
+        // Every 5-hour limit resets soon.
+        var five = Row("five", new Limit("5-hour", 60, Now.AddHours(1), FiveHours));
+        Listing.Rank([five], new(), Now);
+        Assert.Equal(Standing.None, five.Standing);
+    }
+
+    [Fact]
+    public void Together_averages_the_current_figures_of_an_app()
+    {
+        AccountRow[] rows = [Weekly("a", 40), Weekly("b", 5), Weekly("old", 100)];
+        rows[2].Restored = true;
+        Listing.Rank(rows, new(), Now);
+        Assert.Equal("On average over 2 accounts: Weekly 22% left. 1 is running low.", Listing.Together(rows, new()));
+        Assert.Equal("On average over 2 accounts: Weekly 78% used. 1 is running low.", Listing.Together(rows, new() { ShowUsed = true }));
+        Assert.Equal("", Listing.Together(rows[1..], new()));
+        Assert.Equal("", Listing.Together([Weekly("a", 40), Row("b", new Limit("30-day", 9, null))], new()));
+    }
+
+    [Fact]
+    public void Limits_are_hidden_renamed_and_ordered_for_one_app_only()
+    {
+        Limit[] limits = [new("5-hour", 50, null), new("Weekly", 20, null), new("New", 10, null)];
+        var settings = new Settings { Limits = { new(Provider.Claude, "Weekly", "Week"), new(Provider.Claude, "5-hour", Hidden: true) } };
+        Assert.Equal(["Week", "New"], Listing.Choose(limits, Provider.Claude, settings).Select(l => l.Label));
+        Assert.Equal(["5-hour", "Weekly", "New"], Listing.Choose(limits, Provider.ChatGpt, settings).Select(l => l.Label));
+        settings.TightestFirst = true;
+        Assert.Equal(["New", "Week"], Listing.Choose(limits, Provider.Claude, settings).Select(l => l.Label));
+    }
+
+    [Theory]
+    [InlineData(9.9, true, false)]
+    [InlineData(10, false, true)]
+    [InlineData(29.9, false, true)]
+    [InlineData(30, false, false)]
+    public void Bars_turn_amber_and_then_red(double left, bool red, bool amber)
+    {
+        var row = LimitRow.From(new("Weekly", left, null), new(), Now);
+        Assert.Equal((red, amber), (row.IsLow, row.IsAmber));
+        Assert.False(LimitRow.From(new("Weekly", left, null), new() { AmberBelow = 0 }, Now).IsAmber);
+    }
+
+    [Fact]
+    public void An_unknown_reset_says_so()
+    {
+        Assert.Equal("Starts when used", LimitRow.From(new("5-hour", 100, null), new(), Now).Resets);
+        Assert.Equal("Reset time unknown", LimitRow.From(new("5-hour", 60, null), new() { ShowCountdown = true }, Now).Resets);
+    }
+
+    [Fact]
+    public void Rows_fold_by_layout_and_open_by_hand()
+    {
+        var row = Weekly("a", 80);
+        Assert.False(row.CanFold);
+        row.Layout = Layout.FoldPlenty;
+        Assert.True(row.IsFolded);
+        row.Fold();
+        Assert.True(row is { IsFolded: false, CanFold: true });
+        row.Standing = Standing.Low;
+        Assert.False(row.CanFold);
+        row.Layout = Layout.Lines;
+        Assert.True(row.IsFolded);
+    }
+
+    [Fact]
+    public void Choices_are_saved_and_bad_ones_cost_only_themselves()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            new Settings { Sort = SortBy.LeastLeft, Layout = Layout.Cards, HiddenApps = { Provider.Antigravity }, Limits = { new(Provider.Claude, "Weekly", "Week", true) } }.Save(folder);
+            var read = Settings.Load(folder);
+            Assert.Equal((SortBy.LeastLeft, Layout.Cards), (read.Sort, read.Layout));
+            Assert.Equal([Provider.Antigravity], read.HiddenApps);
+            Assert.Equal([new(Provider.Claude, "Weekly", "Week", true)], read.Limits);
+            File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "Sort": 99, "Layout": "Round", "HiddenApps": [7, "Claude"], "Limits": [null, { "Name": "" }], "RedBelow": 3, "AlertBelow": 20 }""");
+            read = Settings.Load(folder);
+            Assert.Equal((SortBy.MyOrder, Layout.Full, 10, 30), (read.Sort, read.Layout, read.RedBelow, read.AmberBelow));
+            Assert.Empty(read.Limits);
+            // Whoever chose another level before still sees red at that level.
+            File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "AlertBelow": 20 }""");
+            Assert.Equal(20, Settings.Load(folder).RedBelow);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    private static async Task<MainModel> Demo()
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+        return model;
+    }
+
+    [Fact]
+    public async Task The_list_follows_the_choices_and_a_hidden_app_is_gone_everywhere()
+    {
+        var model = await Demo();
+        Assert.Equal("Default work studio", Names(model.Groups[0].Listed));
+        model.Sort = SortBy.LeastLeft;
+        Assert.Equal("work Default studio", Names(model.Groups[0].Listed));
+        Assert.True(model.Groups[0].Listed[0].IsFirst);
+        Assert.False(model.Groups[0].Rows[1].ShowsMove);
+        model.Filter = Filter.Low;
+        Assert.Equal(("work", false), (Names(model.Groups[0].Listed), model.Groups[1].ShowsGroup));
+        model.ShowsClaude = false;
+        Assert.True(model.FindsNothing);
+        Assert.DoesNotContain(model.Rows, r => r.Account.Provider == Provider.Claude);
+        Assert.False(model.Groups[0].ShowsInPanel || model.Groups[0].HasRows);
+        model.ShowAll();
+        Assert.False(model.FindsNothing);
+        (model.ShowsChatGpt, model.ShowsAntigravity) = (false, false);
+        Assert.True(model.HidesEverything);
+        // One that is added there must not seem lost.
+        Assert.Null(await model.AddAsync(Provider.ChatGpt, "fresh"));
+        Assert.True(model.ShowsChatGpt);
+        Assert.Contains(model.Groups[1].Listed, r => r.Name == "fresh");
+    }
+
+    [Fact]
+    public async Task A_hidden_limit_counts_nowhere()
+    {
+        var model = await Demo();
+        var work = model.Rows.Single(r => r.Name == "work" && r.Account.Provider == Provider.Claude);
+        Assert.Equal(Standing.Low, work.Standing);
+        var choices = model.LimitChoices();
+        Assert.Equal(6, choices.Count);
+        model.SaveLimitChoices(choices.Select(c => c with { Hidden = c.Name == "5-hour" }));
+        Assert.Equal((1, 41.0, false), (work.Limits.Count, work.LowestLeft, work.IsUrgent));
+        model.SaveLimitChoices(choices.Select(c => c with { Hidden = true }));
+        Assert.Contains("Every limit of this account is hidden", work.Outlook);
+        Assert.Equal(6, model.LimitChoices().Count);
+    }
+}

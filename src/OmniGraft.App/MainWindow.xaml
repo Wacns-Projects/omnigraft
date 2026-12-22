@@ -12,11 +12,11 @@
 
     <DataTemplate DataType="{x:Type local:AccountRow}">
       <Border x:Name="Line" Padding="16,12" BorderThickness="0,1,0,0"
-              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Visibility="{Binding IsMatch, Converter={StaticResource Shown}}">
+              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" >
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="NameColumn" Width="200" />
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="UsageColumn" Width="*" />
             <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <Grid.RowDefinitions>
@@ -33,7 +33,23 @@
                          Visibility="{Binding ShowsOpen, Converter={StaticResource Shown}}" />
                 <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" />
               </StackPanel>
+              <Border CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center" BorderThickness="1"
+                      Visibility="{Binding Badge, Converter={StaticResource HasText}}">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsUrgent}" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                        <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding Badge}" FontSize="12" />
+              </Border>
             </WrapPanel>
+            <StackPanel x:Name="Details">
             <TextBlock Text="{Binding Identity}" Style="{StaticResource Quiet}" />
             <TextBlock Text="{Binding PlanText}" Style="{StaticResource Quiet}"
                        Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
@@ -45,12 +61,29 @@
             </Border>
             <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
                        Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+            </StackPanel>
           </StackPanel>
 
           <StackPanel x:Name="UsagePanel" Grid.Column="1" VerticalAlignment="Center">
-            <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
-            <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
-                       Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
+            <ContentControl x:Name="OneLimit" Content="{Binding Tightest}" Focusable="False" Visibility="Collapsed" />
+            <StackPanel x:Name="EveryLimit">
+              <ItemsControl ItemsSource="{Binding Limits}" Focusable="False">
+                <ItemsControl.Style>
+                  <Style TargetType="ItemsControl">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DataContext.Rings, ElementName=Main}" Value="True">
+                        <Setter Property="ItemTemplate" Value="{StaticResource RingLimit}" />
+                        <Setter Property="ItemsPanel">
+                          <Setter.Value><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter.Value>
+                        </Setter>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ItemsControl.Style>
+              </ItemsControl>
+              <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                         Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
+            </StackPanel>
             <DockPanel Visibility="{Binding UsageNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
@@ -62,6 +95,10 @@
           </StackPanel>
 
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,0">
+            <Button Margin="0,0,6,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="Fold" AutomationProperties.Name="{Binding FoldSpoken}"
+                    Visibility="{Binding CanFold, Converter={StaticResource Shown}}">
+              <TextBlock x:Name="FoldIcon" Text="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+            </Button>
             <Button Content="{Binding Action}" MinWidth="76" Click="OpenOrClose" IsEnabled="{Binding Installed}"
                     AutomationProperties.Name="{Binding ActionSpoken}" />
             <Button Margin="6,0,0,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="ShowMenu"
@@ -75,8 +112,8 @@
                   <MenuItem Header="Refr_esh usage" Click="RefreshOne" Visibility="{Binding ChecksUsage, Converter={StaticResource Shown}}" />
                   <MenuItem Header="_Group and note…" Click="ShowDetails" />
                   <MenuItem Header="Re_name…" Click="Rename" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
-                  <MenuItem Header="Move _up" Click="MoveUp" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
-                  <MenuItem Header="Move do_wn" Click="MoveDown" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="Move _up" Click="MoveUp" Visibility="{Binding ShowsMove, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="Move do_wn" Click="MoveDown" Visibility="{Binding ShowsMove, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Create _desktop shortcut" Click="CreateShortcut" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Open _terminal as this account" Click="OpenTerminal" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Show _folder" Click="ShowFolder" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
@@ -93,11 +130,33 @@
           <Setter TargetName="Line" Property="BorderThickness" Value="0" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
-          <Setter TargetName="NameColumn" Property="Width" Value="Auto" />
+          <Setter TargetName="NameColumn" Property="Width" Value="*" />
+          <Setter TargetName="UsageColumn" Property="Width" Value="0" />
           <Setter TargetName="UsagePanel" Property="Grid.Row" Value="1" />
           <Setter TargetName="UsagePanel" Property="Grid.Column" Value="0" />
           <Setter TargetName="UsagePanel" Property="Grid.ColumnSpan" Value="3" />
           <Setter TargetName="UsagePanel" Property="Margin" Value="0,8,0,0" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding DataContext.ShowsCards, ElementName=Main}" Value="True">
+          <Setter TargetName="NameColumn" Property="Width" Value="*" />
+          <Setter TargetName="UsageColumn" Property="Width" Value="0" />
+          <Setter TargetName="UsagePanel" Property="Grid.Row" Value="1" />
+          <Setter TargetName="UsagePanel" Property="Grid.Column" Value="0" />
+          <Setter TargetName="UsagePanel" Property="Grid.ColumnSpan" Value="3" />
+          <Setter TargetName="UsagePanel" Property="Margin" Value="0,8,0,0" />
+          <Setter TargetName="UsagePanel" Property="VerticalAlignment" Value="Top" />
+          <Setter TargetName="Line" Property="Margin" Value="0,0,8,8" />
+          <Setter TargetName="Line" Property="BorderThickness" Value="1" />
+          <Setter TargetName="Line" Property="CornerRadius" Value="6" />
+          <Setter TargetName="Line" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+          <Setter TargetName="Line" Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsFolded}" Value="True">
+          <Setter TargetName="Line" Property="Padding" Value="16,6" />
+          <Setter TargetName="Details" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="EveryLimit" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="OneLimit" Property="Visibility" Value="Visible" />
+          <Setter TargetName="FoldIcon" Property="Text" Value="&#xE70D;" />
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
@@ -108,11 +167,25 @@
                    AutomationProperties.HeadingLevel="Level2" />
         <TextBlock Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="2,0,0,8"
                    Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
-        <Border CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+        <TextBlock Text="{Binding Together}" Style="{StaticResource Quiet}" Margin="2,-4,0,8"
+                   Visibility="{Binding Together, Converter={StaticResource HasText}}" />
+        <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding HasMatch, Converter={StaticResource Shown}}">
-          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" AutomationProperties.Name="{Binding Label}" />
+          <ItemsControl x:Name="Accounts" ItemsSource="{Binding Listed}" Focusable="False" AutomationProperties.Name="{Binding Label}" />
         </Border>
       </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding DataContext.ShowsCards, ElementName=Main}" Value="True">
+          <Setter TargetName="Frame" Property="BorderThickness" Value="0" />
+          <Setter TargetName="Frame" Property="Background" Value="Transparent" />
+          <Setter TargetName="Accounts" Property="Margin" Value="0,0,-8,-8" />
+          <Setter TargetName="Accounts" Property="ItemsPanel">
+            <Setter.Value>
+              <ItemsPanelTemplate><UniformGrid Columns="{Binding CardColumns, ElementName=Main}" /></ItemsPanelTemplate>
+            </Setter.Value>
+          </Setter>
+        </DataTrigger>
+      </DataTemplate.Triggers>
     </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
@@ -233,6 +306,30 @@
       </DockPanel>
     </Border>
 
+    <WrapPanel DockPanel.Dock="Top" Margin="24,0,24,4" Visibility="{Binding CanSort, Converter={StaticResource Shown}}">
+      <StackPanel Orientation="Horizontal">
+      <Label Content="S_how" Target="{Binding ElementName=FilterChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
+      <ComboBox x:Name="FilterChoice" MinWidth="150" Margin="0,0,16,8" SelectedValuePath="Tag" SelectedValue="{Binding Filter}" AutomationProperties.Name="Show accounts">
+        <ComboBoxItem Content="Every account" Tag="{x:Static local:Filter.All}" />
+        <ComboBoxItem Content="Open" Tag="{x:Static local:Filter.Open}" />
+        <ComboBoxItem Content="Running low" Tag="{x:Static local:Filter.Low}" />
+        <ComboBoxItem Content="Plenty left" Tag="{x:Static local:Filter.Plenty}" />
+        <ComboBoxItem Content="Needs attention" Tag="{x:Static local:Filter.Attention}" />
+      </ComboBox>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal">
+      <Label Content="Sort _by" Target="{Binding ElementName=SortChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
+      <ComboBox x:Name="SortChoice" MinWidth="150" Margin="0,0,0,8" SelectedValuePath="Tag" SelectedValue="{Binding Sort}" AutomationProperties.Name="Sort accounts by">
+        <ComboBoxItem Content="My own order" Tag="{x:Static local:SortBy.MyOrder}" />
+        <ComboBoxItem Content="Least left" Tag="{x:Static local:SortBy.LeastLeft}" />
+        <ComboBoxItem Content="Most left" Tag="{x:Static local:SortBy.MostLeft}" />
+        <ComboBoxItem Content="Next reset" Tag="{x:Static local:SortBy.SoonestReset}" />
+        <ComboBoxItem Content="Plan" Tag="{x:Static local:SortBy.Plan}" />
+        <ComboBoxItem Content="Open first" Tag="{x:Static local:SortBy.OpenFirst}" />
+      </ComboBox>
+      </StackPanel>
+    </WrapPanel>
+
     <DockPanel DockPanel.Dock="Top" Margin="24,0,24,12" Visibility="{Binding CanSearch, Converter={StaticResource Shown}}">
       <Label Content="S_earch" Target="{Binding ElementName=SearchBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
       <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" ToolTip="Name, email, group, note or plan (Ctrl+F)"
@@ -252,8 +349,12 @@
         <StackPanel x:Name="List" Margin="24,4,24,0" Grid.IsSharedSizeScope="True">
           <TextBlock TextWrapping="Wrap" Margin="2,0,0,16" Visibility="{Binding ShowsWelcome, Converter={StaticResource Shown}}"
                      Text="Add an account to use a second Claude, ChatGPT or Antigravity beside the one you already have. Each one stays signed in." />
-          <TextBlock Text="No account matches the search." Style="{StaticResource Quiet}" Margin="2,0,0,16"
-                     Visibility="{Binding FindsNothing, Converter={StaticResource Shown}}" />
+          <StackPanel Margin="2,0,0,16" Visibility="{Binding FindsNothing, Converter={StaticResource Shown}}">
+            <TextBlock Text="No account fits what you chose." Style="{StaticResource Quiet}" />
+            <Button Content="Show every account" Click="ShowAll" HorizontalAlignment="Left" Margin="0,8,0,0" />
+          </StackPanel>
+          <TextBlock Text="Every app is hidden. Choose in Settings which ones to show." Style="{StaticResource Quiet}" Margin="2,0,0,16"
+                     Visibility="{Binding HidesEverything, Converter={StaticResource Shown}}" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
         </StackPanel>
       </ScrollViewer>
