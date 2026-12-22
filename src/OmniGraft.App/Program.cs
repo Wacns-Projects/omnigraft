@@ -38,7 +38,7 @@ internal static class Program
                 return Fail(Problem.Describe(e, $"The {Providers.Label(open.Provider)} account “{open.Name}” couldn’t be opened."), false);
             }
         }
-        if (options.Demo) return Run(options, new DemoBackend(antigravity: options.Screenshot is null), null);
+        if (options.Demo) return Run(options, new DemoBackend(), null);
 
         Mutex only;
         EventWaitHandle shown;
