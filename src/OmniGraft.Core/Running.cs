@@ -5,6 +5,9 @@ using System.Runtime.InteropServices;
 
 namespace OmniGraft.Core;
 
+/// <summary>What came of asking an app to close. Hidden means it has no window left but still runs, by the clock.</summary>
+public enum CloseResult { Closed, Hidden, StillOpen }
+
 /// <summary>Which accounts are open, read from the apps' own command lines.</summary>
 public static class Running
 {
@@ -100,27 +103,50 @@ public static class Running
 
     public static int? Find(Account account) => Find(account, Snapshot(), Apps.FindDesktop(account.Provider));
 
-    /// Asks the app to close as if its window were closed. False if it is still open afterwards.
-    public static bool Close(Account account, TimeSpan wait)
+    /// Whether the program has no window on screen or in the taskbar, only its icon by the clock.
+    public static bool IsHidden(int id)
     {
-        if (Find(account) is not { } id) return true;
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return process.MainWindowHandle == 0;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
+    }
+
+    /// Asks the app to close as if its window were closed.
+    public static CloseResult Close(Account account, TimeSpan wait)
+    {
+        if (Find(account) is not { } id) return CloseResult.Closed;
         try
         {
             using var process = Process.GetProcessById(id);
             return Close(process, wait);
         }
-        catch (ArgumentException) { return true; }
+        catch (ArgumentException) { return CloseResult.Closed; }
     }
 
-    public static bool Close(Process process, TimeSpan wait)
+    public static CloseResult Close(Process process, TimeSpan wait)
     {
         try
         {
-            if (process.HasExited) return true;
+            if (process.HasExited) return CloseResult.Closed;
             // Without a window there is nothing to ask, so waiting would not help.
-            return process.CloseMainWindow() ? process.WaitForExit(wait) : process.HasExited;
+            if (process.MainWindowHandle == 0) return CloseResult.Hidden;
+            process.CloseMainWindow();
+            var waited = Stopwatch.StartNew();
+            TimeSpan? hiddenAt = null;
+            while (true)
+            {
+                if (process.WaitForExit(200)) return CloseResult.Closed;
+                process.Refresh();
+                if (process.MainWindowHandle != 0) hiddenAt = null;
+                // An app that is quitting also hides its window first, then takes a moment to save.
+                else if (waited.Elapsed - (hiddenAt ??= waited.Elapsed) >= TimeSpan.FromSeconds(5)) return CloseResult.Hidden;
+                if (waited.Elapsed >= wait) return hiddenAt is null ? CloseResult.StillOpen : CloseResult.Hidden;
+            }
         }
-        catch (InvalidOperationException) { return true; } // It closed in between.
-        catch (Win32Exception) { return false; } // It runs as administrator.
+        catch (InvalidOperationException) { return CloseResult.Closed; } // It closed in between.
+        catch (Win32Exception) { return CloseResult.StillOpen; } // It runs as administrator.
     }
 }

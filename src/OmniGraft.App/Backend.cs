@@ -9,12 +9,15 @@ namespace OmniGraft.App;
 /// without one, a new account is made that needs a sign-in.</summary>
 internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source);
 
+/// <summary>An account that is open. Hidden means it has no window, only its icon by the clock.</summary>
+internal sealed record OpenAccount(Account Account, bool Hidden);
+
 /// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
 internal interface IBackend
 {
     IReadOnlyList<Account> Accounts();
     bool Installed(Provider provider);
-    IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> accounts);
+    IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
     SignIn ReadSignIn(Account account);
     Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel);
     IReadOnlyList<Offer> ToImport();
@@ -26,7 +29,7 @@ internal interface IBackend
     /// What to know before opening the account, or null.
     string? Warning(Account account);
     void Open(Account account);
-    bool Close(Account account);
+    CloseResult Close(Account account);
     void CreateShortcut(Account account);
     void OpenTerminal(Account account);
     void ShowFolder(Account account);
@@ -45,11 +48,12 @@ internal sealed class LiveBackend : IBackend
     public IReadOnlyList<Account> Accounts() => store.All();
     public bool Installed(Provider provider) => Apps.FindDesktop(provider) is not null;
 
-    public IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> accounts)
+    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)
     {
         var processes = Running.Snapshot();
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
-        return accounts.Where(a => Running.Find(a, processes, apps[a.Provider]) is not null).ToList();
+        return accounts.Select(a => (Account: a, Id: Running.Find(a, processes, apps[a.Provider])))
+            .Where(a => a.Id is not null).Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Id!.Value))).ToList();
     }
 
     public SignIn ReadSignIn(Account account) => SignIn.Read(account);
@@ -84,7 +88,7 @@ internal sealed class LiveBackend : IBackend
 
     public string? Warning(Account account) => Launcher.Warning(account);
     public void Open(Account account) => Launcher.Open(account);
-    public bool Close(Account account) => Running.Close(account, TimeSpan.FromSeconds(10));
+    public CloseResult Close(Account account) => Running.Close(account, TimeSpan.FromSeconds(10));
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
     public void OpenTerminal(Account account)

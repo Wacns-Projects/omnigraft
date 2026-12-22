@@ -145,7 +145,12 @@ internal sealed class MainModel : Observable
             var rows = Rows.ToList();
             var accounts = rows.Select(r => r.Account).ToList();
             var open = await Task.Run(() => backend.OpenAccounts(accounts));
-            foreach (var row in rows.Where(r => !r.Busy)) row.IsOpen = open.Any(a => a.Provider == row.Account.Provider && a.DataDir == row.Account.DataDir);
+            foreach (var row in rows.Where(r => !r.Busy))
+            {
+                var found = open.FirstOrDefault(o => o.Account.Provider == row.Account.Provider && o.Account.DataDir == row.Account.DataDir);
+                row.IsHidden = found?.Hidden == true;
+                row.IsOpen = found is not null;
+            }
             // Not awaited: a slow answer would hold up the next check of what is open.
             foreach (var row in rows.Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
         }
@@ -272,8 +277,15 @@ internal sealed class MainModel : Observable
         row.Busy = true;
         try
         {
-            if (!await Task.Run(() => backend.Close(row.Account)))
-                Say($"“{row.Name}” is still open. It may be asking you something, or be running by the clock: check its window, or quit it from its icon there.", true);
+            switch (await Task.Run(() => backend.Close(row.Account)))
+            {
+                case CloseResult.Hidden:
+                    Say($"The “{row.Name}” window is closed, but {Providers.Label(row.Account.Provider)} keeps running by the clock. To quit it, right-click its icon there.");
+                    break;
+                case CloseResult.StillOpen:
+                    Say($"“{row.Name}” is still open. It may be asking you something: check its window.", true);
+                    break;
+            }
         }
         catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
         finally { row.Busy = false; }

@@ -162,6 +162,24 @@ public class AppTests
     }
 
     [Fact]
+    public async Task An_account_closed_to_the_tray_offers_its_window_back()
+    {
+        var backend = new FakeBackend { Open = { "work" } };
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        await model.PollAsync();
+        var row = Row(model, "work");
+        Assert.Equal("Close", row.Action);
+        await model.CloseAsync(row);
+        Assert.Equal(("Show", "Open, hidden", false), (row.Action, row.State, row.WillClose));
+        Assert.False(model.MessageIsError);
+        Assert.Contains("keeps running", model.Message);
+        backend.Windowless.Clear();
+        await model.PollAsync();
+        Assert.Equal(("Close", "Open"), (row.Action, row.State));
+    }
+
+    [Fact]
     public async Task A_slow_read_does_not_hold_up_the_open_check()
     {
         var backend = new FakeBackend { SignedOut = true };
@@ -448,7 +466,9 @@ public class AppTests
         public bool SignedOut { get; set; }
         public string? Hidden { get; set; }
         public bool Installed(Provider provider) => provider == Provider.Claude || Antigravity && provider == Provider.Antigravity;
-        public IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> accounts) => accounts.Where(a => Open.Contains(a.Name)).ToList();
+        public HashSet<string> Windowless { get; } = [];
+        public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
+            accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
         public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
             : new(account.Name is "work" or "side" && !SignedOut, null);
         public async Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel)
@@ -467,7 +487,7 @@ public class AppTests
         public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
         public string? Warning(Account account) => Caution;
         void IBackend.Open(Account account) { }
-        public bool Close(Account account) => throw new NotSupportedException();
+        public CloseResult Close(Account account) { Windowless.Add(account.Name); return CloseResult.Hidden; }
         public void CreateShortcut(Account account) => throw new NotSupportedException();
         public void OpenTerminal(Account account) => throw new NotSupportedException();
         public void ShowFolder(Account account) => throw new NotSupportedException();

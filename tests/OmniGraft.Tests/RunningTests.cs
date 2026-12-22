@@ -159,11 +159,33 @@ public class RunningTests
         try
         {
             var watch = Stopwatch.StartNew();
-            Assert.False(Running.Close(process, TimeSpan.FromSeconds(20)));
+            Assert.Equal(CloseResult.Hidden, Running.Close(process, TimeSpan.FromSeconds(20)));
+            Assert.True(Running.IsHidden(process.Id));
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10));
             Assert.False(process.HasExited);
         }
         finally { process.Kill(); process.WaitForExit(); }
-        Assert.True(Running.Close(process, TimeSpan.Zero));
+        Assert.Equal(CloseResult.Closed, Running.Close(process, TimeSpan.Zero));
+    }
+
+    [Theory]
+    [InlineData("$f.Add_FormClosing({ $_.Cancel = $true; $f.Hide() })", CloseResult.Hidden)]
+    [InlineData("$f.Add_FormClosing({ $_.Cancel = $true })", CloseResult.StillOpen)]
+    [InlineData("$f.Add_FormClosing({ $f.Hide(); Start-Sleep 2 })", CloseResult.Closed)]
+    public void ClosingTellsHidingFromQuitting(string closing, CloseResult expected)
+    {
+        var script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; "
+            + "$f.WindowState = 'Minimized'; " + closing
+            + "; $f.Add_FormClosed({ [Windows.Forms.Application]::Exit() }); $f.Show(); [Windows.Forms.Application]::Run()";
+        var start = new ProcessStartInfo("powershell.exe") { CreateNoWindow = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-NoProfile", "-STA", "-Command", script }) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => !Running.IsHidden(process.Id), TimeSpan.FromSeconds(30)));
+            Thread.Sleep(500);
+            Assert.Equal(expected, Running.Close(process, TimeSpan.FromSeconds(8)));
+        }
+        finally { if (!process.HasExited) process.Kill(); process.WaitForExit(); }
     }
 }

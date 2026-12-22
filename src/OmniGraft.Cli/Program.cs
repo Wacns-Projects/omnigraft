@@ -135,9 +135,14 @@ static int Close(Input input)
         Console.WriteLine($"{Title(account)} isn't open.");
         return 0;
     }
-    if (!Running.Close(account, TimeSpan.FromSeconds(15)))
-        throw new GraftException($"{Title(account)} is still open. It may be keeping itself in the tray: "
-            + "right-click its icon near the clock and choose Quit there.");
+    switch (Running.Close(account, TimeSpan.FromSeconds(15)))
+    {
+        case CloseResult.Hidden:
+            throw new GraftException($"{Title(account)} has no window open but keeps running in the tray. "
+                + "To quit it, right-click its icon near the clock.");
+        case CloseResult.StillOpen:
+            throw new GraftException($"{Title(account)} is still open. It may be asking you something: check its window.");
+    }
     Console.WriteLine($"Closed {Title(account)}.");
     return 0;
 }

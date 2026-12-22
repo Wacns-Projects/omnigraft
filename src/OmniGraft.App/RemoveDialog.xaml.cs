@@ -23,10 +23,12 @@ internal partial class RemoveDialog : Window
             Explanation.Visibility = Visibility.Visible;
             Explanation.Text = "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
         }
-        if (row.WillClose)
+        if (row.IsOpen == true)
         {
             Choices.Visibility = Visibility.Collapsed;
-            Fail($"“{row.Name}” is open. Close it first, then remove it.");
+            Fail(row.IsHidden
+                ? $"“{row.Name}” is still running by the clock. Right-click its icon there to quit it, then remove it."
+                : $"“{row.Name}” is open. Close it first, then remove it.");
         }
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
@@ -48,7 +50,7 @@ internal partial class RemoveDialog : Window
 
     private void Fail(string problem)
     {
-        Accept.IsEnabled = !row.WillClose;
+        Accept.IsEnabled = row.IsOpen != true;
         Problem.Text = problem;
         Problem.Visibility = Visibility.Visible;
         UIElementAutomationPeer.CreatePeerForElement(Problem).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

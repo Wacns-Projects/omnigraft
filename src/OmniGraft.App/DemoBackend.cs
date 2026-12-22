@@ -42,7 +42,7 @@ internal sealed class DemoBackend : IBackend
     }
 
     public bool Installed(Provider provider) => provider != Provider.Antigravity || antigravity;
-    public IReadOnlyList<Account> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).ToList(); }
+    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false)).ToList(); }
 
     public SignIn ReadSignIn(Account a) => Id(a) switch
     {
@@ -105,7 +105,7 @@ internal sealed class DemoBackend : IBackend
 
     public string? Warning(Account account) => null;
     public void Open(Account account) { lock (gate) open.Add(Id(account)); }
-    public bool Close(Account account) { lock (gate) open.Remove(Id(account)); return true; }
+    public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");

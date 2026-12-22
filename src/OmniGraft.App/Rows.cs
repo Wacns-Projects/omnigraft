@@ -38,6 +38,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private Account account = account;
     private bool installed = installed;
     private bool? isOpen;
+    private bool isHidden;
     private SignIn? signIn;
     private IReadOnlyList<LimitRow> limits = [];
     private string usageNote = "";
@@ -46,6 +47,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public Account Account { get => account; set { account = value; Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
     public bool? IsOpen { get => isOpen; set { if (isOpen != value) { isOpen = value; Changed(""); } } }
+    /// Open, but with no window: only its icon by the clock.
+    public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
     public IReadOnlyList<LimitRow> Limits { get => limits; set => Set(ref limits, value); }
     /// Stands in for the bars, or explains why they are old.
@@ -70,12 +73,13 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
         { SignedIn: true } => "Signed in",
         _ => "Can’t tell whether it’s signed in",
     };
-    public string State => isOpen switch { true => "Open", false => "Closed", null => "" };
+    public string State => isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
     public bool ShowsOpen => isOpen == true;
     public bool HasMenu => !account.IsDefault;
 
     // The default account belongs to the app, so it can be brought forward but not closed from here.
-    public bool WillClose => isOpen == true && !account.IsDefault;
+    // With no window there is nothing to close, and the person needs a way to get the window back.
+    public bool WillClose => isOpen == true && !isHidden && !account.IsDefault;
     public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
