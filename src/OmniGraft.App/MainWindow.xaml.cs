@@ -4,6 +4,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using OmniGraft.Core;
 
@@ -31,9 +32,6 @@ internal partial class MainWindow : Window
 
     /// Usage moves under the name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
-
-    /// How much of the list is scrolled out of view.
-    public double HiddenHeight => Scroller.ScrollableHeight * TextSize.Scale;
 
     private static AccountRow Row(object sender) => (AccountRow)((FrameworkElement)sender).DataContext;
 
@@ -67,6 +65,13 @@ internal partial class MainWindow : Window
     {
         if (model.ShowsList) NameDialog.Add(this, model).ShowDialog();
     }
+
+    private void ShowDetails(object sender, RoutedEventArgs e) => new DetailsDialog(this, model, Row(sender)).ShowDialog();
+    private async void MoveUp(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: true);
+    private async void MoveDown(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: false);
+    private void ShowSettings(object sender, RoutedEventArgs e) => new SettingsWindow(model) { Owner = this }.ShowDialog();
+    private void Find(object sender, RoutedEventArgs e) { if (model.CanSearch) { SearchBox.Focus(); SearchBox.SelectAll(); } }
+    private void SearchKey(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) model.Search = ""; }
 
     private void Rename(object sender, RoutedEventArgs e) => NameDialog.Rename(this, model, Row(sender)).ShowDialog();
 

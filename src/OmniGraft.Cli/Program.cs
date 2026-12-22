@@ -93,7 +93,7 @@ static int List(Input input)
         WriteJson(rows.Select(r => new
         {
             app = Providers.Key(r.Account.Provider), name = r.Account.Name, isDefault = r.Account.IsDefault,
-            open = r.Open, signedIn = r.Login.SignedIn, email = r.Login.Email,
+            open = r.Open, signedIn = r.Login.SignedIn, email = r.Login.Email, group = r.Account.Group, note = r.Account.Note,
             imported = r.Account.Imported, dataFolder = r.Account.DataDir, homeFolder = r.Account.HomeDir,
         }));
         return 0;
@@ -184,8 +184,8 @@ static async Task<int> ShowUsage(Input input)
 {
     IReadOnlyList<Account> accounts = input.Words.Length switch
     {
-        0 => Store().All(),
-        1 => Store().All().Where(a => a.Provider == App(input.Words[0])).ToList(),
+        0 => Store().All().Where(a => !a.Paused).ToList(),
+        1 => Store().All().Where(a => !a.Paused && a.Provider == App(input.Words[0])).ToList(),
         _ => [Chosen(input)],
     };
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -195,19 +195,23 @@ static async Task<int> ShowUsage(Input input)
         WriteJson(readings.Select(r => new
         {
             app = Providers.Key(r.Account.Provider), name = r.Account.Name,
-            limits = r.Limits.Select(l => new { name = l.Name, remainingPercent = l.Remaining, resets = l.Resets }), error = r.Error,
+            plan = r.Usage.Plan, savedResets = r.Usage.SavedResets?.Count,
+            limits = r.Usage.Limits.Select(l => new
+            {
+                name = l.Name, remainingPercent = l.Remaining, resets = l.Resets, runsOut = Forecast.RunsOut(l, DateTimeOffset.UtcNow),
+            }), error = r.Error,
         }));
     else
     {
-        var rows = readings.Where(r => r.Error is null).SelectMany(r => r.Limits.Count == 0
-            ? [[Providers.Label(r.Account.Provider), r.Account.Name, "none reported", "-", "-"]]
-            : r.Limits.Select(l => new[]
+        var rows = readings.Where(r => r.Error is null).SelectMany(r => r.Usage.Limits.Count == 0
+            ? [[Providers.Label(r.Account.Provider), r.Account.Name, r.Usage.Plan ?? "-", "none reported", "-", "-"]]
+            : r.Usage.Limits.Select(l => new[]
             {
                 // Rounded down, so a limit never looks better than it is.
-                Providers.Label(r.Account.Provider), r.Account.Name, l.Name, $"{Math.Floor(l.Remaining):0}%",
+                Providers.Label(r.Account.Provider), r.Account.Name, r.Usage.Plan ?? "-", l.Name, $"{Math.Floor(l.Remaining):0}%",
                 l.Resets?.ToLocalTime().ToString("ddd d MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-",
             })).ToList();
-        if (rows.Count > 0) WriteTable(["APP", "NAME", "LIMIT", "LEFT", "RESETS"], rows);
+        if (rows.Count > 0) WriteTable(["APP", "NAME", "PLAN", "LIMIT", "LEFT", "RESETS"], rows);
         foreach (var r in readings.Where(r => r.Error is not null)) Console.Error.WriteLine($"{Title(r.Account)}: {r.Error}");
     }
     // One that took too long may still be saving a sign-in.
@@ -218,9 +222,9 @@ static async Task<int> ShowUsage(Input input)
 static async Task<Reading> ReadUsage(Account account, CancellationToken cancel)
 {
     try { return new(account, await Usage.ReadAsync(account, cancel), null); }
-    catch (GraftException e) { return new(account, [], e.Message); }
-    catch (OperationCanceledException) { return new(account, [], "The service took too long to answer. Try again later."); }
-    catch (Exception e) { return new(account, [], $"Its usage couldn't be read ({e.GetType().Name})."); }
+    catch (GraftException e) { return new(account, new([]), e.Message); }
+    catch (OperationCanceledException) { return new(account, new([]), "The service took too long to answer. Try again later."); }
+    catch (Exception e) { return new(account, new([]), $"Its usage couldn't be read ({e.GetType().Name})."); }
 }
 
 static int Rename(Input input)
@@ -410,6 +414,6 @@ internal sealed record Input(string[] Words, HashSet<string> Options)
     public bool Has(string option) => Options.Contains(option);
 }
 
-internal sealed record Reading(Account Account, IReadOnlyList<Limit> Limits, string? Error);
+internal sealed record Reading(Account Account, UsageReport Usage, string? Error);
 
 internal sealed class UsageError(string message) : Exception(message);

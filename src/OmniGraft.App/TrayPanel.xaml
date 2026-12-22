@@ -1,0 +1,49 @@
+<Window x:Class="OmniGraft.App.TrayPanel" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="OmniGraft usage" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        SizeToContent="Height" WindowStartupLocation="Manual" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <DataTemplate DataType="{x:Type local:AccountRow}">
+        <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
+          <DockPanel Margin="0,0,0,2">
+            <Button DockPanel.Dock="Right" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" Padding="10,2"
+                    FontSize="12" AutomationProperties.Name="{Binding PanelActionSpoken}" />
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding PlanText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="8,0,0,0" />
+            </StackPanel>
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
+          <TextBlock Text="{Binding ShortNote}" Style="{StaticResource Quiet}" Visibility="{Binding ShortNote, Converter={StaticResource HasText}}" />
+        </StackPanel>
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type local:AppGroup}">
+        <StackPanel Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
+          <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}" FontWeight="SemiBold" Margin="0,4,0,6" AutomationProperties.HeadingLevel="Level2" />
+          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" />
+        </StackPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+    <DockPanel x:Name="Root" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+      <DockPanel DockPanel.Dock="Bottom" Margin="16,8,16,16" LastChildFill="False">
+        <Button Content="_Open OmniGraft" Click="ShowMain" Style="{DynamicResource AccentButtonStyle}" />
+        <Button Content="_Refresh" Click="Refresh" Margin="8,0,0,0" />
+        <TextBlock Text="{Binding RefreshState}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" />
+      </DockPanel>
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="16,12,16,0" Grid.IsSharedSizeScope="True">
+          <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Visibility="{Binding LoadError, Converter={StaticResource HasText}}" />
+          <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</Window>

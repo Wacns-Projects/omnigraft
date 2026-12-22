@@ -21,7 +21,7 @@ public static partial class Usage
     public static Task FinishAsync() => Task.WhenAll(Endings.Keys);
 
     /// Throws GraftException with a message for the person when it can't be read.
-    public static async Task<IReadOnlyList<Limit>> ReadAsync(Account account, CancellationToken cancel = default)
+    public static async Task<UsageReport> ReadAsync(Account account, CancellationToken cancel = default)
     {
         if (SignIn.Read(account).SignedIn == false)
             throw new GraftException("Not signed in yet. Open this account and sign in once.");
@@ -31,7 +31,7 @@ public static partial class Usage
             Provider.ChatGpt => await AskCodexAsync(CodexStart(account, Apps.Cli(Provider.ChatGpt)), CommandTimeout, cancel),
             Provider.Claude => await ReadClaudeAsync(account.DataDir ?? DefaultClaudeData(),
                 account.HomeDir ?? DefaultClaudeHome, ClaudeHttp, DateTimeOffset.UtcNow, cancel),
-            _ => await ReadAntigravityAsync(account, cancel),
+            _ => new(await ReadAntigravityAsync(account, cancel)),
         };
     }
 
@@ -105,8 +105,8 @@ public static partial class Usage
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or AggregateException) { }
     }
 
-    private static Limit LimitFromUsed(string name, double used, DateTimeOffset? resets) =>
-        new(name, Math.Clamp(100 - used, 0, 100), resets);
+    private static Limit LimitFromUsed(string name, double used, DateTimeOffset? resets, TimeSpan? window) =>
+        new(name, Math.Clamp(100 - used, 0, 100), resets, window);
 }
 
 /// <summary>Reads fields that may be missing, null or of another type; each of those gives null.</summary>

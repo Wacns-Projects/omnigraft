@@ -1,31 +1,56 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
+
+[JsonConverter(typeof(JsonStringEnumConverter<Theme>))]
+internal enum Theme { System, Light, Dark }
 
 /// <summary>The person's choices, in settings.json beside accounts.json.</summary>
 internal sealed class Settings
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static readonly int[] AlertChoices = [0, 5, 10, 20];
+    public const string LowestLimit = "lowest";
 
-    /// Alert when less than this percentage is left. 0 is off.
+    /// Alert when less than this percentage is left. 0 turns every alert about limits off.
     public int AlertBelow { get; set; } = 10;
+    public bool AlertWhenUsedUp { get; set; } = true;
+    public bool AlertWhenBack { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }
+    public Theme Theme { get; set; }
+    /// Shows how much of a limit is used instead of how much is left.
+    public bool ShowUsed { get; set; }
+    /// Shows how long until a reset instead of its time.
+    public bool ShowCountdown { get; set; }
+    public bool ShowPace { get; set; } = true;
+    public bool HideEmails { get; set; }
+    /// What the icon by the clock shows: "" for the logo, LowestLimit, or one account's key.
+    public string TrayShows { get; set; } = "";
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
     public static Settings Load(string root)
     {
+        var settings = new Settings();
         try
         {
-            var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathIn(root)), Json) ?? new();
-            if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
-            settings.Alerted ??= [];
-            return settings;
+            if (JsonNode.Parse(File.ReadAllText(PathIn(root))) is not JsonObject saved) return settings;
+            // One by one, so that a choice from another version costs only itself.
+            foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
+                try
+                {
+                    if (saved[property.Name] is { } value) property.SetValue(settings, value.Deserialize(property.PropertyType, Json));
+                }
+                catch (Exception e) when (e is JsonException or InvalidOperationException) { }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return new(); }
+        if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
+        if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
+        return settings;
     }
 
     public void Save(string root) => Files.WriteAtomic(PathIn(root), JsonSerializer.Serialize(this, Json));

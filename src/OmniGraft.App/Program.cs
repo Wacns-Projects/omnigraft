@@ -101,17 +101,23 @@ internal static class Program
     private static int Run(Options options, IBackend backend, EventWaitHandle? shown)
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.ThemeMode = options.Theme switch { "light" => ThemeMode.Light, "dark" => ThemeMode.Dark, _ => ThemeMode.System };
         // Gives the tray menu its arrow keys and Enter, which WPF would otherwise swallow.
         Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
         Forms.Application.EnableVisualStyles();
-        Forms.Application.SetColorMode(options.Theme switch
-        {
-            "light" => Forms.SystemColorMode.Classic, "dark" => Forms.SystemColorMode.Dark, _ => Forms.SystemColorMode.System,
-        });
         if (options.TextScale is { } scale) TextSize.Scale = scale;
 
         var model = new MainModel(backend);
+        void Dress()
+        {
+            app.ThemeMode = model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System };
+            Forms.Application.SetColorMode(model.Theme switch
+            {
+                Theme.Light => Forms.SystemColorMode.Classic, Theme.Dark => Forms.SystemColorMode.Dark, _ => Forms.SystemColorMode.System,
+            });
+        }
+        if (options.Theme is { } theme) model.Theme = theme == "light" ? Theme.Light : Theme.Dark;
+        Dress();
+        model.ThemeChanged += Dress;
         if (options.Screenshot is { } picture)
         {
             app.DispatcherUnhandledException += (_, e) =>
@@ -122,7 +128,7 @@ internal static class Program
             };
             app.Startup += async (_, _) =>
             {
-                await Screenshot.Take(model, Path.GetFullPath(picture));
+                await Screenshot.Take(model, Path.GetFullPath(picture), options.View);
                 app.Shutdown();
             };
             return app.Run();
@@ -139,13 +145,15 @@ internal sealed class Session
     private readonly MainModel model;
     private readonly MainWindow window;
     private readonly Tray tray;
+    private readonly TrayPanel panel;
     private bool quitting;
 
     public Session(Application app, MainModel model, bool background, EventWaitHandle? shown)
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model);
-        tray = new Tray(model, Show, Quit);
+        panel = new TrayPanel(model, Show);
+        tray = new Tray(model, Show, panel.Toggle, Quit);
         // The demo's accounts aren't real, so nothing by the clock should stand for them.
         var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
         model.Polled += accounts.Update;
@@ -173,7 +181,9 @@ internal sealed class Session
 
         Every(TimeSpan.FromMinutes(10), () => model.RefreshAsync());
         Every(TimeSpan.FromMinutes(30), () => model.CheckForUpdateAsync());
-        Every(TimeSpan.FromSeconds(5), () => Watching ? model.PollAsync() : Task.CompletedTask);
+        Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
+        // Countdowns and "runs out about" move on by themselves. So does the taskbar's colour.
+        Every(TimeSpan.FromMinutes(1), () => { model.ShowUsage(); return Task.CompletedTask; });
         // An icon must not outlive its account while nobody looks at the list.
         Every(TimeSpan.FromSeconds(20), () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
         // A window that appears while nobody looks at the list still needs its own taskbar button.
@@ -224,27 +234,30 @@ internal static class Screenshot
 {
     private const double Sharpness = 1.5;
 
-    public static async Task Take(MainModel model, string path)
+    public static async Task Take(MainModel model, string path, string? view)
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
-        var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), _ => new MainWindow(model) };
+        (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);
+        var root = (FrameworkElement)window.FindName("Root");
+        var scroller = (System.Windows.Controls.ScrollViewer)window.FindName("Scroller");
         window.Show();
         // Tall enough for the whole list, so nothing is cut off.
         for (var i = 0; i < 3; i++)
         {
             await Task.Delay(200);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            window.Height = window.ActualHeight + Math.Ceiling(window.HiddenHeight);
+            if (view is null) window.Height = window.ActualHeight + Math.Ceiling(scroller.ScrollableHeight * TextSize.Scale);
         }
 
-        var size = new Rect(0, 0, window.Root.ActualWidth * TextSize.Scale, window.Root.ActualHeight * TextSize.Scale);
+        var size = new Rect(0, 0, root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale);
         var drawing = new DrawingVisual();
         using (var pen = drawing.RenderOpen())
         {
             // The window itself is see-through where Windows 11 paints its backdrop.
             pen.DrawRectangle((Brush)window.FindResource("SolidBackgroundFillColorBaseBrush"), null, size);
-            pen.DrawRectangle(new VisualBrush(window.Root) { Stretch = Stretch.Fill }, null, size);
+            pen.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.Fill }, null, size);
         }
         var bitmap = new RenderTargetBitmap((int)(size.Width * Sharpness), (int)(size.Height * Sharpness), 96 * Sharpness, 96 * Sharpness, PixelFormats.Pbgra32);
         bitmap.Render(drawing);

@@ -54,7 +54,10 @@ public static partial class Usage
         foreach (var bucket in group.Field("buckets").Items())
             if (bucket.Field("remaining_fraction").Number() is { } left)
                 limits.Add(new(AntigravityName(group.Field("name").Text(), bucket.Field("window").Text()),
-                    Math.Clamp(left * 100, 0, 100), bucket.Field("reset_time").Date()));
+                    Math.Clamp(left * 100, 0, 100), bucket.Field("reset_time").Date(), bucket.Field("window").Text() switch
+                    {
+                        "5h" => TimeSpan.FromHours(5), "weekly" => TimeSpan.FromDays(7), _ => null,
+                    }));
         return limits.Count > 0 ? limits : throw new GraftException("Antigravity didn't report any limits for this account.");
     }
 

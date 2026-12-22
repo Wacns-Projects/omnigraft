@@ -21,6 +21,7 @@ internal sealed class MainModel : Observable
     private IReadOnlyList<Offer> imports = [];
     private string? newVersion;
     private string updateOffer = "";
+    private string search = "";
     private string updateMessage = "";
     private bool checking, updating, checkAsked;
     private DateTimeOffset? lastChecked;
@@ -59,17 +60,75 @@ internal sealed class MainModel : Observable
     public string ImportOffer => string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
         $"{g.Key} has {(g.Count() == 1 ? "an account that isn’t" : $"{g.Count()} accounts that aren’t")} listed here: {string.Join(", ", g.Select(i => i.Name))}."));
 
-    public int AlertBelow
+    public int AlertBelow { get => Settings.AlertBelow; set => Choose(() => Settings.AlertBelow = value); }
+    public bool AlertWhenUsedUp { get => Settings.AlertWhenUsedUp; set => Choose(() => Settings.AlertWhenUsedUp = value); }
+    public bool AlertWhenBack { get => Settings.AlertWhenBack; set => Choose(() => Settings.AlertWhenBack = value); }
+    public bool AlertsAtAll => Settings.AlertBelow != 0;
+    public bool ShowUsed { get => Settings.ShowUsed; set => Choose(() => Settings.ShowUsed = value); }
+    public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
+    public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
+    public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
+    public Theme Theme { get => Settings.Theme; set { Choose(() => Settings.Theme = value); ThemeChanged?.Invoke(); } }
+    public event Action? ThemeChanged;
+
+    /// A list without the saved choice hands back null.
+    public string? TrayShows { get => Settings.TrayShows; set { if (value is not null) Choose(() => Settings.TrayShows = value); } }
+    public IReadOnlyList<KeyValuePair<string, string>> TrayChoices =>
+    [
+        new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The lowest limit of all accounts"),
+        .. Rows.Select(r => new KeyValuePair<string, string>(Key(r.Account), "The lowest limit of " + r.FullName)),
+    ];
+
+    private void Choose(Action change)
     {
-        get => Settings.AlertBelow;
-        set
+        change();
+        Changed("");
+        ShowUsage();
+        SaveSettings();
+    }
+
+    /// Raised when the figures on screen may have changed.
+    public event Action? UsageShown;
+
+    /// Writes the figures again, for a new choice or because time has passed.
+    public void ShowUsage()
+    {
+        foreach (var row in Rows)
         {
-            if (value == Settings.AlertBelow) return;
-            Settings.AlertBelow = value;
-            Changed();
-            foreach (var row in Rows) ShowLimits(row);
-            SaveSettings();
+            row.HidesEmail = Settings.HideEmails;
+            ShowLimits(row);
         }
+        UsageShown?.Invoke();
+    }
+
+    /// Accounts whose figures are current, the one with the least left first.
+    public IReadOnlyList<AccountRow> Lowest =>
+        Rows.Where(r => !r.UsageFailed && r.LowestLeft is not null).OrderBy(r => r.LowestLeft).ToList();
+
+    /// The percentage for the icon by the clock, or null for the logo.
+    public double? TrayLeft => Settings.TrayShows switch
+    {
+        "" => null,
+        Settings.LowestLimit => Lowest.FirstOrDefault()?.LowestLeft,
+        var key => Lowest.FirstOrDefault(r => Key(r.Account) == key)?.LowestLeft,
+    };
+
+    private static string Key(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
+
+    public string Search
+    {
+        get => search;
+        set { search = value; Changed(""); Arrange(); }
+    }
+
+    public bool CanSearch => ShowsList && (search.Length > 0 || Rows.Count() > 5);
+    public bool FindsNothing => ShowsList && search.Trim().Length > 0 && !Rows.Any(r => r.IsMatch);
+
+    private void Arrange()
+    {
+        foreach (var group in Groups) group.Arrange(search.Trim());
+        Changed(nameof(CanSearch));
+        Changed(nameof(FindsNothing));
     }
 
     public bool StartsWithWindows
@@ -235,8 +294,9 @@ internal sealed class MainModel : Observable
                     group.Rows[i].Installed = group.Installed;
                 }
             }
-            group.RowsChanged();
         }
+        Arrange();
+        ShowUsage();
     }
 
     /// Checks which accounts are open, and whether anyone has signed in since.
@@ -299,11 +359,14 @@ internal sealed class MainModel : Observable
             held = true;
             var account = row.Account;
             row.SignIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
+            if (row.Account.Paused)
+            {
+                Pause(row);
+                return null;
+            }
             if (row.SignIn.SignedIn == false)
             {
-                row.RawLimits = [];
-                row.Limits = [];
-                row.UsageFailed = false;
+                Forget(row);
                 row.UsageNote = $"Usage shows here once you open this account and sign in. {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
@@ -317,7 +380,10 @@ internal sealed class MainModel : Observable
             if (row.Limits.Count == 0) row.UsageNote = "Reading usage…";
             using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             giveUp.CancelAfter(ReadGivesUpAfter);
-            row.RawLimits = await Task.Run(() => backend.ReadUsage(account, giveUp.Token), giveUp.Token);
+            var report = await Task.Run(() => backend.ReadUsage(account, giveUp.Token), giveUp.Token);
+            // Turned off while the answer was on its way.
+            if (row.Account.Paused) { Pause(row); return null; }
+            (row.RawLimits, row.SavedResets, row.Plan) = (report.Limits, report.SavedResets, report.Plan ?? "");
             row.LastSuccess = now();
             row.UsageFailed = false;
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
@@ -342,21 +408,49 @@ internal sealed class MainModel : Observable
         {
             row.Reading = false;
             if (held) readers.Release();
+            UsageShown?.Invoke();
         }
     }
 
-    private void ShowLimits(AccountRow row) =>
-        row.Limits = row.RawLimits.Select(l => LimitRow.From(l, Settings.AlertBelow == 0 ? 10 : Settings.AlertBelow, now())).ToList();
+    private void ShowLimits(AccountRow row)
+    {
+        row.Limits = row.RawLimits.Select(l => LimitRow.From(l, Settings, now())).ToList();
+        // An old figure says nothing about the pace now.
+        var lines = row.UsageFailed ? [] : row.RawLimits.Where(_ => Settings.ShowPace)
+            .Select(l => (l.Name, End: Forecast.RunsOut(l, now()))).Where(l => l.End is not null)
+            .Select(l => $"At this pace, the {l.Name} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
+        if (row.SavedResets is { } saved)
+            lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
+                + (saved.FirstExpires is { } end && end > now() ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
+        row.Outlook = string.Join("\n", lines);
+    }
+
+    private static void Pause(AccountRow row)
+    {
+        Forget(row);
+        row.UsageNote = "Usage checks are off for this account.";
+    }
+
+    private static void Forget(AccountRow row)
+    {
+        (row.RawLimits, row.Limits, row.SavedResets) = ([], [], null);
+        (row.Plan, row.Outlook, row.UsageFailed) = ("", "", false);
+    }
 
     private void Warn(AccountRow row)
     {
-        var id = row.Account.DataDir ?? Providers.Key(row.Account.Provider) + " default";
-        var due = row.RawLimits.Where(l => LowUsage.Due(Settings, id, l, now())).Select(l => LimitRow.From(l, 100, now())).ToList();
-        if (due.Count == 0) return;
-        SaveSettings();
-        foreach (var limit in due)
-            Alert?.Invoke($"{Providers.Label(row.Account.Provider)} usage is low",
-                $"{row.Name}: {limit.Name} limit, {limit.Left.ToLowerInvariant()}. {limit.Resets}".TrimEnd());
+        var known = Settings.Alerted.Count;
+        var due = row.RawLimits.Select(l => (Limit: l, Alert: LowUsage.Check(Settings, Key(row.Account), l, now()))).ToList();
+        if (known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
+        var app = Providers.Label(row.Account.Provider);
+        foreach (var (limit, alert) in due)
+        {
+            var name = $"{row.Name}: {Wording.Capital(limit.Name)} limit";
+            var resets = Wording.Resets(limit.Resets, now());
+            if (alert == UsageAlert.Low) Alert?.Invoke($"{app} usage is low", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}. {resets}".TrimEnd());
+            if (alert == UsageAlert.UsedUp) Alert?.Invoke($"{app} limit used up", $"{name}. {resets}".TrimEnd());
+            if (alert == UsageAlert.Back) Alert?.Invoke($"{app} is available again", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}.");
+        }
     }
 
     public Task OpenAsync(AccountRow row) => OpenAsync(row, "");
@@ -439,6 +533,26 @@ internal sealed class MainModel : Observable
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be renamed."); }
         Say($"Renamed to “{row.Name}”. Desktop shortcuts made before this still use the old name.");
         return null;
+    }
+
+    public IReadOnlyList<string> GroupNames =>
+        Rows.Select(r => r.Group).Where(g => g.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).Order().ToList();
+
+    public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused)
+    {
+        try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused)); }
+        catch (Exception e) { return Problem.Describe(e, "The details couldn’t be saved."); }
+        Arrange();
+        row.LastRead = null;
+        _ = ReadUsageAsync(row);
+        return null;
+    }
+
+    public async Task MoveAsync(AccountRow row, bool up)
+    {
+        try { await Task.Run(() => backend.Move(row.Account, up)); }
+        catch (Exception e) { Say(Problem.Describe(e, "The account couldn’t be moved."), true); return; }
+        await LoadAsync();
     }
 
     public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles)

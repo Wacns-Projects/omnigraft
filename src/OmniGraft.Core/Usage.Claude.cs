@@ -16,11 +16,12 @@ public static partial class Usage
         new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
 
     /// Not a record, so that nothing prints the value by accident.
-    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage)
+    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage, string? plan)
     {
         public string Value => value;
         public DateTimeOffset Expires => expires;
         public bool ReadsUsage => readsUsage;
+        public string? Plan => plan;
     }
 
     internal static string DefaultClaudeHome =>
@@ -44,12 +45,12 @@ public static partial class Usage
         }.FirstOrDefault(f => File.Exists(Path.Combine(f, "Local State")) && File.Exists(Path.Combine(f, "config.json"))) ?? plain;
     }
 
-    internal static async Task<IReadOnlyList<Limit>> ReadClaudeAsync(string dataDir, string homeDir, HttpClient http,
+    internal static async Task<UsageReport> ReadClaudeAsync(string dataDir, string homeDir, HttpClient http,
         DateTimeOffset now, CancellationToken cancel)
     {
         var token = FindClaudeToken(dataDir, homeDir, now);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add("anthropic-beta", "oauth-2025-04-20");
         try
@@ -62,7 +63,7 @@ public static partial class Usage
                     HttpStatusCode.Unauthorized => "Claude didn't accept this account's saved login. Open that Claude once to refresh it, then try again.",
                     var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
                 });
-            return ParseClaude(await response.Content.ReadAsStringAsync(cancel));
+            return new(ParseClaude(await response.Content.ReadAsStringAsync(cancel)), token.Plan);
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
@@ -76,12 +77,12 @@ public static partial class Usage
 
     /// An access token that still works: the desktop app's, else the command line's.
     /// Refresh tokens are never used. Each works once, so using one would sign Claude out.
-    internal static string FindClaudeToken(string dataDir, string homeDir, DateTimeOffset now)
+    internal static ClaudeToken FindClaudeToken(string dataDir, string homeDir, DateTimeOffset now)
     {
         var desktop = DesktopTokens(dataDir, out var unreadable);
         var commandLine = CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json")));
-        if (Best(desktop, now) is { } token) return token.Value;
-        if (commandLine is not null && Best([commandLine], now) is { } other) return other.Value;
+        if (Best(desktop, now) is { } token) return token;
+        if (commandLine is not null && Best([commandLine], now) is { } other) return other;
         throw new GraftException(
             desktop.Count > 0 || commandLine is not null ? "This account's saved Claude login has expired. Open that Claude once to refresh it, then try again."
             : unreadable ? "This account's saved Claude login can't be read. Open that Claude once, then try again."
@@ -139,7 +140,7 @@ public static partial class Usage
         var tokens = new List<ClaudeToken>();
         if (root.ValueKind != JsonValueKind.Object) return tokens;
         foreach (var entry in root.EnumerateObject())
-            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name)) is { } token)
+            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name), ClaudePlan(entry.Value)) is { } token)
                 tokens.Add(token);
         return tokens;
     }
@@ -147,14 +148,24 @@ public static partial class Usage
     internal static ClaudeToken? CommandLineToken(JsonElement? credentials)
     {
         var login = credentials.Field("claudeAiOauth");
-        return Token(login.Field("accessToken"), login.Field("expiresAt"), true);
+        return Token(login.Field("accessToken"), login.Field("expiresAt"), true, ClaudePlan(login));
     }
 
-    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage) =>
+    private static string? ClaudePlan(JsonElement? login)
+    {
+        var plan = login.Field("subscriptionType").Text()?.ToLowerInvariant() switch
+        {
+            "free" => "Free", "pro" => "Pro", "max" => "Max", "team" => "Team", "enterprise" => "Enterprise", _ => null,
+        };
+        var size = Regex.Match(login.Field("rateLimitTier").Text() ?? "", "max_([0-9]{1,3}x)$");
+        return plan == "Max" && size.Success ? $"Max {size.Groups[1].Value}" : plan;
+    }
+
+    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage, string? plan) =>
         // Anything else can't go in a header, and the error for trying could quote it.
         value.Text() is { } text && text.All(c => c is > ' ' and < '\x7f')
             && expires.Number() is >= 0 and <= 253402300799999 and var milliseconds
-            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage) : null;
+            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage, plan) : null;
 
     // An entry's name ends in "https://host:scope scope". One that names no host gets the benefit of the doubt,
     // but a token from another host must never be sent to this one.
@@ -170,18 +181,18 @@ public static partial class Usage
     {
         if (JsonFields.Parse(body) is not { ValueKind: JsonValueKind.Object } root) throw Unreadable();
         var limits = new List<Limit>();
-        foreach (var (field, name) in new[] { ("five_hour", "5-hour"), ("seven_day", "Weekly") })
+        foreach (var (field, name, length) in new[] { ("five_hour", "5-hour", TimeSpan.FromHours(5)), ("seven_day", "Weekly", TimeSpan.FromDays(7)) })
         {
             // Missing or null means the plan has no such limit. Anything else unreadable must not look like that.
             if (root.Field(field) is not { } window) continue;
             var used = window.Field("utilization").Number() ?? throw Unreadable();
-            limits.Add(LimitFromUsed(name, used, window.Field("resets_at").Date()));
+            limits.Add(LimitFromUsed(name, used, window.Field("resets_at").Date(), length));
         }
         foreach (var limit in root.Field("limits").Items())
             if (limit.Field("kind").Text() == "weekly_scoped"
                 && limit.Field("scope").Field("model").Field("display_name").Text() is { } model
                 && (limit.Field("percent").Number() ?? limit.Field("utilization").Number()) is { } used)
-                limits.Add(LimitFromUsed($"{model} weekly", used, limit.Field("resets_at").Date()));
+                limits.Add(LimitFromUsed($"{model} weekly", used, limit.Field("resets_at").Date(), TimeSpan.FromDays(7)));
         return limits.Count > 0 ? limits : throw new GraftException("Claude didn't report any limits for this account.");
 
         static GraftException Unreadable() => new("Claude's usage answer has changed and can't be read. Check for an OmniGraft update.");

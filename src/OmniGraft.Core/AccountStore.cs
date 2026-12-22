@@ -16,6 +16,8 @@ public sealed class AccountStore(string root)
 
     public string Root { get; } = Files.Full(root);
     private string ListFile => Path.Combine(Root, "accounts.json");
+    // Kept apart, because the list holds only accounts with folders of their own.
+    private string DefaultsFile => Path.Combine(Root, "defaults.json");
     private string Profiles => Path.Combine(Root, "profiles");
 
     public IReadOnlyList<Account> Saved()
@@ -45,9 +47,53 @@ public sealed class AccountStore(string root)
     public IReadOnlyList<Account> All()
     {
         var saved = Saved();
+        var defaults = Defaults();
         return Enum.GetValues<Provider>()
-            .SelectMany(p => saved.Where(a => a.Provider == p).Prepend(Account.Default(p))).ToList();
+            .SelectMany(p => saved.Where(a => a.Provider == p).Prepend(defaults.GetValueOrDefault(p) ?? Account.Default(p))).ToList();
     }
+
+    /// The group, note and pause of each app's own account. Losing those must not hide the accounts themselves.
+    private Dictionary<Provider, Account> Defaults()
+    {
+        try
+        {
+            return (JsonSerializer.Deserialize<List<Account>>(Files.Retry(() => File.ReadAllText(DefaultsFile)), Json) ?? [])
+                .Where(a => a is not null && Enum.IsDefined(a.Provider)).DistinctBy(a => a.Provider)
+                .ToDictionary(a => a.Provider, a => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
+    }
+
+    /// Changes what the person noted about an account. Works for the default ones too.
+    public Account Describe(Provider provider, string name, string? group, string? note, bool paused) => Locked(list =>
+    {
+        Account With(Account a) => a with { Group = Tidy(group, 40), Note = Tidy(note, 200), Paused = paused };
+        if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
+        {
+            var defaults = Defaults();
+            defaults[provider] = With(Account.Default(provider));
+            Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.ToList(), Json));
+            return defaults[provider];
+        }
+        var index = IndexOf(list, provider, name);
+        return list[index] = With(list[index]);
+    });
+
+    private static string? Tidy(string? text, int longest)
+    {
+        text = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return text.Length == 0 ? null : text.Length > longest ? text[..longest].TrimEnd() : text;
+    }
+
+    /// Moves an account one place up or down among those of its app.
+    public void Move(Provider provider, string name, bool up) => Locked(list =>
+    {
+        var index = IndexOf(list, provider, name);
+        var other = up ? list.FindLastIndex(Math.Max(index - 1, 0), index, a => a.Provider == provider)
+            : list.FindIndex(index + 1, a => a.Provider == provider);
+        if (other >= 0) (list[index], list[other]) = (list[other], list[index]);
+        return true;
+    });
 
     public Account Find(Provider provider, string name) =>
         All().FirstOrDefault(a => a.Provider == provider && Named(a, name))

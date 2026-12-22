@@ -1,0 +1,50 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Runtime.InteropServices;
+using Microsoft.Win32;
+
+namespace OmniGraft.App;
+
+/// <summary>Draws a percentage as an icon for the taskbar.</summary>
+internal static class TrayPicture
+{
+    [DllImport("user32.dll")] private static extern bool DestroyIcon(nint icon);
+
+    /// The taskbar has a light or dark setting of its own, apart from the one for apps.
+    public static bool TaskbarIsLight =>
+        Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
+
+    public static Icon Draw(string text, bool low, bool light, Size size)
+    {
+        using var picture = Paint(text, low, light, size);
+        var handle = picture.GetHicon();
+        // The copy owns its picture; the handle from Windows has to be given back.
+        try { using var borrowed = Icon.FromHandle(handle); return (Icon)borrowed.Clone(); }
+        finally { DestroyIcon(handle); }
+    }
+
+    internal static Bitmap Paint(string text, bool low, bool light, Size size)
+    {
+        var picture = new Bitmap(size.Width, size.Height);
+        using var canvas = Graphics.FromImage(picture);
+        canvas.SmoothingMode = SmoothingMode.AntiAlias;
+        canvas.TextRenderingHint = TextRenderingHint.AntiAlias;
+        using var font = new FontFamily("Segoe UI");
+        using var shape = new GraphicsPath();
+        shape.AddString(text, font, (int)FontStyle.Bold, 100, PointF.Empty, StringFormat.GenericTypographic);
+        // As large as fits, whatever the number of digits. Three are squeezed a little rather than made tiny.
+        var box = shape.GetBounds();
+        var across = (size.Width - 0.5f) / box.Width;
+        var down = Math.Min((size.Height - 1f) * 0.8f / box.Height, across * 1.35f);
+        across = Math.Min(across, down);
+        using var fit = new Matrix();
+        fit.Translate((size.Width - box.Width * across) / 2, (size.Height - box.Height * down) / 2);
+        fit.Scale(across, down);
+        fit.Translate(-box.X, -box.Y);
+        shape.Transform(fit);
+        using var brush = new SolidBrush(low ? light ? Color.FromArgb(0xC4, 0x2B, 0x1C) : Color.FromArgb(0xFF, 0x99, 0xA4) : light ? Color.Black : Color.White);
+        canvas.FillPath(brush, shape);
+        return picture;
+    }
+}

@@ -13,20 +13,41 @@ internal static class Wording
         _ => $"{Math.Floor(Math.Min(remaining, 100)):0}% left",
     };
 
-    public static string Resets(DateTimeOffset? resets, DateTimeOffset now, CultureInfo? culture = null)
+    /// Rounded up, so that a limit never looks better than it is.
+    public static string Used(double remaining) => remaining switch
+    {
+        <= 0 => "All used",
+        < 1 => ">99% used",
+        _ => $"{100 - Math.Floor(Math.Min(remaining, 100)):0}% used",
+    };
+
+    public static string Resets(DateTimeOffset? resets, DateTimeOffset now, CultureInfo? culture = null) =>
+        resets is not { } at ? "" : at <= now ? "Resets now" : "Resets " + When(at, now, culture);
+
+    public static string ResetsIn(DateTimeOffset? resets, DateTimeOffset now)
     {
         if (resets is not { } at) return "";
-        if (at <= now) return "Resets now";
+        var left = at - now;
+        return left <= TimeSpan.Zero ? "Resets now"
+            : left < TimeSpan.FromMinutes(1) ? "Resets in under a minute"
+            : left < TimeSpan.FromHours(1) ? $"Resets in {left.Minutes} min"
+            : left < TimeSpan.FromDays(1) ? $"Resets in {left.Hours} h {left.Minutes} min"
+            : $"Resets in {left.Days} d {left.Hours} h";
+    }
+
+    /// A time still to come: the clock, with the day when that isn't today.
+    public static string When(DateTimeOffset at, DateTimeOffset now, CultureInfo? culture = null)
+    {
         culture ??= CultureInfo.CurrentCulture;
         at = at.ToOffset(now.Offset);
         var time = at.ToString("t", culture);
         return (at.Date - now.Date).Days switch
         {
-            0 => $"Resets {time}",
-            1 => $"Resets tomorrow {time}",
+            0 => time,
+            1 => $"tomorrow {time}",
             // A weekday a full week away would read as today.
-            < 7 => $"Resets {at.ToString("ddd", culture)} {time}",
-            _ => $"Resets {at.ToString("M", culture)}",
+            < 7 => $"{at.ToString("ddd", culture)} {time}",
+            _ => at.ToString("M", culture),
         };
     }
 

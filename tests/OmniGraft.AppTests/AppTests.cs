@@ -59,6 +59,146 @@ public class AppTests
     }
 
     [Fact]
+    public void A_limit_used_up_and_back_is_told_once_each()
+    {
+        var settings = new Settings();
+        UsageAlert? Check(double left, double hours = 0) => LowUsage.Check(settings, "a", Low(Now.AddHours(hours < 2 ? 2 : 7), left), Now.AddHours(hours));
+        Assert.Equal(UsageAlert.Low, Check(8));
+        Assert.Equal(UsageAlert.UsedUp, Check(0));
+        Assert.Null(Check(0));
+        Assert.Null(Check(1)); // rounding
+        Assert.Null(Check(0));
+        Assert.Equal(UsageAlert.Back, Check(100, 3));
+        Assert.Null(Check(100, 3));
+        Assert.Equal(UsageAlert.UsedUp, Check(0, 4));
+        Assert.Null(Check(0, 4));
+    }
+
+    [Fact]
+    public void Used_up_and_back_can_be_turned_off_by_themselves()
+    {
+        var settings = new Settings { AlertWhenUsedUp = false, AlertWhenBack = false };
+        UsageAlert? Check(double left) => LowUsage.Check(settings, "a", Low(Now.AddHours(2), left), Now);
+        Assert.Equal(UsageAlert.Low, Check(0));
+        Assert.Null(Check(100));
+        settings.AlertBelow = 0;
+        (settings.AlertWhenUsedUp, settings.AlertWhenBack) = (true, true);
+        Assert.Null(Check(0));
+    }
+
+    [Fact]
+    public void Settings_from_an_older_version_load_and_a_bad_choice_costs_only_itself()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            void Write(string text) => File.WriteAllText(Path.Combine(folder, "settings.json"), text);
+            Write("""{ "AlertBelow": 20, "CheckForUpdates": false, "ToldAboutTray": true, "Alerted": { "a|Weekly": null } }""");
+            var old = Settings.Load(folder);
+            Assert.Equal((20, false, true, Theme.System, true, ""), (old.AlertBelow, old.CheckForUpdates, old.ToldAboutTray, old.Theme, old.ShowPace, old.TrayShows));
+            Assert.True(old.Alerted.ContainsKey("a|Weekly"));
+            Write("""{ "AlertBelow": 5, "Theme": "Purple", "ShowUsed": "yes", "HideEmails": true, "TrayShows": null }""");
+            var bad = Settings.Load(folder);
+            Assert.Equal((5, Theme.System, false, true, ""), (bad.AlertBelow, bad.Theme, bad.ShowUsed, bad.HideEmails, bad.TrayShows));
+            new Settings { Theme = Theme.Dark, TrayShows = Settings.LowestLimit }.Save(folder);
+            Assert.Equal((Theme.Dark, Settings.LowestLimit), (Settings.Load(folder).Theme, Settings.Load(folder).TrayShows));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData(100, "0% used")]
+    [InlineData(9.9, "91% used")]
+    [InlineData(0.4, ">99% used")]
+    [InlineData(0, "All used")]
+    public void The_amount_used_is_never_rounded_down(double left, string expected) => Assert.Equal(expected, Wording.Used(left));
+
+    [Theory]
+    [InlineData(0.5, "Resets in under a minute")]
+    [InlineData(45, "Resets in 45 min")]
+    [InlineData(134, "Resets in 2 h 14 min")]
+    [InlineData(4600, "Resets in 3 d 4 h")]
+    [InlineData(0, "Resets now")]
+    public void A_countdown_says_how_long_is_left(double minutes, string expected) => Assert.Equal(expected, Wording.ResetsIn(Now.AddMinutes(minutes), Now));
+
+    [Fact]
+    public async Task A_new_choice_shows_at_once()
+    {
+        var (model, _, _) = await Loaded();
+        var row = Row(model, "work");
+        Assert.Null(model.TrayLeft);
+        model.TrayShows = Settings.LowestLimit;
+        Assert.Equal(6, model.TrayLeft);
+        model.TrayShows = row.Account.DataDir;
+        Assert.Equal(6, model.TrayLeft);
+        model.TrayShows = null;
+        Assert.Equal(row.Account.DataDir, model.TrayShows);
+        model.ShowUsed = true;
+        Assert.Equal(("Low: 94% used", 94), (row.Limits[0].LeftText, row.Limits[0].Bar));
+        row.SignIn = new(true, "someone@example.com");
+        Assert.Equal("someone@example.com", row.Identity);
+        model.HideEmails = true;
+        Assert.DoesNotContain("example", row.Identity + row.Spoken);
+        Assert.False(row.Matches("example"));
+    }
+
+    [Fact]
+    public async Task Search_finds_by_group_and_note_and_marks_the_first_row()
+    {
+        var (model, _, _) = await Loaded();
+        var row = Row(model, "work");
+        Assert.True(model.Groups[0].Rows[0].IsFirst);
+        Assert.Null(await model.DescribeAsync(row, "Client", "blue folder", false));
+        model.Search = "claude BLUE";
+        Assert.Equal([row], model.Rows.Where(r => r.IsMatch));
+        Assert.True(row.IsFirst);
+        Assert.False(model.FindsNothing);
+        model.Search = "nobody";
+        Assert.True(model.FindsNothing && model.CanSearch && !model.Groups[0].ShowsGroup);
+        model.Search = "";
+        Assert.All(model.Rows, r => Assert.True(r.IsMatch));
+        Assert.Equal(["Client"], model.GroupNames);
+    }
+
+    [Fact]
+    public async Task A_paused_account_is_not_read_and_comes_back_at_once()
+    {
+        var (model, backend, _) = await Loaded();
+        var row = Row(model, "work");
+        await model.DescribeAsync(row, "", "", paused: true);
+        await Until(() => row.UsageNote.Contains("off"));
+        Assert.Empty(row.Limits);
+        Assert.Null(row.LowestLeft);
+        Assert.False(row.ShowsInPanel);
+        var reads = backend.Reads.Count;
+        await model.DescribeAsync(row, "", "", paused: false);
+        await Until(() => row.Limits.Count == 2);
+        Assert.Equal(reads + 1, backend.Reads.Count);
+    }
+
+    [Fact]
+    public async Task The_icon_names_the_lowest_limits_within_the_space_Windows_gives()
+    {
+        var (model, _, _) = await Loaded();
+        Assert.StartsWith("OmniGraft\nClaude work: 6% left", Tray.Hint(model.Lowest));
+        var many = Enumerable.Range(0, 9).Select(i => new AccountRow(new Account { Provider = Provider.Antigravity, Name = new string('x', 30) + i, DataDir = "X:" + i }, true) { RawLimits = [Low(null)] });
+        Assert.InRange(Tray.Hint(many).Length, 40, 127);
+    }
+
+    [Theory]
+    [InlineData("7", 16)]
+    [InlineData("100", 16)]
+    [InlineData("100", 32)]
+    public void The_percentage_fills_the_icon_without_leaving_it(string text, int size)
+    {
+        using var picture = TrayPicture.Paint(text, false, false, new(size, size));
+        var inked = Enumerable.Range(0, size * size).Where(i => picture.GetPixel(i % size, i / size).A > 100).ToList();
+        Assert.True(inked.Max(i => i / size) - inked.Min(i => i / size) >= size / 3);
+        using var icon = TrayPicture.Draw(text, true, true, new(size, size));
+        Assert.Equal(size, icon.Width);
+    }
+
+    [Fact]
     public void Alerts_can_be_turned_off() =>
         Assert.False(LowUsage.Due(new Settings { AlertBelow = 0 }, "a", Low(Now.AddHours(1), 0), Now));
 
@@ -460,7 +600,7 @@ public class AppTests
         backend.Open.UnionWith(["default", "work"]);
         await model.PollAsync();
         Assert.Equal("Show", model.Groups[0].Rows[0].Action);
-        Assert.False(model.Groups[0].Rows[0].HasMenu);
+        Assert.False(model.Groups[0].Rows[0].IsExtra);
         Assert.Equal("Close", Row(model, "work").Action);
         // Nothing to open for an app that isn't there.
         Assert.False(model.Groups[1].HasRows);
@@ -580,11 +720,11 @@ public class AppTests
             accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
         public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
             : new(account.Name is "work" or "side" && !SignedOut, null);
-        public async Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel)
+        public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
         {
             lock (Reads) Reads.Add(account.Name);
             if (Slow is { } slow) await slow.Task;
-            return UsageProblem is { } e ? throw e : [new("5-hour", 6, Now.AddHours(3)), new("weekly", 60, Now.AddDays(3))];
+            return UsageProblem is { } e ? throw e : new([new("5-hour", 6, Now.AddHours(3)), new("weekly", 60, Now.AddDays(3))]);
         }
         public Settings LoadSettings() => settings;
         public void SaveSettings(Settings changed) { }
@@ -604,6 +744,8 @@ public class AppTests
         public List<string> Brought { get; } = [];
         public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
         public Account Rename(Account account, string name) => throw new NotSupportedException();
+        public Account Describe(Account account, string group, string note, bool paused) => account with { Group = group, Note = note, Paused = paused };
+        public void Move(Account account, bool up) => throw new NotSupportedException();
         public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
         public string? Warning(Account account) => Caution;
         void IBackend.Open(Account account) { }

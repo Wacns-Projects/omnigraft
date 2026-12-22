@@ -31,6 +31,49 @@ public sealed class AccountStoreTests : IDisposable
     }
 
     [Fact]
+    public void DetailsStayWithTheAccountAndTheDefaultHasThemToo()
+    {
+        _store.Add(Provider.Claude, "work");
+        _store.Describe(Provider.Claude, "WORK", "  Client \r\n A ", new string('n', 300), true);
+        _store.Describe(Provider.ChatGpt, "default", "Mine", " ", false);
+        _store.Rename(Provider.Claude, "work", "job");
+        var again = new AccountStore(_store.Root);
+        var job = again.Find(Provider.Claude, "job");
+        Assert.Equal(("Client A", 200, true), (job.Group, job.Note!.Length, job.Paused));
+        var own = again.Find(Provider.ChatGpt, "default");
+        Assert.True(own.IsDefault);
+        Assert.Equal(("Mine", null, false), (own.Group, own.Note, own.Paused));
+        Assert.Null(again.Find(Provider.Claude, "default").Group);
+        File.WriteAllText(Path.Combine(_store.Root, "defaults.json"), "[null, oops");
+        Assert.Equal(4, again.All().Count);
+    }
+
+    [Fact]
+    public void MovingSwapsWithTheNextAccountOfTheSameApp()
+    {
+        foreach (var name in new[] { "a", "b" }) { _store.Add(Provider.Claude, name); _store.Add(Provider.ChatGpt, name + "2"); }
+        string Order() => string.Join(",", _store.Saved().Select(a => a.Name));
+        _store.Move(Provider.Claude, "a", up: true);
+        Assert.Equal("a,a2,b,b2", Order());
+        _store.Move(Provider.Claude, "b", up: true);
+        Assert.Equal("b,a2,a,b2", Order());
+        _store.Move(Provider.ChatGpt, "a2", up: false);
+        Assert.Equal("b,b2,a,a2", Order());
+        _store.Move(Provider.ChatGpt, "a2", up: false);
+        Assert.Equal("b,b2,a,a2", Order());
+        Assert.Throws<GraftException>(() => _store.Move(Provider.Claude, "default", up: false));
+    }
+
+    [Fact]
+    public void AListFromBeforeDetailsExistedStillLoadsAndSavesNoEmptyOnes()
+    {
+        _store.Add(Provider.Claude, "work");
+        Assert.DoesNotContain("Group", File.ReadAllText(ListFile));
+        Assert.DoesNotContain("Paused", File.ReadAllText(ListFile));
+        Assert.Null(_store.Find(Provider.Claude, "work").Note);
+    }
+
+    [Fact]
     public void AddMakesFoldersAndIsSeenByAnotherStore()
     {
         var added = _store.Add(Provider.ChatGpt, " work ");

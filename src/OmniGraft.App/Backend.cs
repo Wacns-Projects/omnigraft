@@ -19,13 +19,15 @@ internal interface IBackend
     bool Installed(Provider provider);
     IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
     SignIn ReadSignIn(Account account);
-    Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel);
+    Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
     IReadOnlyList<Offer> ToImport();
 
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
     Account Rename(Account account, string name);
+    Account Describe(Account account, string group, string note, bool paused);
+    void Move(Account account, bool up);
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
     string? Warning(Account account);
@@ -71,7 +73,7 @@ internal sealed class LiveBackend : IBackend
     }
 
     public SignIn ReadSignIn(Account account) => SignIn.Read(account);
-    public Task<IReadOnlyList<Limit>> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, cancel);
+    public Task<UsageReport> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, cancel);
 
     public IReadOnlyList<Offer> ToImport()
     {
@@ -93,6 +95,8 @@ internal sealed class LiveBackend : IBackend
         : store.Add(offer.Provider, name, offer.Source);
     public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
+    public Account Describe(Account account, string group, string note, bool paused) => store.Describe(account.Provider, account.Name, group, note, paused);
+    public void Move(Account account, bool up) => store.Move(account.Provider, account.Name, up);
 
     public void Remove(Account account, bool deleteFiles)
     {

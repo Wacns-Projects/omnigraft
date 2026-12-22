@@ -22,8 +22,8 @@ internal sealed class DemoBackend : IBackend
         this.antigravity = antigravity;
         accounts =
         [
-            Account.Default(Provider.Claude), Made(Provider.Claude, "work"), Made(Provider.Claude, "studio") with { Imported = true },
-            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work"), Made(Provider.ChatGpt, "research"),
+            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client" }, Made(Provider.Claude, "studio") with { Imported = true },
+            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = "Billed to the client" }, Made(Provider.ChatGpt, "research"),
             Account.Default(Provider.Antigravity),
         ];
     }
@@ -55,18 +55,18 @@ internal sealed class DemoBackend : IBackend
         _ => new(false, null),
     };
 
-    public async Task<IReadOnlyList<Limit>> ReadUsage(Account a, CancellationToken cancel)
+    public async Task<UsageReport> ReadUsage(Account a, CancellationToken cancel)
     {
         await Task.Delay(300, cancel);
         var now = DateTimeOffset.Now;
-        IReadOnlyList<Limit> Both(double five, double hours, double week, double days) =>
-            [new("5-hour", five, now.AddHours(hours)), new("Weekly", week, now.AddDays(days))];
+        UsageReport Both(double five, double hours, double week, double days, string? plan = null, SavedResets? saved = null) =>
+            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7))], plan, saved);
         return Id(a) switch
         {
-            "Claude/default" => Both(72, 2.4, 58, 3.2),
-            "Claude/work" => Both(6.4, 0.8, 41, 5.1),
-            "Claude/studio" => Both(100, 5, 83, 1),
-            "ChatGpt/default" => Both(35, 3.3, 64, 2.2),
+            "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x"),
+            "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),
+            "Claude/studio" => Both(100, 5, 83, 1, "Team"),
+            "ChatGpt/default" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
             "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again in 10 minutes."),
             _ => Both(88, 4.1, 91, 6),
         };
@@ -94,6 +94,25 @@ internal sealed class DemoBackend : IBackend
             if (open.Remove(Id(account))) open.Add(Id(renamed));
         }
         return renamed;
+    }
+
+    public Account Describe(Account account, string group, string note, bool paused)
+    {
+        var changed = account with { Group = group.Trim() is { Length: > 0 } g ? g : null, Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused };
+        lock (gate) accounts[accounts.IndexOf(account)] = changed;
+        return changed;
+    }
+
+    public void Move(Account account, bool up)
+    {
+        lock (gate)
+        {
+            var same = accounts.Where(a => a.Provider == account.Provider && !a.IsDefault).ToList();
+            var other = same.ElementAtOrDefault(same.IndexOf(account) + (up ? -1 : 1));
+            if (other is null) return;
+            var (from, to) = (accounts.IndexOf(account), accounts.IndexOf(other));
+            (accounts[from], accounts[to]) = (other, account);
+        }
     }
 
     public void Remove(Account account, bool deleteFiles)

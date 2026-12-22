@@ -1,0 +1,21 @@
+<Window x:Class="OmniGraft.App.DetailsDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <StackPanel x:Name="Root" Margin="24,16,24,24">
+    <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,6" />
+    <ComboBox x:Name="GroupBox" IsEditable="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Group"
+              AutomationProperties.HelpText="For example Work or Personal" />
+    <Label Content="_Note" Target="{Binding ElementName=NoteBox}" Padding="0,16,0,6" />
+    <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
+    <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+               Text="Both show in the list and can be searched for. They are saved as plain text, so don’t put passwords here." />
+    <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" Margin="0,16,0,0" />
+    <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" FontWeight="SemiBold"
+               AutomationProperties.LiveSetting="Assertive" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+      <Button x:Name="Accept" Content="Save" IsDefault="True" Click="AcceptClick" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" />
+      <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+    </StackPanel>
+  </StackPanel>
+</Window>

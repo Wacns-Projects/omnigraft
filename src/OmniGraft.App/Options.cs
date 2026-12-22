@@ -11,6 +11,8 @@ internal sealed record Options
     public bool Demo { get; init; }
     public string? Screenshot { get; init; }
     public string? Theme { get; init; }
+    /// What to draw instead of the main window.
+    public string? View { get; init; }
     public double? TextScale { get; init; }
     public (Provider Provider, string Name)? Open { get; init; }
 
@@ -27,12 +29,15 @@ internal sealed record Options
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },
+                "--view" => options with { View = Next("panel or settings") },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
                 "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
                 _ => throw new GraftException($"OmniGraft doesn't know the option '{args[i]}'."),
             };
         }
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
+        if (options.View is not (null or "panel" or "settings") || options.View is not null && options.Screenshot is null)
+            throw new GraftException("--view needs panel or settings, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && options.TextScale is not null)
             throw new GraftException("--screenshot, --theme and --text-scale only work together with --demo.");
         if (options.Open is not null && (options.Demo || options.Background))

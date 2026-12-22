@@ -8,20 +8,55 @@ namespace OmniGraft.App;
 internal sealed class Tray : IDisposable
 {
     private readonly Forms.NotifyIcon icon;
+    private readonly MainModel model;
+    private readonly System.Drawing.Icon logo;
+    private (string Text, bool Low, bool Light, System.Drawing.Size Size)? drawn;
 
-    public Tray(MainModel model, Action show, Action quit)
+    public Tray(MainModel model, Action show, Action panel, Action quit)
     {
+        this.model = model;
         using var picture = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/OmniGraft.ico")).Stream;
+        logo = new System.Drawing.Icon(picture, Forms.SystemInformation.SmallIconSize);
         icon = new Forms.NotifyIcon
         {
-            Icon = new System.Drawing.Icon(picture, Forms.SystemInformation.SmallIconSize),
+            Icon = logo,
             Text = "OmniGraft", ContextMenuStrip = new Forms.ContextMenuStrip(), Visible = true,
         };
-        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
+        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel(); };
+        model.UsageShown += Update;
         icon.BalloonTipClicked += (_, _) => show();
         Fill(icon.ContextMenuStrip.Items, model, show, quit);
         // Windows Forms cancels a menu that was empty before this event.
         icon.ContextMenuStrip.Opening += (_, e) => { Fill(icon.ContextMenuStrip.Items, model, show, quit); e.Cancel = false; };
+    }
+
+    /// Shows the chosen percentage, and the lowest limits when the mouse is on the icon.
+    public void Update()
+    {
+        icon.Text = Hint(model.Lowest);
+        (string, bool, bool, System.Drawing.Size)? wanted = null;
+        if (model.TrayLeft is { } left)
+            // Rounded the same way as in the window.
+            wanted = ($"{(model.ShowUsed ? 100 - Math.Floor(left) : Math.Floor(left)):0}", left < (model.AlertBelow == 0 ? 10 : model.AlertBelow),
+                TrayPicture.TaskbarIsLight, Forms.SystemInformation.SmallIconSize);
+        if (wanted == drawn) return;
+        var old = icon.Icon;
+        icon.Icon = wanted is var (text, low, light, size) ? TrayPicture.Draw(text, low, light, size) : logo;
+        if (old != logo) old?.Dispose();
+        drawn = wanted;
+    }
+
+    /// Windows allows 127 characters.
+    internal static string Hint(IEnumerable<AccountRow> lowest)
+    {
+        var text = "OmniGraft";
+        foreach (var row in lowest)
+        {
+            var line = $"\n{Providers.Label(row.Account.Provider)} {row.TrayText}";
+            if (text.Length + line.Length > 127) break;
+            text += line;
+        }
+        return text;
     }
 
     public void Tell(string title, string text) => icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None);
@@ -54,8 +89,11 @@ internal sealed class Tray : IDisposable
 
     public void Dispose()
     {
+        model.UsageShown -= Update;
         icon.Visible = false;
         icon.ContextMenuStrip?.Dispose();
+        if (icon.Icon != logo) icon.Icon?.Dispose();
         icon.Dispose();
+        logo.Dispose();
     }
 }

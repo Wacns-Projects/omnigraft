@@ -30,14 +30,14 @@ public sealed class UsageTests : IDisposable
                "primary":{"usedPercent":12.5,"windowDurationMins":300,"resetsAt":1798000000},
                "secondary":{"usedPercent":40,"durationMinutes":10080.0,"resetsAt":null}}}}
             """));
-        Assert.Equal([new Limit("5-hour", 87.5, DateTimeOffset.FromUnixTimeSeconds(1798000000)), new Limit("Weekly", 60, null)], limits);
+        Assert.Equal([new Limit("5-hour", 87.5, DateTimeOffset.FromUnixTimeSeconds(1798000000), TimeSpan.FromHours(5)), new Limit("Weekly", 60, null, TimeSpan.FromDays(7))], limits.Limits);
     }
 
     [Theory]
     [InlineData("""{"rateLimitsByLimitId":null,"rateLimits":{"primary":null,"secondary":{"usedPercent":130,"windowDurationMins":10080,"resetsAt":1e30}}}""")]
     [InlineData("""{"rateLimitsByLimitId":{"codex":null},"rateLimits":{"primary":"x","secondary":{"usedPercent":100,"windowDurationMins":10080,"resetsAt":"soon"}}}""")]
     public void Codex_skips_what_it_cannot_read(string result) =>
-        Assert.Equal([new Limit("Weekly", 0, null)], Usage.ParseCodex(Json(result)));
+        Assert.Equal([new Limit("Weekly", 0, null, Week)], Usage.ParseCodex(Json(result)).Limits);
 
     [Theory]
     [InlineData("{}")]
@@ -97,7 +97,7 @@ public sealed class UsageTests : IDisposable
             [Console]::Out.WriteLine('{"method":"note","params":{}}')
             [Console]::Out.WriteLine('{"id":1,"result":{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300}}}}')
             """), TimeSpan.FromSeconds(60), default);
-        Assert.Equal([new Limit("5-hour", 90, null)], limits);
+        Assert.Equal("5-hour", Assert.Single(limits.Limits).Name);
     }
 
     [Fact]
@@ -170,8 +170,8 @@ public sealed class UsageTests : IDisposable
 
     [Fact]
     public void Antigravity_limits_carry_their_group() => Assert.Equal(
-        [new Limit("Gemini weekly", 50, new(2026, 12, 29, 8, 48, 35, TimeSpan.Zero)), new Limit("Gemini 5-hour", 25, null),
-         new Limit("Claude and GPT weekly", 100, null)],
+        [new Limit("Gemini weekly", 50, new(2026, 12, 29, 8, 48, 35, TimeSpan.Zero), Week), new Limit("Gemini 5-hour", 25, null, FiveHours),
+         new Limit("Claude and GPT weekly", 100, null, Week)],
         Usage.ParseAntigravity(AntigravityAnswer));
 
     [Theory]
@@ -237,13 +237,13 @@ public sealed class UsageTests : IDisposable
                {"kind":"weekly_scoped","scope":{"model":{"display_name":"Example"}},"percent":"1"},
                {"kind":"weekly_scoped","scope":{"model":{"display_name":"Example"}},"percent":30,"resets_at":null}]}
             """);
-        Assert.Equal([new Limit("5-hour", 74.5, new(2026, 12, 22, 15, 0, 0, TimeSpan.Zero)),
-            new Limit("Weekly", 0, DateTimeOffset.FromUnixTimeSeconds(1798000000)), new Limit("Example weekly", 70, null)], limits);
+        Assert.Equal([new Limit("5-hour", 74.5, new(2026, 12, 22, 15, 0, 0, TimeSpan.Zero), FiveHours),
+            new Limit("Weekly", 0, DateTimeOffset.FromUnixTimeSeconds(1798000000), Week), new Limit("Example weekly", 70, null, Week)], limits);
     }
 
     [Fact]
     public void Claude_plan_without_a_five_hour_limit() =>
-        Assert.Equal([new Limit("Weekly", 90, null)], Usage.ParseClaude("""{"five_hour":null,"seven_day":{"utilization":10}}"""));
+        Assert.Equal([new Limit("Weekly", 90, null, Week)], Usage.ParseClaude("""{"five_hour":null,"seven_day":{"utilization":10}}"""));
 
     [Theory]
     [InlineData("")]
@@ -294,7 +294,7 @@ public sealed class UsageTests : IDisposable
         WriteCommandLineLogin("cli-token", 600);
         var web = new Web(HttpStatusCode.OK, FiveHourOnly);
         var limits = await ReadClaude(web);
-        Assert.Equal(75, Assert.Single(limits).Remaining);
+        Assert.Equal(75, Assert.Single(limits.Limits).Remaining);
         Assert.Equal("Bearer desktop-token", web.Authorization);
         Assert.Equal("https://api.anthropic.com/api/oauth/usage", web.Address);
     }
@@ -375,7 +375,47 @@ public sealed class UsageTests : IDisposable
         }
     }
 
+    [Fact]
+    public void ChatGpt_says_the_plan_and_the_saved_resets()
+    {
+        const string limits = """ "rateLimits":{"planType":"PLAN","primary":{"usedPercent":1}} """;
+        var report = Usage.ParseCodex(Json("{" + limits.Replace("PLAN", "plus") + """
+            ,"rateLimitResetCredits":{"availableCount":3,"credits":[
+              {"id":"a","status":"redeemed","expiresAt":1700000000},{"id":"b","status":"available","expiresAt":null},
+              {"id":"c","status":"available","expiresAt":1799000000},{"id":"d","status":"available","expiresAt":1798000000}]}}
+            """));
+        Assert.Equal("Plus", report.Plan);
+        Assert.Equal(new SavedResets(3, DateTimeOffset.FromUnixTimeSeconds(1798000000)), report.SavedResets);
+        foreach (var none in new[] { "null", "{}", """{"availableCount":0,"credits":[]}""", """{"availableCount":-1}""" })
+            Assert.Null(Usage.ParseCodex(Json("{" + limits + $$""","rateLimitResetCredits":{{none}}}""")).SavedResets);
+        Assert.Equal(new SavedResets(2, null), Usage.ParseCodex(Json("{" + limits + ""","rateLimitResetCredits":{"availableCount":2,"credits":null}}""")).SavedResets);
+    }
+
+    [Theory]
+    [InlineData("enterprise_cbp_automation", "Enterprise")]
+    [InlineData("self_serve_business_prolite", "Business")]
+    [InlineData("hc_consumption", null)]
+    [InlineData("unknown", null)]
+    [InlineData(null, null)]
+    public void A_plan_without_a_plain_name_is_left_out(string? type, string? name) => Assert.Equal(name, Usage.ChatGptPlan(type));
+
+    [Theory]
+    [InlineData(""" "subscriptionType":"max","rateLimitTier":"default_claude_max_20x" """, "Max 20x")]
+    [InlineData(""" "subscriptionType":"max" """, "Max")]
+    [InlineData(""" "subscriptionType":"pro","rateLimitTier":"default_claude_ai" """, "Pro")]
+    [InlineData(""" "subscriptionType":"something new" """, null)]
+    [InlineData(""" "subscriptionType":7 """, null)]
+    public void Claude_plan_comes_with_the_login_that_is_used(string fields, string? plan)
+    {
+        var tokens = Usage.ParseTokenCache(Encoding.UTF8.GetBytes($$"""
+            {"a":{"token":"used","expiresAt":{{Ms(60)}},{{fields}} },"b":{"token":"older","expiresAt":{{Ms(30)}},"subscriptionType":"free"} }
+            """));
+        Assert.Equal(plan, Usage.Best(tokens, Now)!.Plan);
+    }
+
     // Helpers
+
+    private static readonly TimeSpan FiveHours = TimeSpan.FromHours(5), Week = TimeSpan.FromDays(7);
 
     private Account Account(Provider provider) => new()
         { Provider = provider, Name = "work", DataDir = Path.Combine(_root, "data"), HomeDir = Path.Combine(_root, "home") };
@@ -395,7 +435,7 @@ public sealed class UsageTests : IDisposable
         catch (ArgumentException) { return true; }
     }
 
-    private Task<IReadOnlyList<Limit>> ReadClaude(Web web) =>
+    private Task<UsageReport> ReadClaude(Web web) =>
         Usage.ReadClaudeAsync(_root, _root, new HttpClient(web), Now, default);
 
     private void WriteCommandLineLogin(string token, int minutes) => File.WriteAllText(Path.Combine(_root, ".credentials.json"),

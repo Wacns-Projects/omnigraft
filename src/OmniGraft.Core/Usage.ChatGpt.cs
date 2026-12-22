@@ -13,7 +13,7 @@ public static partial class Usage
 
     internal static ProcessStartInfo CodexStart(Account account, string exe) => CommandStart(account, exe, CodexArguments);
 
-    internal static Task<IReadOnlyList<Limit>> AskCodexAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancel,
+    internal static Task<UsageReport> AskCodexAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancel,
         TimeSpan? timeToFinish = null) =>
         WithCommandAsync(start, timeout, "ChatGPT", async (process, stop) =>
         {
@@ -48,7 +48,7 @@ public static partial class Usage
             ?? throw new GraftException("ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key.");
     }
 
-    internal static IReadOnlyList<Limit> ParseCodex(JsonElement result)
+    internal static UsageReport ParseCodex(JsonElement result)
     {
         var limits = result.Field("rateLimitsByLimitId").Field("codex") ?? result.Field("rateLimits");
         var found = new List<Limit>();
@@ -57,10 +57,35 @@ public static partial class Usage
             var window = limits.Field(name);
             if (window.Field("usedPercent").Number() is not { } used) continue;
             var minutes = window.Field("windowDurationMins").Number() ?? window.Field("durationMinutes").Number();
-            found.Add(LimitFromUsed(DurationName(minutes), used, window.Field("resetsAt").Date()));
+            found.Add(LimitFromUsed(DurationName(minutes), used, window.Field("resetsAt").Date(),
+                minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null));
         }
-        return found.Count > 0 ? found : throw new GraftException("ChatGPT didn't report any limits for this account.");
+        return found.Count > 0 ? new(found, ChatGptPlan(limits.Field("planType").Text()), ParseSavedResets(result.Field("rateLimitResetCredits"))) : throw new GraftException("ChatGPT didn't report any limits for this account.");
     }
+
+    /// Only counted. Using one is the person's choice, and is done in ChatGPT.
+    private static SavedResets? ParseSavedResets(JsonElement? saved)
+    {
+        if (saved.Field("availableCount").Number() is not (>= 1 and <= 1000 and var count)) return null;
+        return new((int)count, saved.Field("credits").Items().Where(c => c.Field("status").Text() == "available")
+            .Select(c => c.Field("expiresAt").Date()).Where(d => d is not null).Min());
+    }
+
+    /// Null for a plan whose name would mean nothing to the person.
+    internal static string? ChatGptPlan(string? type) => type switch
+    {
+        "free" => "Free",
+        "go" => "Go",
+        "plus" => "Plus",
+        "pro" => "Pro",
+        "prolite" => "Pro Lite",
+        "promax" => "Pro Max",
+        "team" or "business" => "Business",
+        not null when type.StartsWith("self_serve_business") => "Business",
+        not null when type.StartsWith("enterprise") => "Enterprise",
+        not null when type.StartsWith("edu") => "Edu",
+        _ => null,
+    };
 
     internal static string DurationName(double? minutes) => minutes switch
     {

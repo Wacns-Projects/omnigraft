@@ -23,6 +23,12 @@ public sealed record Account
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; init; }
     public DateTimeOffset Created { get; init; }
 
+    /// The person's own words, to find the account by.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Group { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; init; }
+    /// Its usage isn't checked.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Paused { get; init; }
+
     [JsonIgnore] public bool IsDefault => DataDir is null;
 
     public static Account Default(Provider provider) => new() { Provider = provider, Name = DefaultName };
@@ -32,8 +38,14 @@ public sealed record Account
 public sealed record LaunchPlan(string Exe, IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string?> Environment, string? AppUserModelId = null);
 
-/// <summary>A usage limit, as the percentage left.</summary>
-public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets);
+/// <summary>A usage limit, as the percentage left. Window is how long it runs from one reset to the next.</summary>
+public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets, TimeSpan? Window = null);
+
+/// <summary>What a service says about an account's usage. Plan and the rest are null when it doesn't say.</summary>
+public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = null, SavedResets? SavedResets = null);
+
+/// <summary>Resets the person can still use by hand in ChatGPT, and when the first of them expires.</summary>
+public sealed record SavedResets(int Count, DateTimeOffset? FirstExpires);
 
 /// <summary>Something the person can act on; shown without a stack trace.</summary>
 public sealed class GraftException(string message) : Exception(message);
