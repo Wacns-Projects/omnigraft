@@ -1169,16 +1169,20 @@ public sealed partial class TokensWindowTests
 
     [Theory]
     [InlineData(304, 1)]
+    [InlineData(304, 1, "IDR")]
     [InlineData(720, 1)]
     [InlineData(580, 2)]
+    [InlineData(580, 2, "IDR")]
     [InlineData(1440, 2)]
-    public void Tokens_since_each_reset_fit_and_show_without_use_in_the_period(double width, double scale) => OnWindowThread(async () =>
+    public void Tokens_since_each_reset_fit_and_show_without_use_in_the_period(double width, double scale, string currency = "USD") => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;
         TextSize.Scale = scale;
         try
         {
-            var main = new MainModel(new DemoBackend());
+            var backend = new DemoBackend();
+            backend.ChangeTokenChoices(_ => new() { Currency = currency, Rate = 16_000 });
+            var main = new MainModel(backend);
             await main.LoadAsync();
             await main.RefreshAsync();
             var model = main.Tokens();
@@ -1191,6 +1195,7 @@ public sealed partial class TokensWindowTests
             var (card, root) = ((Border)window.FindName("ResetCard"), (FrameworkElement)window.FindName("Root"));
             Assert.True(model.IsEmpty && card.IsVisible);
             Assert.Contains(Inside<TextBlock>(card), t => t.Text.Contains("whoever was signed in"));
+            Assert.Contains(model.SinceReset, l => l.Price == (currency == "USD" ? "$0.00" : "0.00 IDR"));
             // A bar would look like the part of the limit that is used.
             Assert.DoesNotContain(Inside<ProgressBar>(card), b => b.IsVisible);
             var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
@@ -1242,7 +1247,7 @@ public sealed partial class TokensWindowTests
             more.RaiseEvent(new(ButtonBase.ClickEvent));
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             Assert.Equal((true, scale), (more.ContextMenu.IsOpen, ((ScaleTransform)more.ContextMenu.LayoutTransform).ScaleX));
-            Assert.Equal(["_Prices…", "Start _over…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
+            Assert.Equal(["_Prices and currency…", "Start _over…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
             // Some of it has to wait for the count.
             IEnumerable<bool> On() => more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.IsEnabled);
             Assert.False(model.CanCount);
@@ -1340,7 +1345,7 @@ public sealed partial class TokensWindowTests
     public void Prices_survive_a_failed_read_a_change_by_hand_and_the_mouse_wheel() => OnWindowThread(async () =>
     {
         OwnPrice One(double price) => new(price, price, price, price, price);
-        var backend = new FakeBackend { Choices = new() { Prices = Enumerable.Range(1, 9).ToDictionary(i => $"model-{i}", i => One(i)) } };
+        var backend = new FakeBackend { Choices = new() { Prices = Enumerable.Range(1, 9).ToDictionary(i => $"model-{i}", i => One(i)), Currency = "SAR", Rate = 3.75, RateSet = new(2030, 5, 14) } };
         var model = new TokensModel(backend, () => [Account.Default(Provider.Claude)], () => DateTimeOffset.Now, default);
         await model.CountAsync();
         var dialog = new PricesDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MaxHeight = 400 };
@@ -1363,7 +1368,15 @@ public sealed partial class TokensWindowTests
         await model.CountAsync();
         backend.ChoicesProblem = null;
         Line(3).Kind = PriceKind.List;
-        Assert.DoesNotContain("model-3", backend.Choices.Prices.Keys);
+        Assert.Equal((false, "SAR", 3.75), (backend.Choices.Prices.ContainsKey("model-3"), backend.Choices.Currency, backend.Choices.Rate));
+        // So can the currency.
+        backend.ChoicesProblem = new GraftException("It can't be read.");
+        await model.CountAsync();
+        backend.ChoicesProblem = null;
+        var currency = (CurrencyLine)((FrameworkElement)dialog.FindName("CurrencyPanel")).DataContext;
+        Assert.Contains("You typed this rate", currency.Note);
+        currency.Code = "USD";
+        Assert.Equal(("USD", 9), (backend.Choices.Currency, backend.Choices.Prices.Count));
 
         // A box that isn't open leaves the wheel to the list of models.
         SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(dialog).Handle);
@@ -1400,8 +1413,80 @@ public sealed partial class TokensWindowTests
         Assert.DoesNotContain("claude-opus-5-6", backend.Choices.Prices.Keys);
         listed.Kind = PriceKind.Own;
         Assert.Equal(44, backend.Choices.Prices["claude-opus-5-6"].Output);
+
+        // Closing saves nothing over a currency that was changed by hand.
+        backend.Choices = backend.Choices with { Currency = "EUR", Rate = 0.9 };
         dialog.Close();
+        Assert.Equal((false, "EUR"), (dialog.IsVisible, backend.Choices.Currency));
     });
+
+    [Theory]
+    [InlineData(440, 1, "en-US")]
+    [InlineData(640, 2, "de-DE")]
+    public void A_currency_is_shown_only_with_a_rate_of_its_own(double width, double scale, string culture) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new DemoBackend();
+            var model = new TokensModel(backend, backend.Accounts, () => new(2030, 5, 14, 12, 0, 0, TimeSpan.Zero), default);
+            await model.CountAsync();
+            var dialog = new PricesDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, Width = width };
+            dialog.Show();
+            async Task Settle() => await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var (root, code, rate, line) = ((FrameworkElement)dialog.FindName("Root"), (TextBox)dialog.FindName("CodeBox"), (TextBox)dialog.FindName("RateBox"),
+                (CurrencyLine)((FrameworkElement)dialog.FindName("CurrencyPanel")).DataContext);
+            async Task Type(TextBox box, string text)
+            {
+                box.Focus();
+                box.Text = text;
+                await Settle();
+            }
+            async Task Leave() { ((FrameworkElement)dialog.FindName("CodeBox")).MoveFocus(new(FocusNavigationDirection.Next)); await Settle(); }
+            string Shown() => $"{model.Choices.Currency} {model.Choices.Rate:0.##}";
+            await Settle();
+            Assert.Equal(("USD", false), (code.Text, rate.IsVisible));
+
+            await Type(code, "SA");
+            Assert.Equal("", line.Problem);
+            await Type(code, "SAR");
+            Assert.StartsWith("Type what 1 US dollar is in SAR.", line.Problem);
+            // The next stop for Tab, which wasn't there when the first letter was typed.
+            await Leave();
+            Assert.Same(rate, FocusManager.GetFocusedElement(dialog));
+            Assert.Equal("1 US dollar in SAR", AutomationProperties.GetName(rate));
+            Assert.InRange(rate.TransformToAncestor(root).TransformBounds(new(0, 0, rate.ActualWidth, 1)).Right, 0, root.ActualWidth);
+            var example = 3.75.ToString("0.00");
+            await Type(rate, "0");
+            code.Focus();
+            Assert.StartsWith("“0” isn’t a rate.", line.Problem);
+            Assert.Contains($"like {example}", line.Problem);
+            Assert.Equal("USD 1", Shown());
+            await Type(rate, example);
+            code.Focus();
+            await Settle();
+            Assert.Equal(("", "SAR", 3.75, new DateOnly(2030, 5, 14)), (line.Problem, model.Choices.Currency, model.Choices.Rate, model.Choices.RateSet));
+            Assert.Contains("You typed this rate on ", line.Note);
+
+            // The rate of one currency is never used for another.
+            await Type(code, "EUR");
+            Assert.Equal(("", $"SAR {example}"), (rate.Text, Shown()));
+            dialog.Close();
+            Assert.True(dialog.IsVisible);
+            Assert.StartsWith("The currency isn’t saved.", ((TextBlock)dialog.FindName("UnsavedText")).Text);
+            await Type(code, "SAR");
+            Assert.Equal((example, ""), (rate.Text, line.Problem));
+            await Type(code, "USD");
+            Assert.Equal(("USD 1", (DateOnly?)null), (Shown(), model.Choices.RateSet));
+            await Type(code, "US");
+            dialog.Close();
+            Assert.StartsWith("Type the three letters", line.Problem);
+            dialog.Close();
+            Assert.False(dialog.IsVisible);
+        }
+        finally { TextSize.Scale = before; }
+    }, culture);
 
     private sealed class ManyProjects : DemoBackend, IBackend
     {

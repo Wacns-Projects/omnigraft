@@ -120,10 +120,71 @@ internal sealed class PriceLine : Observable
     }
 }
 
-/// <summary>Corrects what a model costs, or says which model a name stands for.</summary>
+/// <summary>The currency that costs are shown in, with a rate the person types.</summary>
+internal sealed class CurrencyLine : Observable
+{
+    private readonly TokensModel model;
+    private string code, rate, problem = "";
+    /// What is saved, as far as this line knows. What the model read last can be less, after a read that failed.
+    private TokenChoices kept;
+
+    public CurrencyLine(TokensModel model)
+    {
+        this.model = model;
+        kept = model.Choices;
+        code = kept.Currency;
+        rate = Saved;
+    }
+
+    public string Code
+    {
+        get => code;
+        set
+        {
+            if (value == code) return;
+            code = value;
+            // The rate of another currency would be wrong for this one.
+            rate = code == kept.Currency ? Saved : "";
+            Problem = "";
+            Changed("");
+            if (TokenChoices.IsCurrency(code)) Save();
+        }
+    }
+    /// Set when the person leaves the box.
+    public string Rate { get => rate; set { Set(ref rate, value); Save(); } }
+    public bool NeedsRate => TokenChoices.IsCurrency(code) && code != TokenChoices.Dollar;
+    public string RateLabel => $"1 US dollar in {code}";
+    public string Note => !NeedsRate ? "Three letters, like EUR. With a currency other than USD you type the rate."
+        : (code == kept.Currency && kept.RateSet is { } day ? $"You typed this rate on {TokensModel.Date(day)}. " : "")
+            + "OmniGraft doesn’t look up rates. Exported files stay in US dollars.";
+    public string Problem { get => problem; private set => Set(ref problem, value); }
+
+    private string Saved => kept.IsInDollars ? "" : kept.Rate.ToString("0.##########", CultureInfo.CurrentCulture);
+
+    public void Save()
+    {
+        if (!TokenChoices.IsCurrency(code)) Problem = "Type the three letters of a currency, like EUR. Nothing has changed yet.";
+        else if (!NeedsRate) Keep(TokenChoices.Dollar, 1, null);
+        else if (rate.Trim().Length == 0) Problem = $"Type what 1 US dollar is in {code}. Nothing has changed yet.";
+        else if (Wording.Number(rate) is not { } number || !TokenChoices.FitsRate(number))
+            Problem = $"“{rate}” isn’t a rate. Type a number above 0 and below {TokenChoices.RateLimit:N0}, like {3.75:0.00}. Nothing has changed yet.";
+        else Keep(code, number, model.Today);
+        Changed(nameof(Note));
+    }
+
+    private void Keep(string currency, double rate, DateOnly? day)
+    {
+        if (kept.Currency == currency && (kept.IsInDollars || kept.Rate == rate)) { Problem = ""; return; }
+        Problem = model.Save(now => now with { Currency = currency, Rate = rate, RateSet = day });
+        if (Problem.Length == 0) kept = model.Choices;
+    }
+}
+
+/// <summary>Corrects what a model costs, says which model a name stands for, and shows costs in another currency.</summary>
 internal partial class PricesDialog : Window
 {
     private readonly List<PriceLine> lines = [];
+    private readonly CurrencyLine? currency;
     /// What the person was told about when they tried to close it.
     private string warned = "";
 
@@ -134,7 +195,9 @@ internal partial class PricesDialog : Window
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         _ = model.LookAtChoicesAsync();
-        if (model.ChoicesProblem.Length == 0) lines.AddRange(model.PricedModels().Select(m => new PriceLine(m, model, () => lines.ForEach(l => l.Look()))));
+        if (model.ChoicesProblem.Length == 0) CurrencyPanel.DataContext = currency = new(model);
+        else CurrencyPanel.Visibility = ModelsHeading.Visibility = Visibility.Collapsed;
+        if (currency is not null) lines.AddRange(model.PricedModels().Select(m => new PriceLine(m, model, () => lines.ForEach(l => l.Look()))));
         List.ItemsSource = lines;
         Nothing.Text = model.ChoicesProblem.Length > 0 ? model.ChoicesProblem : "No models have been counted yet.";
         (Nothing.Visibility, Intro.Visibility) = lines.Count == 0 ? (Visibility.Visible, Visibility.Collapsed) : (Visibility.Collapsed, Visibility.Visible);
@@ -148,6 +211,8 @@ internal partial class PricesDialog : Window
         Scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
     }
 
+    private void LeaveCurrency(object sender, RoutedEventArgs e) => currency!.Save();
+
     private void ProblemChanged(object? sender, DataTransferEventArgs e)
     {
         // It has to be on screen before it can be read out.
@@ -158,11 +223,13 @@ internal partial class PricesDialog : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         (FocusManager.GetFocusedElement(this) as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
-        var problems = string.Join('\n', lines.Where(l => l.Problem.Length > 0).Select(l => l.Name + l.Problem));
-        if (problems != warned && problems.Length > 0)
+        currency?.Save();
+        var unsaved = lines.Select(l => (l.Name, l.Problem)).Prepend(("The currency", currency?.Problem ?? "")).Where(l => l.Item2.Length > 0).ToList();
+        var problems = string.Join('\n', unsaved);
+        if (problems != warned && unsaved.Count > 0)
         {
             (warned, e.Cancel) = (problems, true);
-            UnsavedText.Text = $"{lines.First(l => l.Problem.Length > 0).Name} isn’t saved. Close again to leave it as it was.";
+            UnsavedText.Text = $"{unsaved[0].Item1} isn’t saved. Close again to leave it as it was.";
             MainWindow.Announce(UnsavedText);
         }
         base.OnClosing(e);

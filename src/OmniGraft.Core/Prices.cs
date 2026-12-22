@@ -103,6 +103,7 @@ public sealed class PriceTable(TokenChoices choices)
 {
     /// Without any changes.
     internal static readonly PriceTable Listed = new(new());
+    public TokenChoices Choices => choices;
 
     // Asked for every reply, and there can be hundreds of thousands.
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Price?> known = new();

@@ -2141,6 +2141,18 @@ public class AppTests
         // As the listed one costs.
         model.Save(_ => new() { SameAs = new Dictionary<string, string> { ["in-house"] = "claude-opus-5-6" } });
         await Until(() => model.Price == "$20.20");
+
+        // In another currency, everywhere but in the file.
+        model.Save(_ => new() { Prices = new Dictionary<string, OwnPrice> { ["in-house"] = new(3, 1, 0, 0, 6) }, Currency = "SAR", Rate = 3.75, RateSet = new(2030, 5, 14) });
+        await Until(() => model.Price == "26.25 SAR");
+        Assert.Equal(("Saved about 7.50 SAR", "26.25 SAR"), (model.ReusedNote, Assert.Single(model.Lines).Price));
+        Assert.Contains("26.25 SAR", model.ChatNote);
+        Assert.EndsWith("26.25 SAR", model.Highest);
+        Assert.Equal("26.25 SAR", Assert.Single(model.SinceReset, l => l.Name.Contains("work")).Price);
+        Assert.Contains("26.25 SAR", model.Year!.Single(d => d.Sum.Replies > 0).ToString());
+        Assert.EndsWith(",7\r\n", await model.ExportAsync());
+        Assert.Contains("shown in SAR at the rate you typed on 14 May 2030: 1 US dollar is 3.75 SAR.", model.About);
+        Assert.DoesNotContain("$", $"{model.Change}{model.Price}{model.About}{string.Concat(model.Bars)}{string.Concat(model.Lines)}");
     }
 
     [Fact]
@@ -2151,7 +2163,7 @@ public class AppTests
         backend.Tokens["work"] = [Used(Now, 1_000_000)];
         var model = new TokensModel(backend, () => backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList(), () => Now, default);
         await model.CountAsync();
-        Assert.Equal(("It can't be read. Until then, list prices are used.", "$20.00"), (model.Problem, model.Price));
+        Assert.Equal(("It can't be read. Until then, list prices and US dollars are used.", "$20.00"), (model.Problem, model.Price));
         Assert.Equal("It can't be read.", model.Save(_ => new()));
         Assert.Same(own, backend.Choices);
         // It doesn't hide that a period is empty.
@@ -2170,7 +2182,7 @@ public class AppTests
         backend.ChoicesProblem = new GraftException("It can't be read.");
         await model.LookAtChoicesAsync();
         await model.LookAtChoicesAsync();
-        Assert.Equal(("It can't be read. Until then, list prices are used.", "$20.00", 2), (model.Problem, model.Price, said));
+        Assert.Equal(("It can't be read. Until then, list prices and US dollars are used.", "$20.00", 2), (model.Problem, model.Price, said));
 
         // A change is made to what is saved, not to the empty choices that are left after a read that failed.
         backend.ChoicesProblem = null;
@@ -2178,6 +2190,16 @@ public class AppTests
         await model.CloseChatAsync();
         Assert.Equal((own.Prices, "gpt-6-sol", "", "$1.00"), (backend.Choices.Prices, backend.Choices.SameAs["in-house"], model.Problem, model.Price));
     }
+
+    [Theory]
+    [InlineData(0, "0.00 IDR")]
+    [InlineData(1e-7, "<0.01 IDR")]
+    [InlineData(-0.001, "-16.00 IDR")]
+    [InlineData(0.5, "8,000 IDR")]
+    [InlineData(62.4, "998,400 IDR")]
+    [InlineData(190.64, "3.05 M IDR")]
+    public void A_cost_in_another_currency_stays_short(double dollars, string text) =>
+        Assert.Equal(text, Wording.Cost(dollars, new() { Currency = "IDR", Rate = 16_000 }, new("en-GB")));
 
     [Theory]
     [InlineData("en-US", "2.50", 2.5)]

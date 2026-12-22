@@ -34,7 +34,7 @@ internal static class Help
               --model <name>                 Only this model. Can be used more than once
               --project <folder>             Only this folder, by its name or full path. Can be used more than once
               --by-model, --by-project, --by-day
-              --json, --csv                  For other programs. --csv lists every reply
+              --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply
               --csv --out <file>             Save that list as a file for a spreadsheet.
                                              PowerShell's own > can lose letters of other alphabets
           doctor                             Check what is installed and what OmniGraft can find

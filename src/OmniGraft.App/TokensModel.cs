@@ -251,7 +251,7 @@ internal sealed class TokensModel : Observable
     private void ReadChoices()
     {
         try { (Choices, ChoicesProblem) = (backend.LoadTokenChoices(), ""); }
-        catch (GraftException e) { (Choices, ChoicesProblem) = (new(), e.Message + " Until then, list prices are used."); }
+        catch (GraftException e) { (Choices, ChoicesProblem) = (new(), e.Message + " Until then, list prices and US dollars are used."); }
         prices = new(Choices);
     }
 
@@ -293,10 +293,13 @@ internal sealed class TokensModel : Observable
     public bool CanCount => !counting;
     private bool LeavesOutAntigravity { get; set; }
 
-    public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Prices.Checked.ToString("d MMMM yyyy", Wording.Dates)}{Changes}. It is not what your plan costs. "
+    public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}{Changes}. It is not what your plan costs. " + InCurrency
         + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. " + MayBeDefault
         + (LeavesOutAntigravity ? " Antigravity doesn’t save counts, so it isn’t here." : "");
 
+    private string InCurrency => Choices.IsInDollars ? "" : $"It is shown in {Choices.Currency} at the rate you typed{(Choices.RateSet is { } day ? $" on {Date(day)}" : "")}: 1 US dollar is {Choices.Rate.ToString("0.##########")} {Choices.Currency}. ";
+    internal static string Date(DateOnly day) => day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates);
+    public DateOnly Today => DateOnly.FromDateTime(now().LocalDateTime);
     private string Changes => Choices.Changes switch { 0 => "", 1 => ", with your change to 1 model", var many => $", with your changes to {many:N0} models" };
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
@@ -446,7 +449,7 @@ internal sealed class TokensModel : Observable
         // Without a bar, which would look like the part of the limit that is used.
         return new($"{Title(window.Account)}, {Wording.Capital(window.Label)}",
             $"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}{(count.Whole > window.Start ? ". Some chats may be missing" : "")}",
-            Wording.Tokens(sum.Total), sum.Total == 0 ? Wording.Dollars(0) : PriceOf(sum), 0) { Compares = false };
+            Wording.Tokens(sum.Total), sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0) { Compares = false };
     }
 
     private static View Make(List<(Account Account, TokenCount Count)> accounts, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat, PriceTable prices)
@@ -478,7 +481,7 @@ internal sealed class TokensModel : Observable
         }
 
         double Measure(TokenSum s) => byPrice ? s.Cost : s.Total;
-        string Says(TokenSum s) => byPrice ? PriceOf(s) is { Length: > 0 } price ? price : "no known price" : $"{Wording.Tokens(s.Total)} tokens";
+        string Says(TokenSum s) => byPrice ? PriceOf(s, prices.Choices) is { Length: > 0 } price ? price : "no known price" : $"{Wording.Tokens(s.Total)} tokens";
 
         // Months from before the first count say nothing.
         var begin = days is > 0 and <= MostDays ? first : new[] { first, every.Min(u => u.At).Date }.Max();
@@ -513,7 +516,7 @@ internal sealed class TokensModel : Observable
                 SplitBy.Project => (Folder(use.Project), use.Project),
                 _ => (Folder(use.Project), $"{g.First.At.ToString("g", Wording.Dates)}, {Title(g.Account)}"),
             };
-            return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum), most > 0 ? Measure(g.Sum) / most * 100 : 0, chat);
+            return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum, prices.Choices), most > 0 ? Measure(g.Sum) / most * 100 : 0, chat);
         }).ToList();
         var note = groups.Count > MostLines ? $"The {MostLines} largest of {groups.Count:N0} are shown. Export has all of them." : "";
 
@@ -522,19 +525,19 @@ internal sealed class TokensModel : Observable
         {
             var whole = TokenSum.Of(replies.Select(u => u.Use), prices);
             chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
-            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{replies.Count:N0} replies")} in this period, {Wording.Tokens(whole.Total)} tokens, {(PriceOf(whole) is { Length: > 0 } price ? price : "no known price")}. "
+            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{replies.Count:N0} replies")} in this period, {Wording.Tokens(whole.Total)} tokens, {(PriceOf(whole, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
                 + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "");
             var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use], prices))).ToList();
             var largest = latest.Max(u => Measure(u.Sum));
             // With seconds, because several replies can come within a minute.
-            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum),
+            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum, prices.Choices),
                 largest > 0 ? Measure(u.Sum) / largest * 100 : 0)).ToList();
             note = replies.Count > MostReplies ? $"The latest {MostReplies} of {replies.Count:N0} are shown. Export has all of them." : "";
         }
 
-        return new(Wording.Tokens(sum.Total), change, PriceOf(sum) is { Length: > 0 } all ? all : "Unknown",
+        return new(Wording.Tokens(sum.Total), change, PriceOf(sum, prices.Choices) is { Length: > 0 } all ? all : "Unknown",
             sum.Unpriced > 0 ? $"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price" : "",
-            sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Dollars(sum.Saved)}" : "",
+            sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Cost(sum.Saved, prices.Choices)}" : "",
             PartsOf(sum),
             bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {bars.MaxBy(b => b.Height)!.Spoken}" : "", lines, note)
             { Uses = chosen.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote };
@@ -549,7 +552,7 @@ internal sealed class TokensModel : Observable
         $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}";
 
     /// "+" where part of the tokens has no known price, and nothing where none has.
-    internal static string PriceOf(TokenSum sum) => sum.Unpriced == sum.Total ? "" : Wording.Dollars(sum.Cost) + (sum.Unpriced > 0 ? "+" : "");
+    internal static string PriceOf(TokenSum sum, TokenChoices? choices = null) => sum.Unpriced == sum.Total ? "" : Wording.Cost(sum.Cost, choices ?? new()) + (sum.Unpriced > 0 ? "+" : "");
 
     private static string Folder(string path) => path.Length == 0 ? "Project not recorded"
         : path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;

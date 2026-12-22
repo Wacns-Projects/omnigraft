@@ -5,12 +5,12 @@ namespace OmniGraft.App;
 /// <summary>One day of the calendar. Level is 0 without use, and otherwise 1 to 4 compared with the other days of the year.</summary>
 internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
 {
+    public string Price { get; init; } = "";
     public override string ToString()
     {
         var day = Date.ToDateTime(default).ToString("ddd d MMM yyyy", Wording.Dates);
         if (Sum.Replies == 0) return $"{day}: nothing";
-        var price = TokensModel.PriceOf(Sum);
-        return $"{day}: {Wording.Tokens(Sum.Total)} tokens, {(price.Length > 0 ? price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Sum.Replies:N0} replies")}";
+        return $"{day}: {Wording.Tokens(Sum.Total)} tokens, {(Price.Length > 0 ? Price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Sum.Replies:N0} replies")}";
     }
 }
 
@@ -36,7 +36,7 @@ internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveD
         for (var day = first; day <= today; day = day.AddDays(1))
         {
             var used = sums.TryGetValue(day, out var sum);
-            days.Add(new(day, sum ?? none, used ? Level(sum!) : 0));
+            days.Add(new(day, sum ?? none, used ? Level(sum!) : 0) { Price = TokensModel.PriceOf(sum ?? none, prices?.Choices) });
             running = used ? running + 1 : 0;
             longest = Math.Max(longest, running);
             // Today has only begun, so a day without use yet doesn't end it.
