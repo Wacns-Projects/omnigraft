@@ -398,4 +398,53 @@ public sealed class TokensTests : IDisposable
         var csv = TokenExport.Csv([(claude, Use("claude-opus-5-6", 1_000_000) with { Project = "=cmd()", Session = "a,\"b\"" })]);
         Assert.Contains(",Claude,work,claude-opus-5-6,'=cmd(),\"a,\"\"b\"\"\",1000000,0,0,0,4\r\n", csv);
     }
+
+    private static TokenChoices Own(string model, OwnPrice price, params (string Name, string As)[] same) =>
+        new() { Prices = new Dictionary<string, OwnPrice> { [model] = price }, SameAs = same.ToDictionary(s => s.Name, s => s.As) };
+
+    [Fact]
+    public void AnOwnPriceComesBeforeTheListAndAModelCanCostTheSameAsAnother()
+    {
+        var table = new PriceTable(Own("gpt-6-sol", new(1, 2, 3, 4, 5), ("in-house", "claude-opus-5-6"), ("follows", "gpt-6-sol"), ("chain", "in-house"), ("claude-opus-5", "gone")));
+        Assert.Equal([1, 2, 3, 4, 5], new[] { Use("gpt-6-sol", 200_000), Use("gpt-6-sol", read: 200_000), Use("gpt-6-sol", write: 200_000), Use("gpt-6-sol", hour: 200_000), Use("gpt-6-sol", output: 200_000) }
+            .Select(u => Math.Round(Prices.Cost(u, table)!.Value * 5, 6)));
+        // The rules of the list for long prompts and fast mode stay.
+        Assert.Equal(272_001 * 2 / 1e6, Prices.Cost(Use("gpt-6-sol", 272_001), table)!.Value, 9);
+        Assert.Equal(8, Prices.Cost(Use("IN-HOUSE-20300514", 1_000_000, fast: true), table)!.Value, 6);
+        Assert.Equal(0.2, Prices.Cost(Use("follows", 200_000), table)!.Value, 6);
+        Assert.Equal(((double?)null, null, null), (Prices.Cost(Use("chain", 1), table), Prices.Cost(Use("claude-opus-5", 1), table), Prices.Cost(Use("other", 1), table)));
+        // Nothing of it stays behind.
+        Assert.Equal(0.4, Prices.Cost(Use("gpt-6-sol", 200_000))!.Value, 6);
+        Assert.Equal(0.4, Prices.Cost(Use("gpt-6-sol", 200_000), new(new()))!.Value, 6);
+    }
+
+    [Fact]
+    public void OwnPricesAreKeptInAFileThatIsNeverReplacedWhenItCannotBeRead()
+    {
+        Assert.Equal(0, TokenChoices.Load(root).Changes);
+        TokenChoices.Change(root, _ => Own("in-house", new(1.25, 0, 0, 0, 5), ("in-house", "x"), ("b", "gpt-6-sol")));
+        var read = TokenChoices.Load(root);
+        Assert.Equal((new OwnPrice(1.25, 0, 0, 0, 5), "gpt-6-sol", 2), (read.Prices["in-house"], read.SameAs["b"], read.Changes));
+
+        var file = Path.Combine(root, "tokens.json");
+        // Only what was chosen, because it can be put right by hand.
+        Assert.DoesNotContain(nameof(TokenChoices.Changes), File.ReadAllText(file));
+        File.WriteAllText(file, """{ "Prices": { "Claude-Opus-5-6[1m]": { "Input": 1, "CacheRead": 1, "CacheWrite": 1, "CacheWriteLong": 1, "Output": 1 } } }""");
+        Assert.Equal("claude-opus-5-6", Assert.Single(TokenChoices.Load(root).Prices).Key);
+        // A change is made to what is in the file now.
+        TokenChoices.Change(root, now => now with { SameAs = new Dictionary<string, string> { ["b"] = "gpt-6-sol" } });
+        Assert.Equal(("claude-opus-5-6", "b"), (Assert.Single(TokenChoices.Load(root).Prices).Key, Assert.Single(TokenChoices.Load(root).SameAs).Key));
+        string Price(string output) => $$"""{ "Prices": { "a": { "Input": 1, "CacheRead": 1, "CacheWrite": 1, "CacheWriteLong": 1{{output}} } } }""";
+        foreach (var bad in new[] { "{", "null", """{ "Prices": null }""", """{ "Prices": { "a": null } }""", """{ "SameAs": { "a": null } }""", Price(""), Price(", \"Output\": -1"), Price(", \"Output\": 100000") })
+        {
+            File.WriteAllText(file, bad);
+            Assert.Contains(file, Assert.Throws<GraftException>(() => TokenChoices.Load(root)).Message);
+            Assert.Throws<GraftException>(() => TokenChoices.Change(root, _ => new()));
+            Assert.Equal(bad, File.ReadAllText(file));
+        }
+    }
+
+    [Fact]
+    public void ASpreadsheetHasTheOwnPrices() =>
+        Assert.EndsWith(",1000000,0,0,0,7\r\n", TokenExport.Csv([(claude, Use("in-house", 1_000_000))], new(Own("in-house", new(7, 0, 0, 0, 0)))));
 }

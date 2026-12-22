@@ -113,12 +113,20 @@
   </Window.CommandBindings>
 
   <DockPanel x:Name="Root" Background="Transparent">
-    <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+    <Border x:Name="Bar" DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <!-- Wraps, so that every button stays in reach with large text. -->
       <WrapPanel>
         <Button x:Name="RefreshButton" Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
         <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period, account and filter as a file for a spreadsheet" />
-        <Button x:Name="OverButton" Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="0,2,12,2" ToolTip="Forgets the counts and makes them again" />
+        <!-- What is needed less often. Its own buttons would fill a small window with large text. -->
+        <Button x:Name="MoreButton" Content="_More" Click="ShowMore" Margin="0,2,12,2" ToolTip="Prices and starting over">
+          <Button.ContextMenu>
+            <ContextMenu Opened="ScaleMenu">
+              <MenuItem Header="_Prices…" Click="ShowPrices" ToolTip="Correct a price, or say which model a name stands for" />
+              <MenuItem Header="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" ToolTip="Forgets the counts and makes them again" />
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
         <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
       </WrapPanel>
     </Border>
@@ -243,7 +251,7 @@
         <Border x:Name="ResetCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasReset, Converter={StaticResource Shown}}">
           <StackPanel>
             <TextBlock Text="Since each limit last reset" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-            <TextBlock Text="{Binding ResetNote}" Style="{StaticResource Quiet}" Margin="0,2,0,4" />
+            <TextBlock Text="This counts the chats on this PC, whoever was signed in. A limit also counts use on other devices and in the apps." Style="{StaticResource Quiet}" Margin="0,2,0,4" />
             <ItemsControl ItemsSource="{Binding SinceReset}" ItemTemplate="{StaticResource Line}" Grid.IsSharedSizeScope="True" Focusable="False" AutomationProperties.Name="Since each limit last reset" />
           </StackPanel>
         </Border>

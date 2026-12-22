@@ -822,10 +822,8 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
-    [Theory]
-    [InlineData("RefreshButton")]
-    [InlineData("OverButton")]
-    public void A_count_that_begins_by_itself_gives_the_keyboard_back(string name) => OnWindowThread(async () =>
+    [Fact]
+    public void A_count_that_begins_by_itself_gives_the_keyboard_back() => OnWindowThread(async () =>
     {
         var (backend, start) = (new HeldUp(), DateTimeOffset.Now.AddHours(-1));
         var account = Account.Default(Provider.Claude);
@@ -838,7 +836,7 @@ public sealed partial class TokensWindowTests
         async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         while (!model.CanCount) await Task.Delay(20);
         await Settle();
-        var button = (Button)window.FindName(name);
+        var button = (Button)window.FindName("RefreshButton");
         static void Use(Window one) => SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(one).Handle);
 
         async Task Count(Action meanwhile)
@@ -1192,6 +1190,7 @@ public sealed partial class TokensWindowTests
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             var (card, root) = ((Border)window.FindName("ResetCard"), (FrameworkElement)window.FindName("Root"));
             Assert.True(model.IsEmpty && card.IsVisible);
+            Assert.Contains(Inside<TextBlock>(card), t => t.Text.Contains("whoever was signed in"));
             // A bar would look like the part of the limit that is used.
             Assert.DoesNotContain(Inside<ProgressBar>(card), b => b.IsVisible);
             var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
@@ -1210,6 +1209,198 @@ public sealed partial class TokensWindowTests
             window.Close();
         }
         finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_bottom_bar_leaves_most_of_the_smallest_window_to_the_figures(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new HeldUp();
+            backend.Gate.Reset();
+            var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+            window.Show();
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var (bar, root) = ((Border)window.FindName("Bar"), (FrameworkElement)window.FindName("Root"));
+            void Fits()
+            {
+                Assert.InRange(bar.ActualHeight, 1, root.ActualHeight / 3);
+                var buttons = Inside<Button>(bar).ToList();
+                Assert.Equal(3, buttons.Count);
+                Assert.All(buttons, b => Assert.InRange(b.TransformToAncestor(root).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 0, root.ActualWidth));
+            }
+            Fits();
+
+            // The rest is in a menu, as large as the window's text.
+            var more = (Button)window.FindName("MoreButton");
+            more.RaiseEvent(new(ButtonBase.ClickEvent));
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal((true, scale), (more.ContextMenu.IsOpen, ((ScaleTransform)more.ContextMenu.LayoutTransform).ScaleX));
+            Assert.Equal(["_Prices…", "Start _over…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
+            // Some of it has to wait for the count.
+            IEnumerable<bool> On() => more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.IsEnabled);
+            Assert.False(model.CanCount);
+            Assert.Equal([true, false], On());
+            backend.Gate.Set();
+            while (!model.CanCount) await Task.Delay(20);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            Assert.Equal([true, true], On());
+            more.ContextMenu.IsOpen = false;
+            // What it says about the last count is longer.
+            Assert.StartsWith("Counted ", model.State);
+            Fits();
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(440, 1, "en-US")]
+    [InlineData(1080, 2, "de-DE")]
+    [InlineData(640, 2, "en-US")]
+    public void Prices_are_typed_kept_and_undone_and_every_box_fits_and_has_a_name(double width, double scale, string culture) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new DemoBackend();
+            var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
+            await model.CountAsync();
+            var dialog = new PricesDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, Width = width };
+            dialog.Show();
+            async Task Settle() => await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await Settle();
+            var (list, root) = ((ItemsControl)dialog.FindName("List"), (FrameworkElement)dialog.FindName("Root"));
+            var line = (PriceLine)list.Items[0]!;
+            // The one without a price comes first.
+            Assert.Equal(("Model not recorded", "No price", PriceKind.List), (line.Name, line.ListText, line.Kind));
+            Assert.Equal(model.PricedModels().Count, list.Items.Count);
+
+            line.Kind = PriceKind.Own;
+            await Settle();
+            var row = (ContentPresenter)list.ItemContainerGenerator.ContainerFromIndex(0);
+            var boxes = Inside<TextBox>(row).Where(b => b.IsVisible && b.TemplatedParent is not ComboBox).ToList();
+            Assert.Equal(5, boxes.Count);
+            Assert.Equal(5, boxes.Select(System.Windows.Automation.AutomationProperties.GetName).Where(n => n.Contains("Model not recorded")).Distinct().Count());
+            Assert.StartsWith("Type a price in every box.", line.Problem);
+            async Task Type(int box, string text)
+            {
+                boxes[box].Focus();
+                boxes[box].Text = text;
+                boxes[(box + 1) % 5].Focus();
+                await Settle();
+            }
+            for (var i = 0; i < 4; i++) await Type(i, "2");
+            Assert.Equal(0, model.Choices.Changes);
+            await Type(4, "a lot");
+            Assert.StartsWith("“a lot” isn’t a price.", line.Problem);
+            Assert.Contains(culture == "de-DE" ? "like 2,50" : "like 2.50", line.Problem);
+            foreach (var part in Inside<FrameworkElement>(row).Where(e => e is TextBox or ComboBox or TextBlock && e.IsVisible))
+                Assert.InRange(part.TransformToAncestor(root).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 0, root.ActualWidth);
+
+            // Closing says once that this isn't kept, and then keeps the number just typed.
+            dialog.Close();
+            Assert.True(dialog.IsVisible);
+            Assert.StartsWith("Model not recorded isn’t saved.", ((TextBlock)dialog.FindName("UnsavedText")).Text);
+            boxes[4].Focus();
+            boxes[4].Text = culture == "de-DE" ? "0,5" : "0.5";
+            dialog.Close();
+            Assert.False(dialog.IsVisible);
+            Assert.Equal(new OwnPrice(2, 2, 2, 0.5, 2), backend.LoadTokenChoices().Prices[""]);
+
+            // Another line that follows a model changes with it, and the list price undoes a line.
+            PriceLine Line(string name, Action? saved = null) => new(name, model, saved ?? (() => { }));
+            var follower = Line("");
+            Assert.True(follower.IsOwn && follower.Boxes[4].Price == 0.5);
+            follower.Kind = PriceKind.Same;
+            Assert.StartsWith("Choose the model.", follower.Problem);
+            Assert.True(model.Choices.Prices.ContainsKey(""));
+            follower.Same = "gpt-6-sol";
+            Assert.Equal(("", "gpt-6-sol", false), (follower.Problem, model.Choices.SameAs[""], model.Choices.Prices.ContainsKey("")));
+            var sol = Line("gpt-6-sol", follower.Look);
+            sol.Kind = PriceKind.Own;
+            sol.Boxes[0].Text = "77";
+            Assert.Contains("Input $77", follower.Detail);
+            sol.Kind = PriceKind.List;
+            Assert.DoesNotContain("77", follower.Detail + sol.Detail);
+            follower.Kind = PriceKind.List;
+            Assert.Equal((0, "This model’s tokens are left out of the cost."), (model.Choices.Changes, follower.Detail));
+        }
+        finally { TextSize.Scale = before; }
+    }, culture);
+
+    [Fact]
+    public void Prices_survive_a_failed_read_a_change_by_hand_and_the_mouse_wheel() => OnWindowThread(async () =>
+    {
+        OwnPrice One(double price) => new(price, price, price, price, price);
+        var backend = new FakeBackend { Choices = new() { Prices = Enumerable.Range(1, 9).ToDictionary(i => $"model-{i}", i => One(i)) } };
+        var model = new TokensModel(backend, () => [Account.Default(Provider.Claude)], () => DateTimeOffset.Now, default);
+        await model.CountAsync();
+        var dialog = new PricesDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MaxHeight = 400 };
+        dialog.Show();
+        async Task Settle() => await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        await Settle();
+        var list = (ItemsControl)dialog.FindName("List");
+        PriceLine Line(int i) => (PriceLine)list.Items[i - 1]!;
+
+        // The file is in use while the tokens are counted, and then changed by hand.
+        backend.ChoicesProblem = new GraftException("It can't be read.");
+        await model.CountAsync();
+        Assert.Empty(model.Choices.Prices);
+        backend.ChoicesProblem = null;
+        backend.Choices = backend.Choices with { Prices = backend.Choices.Prices.Append(new("by-hand", One(50))).ToDictionary() };
+        Line(2).Boxes[0].Text = "70";
+        Assert.Equal((10, 50, 70, 3), (backend.Choices.Prices.Count, backend.Choices.Prices["by-hand"].Input, backend.Choices.Prices["model-2"].Input, backend.Choices.Prices["model-3"].Input));
+        // The price that is saved can be taken back, though the last read didn't find it.
+        backend.ChoicesProblem = new GraftException("It can't be read.");
+        await model.CountAsync();
+        backend.ChoicesProblem = null;
+        Line(3).Kind = PriceKind.List;
+        Assert.DoesNotContain("model-3", backend.Choices.Prices.Keys);
+
+        // A box that isn't open leaves the wheel to the list of models.
+        SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(dialog).Handle);
+        var scroller = (ScrollViewer)dialog.FindName("Scroller");
+        Line(5).Kind = PriceKind.Same;
+        Line(5).Same = "gpt-6-sol";
+        var saved = backend.Choices;
+        async Task Wheel(int line, string name)
+        {
+            scroller.ScrollToTop();
+            await Settle();
+            var box = Inside<ComboBox>(list.ItemContainerGenerator.ContainerFromIndex(line - 1)).Single(b => b.Name == name);
+            Assert.True(box.Focus() && box.IsKeyboardFocusWithin);
+            await Settle();
+            var before = scroller.VerticalOffset;
+            foreach (var delta in new[] { -120, 120, 120 })
+            {
+                var turn = new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+                box.RaiseEvent(turn);
+                if (!turn.Handled) box.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, delta) { RoutedEvent = Mouse.MouseWheelEvent });
+                await Settle();
+                if (delta < 0) Assert.True(scroller.VerticalOffset > before);
+            }
+            Assert.Same(saved, backend.Choices);
+        }
+        await Wheel(4, "KindBox");
+        await Wheel(5, "KindBox");
+        await Wheel(5, "SameBox");
+
+        // Typed prices come back after a look at the other choices.
+        var listed = new PriceLine("claude-opus-5-6", model, () => { }) { Kind = PriceKind.Own };
+        listed.Boxes[1].Text = "44";
+        listed.Kind = PriceKind.List;
+        Assert.DoesNotContain("claude-opus-5-6", backend.Choices.Prices.Keys);
+        listed.Kind = PriceKind.Own;
+        Assert.Equal(44, backend.Choices.Prices["claude-opus-5-6"].Output);
+        dialog.Close();
     });
 
     private sealed class ManyProjects : DemoBackend, IBackend

@@ -48,6 +48,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 - **Subscriptions** keeps your own list of plans, with price, next renewal or last day, a note and
   the account it is for. It shows what renews in each of the next 12 months and what your plans
   cost. OmniGraft doesn't check the list with any service.
+- Correct what a model costs in **Tokens and cost > More > Prices and currency**, or say that a
+  model costs the same as another one. The totals, the exported file and `omnigraft tokens` use
+  your prices.
+- **Start over** in **Tokens and cost** is now under **More**.
 
 ## 0.3.1
 

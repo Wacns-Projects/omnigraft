@@ -135,6 +135,16 @@ internal static class Wording
         return number.ToString(unit == "" || number >= 99.95 ? "0" : number >= 9.995 ? "0.#" : "0.##", culture ?? CultureInfo.CurrentCulture) + unit;
     }
 
+    /// A number as it was typed, or null. Never with marks between thousands, or "1,000" would be 1 in some languages.
+    public static double? Number(string text, CultureInfo? culture = null)
+    {
+        const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
+        culture ??= CultureInfo.CurrentCulture;
+        return double.TryParse(text, style, culture, out var number)
+            // Many keyboards have only a point, also where a language writes something else.
+            || culture.NumberFormat.NumberGroupSeparator != "." && double.TryParse(text, style, CultureInfo.InvariantCulture, out number) ? number : null;
+    }
+
     /// In US dollars, as the price lists are.
     public static string Dollars(double amount, CultureInfo? culture = null) => amount is > 0 and < 0.01 ? "<$0.01"
         : (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);

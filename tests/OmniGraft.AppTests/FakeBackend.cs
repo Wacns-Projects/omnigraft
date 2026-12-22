@@ -32,6 +32,10 @@ internal sealed class FakeBackend : IBackend
         return TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name)?.ToList() ?? [], Whole);
     }
     public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
+    public TokenChoices Choices { get; set; } = new();
+    public Exception? ChoicesProblem { get; set; }
+    public TokenChoices LoadTokenChoices() => ChoicesProblem is { } e ? throw e : Choices;
+    public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => Choices = ChoicesProblem is { } e ? throw e : change(Choices);
     public bool Antigravity { get; set; }
     public string? Caution { get; set; }
     private Account? imported;

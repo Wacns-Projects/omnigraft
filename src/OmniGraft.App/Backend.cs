@@ -26,6 +26,10 @@ internal interface IBackend
     TokenCount SavedTokens(Account account);
     TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel);
     void ForgetTokens(Account account);
+    /// The person's own prices.
+    TokenChoices LoadTokenChoices();
+    /// Hands back what was saved.
+    TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change);
 
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
@@ -114,6 +118,8 @@ internal sealed class LiveBackend : IBackend
     public TokenCount SavedTokens(Account account) => Tokens.Saved(account);
     public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
     public void ForgetTokens(Account account) => Tokens.Forget(account);
+    public TokenChoices LoadTokenChoices() => TokenChoices.Load(store.Root);
+    public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => TokenChoices.Change(store.Root, change);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder

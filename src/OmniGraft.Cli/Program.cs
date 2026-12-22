@@ -284,6 +284,9 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
         return day >= first && !(day > to) && (models.Count == 0 || models.Contains(model, StringComparer.OrdinalIgnoreCase))
             && (projects.Count == 0 || projects.Any(p => p.Equals(project, StringComparison.OrdinalIgnoreCase) || !p.Contains('\\') && project.EndsWith('\\' + p, StringComparison.OrdinalIgnoreCase)));
     }
+    // First, because a count takes longer than finding out that these can't be read.
+    var choices = TokenChoices.Load(store.Root);
+    var prices = new PriceTable(choices);
     var log = new TokenLog(store.Root);
     var uses = new List<(Account Account, TokenUse Use)>();
     foreach (var account in accounts)
@@ -299,7 +302,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     }
     if (file is not null)
     {
-        File.WriteAllText(file, TokenExport.Csv(uses), new System.Text.UTF8Encoding(true));
+        File.WriteAllText(file, TokenExport.Csv(uses, prices), new System.Text.UTF8Encoding(true));
         Console.WriteLine($"Saved {uses.Count} replies in {Path.GetFullPath(file)}.");
         return 0;
     }
@@ -307,7 +310,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     // Not for a pipe, where PowerShell expects what the console uses.
     if (Output.IsFile)
         Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new System.Text.UTF8Encoding(form == "--csv")) { AutoFlush = true });
-    if (form == "--csv") { Console.Write(TokenExport.Csv(uses)); return 0; }
+    if (form == "--csv") { Console.Write(TokenExport.Csv(uses, prices)); return 0; }
 
     var groups = (by switch
     {
@@ -315,7 +318,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
         "--by-project" => uses.GroupBy(u => u.Use.Project.Length > 0 ? u.Use.Project : "unknown", StringComparer.OrdinalIgnoreCase),
         "--by-day" => uses.GroupBy(u => u.Use.At.LocalDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
         _ => uses.GroupBy(u => Title(u.Account)),
-    }).Select(g => (Name: g.Key, Sum: TokenSum.Of(g.Select(u => u.Use)))).ToList();
+    }).Select(g => (Name: g.Key, Sum: TokenSum.Of(g.Select(u => u.Use), prices))).ToList();
     groups = (by == "--by-day" ? groups.OrderBy(g => g.Name, StringComparer.Ordinal) : groups.OrderByDescending(g => g.Sum.Total)).ToList();
     if (form == "--json")
     {
@@ -332,13 +335,13 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
             : "No tokens were found for this time, model and project. Use names in full, as --by-model and --by-project show them.");
         return 0;
     }
-    var all = TokenSum.Of(uses.Select(u => u.Use));
+    var all = TokenSum.Of(uses.Select(u => u.Use), prices);
     string[] Line(string name, TokenSum sum) =>
         [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
             sum.Unpriced == sum.Total ? "-" : sum.Cost.ToString("$#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (sum.Unpriced > 0 ? "+" : "")];
     WriteTable([by switch { "--by-model" => "MODEL", "--by-project" => "PROJECT", "--by-day" => "DAY", _ => "ACCOUNT" }, "INPUT", "CACHE READ", "CACHE WRITE", "OUTPUT", "TOTAL", "API PRICE"],
         groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", all)] : []));
-    Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}, not what your plan costs."
+    Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{(choices.Changes > 0 ? $" with the prices you changed ({choices.Changes})" : "")}, not what your plan costs."
         + (all.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
     return 0;
 }

@@ -11,7 +11,7 @@ public sealed record TokenSum(long Input, long CacheRead, long CacheWrite, long 
     /// The part of what was sent that came from the cache, from 0 to 1. Null when nothing was sent.
     public double? Reused => Input + CacheRead + CacheWrite is > 0 and var sent ? (double)CacheRead / sent : null;
 
-    public static TokenSum Of(IEnumerable<TokenUse> uses)
+    public static TokenSum Of(IEnumerable<TokenUse> uses, PriceTable? own = null)
     {
         long input = 0, read = 0, write = 0, output = 0, unpriced = 0;
         double cost = 0, saved = 0;
@@ -19,7 +19,7 @@ public sealed record TokenSum(long Input, long CacheRead, long CacheWrite, long 
         foreach (var use in uses)
         {
             (input, read, write, output, replies) = (input + use.Input, read + use.CacheRead, write + use.CacheWrite + use.CacheWriteLong, output + use.Output, replies + 1);
-            if (Prices.Cost(use) is { } price) (cost, saved) = (cost + price, saved + Prices.Saved(use)!.Value);
+            if (Prices.Cost(use, own) is { } price) (cost, saved) = (cost + price, saved + Prices.Saved(use, own)!.Value);
             else unpriced += use.Total;
         }
         return new(input, read, write, output, cost, saved, unpriced, replies);
@@ -29,13 +29,13 @@ public sealed record TokenSum(long Input, long CacheRead, long CacheWrite, long 
 public static class TokenExport
 {
     /// One line for each reply, for a spreadsheet. The times are the PC's own.
-    public static string Csv(IEnumerable<(Account Account, TokenUse Use)> uses)
+    public static string Csv(IEnumerable<(Account Account, TokenUse Use)> uses, PriceTable? own = null)
     {
         var text = new StringBuilder("time,app,account,model,project,chat,input,cache_read,cache_write,output,cost_usd\r\n");
         foreach (var (account, u) in uses.OrderBy(u => u.Use.At))
             text.AppendJoin(',', u.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture), Providers.Label(account.Provider),
                 Cell(account.Name), Cell(u.Model), Cell(u.Project), Cell(u.Session), u.Input, u.CacheRead, u.CacheWrite + u.CacheWriteLong, u.Output,
-                Prices.Cost(u)?.ToString("0.######", CultureInfo.InvariantCulture)).Append("\r\n");
+                Prices.Cost(u, own)?.ToString("0.######", CultureInfo.InvariantCulture)).Append("\r\n");
         return text.ToString();
     }
 

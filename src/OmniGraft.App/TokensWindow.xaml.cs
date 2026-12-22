@@ -33,6 +33,7 @@ internal partial class TokensWindow : Window
         // Narrower than this, the figures would be cut off.
         MinWidth = Math.Min(Math.Max(460, 290 * TextSize.Scale), SystemParameters.WorkArea.Width);
         Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         foreach (var box in new[] { FirstDay, LastDay })
         {
@@ -92,7 +93,7 @@ internal partial class TokensWindow : Window
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is not "") return;
-            if (!model.CanCount) { if (FocusManager.GetFocusedElement(this) is Button held && (held == RefreshButton || held == OverButton)) waiting = held; }
+            if (!model.CanCount) { if (FocusManager.GetFocusedElement(this) == RefreshButton) waiting = RefreshButton; }
             else if (waiting is not null) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 if (waiting is null || !model.CanCount) return;
@@ -186,6 +187,17 @@ internal partial class TokensWindow : Window
 
     private async void Count(object sender, RoutedEventArgs e) => await model.CountAsync();
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();
+
+    private void ShowMore(object sender, RoutedEventArgs e)
+    {
+        var menu = MoreButton.ContextMenu;
+        (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (MoreButton, PlacementMode.Top, true);
+    }
+
+    // Popups don't inherit the scale of the window they belong to.
+    private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
+
+    private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = this }.ShowDialog();
 
     private async void CountAgain(object sender, RoutedEventArgs e)
     {
