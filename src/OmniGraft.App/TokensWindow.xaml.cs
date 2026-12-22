@@ -197,6 +197,7 @@ internal partial class TokensWindow : Window
     // Popups don't inherit the scale of the window they belong to.
     private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
 
+    private void MakePicture(object sender, RoutedEventArgs e) => new SharePictureDialog(model) { Owner = this }.ShowDialog();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = this }.ShowDialog();
 
     private async void CountAgain(object sender, RoutedEventArgs e)

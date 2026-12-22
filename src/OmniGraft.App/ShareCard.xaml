@@ -1,0 +1,94 @@
+<UserControl x:Class="OmniGraft.App.ShareCard" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App"
+             Width="1200" Height="675" Focusable="False" IsHitTestVisible="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- The picture is often seen at half its size, so its letters are large. -->
+      <Style x:Key="Small" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="TextWrapping" Value="NoWrap" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Grid x:Name="Whole" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" ClipToBounds="True">
+    <DockPanel Margin="48,32,48,28">
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+        <TextBlock DockPanel.Dock="Right" Text="AI tokens, counted by OmniGraft on one PC" Style="{StaticResource Small}" FontSize="15" VerticalAlignment="Bottom" Margin="24,0,0,0" />
+        <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" FontSize="15" TextWrapping="Wrap" VerticalAlignment="Bottom" />
+      </DockPanel>
+      <StackPanel>
+        <DockPanel Margin="0,0,0,18">
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Dates}" Style="{StaticResource Small}" FontSize="20" VerticalAlignment="Bottom" Margin="24,0,0,6" />
+          <TextBlock Text="{Binding Title}" FontSize="42" FontWeight="SemiBold" />
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Figures}" Focusable="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="{Binding Columns}" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:RecapFigure}">
+              <StackPanel Margin="0,0,16,12">
+                <TextBlock Text="{Binding Label}" Style="{StaticResource Small}" />
+                <!-- A cost can be long in some currencies. -->
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Value}" FontSize="34" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Note}" Style="{StaticResource Small}" VerticalAlignment="Bottom" Margin="10,0,0,6" />
+                  </StackPanel>
+                </Viewbox>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding ChartName}" Style="{StaticResource Small}" Margin="0,4,0,6" />
+        <StackPanel Visibility="{Binding HasBars, Converter={StaticResource Shown}}">
+          <ItemsControl ItemsSource="{Binding Bars}" Height="138" Focusable="False">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:TokenBar}">
+                <Grid>
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="{Binding Above}" />
+                    <RowDefinition Height="{Binding Filled}" />
+                  </Grid.RowDefinitions>
+                  <Rectangle Grid.Row="1" Margin="2,0" MaxWidth="56" RadiusX="3" RadiusY="3" Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <DockPanel Margin="0,4,0,0">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding To}" Style="{StaticResource Small}" FontSize="15" />
+            <TextBlock Text="{Binding From}" Style="{StaticResource Small}" FontSize="15" />
+          </DockPanel>
+        </StackPanel>
+        <local:ActivityGrid Days="{Binding Days}" Focusable="False" HorizontalAlignment="Left" Visibility="{Binding HasDays, Converter={StaticResource Shown}}"
+                            Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource ControlStrongFillColorDefaultBrush}"
+                            Months="{DynamicResource TextFillColorSecondaryBrush}">
+          <local:ActivityGrid.LayoutTransform><ScaleTransform ScaleX="1.25" ScaleY="1.25" /></local:ActivityGrid.LayoutTransform>
+        </local:ActivityGrid>
+        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,16,0,0" Visibility="{Binding Models, Converter={StaticResource HasText}}">
+          <TextBlock Text="{Binding Models}" FontSize="20" />
+        </Viewbox>
+        <ItemsControl ItemsSource="{Binding Badges}" Focusable="False" Margin="0,16,0,0" Visibility="{Binding HasBadges, Converter={StaticResource Shown}}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Border CornerRadius="17" BorderThickness="2" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" Padding="14,4,14,5" Margin="0,0,10,0">
+                <TextBlock Text="{Binding}" FontSize="18" />
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -60,6 +60,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
   compares with the period before. Correct a price, match a model's name
   or show costs in another currency at a rate you type.
 - Save the figures as a spreadsheet file.
+- Make a picture of a period or a year to share, without names, emails or projects.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
@@ -223,6 +224,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   Prices and the exchange rate you type are kept in `.omnigraft\tokens.json`.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
+- A picture of your usage holds no account names, emails, projects or folders. It is saved only
+  where you choose, or copied to the clipboard, and OmniGraft sends it nowhere.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
   the next start. Past limits are kept for 90 days in `.omnigraft\history`, to draw them, and older ones are
   removed once a day while OmniGraft runs. A line holds the time,

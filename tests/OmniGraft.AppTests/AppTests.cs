@@ -2156,6 +2156,25 @@ public class AppTests
     }
 
     [Fact]
+    public async Task A_picture_says_when_an_account_is_missing_from_it()
+    {
+        var backend = new FakeBackend { TokenProblem = new IOException() };
+        backend.Tokens["default"] = backend.Tokens["work"] = [Used(Now, 1000)];
+        var model = new TokensModel(backend, () => backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList(), () => Now, default);
+        async Task<string> Note() => (await model.RecapAsync(model.RecapPeriods()[0]))!.Card(false, false, false).Note;
+        await model.CountAsync();
+        Assert.Equal((true, "Some records couldn’t be read, so tokens may be missing."), (model.CanPicture, await Note()));
+        // The one that was read has all of its tokens.
+        model.Account = model.AccountChoices.First(a => a.Value == "Claude: Default").Key;
+        await model.CloseChatAsync();
+        Assert.Equal("Counts only one account.", await Note());
+        model.Account = model.AccountChoices[0].Key;
+        backend.TokenProblem = null;
+        await model.CountAsync();
+        Assert.Equal("", await Note());
+    }
+
+    [Fact]
     public async Task Own_prices_that_cannot_be_read_are_said_and_never_replaced()
     {
         var own = new TokenChoices { Prices = new Dictionary<string, OwnPrice> { ["claude-opus-5-6"] = new(1, 1, 1, 1, 1) } };

@@ -15,6 +15,10 @@ namespace OmniGraft.AppTests;
 /// <summary>What only the real window can show: its boxes and what fits in it.</summary>
 public sealed partial class TokensWindowTests
 {
+    /// Or a picture made while the PC is locked would be empty. WPF looks at it once, before the first window.
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void DrawWithoutScreen() => AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
+
     private static IEnumerable<T> Inside<T>(DependencyObject parent) where T : DependencyObject =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
             .SelectMany(c => c is T found ? Inside<T>(c).Prepend(found) : Inside<T>(c));
@@ -1247,15 +1251,15 @@ public sealed partial class TokensWindowTests
             more.RaiseEvent(new(ButtonBase.ClickEvent));
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             Assert.Equal((true, scale), (more.ContextMenu.IsOpen, ((ScaleTransform)more.ContextMenu.LayoutTransform).ScaleX));
-            Assert.Equal(["_Prices and currency…", "Start _over…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
+            Assert.Equal(["_Make a picture…", "_Prices and currency…", "Start _over…"], more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.Header));
             // Some of it has to wait for the count.
             IEnumerable<bool> On() => more.ContextMenu.Items.Cast<MenuItem>().Select(i => i.IsEnabled);
             Assert.False(model.CanCount);
-            Assert.Equal([true, false], On());
+            Assert.Equal([false, true, false], On());
             backend.Gate.Set();
             while (!model.CanCount) await Task.Delay(20);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            Assert.Equal([true, true], On());
+            Assert.Equal([true, true, true], On());
             more.ContextMenu.IsOpen = false;
             // What it says about the last count is longer.
             Assert.StartsWith("Counted ", model.State);
@@ -1264,6 +1268,128 @@ public sealed partial class TokensWindowTests
         }
         finally { TextSize.Scale = before; }
     });
+
+    [Theory]
+    [InlineData(1, true, "en-US")]
+    [InlineData(2, false, "th-TH")]
+    public void A_picture_has_one_size_and_holds_no_names(double scale, bool light, string culture) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            var time = new DateTimeOffset(new DateTime(2030, 12, 30, 12, 0, 0));
+            var backend = new FakeBackend { Email = "marker-mail@example.com", Whole = time.AddDays(-200), Choices = new() { Currency = "VND", Rate = 26_000 } };
+            // Everything that can be on it at once: a full year, every badge, and all notes.
+            string[] models = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "gpt-5.4-nano", "marker-model"];
+            backend.Tokens["work"] = [.. Enumerable.Range(0, 364).Select(d => new TokenUse(time.AddDays(-d), models[d % 5], @"C:\marker-folder\marker-project", "marker-chat", 1000, 9_000_000, 0, 0, 1000))];
+            var work = backend.Accounts().Single(a => a.Name == "work") with { Name = "marker-account" };
+            backend.Tokens["marker-account"] = backend.Tokens["work"];
+            var model = new TokensModel(backend, () => [work, Account.Default(Provider.Claude)], () => time, default);
+            Assert.False(model.CanPicture);
+            await model.CountAsync();
+            Assert.True(model.CanPicture);
+            // What was counted before stays when the records can't be read again, and the picture says that there may be more.
+            backend.Counting = a => { if (a.Name == "marker-account") throw new IOException(); };
+            await model.CountAsync();
+            async Task Until(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 500); await Task.Delay(10); } }
+            model.Account = model.AccountChoices[1].Key;
+            await Until(() => model.Lines is [{ Name: "Claude: marker-account" }]);
+            model.Projects[0].IsChosen = true;
+            foreach (var choice in model.Models) choice.IsChosen = true;
+            await model.CloseChatAsync();
+
+            System.Windows.Media.Imaging.BitmapSource? copied = null;
+            var busy = false;
+            var dialog = new SharePictureDialog(model, p => copied = busy ? throw new System.Runtime.InteropServices.COMException() : p)
+                { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+#pragma warning disable WPF0001 // As the app does. It gives the parts their look.
+            dialog.ThemeMode = light ? ThemeMode.Light : ThemeMode.Dark;
+#pragma warning restore WPF0001
+            dialog.Show();
+            async Task Settle() => await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var (save, copy, status) = ((Button)dialog.FindName("SaveButton"), (Button)dialog.FindName("CopyButton"), (TextBlock)dialog.FindName("StatusText"));
+            var (card, words, periods) = ((ShareCard)dialog.FindName("Card"), (TextBox)dialog.FindName("Words"), (ComboBox)dialog.FindName("PeriodBox"));
+            Assert.False(save.IsEnabled || copy.IsEnabled);
+            await Until(() => save.IsEnabled && copy.IsEnabled);
+            Assert.Equal(["On screen: last 30 days", "2030 in review"], periods.Items.Cast<RecapPeriod>().Select(p => p.ToString()));
+            Assert.Equal("omnigraft-2030-12-30.png", dialog.FileName);
+            Assert.DoesNotContain("VND", words.Text);
+
+            periods.SelectedIndex = 1;
+            // The picture of the period before can't be saved under this one's name.
+            Assert.False(save.IsEnabled || copy.IsEnabled);
+            await Until(() => save.IsEnabled);
+            var price = (CheckBox)dialog.FindName("PriceBox");
+            price.IsChecked = true;
+            price.RaiseEvent(new(ButtonBase.ClickEvent));
+            await Settle();
+            Assert.Equal("omnigraft-2030.png", dialog.FileName);
+            foreach (var part in new[] { "2030 in review", "Active days: 364 (of 364)", "VND+", "Counts only one account and some models and some projects. Some records couldn’t be read, so tokens may be missing.", "Complete since", "claude-opus-5-6", "others",
+                         "1 billion tokens, 100 days in a row, 100 active days, 90% reused from cache, 5 or more models" })
+                Assert.Contains(part, words.Text);
+            Assert.Equal(words.Text, AutomationProperties.GetName(card));
+            var texts = Inside<TextBlock>(card).Where(t => t.IsVisible).ToList();
+            Assert.Contains(texts, t => t.Text == "2030 in review");
+            Assert.Equal(5, texts.Count(t => t.Parent is Border || VisualTreeHelper.GetParent(t) is Border { CornerRadius.TopLeft: 17 }));
+            Assert.DoesNotContain("marker", string.Join('\n', texts.Select(t => t.Text).Append(words.Text).Append(dialog.FileName)));
+            var boxes = texts.Where(t => t.Text.Length > 0).Select(t => (t.Text, Place: t.TransformToAncestor(card).TransformBounds(new(0, 0, t.ActualWidth, t.ActualHeight)))).ToList();
+            foreach (var (text, place) in boxes)
+            {
+                Assert.True(new Rect(40, 20, 1120, 640).Contains(place), $"{text} is at {place}");
+                Assert.DoesNotContain(boxes, b => b.Text != text && Rect.Intersect(b.Place, place) is { IsEmpty: false, Width: > 1, Height: > 1 });
+            }
+
+            copy.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal("Copied.", status.Text);
+            var pixel = new byte[4];
+            copied!.CopyPixels(new(2, 2, 1, 1), pixel, 4, 0);
+            Assert.Equal((255, light), (pixel[3], pixel[0] > 128));
+            busy = true;
+            copy.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.StartsWith("The picture couldn’t be copied", status.Text);
+            var path = Path.Combine(folder, "a.png");
+            dialog.Save(path);
+            Assert.Equal("Saved.", status.Text);
+            Assert.Equal([path], Directory.GetFiles(folder));
+            using (var file = File.OpenRead(path))
+            {
+                var read = System.Windows.Media.Imaging.BitmapFrame.Create(file, System.Windows.Media.Imaging.BitmapCreateOptions.None, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+                Assert.Equal((1200, 675), (read.PixelWidth, read.PixelHeight));
+            }
+            // Another picture is not saved yet.
+            price.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal("", status.Text);
+            dialog.Save(Path.Combine(folder, "gone", "a.png"));
+            Assert.StartsWith("The picture couldn’t be saved.", status.Text);
+            await Settle();
+            var root = (FrameworkElement)dialog.FindName("Root");
+            foreach (var part in new FrameworkElement[] { save, copy, status, (CheckBox)dialog.FindName("BadgesBox") })
+            {
+                var place = part.TransformToAncestor(root).TransformBounds(new(0, 0, part.ActualWidth, part.ActualHeight));
+                Assert.True(place.Left >= 0 && place.Right <= root.ActualWidth && place.Bottom <= root.ActualHeight, $"{part} is at {place}");
+            }
+            dialog.Close();
+
+            // Without use in the period it begins with the year, and the period says that there is nothing.
+            time = time.AddDays(1);
+            model.Period = Period.Today;
+            await Until(() => !model.HasUse);
+            var empty = new SharePictureDialog(model, _ => { }) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+#pragma warning disable WPF0001
+            empty.ThemeMode = ThemeMode.Light;
+#pragma warning restore WPF0001
+            empty.Show();
+            await Until(() => ((Button)empty.FindName("SaveButton")).IsEnabled);
+            Assert.Equal("omnigraft-2030.png", empty.FileName);
+            ((ComboBox)empty.FindName("PeriodBox")).SelectedIndex = 0;
+            await Until(() => ((TextBlock)empty.FindName("EmptyText")).Text.Length > 0);
+            Assert.False(((Button)empty.FindName("SaveButton")).IsEnabled || ((Button)empty.FindName("CopyButton")).IsEnabled);
+            empty.Close();
+        }
+        finally { TextSize.Scale = before; Directory.Delete(folder, recursive: true); }
+    }, culture);
 
     [Theory]
     [InlineData(440, 1, "en-US")]

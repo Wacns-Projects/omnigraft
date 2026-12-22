@@ -252,6 +252,16 @@ days with use, by price or by tokens. If chats may be missing from part of the y
 says from when it is complete. All of it is worked out from the counts above, so nothing more is
 read or saved.
 
+**More > Make a picture** draws the period on screen, or a calendar year, as a picture of 1200 by 675
+in the light or dark look in use. It follows the chosen account and filter, and says so without
+naming them. The price is left out unless you tick it, and model names and badges can be left out
+too. Only models of the built-in price list are named, because another name could hold an account
+number or a path; those are counted under "others". The badges come from the same counts and are not
+kept: 1, 10 or 100 million or 1 billion tokens, 7, 30 or 100 days in a row, 100 active days, at least
+90% reused from cache, and 5 or more models. If chats may be missing or some
+records couldn't be read, the picture says so.
+OmniGraft keeps no copy: it goes only to the file you choose or to the clipboard.
+
 Split by chat, the window can open a chat and list its replies with the time, model and
 tokens of each. A chat is named by its project and time, because its text is never kept.
 Its agents' replies are included, and what an advisor model used has a line of its own.

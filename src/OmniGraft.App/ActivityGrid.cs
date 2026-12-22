@@ -152,6 +152,7 @@ internal sealed class ActivityGrid : FrameworkElement
         var (empty, today, chosen) = (new Pen(Track, 1), new Pen(Mark, 1), new Pen(Mark, 2));
         for (var i = 0; i < days.Count; i++)
         {
+            if (days[i].Level < 0) continue;
             var place = places.Of(i);
             var inner = Rect.Inflate(place, -0.5, -0.5);
             if (days[i].Level == 0) drawing.DrawRoundedRectangle(null, empty, inner, 1.5, 1.5);
