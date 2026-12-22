@@ -1,0 +1,17 @@
+# Once a month, one pull request for the packages and one for the Actions. Security fixes come at once.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: chore, include: scope }
+    labels: [dependencies]
+    groups:
+      packages: { patterns: ['*'], update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: ci, include: scope }
+    labels: [dependencies]
+    groups:
+      actions: { patterns: ['*'] }

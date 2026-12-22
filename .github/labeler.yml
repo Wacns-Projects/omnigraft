@@ -1,0 +1,22 @@
+# Which files belong to which area. pull-request.yml puts these labels on pull requests.
+'area: window':
+  - changed-files:
+      - any-glob-to-any-file: ['src/OmniGraft.App/*Window*', 'src/OmniGraft.App/*Dialog*', src/OmniGraft.App/Styles.xaml, src/OmniGraft.App/Rows.cs]
+'area: tray':
+  - changed-files:
+      - any-glob-to-any-file: ['src/OmniGraft.App/*Tray*']
+'area: accounts':
+  - changed-files:
+      - any-glob-to-any-file: ['src/OmniGraft.Core/{Account*,Launcher,Running,SignIn,Shortcuts,Taskbar,Apps,Claude*,CodexS*}.cs']
+'area: usage':
+  - changed-files:
+      - any-glob-to-any-file: ['src/OmniGraft.Core/{Usage*,Forecast,LastFigures}.cs']
+'area: tokens':
+  - changed-files:
+      - any-glob-to-any-file: ['src/OmniGraft.Core/{Token*,Prices}.cs', 'src/OmniGraft.App/Tokens*']
+'area: command':
+  - changed-files:
+      - any-glob-to-any-file: ['src/OmniGraft.Cli/**']
+'area: build':
+  - changed-files:
+      - any-glob-to-any-file: ['.github/workflows/**', 'tools/**', Directory.Build.props, '**/*.csproj', .config/**]
