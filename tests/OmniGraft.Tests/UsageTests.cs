@@ -393,6 +393,140 @@ public sealed class UsageTests : IDisposable
         Assert.Equal("Bearer desktop-token", await Asked(HttpStatusCode.OK));
     }
 
+    [Fact]
+    public async Task Claude_limits_are_those_of_the_organisation_in_use()
+    {
+        // The other one lasts longer, which used to decide.
+        WriteDesktopLogins(Login("org-a", 30, "pro"), Login("org-b", 600, "team"));
+        WriteCommandLineLogin("cli-token", 900);
+        WriteHistory("""{"samples":[{"t":3,"org":"ORG-A"},{"t":1,"org":"org-b"},{"org":"org-b"},7,{"t":2,"org":"org-b"}]}""");
+        var web = new Web(HttpStatusCode.OK, FiveHourOnly);
+        var report = await ReadClaude(web);
+        Assert.Equal(("Bearer org-a-token", 1, "Pro", "app"), (web.Authorization, web.Requests, report.Plan, report.Source));
+        // Refused, it gives way to Claude Code's sign-in, and never to the other organisation's.
+        Assert.Equal("Bearer org-a-token", await Asked(HttpStatusCode.Unauthorized, 1));
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.OK, 2));
+        Assert.Equal("Bearer org-a-token", await Asked(HttpStatusCode.OK, 3, "app"));
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.OK, 4, "command"));
+    }
+
+    [Fact]
+    public async Task An_expired_login_of_the_organisation_in_use_is_not_replaced_by_another_organisations()
+    {
+        WriteDesktopLogins(Login("org-a", -5, "pro"), Login("org-b", 600, "team"));
+        WriteHistory("""{"samples":[{"t":1,"org":"org-a"}]}""");
+        foreach (var from in new[] { null, "app" })
+        {
+            var web = new Web(HttpStatusCode.OK, FiveHourOnly);
+            var error = (await Assert.ThrowsAsync<GraftException>(() => ReadClaude(web, from))).Message;
+            Assert.Contains("has expired", error);
+            Assert.DoesNotContain("org-", error);
+            Assert.Equal(0, web.Requests);
+        }
+        // As with one organisation, Claude Code's sign-in is next when none was chosen.
+        WriteCommandLineLogin("cli-token", 60);
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.OK));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("""{"samples":[]}""")]
+    [InlineData("""{"samples":[{"t":1,"org":"another-form"}]}""")]
+    [InlineData("""{"samples":[{"t":1,"org":"org-a"},{"t":2}]}""")]
+    public async Task Without_a_login_for_a_known_organisation_the_longest_lasting_is_used(string? history)
+    {
+        WriteDesktopLogins(Login("org-a", 30, "pro"), Login("org-b", 600, "team"), NoLimits("org-c"));
+        if (history is not null) WriteHistory(history);
+        Assert.Equal("Bearer org-b-token", await Asked(HttpStatusCode.OK));
+    }
+
+    [Fact]
+    public async Task A_login_that_cannot_read_limits_is_not_replaced_by_another_organisations()
+    {
+        WriteDesktopLogins(NoLimits("org-c"), Login("org-b", 600, "team"));
+        WriteHistory("""{"samples":[{"t":1,"org":"org-c"}]}""");
+        foreach (var (from, instead) in new[] { (null, "Use Claude Code once"), ("app", "Choose another sign-in") })
+        {
+            var web = new Web(HttpStatusCode.OK, FiveHourOnly);
+            var error = (await Assert.ThrowsAsync<GraftException>(() => ReadClaude(web, from))).Message;
+            Assert.Contains("can't be used to read limits. " + instead, error);
+            Assert.DoesNotContain("org-", error);
+            Assert.Equal(0, web.Requests);
+        }
+        WriteCommandLineLogin("cli-token", 60);
+        Assert.Equal("Bearer cli-token", await Asked(HttpStatusCode.OK));
+    }
+
+    [Theory]
+    [InlineData(false, "org-a", "ORG-A")]
+    [InlineData(false, null, null)]
+    [InlineData(true, "org-a", "org-b")]
+    [InlineData(true, "org-a", null)]
+    public void The_organisation_in_use_is_looked_up_only_when_the_logins_may_differ(bool looks, params string?[] organisations)
+    {
+        var looked = false;
+        var tokens = organisations.Select(o => new Usage.ClaudeToken("t", Now, true, null, o)).ToList();
+        Assert.Equal(tokens, Usage.InUse(tokens, () => { looked = true; return null; }));
+        Assert.Equal(looks, looked);
+    }
+
+    [Fact]
+    public async Task A_report_and_a_look_on_this_PC_mark_the_same_organisation_without_naming_it()
+    {
+        var account = Account(Provider.Claude);
+        string? Mark() => Usage.OrganisationMark(account, _root, Now);
+        async Task<string?> Read(string? from = null) => (await ReadClaude(new Web(HttpStatusCode.OK, FiveHourOnly), from)).Who;
+        Assert.Null(Mark());
+        WriteDesktopLogin("desktop-token", 60);
+        Assert.Equal((null, null), (Mark(), await Read()));
+
+        WriteDesktopLogins(Login("org-a", 30, "pro"), Login("org-b", 600, "team"));
+        WriteHistory("""{"samples":[{"t":1,"org":"org-a"}]}""");
+        var a = Mark();
+        Assert.Equal(Figures.Mark(account, "org-a"), a);
+        Assert.Equal(a, await Read());
+        WriteHistory("""{"samples":[{"t":1,"org":"org-a"},{"t":2,"org":"org-b"}]}""");
+        var b = Mark();
+        Assert.Equal(Figures.Mark(account, "org-b"), b);
+        Assert.Equal(b, await Read());
+        // Without that file it is the one whose login is used.
+        WriteHistory("[]");
+        Assert.Equal((b, b), (Mark(), await Read()));
+        // It is known even when that login can't be used.
+        WriteDesktopLogins(Login("org-a", -5, "pro"), Login("org-b", 600, "team"));
+        WriteHistory("""{"samples":[{"t":3,"org":"org-a"}]}""");
+        Assert.Equal(a, Mark());
+        // Claude Code's sign-in says nothing about it.
+        WriteCommandLineLogin("cli-token", 60);
+        Assert.Null(await Read("command"));
+        Assert.Null(Usage.OrganisationMark(account with { DataDir = _root, ReadFrom = "command" }));
+        Assert.Null(Usage.OrganisationMark(account with { DataDir = _root, Paused = true }));
+        Assert.Equal(Figures.Mark(account with { DataDir = _root }, "org-a"), Usage.OrganisationMark(account with { DataDir = _root }));
+    }
+
+    [Theory]
+    [InlineData("client:org:https://api.anthropic.com:user:profile", "org")]
+    [InlineData("acct:a|client:org:https://api.anthropic.com:user:profile", "org")]
+    [InlineData("acct:a|client:https://api.anthropic.com:user:profile", null)]
+    [InlineData("a:b:org:https://api.anthropic.com", null)]
+    [InlineData("client:https://api.anthropic.com", null)]
+    [InlineData("entry", null)]
+    public void The_organisation_is_read_only_from_a_name_in_the_known_form(string name, string? organisation)
+    {
+        var cache = JsonSerializer.SerializeToUtf8Bytes(new Dictionary<string, object> { [name] = new { token = "t", expiresAt = Ms(60) } });
+        Assert.Equal(organisation, Assert.Single(Usage.ParseTokenCache(cache)).Organisation);
+    }
+
+    private static (string Name, string Token, int Minutes, string? Plan) Login(string organisation, int minutes, string plan) =>
+        ($"client:{organisation}:https://api.anthropic.com:user:inference user:profile", organisation + "-token", minutes, plan);
+
+    private static (string Name, string Token, int Minutes, string? Plan) NoLimits(string organisation) =>
+        ($"client:{organisation}:https://api.anthropic.com:user:inference", organisation + "-token", 900, "max");
+
+    private void WriteHistory(string json) => File.WriteAllText(Path.Combine(_root, "plan-usage-history.json"), json);
+
     /// The login that one reading used.
     private async Task<string?> Asked(HttpStatusCode status, int minute = 0, string? from = null)
     {
@@ -574,16 +708,19 @@ public sealed class UsageTests : IDisposable
     }
 
     private Task<UsageReport> ReadClaude(Web web, string? from = null, DateTimeOffset? now = null) =>
-        Usage.ReadClaudeAsync(_root, _root, new HttpClient(web), now ?? Now, () => { }, default, from, _refused);
+        Usage.ReadClaudeAsync(Account(Provider.Claude) with { ReadFrom = from }, _root, _root, new HttpClient(web), now ?? Now, () => { }, default, _refused);
 
     private void WriteCommandLineLogin(string token, int minutes) => File.WriteAllText(Path.Combine(_root, ".credentials.json"),
         $$$"""{"claudeAiOauth":{"accessToken":"{{{token}}}","refreshToken":"r","expiresAt":{{{Ms(minutes)}}}}}""");
 
+    private void WriteDesktopLogin(string token, int minutes) => WriteDesktopLogins(("entry", token, minutes, null));
+
     /// Sealed the way Claude does it, with a made-up key.
-    private void WriteDesktopLogin(string token, int minutes)
+    private void WriteDesktopLogins(params (string Name, string Token, int Minutes, string? Plan)[] logins)
     {
         byte[] key = RandomNumberGenerator.GetBytes(32), nonce = RandomNumberGenerator.GetBytes(12), tag = new byte[16];
-        var plain = Encoding.UTF8.GetBytes($$$"""{"entry":{"token":"{{{token}}}","refreshToken":"r","expiresAt":{{{Ms(minutes)}}}}}""");
+        var plain = JsonSerializer.SerializeToUtf8Bytes(logins.ToDictionary(l => l.Name,
+            l => new { token = l.Token, refreshToken = "r", expiresAt = Ms(l.Minutes), subscriptionType = l.Plan }));
         var cipher = new byte[plain.Length];
         using (var gcm = new AesGcm(key, 16)) gcm.Encrypt(nonce, plain, cipher, tag);
         byte[] sealedCache = [.. "v10"u8, .. nonce, .. cipher, .. tag];

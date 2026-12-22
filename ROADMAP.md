@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 16 |
+| 0.3.2 | History, subscriptions and deeper figures | 15 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -141,7 +141,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Order the apps**: Puts the apps in any order.
 - [x] **Pin limits**: Keeps chosen limits at the top of each account.
 - [x] **Team accounts**: Marks accounts on a Team, Business or Enterprise plan.
-- [ ] **Organisation in use**: Reads the limits of the Claude organisation in use.
+- [x] **Organisation in use**: Reads the limits of the Claude organisation in use.
 - [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.

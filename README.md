@@ -217,7 +217,10 @@ variables saved for your PC, so Claude Code inside it may use a saved
   service asked for that, so that the app and the command together read it at most once a minute.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
-  refresh token. The name of the plan is read from the same saved login. An account can
+  refresh token. The name of the plan is read from the same saved login. If the Claude app has
+  logins that may be for different organisations, OmniGraft looks in the app's own
+  `plan-usage-history.json` for the one in use. It never shows or sends which one that is. It
+  saves a short code made from it, to notice when you change to another one. An account can
   have two of them, the app's and Claude Code's, and you can choose which one is used.
 - To read ChatGPT and Antigravity usage, it runs `codex` or `agy` as that account
   and reads the answer. Those programs contact their own services, and may renew

@@ -83,7 +83,7 @@ internal sealed class LiveBackend : IBackend
         return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Id!.Value))).ToList();
     }
 
-    public SignIn ReadSignIn(Account account) => SignIn.Read(account);
+    public SignIn ReadSignIn(Account account) => SignIn.Read(account) with { Organisation = Usage.OrganisationMark(account) };
     public Task<UsageReport> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, new(store.Root), cancel);
 
     public IReadOnlyList<Offer> ToImport()

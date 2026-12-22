@@ -16,11 +16,11 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     public DateTimeOffset? Asked { get; init; }
     /// The service asked to be left alone until then.
     public DateTimeOffset? WaitUntil { get; init; }
-    /// Tells whether somebody else has signed in since, without saying who.
+    /// Tells whether somebody else has signed in since, or another organisation is in use, without saying which.
     public string? Who { get; init; }
 
-    public static string? Mark(Account account, string? email) => string.IsNullOrEmpty(email) ? null
-        : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.DataDir}|{account.Created:O}|{email.ToUpperInvariant()}")))[..8];
+    public static string? Mark(Account account, string? who) => string.IsNullOrEmpty(who) ? null
+        : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.DataDir}|{account.Created:O}|{who.ToUpperInvariant()}")))[..8];
 
     /// A limit that has reset since says nothing about now.
     public static bool StillHolds(Limit limit, DateTimeOffset read, DateTimeOffset now) =>

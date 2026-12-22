@@ -124,6 +124,14 @@ They can't read the saved logins.
   is then used. The list, the panel near the clock and `omnigraft usage` say so when the limits
   were read with Claude Code's sign-in, or with the one you chose.
 
+  The app can keep logins for several organisations. OmniGraft uses the login of the one that
+  was in use last, by the app's own `plan-usage-history.json`. If that login has expired or
+  can't be used to read limits, OmniGraft doesn't use another organisation's instead. If the
+  file is missing, or names an organisation that none of the logins is for, it uses the login
+  that lasts longest. When you change to another organisation, the limits of the one before are
+  no longer shown, and notifications start afresh. To notice that, OmniGraft saves a short code
+  made from the organisation's ID, never the ID itself.
+
   Each reading sends one request, even when Claude refuses the sign-in. The next reading,
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's

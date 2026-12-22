@@ -27,6 +27,9 @@ Versions follow [Semantic Versioning](https://semver.org).
   another one is low.
 - Team, Business and Enterprise accounts are marked as team accounts in the list and the panel
   near the clock, and you can search for them. `omnigraft usage --json` says so in `team`.
+- Fixed: if the Claude app has logins for several organisations, OmniGraft reads the limits of
+  the one in use. When that login can't be used, it says so and doesn't show another
+  organisation's limits.
 
 ## 0.3.1
 

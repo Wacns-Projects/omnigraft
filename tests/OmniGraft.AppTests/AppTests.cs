@@ -859,6 +859,68 @@ public class AppTests
     }
 
     [Fact]
+    public async Task Another_organisation_never_shows_the_limits_of_the_one_before()
+    {
+        var (model, backend, clock) = await Loaded();
+        (backend.Source, backend.Organisation) = ("app", "A1");
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshAsync(asked: true);
+        var work = Row(model, "work");
+        Assert.Equal((2, "A1"), (work.Limits.Count, work.Who));
+        await model.Saved;
+        // The first reading after the change fails.
+        backend.Organisation = "B2";
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromMinutes(5));
+        clock.Now += TimeSpan.FromMinutes(2);
+        var next = new MainModel(backend, () => clock.Now);
+        await next.LoadAsync();
+        await next.RefreshDueAsync();
+        await model.RefreshAsync(asked: true);
+        foreach (var row in new[] { work, Row(next, "work") })
+        {
+            Assert.Equal((0, "", null), (row.Limits.Count, row.PlanText, row.LastSuccess));
+            Assert.DoesNotContain("Shown as of", row.UsageNote);
+        }
+    }
+
+    [Fact]
+    public async Task Figures_read_with_Claude_Codes_sign_in_stay_when_the_app_has_an_organisation()
+    {
+        var (model, backend, clock) = await Loaded();
+        (backend.Source, backend.Organisation) = ("command", "A1");
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshAsync(asked: true);
+        backend.UsageProblem = new GraftException("No answer.");
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshAsync(asked: true);
+        Assert.Equal((2, null), (Row(model, "work").Limits.Count, Row(model, "work").Who));
+    }
+
+    [Fact]
+    public async Task Alerts_are_kept_apart_for_each_organisation()
+    {
+        var (model, backend, clock) = await Loaded();
+        model.Settings.AlertWhenUsedUp = model.Settings.AlertWhenBack = true;
+        List<string> alerts = [];
+        model.Alert += (title, _) => alerts.Add(title);
+        backend.Source = "app";
+        async Task<string> Read(string organisation, double left)
+        {
+            alerts.Clear();
+            (backend.Organisation, backend.Left) = (organisation, left);
+            clock.Now += TimeSpan.FromMinutes(2);
+            await model.RefreshAsync(asked: true);
+            return string.Join(", ", alerts);
+        }
+        Assert.Equal("Claude limit used up", await Read("A1", 0));
+        // The first one is still used up.
+        Assert.Equal("", await Read("B2", 80));
+        Assert.Equal("Claude limit used up", await Read("B2", 0));
+        Assert.Equal("", await Read("A1", 0));
+        Assert.Equal("Claude limit is back", await Read("A1", 100));
+    }
+
+    [Fact]
     public async Task Starting_again_does_not_ask_more_than_once_a_minute_even_after_a_failure()
     {
         var (model, backend, clock) = await Loaded();

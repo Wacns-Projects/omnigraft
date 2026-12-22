@@ -34,8 +34,8 @@ public static partial class Usage
             var report = account.Provider switch
             {
                 Provider.ChatGpt => await ReadCodexAsync(account, Take, cancel),
-                Provider.Claude => await ReadClaudeAsync(account.DataDir ?? DefaultClaudeData(),
-                    account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, account.ReadFrom, RefusedLogins),
+                Provider.Claude => await ReadClaudeAsync(account, account.DataDir ?? DefaultClaudeData(),
+                    account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, RefusedLogins),
                 _ => new(await ReadAntigravityAsync(account, Take, cancel)),
             };
             gate.Answered(account);

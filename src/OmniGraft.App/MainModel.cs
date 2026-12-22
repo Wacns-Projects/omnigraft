@@ -640,7 +640,7 @@ internal sealed class MainModel : Observable
             }
             if (WhoIs(row) is { } who && row.Who is { } before && who != before)
             {
-                // Somebody else has signed in since, so the old figures aren't theirs.
+                // Somebody else has signed in since, or another organisation is in use, so the old figures aren't theirs.
                 Forget(row);
                 (row.LastSuccess, row.UsageNote) = (null, "");
             }
@@ -669,7 +669,8 @@ internal sealed class MainModel : Observable
             // A workspace is one allowance for each person in it, so it takes both to tell.
             row.Allowance = report.Allowance is { } allowance && row.SignIn.Email is { Length: > 0 } email ? $"{allowance}|{email.ToUpperInvariant()}" : null;
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
-            row.Who = WhoIs(row);
+            // Claude Code's sign-in doesn't say whose it is, and the app's may be for another organisation than a moment ago.
+            row.Who = report.Source is null ? WhoIs(row) : report.Who;
             row.FreeFor = row.Plan == "Free" ? row.Who ?? "" : null;
             ShowPaid(row);
             row.LastSuccess = now();
@@ -734,7 +735,7 @@ internal sealed class MainModel : Observable
         if (!(row.WaitUntil > now())) row.LastTried = null;
     }
 
-    private string? WhoIs(AccountRow row) => Figures.Mark(row.Account, row.SignIn?.Email);
+    private string? WhoIs(AccountRow row) => row.SignIn?.Organisation ?? Figures.Mark(row.Account, row.SignIn?.Email);
 
     /// A free plan isn't paid, whatever an old sign-in says, and it still is one while its checks are off.
     private void ShowPaid(AccountRow row) =>
@@ -840,8 +841,8 @@ internal sealed class MainModel : Observable
     private void Warn(AccountRow row)
     {
         var known = Settings.Alerted.Count;
-        // The two sign-ins can be different people, so what was told about one says nothing about the other.
-        var account = Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : "");
+        // The two sign-ins can be different people, and the app's can change its organisation, so what was told about one says nothing about another.
+        var account = Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : row.Source == LimitSource.App && row.Who is { } who ? "|" + who : "");
         var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now()))).ToList();
         if (known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
         var app = Providers.Label(row.Account.Provider);
