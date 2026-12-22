@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
@@ -247,6 +248,43 @@ public sealed class TokensWindowTests
         Assert.Equal(before - 3, icon.Items.Count);
         Assert.Equal(model.TrayShows, icon.SelectedValue);
         window.Close();
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Moving_an_app_keeps_the_keyboard_on_an_arrow_and_every_arrow_fits(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend());
+            await model.LoadAsync();
+            var window = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+            window.Show();
+            var list = (ItemsControl)window.FindName("AppList");
+            async Task<(string Arrow, string App)> Press(string arrow, int line)
+            {
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                var button = Inside<Button>(list).Where(b => b.Name == arrow).ElementAt(line);
+                button.Focus();
+                button.RaiseEvent(new(ButtonBase.ClickEvent));
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                var focused = Assert.IsType<Button>(FocusManager.GetFocusedElement(window));
+                Assert.True(focused.IsEnabled);
+                return (focused.Name, AutomationProperties.GetName(focused));
+            }
+            Assert.Equal(("DownButton", "Move Claude down"), await Press("DownButton", 0));
+            // It is now the last one, so that arrow is off.
+            Assert.Equal(("UpButton", "Move Claude up"), await Press("DownButton", 1));
+            Assert.Equal([Provider.ChatGpt, Provider.Antigravity, Provider.Claude], model.Settings.AppOrder);
+            Assert.Equal(["C_hatGPT", "Antigra_vity", "_Claude"], Inside<CheckBox>(list).Select(b => b.Content));
+            Assert.StartsWith("The lowest limit of ChatGPT", ((KeyValuePair<string, string>)((ComboBox)window.FindName("TrayChoice")).Items[2]).Value);
+            Assert.All(Inside<Button>(list), b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 1, list.ActualWidth + 0.5));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
     });
 
     private sealed class NoUpdates : DemoBackend, IBackend

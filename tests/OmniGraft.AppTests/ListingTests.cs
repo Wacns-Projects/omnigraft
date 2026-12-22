@@ -213,18 +213,68 @@ public sealed class ListingTests
         Assert.False(model.Groups[0].Rows[1].ShowsMove);
         model.Filter = Filter.Low;
         Assert.Equal(("work", false), (Names(model.Groups[0].Listed), model.Groups[1].ShowsGroup));
-        model.ShowsClaude = false;
+        model.Show(Provider.Claude, false);
         Assert.True(model.FindsNothing);
         Assert.DoesNotContain(model.Rows, r => r.Account.Provider == Provider.Claude);
         Assert.False(model.Groups[0].ShowsInPanel || model.Groups[0].HasRows);
         model.ShowAll();
         Assert.False(model.FindsNothing);
-        (model.ShowsChatGpt, model.ShowsAntigravity) = (false, false);
+        model.Show(Provider.ChatGpt, false);
+        model.Show(Provider.Antigravity, false);
         Assert.True(model.HidesEverything);
         // One that is added there must not seem lost.
         Assert.Null(await model.AddAsync(Provider.ChatGpt, "fresh"));
-        Assert.True(model.ShowsChatGpt);
+        Assert.True(model.Shows(Provider.ChatGpt));
         Assert.Contains(model.Groups[1].Listed, r => r.Name == "fresh");
+    }
+
+    [Fact]
+    public void The_order_of_the_apps_is_saved_and_a_bad_one_repaired()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            Provider[] usual = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];
+            Assert.Equal(usual, Settings.Load(folder).AppOrder);
+            new Settings { AppOrder = [Provider.Antigravity, Provider.Claude, Provider.ChatGpt] }.Save(folder);
+            Assert.Equal([Provider.Antigravity, Provider.Claude, Provider.ChatGpt], Settings.Load(folder).AppOrder);
+            void Reads(string order, params Provider[] expected)
+            {
+                File.WriteAllText(Path.Combine(folder, "settings.json"), $$"""{ {{order}} "RedBelow": 20 }""");
+                var read = Settings.Load(folder);
+                Assert.Equal(expected, read.AppOrder);
+                Assert.Equal(20, read.RedBelow);
+            }
+            Reads("", usual);
+            Reads("\"AppOrder\": null,", usual);
+            Reads("\"AppOrder\": \"Claude\",", usual);
+            Reads("\"AppOrder\": [2, 7, 2],", Provider.Antigravity, Provider.Claude, Provider.ChatGpt);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public async Task Moving_an_app_moves_it_everywhere_and_keeps_its_rows()
+    {
+        var model = await Demo();
+        var (claude, rows) = (model.Groups[0], model.Groups[0].Rows.ToList());
+        // What the tray builds from when it hears of the change.
+        var heard = "";
+        model.UsageShown += () => heard = string.Join(" ", model.Groups.Select(g => g.Label));
+        model.MoveApp(Provider.Claude, up: true);
+        Assert.Equal("", heard);
+        model.MoveApp(Provider.Claude, up: false);
+        Assert.Equal("ChatGPT Claude Antigravity", heard);
+        Assert.Same(claude, model.Groups[1]);
+        Assert.Equal(rows, claude.Rows);
+        Provider[] moved = [Provider.ChatGpt, Provider.Claude, Provider.Antigravity];
+        Assert.Equal(moved, model.Rows.Select(r => r.Account.Provider).Distinct());
+        Assert.Equal(moved, model.LimitChoices().Select(l => l.App).Distinct());
+        Assert.StartsWith("The lowest limit of ChatGPT", model.TrayChoices[2].Value);
+        // The list comes in the same order when OmniGraft starts again.
+        var again = new FakeBackend();
+        again.LoadSettings().AppOrder = [Provider.Antigravity, Provider.ChatGpt, Provider.Claude];
+        Assert.Equal(["Antigravity", "ChatGPT", "Claude"], new MainModel(again).Groups.Select(g => g.Label));
     }
 
     [Fact]

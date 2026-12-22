@@ -138,7 +138,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Reply speed**: Shows how fast replies came.
 - [ ] **More places to count from**: Adds other folders or WSL, shows what is missing, and erases the record.
 - [ ] **A limit in detail**: Opens a limit to show more about it, such as the models it covers.
-- [ ] **Order the apps and pin limits**: Puts the apps in any order, and keeps chosen limits at the top.
+- [x] **Order the apps**: Puts the apps in any order.
+- [ ] **Pin limits**: Keeps chosen limits at the top of each account.
 - [ ] **Organisations and team accounts**: Reads the limits of the organisation in use, and marks team accounts.
 - [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.

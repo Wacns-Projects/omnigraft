@@ -5,27 +5,32 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         Title="OmniGraft settings" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <Style x:Key="Heading" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="16" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,20,0,4" />
-      <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
-    </Style>
-    <Style x:Key="Line" TargetType="DockPanel">
-      <Setter Property="Margin" Value="0,6" />
-      <Setter Property="LastChildFill" Value="False" />
-    </Style>
-    <Style x:Key="Choice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-      <Setter Property="DockPanel.Dock" Value="Right" />
-      <Setter Property="Width" Value="230" />
-    </Style>
-    <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
-      <Setter Property="Padding" Value="0" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-      <Setter Property="Margin" Value="0,4" />
-    </Style>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Heading" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,20,0,4" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+      </Style>
+      <Style x:Key="Line" TargetType="DockPanel">
+        <Setter Property="Margin" Value="0,6" />
+        <Setter Property="LastChildFill" Value="False" />
+      </Style>
+      <Style x:Key="Choice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+        <Setter Property="DockPanel.Dock" Value="Right" />
+        <Setter Property="Width" Value="230" />
+      </Style>
+      <Style TargetType="Label" BasedOn="{StaticResource {x:Type Label}}">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+      </Style>
+      <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+        <Setter Property="Margin" Value="0,4" />
+      </Style>
+    </ResourceDictionary>
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
@@ -56,12 +61,22 @@
             <ComboBoxItem Content="Rings"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
           </ComboBox>
         </DockPanel>
-        <TextBlock Text="Apps in the list. One that is left out isn’t checked either." Margin="0,8,0,0" TextWrapping="Wrap" />
-        <WrapPanel ButtonBase.Click="AppsChanged">
-          <CheckBox Content="_Claude" IsChecked="{Binding ShowsClaude}" Margin="0,4,20,4" AutomationProperties.Name="Show Claude" />
-          <CheckBox Content="C_hatGPT" IsChecked="{Binding ShowsChatGpt}" Margin="0,4,20,4" AutomationProperties.Name="Show ChatGPT" />
-          <CheckBox Content="Antigra_vity" IsChecked="{Binding ShowsAntigravity}" AutomationProperties.Name="Show Antigravity" />
-        </WrapPanel>
+        <TextBlock Text="Apps in the list, in this order. One that is left out isn’t checked either." Margin="0,8,0,0" TextWrapping="Wrap" />
+        <ItemsControl x:Name="AppList" Focusable="False" Margin="0,2,0,6" ButtonBase.Click="AppsChanged">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:AppLine}">
+              <DockPanel Margin="0,2">
+                <Button DockPanel.Dock="Right" Width="34" Padding="0" Margin="4,0,0,0" VerticalAlignment="Stretch" x:Name="DownButton" Click="Down" IsEnabled="{Binding CanGoDown}" AutomationProperties.Name="{Binding DownSpoken}">
+                  <TextBlock Text="&#xE74B;" Style="{StaticResource Glyph}" />
+                </Button>
+                <Button DockPanel.Dock="Right" Width="34" Padding="0" Margin="8,0,0,0" VerticalAlignment="Stretch" x:Name="UpButton" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}">
+                  <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />
+                </Button>
+                <CheckBox Content="{Binding Label}" IsChecked="{Binding Shown}" AutomationProperties.Name="{Binding ShowSpoken}" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <CheckBox Content="Hide _email addresses" IsChecked="{Binding HideEmails}" />
 
         <TextBlock Text="Usage" Style="{StaticResource Heading}" />
