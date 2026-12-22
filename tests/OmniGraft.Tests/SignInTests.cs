@@ -28,6 +28,49 @@ public sealed class SignInTests : IDisposable
         Assert.Equal(new SignIn(true, "you@example.com"), Read(Provider.ChatGpt));
     }
 
+    private PaidUntil? Paid(string claims)
+    {
+        Write("auth.json", $$$"""{"tokens":{"refresh_token":"r","id_token":"{{{Jwt(claims)}}}"}}""");
+        var signIn = Read(Provider.ChatGpt);
+        Assert.Equal((true, "you@example.com"), (signIn.SignedIn, signIn.Email));
+        return signIn.Paid;
+    }
+
+    private static string Plan(string fields) => $$$"""{"email":"you@example.com","https://api.openai.com/auth":{{{fields}}}}""";
+
+    [Theory]
+    [InlineData("\"2030-06-14T10:00:00+00:00\"", "\"2030-05-13T10:00:00Z\"")]
+    [InlineData("1907661600", "1904896800")]
+    public void ChatGpt_paid_until_may_be_text_or_a_number(string until, string seen) =>
+        Assert.Equal(new PaidUntil(new(2030, 6, 14, 10, 0, 0, TimeSpan.Zero), new DateTimeOffset(2030, 5, 13, 10, 0, 0, TimeSpan.Zero)),
+            Paid(Plan($$"""{"chatgpt_subscription_active_until":{{until}},"chatgpt_subscription_last_checked":{{seen}}}""")));
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"lately\"")]
+    [InlineData("[1]")]
+    public void ChatGpt_paid_until_needs_no_time_of_checking(string seen) =>
+        Assert.Equal(new PaidUntil(new(2030, 6, 14, 10, 0, 0, TimeSpan.Zero), null),
+            Paid(Plan($$"""{"chatgpt_subscription_active_until":"2030-06-14T10:00:00Z","chatgpt_subscription_last_checked":{{seen}}}""")));
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("7")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    [InlineData("""{"chatgpt_subscription_last_checked":"2030-05-13T10:00:00Z"}""")]
+    [InlineData("""{"chatgpt_plan_type":"free","chatgpt_subscription_active_until":"2030-06-14T10:00:00Z"}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":null}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":true}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":""}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":"soon"}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":0}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":-5}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":1e300}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":{"date":1907661600}}""")]
+    [InlineData("""{"chatgpt_subscription_active_until":"9999-12-31T23:59:59Z"}""")]
+    public void ChatGpt_paid_until_is_left_out_when_it_makes_no_sense(string plan) => Assert.Null(Paid(Plan(plan)));
+
     [Theory]
     [InlineData("""{"OPENAI_API_KEY":"k"}""", true)]
     [InlineData("""{"tokens":{"refresh_token":"r","id_token":7}}""", true)]

@@ -144,6 +144,94 @@ public class AppTests
         Assert.False(row.Matches("example"));
     }
 
+    [Theory]
+    [InlineData(31, -1, "Paid until 14 June")]
+    [InlineData(245, -7, "Paid until 14 January 2031")]
+    [InlineData(31, -8, "Paid until 14 June, as ChatGPT said on 6 May")]
+    [InlineData(31, null, "Paid until 14 June, but this may be old")]
+    [InlineData(-4, -20, "Paid until 10 May, as ChatGPT said on 24 April. It may have renewed since.")]
+    [InlineData(-4, null, "Paid until 10 May, but this may be old. It may have renewed since.")]
+    public void Paid_until_says_when_it_is_old(int until, int? seen, string expected) =>
+        Assert.Equal(expected, Wording.Paid(new(Now.AddDays(until), seen is { } days ? Now.AddDays(days) : null), Now, British));
+
+    [Fact]
+    public void A_day_in_another_year_is_written_as_the_language_does()
+    {
+        Assert.Equal("January 14, 2031", Wording.Day(Now.AddDays(245), Now, CultureInfo.GetCultureInfo("en-US")));
+        Assert.Equal("14. Januar 2031", Wording.Day(Now.AddDays(245), Now, CultureInfo.GetCultureInfo("de-DE")));
+        Assert.Equal("", Wording.Paid(null, Now));
+    }
+
+    [Fact]
+    public void A_date_that_makes_no_sense_or_is_not_in_the_calendar_does_no_harm()
+    {
+        // Its calendar ends in 2077.
+        var saudi = CultureInfo.GetCultureInfo("ar-SA");
+        var far = new DateTimeOffset(2099, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        Assert.Equal("2099-01-01", Wording.Day(far, Now, saudi));
+        Assert.Equal("", Wording.Paid(new(far, Now), Now, saudi));
+        Assert.Contains("2099", Wording.Paid(new(Now.AddDays(-4), far), Now, saudi));
+        Assert.StartsWith("Paid until ", Wording.Paid(new(Now.AddYears(1), Now), Now, saudi));
+    }
+
+    [Fact]
+    public async Task A_free_plan_has_no_paid_date_even_when_checks_are_off_or_after_a_restart()
+    {
+        var (backend, clock) = (new FakeBackend { Email = "you@example.com", Paid = new(Now.AddDays(-4), Now.AddDays(-20)), Plan = "Free" }, new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var row = Row(model, "work");
+        Assert.Equal(("Free plan", ""), (row.PlanText, row.PaidText));
+        await model.DescribeAsync(row, "", "", paused: true);
+        await Until(() => row.UsageNote.Contains("are off"));
+        model.ShowUsage();
+        Assert.Equal(("", ""), (row.PlanText, row.PaidText));
+        clock.Now += TimeSpan.FromMinutes(11);
+        await model.RefreshAsync();
+        await model.Saved;
+
+        backend.PausedWork = true;
+        model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        row = Row(model, "work");
+        Assert.Equal((true, ""), (row.Account.Paused, row.PaidText));
+        // Somebody else's plan may well be paid.
+        backend.Email = "other@example.com";
+        clock.Now += TimeSpan.FromMinutes(11);
+        await model.RefreshAsync();
+        Assert.StartsWith("Paid until ", row.PaidText);
+    }
+
+    [Fact]
+    public async Task Paid_until_shows_on_the_row_and_keeps_up_with_the_clock()
+    {
+        var (backend, clock) = (new FakeBackend { Paid = new(Now.AddDays(2), Now) }, new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        // Known from this PC, whatever the service says.
+        backend.UsageProblem = new GraftException("late");
+        await model.RefreshAsync();
+        var row = Row(model, "work");
+        Assert.StartsWith("Paid until ", row.PaidText);
+        Assert.Contains(row.PaidText, row.Spoken);
+        Assert.Equal("", Row(model, "new").PaidText); // signed out
+        clock.Now += TimeSpan.FromDays(3);
+        model.ShowUsage();
+        Assert.EndsWith("It may have renewed since.", row.PaidText);
+        (backend.UsageProblem, backend.Plan) = (null, "Free");
+        await model.RefreshAsync();
+        Assert.Equal("", row.PaidText);
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.Plan = "Plus";
+        await model.RefreshAsync();
+        Assert.StartsWith("Paid until ", row.PaidText);
+        backend.Paid = null;
+        await model.RefreshAsync();
+        Assert.Equal("", row.PaidText);
+    }
+
     [Fact]
     public async Task Search_finds_by_group_and_note_and_marks_the_first_row()
     {

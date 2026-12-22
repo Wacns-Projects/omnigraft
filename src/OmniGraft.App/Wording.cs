@@ -61,6 +61,29 @@ internal static class Wording
         };
     }
 
+    /// A day, with the year when that isn't this one.
+    public static string Day(DateTimeOffset at, DateTimeOffset now, CultureInfo? culture = null)
+    {
+        culture ??= CultureInfo.CurrentCulture;
+        at = Here(at, now);
+        // Some calendars end within this century, and would refuse the date.
+        var calendar = culture.DateTimeFormat.Calendar;
+        if (at.DateTime < calendar.MinSupportedDateTime || at.DateTime > calendar.MaxSupportedDateTime) return at.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        // Without the day of the week, where the language has such a form.
+        return at.ToString(at.Year == now.Year ? "M" : culture.DateTimeFormat.GetAllDateTimePatterns('D').FirstOrDefault(p => !p.Contains("ddd")) ?? "D", culture);
+    }
+
+    /// Never says that a plan has ended: the saved date is more likely to be an old one.
+    public static string Paid(PaidUntil? paid, DateTimeOffset now, CultureInfo? culture = null)
+    {
+        // Nobody pays ten years ahead, so that date isn't one.
+        if (paid is not { Until: var until } || until > now.AddYears(10)) return "";
+        var (over, text) = (until <= now, "Paid until " + Day(until, now, culture));
+        if (paid.Checked is not { } seen) text += ", but this may be old";
+        else if (over || now - seen > TimeSpan.FromDays(7)) text += $", as ChatGPT said on {Day(seen, now, culture)}";
+        return over ? text + ". It may have renewed since." : text;
+    }
+
     /// When something was read: the time, with the day when that wasn't today.
     public static string At(DateTimeOffset time, DateTimeOffset now, CultureInfo? culture = null)
     {

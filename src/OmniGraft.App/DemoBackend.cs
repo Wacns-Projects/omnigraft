@@ -49,8 +49,8 @@ internal class DemoBackend : IBackend
         "Claude/default" => new(true, null),
         "Claude/work" => new(true, null),
         "Claude/studio" => new(true, null),
-        "ChatGpt/default" => new(true, "you@example.com"),
-        "ChatGpt/work" => new(true, "you@work.example"),
+        "ChatGpt/default" => new(true, "you@example.com") { Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
+        "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
         "Antigravity/default" => new(true, null),
         _ => new(false, null),
     };

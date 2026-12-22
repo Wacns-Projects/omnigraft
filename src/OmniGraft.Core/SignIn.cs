@@ -4,10 +4,16 @@ using System.Text.Json;
 
 namespace OmniGraft.Core;
 
+/// <summary>Until when a plan is paid, and when the service last looked, if that is known. Both are as old as the saved sign-in.</summary>
+public sealed record PaidUntil(DateTimeOffset Until, DateTimeOffset? Checked);
+
 /// <summary>Whether an account is signed in, and as whom. Null means it can't be told.</summary>
 public sealed record SignIn(bool? SignedIn, string? Email)
 {
     private static readonly SignIn Unknown = new(null, null);
+
+    /// Null when the saved sign-in doesn't say.
+    public PaidUntil? Paid { get; init; }
 
     /// Reads local files only. Never throws.
     public static SignIn Read(Account account)
@@ -55,14 +61,28 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         if (JsonFields.ReadFile(file) is not { ValueKind: JsonValueKind.Object } auth) return Unknown;
         var tokens = auth.Field("tokens");
         var signedIn = tokens.Field("refresh_token").Text() is not null || auth.Field("OPENAI_API_KEY").Text() is not null;
-        return new(signedIn, signedIn ? EmailIn(tokens.Field("id_token").Text()) : null);
+        if (!signedIn) return new(false, null);
+        var claims = Claims(tokens.Field("id_token").Text());
+        return new(true, claims.Field("email").Text()) { Paid = PaidIn(claims) };
     }
 
-    /// The email in a JWT's middle part. The signature isn't checked: this is only a label.
-    internal static string? EmailIn(string? jwt)
+    // Seen in other projects' code, not in OpenAI's documents, so it may be missing or change.
+    private static PaidUntil? PaidIn(JsonElement? claims)
+    {
+        var plan = claims.Field("https://api.openai.com/auth");
+        return plan.Field("chatgpt_plan_type").Text() != "free" && Day("chatgpt_subscription_active_until") is { } until ? new(until, Day("chatgpt_subscription_last_checked")) : null;
+
+        // The last year there is can't be moved to every time zone.
+        DateTimeOffset? Day(string name) => plan.Field(name).Date() is { Year: < 9999 } date ? date : null;
+    }
+
+    internal static string? EmailIn(string? jwt) => Claims(jwt).Field("email").Text();
+
+    /// A JWT's middle part. The signature isn't checked: this is only for labels.
+    private static JsonElement? Claims(string? jwt)
     {
         if (jwt?.Split('.') is not [_, var payload, _]) return null;
-        try { return JsonFields.Parse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(payload)))?.Field("email").Text(); }
+        try { return JsonFields.Parse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(payload))); }
         catch (FormatException) { return null; }
     }
 

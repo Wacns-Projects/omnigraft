@@ -11,6 +11,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   40 and 60 while it keeps refusing.
 - An expired login no longer uses up the minute in the command, so you can try again as soon
   as you have renewed it.
+- See until when a ChatGPT plan is paid, if the sign-in saved on your PC says so. An old date
+  is marked as old.
 
 ## 0.3.1
 

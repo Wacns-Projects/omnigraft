@@ -119,7 +119,10 @@ They can't read the saved logins.
   `api.anthropic.com`. If the token has expired, open that Claude once to renew it.
   OmniGraft does not renew it, because each refresh token works once and using it
   would sign Claude out.
-- **ChatGPT:** starts `codex app-server` as the account and asks it.
+- **ChatGPT:** starts `codex app-server` as the account and asks it. Until when a plan is
+  paid comes from the saved sign-in instead, if it says so. That date can be old:
+  once it has passed, or ChatGPT last checked it more than a week ago, OmniGraft says when
+  that was. It never says that a plan has ended.
 - **Antigravity:** runs `agy` with its `/usage` command as the account. For an extra
   account this waits until a saved sign-in is found or you choose Refresh, because
   `agy` could otherwise start a sign-in. A version of `agy` too old to know the

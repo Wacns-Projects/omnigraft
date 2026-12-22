@@ -196,8 +196,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   Start menu entry for each extra account, the desktop shortcuts you ask for and, if you
   turn it on, an entry to start with Windows.
   Velopack, which installs it, may also keep a log in `%LOCALAPPDATA%\velopack`.
-- It reads the email address in a ChatGPT account's saved sign-in to show it in the
-  list. It does not send it anywhere. For Claude and Antigravity it shows only whether
+- It reads the email address in a ChatGPT account's saved sign-in, and until when the
+  plan is paid if it says so, to show them in the list. It does not send them anywhere. For Claude and Antigravity it shows only whether
   the account is signed in, where it can tell.
 - The apps save their sign-ins in each account's folder there, and your groups and notes
   are plain text. Treat the `.omnigraft` folder as private, and do not share or upload it.
