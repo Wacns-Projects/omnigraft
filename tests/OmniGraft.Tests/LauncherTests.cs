@@ -182,8 +182,15 @@ public sealed class LauncherTests : IDisposable
     {
         var agy = _temp.File("", "tools é", "agy.exe");
         Set("LOCALAPPDATA", _temp.At("local"));
-        Set("PATH", Path.GetRelativePath(Environment.CurrentDirectory, _temp.At("tools é")));
-        Assert.Null(Apps.FindCli(Provider.Antigravity));
+        // Made here because no relative path leads to a temp folder on another drive.
+        var here = Directory.CreateDirectory("tools-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            File.WriteAllText(Path.Combine(here.FullName, "agy.exe"), "");
+            Set("PATH", here.Name);
+            Assert.Null(Apps.FindCli(Provider.Antigravity));
+        }
+        finally { here.Delete(true); }
         Set("PATH", $"C:\\none;;\"{_temp.At("tools é")}\"");
         Assert.Equal(agy, Apps.FindCli(Provider.Antigravity));
     }

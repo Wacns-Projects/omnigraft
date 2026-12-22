@@ -110,9 +110,10 @@ public sealed class UsageTests : IDisposable
             Usage.AskCodexAsync(new ProcessStartInfo(Path.Combine(_root, "none.exe")), TimeSpan.FromSeconds(5), default));
 
     [Theory]
-    [InlineData("Start-Sleep 120", "too long")]
-    [InlineData("exit 0", "stopped")]
-    public async Task A_command_is_ended_with_its_children(string then, string expected)
+    // PowerShell can need more than 12 seconds to start on a build server.
+    [InlineData("Start-Sleep 120", "too long", 20)]
+    [InlineData("exit 0", "stopped", 60)]
+    public async Task A_command_is_ended_with_its_children(string then, string expected, int seconds)
     {
         var ids = Path.Combine(_root, "ids");
         var start = Script($$"""
@@ -121,7 +122,7 @@ public sealed class UsageTests : IDisposable
             {{then}}
             """);
         start.Environment["OG_IDS"] = ids;
-        var error = await Assert.ThrowsAsync<GraftException>(() => Usage.AskCodexAsync(start, TimeSpan.FromSeconds(12), default, TimeSpan.FromSeconds(1)));
+        var error = await Assert.ThrowsAsync<GraftException>(() => Usage.AskCodexAsync(start, TimeSpan.FromSeconds(seconds), default, TimeSpan.FromSeconds(1)));
         Assert.Contains(expected, error.Message);
         foreach (var id in File.ReadAllText(ids).Split(' ').Select(int.Parse)) Assert.True(HasEnded(id));
     }
