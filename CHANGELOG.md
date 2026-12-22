@@ -12,6 +12,7 @@ First version.
 - See how much of each account's limits is left, and be warned when one is low.
 - Import profiles from Claude Graft, and accounts from Codex Account Switcher, with
   their logins if you ask for them.
+- Share ChatGPT's sandbox setup between accounts, and keep saved logins from it.
 - Desktop app, `omnigraft` command, installer and portable zip.
 
 Known gap: signing in to an extra account is still being checked. See

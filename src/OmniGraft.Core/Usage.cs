@@ -25,6 +25,7 @@ public static partial class Usage
     {
         if (SignIn.Read(account).SignedIn == false)
             throw new GraftException("Not signed in yet. Open this account and sign in once.");
+        if (account is { IsDefault: false, Provider: Provider.ChatGpt }) CodexSandbox.LockLogin(account.HomeDir!);
         return account.Provider switch
         {
             Provider.ChatGpt => await AskCodexAsync(CodexStart(account, Apps.Cli(Provider.ChatGpt)), CommandTimeout, cancel),

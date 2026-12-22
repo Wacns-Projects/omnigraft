@@ -87,6 +87,20 @@ agent runs with the app's own program are left out.
 Closing an account asks its window to close, the same as the X button. Some apps
 stay in the tray when you do that.
 
+## ChatGPT's sandbox
+
+ChatGPT can run commands as two restricted Windows users, `CodexSandboxOffline` and
+`CodexSandboxOnline`. There is one pair for the whole PC. Setting them up needs
+administrator permission and gives them new passwords, which are saved only in the
+profile that asked. The other profiles' saved passwords then stop working.
+
+Each time an extra ChatGPT account opens, OmniGraft copies the latest setup into it
+from your usual ChatGPT or another extra account. It never changes the usual one.
+
+ChatGPT also lets those two users read most folders in your home folder. OmniGraft
+refuses them its own folder, except the parts of a ChatGPT profile that commands need.
+They can't read the saved logins.
+
 ## Usage
 
 - **Claude:** reads the access token the app or command saved, and asks

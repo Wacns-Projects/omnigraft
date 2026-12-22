@@ -76,8 +76,8 @@ public static class CodexSwitcher
             throw new GraftException("Codex Account Switcher is running and could renew this login meanwhile. Quit it from its icon near the clock, then try again.");
         if (Running.Find(account) is not null)
             throw new GraftException($"“{account.Name}” is open. Quit it first, then try again.");
-        BringLogin(login, account, Launcher.ChosenHome("CODEX_HOME")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex"));
+        BringLogin(login, account, Launcher.DefaultCodexHome);
+        CodexSandbox.LockLogin(account.HomeDir!);
     }
 
     internal static void BringLogin(Login login, Account account, string defaultHome)

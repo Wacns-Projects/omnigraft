@@ -139,6 +139,10 @@ variables saved for your PC, so Claude Code inside it may use a saved
   folder will not find them there.
 - **Accounts are kept apart, not locked away.** Programs you run as one account can
   still read files belonging to another.
+- **ChatGPT sets up a sandbox for the whole PC.** It asks for administrator permission
+  to run OpenAI's `codex-windows-sandbox-setup.exe`. OmniGraft shares one setup between
+  your ChatGPT accounts so it should ask only once. If it asks again for an extra
+  account, choose **No**: each new setup changes passwords the other accounts rely on.
 - **No automatic switching.** A conversation stays with the account it started in,
   even when that account reaches its limit.
 - **Usage can be unavailable.** ChatGPT needs the `codex` command and Antigravity

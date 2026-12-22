@@ -99,9 +99,16 @@ public static class Launcher
 
     public static void Prepare(Account account, string realHome) => Prepare(account, realHome, new Dictionary<string, string>());
 
-    internal static void Prepare(Account account) => Prepare(account, RealHome, MovedFolders(
-        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+    internal static void Prepare(Account account)
+    {
+        Prepare(account, RealHome, MovedFolders(
+            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+        if (account is { IsDefault: false, Provider: Provider.ChatGpt })
+            CodexSandbox.Prepare(account.HomeDir!, DefaultCodexHome, AccountStore.DefaultRoot);
+    }
+
+    internal static string DefaultCodexHome => ChosenHome("CODEX_HOME") ?? Path.Combine(RealHome, ".codex");
 
     /// OneDrive's folder backup moves these two out of the home folder. Windows may give no
     /// answer, or the account's own folder, when OmniGraft runs inside an Antigravity account.
@@ -167,7 +174,8 @@ public static class Launcher
     /// the person's saved variables, which can't be taken out as they are for the other apps.
     public static string? Warning(Account account) =>
         account.Provider == Provider.Claude && !account.IsDefault && Apps.FindDesktop(Provider.Claude)?.AppUserModelId is not null
-            ? KeyWarning(SavedVariables()) : null;
+            ? KeyWarning(SavedVariables())
+            : account is { IsDefault: false, Provider: Provider.ChatGpt } ? CodexSandbox.Warning(account.HomeDir!, DefaultCodexHome) : null;
 
     internal static string? KeyWarning(IEnumerable<string> saved)
     {
