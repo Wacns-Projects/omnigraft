@@ -116,6 +116,8 @@ public sealed class AccountStore(string root)
         };
         Directory.CreateDirectory(account.DataDir);
         new TokenLog(Root).Forget(account);
+        // Not in Remove: the same sign-in can be added again from another tool, and its wait isn't over.
+        new ReadGate(Root).Forget(account);
         Directory.CreateDirectory(account.HomeDir);
         list.Add(account);
         return account;

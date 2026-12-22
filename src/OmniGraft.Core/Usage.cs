@@ -20,19 +20,31 @@ public static partial class Usage
     /// Waits until every command started here has ended. For a program about to exit, which could no longer end them.
     public static Task FinishAsync() => Task.WhenAll(Endings.Keys);
 
-    /// Throws GraftException with a message for the person when it can't be read.
-    public static async Task<UsageReport> ReadAsync(Account account, CancellationToken cancel = default)
+    /// Throws GraftException with a message for the person when it can't be read, and TooSoonException when it mustn't be yet.
+    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, CancellationToken cancel = default) => ReadAsync(account, gate, ClaudeHttp, cancel);
+
+    internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default)
     {
         if (SignIn.Read(account).SignedIn == false)
             throw new GraftException("Not signed in yet. Open this account and sign in once.");
-        if (account is { IsDefault: false, Provider: Provider.ChatGpt }) CodexSandbox.LockLogin(account.HomeDir!);
-        return account.Provider switch
+        // Called last, so that a login or a command that can't be used doesn't cost the minute.
+        void Take() => gate.Take(account);
+        try
         {
-            Provider.ChatGpt => await AskCodexAsync(CodexStart(account, Apps.Cli(Provider.ChatGpt)), CommandTimeout, cancel),
-            Provider.Claude => await ReadClaudeAsync(account.DataDir ?? DefaultClaudeData(),
-                account.HomeDir ?? DefaultClaudeHome, ClaudeHttp, DateTimeOffset.UtcNow, cancel),
-            _ => new(await ReadAntigravityAsync(account, cancel)),
-        };
+            var report = account.Provider switch
+            {
+                Provider.ChatGpt => await ReadCodexAsync(account, Take, cancel),
+                Provider.Claude => await ReadClaudeAsync(account.DataDir ?? DefaultClaudeData(),
+                    account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel),
+                _ => new(await ReadAntigravityAsync(account, Take, cancel)),
+            };
+            gate.Answered(account);
+            return report;
+        }
+        catch (BusyException e)
+        {
+            throw new BusyException(e.Message, gate.Refused(account, e.Wait));
+        }
     }
 
     private static ProcessStartInfo CommandStart(Account account, string exe, string[] args)

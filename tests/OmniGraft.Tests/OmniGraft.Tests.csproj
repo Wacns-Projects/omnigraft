@@ -7,5 +7,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\OmniGraft.Core\OmniGraft.Core.csproj" />
+    <ProjectReference Include="..\..\src\OmniGraft.Cli\OmniGraft.Cli.csproj" />
   </ItemGroup>
 </Project>

@@ -2,12 +2,12 @@ namespace OmniGraft.Core;
 
 public static partial class Usage
 {
-    private static async Task<IReadOnlyList<Limit>> ReadAntigravityAsync(Account account, CancellationToken cancel)
+    private static async Task<IReadOnlyList<Limit>> ReadAntigravityAsync(Account account, Action take, CancellationToken cancel)
     {
         var start = AntigravityStart(account, Apps.Cli(Provider.Antigravity));
         // Links the person's folders before agy can make its own in their place.
         Launcher.Prepare(account);
-        return await AskAntigravityAsync(start, CommandTimeout, cancel);
+        return await AskAntigravityAsync(start, CommandTimeout, take, cancel);
     }
 
     // "/usage" must reach agy exactly as written: a shell such as Git Bash turns it into a file path,
@@ -23,10 +23,11 @@ public static partial class Usage
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Exe, DateTime Saved), bool> TooOld = new();
 
     internal static async Task<IReadOnlyList<Limit>> AskAntigravityAsync(System.Diagnostics.ProcessStartInfo start,
-        TimeSpan timeout, CancellationToken cancel)
+        TimeSpan timeout, Action take, CancellationToken cancel)
     {
         var program = (start.FileName, File.GetLastWriteTimeUtc(start.FileName));
         if (TooOld.ContainsKey(program)) throw CannotReport();
+        take();
         var output = await WithCommandAsync(start, timeout, "Antigravity", async (process, stop) =>
         {
             process.StandardInput.Close();

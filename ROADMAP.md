@@ -122,6 +122,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.3.2: History, subscriptions and deeper figures
 
+- [x] **One reading a minute for the command too**: The app and `omnigraft usage` share the once-a-minute rule and any wait a service asks for.
 - [ ] **Limit history charts**: Charts past limit readings over hours or weeks, with resets marked, and can be exported or cleared.
 - [ ] **Subscription end and renewal date**: Shows until when a plan is paid, whether it renews, and marks old information.
 - [ ] **Own subscription list**: Keeps typed-in plans, prices and renewal dates with a calendar.

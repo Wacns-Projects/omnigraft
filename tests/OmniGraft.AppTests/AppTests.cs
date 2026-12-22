@@ -452,14 +452,83 @@ public class AppTests
         clock.Now += TimeSpan.FromMinutes(10);
         await model.RefreshOneAsync(work);
         Assert.Equal((false, null, 0), (work.UsageFailed, work.WaitUntil, work.Failures));
-        // Without a time from the service, each wait is longer than the last.
-        backend.UsageProblem = new BusyException("Busy.", null);
-        foreach (var wait in new[] { 5, 10, 20, 40, 60, 60 })
-        {
-            clock.Now = (work.WaitUntil ?? clock.Now).AddMinutes(1);
-            await model.RefreshOneAsync(work);
-            Assert.Equal(clock.Now.AddMinutes(wait), work.WaitUntil);
-        }
+    }
+
+    [Fact]
+    public async Task An_account_the_command_has_just_read_keeps_its_figures_and_has_not_failed()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        var (limits, read, note) = (work.RawLimits, work.LastSuccess, work.UsageNote);
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.UsageProblem = new TooSoonException("Too soon.", clock.Now.AddSeconds(40));
+        await model.RefreshOneAsync(work);
+        Assert.Contains("less than a minute ago", work.ReadNote);
+        Same();
+        await model.RefreshAsync(asked: true);
+        Assert.Contains("less than a minute ago", model.RefreshState);
+        Same();
+        // Still due, so the next look reads it.
+        backend.UsageProblem = null;
+        backend.Reads.Clear();
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshDueAsync();
+        Assert.Contains("work", backend.Reads);
+        Assert.Equal(clock.Now, work.LastSuccess);
+
+        void Same() => Assert.Equal((false, 0, null, limits, read, note), (work.UsageFailed, work.Failures, work.WaitUntil, work.RawLimits, work.LastSuccess, work.UsageNote));
+    }
+
+    [Fact]
+    public async Task A_first_reading_that_comes_too_soon_says_so_and_is_made_a_minute_later()
+    {
+        var clock = new Clock();
+        var backend = new FakeBackend { UsageProblem = new TooSoonException("Too soon.", clock.Now.AddSeconds(40)) };
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync(asked: true);
+        var work = Row(model, "work");
+        Assert.Contains("less than a minute ago", model.RefreshState);
+        Assert.Contains("less than a minute ago", work.UsageNote);
+        Assert.False(work.UsageFailed);
+        backend.UsageProblem = null;
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshDueAsync();
+        Assert.Equal((2, ""), (work.Limits.Count, work.UsageNote));
+    }
+
+    [Fact]
+    public async Task A_wait_the_command_was_asked_for_holds_in_the_app_too()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.UsageProblem = new TooSoonException("Too soon.", clock.Now.AddMinutes(30), serviceAsked: true);
+        await model.RefreshOneAsync(work);
+        Assert.Contains("asked OmniGraft to wait until", work.ReadNote);
+        Assert.Equal((false, 0, 2), (work.UsageFailed, work.Failures, work.Limits.Count));
+        backend.UsageProblem = null;
+        backend.Reads.Clear();
+        clock.Now += TimeSpan.FromMinutes(20);
+        await model.RefreshOneAsync(work);
+        Assert.Empty(backend.Reads);
+    }
+
+    [Fact]
+    public async Task Only_a_wait_the_service_asked_for_is_said_to_be_one()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(11);
+        // The clocks of the two readings need not agree.
+        backend.UsageProblem = new TooSoonException("Too soon.", clock.Now.AddMinutes(3));
+        await model.RefreshOneAsync(work);
+        Assert.Null(work.WaitUntil);
+        Assert.Contains("less than a minute ago", work.ReadNote);
+        backend.UsageProblem = new TooSoonException("Too soon.", clock.Now.AddSeconds(50), serviceAsked: true);
+        await model.RefreshOneAsync(work);
+        Assert.Equal(clock.Now.AddSeconds(50), work.WaitUntil);
+        Assert.Contains("asked OmniGraft to wait until", work.ReadNote);
     }
 
     [Fact]
@@ -508,6 +577,8 @@ public class AppTests
         Assert.Contains("work", backend.Reads);
         Assert.Equal((false, ""), (work.Restored, work.ReadNote));
         Assert.NotEmpty(model.Lowest);
+        // A late save would replace the figures changed below.
+        await model.Saved;
 
         // A limit that has reset since is left out, and so is what belonged to an account that is gone.
         clock.Now += TimeSpan.FromHours(4);
@@ -734,7 +805,7 @@ public class AppTests
     }
 
     [Fact]
-    public async Task The_first_refusal_is_a_short_wait_even_after_other_failures_and_is_kept_at_once()
+    public async Task A_refusal_after_other_failures_is_said_and_kept_at_once()
     {
         var (model, backend, clock) = await Loaded();
         var work = Row(model, "work");
@@ -744,7 +815,7 @@ public class AppTests
             clock.Now += TimeSpan.FromMinutes(2);
             await model.RefreshOneAsync(work);
         }
-        backend.UsageProblem = new BusyException("Busy.", null);
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromMinutes(5));
         clock.Now += TimeSpan.FromMinutes(2);
         await model.RefreshOneAsync(work);
         Assert.Equal(clock.Now.AddMinutes(5), work.WaitUntil);

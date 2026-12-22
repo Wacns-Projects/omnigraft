@@ -105,9 +105,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public DateTimeOffset? WaitUntil { get; set; }
     /// Readings that have failed since one worked.
     public int Failures { get; set; }
-    /// Times in a row that the service asked to wait.
-    public int Refusals { get; set; }
     public DateTimeOffset? LastRead { get; set; }
+    /// The last reading was refused because the omnigraft command had just read it.
+    public bool HeldBack { get; set; }
     public DateTimeOffset? LastSuccess { get; set; }
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
     public SavedResets? SavedResets { get; set; }
