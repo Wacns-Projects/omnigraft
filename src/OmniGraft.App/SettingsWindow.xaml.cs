@@ -18,5 +18,6 @@ internal partial class SettingsWindow : Window
         MaxHeight = SystemParameters.WorkArea.Height;
     }
 
+    private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = this }.ShowDialog();
     private async void ShowLog(object sender, RoutedEventArgs e) => LogProblem.Text = await model.ShowUsageLogAsync();
 }

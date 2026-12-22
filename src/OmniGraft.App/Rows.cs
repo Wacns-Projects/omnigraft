@@ -22,17 +22,24 @@ internal abstract class Observable : INotifyPropertyChanged
 }
 
 /// <summary>One usage limit, ready to show. Bar and Pace are percentages of the bar's length.</summary>
-internal sealed record LimitRow(string Name, double Bar, string Left, string Resets, bool IsLow, double? Pace)
+internal sealed record LimitRow(string Name, double Bar, string Left, string Resets, bool IsLow, bool IsAmber, double? Pace)
 {
-    public static LimitRow From(Limit limit, Settings settings, DateTimeOffset now, DateTimeOffset? read = null)
+    public double Remaining { get; private init; }
+
+    public static LimitRow From(Limit limit, Settings settings, DateTimeOffset now, DateTimeOffset? read = null, string? label = null)
     {
         var left = Math.Clamp(limit.Remaining, 0, 100);
         var pace = settings.ShowPace ? Forecast.EvenPace(limit, read ?? now) : null;
-        return new(Wording.Capital(limit.Name), settings.ShowUsed ? 100 - left : left,
+        return new(Wording.Capital(label ?? limit.Name), settings.ShowUsed ? 100 - left : left,
             settings.ShowUsed ? Wording.Used(left) : Wording.Left(left),
-            settings.ShowCountdown ? Wording.ResetsIn(limit.Resets, now) : Wording.Resets(limit.Resets, now),
-            left < (settings.AlertBelow == 0 ? 10 : settings.AlertBelow), settings.ShowUsed ? 100 - pace : pace);
+            limit.Resets is null ? Wording.NoReset(left) : settings.ShowCountdown ? Wording.ResetsIn(limit.Resets, now) : Wording.Resets(limit.Resets, now),
+            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed };
     }
+
+    /// Inside a ring there is only room for the number.
+    public string Short => ShowsUsed ? $"{100 - Math.Floor(Remaining):0}%" : $"{Math.Floor(Remaining):0}%";
+    public string Caption => $"{Name} {(ShowsUsed ? "used" : "left")}";
+    private bool ShowsUsed { get; init; }
 
     public bool ShowsPace => Pace is not null;
     public GridLength BeforePace => new(Pace ?? 0, GridUnitType.Star);
@@ -54,6 +61,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private IReadOnlyList<LimitRow> limits = [];
     private string usageNote = "";
     private bool usageFailed, busy, hidesEmail, showsUsed, isMatch = true, isFirst;
+    private Standing standing = Standing.None;
+    private Layout layout;
+    private bool unfolded, canMove = true;
     private string outlook = "", plan = "", asked = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
@@ -62,7 +72,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Open, but with no window.
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
-    public IReadOnlyList<LimitRow> Limits { get => limits; set => Set(ref limits, value); }
+    public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); } }
     /// Stands in for the bars, or explains why they are old.
     public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
@@ -128,12 +138,37 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Group, Origin, State, Identity, PlanText, Note }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, Note }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
 
-    public double? LowestLeft => RawLimits.Count == 0 ? null : RawLimits.Min(l => l.Remaining);
+    /// The limits the person wants to see, in their order.
+    public IReadOnlyList<(Limit Limit, string Label)> Chosen { get; set; } = [];
+    public double? LowestLeft => Chosen.Count == 0 ? null : Chosen.Min(l => l.Limit.Remaining);
+    public DateTimeOffset? SoonestReset => Chosen.Min(l => l.Limit.Resets);
+    /// Read by this run of OmniGraft, and the last reading worked.
+    public bool IsCurrent => !usageFailed && !Restored;
+    public bool HasPlenty => IsCurrent && LowestLeft is not null && Standing is not (Standing.Low or Standing.UsedUp);
+
+    public Standing Standing { get => standing; set { if (standing != value) { standing = value; Changed(""); } } }
+    public string Badge => standing switch
+    {
+        Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Resets soon", Standing.MostLeft => "Most left", _ => "",
+    };
+    public bool IsUrgent => standing is Standing.UsedUp or Standing.Low;
+
+    public Layout Layout { get => layout; set { if (layout != value) { (layout, unfolded) = (value, false); Changed(""); } } }
+    public bool CanFold => layout == Layout.Lines || layout == Layout.FoldPlenty && HasPlenty;
+    /// Shown as one line.
+    public bool IsFolded => CanFold && !unfolded;
+    public void Fold() { unfolded = !unfolded; Changed(""); }
+    public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
+    /// The limit with the least left, for the one line.
+    public LimitRow? Tightest => limits.MinBy(l => l.Remaining);
+    /// Only the person's own order can be changed by hand.
+    public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
+    public bool ShowsMove => IsExtra && canMove;
     /// In a small space, "sign in first" says it all.
     public string ShortNote => signIn is { SignedIn: false } ? "Not signed in" : usageNote;
     public bool ShowsInPanel => !account.Paused;
@@ -146,7 +181,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
 internal sealed class AppGroup(Provider provider) : Observable
 {
-    private bool installed = true;
+    private bool installed = true, isHidden;
+    private string together = "";
 
     public Provider Provider { get; } = provider;
     public string Label => Providers.Label(Provider);
@@ -155,23 +191,32 @@ internal sealed class AppGroup(Provider provider) : Observable
     public ObservableCollection<AccountRow> Rows { get; } = [];
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
     public string Missing => installed ? "" : $"{Label} for Windows isn’t installed on this PC.";
-    public bool HasRows => Rows.Count > 0;
-    public bool ShowsInPanel => Rows.Any(r => r.ShowsInPanel);
+    public bool HasRows => Rows.Count > 0 && !IsHidden;
+    /// The person left this app out of the list.
+    public bool IsHidden { get => isHidden; set { isHidden = value; Changed(""); } }
+    public bool ShowsInPanel => !IsHidden && Rows.Any(r => r.ShowsInPanel);
+    /// The rows on screen, in the order chosen.
+    public ObservableCollection<AccountRow> Listed { get; } = [];
+    public string Together { get => together; set => Set(ref together, value); }
     public bool HasMatch { get; private set; }
     public bool ShowsGroup { get; private set; } = true;
 
-    /// Shows the rows that fit the search, and the app itself when nothing is searched for.
-    public void Arrange(string search)
+    /// Lists the rows that fit, and the app itself when nothing is searched for.
+    public void Arrange(string search, Filter filter, SortBy sort)
     {
-        var first = true;
-        foreach (var row in Rows)
+        foreach (var row in Rows) row.IsMatch = !IsHidden && row.Matches(search) && Listing.Fits(row, filter);
+        var wanted = Listing.Sort(Rows.Where(r => r.IsMatch), sort).ToList();
+        foreach (var gone in Listed.Except(wanted).ToList()) Listed.Remove(gone);
+        // Moved one by one, so that the keyboard stays on the row it is on.
+        for (var i = 0; i < wanted.Count; i++)
         {
-            row.IsMatch = row.Matches(search);
-            row.IsFirst = row.IsMatch && first;
-            first &= !row.IsMatch;
+            var at = Listed.IndexOf(wanted[i]);
+            if (at < 0) Listed.Insert(i, wanted[i]);
+            else if (at != i) Listed.Move(at, i);
         }
-        HasMatch = !first;
-        ShowsGroup = HasMatch || search.Length == 0;
+        foreach (var row in Rows) row.IsFirst = wanted.Count > 0 && row == wanted[0];
+        HasMatch = wanted.Count > 0;
+        ShowsGroup = !IsHidden && (HasMatch || search.Length == 0 && filter == Filter.All);
         Changed("");
     }
 }

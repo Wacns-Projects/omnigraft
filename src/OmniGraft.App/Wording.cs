@@ -24,6 +24,9 @@ internal static class Wording
     public static string Resets(DateTimeOffset? resets, DateTimeOffset now, CultureInfo? culture = null) =>
         resets is not { } at ? "" : at <= now ? "Resets now" : "Resets " + When(at, now, culture);
 
+    /// Nothing or a zero would look like an answer. A window that nobody has used yet hasn't started.
+    public static string NoReset(double remaining) => remaining >= 100 ? "Starts when used" : "Reset time unknown";
+
     public static string ResetsIn(DateTimeOffset? resets, DateTimeOffset now)
     {
         if (resets is not { } at) return "";

@@ -40,6 +40,28 @@
             <ComboBoxItem Content="Dark" Tag="{x:Static local:Theme.Dark}" />
           </ComboBox>
         </DockPanel>
+        <DockPanel Style="{StaticResource Line}">
+          <Label Content="Show accounts _as" Target="{Binding ElementName=LayoutChoice}" />
+          <ComboBox x:Name="LayoutChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Layout}" AutomationProperties.Name="Show accounts as">
+            <ComboBoxItem Content="A list with every detail" Tag="{x:Static local:Layout.Full}" />
+            <ComboBoxItem Content="One line each" Tag="{x:Static local:Layout.Lines}" />
+            <ComboBoxItem Content="One line if plenty is left" Tag="{x:Static local:Layout.FoldPlenty}" />
+            <ComboBoxItem Content="Cards" Tag="{x:Static local:Layout.Cards}" />
+          </ComboBox>
+        </DockPanel>
+        <DockPanel Style="{StaticResource Line}">
+          <Label Content="_Draw limits as" Target="{Binding ElementName=GaugeChoice}" />
+          <ComboBox x:Name="GaugeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Rings}" AutomationProperties.Name="Draw limits as">
+            <ComboBoxItem Content="Bars"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Rings"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+          </ComboBox>
+        </DockPanel>
+        <TextBlock Text="Apps in the list. One that is left out isn’t checked either." Margin="0,8,0,0" TextWrapping="Wrap" />
+        <WrapPanel>
+          <CheckBox Content="_Claude" IsChecked="{Binding ShowsClaude}" Margin="0,4,20,4" AutomationProperties.Name="Show Claude" />
+          <CheckBox Content="C_hatGPT" IsChecked="{Binding ShowsChatGpt}" Margin="0,4,20,4" AutomationProperties.Name="Show ChatGPT" />
+          <CheckBox Content="Antigra_vity" IsChecked="{Binding ShowsAntigravity}" AutomationProperties.Name="Show Antigravity" />
+        </WrapPanel>
         <CheckBox Content="Hide _email addresses" IsChecked="{Binding HideEmails}" />
 
         <TextBlock Text="Usage" Style="{StaticResource Heading}" />
@@ -58,9 +80,30 @@
           </ComboBox>
         </DockPanel>
         <DockPanel Style="{StaticResource Line}">
-          <Label Content="_Icon by the clock shows" Target="{Binding ElementName=TrayChoice}" />
+          <Label Content="Icon by the cloc_k shows" Target="{Binding ElementName=TrayChoice}" />
           <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value"
                     SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" AutomationProperties.Name="Icon by the clock shows" />
+        </DockPanel>
+        <DockPanel Style="{StaticResource Line}">
+          <Label Content="Limits turn a_mber" Target="{Binding ElementName=AmberChoice}" />
+          <ComboBox x:Name="AmberChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding AmberBelow}" AutomationProperties.Name="Limits turn amber">
+            <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Below 30% left"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Below 50% left"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+          </ComboBox>
+        </DockPanel>
+        <DockPanel Style="{StaticResource Line}">
+          <Label Content="Limits tur_n red" Target="{Binding ElementName=RedChoice}" />
+          <ComboBox x:Name="RedChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding RedBelow}" AutomationProperties.Name="Limits turn red">
+            <ComboBoxItem Content="Below 5% left"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Below 10% left"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+          </ComboBox>
+        </DockPanel>
+        <DockPanel Style="{StaticResource Line}">
+          <Button DockPanel.Dock="Right" Content="Choose l_imits…" Click="ChooseLimits" AutomationProperties.Name="Choose, rename and order limits" />
+          <CheckBox Content="Show the limit with the least left first" IsChecked="{Binding TightestFirst}" />
         </DockPanel>
         <CheckBox IsChecked="{Binding ShowPace}" AutomationProperties.Name="Show the pace: a mark on each bar for even use, and when a limit would run out">
           <AccessText Text="Sho_w the pace: a mark on each bar for even use, and when a limit would run out" TextWrapping="Wrap" />
@@ -81,7 +124,7 @@
         <CheckBox Content="Refresh o_pen accounts every 3 minutes" IsChecked="{Binding OpenOnesMoreOften}" IsEnabled="{Binding RefreshesByTime}" />
         <DockPanel LastChildFill="False">
           <Button DockPanel.Dock="Right" Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />
-          <CheckBox Content="_Keep a log of usage checks on this PC" IsChecked="{Binding KeepUsageLog}" />
+          <CheckBox Content="Keep a log of usage checks on this PC" IsChecked="{Binding KeepUsageLog}" />
         </DockPanel>
         <TextBlock x:Name="LogProblem" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" AutomationProperties.LiveSetting="Assertive" />
 
@@ -101,10 +144,10 @@
 
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />
         <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" />
-        <CheckBox Content="Check for updates _automatically" IsChecked="{Binding ChecksForUpdates}" />
+        <CheckBox Content="Check for updates automaticall_y" IsChecked="{Binding ChecksForUpdates}" />
         <CheckBox IsChecked="{Binding DownloadsUpdates}" IsEnabled="{Binding ChecksForUpdates}"
                   AutomationProperties.Name="Download updates by itself, and only ask to restart. Not on a metered connection.">
-          <AccessText Text="_Download updates by itself, and only ask to restart. Not on a metered connection." TextWrapping="Wrap" />
+          <AccessText Text="Download updates by itself, and only ask to restart. Not on a metered connection." TextWrapping="Wrap" />
         </CheckBox>
       </StackPanel>
     </ScrollViewer>

@@ -15,6 +15,9 @@ internal partial class MainWindow : Window
     public static readonly DependencyProperty IsNarrowProperty =
         DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(MainWindow));
 
+    public static readonly DependencyProperty CardColumnsProperty =
+        DependencyProperty.Register(nameof(CardColumns), typeof(int), typeof(MainWindow), new(2));
+
     private readonly MainModel model;
 
     public MainWindow(MainModel model)
@@ -25,7 +28,7 @@ internal partial class MainWindow : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(860 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 660;
+        SizeChanged += (_, _) => (IsNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 380)));
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
         model.RefreshAnswered += () => Announce(RefreshText);
@@ -37,6 +40,9 @@ internal partial class MainWindow : Window
 
     /// Usage moves under the name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    /// How many cards fit beside each other.
+    public int CardColumns { get => (int)GetValue(CardColumnsProperty); set => SetValue(CardColumnsProperty, value); }
 
     private static AccountRow Row(object sender) => (AccountRow)((FrameworkElement)sender).DataContext;
 
@@ -71,6 +77,8 @@ internal partial class MainWindow : Window
         if (model.ShowsList) NameDialog.Add(this, model).ShowDialog();
     }
 
+    private void Fold(object sender, RoutedEventArgs e) => Row(sender).Fold();
+    private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();
     private void ShowDetails(object sender, RoutedEventArgs e) => new DetailsDialog(this, model, Row(sender)).ShowDialog();
     private async void MoveUp(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: true);
     private async void MoveDown(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: false);

@@ -17,7 +17,7 @@ internal sealed class AccountTray(MainModel model, Func<Account, string?> pictur
 
     public void Update()
     {
-        var wanted = Wanted(model.Rows).ToDictionary(r => (r.Account.DataDir!, r.Name));
+        var wanted = Wanted(model.AllRows).ToDictionary(r => (r.Account.DataDir!, r.Name));
         foreach (var gone in icons.Keys.Except(wanted.Keys).ToList())
         {
             Drop(icons[gone]);
