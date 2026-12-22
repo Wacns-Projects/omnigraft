@@ -1,0 +1,19 @@
+# The headings of GitHub's generated release notes. pr-title.yml adds the labels.
+changelog:
+  exclude:
+    labels: [skip notes]
+  categories:
+    - title: Breaking changes
+      labels: [breaking change]
+    - title: New
+      labels: [enhancement]
+    - title: Fixed
+      labels: [bug]
+    - title: Faster
+      labels: [performance]
+    - title: Documentation
+      labels: [documentation]
+    - title: Maintenance
+      labels: [maintenance]
+    - title: Other changes
+      labels: ['*']

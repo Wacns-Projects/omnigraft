@@ -2,10 +2,37 @@ name: Suggestion
 description: Something OmniGraft could do better
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. The [roadmap](https://github.com/wacns/omnigraft/blob/main/ROADMAP.md) lists what is already
+        planned. If yours is there, say so here to vote for it.
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do?
-      description: Describe the problem first, then any idea you have for solving it.
+      description: Describe the problem first. What do you do today instead?
     validations:
       required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?
+      description: A sketch, or an app that does it well, helps.
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which apps is it for?
+      multiple: true
+      options: [Claude, ChatGPT / Codex, Antigravity, OmniGraft itself]
+    validations:
+      required: true
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Before you send this
+      options:
+        - label: I looked for an open issue and on the roadmap.
+          required: true
+        - label: I left out emails, account names and other private details.
+          required: true

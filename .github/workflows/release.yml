@@ -45,10 +45,22 @@ jobs:
         shell: pwsh
         run: ./tools/package.ps1
 
+      - name: Write the notes
+        shell: pwsh
+        run: ./tools/release-notes.ps1 -Version $env:GITHUB_REF_NAME.Substring(1) -Out artifacts/notes.md
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
           path: artifacts/release/
+          if-no-files-found: error
+          retention-days: 7
+
+      # Apart from the packages, because everything beside those is offered for download.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: artifacts/notes.md
           if-no-files-found: error
           retention-days: 7
 
@@ -62,7 +74,9 @@ jobs:
       actions: read # to download the packages
     steps:
       - name: Download the packages
-        run: gh run download "$GITHUB_RUN_ID" --name release --dir release
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name release --dir release
+          gh run download "$GITHUB_RUN_ID" --name notes --dir notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -72,7 +86,7 @@ jobs:
         working-directory: release
 
       - name: Create the draft release
-        run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --title "OmniGraft ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --title "OmniGraft ${GITHUB_REF_NAME#v}" --notes-file notes/notes.md --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
