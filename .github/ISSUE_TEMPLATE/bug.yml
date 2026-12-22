@@ -5,14 +5,42 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Leave out tokens, emails, account names and your Windows user name.**
-        Check screenshots too. Never attach files from the `.omnigraft` folder.
+        Thanks for reporting this. Please look through [Troubleshooting](https://github.com/wacns/omnigraft/blob/main/docs/troubleshooting.md)
+        and the [open issues](https://github.com/wacns/omnigraft/issues) first.
+
+        > [!CAUTION]
+        > **This page is public.** Leave out tokens, emails, account names and your Windows user name, in
+        > screenshots too. Never attach files from the `.omnigraft` folder.
+  - type: dropdown
+    id: impact
+    attributes:
+      label: How much does it get in the way?
+      options:
+        - A little (annoying, but I can carry on)
+        - Quite a lot (something doesn't work)
+        - Badly (I can't use OmniGraft, or lost a sign-in or files)
+    validations:
+      required: true
   - type: dropdown
     id: app
     attributes:
       label: Which app is it about?
       multiple: true
       options: [Claude, ChatGPT / Codex, Antigravity, OmniGraft itself]
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of OmniGraft?
+      options:
+        - Opening, closing or signing in
+        - Usage limits
+        - Tokens and cost
+        - The window, the panel or the icon near the clock
+        - Installing or updating
+        - The omnigraft command
+        - Something else
     validations:
       required: true
   - type: textarea
@@ -26,16 +54,24 @@ body:
     attributes:
       label: How can we make it happen again?
       placeholder: |
-        1. omnigraft add chatgpt work
-        2. omnigraft open chatgpt work
+        1. Choose Add account
+        2. Pick ChatGPT and name it "work"
+        3. ...
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: OmniGraft version
-      description: Shown by `omnigraft --version`.
-      placeholder: "0.1.0"
+      description: Shown at the bottom of the window, or by `omnigraft --version`.
+      placeholder: 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install OmniGraft?
+      options: [Installer, Portable zip, Built from source]
     validations:
       required: true
   - type: input
@@ -60,10 +96,17 @@ body:
       render: text
     validations:
       required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Screenshots, or when it last worked.
   - type: checkboxes
-    id: private
+    id: checklist
     attributes:
       label: Before you send this
       options:
+        - label: I looked for an open issue about the same thing.
+          required: true
         - label: I removed tokens, emails, account names and my user name.
           required: true

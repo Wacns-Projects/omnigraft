@@ -45,14 +45,19 @@ app, contact a provider, or read a real sign-in.
 ## Before you open a pull request
 
 - Run the tests, and add one for a bug you fixed.
+- Give it a title such as `fix(window): keep the buttons visible`. It becomes a line in the release
+  notes. [Titles of commits and pull requests](.github/COMMIT_CONVENTION.md) lists the types.
+- Keep to one subject, so that the title can describe all of it.
 - Say what you tested by hand, and with which app versions.
 - Check that nothing contains a token, email, account name or your user folder.
 
 ## Making a release
 
-1. Set the version in `Directory.Build.props` and update `CHANGELOG.md`.
+1. Set the version in `Directory.Build.props` and update `CHANGELOG.md`, in a pull request such as
+   `chore(release): 0.4.0`.
 2. Run `.\tools\package.ps1` in PowerShell 7 and try the result.
-3. Push a tag such as `v0.1.0`. It must match the version. GitHub then builds the
-   packages and makes a draft release to check and publish.
+3. Push a tag such as `v0.4.0`. It must match the version. GitHub then builds the
+   packages and makes a draft release to check and publish. Its notes start with that
+   version's part of `CHANGELOG.md`, followed by every pull request since the last release.
 
 By contributing you agree that your work is under the [MIT licence](LICENSE).
