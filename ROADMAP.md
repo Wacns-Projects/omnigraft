@@ -12,12 +12,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | Version | Theme | Features |
 |---|---|---|
 | 0.2 | See everything at a glance | Done |
-| 0.3 | Tokens, cost and history | 33 |
+| 0.3 | Tokens, cost and history | 35 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
-| 0.7 | Account care and moving to another PC | 47 |
-| 0.8 | The app itself | 42 |
+| 0.7 | Account care and moving to another PC | 50 |
+| 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -57,8 +57,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.2: See everything at a glance
 
 - [x] **Groups and notes**: Give an account a group and a short note.
-- [x] **Accounts in your own order**: Move them up and down in the list. Dragging is still to come.
-- [x] **Search accounts**: Find them by name, email, group, note or plan. Sorting by what is left is still to come.
+- [x] **Accounts in your own order**: Move them up and down in the list.
+- [x] **Search accounts**: Find them by name, email, group, note or plan.
 - [x] **Turn usage checks off for an account**: It stays in the list and keeps its login.
 - [x] **Hide email addresses**: For sharing your screen or taking a screenshot. Account names stay visible.
 - [x] **Used or left, time or countdown**: Choose how limits and resets are shown.
@@ -74,6 +74,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.3: Tokens, cost and history
 
+- [ ] **Sort and filter accounts**: By what is left, when it resets, plan or state.
+- [ ] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
 - [ ] **Codex Spark and code review limits**: Adds bars for the extra limits Codex sets on code reviews and special models.
 - [ ] **Say plainly when a limit does not exist or is unknown** *(partly there)*: Says that an account has no 5-hour limit, or that a reset time is unknown, instead of showing a zero or nothing.
 - [ ] **Total left across all accounts**: Adds up what is left over all accounts of an app, with the number that are running low.
@@ -190,6 +192,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.7: Account care and moving to another PC
 
+- [ ] **Drag accounts into order**
+- [ ] **Several tags for one account**
+- [ ] **Hide account names too**: For sharing your screen.
 - [ ] **Use a profile folder you already have** *(partly there)*: Turn an existing profile folder, with its login, into an account instead of starting empty.
 - [ ] **Choose or move where accounts are stored** *(partly there)*: Keep one account, or all of them, in another folder or on another drive.
 - [ ] **Rename an account everywhere** *(partly there)*: Give an account another name, and have its shortcuts and pinned buttons follow.
@@ -240,6 +245,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.8: The app itself
 
+- [ ] **Size and grouping of the tray panel**
+- [ ] **Search the settings**
 - [ ] **Sidebar and choice of visible pages**: Move between pages from a side menu, and hide or reorder the pages, apps and tray items you do not use.
 - [ ] **Remember the last view and window position**: The app reopens as you left it, and its window can float on top, be placed on a chosen screen or stay out of the taskbar.
 - [ ] **Keyboard shortcuts and command palette** *(partly there)*: Do things inside the app from the keyboard, or press a shortcut and type what you want to do.

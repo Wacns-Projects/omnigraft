@@ -179,6 +179,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - It reads the email address in a ChatGPT account's saved sign-in to show it in the
   list. It does not send it anywhere. For Claude and Antigravity it shows only whether
   the account is signed in, where it can tell.
+- Groups and notes you write are kept there as plain text.
 - The apps save their sign-ins in each account's folder there. Treat that folder
   as private, and do not share or upload it.
 - To check for updates, the installed app asks GitHub for this project's releases. As
@@ -186,7 +187,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
   added, and you can turn the check off.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
-  refresh token.
+  refresh token. The name of the plan is read from the same saved login.
 - To read ChatGPT and Antigravity usage, it runs `codex` or `agy` as that account
   and reads the answer. Those programs contact their own services, and may renew
   their own saved sign-in as they do in normal use.

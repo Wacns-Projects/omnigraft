@@ -9,7 +9,7 @@ internal partial class DetailsDialog : Window
     private readonly MainModel model;
     private readonly AccountRow row;
 
-    public DetailsDialog(Window owner, MainModel model, AccountRow row)
+    public DetailsDialog(Window? owner, MainModel model, AccountRow row)
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
