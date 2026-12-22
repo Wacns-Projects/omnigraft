@@ -180,6 +180,16 @@ public class RunningTests
         Assert.Empty(Running.AgentWork(all, 99));
     }
 
+    /// Only the start of PowerShell, which can take over half a minute on a busy build machine.
+    private static void WaitForWindow(Process process)
+    {
+        for (var waited = Stopwatch.StartNew(); Running.IsHidden(process.Id); Thread.Sleep(50))
+        {
+            Assert.False(process.HasExited, "PowerShell ended before it showed a window.");
+            Assert.True(waited.Elapsed < TimeSpan.FromMinutes(2), "PowerShell showed no window within two minutes.");
+        }
+    }
+
     [Fact]
     public void QuittingStopsAnAppThatOnlyHides()
     {
@@ -190,7 +200,7 @@ public class RunningTests
         using var process = Process.Start(start)!;
         try
         {
-            Assert.True(SpinWait.SpinUntil(() => !Running.IsHidden(process.Id), TimeSpan.FromSeconds(30)));
+            WaitForWindow(process);
             Running.Quit(process, TimeSpan.FromSeconds(1));
             Assert.True(process.HasExited);
         }
@@ -211,7 +221,7 @@ public class RunningTests
         using var process = Process.Start(start)!;
         try
         {
-            Assert.True(SpinWait.SpinUntil(() => !Running.IsHidden(process.Id), TimeSpan.FromSeconds(30)));
+            WaitForWindow(process);
             Thread.Sleep(500);
             Assert.Equal(expected, Running.Close(process, TimeSpan.FromSeconds(8)));
         }
