@@ -18,6 +18,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   Code's sign-in or the one you chose was used.
 - `omnigraft usage --json` names the sign-in in `source`.
 - Choose your own dates in **Tokens and cost**: a first and a last day, both included.
+- Split **Tokens and cost** by chat, then open a chat to see the time, model, tokens and
+  estimated price of each reply.
 
 ## 0.3.1
 

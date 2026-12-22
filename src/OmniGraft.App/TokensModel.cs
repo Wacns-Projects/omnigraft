@@ -14,9 +14,11 @@ internal sealed record TokenBar(string Spoken, double Height)
     public override string ToString() => Spoken;
 }
 
-/// <summary>One line of the list. Share is a percentage of the first line.</summary>
-internal sealed record TokenLine(string Name, string Detail, string Tokens, string Price, double Share)
+/// <summary>One line of the list. Share is a percentage of the largest line. Chat is the key of a chat that can be opened; it holds a folder, so it is never shown.</summary>
+internal sealed record TokenLine(string Name, string Detail, string Tokens, string Price, double Share, string Chat = "")
 {
+    public bool Opens => Chat.Length > 0;
+    public string OpenText => $"Show the replies of {Name}, {Detail}";
     public string PriceText => Price.Length > 0 ? Price : "-";
     public override string ToString() => $"{Name}, {Tokens} tokens, {(Price.Length > 0 ? Price : "no known price")}";
 }
@@ -25,6 +27,8 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
 internal sealed class TokensModel : Observable
 {
     internal const int MostLines = 50;
+    /// The list draws all of its lines at once.
+    internal const int MostReplies = 200;
     private const int MostDays = 62;
     private const string Every = "";
     /// Neither app was there before. An earlier day typed by mistake would need thousands of columns.
@@ -36,6 +40,9 @@ internal sealed class TokensModel : Observable
         /// The replies these figures are made of.
         public IReadOnlyList<(Account Account, TokenUse Use)> Uses { get; init; } = [];
         public DateTime Made { get; init; }
+        /// The chat whose replies the lines are, or "".
+        public string ChatName { get; init; } = "";
+        public string ChatNote { get; init; } = "";
     }
 
     private static readonly View Nothing = new("", "", "", "", "", "", "", [], "", "", "", [], "");
@@ -56,6 +63,7 @@ internal sealed class TokensModel : Observable
     /// The last dates that made sense, which are the ones on screen.
     private (DateTime First, DateTime Last) own;
     private string notADate = "";
+    private string? openChat;
     private int asked;
 
     public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting)
@@ -86,7 +94,7 @@ internal sealed class TokensModel : Observable
         Changed(nameof(Account));
     }
 
-    public Period Period { get => period; set { Set(ref period, value); notADate = ""; Changed(nameof(IsOwn)); _ = ShowAsync(); } }
+    public Period Period { get => period; set { if (value != period) openChat = null; Set(ref period, value); notADate = ""; Changed(nameof(IsOwn)); _ = ShowAsync(); } }
     public bool IsOwn => period == Period.Own;
     /// The first and last day of the person's own dates, both included. A box that was emptied hands back null.
     public DateTime? OwnFrom { get => ownFrom; set => Choose(value ?? ownFrom, ownTo); }
@@ -101,6 +109,7 @@ internal sealed class TokensModel : Observable
         Changed(nameof(OwnTo));
         Changed(nameof(DateProblem));
         if (ownFrom > ownTo) return;
+        if (own != (ownFrom, ownTo)) openChat = null;
         own = (ownFrom, ownTo);
         _ = ShowAsync();
     }
@@ -120,11 +129,11 @@ internal sealed class TokensModel : Observable
         Changed(nameof(DateProblem));
     }
 
-    public SplitBy Split { get => split; set { Set(ref split, value); _ = ShowAsync(); } }
+    public SplitBy Split { get => split; set { if (value != split) openChat = null; Set(ref split, value); _ = ShowAsync(); } }
     /// Whether the chart and the order of the list follow the price instead of the number of tokens.
     public bool ByPrice { get => byPrice; set { Set(ref byPrice, value); _ = ShowAsync(); } }
     /// A list that is being filled hands back null.
-    public string? Account { get => relisting ? null : account; set { if (value is null) return; Set(ref account, value); _ = ShowAsync(); } }
+    public string? Account { get => relisting ? null : account; set { if (value is null) return; if (value != account) openChat = null; Set(ref account, value); _ = ShowAsync(); } }
     public IReadOnlyList<KeyValuePair<string, string>> AccountChoices { get; private set; } = [];
 
     public string Total => view.Total;
@@ -140,6 +149,16 @@ internal sealed class TokensModel : Observable
     public string Highest => view.Highest;
     public IReadOnlyList<TokenLine> Lines => view.Lines;
     public string More => view.More;
+    /// A chat is named by its project and time, never by its text.
+    public string ChatName => view.ChatName;
+    public string ChatNote => view.ChatNote;
+    public bool InChat => view.ChatName.Length > 0;
+    public bool IsSplit => !InChat;
+
+    /// Lists the replies of a chat in place of the chats, until something else is chosen.
+    public Task OpenChatAsync(string chat) { openChat = chat; return ShowAsync(); }
+    public Task CloseChatAsync() { openChat = null; return ShowAsync(); }
+
     public string ChartName => byPrice ? "Estimated API price over time" : "Tokens over time";
     public bool HasUse => view.Lines.Count > 0;
     public bool IsEmpty => !counting && !HasUse && problem.Length == 0;
@@ -253,16 +272,18 @@ internal sealed class TokensModel : Observable
     private async Task ShowAsync()
     {
         var turn = ++asked;
-        var (uses, time, choice) = (Chosen(), now().LocalDateTime, (split, byPrice));
+        var (uses, time, choice) = (Chosen(), now().LocalDateTime, (split, byPrice, openChat));
         var (first, end, days) = Start(time);
         // Hundreds of thousands of replies take a moment to add up.
-        var made = await Task.Run(() => Make(uses, time, first, end, days, choice.split, choice.byPrice));
+        var made = await Task.Run(() => Make(uses, time, first, end, days, choice.split, choice.byPrice, choice.openChat));
         if (turn != asked) return; // Something else was chosen meanwhile.
         view = made with { Made = time };
+        // It has no replies left here, such as after its account was removed.
+        if (!InChat) openChat = null;
         Changed("");
     }
 
-    private static View Make(List<(Account Account, TokenCount Count)> accounts, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice)
+    private static View Make(List<(Account Account, TokenCount Count)> accounts, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat)
     {
         var every = accounts.SelectMany(a => a.Count.Uses.Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
         var chosen = every.Where(u => u.At >= first && u.At < end).ToList();
@@ -311,31 +332,55 @@ internal sealed class TokensModel : Observable
             SplitBy.Account => Key(u.Account),
             SplitBy.Model => u.Use.Model,
             SplitBy.Project => u.Use.Project.ToLowerInvariant(),
-            _ => $"{Key(u.Account)}/{u.Use.Session}",
+            _ => ChatKey(u.Account, u.Use),
         }).Select(g => (g.First().Account, First: g.MinBy(u => u.At), Sum: TokenSum.Of(g.Select(u => u.Use))))
             .OrderByDescending(g => Measure(g.Sum)).ThenByDescending(g => g.Sum.Total).ToList();
         var most = Measure(groups[0].Sum);
         var lines = groups.Take(MostLines).Select(g =>
         {
             var use = g.First.Use;
+            var chat = split == SplitBy.Chat ? ChatKey(g.Account, use) : "";
             var (name, detail) = split switch
             {
                 SplitBy.Account => (Title(g.Account), ""),
-                SplitBy.Model => (use.Model.Length > 0 ? use.Model : "Model not recorded", ""),
+                SplitBy.Model => (ModelOf(use), ""),
                 SplitBy.Project => (Folder(use.Project), use.Project),
                 _ => (Folder(use.Project), $"{g.First.At.ToString("g", Wording.Dates)}, {Title(g.Account)}"),
             };
-            return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum), most > 0 ? Measure(g.Sum) / most * 100 : 0);
+            return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum), most > 0 ? Measure(g.Sum) / most * 100 : 0, chat);
         }).ToList();
+        var note = groups.Count > MostLines ? $"The {MostLines} largest of {groups.Count:N0} are shown. Export has all of them." : "";
+
+        var (chatName, chatNote) = ("", "");
+        if (openChat is not null && chosen.Where(u => ChatKey(u.Account, u.Use) == openChat).OrderBy(u => u.At).ToList() is { Count: > 0 } replies)
+        {
+            var whole = TokenSum.Of(replies.Select(u => u.Use));
+            chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
+            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{replies.Count:N0} replies")} in this period, {Wording.Tokens(whole.Total)} tokens, {(PriceOf(whole) is { Length: > 0 } price ? price : "no known price")}. "
+                + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "");
+            var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use]))).ToList();
+            var largest = latest.Max(u => Measure(u.Sum));
+            // With seconds, because several replies can come within a minute.
+            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum),
+                largest > 0 ? Measure(u.Sum) / largest * 100 : 0)).ToList();
+            note = replies.Count > MostReplies ? $"The latest {MostReplies} of {replies.Count:N0} are shown. Export has all of them." : "";
+        }
 
         return new(Wording.Tokens(sum.Total), change, PriceOf(sum) is { Length: > 0 } all ? all : "Unknown",
             sum.Unpriced > 0 ? $"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price" : "",
             sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Dollars(sum.Saved)}" : "",
-            $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}",
-            bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {bars.MaxBy(b => b.Height)!.Spoken}" : "", lines,
-            groups.Count > MostLines ? $"The {MostLines} largest of {groups.Count:N0} are shown. Export has all of them." : "")
-            { Uses = chosen.Select(u => (u.Account, u.Use)).ToList() };
+            PartsOf(sum),
+            bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {bars.MaxBy(b => b.Height)!.Spoken}" : "", lines, note)
+            { Uses = chosen.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote };
     }
+
+    /// Its agents share the chat's own id, but another account can have the same one.
+    private static string ChatKey(Account account, TokenUse use) => $"{Key(account)}/{use.Session}";
+
+    private static string ModelOf(TokenUse use) => use.Model.Length > 0 ? use.Model : "Model not recorded";
+
+    private static string PartsOf(TokenSum sum) =>
+        $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}";
 
     /// "+" where part of the tokens has no known price, and nothing where none has.
     private static string PriceOf(TokenSum sum) => sum.Unpriced == sum.Total ? "" : Wording.Dollars(sum.Cost) + (sum.Unpriced > 0 ? "+" : "");

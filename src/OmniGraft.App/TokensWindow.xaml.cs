@@ -4,8 +4,10 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace OmniGraft.App;
 
@@ -16,6 +18,10 @@ internal partial class TokensWindow : Window
         DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(TokensWindow));
 
     private readonly TokensModel model;
+    /// The chat that was opened, or whose link has the keyboard.
+    private string chat = "";
+    /// The keyboard's place went while another window was in use.
+    private bool lost;
 
     public TokensWindow(TokensModel model)
     {
@@ -63,6 +69,25 @@ internal partial class TokensWindow : Window
                 foreach (var box in new[] { FirstDay, LastDay }) if (box.Text.Length == 0 && box.SelectedDate is { } day) box.Text = day.ToString("d", Wording.Dates);
             });
         };
+        // New lines, and opening or closing a chat, would take the keyboard's place in the window with them.
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not "" || FocusManager.GetFocusedElement(this) is not { } held) return;
+            var place = Holder(held);
+            if (held is Hyperlink || held == BackButton) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (place is not { IsVisible: false }) return;
+                // Taking the keyboard would bring this window in front of the one in use.
+                if (IsActive) FindPlace(); else lost = true;
+            });
+        };
+        // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
+        Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (!lost || !IsActive) return;
+            lost = false;
+            if (FocusManager.GetFocusedElement(this) is not { } held || held == this || Holder(held) is not { IsVisible: true }) FindPlace();
+        });
         // Windows tells a screen reader only when asked to.
         model.PropertyChanged += (_, e) =>
         {
@@ -80,6 +105,33 @@ internal partial class TokensWindow : Window
 
     /// The figures of a line go under its name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    private static UIElement? Holder(IInputElement held) => held as UIElement ?? (held as Hyperlink)?.Parent as UIElement;
+
+    internal void FindPlace()
+    {
+        // A new line has no link until it is laid out.
+        List.UpdateLayout();
+        if (BackButton.Focus()) return;
+        var line = List.Items.Cast<TokenLine>().FirstOrDefault(l => l.Opens && l.Chat == chat);
+        var link = line is not null && List.ItemContainerGenerator.ContainerFromItem(line) is ContentPresenter row ? List.ItemTemplate.FindName("OpenLink", row) as Hyperlink : null;
+        if (link?.Focus() != true) SplitChoice.Focus();
+    }
+
+    private void Remember(object sender, RoutedEventArgs e) => chat = (((Hyperlink)sender).DataContext as TokenLine)?.Chat ?? chat;
+
+    private async void OpenChat(object sender, RoutedEventArgs e)
+    {
+        // A screen reader can press it without going there first.
+        ((Hyperlink)sender).Focus();
+        await model.OpenChatAsync(((TokenLine)((Hyperlink)sender).DataContext).Chat);
+    }
+
+    private async void CloseChat(object sender, RoutedEventArgs e)
+    {
+        BackButton.Focus();
+        await model.CloseChatAsync();
+    }
 
     private async void Count(object sender, RoutedEventArgs e) => await model.CountAsync();
     private void CloseWindow(object sender, RoutedEventArgs e) => Close();

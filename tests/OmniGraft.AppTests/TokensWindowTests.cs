@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -292,6 +293,191 @@ public sealed class TokensWindowTests
             needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             if (text.TextWrapping == TextWrapping.NoWrap) Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
         }
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(304, 1)]
+    [InlineData(580, 2)]
+    [InlineData(920, 2)]
+    public void A_chat_opens_and_closes_with_the_keyboard_and_fits(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new DemoBackend();
+            var all = backend.Accounts().ToList();
+            var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default) { Split = SplitBy.Chat };
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width };
+            window.Show();
+            async Task Settle()
+            {
+                while (!model.CanCount) await Task.Delay(20);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            async Task Until(Func<bool> done) { while (!done()) await Task.Delay(20); await Settle(); }
+            await Settle();
+            var (back, split) = ((Button)window.FindName("BackButton"), (ComboBox)window.FindName("SplitChoice"));
+            IInputElement Focused() => FocusManager.GetFocusedElement(window);
+            string Chat() => ((TokenLine)Assert.IsType<Hyperlink>(Focused()).DataContext).Chat;
+            List<Hyperlink> Links() => Inside<TextBlock>(window).Where(t => t is { Name: "Linked", IsVisible: true }).Select(t => t.Inlines.OfType<Hyperlink>().Single()).ToList();
+            var links = Links();
+            Assert.Equal(model.Lines.Count, links.Count);
+            Assert.All(links, l => Assert.True(l.Focusable && KeyboardNavigation.GetIsTabStop(l)));
+            Assert.StartsWith("Show the replies of ", System.Windows.Automation.AutomationProperties.GetName(links[2]));
+
+            // Tab goes from the box to the first chat.
+            split.Focus();
+            split.MoveFocus(new(FocusNavigationDirection.Next));
+            Assert.Same(links[0], Focused());
+
+            var chosen = model.Lines[2].Chat;
+            links[2].Focus();
+            links[2].RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+            await Until(() => model.InChat);
+            Assert.Equal((back, true, false), (Focused(), back.IsVisible, split.IsVisible));
+            Assert.Equal(12, model.Lines.Count);
+            // A reply has nothing to open, so Tab passes it by.
+            back.MoveFocus(new(FocusNavigationDirection.Next));
+            Assert.IsNotType<Hyperlink>(Focused());
+            back.Focus();
+
+            // Every word of it fits the width.
+            var root = (FrameworkElement)window.FindName("Root");
+            foreach (var text in Inside<TextBlock>(window).Where(t => t.IsVisible && t.Text.Length > 0))
+            {
+                var needs = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontWeight = text.FontWeight, FontFamily = text.FontFamily };
+                needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (text.TextWrapping == TextWrapping.NoWrap) Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
+                Assert.InRange(text.TransformToAncestor(root).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 0, root.ActualWidth);
+            }
+
+            // A renamed account and a new count leave it open.
+            var at = all.FindIndex(a => a.Provider == Provider.Claude && !a.IsDefault);
+            all[at] = all[at] with { Name = "renamed" };
+            await model.CountAsync();
+            await Settle();
+            Assert.Equal((true, back), (model.InChat, Focused()));
+
+            back.RaiseEvent(new(ButtonBase.ClickEvent));
+            await Until(() => model.IsSplit);
+            Assert.Equal(chosen, Chat());
+            // New lines take the place of the old ones, and the keyboard stays on the same chat.
+            var old = Focused();
+            await model.CountAsync();
+            await Settle();
+            Assert.NotSame(old, Focused());
+            Assert.Equal(chosen, Chat());
+
+            // Gone while it was open, so there is no link to go back to.
+            all[at] = all[at] with { Name = "work" };
+            await model.CountAsync();
+            model.Account = $"{all[at].Provider}/{all[at].DataDir}";
+            await Until(() => model.HasUse && model.Lines.All(l => l.Detail.EndsWith("Claude: work")));
+            var gone = model.Lines[0];
+            Links().Single(l => ((TokenLine)l.DataContext).Chat == gone.Chat).DoClick();
+            await Until(() => model.InChat);
+            Assert.Same(back, Focused());
+            all.RemoveAt(at);
+            await model.CountAsync();
+            await Settle();
+            Assert.Equal((true, split), (model.IsSplit, Focused()));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    /// What a click on a window does. Activate() works only while Windows lets the tests come to the front.
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern nint SetActiveWindow(nint window);
+
+    [Fact]
+    public void A_count_keeps_the_place_in_the_window_without_bringing_it_in_front() => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend();
+        var all = backend.Accounts().ToList();
+        var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default) { Split = SplitBy.Chat };
+        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var search = new TextBox();
+        var other = new Window { Content = search, Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        other.Show();
+        async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        async Task Until(Func<bool> done) { while (!done()) await Task.Delay(20); await Settle(); }
+        await Until(() => model.CanCount);
+        Hyperlink Link(int line) => Inside<TextBlock>(window).Where(t => t is { Name: "Linked", IsVisible: true }).ElementAt(line).Inlines.OfType<Hyperlink>().Single();
+        void InOther() => Assert.Equal((false, search), (window.IsActive, Keyboard.FocusedElement));
+
+        static void Use(Window one) => SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(one).Handle);
+
+        // The new link of the same chat waits for the window to be used again.
+        var (old, chat) = (Link(2), model.Lines[2].Chat);
+        old.Focus();
+        Assert.True(window.IsActive);
+        search.Focus();
+        InOther();
+        await model.CountAsync();
+        await Settle();
+        InOther();
+        Use(window);
+        await Settle();
+        var now = Assert.IsType<Hyperlink>(Keyboard.FocusedElement);
+        Assert.NotSame(old, now);
+        Assert.Equal(chat, ((TokenLine)now.DataContext).Chat);
+
+        // A place chosen meanwhile is left alone.
+        search.Focus();
+        await model.CountAsync();
+        await Settle();
+        ((UIElement)window.FindName("SplitChoice")).Focus();
+        await Settle();
+        Assert.Same(window.FindName("SplitChoice"), Keyboard.FocusedElement);
+        now = Link(2);
+        now.Focus();
+
+        // So does the button, and what is left when its chat is gone.
+        now.DoClick();
+        search.Focus();
+        await Until(() => model.InChat);
+        InOther();
+        Use(window);
+        await Settle();
+        Assert.Same(window.FindName("BackButton"), Keyboard.FocusedElement);
+        search.Focus();
+        all.RemoveAll(a => chat.StartsWith($"{a.Provider}/{a.DataDir}/"));
+        await model.CountAsync();
+        await Until(() => model.IsSplit);
+        InOther();
+        Use(window);
+        await Settle();
+        Assert.Same(window.FindName("SplitChoice"), Keyboard.FocusedElement);
+        other.Close();
+        window.Close();
+    });
+
+    [Fact]
+    public void The_place_is_found_among_lines_that_were_not_drawn_yet() => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend();
+        var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default) { Split = SplitBy.Chat };
+        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        while (!model.CanCount) await Task.Delay(20);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var chat = model.Lines[2].Chat;
+        Inside<TextBlock>(window).Where(t => t is { Name: "Linked", IsVisible: true }).ElementAt(2).Inlines.OfType<Hyperlink>().Single().Focus();
+        var (list, undrawn) = ((ItemsControl)window.FindName("List"), 0);
+        // Comes after the list took the new lines and before Windows draws them.
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not "" || list.ItemContainerGenerator.ContainerFromIndex(2) is not { } row || VisualTreeHelper.GetChildrenCount(row) > 0) return;
+            undrawn++;
+            window.FindPlace();
+            Assert.Equal(chat, ((TokenLine)Assert.IsType<Hyperlink>(FocusManager.GetFocusedElement(window)).DataContext).Chat);
+        };
+        await model.CountAsync();
+        Assert.True(undrawn > 0);
         window.Close();
     });
 
