@@ -140,7 +140,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **A limit in detail**: Opens a limit to show more about it, such as the models it covers.
 - [x] **Order the apps**: Puts the apps in any order.
 - [x] **Pin limits**: Keeps chosen limits at the top of each account.
-- [ ] **Organisations and team accounts**: Reads the limits of the organisation in use, and marks team accounts.
+- [x] **Team accounts**: Marks accounts on a Team, Business or Enterprise plan.
+- [ ] **Organisation in use**: Reads the limits of the Claude organisation in use.
 - [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.

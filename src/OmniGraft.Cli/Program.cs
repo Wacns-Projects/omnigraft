@@ -215,7 +215,7 @@ static async Task<int> ShowUsage(Input input)
         WriteJson(readings.Select(r => new
         {
             app = Providers.Key(r.Account.Provider), name = r.Account.Name,
-            plan = r.Usage.Plan, source = r.Usage.Source, savedResets = r.Usage.SavedResets?.Count,
+            plan = r.Usage.Plan, team = r.Usage.IsTeam, source = r.Usage.Source, savedResets = r.Usage.SavedResets?.Count,
             credits = r.Usage.Spending?.Balance, unlimitedCredits = r.Usage.Spending?.Unlimited == true, extraUsageSpent = r.Usage.Spending?.Spent, extraUsageAllowed = r.Usage.Spending?.Allowed, stopped = r.Usage.Stopped,
             limits = r.Usage.Limits.Select(l => new
             {
