@@ -12,12 +12,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | Version | Theme | Features |
 |---|---|---|
 | 0.2 | See everything at a glance | Done |
-| 0.3 | Tokens, cost and history | 35 |
+| 0.3 | Tokens, cost and history | 36 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 50 |
-| 0.8 | The app itself | 43 |
+| 0.8 | The app itself | 44 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
