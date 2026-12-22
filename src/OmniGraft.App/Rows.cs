@@ -41,6 +41,8 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     public string Caption => $"{Name} {(ShowsUsed ? "used" : "left")}";
     private bool ShowsUsed { get; init; }
     public bool IsExtra { get; private init; }
+    /// The person keeps it at the top.
+    public bool IsPinned { get; init; }
 
     public bool ShowsPace => Pace is not null;
     public GridLength BeforePace => new(Pace ?? 0, GridUnitType.Star);
@@ -167,7 +169,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public override string ToString() => Spoken;
 
     /// The limits the person wants to see, in their order.
-    public IReadOnlyList<(Limit Limit, string Label)> Chosen { get; set; } = [];
+    public IReadOnlyList<(Limit Limit, string Label, bool Pinned)> Chosen { get; set; } = [];
     /// A limit for one kind of work only counts when there is no other.
     private IEnumerable<Limit> Main => Chosen.Any(l => !l.Limit.Extra) ? Chosen.Where(l => !l.Limit.Extra).Select(l => l.Limit) : Chosen.Select(l => l.Limit);
     public double? LowestLeft => Chosen.Count == 0 ? null : Main.Min(l => l.Remaining);
@@ -191,8 +193,16 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool IsFolded => CanFold && !unfolded;
     public void Fold() { unfolded = !unfolded; Changed(""); }
     public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
-    /// The limit with the least left, for the one line.
-    public LimitRow? Tightest => (limits.Any(l => !l.IsExtra) ? limits.Where(l => !l.IsExtra) : limits).MinBy(l => l.Remaining);
+    /// The limit with the least left, for the one line. A pinned one goes first, as the badge still tells that another is low.
+    /// Old figures have no badge, so there it does not hide a low one.
+    public LimitRow? Tightest
+    {
+        get
+        {
+            var lowest = (limits.Any(l => !l.IsExtra) ? limits.Where(l => !l.IsExtra) : limits).MinBy(l => l.Remaining);
+            return !IsCurrent && lowest is { IsLow: true } ? lowest : limits.Where(l => l.IsPinned).MinBy(l => l.Remaining) ?? lowest;
+        }
+    }
     /// Only the person's own order can be changed by hand.
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;

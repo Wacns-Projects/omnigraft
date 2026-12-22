@@ -15,20 +15,21 @@ internal enum Layout { Full, Lines, FoldPlenty, Cards }
 /// <summary>What stands out about an account, the most urgent first.</summary>
 internal enum Standing { UsedUp, Low, ResetsSoon, MostLeft, None }
 
-/// <summary>The person's choice for one limit of an app. The list they are in is also their order.</summary>
-internal sealed record LimitChoice(Provider App, string Name, string Label = "", bool Hidden = false);
+/// <summary>The person's choice for one limit of an app. The list they are in is also their order, after the pinned ones.</summary>
+internal sealed record LimitChoice(Provider App, string Name, string Label = "", bool Hidden = false, bool Pinned = false);
 
 /// <summary>Which limits are shown, under which names and in what order.</summary>
 internal static class Listing
 {
-    /// Limits without a choice come last, as the service sends them.
-    public static IReadOnlyList<(Limit Limit, string Label)> Choose(IEnumerable<Limit> limits, Provider app, Settings settings)
+    /// Pinned limits come first. Limits without a choice come last, as the service sends them.
+    public static IReadOnlyList<(Limit Limit, string Label, bool Pinned)> Choose(IEnumerable<Limit> limits, Provider app, Settings settings)
     {
         var chosen = limits.Select(l => (Limit: l, At: settings.Limits.FindIndex(c => c.App == app && c.Name == l.Name)))
             .Where(l => l.At < 0 || !settings.Limits[l.At].Hidden)
             .OrderBy(l => l.At < 0 ? int.MaxValue : l.At)
-            .Select(l => (l.Limit, l.At >= 0 && settings.Limits[l.At].Label is { Length: > 0 } label ? label : l.Limit.Name));
-        return (settings.TightestFirst ? chosen.OrderBy(l => l.Limit.Remaining) : chosen).ToList();
+            .Select(l => (l.Limit, l.At >= 0 && settings.Limits[l.At].Label is { Length: > 0 } label ? label : l.Limit.Name, Pinned: l.At >= 0 && settings.Limits[l.At].Pinned))
+            .OrderBy(l => !l.Pinned);
+        return (settings.TightestFirst ? chosen.ThenBy(l => l.Pinned ? 0 : l.Limit.Remaining) : chosen).ToList();
     }
 
     public static IEnumerable<AccountRow> Sort(IEnumerable<AccountRow> rows, SortBy by) => by switch

@@ -22,6 +22,9 @@ Versions follow [Semantic Versioning](https://semver.org).
   estimated price of each reply.
 - Put the apps in any order with the arrows in **Settings**. The list, the panel and the menu
   near the clock follow it.
+- Pin a limit in **Settings > Choose limits** to keep it at the top of each account. Where an
+  account takes one line, the pinned limit is the one shown, unless old figures say that
+  another one is low.
 
 ## 0.3.1
 

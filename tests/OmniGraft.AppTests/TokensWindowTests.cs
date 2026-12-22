@@ -253,6 +253,58 @@ public sealed class TokensWindowTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
+    public void Pinning_a_limit_moves_its_line_and_keeps_the_keyboard_on_the_pin(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend());
+            await model.LoadAsync();
+            await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+            var dialog = new LimitsDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+            dialog.Show();
+            async Task Settle() => await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            List<LimitLine> Lines() => Inside<CheckBox>(dialog).Select(b => (LimitLine)b.DataContext).ToList();
+            async Task Toggle(int line)
+            {
+                await Settle();
+                // As a screen reader does it, which is no click.
+                var pin = Inside<ToggleButton>(dialog).Where(b => b.Name == "PinButton").ElementAt(line);
+                var name = AutomationProperties.GetName(pin);
+                ((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(pin)).Toggle();
+                await Settle();
+                var focused = Assert.IsType<ToggleButton>(FocusManager.GetFocusedElement(dialog));
+                Assert.Equal(name, AutomationProperties.GetName(focused));
+                Assert.Equal(((LimitLine)focused.DataContext).Pinned, focused.IsChecked);
+            }
+            await Toggle(1);
+            var lines = Lines();
+            Assert.Equal(["Weekly", "5-hour"], lines.Take(2).Select(l => l.Name));
+            Assert.Equal((true, "Claude", ""), (lines[0].Pinned, lines[0].Heading, lines[1].Heading));
+            // Neither can pass the other, which would put a pinned one below.
+            Assert.False(lines[0].CanGoUp || lines[0].CanGoDown || lines[1].CanGoUp);
+            Assert.Equal("Weekly", model.Groups[0].Rows[0].Limits[0].Name);
+            Assert.Equal(lines.Select(l => l.Choice), model.LimitChoices());
+            // A second one goes below the first, and the first one below it when it is let go.
+            await Toggle(1);
+            Assert.Equal(["Weekly", "5-hour"], Lines().Take(2).Select(l => l.Name));
+            await Toggle(0);
+            Assert.Equal(["5-hour", "Weekly"], Lines().Take(2).Select(l => l.Name));
+            Assert.Equal([true, false], model.LimitChoices().Take(2).Select(c => c.Pinned));
+
+            var list = (FrameworkElement)dialog.FindName("List");
+            Rect Place(FrameworkElement e) => e.TransformToAncestor(list).TransformBounds(new(0, 0, e.ActualWidth, e.ActualHeight));
+            Assert.All(Inside<ButtonBase>(list).Where(b => b.Name.EndsWith("Button")), b => Assert.InRange(Place(b).Right, 1, list.ActualWidth + 0.5));
+            Assert.All(Inside<CheckBox>(list), b => Assert.True(b.ActualWidth >= 100, $"{b.ActualWidth}"));
+            dialog.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
     public void Moving_an_app_keeps_the_keyboard_on_an_arrow_and_every_arrow_fits(double scale) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;

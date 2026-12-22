@@ -9,7 +9,7 @@
   <DockPanel x:Name="Root" Background="Transparent">
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="24,16,24,12"
-               Text="Untick a limit to hide it. A hidden limit raises no notification and isn’t counted as the lowest. You can also give a limit a name of your own." />
+               Text="Untick a limit to hide it. A hidden limit raises no notification and isn’t counted as the lowest. You can also give a limit a name of your own. A pinned limit stays at the top of each account, and is the one shown where an account takes one line." />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,0">
         <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Text="No limits have been read yet. Refresh the usage first." />
@@ -26,6 +26,21 @@
                   <Button DockPanel.Dock="Right" Width="34" Padding="0" Margin="8,0,0,0" VerticalAlignment="Stretch" x:Name="UpButton" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}">
                     <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />
                   </Button>
+                  <ToggleButton DockPanel.Dock="Right" Width="34" Padding="0" Margin="8,0,0,0" VerticalAlignment="Stretch" x:Name="PinButton" IsChecked="{Binding Pinned}" ToolTip="{Binding PinSpoken}" AutomationProperties.Name="{Binding PinSpoken}">
+                    <TextBlock>
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+                          <Setter Property="Text" Value="&#xE718;" />
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding Pinned}" Value="True">
+                              <Setter Property="Text" Value="&#xE841;" />
+                              <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </ToggleButton>
                   <TextBox DockPanel.Dock="Right" Width="170" MaxLength="30" Text="{Binding Label, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding NameSpoken}" />
                   <CheckBox IsChecked="{Binding Shown}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ShowSpoken}">
                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
