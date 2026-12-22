@@ -46,15 +46,22 @@ internal sealed class LiveBackend : IBackend
     private static string StartCommand => $"\"{Environment.ProcessPath}\" --background";
     private readonly AccountStore store = new(AccountStore.DefaultRoot);
 
-    public IReadOnlyList<Account> Accounts() => store.All();
+    public IReadOnlyList<Account> Accounts()
+    {
+        var all = store.All();
+        // A copy with accounts of its own must not fill the person's Start menu.
+        if (Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "") Shortcuts.SyncStartMenu(all, Environment.ProcessPath!);
+        return all;
+    }
     public bool Installed(Provider provider) => Apps.FindDesktop(provider) is not null;
 
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)
     {
         var processes = Running.Snapshot();
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
-        return accounts.Select(a => (Account: a, Id: Running.Find(a, processes, apps[a.Provider])))
-            .Where(a => a.Id is not null).Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Id!.Value))).ToList();
+        var open = accounts.Select(a => (Account: a, Id: Running.Find(a, processes, apps[a.Provider]))).Where(a => a.Id is not null).ToList();
+        foreach (var (account, id) in open) Taskbar.Dress(account, id!.Value, Environment.ProcessPath!, AccountStore.DefaultRoot);
+        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Id!.Value))).ToList();
     }
 
     public SignIn ReadSignIn(Account account) => SignIn.Read(account);

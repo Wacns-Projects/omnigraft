@@ -10,18 +10,58 @@ public static class Shortcuts
 
     /// Creates a desktop shortcut running: launcherExe --open provider name. Returns its path.
     public static string Create(Account account, string launcherExe) =>
-        Create(account, launcherExe, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+        Create(account, launcherExe, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+            AccountIcon.For(account, AccountStore.DefaultRoot));
+
+    internal static string ArgumentsFor(Account account) => $"--open {Providers.Key(account.Provider)} {account.Name}";
+    internal static string TitleFor(Account account) => $"{Providers.Label(account.Provider)} ({account.Name})";
+
+    private static string StartMenu =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "OmniGraft accounts");
+
+    /// Gives every extra account an entry in the Start menu, and takes away those of accounts that are gone.
+    public static void SyncStartMenu(IEnumerable<Account> accounts, string launcherExe) =>
+        Sync(accounts, launcherExe, StartMenu, a => AccountIcon.For(a, AccountStore.DefaultRoot));
+
+    public static void ClearStartMenu(string launcherExe) => Sync([], launcherExe, StartMenu, _ => null);
+
+    internal static void Sync(IEnumerable<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
+    {
+        var wanted = accounts.Where(a => !a.IsDefault).ToList();
+        try
+        {
+            if (Directory.Exists(folder))
+                foreach (var file in Directory.GetFiles(folder, "*.lnk"))
+                    if (OpensAny(file, launcherExe) && !wanted.Any(a => Opens(file, launcherExe, ArgumentsFor(a)))) File.Delete(file);
+            foreach (var account in wanted)
+            {
+                var path = Path.Combine(folder, TitleFor(account) + ".lnk");
+                if (Path.Exists(path)) continue;
+                Directory.CreateDirectory(folder);
+                Create(account, launcherExe, folder, icon(account));
+            }
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+        }
+        // The accounts can still be opened from OmniGraft.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { }
+    }
+
+    private static bool OpensAny(string path, string target)
+    {
+        try { return Read(path) is var link && Files.Same(link.Target, target) && link.Arguments.StartsWith("--open ", StringComparison.Ordinal); }
+        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+    }
 
     /// A shortcut of the same name that opens something else is left alone, and this one gets a number.
-    public static string Create(Account account, string launcherExe, string folder)
+    public static string Create(Account account, string launcherExe, string folder, string? icon = null)
     {
         // Windows gives no Desktop inside an Antigravity account, and the current folder would be used instead.
         if (folder.Length == 0)
             throw new GraftException("Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal.");
         launcherExe = Path.GetFullPath(launcherExe);
         var label = Providers.Label(account.Provider);
-        var arguments = $"--open {Providers.Key(account.Provider)} {account.Name}";
-        var title = $"{label} ({account.Name})";
+        var arguments = ArgumentsFor(account);
+        var title = TitleFor(account);
         var path = Path.Combine(folder, title + ".lnk");
         for (var n = 2; Path.Exists(path) && !Opens(path, launcherExe, arguments); n++)
             path = Path.Combine(folder, $"{title} {n}.lnk");
@@ -32,7 +72,8 @@ public static class Shortcuts
             link.SetArguments(arguments);
             link.SetWorkingDirectory(Path.GetDirectoryName(launcherExe)!);
             link.SetDescription($"Opens {label} as {account.Name}");
-            link.SetIconLocation(IconFor(Apps.FindDesktop(account.Provider), launcherExe), 0);
+            link.SetIconLocation(icon ?? IconFor(Apps.FindDesktop(account.Provider), launcherExe), 0);
+            if (!account.IsDefault) Taskbar.Identify(link, account);
             ((IPersistFile)link).Save(path, true);
         }
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException)

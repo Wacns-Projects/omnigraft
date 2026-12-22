@@ -20,7 +20,7 @@ internal static class Program
     {
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
-            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => ForgetStartup()).Run();
+            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { ForgetStartup(); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).Run();
 
         Options options;
         try { options = Options.Parse(args); }
@@ -30,7 +30,9 @@ internal static class Program
         {
             try
             {
-                Launcher.Open(ForShortcut(new AccountStore(AccountStore.DefaultRoot), open.Provider, open.Name));
+                var account = ForShortcut(new AccountStore(AccountStore.DefaultRoot), open.Provider, open.Name);
+                Launcher.Open(account);
+                Taskbar.DressWhenShown(account, Environment.ProcessPath!, AccountStore.DefaultRoot, TimeSpan.FromSeconds(30));
                 return 0;
             }
             catch (Exception e)
@@ -166,6 +168,11 @@ internal sealed class Session
 
         Every(TimeSpan.FromMinutes(10), () => model.RefreshAsync());
         Every(TimeSpan.FromSeconds(5), () => Watching ? model.PollAsync() : Task.CompletedTask);
+        // A window that appears while nobody looks at the list still needs its own taskbar button.
+        var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };
+        var watcher = new Taskbar.Watcher(soon.Start);
+        app.Exit += (_, _) => watcher.Dispose();
         window.IsVisibleChanged += async (_, _) => { if (Watching) await model.PollAsync(); };
         window.StateChanged += async (_, _) => { if (Watching) await model.PollAsync(); };
 

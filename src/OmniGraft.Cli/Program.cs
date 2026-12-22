@@ -124,6 +124,7 @@ static int Open(Input input)
     Launcher.Open(account);
     Console.WriteLine($"Opening {Title(account)}.");
     if (!account.IsDefault && SignIn.Caution(account.Provider) is { } caution && SignIn.Read(account).SignedIn == false) Console.WriteLine(caution);
+    if (FindLauncher() is { } launcher) Taskbar.DressWhenShown(account, launcher, AccountStore.DefaultRoot, TimeSpan.FromSeconds(15));
     return 0;
 }
 
