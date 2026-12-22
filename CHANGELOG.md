@@ -32,6 +32,10 @@ Versions follow [Semantic Versioning](https://semver.org).
   organisation's limits.
 - See a year of activity in **Tokens and cost**, with a square for each day, your streak now
   and your longest streak. Point at a day, or use the arrow keys, to read its figures.
+- Show only some models or projects in **Tokens and cost**: **Filter** narrows the totals, the
+  chart, the list, the calendar and the exported file.
+- `omnigraft tokens` takes your own dates with `--from` and `--to`, and counts only some models
+  or folders with `--model` and `--project`.
 
 ## 0.3.1
 

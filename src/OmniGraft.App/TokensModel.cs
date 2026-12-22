@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Windows;
 using OmniGraft.Core;
 
@@ -21,6 +22,26 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
     public string OpenText => $"Show the replies of {Name}, {Detail}";
     public string PriceText => Price.Length > 0 ? Price : "-";
     public override string ToString() => $"{Name}, {Tokens} tokens, {(Price.Length > 0 ? Price : "no known price")}";
+}
+
+/// <summary>A model or project the window can be narrowed to. Name is its path when two projects have the same name. Chosen is shared by the whole list.</summary>
+internal sealed class FilterChoice((string Key, string Name, string Path) what, HashSet<string> chosen, Action changed) : Observable
+{
+    public (string Key, string Name, string Path) What => what;
+    public string Name => what.Name;
+    /// Null, or an empty tip would show.
+    public string? Path => what.Path.Length > 0 ? what.Path : null;
+    public bool IsChosen
+    {
+        get => chosen.Contains(what.Key);
+        set
+        {
+            if (value ? !chosen.Add(what.Key) : !chosen.Remove(what.Key)) return;
+            Changed();
+            changed();
+        }
+    }
+    public void Look() => Changed(nameof(IsChosen));
 }
 
 /// <summary>The tokens window: what was used in a period, over time and split up. Used from the UI thread only.</summary>
@@ -65,6 +86,9 @@ internal sealed class TokensModel : Observable
     private (DateTime First, DateTime Last) own;
     private string notADate = "";
     private string? openChat;
+    /// Empty shows everything. Not saved, because a window that opens with parts missing would puzzle.
+    private readonly HashSet<string> models = [], projects = new(StringComparer.OrdinalIgnoreCase);
+    private bool filterOpen;
     private int asked;
 
     public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting)
@@ -137,6 +161,43 @@ internal sealed class TokensModel : Observable
     public string? Account { get => relisting ? null : account; set { if (value is null) return; if (value != account) openChat = null; Set(ref account, value); _ = ShowAsync(); } }
     public IReadOnlyList<KeyValuePair<string, string>> AccountChoices { get; private set; } = [];
 
+    /// Every model and project of the chosen accounts, whatever the period.
+    public ObservableCollection<FilterChoice> Models { get; } = [];
+    public ObservableCollection<FilterChoice> Projects { get; } = [];
+    public bool CanFilter => Models.Count > 0;
+    public bool IsFilterOpen { get => filterOpen && CanFilter; set { Set(ref filterOpen, value); } }
+    public bool IsFiltered => models.Count + projects.Count > 0;
+    public string FilterText => IsFiltered ? "F_ilter: " + string.Join(", ", new[] { Many(models.Count, "model"), Many(projects.Count, "project") }.Where(t => t.Length > 0)) : "F_ilter";
+    private static string Many(int count, string what) => count switch { 0 => "", 1 => $"1 {what}", _ => $"{count:N0} {what}s" };
+
+    public void ShowEverything()
+    {
+        models.Clear();
+        projects.Clear();
+        foreach (var choice in Models.Concat(Projects)) choice.Look();
+        Filtered();
+    }
+
+    private void Filtered()
+    {
+        openChat = null;
+        Changed(nameof(IsFiltered));
+        Changed(nameof(FilterText));
+        _ = ShowAsync();
+    }
+
+    /// Changes only what is different, so that the keyboard stays where it is.
+    private void Fill(ObservableCollection<FilterChoice> list, List<(string Key, string Name, string Path)> wanted, HashSet<string> chosen)
+    {
+        var stays = wanted.ToHashSet();
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            while (i < list.Count && !stays.Contains(list[i].What)) list.RemoveAt(i);
+            if (i == list.Count || list[i].What != wanted[i]) list.Insert(i, new(wanted[i], chosen, Filtered));
+        }
+        while (list.Count > wanted.Count) list.RemoveAt(list.Count - 1);
+    }
+
     public string Total => view.Total;
     public string Change => view.Change;
     public string Price => view.Price;
@@ -169,6 +230,7 @@ internal sealed class TokensModel : Observable
     public string ChartName => byPrice ? "Estimated API price over time" : "Tokens over time";
     public bool HasUse => view.Lines.Count > 0;
     public bool IsEmpty => !counting && !HasUse && problem.Length == 0;
+    public string EmptyText => IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
 
     /// What is being counted, or when that was last done.
     public string State => counting ? state : done is { } at ? $"Counted {Wording.At(at, now())}" : "";
@@ -281,20 +343,39 @@ internal sealed class TokensModel : Observable
         var turn = ++asked;
         var (uses, time, choice) = (Chosen(), now().LocalDateTime, (split, byPrice, openChat));
         var (first, end, days) = Start(time);
+        var (onlyModels, onlyProjects) = (models.ToHashSet(models.Comparer), projects.ToHashSet(projects.Comparer));
         var weekStart = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
         // Hundreds of thousands of replies take a moment to add up.
-        var (made, madeYear) = await Task.Run(() => (Make(uses, time, first, end, days, choice.split, choice.byPrice, choice.openChat),
-            ActivityYear.Of(uses.SelectMany(a => a.Count.Uses), uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max(), DateOnly.FromDateTime(time), choice.byPrice, weekStart)));
+        var (made, madeYear, allModels, allProjects) = await Task.Run(() =>
+        {
+            var all = uses.SelectMany(a => a.Count.Uses);
+            var (inModels, inProjects) = (all.Select(u => u.Model).ToHashSet(models.Comparer), all.Select(u => u.Project).ToHashSet(projects.Comparer));
+            // What another account had, or one that was removed, has no box any more to take it off with.
+            onlyModels.IntersectWith(inModels);
+            onlyProjects.IntersectWith(inProjects);
+            bool Fits(TokenUse u) => (onlyModels.Count == 0 || onlyModels.Contains(u.Model)) && (onlyProjects.Count == 0 || onlyProjects.Contains(u.Project));
+            var shared = inProjects.CountBy(Folder, StringComparer.CurrentCultureIgnoreCase).Where(f => f.Value > 1).Select(f => f.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+            return (Make(uses, Fits, time, first, end, days, choice.split, choice.byPrice, choice.openChat),
+                ActivityYear.Of(all.Where(Fits), uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max(), DateOnly.FromDateTime(time), choice.byPrice, weekStart),
+                Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
+        });
         if (turn != asked) return; // Something else was chosen meanwhile.
+        models.IntersectWith(onlyModels);
+        projects.IntersectWith(onlyProjects);
+        Fill(Models, allModels, models);
+        Fill(Projects, allProjects, projects);
         (view, year) = (made with { Made = time }, madeYear);
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
     }
 
-    private static View Make(List<(Account Account, TokenCount Count)> accounts, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat)
+    private static List<(string Key, string Name, string Path)> Sorted(IEnumerable<(string Key, string Name, string Path)> choices) =>
+        choices.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+
+    private static View Make(List<(Account Account, TokenCount Count)> accounts, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat)
     {
-        var every = accounts.SelectMany(a => a.Count.Uses.Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
+        var every = accounts.SelectMany(a => a.Count.Uses.Where(fits).Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
         var chosen = every.Where(u => u.At >= first && u.At < end).ToList();
         if (chosen.Count == 0) return Nothing;
         // How far the period has come.
@@ -352,7 +433,7 @@ internal sealed class TokensModel : Observable
             var (name, detail) = split switch
             {
                 SplitBy.Account => (Title(g.Account), ""),
-                SplitBy.Model => (ModelOf(use), ""),
+                SplitBy.Model => (ModelOf(use.Model), ""),
                 SplitBy.Project => (Folder(use.Project), use.Project),
                 _ => (Folder(use.Project), $"{g.First.At.ToString("g", Wording.Dates)}, {Title(g.Account)}"),
             };
@@ -370,7 +451,7 @@ internal sealed class TokensModel : Observable
             var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use]))).ToList();
             var largest = latest.Max(u => Measure(u.Sum));
             // With seconds, because several replies can come within a minute.
-            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum),
+            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum),
                 largest > 0 ? Measure(u.Sum) / largest * 100 : 0)).ToList();
             note = replies.Count > MostReplies ? $"The latest {MostReplies} of {replies.Count:N0} are shown. Export has all of them." : "";
         }
@@ -386,7 +467,7 @@ internal sealed class TokensModel : Observable
     /// Its agents share the chat's own id, but another account can have the same one.
     private static string ChatKey(Account account, TokenUse use) => $"{Key(account)}/{use.Session}";
 
-    private static string ModelOf(TokenUse use) => use.Model.Length > 0 ? use.Model : "Model not recorded";
+    private static string ModelOf(string model) => model.Length > 0 ? model : "Model not recorded";
 
     private static string PartsOf(TokenSum sum) =>
         $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}";
