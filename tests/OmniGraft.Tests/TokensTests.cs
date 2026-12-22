@@ -1,0 +1,243 @@
+using System.Text;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+public sealed class TokensTests : IDisposable
+{
+    private readonly string root = Path.Combine(Path.GetTempPath(), "og-tokens-" + Guid.NewGuid().ToString("N"));
+    private readonly Account claude, codex;
+    private readonly TokenLog log;
+
+    public TokensTests()
+    {
+        Account Made(Provider p) => new() { Provider = p, Name = "work", DataDir = Path.Combine(root, p + "-data"), HomeDir = Path.Combine(root, p + "-home") };
+        (claude, codex, log) = (Made(Provider.Claude), Made(Provider.ChatGpt), new(root));
+    }
+
+    public void Dispose() { if (Directory.Exists(root)) Directory.Delete(root, true); }
+
+    private static string Reply(string id, long output, string model = "claude-opus-5-6", string at = "2030-05-14T10:00:00Z", string extra = "", string cwd = "C:\\\\work\\\\shop") =>
+        $$$$"""{"type":"assistant","cwd":"{{{{cwd}}}}","timestamp":"{{{{at}}}}","requestId":"r-{{{{id}}}}","message":{"id":"m-{{{{id}}}}","model":"{{{{model}}}}","usage":{"input_tokens":10,"cache_creation_input_tokens":300,"cache_read_input_tokens":2000,"output_tokens":{{{{output}}}},"cache_creation":{"ephemeral_5m_input_tokens":100,"ephemeral_1h_input_tokens":200}{{{{extra}}}}}}}""" + "\n";
+
+    private string Claude(string name, string text, string? folder = null)
+    {
+        var path = Path.Combine(folder ?? Path.Combine(claude.HomeDir!, "projects", "p"), name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private string CodexFile(string text, string name = "rollout-1.jsonl", string folder = "sessions")
+    {
+        var path = Path.Combine(codex.HomeDir!, folder, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private static string Meta => """{"timestamp":"2030-05-14T10:00:00Z","type":"session_meta","payload":{"cwd":"C:\\work\\shop"}}""" + "\n";
+    private static string Counts(long input, long cached, long output) =>
+        $$"""{"input_tokens":{{input}},"cached_input_tokens":{{cached}},"cache_write_input_tokens":0,"output_tokens":{{output}},"reasoning_output_tokens":0,"total_tokens":{{input + output}}}""";
+    private static string Total(string total, string last, int minute = 1) =>
+        $$$$"""{"timestamp":"2030-05-14T10:{{{{minute:00}}}}:00Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{{{{total}}}},"last_token_usage":{{{{last}}}}}}}""" + "\n";
+    private static string Record(string id, string counts, string model = "gpt-6-sol") =>
+        $$$"""{"timestamp":"2030-05-14T10:01:00Z","type":"token_usage_record","payload":{"response_id":"{{{id}}}","model":"{{{model}}}","usage":{{{counts}}}}}""" + "\n";
+
+    [Fact]
+    public void AReplySavedInPartsOrInTwoChatsCountsOnce()
+    {
+        Claude("a.jsonl", Reply("1", 50) + Reply("1", 50) + Reply("2", 7));
+        Claude("b.jsonl", Reply("1", 50) + Reply("3", 1));
+        var uses = log.Update(claude);
+        Assert.Equal([1, 7, 50], uses.Select(u => u.Output).Order());
+        var first = uses.Single(u => u.Output == 50);
+        Assert.Equal((10, 2000, 100, 200, "a", @"C:\work\shop"), (first.Input, first.CacheRead, first.CacheWrite, first.CacheWriteLong, first.Session, first.Project));
+    }
+
+    [Fact]
+    public void AnAdvisorsTokensAreCountedForItsOwnModel()
+    {
+        Claude("a.jsonl", Reply("1", 50, extra: ""","iterations":[{"type":"message","output_tokens":50},{"type":"advisor_message","model":"claude-fable-5-2","input_tokens":900,"output_tokens":80}]"""));
+        Assert.Equal([("claude-fable-5-2", 80L), ("claude-opus-5-6", 50L)], log.Update(claude).Select(u => (u.Model, u.Output)).Order());
+    }
+
+    [Fact]
+    public void WhatIsNotAReplyIsLeftOut()
+    {
+        Claude("a.jsonl", Reply("1", 50, model: "<synthetic>") + "not json \"usage\" \"assistant\"\n" + "\n"
+            + """{"type":"user","message":{"content":"\"assistant\" \"usage\""}}""" + "\n" + """{"type":"assistant","message":{"usage":null}}""" + "\n");
+        Assert.Empty(log.Update(claude));
+    }
+
+    [Fact]
+    public void OnlyWhatWasAddedIsReadAndAHalfWrittenLineWaits()
+    {
+        var next = Reply("2", 7);
+        var path = Claude("a.jsonl", Reply("1", 50) + next[..40]);
+        Assert.Single(log.Update(claude));
+        // Changes the part already read, which must not be looked at again.
+        var text = File.ReadAllText(path).Replace("\"output_tokens\":50", "\"output_tokens\":99");
+        File.WriteAllText(path, text + next[40..]);
+        Assert.Equal([7, 50], new TokenLog(root).Update(claude).Select(u => u.Output).Order());
+        Assert.All(log.Saved(claude), u => Assert.Equal(@"C:\work\shop", u.Project));
+    }
+
+    [Fact]
+    public void AChatTheAppDeletedStillCountsUntilTheCountIsForgotten()
+    {
+        var path = Claude("a.jsonl", Reply("1", 50));
+        log.Update(claude);
+        File.Delete(path);
+        Assert.Single(log.Update(claude));
+        log.Forget(claude);
+        Assert.Empty(log.Update(claude));
+        log.Forget(claude);
+    }
+
+    [Fact]
+    public void SubagentsBelongToTheirChatAndCopiesToTheirProject()
+    {
+        Claude(@"chat\subagents\agent-1.jsonl", Reply("1", 50, cwd: @"C:\\work\\shop\\.claude\\worktrees\\fix-1\\src"));
+        var use = Assert.Single(log.Update(claude));
+        Assert.Equal(("chat", @"C:\work\shop"), (use.Session, use.Project));
+    }
+
+    [Fact]
+    public void TheClaudeAppsOwnAgentsCountButNotTheirAuditFiles()
+    {
+        var agents = Path.Combine(claude.DataDir!, "local-agent-mode-sessions", "x", "local_1");
+        Claude("a.jsonl", Reply("1", 50), Path.Combine(agents, ".claude", "projects", "p"));
+        Claude("audit.jsonl", Reply("9", 50), agents);
+        Assert.Single(log.Update(claude));
+    }
+
+    [Fact]
+    public void ADamagedCountIsMadeAgain()
+    {
+        Claude("a.jsonl", Reply("1", 50));
+        log.Update(claude);
+        var file = Assert.Single(Directory.GetFiles(Path.Combine(root, "tokens")));
+        var good = File.ReadAllBytes(file);
+        foreach (var bad in new[] { [], good[..(good.Length / 2)], good[..^1], "OGTK"u8.ToArray(), Encoding.UTF8.GetBytes("something else entirely") })
+        {
+            File.WriteAllBytes(file, bad);
+            Assert.Empty(log.Saved(claude));
+            Assert.Single(log.Update(claude));
+        }
+    }
+
+    [Fact]
+    public void NothingOfAChatButNumbersAndNamesIsKept()
+    {
+        Claude("a.jsonl", """{"type":"user","message":{"content":"my secret words"}}""" + "\n" + Reply("1", 50, extra: ""","note":"my secret words" """));
+        log.Update(claude);
+        Assert.DoesNotContain("secret", Encoding.UTF8.GetString(File.ReadAllBytes(Directory.GetFiles(Path.Combine(root, "tokens"))[0])));
+    }
+
+    [Fact]
+    public void CodexRepeatsItsLastReplySoTheRunningTotalCounts()
+    {
+        CodexFile(Meta + Total(Counts(1000, 600, 20), Counts(1000, 600, 20)) + Total(Counts(1000, 600, 20), Counts(1000, 600, 20), 2)
+            + Total(Counts(3000, 2000, 50), Counts(2000, 1400, 30), 3));
+        var uses = log.Update(codex);
+        Assert.Equal([(400L, 600L, 20L), (600L, 1400L, 30L)], uses.Select(u => (u.Input, u.CacheRead, u.Output)));
+        Assert.All(uses, u => Assert.Equal(("", @"C:\work\shop"), (u.Model, u.Project)));
+    }
+
+    [Fact]
+    public void ACodexChatThatContinuesAnotherDoesNotCountThatOneAgain()
+    {
+        CodexFile(Meta + Total(Counts(9000, 0, 500), Counts(1000, 0, 20)));
+        Assert.Equal(1020, Assert.Single(log.Update(codex)).Total);
+    }
+
+    [Fact]
+    public void ACodexReplySavedByItselfIsNotCountedTwiceAndNamesItsModel()
+    {
+        CodexFile(Meta + Total(Counts(100, 0, 1), Counts(100, 0, 1))
+            // The total leaves the first of these out, and is repeated before it moves on.
+            + Record("a", Counts(500, 0, 9)) + Record("b", Counts(1000, 0, 20)) + Total(Counts(100, 0, 1), Counts(100, 0, 1), 2)
+            + Total(Counts(1100, 0, 21), Counts(1000, 0, 20), 3));
+        Assert.Equal([("", 101L), ("gpt-6-sol", 509L), ("gpt-6-sol", 1020L)], log.Update(codex).Select(u => (u.Model, u.Total)).Order());
+    }
+
+    [Fact]
+    public void ACodexGuessAtTheSizeOfAChatIsNotUse()
+    {
+        CodexFile(Meta + Total(Counts(0, 0, 0).Replace("\"total_tokens\":0", "\"total_tokens\":40208"), Counts(0, 0, 0)));
+        Assert.Empty(log.Update(codex));
+    }
+
+    [Fact]
+    public void ACodexChatCountsOnceWhenItIsCompressedAndArchived()
+    {
+        var text = Meta + Total(Counts(1000, 0, 20), Counts(1000, 0, 20));
+        var plain = CodexFile(text);
+        Assert.Single(log.Update(codex));
+        var packed = Path.Combine(codex.HomeDir!, "archived_sessions", "rollout-1.jsonl.zst");
+        Directory.CreateDirectory(Path.GetDirectoryName(packed)!);
+        using (var file = File.Create(packed))
+        using (var stream = new ZstdSharp.CompressionStream(file)) stream.Write(Encoding.UTF8.GetBytes(text));
+        Assert.Single(log.Update(codex));
+        File.Delete(plain);
+        Assert.Single(log.Update(codex));
+        log.Forget(codex);
+        Assert.Equal(1020, Assert.Single(log.Update(codex)).Total);
+        File.WriteAllText(packed, "not compressed at all");
+        Assert.Single(log.Update(codex));
+    }
+
+    [Fact]
+    public void AntigravityHasNothingToCount()
+    {
+        Assert.False(TokenLog.Supports(Provider.Antigravity));
+        Assert.Empty(log.Update(Account.Default(Provider.Antigravity)));
+    }
+
+    [Fact]
+    public void LongLinesAreReadWhole()
+    {
+        Claude("a.jsonl", Reply("1", 50, extra: $",\"x\":\"{new string('y', 3 << 20)}\"") + Reply("2", 7));
+        Assert.Equal(2, log.Update(claude).Count);
+    }
+
+    private static TokenUse Use(string model, long input = 0, long read = 0, long write = 0, long hour = 0, long output = 0, bool fast = false) =>
+        new(DateTimeOffset.UnixEpoch, model, "", "", input, read, write, hour, output, fast);
+
+    [Fact]
+    public void CostFollowsThePriceList()
+    {
+        Assert.Equal(4 + 0.2 + 5 + 8 + 20, Prices.Cost(Use("claude-opus-5-6", 1_000_000, 1_000_000, 1_000_000, 1_000_000, 1_000_000))!.Value, 6);
+        Assert.Equal(8 + 40, Prices.Cost(Use("claude-opus-5-6", 1_000_000, output: 1_000_000, fast: true))!.Value, 6);
+        Assert.Equal(Prices.Cost(Use("claude-haiku-4-5", 1000)), Prices.Cost(Use("claude-haiku-4-5-20251001", 1000)));
+        Assert.Equal(Prices.Cost(Use("claude-opus-4-6", 1000)), Prices.Cost(Use("claude-opus-4-6[1m]", 1000)));
+        Assert.Null(Prices.Cost(Use("")));
+        Assert.Null(Prices.Cost(Use("claude-opus-9")));
+    }
+
+    [Fact]
+    public void ALongRequestCostsMoreAsAWhole()
+    {
+        Assert.Equal(0.01 + 0.0005, Prices.Cost(Use("claude-haiku-5-5", 100_000, output: 1000))!.Value, 9);
+        Assert.Equal((1 * 0.5 + 100_000 * 0.05 + 1000 * 2.5) / 1e6, Prices.Cost(Use("claude-haiku-5-5", 1, 100_000, output: 1000))!.Value, 9);
+        Assert.Equal((272_001 * 4 + 1000 * 15) / 1e6, Prices.Cost(Use("gpt-6-sol", 272_001, output: 1000))!.Value, 9);
+    }
+
+    [Fact]
+    public void ASumSaysWhatHasNoPriceAndWhatTheCacheSaved()
+    {
+        var sum = TokenSum.Of([Use("claude-opus-5-6", read: 1_000_000), Use("unknown", 30, output: 12)]);
+        Assert.Equal((1_000_042, 42, 2), (sum.Total, sum.Unpriced, sum.Replies));
+        Assert.Equal((0.2, 3.8), (Math.Round(sum.Cost, 6), Math.Round(sum.Saved, 6)));
+        Assert.Null(TokenSum.Of([]).Reused);
+    }
+
+    [Fact]
+    public void ASpreadsheetGetsPlainText()
+    {
+        var csv = TokenExport.Csv([(claude, Use("claude-opus-5-6", 1_000_000) with { Project = "=cmd()", Session = "a,\"b\"" })]);
+        Assert.Contains(",Claude,work,claude-opus-5-6,'=cmd(),\"a,\"\"b\"\"\",1000000,0,0,0,4\r\n", csv);
+    }
+}

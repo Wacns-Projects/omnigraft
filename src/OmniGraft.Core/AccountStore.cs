@@ -172,6 +172,7 @@ public sealed class AccountStore(string root)
             }
             var parent = Path.GetDirectoryName(account.HomeDir!)!;
             if (Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
+            new TokenLog(Root).Forget(account);
         }
         list.RemoveAt(index);
         return account;

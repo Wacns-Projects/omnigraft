@@ -27,6 +27,10 @@ internal static class Help
 
         Information
           usage [<app> [<name>]] [--json]    Show how much of each limit is left
+          tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API
+              --today, --week, --month       Only today, the last 7 days or the last 30
+              --by-model, --by-project, --by-day
+              --json, --csv                  For other programs. --csv lists every reply
           doctor                             Check what is installed and what OmniGraft can find
           help                               Show this text
           --version                          Show the version

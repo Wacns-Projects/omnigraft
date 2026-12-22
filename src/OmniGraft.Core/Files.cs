@@ -44,7 +44,9 @@ public static class Files
     internal static bool IsInUse(Exception e) => e is IOException && (e.HResult & 0xFFFF) is 32 or 33;
 
     /// Readers see the old file or the new one, never half of it.
-    public static void WriteAtomic(string path, string text)
+    public static void WriteAtomic(string path, string text) => WriteAtomic(path, Encoding.UTF8.GetBytes(text));
+
+    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -53,7 +55,7 @@ public static class Files
             // Not CreateNew: seen on Windows 11 build 26300 to fail with "already exists" in a folder reached through a junction.
             using (var file = new FileStream(temp, FileMode.Create))
             {
-                file.Write(Encoding.UTF8.GetBytes(text));
+                file.Write(bytes);
                 // On the disk before the rename, or a power cut could leave an empty file.
                 file.Flush(flushToDisk: true);
             }

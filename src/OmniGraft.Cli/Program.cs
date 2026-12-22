@@ -45,6 +45,8 @@ static async Task<int> Dispatch(string[] args)
         case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
         case "login": return Login(Read(rest, "omnigraft login <app> <name>", 2, 2));
         case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
+        case "tokens": return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month] [--by-model|--by-project|--by-day] [--json|--csv]", 0, 2,
+            "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"));
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
@@ -223,6 +225,66 @@ static async Task<int> ShowUsage(Input input)
     // One that took too long may still be saving a sign-in.
     await Usage.FinishAsync();
     return readings.All(r => r.Error is not null) ? 1 : 0;
+}
+
+static int Tokens(Input input)
+{
+    string? One(params string[] options) => options.Where(input.Has).ToList() is var given && given.Count < 2 ? given.FirstOrDefault()
+        : throw new UsageError($"Choose one of {string.Join(", ", options)}.");
+    var (period, by, form) = (One("--today", "--week", "--month"), One("--by-model", "--by-project", "--by-day"), One("--json", "--csv"));
+    if (form == "--csv" && by is not null) throw new UsageError("--csv lists every reply, so it can't be combined with --by-model, --by-project or --by-day.");
+    if (input.Words.Length > 0 && !TokenLog.Supports(App(input.Words[0])))
+        throw new GraftException("Antigravity doesn't save how many tokens it used, so there is nothing to count.");
+    var store = Store();
+    IReadOnlyList<Account> accounts = input.Words.Length == 2 ? [Chosen(input)]
+        : store.All().Where(a => TokenLog.Supports(a.Provider) && (input.Words.Length == 0 || a.Provider == App(input.Words[0]))).ToList();
+
+    var first = period switch
+    {
+        "--today" => DateTime.Today, "--week" => DateTime.Today.AddDays(-6), "--month" => DateTime.Today.AddDays(-29), _ => DateTime.MinValue,
+    };
+    var log = new TokenLog(store.Root);
+    var uses = new List<(Account Account, TokenUse Use)>();
+    foreach (var account in accounts)
+    {
+        // The first count of a long history can take a minute.
+        var shown = -1;
+        var progress = Console.IsErrorRedirected ? null : new Direct(part =>
+        {
+            if ((int)(part * 100) is var now && now > shown) Console.Error.Write($"\rCounting {Title(account)}: {shown = now}% ");
+        });
+        uses.AddRange(log.Update(account, progress).Where(u => u.At.LocalDateTime >= first).Select(u => (account, u)));
+        if (shown >= 0) Console.Error.WriteLine();
+    }
+    if (form == "--csv") { Console.Write(TokenExport.Csv(uses)); return 0; }
+
+    var groups = (by switch
+    {
+        "--by-model" => uses.GroupBy(u => u.Use.Model.Length > 0 ? u.Use.Model : "unknown"),
+        "--by-project" => uses.GroupBy(u => u.Use.Project.Length > 0 ? u.Use.Project : "unknown", StringComparer.OrdinalIgnoreCase),
+        "--by-day" => uses.GroupBy(u => u.Use.At.LocalDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)),
+        _ => uses.GroupBy(u => Title(u.Account)),
+    }).Select(g => (Name: g.Key, Sum: TokenSum.Of(g.Select(u => u.Use)))).ToList();
+    groups = (by == "--by-day" ? groups.OrderBy(g => g.Name, StringComparer.Ordinal) : groups.OrderByDescending(g => g.Sum.Total)).ToList();
+    if (form == "--json")
+    {
+        WriteJson(groups.Select(g => new
+        {
+            name = g.Name, input = g.Sum.Input, cacheRead = g.Sum.CacheRead, cacheWrite = g.Sum.CacheWrite, output = g.Sum.Output, total = g.Sum.Total,
+            replies = g.Sum.Replies, costUsd = Math.Round(g.Sum.Cost, 4), tokensWithoutPrice = g.Sum.Unpriced,
+        }));
+        return 0;
+    }
+    if (groups.Count == 0) { Console.WriteLine("No tokens were found for this time."); return 0; }
+    var all = TokenSum.Of(uses.Select(u => u.Use));
+    string[] Line(string name, TokenSum sum) =>
+        [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
+            sum.Unpriced == sum.Total ? "-" : sum.Cost.ToString("$#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (sum.Unpriced > 0 ? "+" : "")];
+    WriteTable([by switch { "--by-model" => "MODEL", "--by-project" => "PROJECT", "--by-day" => "DAY", _ => "ACCOUNT" }, "INPUT", "CACHE READ", "CACHE WRITE", "OUTPUT", "TOTAL", "API PRICE"],
+        groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", all)] : []));
+    Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked:yyyy-MM-dd}, not what your plan costs."
+        + (all.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
+    return 0;
 }
 
 static async Task<Reading> ReadUsage(Account account, CancellationToken cancel)
@@ -423,3 +485,9 @@ internal sealed record Input(string[] Words, HashSet<string> Options)
 internal sealed record Reading(Account Account, UsageReport Usage, string? Error);
 
 internal sealed class UsageError(string message) : Exception(message);
+
+/// <summary>Reports at once and in order, which Progress doesn't.</summary>
+internal sealed class Direct(Action<double> report) : IProgress<double>
+{
+    public void Report(double value) => report(value);
+}
