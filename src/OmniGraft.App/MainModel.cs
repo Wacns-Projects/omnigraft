@@ -27,8 +27,10 @@ internal sealed class MainModel : Observable
     private int edits, loads, merged;
     private string updateMessage = "";
     private bool checking, updating, checkAsked, updateFailed;
+    private DateTimeOffset answered;
     private DateTimeOffset? lastChecked;
     private static readonly TimeSpan ChecksEvery = TimeSpan.FromHours(12);
+    private static readonly TimeSpan AnswerStaysFor = TimeSpan.FromMinutes(5);
 
     public MainModel(IBackend backend, Func<DateTimeOffset>? now = null)
     {
@@ -102,6 +104,7 @@ internal sealed class MainModel : Observable
     /// Writes the figures again, for a new choice or because time has passed.
     public void ShowUsage()
     {
+        ForgetOldAnswer();
         foreach (var row in Rows)
         {
             row.HidesEmail = Settings.HideEmails;
@@ -284,7 +287,7 @@ internal sealed class MainModel : Observable
 
     private void SayUpdate(string text, bool isError = false)
     {
-        (updateMessage, updateFailed) = (text, isError);
+        (updateMessage, updateFailed, answered) = (text, isError, now());
         Changed(nameof(UpdateStatus));
         Changed(nameof(UpdateFailed));
         if (text.Length > 0) UpdateAnswered?.Invoke();
@@ -292,6 +295,12 @@ internal sealed class MainModel : Observable
 
     /// An old answer must not stay beside a new one.
     private void ClearUpdateMessage() => SayUpdate("");
+
+    /// Nor stay for good when nobody checks again.
+    private void ForgetOldAnswer()
+    {
+        if (updateMessage.Length > 0 && now() - answered >= AnswerStaysFor) ClearUpdateMessage();
+    }
 
     public async Task UpdateAsync()
     {
