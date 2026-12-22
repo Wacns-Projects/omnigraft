@@ -47,7 +47,8 @@ app, contact a provider, or read a real sign-in.
 - Run the tests, and add one for a bug you fixed.
 - Give it a title such as `fix(window): keep the buttons visible`. It becomes a line in the release
   notes. [Titles of commits and pull requests](.github/COMMIT_CONVENTION.md) lists the types.
-- Keep to one subject, so that the title can describe all of it.
+- Keep to one subject, so that the title can describe all of it. A fix and a feature are two pull
+  requests, unless [they can't be separated](.github/COMMIT_CONVENTION.md#more-than-one-kind-of-change).
 - Say what you tested by hand, and with which app versions.
 - Check that nothing contains a token, email, account name or your user folder.
 

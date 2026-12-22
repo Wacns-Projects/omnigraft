@@ -17,6 +17,8 @@ Types and areas are in .github/COMMIT_CONVENTION.md.
 
 ## Type of change
 
+<!-- Several kinds? Split them if each works alone. Otherwise tick all, and title it by the main one. -->
+
 - [ ] New feature
 - [ ] Bug fix
 - [ ] Breaking change: something that worked before now works differently
