@@ -11,6 +11,7 @@ internal sealed class Settings
 
     /// Alert when less than this percentage is left. 0 is off.
     public int AlertBelow { get; set; } = 10;
+    public bool CheckForUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];

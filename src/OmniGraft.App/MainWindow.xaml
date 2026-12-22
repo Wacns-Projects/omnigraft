@@ -125,6 +125,7 @@
               <Button.ContextMenu>
                 <ContextMenu Opened="ScaleMenu">
                   <MenuItem Header="_Bring to front" Click="BringForward" Visibility="{Binding WillClose, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="_Quit…" Click="Quit" Visibility="{Binding CanQuit, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Re_name…" Click="Rename" />
                   <MenuItem Header="Create _desktop shortcut" Click="CreateShortcut" />
                   <MenuItem Header="Open _terminal as this account" Click="OpenTerminal" />
@@ -198,7 +199,12 @@
             <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
           </ComboBox>
         </StackPanel>
-        <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" VerticalAlignment="Center" Margin="0,2" />
+        <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" VerticalAlignment="Center" Margin="0,2,32,2" />
+        <CheckBox Content="Check for _updates automatically" IsChecked="{Binding ChecksForUpdates}" VerticalAlignment="Center" Margin="0,2,32,2" />
+        <StackPanel Orientation="Horizontal" Margin="0,2">
+          <TextBlock Text="{x:Static local:MainModel.Version}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" />
+          <Button Content="Check _now" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="Check for updates now" />
+        </StackPanel>
       </WrapPanel>
     </Border>
 
@@ -220,6 +226,16 @@
                    AutomationProperties.Name="Problem" Visibility="{Binding MessageIsError, Converter={StaticResource Shown}}" />
         <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Assertive" />
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Margin="24,0,24,12" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1"
+            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding UpdateOffer, Converter={StaticResource HasText}}">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Content="_Install and restart" Click="Update" IsEnabled="{Binding CanUpdate}" Margin="12,0,0,0"
+                AutomationProperties.Name="Install the update and restart OmniGraft" />
+        <TextBlock Text="{Binding UpdateOffer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </DockPanel>
     </Border>
 

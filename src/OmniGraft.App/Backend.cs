@@ -9,7 +9,7 @@ namespace OmniGraft.App;
 /// without one, a new account is made that needs a sign-in.</summary>
 internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source, CodexSwitcher.Login? Login = null);
 
-/// <summary>An account that is open. Hidden means it has no window, only its icon by the clock.</summary>
+/// <summary>An account that is open. Hidden means it runs without a window.</summary>
 internal sealed record OpenAccount(Account Account, bool Hidden);
 
 /// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
@@ -31,6 +31,7 @@ internal interface IBackend
     string? Warning(Account account);
     void Open(Account account);
     CloseResult Close(Account account);
+    void Quit(Account account);
     void CreateShortcut(Account account);
     void OpenTerminal(Account account);
     void ShowFolder(Account account);
@@ -38,6 +39,11 @@ internal interface IBackend
     Settings LoadSettings();
     void SaveSettings(Settings settings);
     bool StartsWithWindows { get; set; }
+
+    /// The newer version, or null when there is none.
+    Task<string?> FindUpdate();
+    Task DownloadUpdate(Action<int> progress, CancellationToken cancel);
+    void InstallUpdateAfterExit();
 }
 
 internal sealed class LiveBackend : IBackend
@@ -98,6 +104,7 @@ internal sealed class LiveBackend : IBackend
     public string? Warning(Account account) => Launcher.Warning(account);
     public void Open(Account account) => Launcher.Open(account);
     public CloseResult Close(Account account) => Running.Close(account, TimeSpan.FromSeconds(10));
+    public void Quit(Account account) => Running.Quit(account);
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
     public void OpenTerminal(Account account)
@@ -119,6 +126,11 @@ internal sealed class LiveBackend : IBackend
         if (!Directory.Exists(folder)) throw new GraftException($"{folder} is missing.");
         using var process = Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } });
     }
+
+    private readonly Updates updates = new();
+    public Task<string?> FindUpdate() => updates.FindAsync();
+    public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
+    public void InstallUpdateAfterExit() => updates.InstallAfterExit();
 
     public Settings LoadSettings() => Settings.Load(store.Root);
     public void SaveSettings(Settings settings) => settings.Save(store.Root);

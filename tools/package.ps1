@@ -70,6 +70,8 @@ if (-not $SkipInstaller) {
     }
     finally { Pop-Location }
     Copy-Item (Join-Path $packed 'OmniGraft-win-Setup.exe') (Join-Path $release "OmniGraft-$Version-win-x64-Setup.exe")
+    # What installed copies look for when they check for updates. The names have to stay as they are.
+    Copy-Item (Join-Path $packed "OmniGraft-$Version-full.nupkg"), (Join-Path $packed 'releases.win.json') $release
 }
 
 $sums = Get-ChildItem $release -File | Sort-Object Name |

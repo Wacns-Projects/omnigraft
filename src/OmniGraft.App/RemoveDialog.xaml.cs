@@ -27,7 +27,7 @@ internal partial class RemoveDialog : Window
         {
             Choices.Visibility = Visibility.Collapsed;
             Fail(row.IsHidden
-                ? $"“{row.Name}” is still running by the clock. Right-click its icon there to quit it, then remove it."
+                ? $"“{row.Name}” is still running without a window. Choose Quit in its … menu first, then remove it."
                 : $"“{row.Name}” is open. Close it first, then remove it.");
         }
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);

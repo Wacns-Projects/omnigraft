@@ -42,7 +42,7 @@ static async Task<int> Dispatch(string[] args)
         case "list": return List(Read(rest, "omnigraft list [--json]", 0, 0, "--json"));
         case "add": return Add(Read(rest, "omnigraft add <app> <name>", 2, 2));
         case "open": return Open(Read(rest, "omnigraft open <app> <name>", 2, 2));
-        case "close": return Close(Read(rest, "omnigraft close <app> <name>", 2, 2));
+        case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
         case "login": return Login(Read(rest, "omnigraft login <app> <name>", 2, 2));
         case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
@@ -136,11 +136,17 @@ static int Close(Input input)
         Console.WriteLine($"{Title(account)} isn't open.");
         return 0;
     }
+    if (input.Has("--quit"))
+    {
+        Running.Quit(account);
+        Console.WriteLine($"Quit {Title(account)}.");
+        return 0;
+    }
     switch (Running.Close(account, TimeSpan.FromSeconds(15)))
     {
         case CloseResult.Hidden:
-            throw new GraftException($"{Title(account)} has no window open but keeps running in the tray. "
-                + "To quit it, right-click its icon near the clock.");
+            throw new GraftException($"{Title(account)} has no window open but keeps running. "
+                + "To stop it, add --quit. Anything it is still working on stops too.");
         case CloseResult.StillOpen:
             throw new GraftException($"{Title(account)} is still open. It may be asking you something: check its window.");
     }

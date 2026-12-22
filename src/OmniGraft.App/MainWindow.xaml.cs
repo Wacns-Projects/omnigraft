@@ -56,6 +56,13 @@ internal partial class MainWindow : Window
 
     private async void BringForward(object sender, RoutedEventArgs e) => await model.OpenAsync(Row(sender));
 
+    private async void Quit(object sender, RoutedEventArgs e)
+    {
+        var row = Row(sender);
+        if (MessageBox.Show(this, $"Quit {row.FullName}?\n\nIt stops completely, along with anything it is still working on. You stay signed in.",
+                "Quit", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) await model.QuitAsync(row);
+    }
+
     private void AddAccount(object sender, RoutedEventArgs e)
     {
         if (model.ShowsList) NameDialog.Add(this, model).ShowDialog();
@@ -84,7 +91,10 @@ internal partial class MainWindow : Window
     }
 
     private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
-    private async void Import(object sender, RoutedEventArgs e) 
+    private async void CheckForUpdate(object sender, RoutedEventArgs e) => await model.CheckForUpdateAsync(asked: true);
+    private async void Update(object sender, RoutedEventArgs e) => await model.UpdateAsync();
+
+    private async void Import(object sender, RoutedEventArgs e)
     {
         var withLogins = false;
         if (model.SavedLogins is { Count: > 0 } names)
@@ -99,6 +109,7 @@ internal partial class MainWindow : Window
         }
         await model.ImportAsync(withLogins);
     }
+
     private void Dismiss(object sender, RoutedEventArgs e) => model.Say("");
 
     private async void TryAgain(object sender, RoutedEventArgs e)

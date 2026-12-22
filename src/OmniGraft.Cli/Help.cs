@@ -18,7 +18,7 @@ internal static class Help
 
         Desktop apps
           open <app> <name>                  Open the app as an account
-          close <app> <name>                 Ask the app to close
+          close <app> <name> [--quit]        Ask the app to close, or stop it for good
           shortcut <app> <name>              Put a shortcut for an account on the desktop
 
         Command line

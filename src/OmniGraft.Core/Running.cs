@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace OmniGraft.Core;
 
-/// <summary>What came of asking an app to close. Hidden means it has no window left but still runs, by the clock.</summary>
+/// <summary>What came of asking an app to close. Hidden means it has no window left but still runs.</summary>
 public enum CloseResult { Closed, Hidden, StillOpen }
 
 /// <summary>Which accounts are open, read from the apps' own command lines.</summary>
@@ -103,7 +103,8 @@ public static class Running
 
     public static int? Find(Account account) => Find(account, Snapshot(), Apps.FindDesktop(account.Provider));
 
-    /// Whether the program has no window on screen or in the taskbar, only its icon by the clock.
+    /// Whether the program has no window on screen or in the taskbar. It may have no icon by the clock either:
+    /// ChatGPT's has a fixed ID, so Windows shows it for one copy only.
     public static bool IsHidden(int id)
     {
         try
@@ -113,6 +114,49 @@ public static class Running
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
     }
+
+    /// Ends the app for good, the way Windows does when someone signs out: it is told to save, given a moment, then stopped.
+    public static void Quit(Account account)
+    {
+        if (Find(account) is not { } id) return;
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            Quit(process, TimeSpan.FromSeconds(4));
+        }
+        catch (ArgumentException) { } // It closed in between.
+    }
+
+    internal static void Quit(Process process, TimeSpan wait)
+    {
+        try
+        {
+            var windows = new List<nint>();
+            EnumWindows((window, _) =>
+            {
+                GetWindowThreadProcessId(window, out var owner);
+                if (owner == process.Id) windows.Add(window);
+                return true;
+            }, 0);
+            const uint queryEnd = 0x11, end = 0x16, abortIfHung = 2;
+            const nint closeApp = 1;
+            foreach (var window in windows) SendMessageTimeout(window, queryEnd, 0, closeApp, abortIfHung, 1000, out _);
+            foreach (var window in windows) SendMessageTimeout(window, end, 1, closeApp, abortIfHung, 1000, out _);
+            if (process.WaitForExit(wait)) return;
+            // Its helpers end by themselves when they lose it.
+            process.Kill();
+            if (process.WaitForExit(TimeSpan.FromSeconds(5))) return;
+        }
+        catch (InvalidOperationException) { return; } // It closed in between.
+        catch (Win32Exception) { }
+        throw new GraftException("Windows wouldn't let OmniGraft stop it. It may be running as administrator.");
+    }
+
+    private delegate bool WindowSeen(nint window, nint data);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowSeen seen, nint data);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int process);
+    [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")]
+    private static extern nint SendMessageTimeout(nint window, uint message, nint first, nint second, uint flags, uint wait, out nint result);
 
     /// Asks the app to close as if its window were closed.
     public static CloseResult Close(Account account, TimeSpan wait)

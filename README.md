@@ -61,8 +61,14 @@ Get-FileHash .\OmniGraft-*-Setup.exe -Algorithm SHA256
 
 There is also a portable zip. Unpack the whole folder and run `OmniGraft.exe`.
 
-OmniGraft does not update itself. To update, run the newer installer. Your
-accounts are kept.
+Once installed, OmniGraft looks for a new version on GitHub when it starts and twice
+a day, and tells you when there is one. It downloads and installs it only when you
+choose **Install and restart**. Finish any `omnigraft` session in a terminal first.
+Your accounts are kept. You can turn the check off at
+the bottom of the window. The portable copy does not update itself.
+
+`OmniGraft-<version>-full.nupkg` and `releases.win.json` in a release are for this
+check. You don't need to download them.
 
 ### The `omnigraft` command
 
@@ -101,7 +107,7 @@ letters, digits, `-` and `_`. Other commands:
 |---|---|
 | `omnigraft list` | Shows every account, and which are open and signed in |
 | `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
-| `omnigraft close chatgpt work` | Asks the app to close |
+| `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
@@ -155,14 +161,18 @@ variables saved for your PC, so Claude Code inside it may use a saved
 
 - OmniGraft has no server, no analytics and no account of its own.
 - Your account list, settings and extra accounts are kept in
-  `%USERPROFILE%\.omnigraft` on your PC. Outside it, OmniGraft adds only the desktop
-  shortcuts you ask for and, if you turn it on, an entry to start with Windows.
+  `%USERPROFILE%\.omnigraft` on your PC. Outside it, OmniGraft adds only a
+  Start menu entry for each extra account, the desktop shortcuts you ask for and, if you
+  turn it on, an entry to start with Windows.
   Velopack, which installs it, may also keep a log in `%LOCALAPPDATA%\velopack`.
 - It reads the email address in a ChatGPT account's saved sign-in to show it in the
   list. It does not send it anywhere. For Claude and Antigravity it shows only whether
   the account is signed in, where it can tell.
 - The apps save their sign-ins in each account's folder there. Treat that folder
   as private, and do not share or upload it.
+- To check for updates, the installed app asks GitHub for this project's releases. As
+  with any download, GitHub sees your IP address. Nothing about you or your accounts is
+  added, and you can turn the check off.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
   refresh token.

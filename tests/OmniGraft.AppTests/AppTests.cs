@@ -183,6 +183,63 @@ public class AppTests
     }
 
     [Fact]
+    public async Task An_update_is_offered_once_and_installed_only_when_asked()
+    {
+        var backend = new FakeBackend { NewVersion = "9.0.0" };
+        var model = new MainModel(backend);
+        int alerts = 0, ready = 0;
+        model.Alert += (_, _) => alerts++;
+        model.ReadyToUpdate += () => ready++;
+        await model.CheckForUpdateAsync();
+        await model.CheckForUpdateAsync();
+        Assert.Equal(1, alerts);
+        Assert.Contains("9.0.0", model.UpdateOffer);
+        Assert.False(backend.Installing);
+        backend.UpdateProblem = new GraftException("No connection.");
+        await model.UpdateAsync();
+        Assert.Equal((0, false, true, "No connection."), (ready, backend.Installing, model.CanUpdate, model.Message));
+        Assert.Equal("OmniGraft 9.0.0 is available.", model.UpdateOffer);
+        backend.UpdateProblem = null;
+        await model.UpdateAsync();
+        Assert.Equal((1, true), (ready, backend.Installing));
+    }
+
+    [Fact]
+    public async Task Updates_are_checked_by_themselves_only_when_that_is_on()
+    {
+        var backend = new FakeBackend();
+        var model = new MainModel(backend) { ChecksForUpdates = false };
+        await model.CheckForUpdateAsync();
+        Assert.Equal(0, backend.UpdateChecks);
+        await model.CheckForUpdateAsync(asked: true);
+        Assert.Equal((1, ""), (backend.UpdateChecks, model.UpdateOffer));
+        Assert.Contains("newest", model.Message);
+    }
+
+    [Fact]
+    public async Task A_check_that_fails_is_tried_again_and_a_good_one_waits()
+    {
+        var backend = new FakeBackend { CheckAnswer = new() };
+        var time = Now;
+        var model = new MainModel(backend, () => time);
+        var first = model.CheckForUpdateAsync();
+        Assert.False(model.CanCheck);
+        await model.CheckForUpdateAsync(asked: true); // Joins the one that is running.
+        backend.CheckAnswer.SetException(new GraftException("No connection."));
+        await first;
+        Assert.Equal(("No connection.", true), (model.Message, model.CanCheck));
+        backend.CheckAnswer = null;
+        await model.CheckForUpdateAsync();
+        Assert.Equal((2, ""), (backend.UpdateChecks, model.Message));
+        time = time.AddHours(11);
+        await model.CheckForUpdateAsync();
+        Assert.Equal(2, backend.UpdateChecks);
+        time = time.AddHours(2);
+        await model.CheckForUpdateAsync();
+        Assert.Equal(3, backend.UpdateChecks);
+    }
+
+    [Fact]
     public async Task An_account_closed_to_the_tray_offers_its_window_back()
     {
         var backend = new FakeBackend { Open = { "work" } };
@@ -194,7 +251,12 @@ public class AppTests
         await model.CloseAsync(row);
         Assert.Equal(("Show", "Open, hidden", false), (row.Action, row.State, row.WillClose));
         Assert.False(model.MessageIsError);
-        Assert.Contains("keeps running", model.Message);
+        Assert.Contains("Quit", model.Message);
+        Assert.True(row.CanQuit);
+        await model.QuitAsync(row);
+        Assert.Equal(("Open", "Closed", false, ""), (row.Action, row.State, row.CanQuit, model.Message));
+        backend.Open.Add("work");
+        await model.PollAsync();
         backend.Windowless.Clear();
         await model.PollAsync();
         Assert.Equal(("Close", "Open"), (row.Action, row.State));
@@ -434,7 +496,7 @@ public class AppTests
         using var menu = new System.Windows.Forms.ContextMenuStrip();
         Tray.Fill(menu.Items, model, () => { }, () => { });
         var items = menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Select(i => i.Text!.Trim()).Where(t => t.Length > 0);
-        Assert.Equal(["Show OmniGraft", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Quit"], items);
+        Assert.Equal(["Show OmniGraft", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Check for updates", "Quit"], items);
         Assert.False(menu.Items[2].Enabled);
     }
 
@@ -501,6 +563,14 @@ public class AppTests
         public Settings LoadSettings() => settings;
         public void SaveSettings(Settings changed) { }
         public bool StartsWithWindows { get; set; }
+        public string? NewVersion { get; set; }
+        public Exception? UpdateProblem { get; set; }
+        public int UpdateChecks { get; private set; }
+        public bool Installing { get; private set; }
+        public Task<string?> FindUpdate() { UpdateChecks++; return CheckAnswer?.Task ?? Task.FromResult(NewVersion); }
+        public TaskCompletionSource<string?>? CheckAnswer { get; set; }
+        public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
+        public void InstallUpdateAfterExit() => Installing = true;
         public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
         public Account Add(Provider provider, string name) => throw new NotSupportedException();
         public Account Import(string name, Offer offer) => imported = Made(name);
@@ -512,6 +582,7 @@ public class AppTests
         public string? Warning(Account account) => Caution;
         void IBackend.Open(Account account) { }
         public CloseResult Close(Account account) { Windowless.Add(account.Name); return CloseResult.Hidden; }
+        public void Quit(Account account) => Open.Remove(account.Name);
         public void CreateShortcut(Account account) => throw new NotSupportedException();
         public void OpenTerminal(Account account) => throw new NotSupportedException();
         public void ShowFolder(Account account) => throw new NotSupportedException();

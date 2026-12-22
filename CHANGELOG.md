@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## 0.1.1 - not released yet
+## 0.1.2
 
 First version.
 
@@ -14,6 +14,8 @@ First version.
   their logins if you ask for them.
 - Share ChatGPT's sandbox setup between accounts, and keep saved logins from it.
 - Give each extra account its own taskbar button, icon and Start menu entry.
+- Quit an account that keeps running without a window.
+- Check for new versions, and install them when you ask.
 - Desktop app, `omnigraft` command, installer and portable zip.
 
 Known gap: signing in to an extra account is still being checked. See

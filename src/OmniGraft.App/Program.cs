@@ -20,7 +20,7 @@ internal static class Program
     {
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
-            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { ForgetStartup(); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).Run();
+            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { ForgetStartup(); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         Options options;
         try { options = Options.Parse(args); }
@@ -166,7 +166,10 @@ internal sealed class Session
         model.Alert += tray.Tell;
         model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
 
+        model.ReadyToUpdate += Quit;
+
         Every(TimeSpan.FromMinutes(10), () => model.RefreshAsync());
+        Every(TimeSpan.FromMinutes(30), () => model.CheckForUpdateAsync());
         Every(TimeSpan.FromSeconds(5), () => Watching ? model.PollAsync() : Task.CompletedTask);
         // A window that appears while nobody looks at the list still needs its own taskbar button.
         var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -187,7 +190,7 @@ internal sealed class Session
     private async Task Start()
     {
         await model.LoadAsync();
-        await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+        await Task.WhenAll(model.PollAsync(), model.RefreshAsync(), model.CheckForUpdateAsync());
     }
 
     private static void Every(TimeSpan time, Func<Task> action)

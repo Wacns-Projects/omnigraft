@@ -49,9 +49,10 @@ installed through npm may not be found. Install the provider's Windows version.
 
 ## An account is still open after you close it
 
-ChatGPT keeps running in the tray when its window is closed, and other apps may too.
+ChatGPT keeps running when its window is closed, and other apps may too.
 OmniGraft then says "Open, hidden". Choose **Show** to get the window back, or
-right-click the app's icon near the clock to quit it.
+**…** > **Quit** to stop it completely. With several ChatGPT accounts open, at most one
+of them has an icon near the clock.
 
 ## Usage cannot be read
 

@@ -20,8 +20,36 @@ public static class Shortcuts
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "OmniGraft accounts");
 
     /// Gives every extra account an entry in the Start menu, and takes away those of accounts that are gone.
-    public static void SyncStartMenu(IEnumerable<Account> accounts, string launcherExe) =>
-        Sync(accounts, launcherExe, StartMenu, a => AccountIcon.For(a, AccountStore.DefaultRoot));
+    public static void SyncStartMenu(IReadOnlyList<Account> accounts, string launcherExe)
+    {
+        string? Icon(Account account) => AccountIcon.For(account, AccountStore.DefaultRoot);
+        Sync(accounts, launcherExe, StartMenu, Icon);
+        Repair(accounts, launcherExe, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Icon);
+        Repair(accounts, launcherExe, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), Icon);
+    }
+
+    /// Installing an update gives every shortcut to OmniGraft its own icon and app ID, the accounts' too.
+    internal static void Repair(IReadOnlyList<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
+    {
+        if (!Directory.Exists(folder)) return;
+        try
+        {
+            foreach (var file in Directory.GetFiles(folder, "*.lnk"))
+            {
+                if (!OpensAny(file, launcherExe)
+                    || accounts.FirstOrDefault(a => !a.IsDefault && Opens(file, launcherExe, ArgumentsFor(a))) is not { } account
+                    || icon(account) is not { } own || Files.Same(Read(file).Icon, own)) continue;
+                var link = (IShellLink)new ShellLink();
+                ((IPersistFile)link).Load(file, 2); // 2: for reading and writing.
+                link.SetIconLocation(own, 0);
+                Taskbar.Identify(link, account);
+                ((IPersistFile)link).Save(file, true);
+            }
+        }
+        // The shortcut still works, with a plainer icon.
+        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException) { }
+    }
 
     public static void ClearStartMenu(string launcherExe) => Sync([], launcherExe, StartMenu, _ => null);
 
@@ -33,6 +61,7 @@ public static class Shortcuts
             if (Directory.Exists(folder))
                 foreach (var file in Directory.GetFiles(folder, "*.lnk"))
                     if (OpensAny(file, launcherExe) && !wanted.Any(a => Opens(file, launcherExe, ArgumentsFor(a)))) File.Delete(file);
+            Repair(wanted, launcherExe, folder, icon);
             foreach (var account in wanted)
             {
                 var path = Path.Combine(folder, TitleFor(account) + ".lnk");

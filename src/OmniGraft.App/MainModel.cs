@@ -19,6 +19,12 @@ internal sealed class MainModel : Observable
     private string loadError = "", message = "", updated = "";
     private bool messageIsError;
     private IReadOnlyList<Offer> imports = [];
+    private string? newVersion;
+    private string updateOffer = "";
+    private string updateMessage = "";
+    private bool checking, updating, checkAsked;
+    private DateTimeOffset? lastChecked;
+    private static readonly TimeSpan ChecksEvery = TimeSpan.FromHours(12);
 
     public MainModel(IBackend backend, Func<DateTimeOffset>? now = null)
     {
@@ -72,6 +78,102 @@ internal sealed class MainModel : Observable
             try { backend.StartsWithWindows = value; }
             catch (Exception e) { Say(Problem.Describe(e, "Couldn’t change whether OmniGraft starts with Windows."), true); }
             Changed();
+        }
+    }
+
+    public static string Version => "OmniGraft " + (typeof(MainModel).Assembly.GetName().Version?.ToString(3) ?? "");
+
+    public bool ChecksForUpdates
+    {
+        get => Settings.CheckForUpdates;
+        set
+        {
+            Settings.CheckForUpdates = value;
+            Changed();
+            SaveSettings();
+        }
+    }
+
+    /// Raised when a downloaded update is waiting for the app to quit.
+    public event Action? ReadyToUpdate;
+    public string UpdateOffer { get => updateOffer; private set => Set(ref updateOffer, value); }
+    public bool CanUpdate => !updating && !checking;
+    public bool CanCheck => CanUpdate;
+
+    public async Task CheckForUpdateAsync(bool asked = false)
+    {
+        // A check that is already running answers the person too.
+        checkAsked |= asked && !updating;
+        if (checking || updating) return;
+        // Counted from the last answer, so that a check without a connection is tried again soon.
+        if (!asked && (!Settings.CheckForUpdates || now() - lastChecked < ChecksEvery)) return;
+        checking = true;
+        UpdateStateChanged();
+        ClearUpdateMessage();
+        try
+        {
+            var found = await Task.Run(backend.FindUpdate);
+            lastChecked = now();
+            if (found is null)
+            {
+                UpdateOffer = "";
+                if (checkAsked) SayUpdate($"{Version} is the newest version.");
+            }
+            else if (found != newVersion)
+            {
+                UpdateOffer = $"OmniGraft {found} is available.";
+                if (!checkAsked) Alert?.Invoke($"OmniGraft {found} is available", "Open OmniGraft to install it.");
+            }
+            newVersion = found;
+        }
+        // Nobody asked, and the next check is hours away.
+        catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
+        finally
+        {
+            checking = checkAsked = false;
+            UpdateStateChanged();
+        }
+    }
+
+    private void UpdateStateChanged()
+    {
+        Changed(nameof(CanUpdate));
+        Changed(nameof(CanCheck));
+    }
+
+    private void SayUpdate(string text, bool isError = false) => Say(updateMessage = text, isError);
+
+    /// An old answer must not stay beside a new one.
+    private void ClearUpdateMessage()
+    {
+        if (updateMessage.Length > 0 && Message == updateMessage) Say("");
+        updateMessage = "";
+    }
+
+    public async Task UpdateAsync()
+    {
+        if (updating || checking || newVersion is not { } version) return;
+        updating = true;
+        UpdateStateChanged();
+        ClearUpdateMessage();
+        try
+        {
+            UpdateOffer = $"Downloading OmniGraft {version}…";
+            var progress = new Progress<int>(done => { if (updating) UpdateOffer = $"Downloading OmniGraft {version}… {done}%"; });
+            await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, quitting.Token));
+            await Task.Run(backend.InstallUpdateAfterExit);
+            ReadyToUpdate?.Invoke();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            UpdateOffer = $"OmniGraft {version} is available.";
+            SayUpdate(Problem.Describe(e, "The update couldn’t be installed."), true);
+        }
+        finally
+        {
+            updating = false;
+            UpdateStateChanged();
         }
     }
 
@@ -280,7 +382,7 @@ internal sealed class MainModel : Observable
             switch (await Task.Run(() => backend.Close(row.Account)))
             {
                 case CloseResult.Hidden:
-                    Say($"The “{row.Name}” window is closed, but {Providers.Label(row.Account.Provider)} keeps running by the clock. To quit it, right-click its icon there.");
+                    Say($"The “{row.Name}” window is closed, but {Providers.Label(row.Account.Provider)} keeps running without one. To stop it, choose Quit in its … menu.");
                     break;
                 case CloseResult.StillOpen:
                     Say($"“{row.Name}” is still open. It may be asking you something: check its window.", true);
@@ -288,6 +390,20 @@ internal sealed class MainModel : Observable
             }
         }
         catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
+        finally { row.Busy = false; }
+        await PollAsync();
+    }
+
+    public async Task QuitAsync(AccountRow row)
+    {
+        if (row.Busy) return;
+        row.Busy = true;
+        try
+        {
+            await Task.Run(() => backend.Quit(row.Account));
+            Say("");
+        }
+        catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
         finally { row.Busy = false; }
         await PollAsync();
     }

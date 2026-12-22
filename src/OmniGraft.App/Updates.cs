@@ -1,0 +1,67 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Net.Http;
+using System.Net.Sockets;
+using OmniGraft.Core;
+using Velopack;
+using Velopack.Locators;
+using Velopack.Sources;
+
+namespace OmniGraft.App;
+
+/// <summary>New versions, from the releases of the project on GitHub. Nothing about the person or their accounts is sent.</summary>
+internal sealed class Updates(IVelopackLocator? locator = null)
+{
+    public const string Project = "https://github.com/wacns/omnigraft";
+    private readonly Lazy<UpdateManager> manager = new(() => new(new GithubSource(Project, null, prerelease: false), null, locator));
+    private UpdateInfo? found;
+
+    /// The newer version, or null when this is the newest. The portable copy has no installer to update it.
+    public async Task<string?> FindAsync()
+    {
+        if (!manager.Value.IsInstalled)
+            throw new GraftException($"This copy wasn't installed, so it can't update itself. New versions are at {Project}/releases.");
+        try { found = await manager.Value.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromMinutes(1)); }
+        catch (Exception e) when (IsConnection(e)) { throw new GraftException("GitHub couldn't be reached to check for updates. Try again later."); }
+        return found?.TargetFullRelease.Version.ToString();
+    }
+
+    /// Velopack checks the download against the checksum in the release before keeping it.
+    public async Task DownloadAsync(Action<int> progress, CancellationToken cancel)
+    {
+        var update = found ?? throw new GraftException("Check for updates first.");
+        StopIfInUse();
+        try { await manager.Value.DownloadUpdatesAsync(update, progress, cancel); }
+        catch (Exception e) when (IsConnection(e)) { throw new GraftException("The update couldn't be downloaded. Check your connection, then try again."); }
+    }
+
+    /// Waits for this program to end, installs the update and opens it again.
+    public void InstallAfterExit()
+    {
+        StopIfInUse();
+        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: false, restart: true);
+    }
+
+    /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.
+    private static void StopIfInUse()
+    {
+        if (InUse(Path.Combine(AppContext.BaseDirectory, "cli")))
+            throw new GraftException("The omnigraft command is still running in a terminal. Finish there and close it, then install the update.");
+    }
+
+    internal static bool InUse(string folder)
+    {
+        var start = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var found = false;
+        foreach (var process in Process.GetProcessesByName("omnigraft"))
+            using (process)
+            {
+                try { found |= process.MainModule?.FileName.StartsWith(start, StringComparison.OrdinalIgnoreCase) == true; }
+                catch (Exception e) when (e is Win32Exception or InvalidOperationException) { } // It ended, or belongs to someone else.
+            }
+        return found;
+    }
+
+    private static bool IsConnection(Exception e) => e is HttpRequestException or HttpIOException or TimeoutException
+        or IOException { InnerException: SocketException } or TaskCanceledException { InnerException: TimeoutException };
+}

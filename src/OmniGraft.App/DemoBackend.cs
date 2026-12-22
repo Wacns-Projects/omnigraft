@@ -108,12 +108,16 @@ internal sealed class DemoBackend : IBackend
     public string? Warning(Account account) => null;
     public void Open(Account account) { lock (gate) open.Add(Id(account)); }
     public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
+    public void Quit(Account account) => Close(account);
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
     public Settings LoadSettings() => settings;
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }
+    public Task<string?> FindUpdate() => Task.FromResult<string?>(null);
+    public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => Task.CompletedTask;
+    public void InstallUpdateAfterExit() { }
 
     private Account Insert(Account account) { lock (gate) accounts.Add(account); return account; }
 

@@ -168,6 +168,23 @@ public class RunningTests
         Assert.Equal(CloseResult.Closed, Running.Close(process, TimeSpan.Zero));
     }
 
+    [Fact]
+    public void QuittingStopsAnAppThatOnlyHides()
+    {
+        var script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; "
+            + "$f.Add_FormClosing({ $_.Cancel = $true; $f.Hide() }); $f.Show(); [Windows.Forms.Application]::Run()";
+        var start = new ProcessStartInfo("powershell.exe") { CreateNoWindow = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-NoProfile", "-STA", "-Command", script }) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start)!;
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(() => !Running.IsHidden(process.Id), TimeSpan.FromSeconds(30)));
+            Running.Quit(process, TimeSpan.FromSeconds(1));
+            Assert.True(process.HasExited);
+        }
+        finally { if (!process.HasExited) process.Kill(); process.WaitForExit(); }
+    }
+
     [Theory]
     [InlineData("$f.Add_FormClosing({ $_.Cancel = $true; $f.Hide() })", CloseResult.Hidden)]
     [InlineData("$f.Add_FormClosing({ $_.Cancel = $true })", CloseResult.StillOpen)]
