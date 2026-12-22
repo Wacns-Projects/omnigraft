@@ -9,6 +9,7 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
 {
     public string? Plan { get; init; }
     public SavedResets? SavedResets { get; init; }
+    public Spending? Spending { get; init; }
     /// The service asked to be left alone until then.
     public DateTimeOffset? WaitUntil { get; init; }
     /// Tells whether somebody else has signed in since, without saying who.

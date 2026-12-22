@@ -63,7 +63,7 @@ internal class DemoBackend : IBackend
             new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7))], plan, saved);
         return Id(a) switch
         {
-            "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x"),
+            "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x") with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
             "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
             "ChatGpt/default" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),

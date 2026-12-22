@@ -33,13 +33,14 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
         return new(Wording.Capital(label ?? limit.Name), settings.ShowUsed ? 100 - left : left,
             settings.ShowUsed ? Wording.Used(left) : Wording.Left(left),
             limit.Resets is null ? Wording.NoReset(left) : settings.ShowCountdown ? Wording.ResetsIn(limit.Resets, now) : Wording.Resets(limit.Resets, now),
-            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed };
+            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed, IsExtra = limit.Extra };
     }
 
     /// Inside a ring there is only room for the number.
     public string Short => ShowsUsed ? $"{100 - Math.Floor(Remaining):0}%" : $"{Math.Floor(Remaining):0}%";
     public string Caption => $"{Name} {(ShowsUsed ? "used" : "left")}";
     private bool ShowsUsed { get; init; }
+    public bool IsExtra { get; private init; }
 
     public bool ShowsPace => Pace is not null;
     public GridLength BeforePace => new(Pace ?? 0, GridUnitType.Star);
@@ -106,6 +107,11 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public DateTimeOffset? LastSuccess { get; set; }
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
     public SavedResets? SavedResets { get; set; }
+    public Spending? Spending { get; set; }
+    public string? Stopped { get; set; }
+    /// The same for accounts that use up one allowance.
+    public string? Allowance { get; set; }
+    public AccountRow? SharesWith { get; set; }
 
     private string App => Providers.Label(account.Provider);
     public string Name => account.IsDefault ? "Default" : account.Name;
@@ -145,8 +151,10 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
     /// The limits the person wants to see, in their order.
     public IReadOnlyList<(Limit Limit, string Label)> Chosen { get; set; } = [];
-    public double? LowestLeft => Chosen.Count == 0 ? null : Chosen.Min(l => l.Limit.Remaining);
-    public DateTimeOffset? SoonestReset => Chosen.Min(l => l.Limit.Resets);
+    /// A limit for one kind of work only counts when there is no other.
+    private IEnumerable<Limit> Main => Chosen.Any(l => !l.Limit.Extra) ? Chosen.Where(l => !l.Limit.Extra).Select(l => l.Limit) : Chosen.Select(l => l.Limit);
+    public double? LowestLeft => Chosen.Count == 0 ? null : Main.Min(l => l.Remaining);
+    public DateTimeOffset? SoonestReset => Main.Min(l => l.Resets);
     /// Read by this run of OmniGraft, and the last reading worked.
     public bool IsCurrent => !usageFailed && !Restored;
     public bool HasPlenty => IsCurrent && LowestLeft is not null && Standing is not (Standing.Low or Standing.UsedUp);
@@ -165,7 +173,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public void Fold() { unfolded = !unfolded; Changed(""); }
     public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
     /// The limit with the least left, for the one line.
-    public LimitRow? Tightest => limits.MinBy(l => l.Remaining);
+    public LimitRow? Tightest => limits.Where(l => !l.IsExtra).DefaultIfEmpty(limits.FirstOrDefault()).MinBy(l => l?.Remaining);
     /// Only the person's own order can be changed by hand.
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;
