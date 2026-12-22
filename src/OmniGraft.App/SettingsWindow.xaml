@@ -57,7 +57,7 @@
           </ComboBox>
         </DockPanel>
         <TextBlock Text="Apps in the list. One that is left out isn’t checked either." Margin="0,8,0,0" TextWrapping="Wrap" />
-        <WrapPanel>
+        <WrapPanel ButtonBase.Click="AppsChanged">
           <CheckBox Content="_Claude" IsChecked="{Binding ShowsClaude}" Margin="0,4,20,4" AutomationProperties.Name="Show Claude" />
           <CheckBox Content="C_hatGPT" IsChecked="{Binding ShowsChatGpt}" Margin="0,4,20,4" AutomationProperties.Name="Show ChatGPT" />
           <CheckBox Content="Antigra_vity" IsChecked="{Binding ShowsAntigravity}" AutomationProperties.Name="Show Antigravity" />

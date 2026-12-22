@@ -221,7 +221,7 @@ public static partial class Usage
             if (limit.Field("kind").Text() == "weekly_scoped"
                 && limit.Field("scope").Field("model").Field("display_name").Text() is { } model
                 && (limit.Field("percent").Number() ?? limit.Field("utilization").Number()) is { } used)
-                limits.Add(LimitFromUsed($"{model} weekly", used, limit.Field("resets_at").Date(), TimeSpan.FromDays(7)));
+                limits.Add(LimitFromUsed($"{model} weekly", used, limit.Field("resets_at").Date(), TimeSpan.FromDays(7)) with { Extra = true });
         return limits.Count > 0 ? limits : throw new GraftException("Claude didn't report any limits for this account.");
 
         static GraftException Unreadable() => new("Claude's usage answer has changed and can't be read. Check for an OmniGraft update.");

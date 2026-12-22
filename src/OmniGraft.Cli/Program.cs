@@ -216,7 +216,7 @@ static async Task<int> ShowUsage(Input input)
         {
             app = Providers.Key(r.Account.Provider), name = r.Account.Name,
             plan = r.Usage.Plan, savedResets = r.Usage.SavedResets?.Count,
-            credits = r.Usage.Spending?.Balance, extraUsageSpent = r.Usage.Spending?.Spent, extraUsageAllowed = r.Usage.Spending?.Allowed, stopped = r.Usage.Stopped,
+            credits = r.Usage.Spending?.Balance, unlimitedCredits = r.Usage.Spending?.Unlimited == true, extraUsageSpent = r.Usage.Spending?.Spent, extraUsageAllowed = r.Usage.Spending?.Allowed, stopped = r.Usage.Stopped,
             limits = r.Usage.Limits.Select(l => new
             {
                 name = l.Name, remainingPercent = l.Remaining, resets = l.Resets, runsOut = Forecast.RunsOut(l, DateTimeOffset.UtcNow),
@@ -491,7 +491,7 @@ static string Installed(string? exe)
 }
 
 static void WriteJson<T>(T value) =>
-    Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true }));
+    Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
 
 static void WriteTable(string[] header, IEnumerable<string[]> body)
 {

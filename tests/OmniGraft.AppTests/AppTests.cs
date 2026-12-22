@@ -163,9 +163,9 @@ public class AppTests
     }
 
     [Fact]
-    public async Task A_paused_account_is_not_read_and_comes_back_at_once()
+    public async Task A_paused_account_is_not_read_and_comes_back_within_a_minute()
     {
-        var (model, backend, _) = await Loaded();
+        var (model, backend, clock) = await Loaded();
         var row = Row(model, "work");
         await model.DescribeAsync(row, "", "", paused: true);
         await Until(() => row.UsageNote.Contains("off"));
@@ -174,7 +174,12 @@ public class AppTests
         Assert.False(row.ShowsInPanel);
         var reads = backend.Reads.Count;
         await model.DescribeAsync(row, "", "", paused: false);
-        await Until(() => row.Limits.Count == 2);
+        // Switching checks off and on is no way around one reading a minute.
+        await Until(() => row.UsageNote.Contains("less than a minute ago"));
+        Assert.Equal(reads, backend.Reads.Count);
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshDueAsync();
+        Assert.Equal(2, row.Limits.Count);
         Assert.Equal(reads + 1, backend.Reads.Count);
     }
 
@@ -538,6 +543,257 @@ public class AppTests
         backend.Email = "two@example.com";
         var row = await Again();
         Assert.Equal((0, "Choose Refresh to see this account’s usage."), (row.Limits.Count, row.UsageNote));
+    }
+
+    [Fact]
+    public async Task A_new_person_never_sees_or_inherits_the_figures_of_the_one_before()
+    {
+        var (model, backend, clock) = await Loaded();
+        backend.Email = "one@example.com";
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshAsync(asked: true);
+        var work = Row(model, "work");
+        var one = work.Who;
+        // Somebody else signs in while OmniGraft runs, and the reading fails.
+        backend.Email = "two@example.com";
+        backend.UsageProblem = new GraftException("No answer.");
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshAsync(asked: true);
+        await model.Saved;
+        Assert.Equal((0, null), (work.Limits.Count, work.Who));
+        Assert.DoesNotContain(backend.Figures.Values, f => f.Limits.Count > 0 && f.Who != one);
+    }
+
+    [Fact]
+    public async Task Starting_again_does_not_ask_more_than_once_a_minute_even_after_a_failure()
+    {
+        var (model, backend, clock) = await Loaded();
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.UsageProblem = new GraftException("No answer.");
+        await model.RefreshAsync(asked: true);
+        await model.Saved;
+        backend.Reads.Clear();
+        async Task Again()
+        {
+            var next = new MainModel(backend, () => clock.Now);
+            await next.LoadAsync();
+            await next.RefreshAsync(asked: true);
+        }
+        clock.Now += TimeSpan.FromSeconds(30);
+        await Again();
+        Assert.Empty(backend.Reads);
+        clock.Now += TimeSpan.FromSeconds(31);
+        await Again();
+        Assert.Contains("work", backend.Reads);
+    }
+
+    [Fact]
+    public async Task Refresh_pressed_during_a_partial_check_still_reads_every_account()
+    {
+        var (model, backend, clock) = await Loaded();
+        backend.EveryoneSignedIn = true;
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshAsync();
+        backend.Open.Add("work");
+        await model.PollAsync();
+        // Only the open account is due after three minutes.
+        clock.Now += TimeSpan.FromMinutes(3);
+        backend.Reads.Clear();
+        backend.Slow = new();
+        var partial = model.RefreshDueAsync();
+        while (backend.Reads.Count == 0) await Task.Delay(5);
+        Assert.Equal(["work"], backend.Reads);
+        var asked = model.RefreshAsync(asked: true);
+        backend.Slow.SetResult();
+        await Task.WhenAll(partial, asked);
+        Assert.Contains("default", backend.Reads);
+        Assert.Single(backend.Reads, "work");
+        Assert.StartsWith("Updated ", model.RefreshState);
+    }
+
+    [Fact]
+    public async Task A_refresh_asked_for_while_the_list_cannot_be_read_is_not_kept_for_later()
+    {
+        var (model, backend, clock) = await Loaded();
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.ListProblem = new GraftException("Damaged.");
+        var first = model.RefreshDueAsync();
+        await Task.WhenAll(first, model.RefreshAsync(asked: true));
+        backend.ListProblem = null;
+        await model.LoadAsync();
+        backend.Reads.Clear();
+        await model.RefreshDueAsync();
+        Assert.Single(backend.Reads, "work");
+        Assert.DoesNotContain("less than a minute ago", model.RefreshState);
+    }
+
+    [Fact]
+    public async Task Saved_times_are_used_only_once_so_nothing_is_read_twice_in_a_minute()
+    {
+        var (first, backend, clock) = await Loaded();
+        await first.Saved;
+        // Long after, every saved limit has reset, and the first reading fails.
+        clock.Now += TimeSpan.FromDays(9);
+        backend.UsageProblem = new GraftException("Offline.");
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        backend.Reads.Clear();
+        for (var i = 0; i < 5; i++)
+        {
+            await model.RefreshAsync(asked: true);
+            clock.Now += TimeSpan.FromSeconds(10);
+        }
+        Assert.Single(backend.Reads, "work");
+    }
+
+    [Fact]
+    public async Task The_saved_figures_of_the_one_before_do_not_come_back()
+    {
+        var (first, backend, clock) = await Loaded();
+        backend.Email = "one@example.com";
+        clock.Now += TimeSpan.FromMinutes(2);
+        await first.RefreshAsync(asked: true);
+        await first.Saved;
+        clock.Now += TimeSpan.FromMinutes(2);
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync(asked: true);
+        backend.Email = "two@example.com";
+        backend.Reads.Clear();
+        clock.Now += TimeSpan.FromSeconds(30);
+        await model.RefreshAsync(asked: true);
+        await model.LoadAsync();
+        Assert.Empty(Row(model, "work").Limits);
+        await model.RefreshAsync(asked: true);
+        Assert.Empty(backend.Reads);
+    }
+
+    [Fact]
+    public async Task Turning_checks_off_and_starting_again_does_not_end_a_wait()
+    {
+        var (first, backend, clock) = await Loaded();
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromHours(1));
+        clock.Now += TimeSpan.FromMinutes(2);
+        await first.RefreshAsync(asked: true);
+        await first.Saved;
+        backend.PausedWork = true;
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        await model.Saved;
+        backend.Reads.Clear();
+        var work = Row(model, "work");
+        Assert.True(work.Account.Paused);
+        await model.DescribeAsync(work, "", "", paused: false);
+        await Until(() => work.UsageNote.Contains("asked OmniGraft to wait until"));
+        Assert.DoesNotContain("work", backend.Reads);
+        Assert.Contains(backend.Figures.Values, f => f.WaitUntil is not null);
+    }
+
+    [Fact]
+    public async Task Refresh_pressed_during_a_check_that_reads_nothing_still_gets_an_answer()
+    {
+        var (model, backend, clock) = await Loaded();
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.UsageProblem = new GraftException("Offline.");
+        backend.Slow = new();
+        backend.Reads.Clear();
+        var timed = model.RefreshDueAsync();
+        await Until(() => backend.Reads.Count > 0);
+        var asked = model.RefreshAsync(asked: true);
+        backend.Slow.SetResult();
+        await Task.WhenAll(timed, asked);
+        Assert.Contains("less than a minute ago", model.RefreshState);
+    }
+
+    [Fact]
+    public async Task Refreshing_one_account_waits_for_the_check_under_way()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.Slow = new();
+        backend.Reads.Clear();
+        var timed = model.RefreshDueAsync();
+        await Until(() => backend.Reads.Count > 0);
+        var one = model.RefreshOneAsync(work);
+        Assert.Equal("Refreshing…", work.ReadNote);
+        backend.Slow.SetResult();
+        await Task.WhenAll(timed, one);
+        Assert.StartsWith("Updated ", work.ReadNote);
+        Assert.Single(backend.Reads, "work");
+    }
+
+    [Fact]
+    public async Task The_answer_to_a_refresh_is_already_there_when_it_is_announced()
+    {
+        var (model, _, _) = await Loaded();
+        var said = "";
+        model.RefreshAnswered += () => said = model.RefreshState;
+        await model.RefreshAsync(asked: true);
+        Assert.Contains("less than a minute ago", said);
+    }
+
+    [Fact]
+    public async Task The_first_refusal_is_a_short_wait_even_after_other_failures_and_is_kept_at_once()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        backend.UsageProblem = new GraftException("Offline.");
+        for (var i = 0; i < 5; i++)
+        {
+            clock.Now += TimeSpan.FromMinutes(2);
+            await model.RefreshOneAsync(work);
+        }
+        backend.UsageProblem = new BusyException("Busy.", null);
+        clock.Now += TimeSpan.FromMinutes(2);
+        await model.RefreshOneAsync(work);
+        Assert.Equal(clock.Now.AddMinutes(5), work.WaitUntil);
+        // Checks off and on again: the row must say what it waits for now.
+        await model.DescribeAsync(work, "", "", paused: true);
+        await Until(() => work.UsageNote.Contains("are off"));
+        await model.DescribeAsync(work, "", "", paused: false);
+        await Until(() => work.UsageNote.Contains("asked OmniGraft to wait until"));
+    }
+
+    [Fact]
+    public async Task Signing_in_ends_the_advice_to_sign_in_when_checks_are_by_hand()
+    {
+        var backend = new FakeBackend { SignedOut = true };
+        var clock = Now;
+        var model = new MainModel(backend, () => clock) { RefreshEvery = Settings.OnlyByHand };
+        await model.LoadAsync();
+        await model.RefreshDueAsync();
+        var work = Row(model, "work");
+        Assert.Contains("sign in", work.UsageNote);
+        backend.SignedOut = false;
+        clock += TimeSpan.FromMinutes(10);
+        await model.RefreshDueAsync();
+        Assert.Equal("Choose Refresh to see this account’s usage.", work.UsageNote);
+        Assert.Empty(backend.Reads);
+    }
+
+    [Fact]
+    public async Task An_old_answer_beside_Refresh_goes_when_a_refresh_works()
+    {
+        var (model, _, clock) = await Loaded();
+        await model.RefreshAsync(asked: true);
+        Assert.Contains("less than a minute ago", model.RefreshState);
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshAsync(asked: true);
+        Assert.StartsWith("Updated ", model.RefreshState);
+    }
+
+    [Fact]
+    public async Task An_expired_5_hour_limit_is_not_called_missing()
+    {
+        var (model, _, clock) = await Loaded();
+        model.RefreshEvery = Settings.OnlyByHand;
+        clock.Now += TimeSpan.FromHours(4);
+        model.ShowUsage();
+        var work = Row(model, "work");
+        Assert.Equal("Weekly", Assert.Single(work.Limits).Name);
+        Assert.DoesNotContain("no 5-hour limit", work.Outlook);
     }
 
     [Fact]
@@ -1225,7 +1481,7 @@ public class AppTests
         private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
 
         public IReadOnlyList<Account> Accounts() => ListProblem is { } e ? throw e
-            : new[] { Account.Default(Provider.Claude), Made("work"), Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
+            : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork }, Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
                 .Concat(imported is null ? [] : [imported])
                 .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
                 .Where(a => a.Name != Hidden).ToList();
@@ -1237,7 +1493,9 @@ public class AppTests
         public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
             accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
         public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
-            : new(account.Name is "work" or "side" && !SignedOut, Email);
+            : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email);
+        public bool EveryoneSignedIn { get; set; }
+        public bool PausedWork { get; set; }
         public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
         {
             lock (Reads) Reads.Add(account.Name);

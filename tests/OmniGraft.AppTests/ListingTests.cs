@@ -89,6 +89,28 @@ public sealed class ListingTests
     }
 
     [Fact]
+    public void An_account_the_service_stopped_is_never_the_best_one()
+    {
+        AccountRow[] rows = [Weekly("stopped", 90), Weekly("b", 40), Weekly("c", 50)];
+        rows[0].Stopped = "The workspace has no credits left.";
+        Listing.Rank(rows, new(), Now);
+        Assert.Equal([Standing.UsedUp, Standing.None, Standing.MostLeft], rows.Select(r => r.Standing));
+        Assert.Equal("c b stopped", Names(Listing.Sort(rows, SortBy.MostLeft)));
+        Assert.False(rows[0].HasPlenty);
+        Assert.DoesNotContain("90", rows[0].TrayText);
+    }
+
+    [Fact]
+    public void One_line_shows_the_tightest_limit_even_when_all_are_for_one_kind_of_work()
+    {
+        var row = Row("a", new Limit("One weekly", 70, null, Week, Extra: true), new Limit("Two weekly", 20, null, Week, Extra: true));
+        row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, new(), Now)).ToList();
+        Assert.Equal((20.0, 20.0), (row.Tightest!.Remaining, row.LowestLeft));
+        row.Limits = [];
+        Assert.Null(row.Tightest);
+    }
+
+    [Fact]
     public void One_allowance_counts_once()
     {
         AccountRow[] rows = [Weekly("a", 40), Weekly("b", 40), Weekly("c", 80)];
@@ -131,6 +153,13 @@ public sealed class ListingTests
     [Fact]
     public void Rows_fold_by_layout_and_open_by_hand()
     {
+        // The window has to hear that the first reading has come.
+        var old = Weekly("old", 80);
+        (old.Layout, old.Restored) = (Layout.FoldPlenty, true);
+        var told = 0;
+        old.PropertyChanged += (_, _) => told++;
+        old.Restored = false;
+        Assert.Equal((1, true), (told, old.IsFolded));
         var row = Weekly("a", 80);
         Assert.False(row.CanFold);
         row.Layout = Layout.FoldPlenty;

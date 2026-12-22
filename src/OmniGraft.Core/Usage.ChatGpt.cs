@@ -55,8 +55,10 @@ public static partial class Usage
         var found = CodexWindows(limits, null).ToList();
         // Code review and some models have limits of their own.
         if (byName is { ValueKind: JsonValueKind.Object } all)
-            foreach (var other in all.EnumerateObject().Where(o => o.Name != "codex").Take(20))
-                found.AddRange(CodexWindows(other.Value, ((JsonElement?)other.Value).Field("limitName").Text() ?? other.Name));
+            foreach (var other in all.EnumerateObject().Where(o => o.Name != "codex" && (byName.Field("codex") is not null || o.Name != limits.Field("limitId").Text())).OrderBy(o => o.Name, StringComparer.Ordinal).Take(20))
+                foreach (var limit in CodexWindows(other.Value, ((JsonElement?)other.Value).Field("limitName").Text() ?? other.Name))
+                    // Choices and notifications go by the name. Sorted by id, so that the names stay the same when the order doesn't.
+                    found.Add(found.Any(f => f.Name == limit.Name) ? limit with { Name = $"{limit.Name} ({Tidy(other.Name)})" } : limit);
         var personal = limits.Field("individualLimit");
         if (personal.Field("remainingPercent").Number() is { } left)
             found.Add(new("Personal spending", Math.Clamp(left, 0, 100), personal.Field("resetsAt").Date(), Extra: true));
