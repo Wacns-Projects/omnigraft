@@ -127,7 +127,7 @@ letters, digits, `-` and `_`.
 | `omnigraft list` | Shows every account, and which are open and signed in |
 | `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
-| `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file |
+| `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
