@@ -7,6 +7,8 @@ namespace OmniGraft.AppTests;
 
 public class AppTests
 {
+    public AppTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private static readonly DateTimeOffset Now = new(2030, 5, 14, 10, 0, 0, TimeSpan.FromHours(2)); // a Tuesday
     private static readonly CultureInfo British = CultureInfo.GetCultureInfo("en-GB");
 
@@ -551,6 +553,7 @@ public class AppTests
         await model.LoadAsync();
         var refresh = model.RefreshAsync();
         Assert.Equal("Refreshing…", model.RefreshState);
+        Assert.True(OneThread.IsHere);
         var import = model.ImportAsync();
         await Until(() => backend.Reads.Contains("side"));
         backend.Slow.SetResult();
@@ -740,6 +743,7 @@ public class AppTests
         await model.LoadAsync();
         Assert.Contains("already", await model.AddAsync(Provider.Claude, "work"));
         Assert.Null(await model.AddAsync(Provider.Claude, "extra"));
+        await Until(() => Row(model, "extra") is { IsOpen: true, Busy: false });
         Assert.Null(await model.RenameAsync(Row(model, "extra"), "other"));
         await model.PollAsync();
         var row = Row(model, "other");
