@@ -8,6 +8,24 @@ Versions follow [Semantic Versioning](https://semver.org).
   **Restart now** when an update is ready.
 - **What's new**, beside the version, shows the changes of every version. After an update
   it says which version you now have.
+- Sort accounts by what is left, the next reset, plan or whether they are open, and show
+  only those that are open, running low, have plenty left or need attention.
+- Show accounts as a list, one line each or cards, and limits as bars or rings.
+- A label marks an account that is running low, used up or resetting soon, and the one with
+  the most left. Each app also shows the average over its accounts.
+- Hide an app you don't use. Hide, rename and reorder limits, and choose when they turn
+  amber and red.
+- More limits and figures where the service reports them: Codex limits for code review and
+  single models, credits, and money spent on extra usage. It also says when an account has
+  no 5-hour limit, when a reset time is unknown, and when two ChatGPT accounts share one
+  allowance.
+- Refresh one account from its menu, and choose how often limits are read. Accounts that are
+  open are read every 3 minutes, which you can turn off. If a service asks OmniGraft to
+  wait, it waits.
+- The last known limits show as soon as OmniGraft starts.
+- An optional log of usage checks, off by default, helps find out why a reading failed.
+- Downloads now carry signed proof that GitHub built them from this project. The README says
+  how to check it.
 
 ## 0.3.0
 

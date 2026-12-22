@@ -10,6 +10,8 @@ does not change the apps, and it does not copy sign-ins between accounts.
       accounts.json                       the list of accounts
       settings.json                       the desktop app's settings
       defaults.json                       groups and notes of the default accounts
+      limits.json                         the last limits that were read
+      usage-log.txt                       a log of usage checks, only if you turn it on
       tokens\                             token counts, without any text
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
@@ -122,6 +124,11 @@ They can't read the saved logins.
   `agy` could otherwise start a sign-in. A version of `agy` too old to know the
   command answers it as a question, which uses a little quota, so OmniGraft does not
   ask it again until it is updated or OmniGraft is restarted.
+
+Limits are read every 10 minutes and when you open the window, or as you choose in
+**Settings**. Accounts that are open are read every 3 minutes, unless you turn that off. An
+account is never read more than once a minute, and when a service asks OmniGraft to wait, it
+does.
 
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.

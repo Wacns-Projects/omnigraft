@@ -33,6 +33,9 @@ change account. OmniGraft also shows how much of each account's limits is left.
 **Usage**
 - See what is left of each limit and when it resets, where the service reports it.
 - See each account's plan, and when a limit would run out at your current pace.
+- Sort and filter accounts, and show them as a list, single lines or cards.
+- Choose which apps and limits to show, and how often they are read.
+- See credits and extra spending, where Claude or ChatGPT reports them.
 - Check every limit from a small panel near the clock.
 - Be told when a limit is low, used up or back.
 
@@ -205,6 +208,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. This happens when you open **Tokens and cost** or run
   `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
+- The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
+  the next start. A log of usage checks is kept only if you turn it on.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
   refresh token. The name of the plan is read from the same saved login.
