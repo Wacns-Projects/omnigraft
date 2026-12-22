@@ -22,7 +22,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 20 |
-| 0.13 | Subscriptions in other tools | 7 |
+| 0.13 | Subscriptions in other tools | 9 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
 
@@ -341,11 +341,11 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Switch the usual Antigravity account**: Changes the account used by the normal Antigravity app, editor, plugin or command, separately or together.
 - [ ] **Safe switching with confirmation and undo**: Asks first, keeps a copy of the old login, and puts it back if the switch fails.
 - [ ] **Restart the app after a switch**: Closes and reopens the app, its background service or another chosen program so the new login is used.
-- [ ] **Switch without restarting the app**: Open sessions move to the new account while they keep running, where the official app allows it. No modified programs.
+- [ ] **Switch without restarting the app**: Open sessions move to the new account while they keep running. In the Codex app this uses a separate build of the open-source Codex tool.
 - [ ] **Suggest the best account to use**: Points out the account with the most left, or the one that resets soonest, and offers to switch to it.
 - [ ] **Switch automatically when a limit is near**: Moves to another account by itself at a chosen level, with rules, order, exceptions, notices and a history.
 - [ ] **Rules, trial run and history for automatic switching**: Sets levels, waiting times and accounts for switching, tries it without changes, and records or announces each switch.
-- [ ] **Import accounts in bulk**: Loads many of your own accounts at once. Not for shared or bought logins.
+- [ ] **Import accounts in bulk**: Loads many accounts or ready-made login packs at once.
 - [ ] **Copy a login to a remote computer**: Sends the chosen account's login to servers you connect to.
 
 ## 0.12: Sharing usage between accounts
@@ -379,16 +379,16 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Turn subscriptions into an API**: Runs a local service that lets other programs use your signed-in accounts, often many together.
 - [ ] **Install or connect to a separate gateway program**: Downloads, updates or links to a proxy such as CLIProxyAPI, here or on another computer, and moves login files to it.
 - [ ] **Scheduled prompts across several accounts**: Runs the same or different prompts automatically on many accounts.
-- [ ] **Own network route for each account**: Sends the apps you start through one proxy you choose, such as a work network. Not a different one per account.
+- [ ] **Own network route for each account**: Sends each account, or the apps you start, through a proxy you choose.
+- [ ] **Alternate route to ChatGPT**: Sends requests through a different, experimental ChatGPT path.
+- [ ] **Raise a built-in limit in Claude Desktop**: Changes a fixed length limit inside the Claude app, with a copy of the original to go back to.
 
 ## Won’t build
 
-OmniGraft doesn’t disguise devices, fake a sign-in, pretend to be an official app or change the official programs.
+OmniGraft doesn’t disguise devices, fake a sign-in, pretend to be an official app or skip a provider’s account checks.
 
 - **Disguise the device or client**: Gives each account a made-up device identity, region or program name.
 - **Skip Antigravity's account check**: Changes the agy program so it no longer checks whether an account is allowed.
 - **Fake device identity or location per account**: Gives each account a different device identity, or matches the time zone and language to a proxy's country.
 - **Pretend to be an official app**: Changes the identity and wording of requests so that they look as if they came from another program.
-- **Alternate hidden route to ChatGPT**: Sends requests through a different, experimental ChatGPT path.
-- **Modify the official programs**: Patches the Antigravity command to skip an account check, or Claude Desktop to change a built-in limit.
 - **Turn a ChatGPT website login into a Codex login**: Takes the login from your browser and builds a file that makes Codex accept it.
