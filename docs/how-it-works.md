@@ -87,6 +87,7 @@ agent runs with the app's own program are left out.
 Closing an account asks its window to close, the same as the X button. Some apps
 keep running without a window when you do that. ChatGPT gives its icon near the clock
 a fixed ID, so Windows shows that icon for only one copy, and the others have none.
+While OmniGraft runs, it adds an icon of its own for each open extra ChatGPT account.
 **Quit** therefore stops an account from OmniGraft, the way Windows does when you sign
 out: the app is told to save, gets a few seconds, and is then stopped.
 

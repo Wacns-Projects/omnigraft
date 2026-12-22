@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.1.3
+
+- Give each open extra ChatGPT account its own icon near the clock, to show or quit it.
+- Quit also ends commands that ChatGPT's agent was still running.
+
 ## 0.1.2
 
 First version.

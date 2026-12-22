@@ -34,7 +34,8 @@ account always leaves your usual account signed in. Read [Limits](#limits) first
 - Shows how much of each account's limits is left, where the service reports it.
 - Warns you when a limit is running low.
 - Puts a desktop shortcut for an account on your desktop.
-- Gives each extra account its own taskbar button, icon and Start menu entry.
+- Gives each extra account its own taskbar button, icon and Start menu entry, and each
+  open extra ChatGPT account its own icon near the clock.
 - Uses profiles you already made in Claude Graft, where they are, and adds the accounts in
   Codex Account Switcher, with their logins if you want.
 

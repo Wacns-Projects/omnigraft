@@ -122,9 +122,69 @@ public static class Running
         try
         {
             using var process = Process.GetProcessById(id);
-            Quit(process, TimeSpan.FromSeconds(4));
+            var work = Held(AgentWork(Tree(), id));
+            try
+            {
+                Quit(process, TimeSpan.FromSeconds(4));
+                foreach (var left in work)
+                    try { left.Kill(); }
+                    catch (Exception e) when (e is InvalidOperationException or Win32Exception) { } // It ended with the app.
+            }
+            finally { foreach (var left in work) left.Dispose(); }
         }
         catch (ArgumentException) { } // It closed in between.
+    }
+
+    internal sealed record Node(int Id, int Parent, string Name, DateTime Started);
+
+    /// What the app's codex agent runs, and the agent itself. They can outlive the app.
+    /// An editor or browser opened from the app's window is not among them.
+    internal static List<int> AgentWork(IReadOnlyList<Node> all, int app)
+    {
+        // Windows reuses numbers, so a real child is also younger than its parent.
+        IEnumerable<Node> Children(Node parent) => all.Where(n => n.Parent == parent.Id && n.Id != parent.Id && n.Started >= parent.Started);
+        var found = new List<int>();
+        if (all.FirstOrDefault(n => n.Id == app) is not { } main) return found;
+        // The agent is started by the app itself or by one of its helpers, which have the app's name.
+        List<Node> own = [main];
+        for (var i = 0; i < own.Count; i++)
+            own.AddRange(Children(own[i]).Where(n => n.Name.Equals(main.Name, StringComparison.OrdinalIgnoreCase) && !own.Contains(n)).ToList());
+        var next = new Queue<Node>(own.SelectMany(Children).Where(n => n.Name.Equals("codex.exe", StringComparison.OrdinalIgnoreCase)));
+        while (next.TryDequeue(out var node))
+        {
+            if (found.Contains(node.Id)) continue;
+            found.Add(node.Id);
+            foreach (var child in Children(node)) next.Enqueue(child);
+        }
+        return found;
+    }
+
+    private static List<Node> Tree()
+    {
+        try
+        {
+            using var search = new ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, Name, CreationDate FROM Win32_Process");
+            using var results = search.Get();
+            return results.Cast<ManagementObject>().Where(p => p["CreationDate"] is string)
+                .Select(p => new Node((int)(uint)p["ProcessId"], (int)(uint)p["ParentProcessId"], (string)p["Name"],
+                    ManagementDateTimeConverter.ToDateTime((string)p["CreationDate"]))).ToList();
+        }
+        catch (Exception e) when (e is ManagementException or COMException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// Holding on to a process keeps its number from being given to another one.
+    private static List<Process> Held(List<int> ids)
+    {
+        var held = new List<Process>();
+        foreach (var id in ids)
+            try
+            {
+                var process = Process.GetProcessById(id);
+                _ = process.SafeHandle;
+                held.Add(process);
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { }
+        return held;
     }
 
     internal static void Quit(Process process, TimeSpan wait)

@@ -500,6 +500,22 @@ public class AppTests
         Assert.False(menu.Items[2].Enabled);
     }
 
+    [Fact]
+    public async Task Only_open_extra_ChatGPT_accounts_get_an_icon_of_their_own()
+    {
+        var (model, _, _) = await Loaded();
+        var polls = 0;
+        model.Polled += () => polls++;
+        await model.PollAsync();
+        Assert.Equal(1, polls);
+        AccountRow Made(Provider provider, string name, bool open) =>
+            new(new Account { Provider = provider, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" }, true) { IsOpen = open };
+        var wanted = Made(Provider.ChatGpt, "one", true);
+        AccountRow[] rows = [wanted, Made(Provider.ChatGpt, "two", false), Made(Provider.Claude, "three", true),
+            new(Account.Default(Provider.ChatGpt), true) { IsOpen = true }];
+        Assert.Same(wanted, Assert.Single(AccountTray.Wanted(rows)));
+    }
+
     /// A missing theme colour fails silently, and high contrast can't be tried here without changing Windows.
     [Theory]
     [InlineData("Light")]

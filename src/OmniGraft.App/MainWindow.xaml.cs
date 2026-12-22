@@ -59,8 +59,7 @@ internal partial class MainWindow : Window
     private async void Quit(object sender, RoutedEventArgs e)
     {
         var row = Row(sender);
-        if (MessageBox.Show(this, $"Quit {row.FullName}?\n\nIt stops completely, along with anything it is still working on. You stay signed in.",
-                "Quit", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) await model.QuitAsync(row);
+        if (AccountTray.Confirm(this, row)) await model.QuitAsync(row);
     }
 
     private void AddAccount(object sender, RoutedEventArgs e)

@@ -51,8 +51,8 @@ installed through npm may not be found. Install the provider's Windows version.
 
 ChatGPT keeps running when its window is closed, and other apps may too.
 OmniGraft then says "Open, hidden". Choose **Show** to get the window back, or
-**…** > **Quit** to stop it completely. With several ChatGPT accounts open, at most one
-of them has an icon near the clock.
+**…** > **Quit** to stop it completely. While OmniGraft runs, each open extra ChatGPT account
+also has an icon near the clock with the same two choices.
 
 ## Usage cannot be read
 

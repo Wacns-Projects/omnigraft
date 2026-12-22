@@ -169,6 +169,18 @@ public class RunningTests
     }
 
     [Fact]
+    public void QuittingEndsWhatTheAgentRunsButNotAnEditorOpenedFromTheApp()
+    {
+        var start = new DateTime(2026, 1, 1);
+        Running.Node Made(int id, int parent, string name, int minutes) => new(id, parent, name, start.AddMinutes(minutes));
+        List<Running.Node> all = [Made(10, 1, "ChatGPT.exe", 5), Made(11, 10, "codex.exe", 6), Made(12, 11, "git.exe", 7), Made(13, 12, "ssh.exe", 8),
+            Made(14, 10, "Code.exe", 7), Made(15, 11, "older.exe", 2), Made(16, 10, "ChatGPT.exe", 6), Made(17, 16, "codex.exe", 7), Made(18, 17, "bash.exe", 8),
+            Made(20, 1, "ChatGPT.exe", 5), Made(21, 20, "codex.exe", 6)];
+        Assert.Equal([11, 12, 13, 17, 18], Running.AgentWork(all, 10).Order());
+        Assert.Empty(Running.AgentWork(all, 99));
+    }
+
+    [Fact]
     public void QuittingStopsAnAppThatOnlyHides()
     {
         var script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; "

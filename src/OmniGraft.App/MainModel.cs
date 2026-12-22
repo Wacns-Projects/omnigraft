@@ -35,6 +35,8 @@ internal sealed class MainModel : Observable
 
     /// Raised with a title and text when a limit runs low.
     public event Action<string, string>? Alert;
+    /// Raised after looking at which accounts are open.
+    public event Action? Polled;
     /// Raised when there is something new to tell the person.
     public event Action? MessageShown;
 
@@ -253,6 +255,7 @@ internal sealed class MainModel : Observable
                 row.IsHidden = found?.Hidden == true;
                 row.IsOpen = found is not null;
             }
+            Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.
             foreach (var row in rows.Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
         }

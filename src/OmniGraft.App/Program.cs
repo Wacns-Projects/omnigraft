@@ -146,7 +146,10 @@ internal sealed class Session
         (this.app, this.model) = (app, model);
         window = new MainWindow(model);
         tray = new Tray(model, Show, Quit);
-        app.Exit += (_, _) => { model.Quit(); tray.Dispose(); };
+        // The demo's accounts aren't real, so nothing by the clock should stand for them.
+        var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
+        model.Polled += accounts.Update;
+        app.Exit += (_, _) => { model.Quit(); tray.Dispose(); accounts.Dispose(); };
         app.SessionEnding += (_, _) => quitting = true;
         app.DispatcherUnhandledException += (_, e) =>
         {
@@ -171,6 +174,8 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(10), () => model.RefreshAsync());
         Every(TimeSpan.FromMinutes(30), () => model.CheckForUpdateAsync());
         Every(TimeSpan.FromSeconds(5), () => Watching ? model.PollAsync() : Task.CompletedTask);
+        // An icon must not outlive its account while nobody looks at the list.
+        Every(TimeSpan.FromSeconds(20), () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
         // A window that appears while nobody looks at the list still needs its own taskbar button.
         var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };
