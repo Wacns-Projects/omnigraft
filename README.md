@@ -242,7 +242,7 @@ it does not touch your real accounts.
 ## Roadmap
 
 [ROADMAP.md](ROADMAP.md) lists what is done, what comes in each version and what is
-still undecided. [Every feature, compared](docs/features.md) shows where the list
+not going to be built. [Every feature, compared](docs/features.md) shows where the list
 comes from.
 
 ## Help

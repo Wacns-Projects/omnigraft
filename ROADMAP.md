@@ -1,6 +1,6 @@
 # Roadmap
 
-What OmniGraft does, what comes next and what is still open. A box is ticked when the feature is released;
+What OmniGraft does, what comes next and what won’t be built. A box is ticked when the feature is released;
 the [changelog](CHANGELOG.md) has the details of each version.
 
 The items come from comparing OmniGraft with Claude Graft, Codex Account Switcher and 31 similar apps in December 2026.
@@ -14,11 +14,15 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2 | **In progress:** See everything at a glance | 16 |
 | 0.3 | Tokens, cost and history | 34 |
 | 0.4 | Chats and working agents | 30 |
-| 0.5 | Claude extras | 22 |
+| 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 47 |
 | 0.8 | The app itself | 42 |
 | 0.9 | Tools, providers and remote access | 39 |
+| 0.10 | Usage windows and resets | 4 |
+| 0.11 | Switching the usual login | 11 |
+| 0.12 | Sharing usage between accounts | 20 |
+| 0.13 | Subscriptions in other tools | 7 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
 
@@ -155,6 +159,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Search and list claude.ai chats of all accounts**: Shows recent chats and searches the online chats of every account at once, with filters.
 - [ ] **Dictate into any app**: Hold a key and speak, and the words are typed where the cursor is.
 - [ ] **Offline speech, own words and clean-up**: Recognises speech on the PC, corrects names, adds spoken shortcuts and can tidy or translate the text.
+- [ ] **Dictation through a Claude account**: Hold a key and speak; the words are typed in any app, with hands-free mode, live words and an optional history.
 - [ ] **Dictation history**: Keeps past dictations to copy again, with simple statistics.
 - [ ] **Copy dictated words to the clipboard**: Leaves the words on the clipboard as well as typing them. Off until you turn it on.
 
@@ -315,73 +320,70 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Combine usage from several computers**: Adds up usage from your computers by a hub, a cloud service, direct pairing or a file.
 - [ ] **Send events to a web address or n8n**: Tells another service when something happens, such as an agent finishing.
 
-## Undecided
+## About versions 0.10 to 0.13
 
-These may break a provider’s terms, or put an account at risk of being limited or closed. They combine or rotate
+These features may break a provider’s terms, or put an account at risk of being limited or closed. They combine or rotate
 accounts, send messages by themselves to manage limits, use a subscription outside its own app, or replace the login of
-the usual account. None is planned until that is settled, and any that is built will be off by default and carry a warning.
+the usual account. Every one will be off by default, say what it risks before you turn it on, and be easy to undo.
+Dictation through a Claude account, in 0.5, follows the same rules.
 
-- **Account that has no app window**: Signs in an account only for reading usage or lending it to others, with a login that lasts a year.
-- **Switch the usual ChatGPT/Codex account**: One click, a name or the tray changes the account your normal Codex app and command are signed in to.
-- **Switch the usual Claude account**: Changes the account your normal Claude Code, or Claude Desktop, is signed in to.
-- **Switch the usual Antigravity account**: Changes the account used by the normal Antigravity app, editor, plugin or command, separately or together.
-- **Safe switching with confirmation and undo**: Asks first, keeps a copy of the old login, and puts it back if the switch fails.
-- **Restart the app after a switch**: Closes and reopens the app, its background service or another chosen program so the new login is used.
-- **Switch without restarting the app**: Open sessions move to the new account while they keep running.
-- **Suggest the best account to use**: Points out the account with the most left, or the one that resets soonest, and offers to switch to it.
-- **Switch automatically when a limit is near**: Moves to another account by itself at a chosen level, with rules, order, exceptions, notices and a history.
-- **Share logins with other tools**: Hands your saved logins to other coding tools or proxies such as OpenCode, or keeps them in step.
-- **Import accounts in bulk**: Loads many accounts or ready-made login packs at once.
-- **Turn a ChatGPT website login into a Codex login**: Takes the login from your browser and builds a file that makes Codex accept it.
-- **Own network route for each account**: Sends each account, or the apps you start, through a proxy you choose.
-- **Suggest and switch to the best account**: Recommends the account with most left, or soonest to reset, and moves work to it.
-- **Read limits with a tiny request**: Sends a one-word message to learn the limits when the normal reading fails.
-- **Use saved resets automatically**: Spends saved resets by itself before they expire or when usage is low, and keeps a log.
-- **Start a 5-hour window by hand**: Sends one short message so the 5-hour clock starts now.
-- **Start windows automatically or on a schedule**: Sends short messages at set times or after a reset to start the next window, with planning, tests and a log.
-- **Keep some usage in reserve**: Stops using an account at a chosen level so that some is left.
-- **Keep going after a limit is reached**: Moves Codex to another provider or keeps trying when the account is used up.
-- **Conversations list in the tray**: A second tray icon lists recent conversations and the account answering each.
-- **Continue a conversation on another account**: Hands a running or old conversation to a different account, by hand or when a limit is reached.
-- **Choose the account for the next conversation**: Picks once which account will answer the next new conversation in an open app.
-- **See which account answers each conversation**: Lists the last day's conversations with the account answering each, filtered by where they run.
-- **Chat on a subscription in another app**: Uses a signed-in Claude, ChatGPT or Antigravity plan to answer general chat in a different app.
-- **Scheduled prompts across several accounts**: Runs the same or different prompts automatically on many accounts.
-- **Turn subscriptions into an API**: Runs a local service that lets other programs use your signed-in accounts, often many together.
-- **Use a subscription inside another app**: Lets one company's app or a third-party tool run on another subscription, such as a ChatGPT login in Claude Code.
-- **Install or connect to a separate gateway program**: Downloads, updates or links to a proxy such as CLIProxyAPI, here or on another computer, and moves login files to it.
-- **Other accounts answer in the Claude app**: When one account nears its limit, other accounts you listed answer in the same Claude Code conversation.
-- **Shared accounts for the Claude command and Pi**: Extends the same sharing to Claude Code in a terminal or editor and to the Pi coding agent.
-- **Reinstall the Pi add-on**: Puts the add-on back in Pi's folder if something else has changed it.
-- **Accounts that only lend their usage**: Signs in an account without its own window, shows its state, and lets you rename or remove it.
-- **Rules for which account is used next**: Picks the account by order, turn, priority, free room or soonest reset.
-- **Keep a conversation on one account**: A chat stays with the account that started it, unless that account runs out of room.
-- **Return to the preferred account**: A conversation that moved to another account goes back to the first choice once that has room again.
-- **Keep an account's own allowance out of Claude Code**: Claude Code in that Claude uses only the accounts added to it, and waits when they are all full. Chats stay with the account signed in.
-- **Limit which models an account may serve**: Ties certain models or special access to chosen accounts in the pool.
-- **Keep part of an account's quota back**: Stops automatic use of an account at a chosen level, such as 90% of the week, so some is left for you.
-- **Take an account out of the pool**: Pauses an account so that automatic use and switching skip it.
-- **Keep trying an account after its limit**: Continues to send requests from an account whose quota is used up.
-- **Rest failing or throttled accounts**: Sets aside an account that keeps failing, then tries it again later.
-- **Fall back to the next provider or account**: When a provider or account fails or runs out, the next one in your list answers.
-- **See which account answers each conversation**: Lists recent conversations with the account that is answering each one.
-- **Choose the account for a conversation**: Moves a running conversation to another account, or picks the account for the next new one.
-- **Switch account by itself at a limit**: Changes the signed-in account automatically when the quota falls below a level you set.
-- **Rules, trial run and history for automatic switching**: Sets levels, waiting times and accounts for switching, tries it without changes, and records or announces each switch.
-- **New sessions pick an account by themselves**: Each new session starts on an account chosen in turn or by balance.
-- **Hand a session to another account when limits end**: Another account carries on the same session, with or without asking you first.
-- **Start a five-hour window by hand**: A button sends one short message so that the account's five-hour window starts now.
-- **Start the next window automatically**: Sends a short message by itself as soon as a limit resets, so the next window begins at once.
-- **Start windows at set times**: Sends the short message at chosen times or by a plan around your working hours, with a test and a history.
-- **Use saved resets automatically**: Spends a saved reset shortly before it expires or when the quota is low, and keeps a log.
-- **Scheduled prompts across several accounts**: Runs the same or different prompts on many accounts by timetable.
-- **A different proxy for each account**: Gives every account its own internet route, from a list of proxies.
-- **Copy a login to a remote computer**: Sends the chosen account's login to servers you connect to.
-- **Dictation through a Claude account**: Hold a key and speak; the words are typed in any app, with hands-free mode, live words and an optional history.
+## 0.10: Usage windows and resets
+
+- [ ] **Read limits with a tiny request**: Sends a one-word message to learn the limits when the normal reading fails.
+- [ ] **Start a 5-hour window by hand**: Sends one short message so the 5-hour clock starts now.
+- [ ] **Start windows automatically or on a schedule**: Sends short messages at set times or after a reset to start the next window, with planning, tests and a log.
+- [ ] **Use saved resets automatically**: Spends saved resets by itself before they expire or when usage is low, and keeps a log.
+
+## 0.11: Switching the usual login
+
+- [ ] **Switch the usual ChatGPT/Codex account**: One click, a name or the tray changes the account your normal Codex app and command are signed in to.
+- [ ] **Switch the usual Claude account**: Changes the account your normal Claude Code, or Claude Desktop, is signed in to.
+- [ ] **Switch the usual Antigravity account**: Changes the account used by the normal Antigravity app, editor, plugin or command, separately or together.
+- [ ] **Safe switching with confirmation and undo**: Asks first, keeps a copy of the old login, and puts it back if the switch fails.
+- [ ] **Restart the app after a switch**: Closes and reopens the app, its background service or another chosen program so the new login is used.
+- [ ] **Switch without restarting the app**: Open sessions move to the new account while they keep running, where the official app allows it. No modified programs.
+- [ ] **Suggest the best account to use**: Points out the account with the most left, or the one that resets soonest, and offers to switch to it.
+- [ ] **Switch automatically when a limit is near**: Moves to another account by itself at a chosen level, with rules, order, exceptions, notices and a history.
+- [ ] **Rules, trial run and history for automatic switching**: Sets levels, waiting times and accounts for switching, tries it without changes, and records or announces each switch.
+- [ ] **Import accounts in bulk**: Loads many of your own accounts at once. Not for shared or bought logins.
+- [ ] **Copy a login to a remote computer**: Sends the chosen account's login to servers you connect to.
+
+## 0.12: Sharing usage between accounts
+
+- [ ] **Account that has no app window**: Signs in an account only for reading usage or lending it to others, with a login that lasts a year.
+- [ ] **Other accounts answer in the Claude app**: When one account nears its limit, other accounts you listed answer in the same Claude Code conversation.
+- [ ] **Shared accounts for the Claude command and Pi**: Extends the same sharing to Claude Code in a terminal or editor and to the Pi coding agent.
+- [ ] **Reinstall the Pi add-on**: Puts the add-on back in Pi's folder if something else has changed it.
+- [ ] **Rules for which account is used next**: Picks the account by order, turn, priority, free room or soonest reset.
+- [ ] **Keep a conversation on one account**: A chat stays with the account that started it, unless that account runs out of room.
+- [ ] **Return to the preferred account**: A conversation that moved to another account goes back to the first choice once that has room again.
+- [ ] **Keep an account's own allowance out of Claude Code**: Claude Code in that Claude uses only the accounts added to it, and waits when they are all full. Chats stay with the account signed in.
+- [ ] **Limit which models an account may serve**: Ties certain models to chosen accounts in the pool. Access granted to one person is not shared.
+- [ ] **Keep part of an account's quota back**: Stops automatic use of an account at a chosen level, such as 90% of the week, so some is left for you.
+- [ ] **Take an account out of the pool**: Pauses an account so that automatic use and switching skip it.
+- [ ] **Rest failing or throttled accounts**: Sets aside an account that keeps failing, then tries it again later.
+- [ ] **Keep trying an account after its limit**: Continues to send requests from an account whose quota is used up.
+- [ ] **Fall back to the next provider or account**: When a provider or account fails or runs out, the next one in your list answers.
+- [ ] **New sessions pick an account by themselves**: Each new session starts on an account chosen in turn or by balance.
+- [ ] **Conversations list in the tray**: A second tray icon lists recent conversations and the account answering each.
+- [ ] **See which account answers each conversation**: Lists the last day's conversations with the account answering each, filtered by where they run.
+- [ ] **Choose the account for the next conversation**: Picks once which account will answer the next new conversation in an open app.
+- [ ] **Choose the account for a conversation**: Moves a running conversation to another account, or picks the account for the next new one.
+- [ ] **Continue a conversation on another account**: Hands a running or old conversation to a different account, by hand or when a limit is reached.
+
+## 0.13: Subscriptions in other tools
+
+- [ ] **Share logins with other tools**: Hands your saved logins to other coding tools or proxies such as OpenCode, or keeps them in step.
+- [ ] **Chat on a subscription in another app**: Uses a signed-in Claude, ChatGPT or Antigravity plan to answer general chat in a different app.
+- [ ] **Use a subscription inside another app**: Lets one company's app or a third-party tool run on another subscription, such as a ChatGPT login in Claude Code.
+- [ ] **Turn subscriptions into an API**: Runs a local service that lets other programs use your signed-in accounts, often many together.
+- [ ] **Install or connect to a separate gateway program**: Downloads, updates or links to a proxy such as CLIProxyAPI, here or on another computer, and moves login files to it.
+- [ ] **Scheduled prompts across several accounts**: Runs the same or different prompts automatically on many accounts.
+- [ ] **Own network route for each account**: Sends the apps you start through one proxy you choose, such as a work network. Not a different one per account.
 
 ## Won’t build
 
-OmniGraft doesn’t disguise devices, pretend to be an official app or change the official programs.
+OmniGraft doesn’t disguise devices, fake a sign-in, pretend to be an official app or change the official programs.
 
 - **Disguise the device or client**: Gives each account a made-up device identity, region or program name.
 - **Skip Antigravity's account check**: Changes the agy program so it no longer checks whether an account is allowed.
@@ -389,3 +391,4 @@ OmniGraft doesn’t disguise devices, pretend to be an official app or change th
 - **Pretend to be an official app**: Changes the identity and wording of requests so that they look as if they came from another program.
 - **Alternate hidden route to ChatGPT**: Sends requests through a different, experimental ChatGPT path.
 - **Modify the official programs**: Patches the Antigravity command to skip an account check, or Claude Desktop to change a built-in limit.
+- **Turn a ChatGPT website login into a Codex login**: Takes the login from your browser and builds a file that makes Codex accept it.
