@@ -64,7 +64,8 @@ public static partial class Usage
                     HttpStatusCode.Unauthorized => "Claude didn't accept this account's saved login. Open that Claude once to refresh it, then try again.",
                     var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
                 });
-            return new(ParseClaude(await response.Content.ReadAsStringAsync(cancel)), token.Plan);
+            var body = await response.Content.ReadAsStringAsync(cancel);
+            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body) };
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
@@ -183,6 +184,26 @@ public static partial class Usage
         var match = Regex.Match(name, @"https://api\.anthropic\.com/?(?::(?!\d)(?<scopes>[^/]*))?$", RegexOptions.IgnoreCase);
         var scopes = match.Groups["scopes"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         return match.Success && (scopes.Length == 0 || scopes.Contains("user:profile"));
+    }
+
+    /// Null when extra usage is off and nothing is left over. An answer that can't be read costs only this line.
+    internal static Spending? ParseClaudeSpending(string body)
+    {
+        var root = JsonFields.Parse(body);
+        var (spend, extra) = (root.Field("spend"), root.Field("extra_usage"));
+        var places = extra.Field("decimal_places").Number() ?? 2;
+        Money? Old(string name) => Amount(extra.Field(name).Number(), places, extra.Field("currency").Text());
+        var balance = New(spend.Field("balance"));
+        if (balance is { Amount: 0 }) balance = null;
+        var on = (spend.Field("enabled") ?? extra.Field("is_enabled")) is { ValueKind: JsonValueKind.True };
+        var spent = on ? New(spend.Field("used")) ?? Old("used_credits") : null;
+        return spent is null && balance is null ? null : new(spent, spent is null ? null : New(spend.Field("limit")) ?? Old("monthly_limit"), balance);
+
+        // Whole numbers of the smallest coin, with the number of decimals beside them.
+        static Money? New(JsonElement? money) => Amount(money.Field("amount_minor").Number(), money.Field("exponent").Number() ?? 2, money.Field("currency").Text());
+        static Money? Amount(double? minor, double places, string? currency) =>
+            minor is >= 0 and < 1e15 && places is >= 0 and <= 8 && currency is { Length: 3 }
+                ? new((decimal)minor.Value / (decimal)Math.Pow(10, (int)places), currency.ToUpperInvariant()) : null;
     }
 
     internal static IReadOnlyList<Limit> ParseClaude(string body)

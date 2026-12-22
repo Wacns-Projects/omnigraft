@@ -79,6 +79,36 @@ public sealed class ListingTests
         Assert.Equal(["New", "Week"], Listing.Choose(limits, Provider.Claude, settings).Select(l => l.Label));
     }
 
+    [Fact]
+    public void A_limit_for_one_kind_of_work_does_not_make_the_account_look_used_up()
+    {
+        var row = Row("a", new Limit("Weekly", 70, Now.AddDays(4), Week), new Limit("Spark weekly", 0, Now.AddHours(3), Week, Extra: true));
+        Listing.Rank([row], new(), Now);
+        Assert.Equal((70.0, Standing.None), (row.LowestLeft, row.Standing));
+        Assert.Equal(0, Row("b", new Limit("Spark weekly", 0, null, Week, Extra: true)).LowestLeft);
+    }
+
+    [Fact]
+    public void One_allowance_counts_once()
+    {
+        AccountRow[] rows = [Weekly("a", 40), Weekly("b", 40), Weekly("c", 80)];
+        rows[0].Allowance = rows[1].Allowance = "same";
+        Listing.Rank(rows, new(), Now);
+        Assert.Equal((rows[1], rows[0], null), (rows[0].SharesWith, rows[1].SharesWith, rows[2].SharesWith));
+        Assert.StartsWith("On average over 2 accounts: Weekly 60% left.", Listing.Together(rows, new()));
+    }
+
+    [Fact]
+    public void Money_and_credits_read_naturally()
+    {
+        var english = System.Globalization.CultureInfo.InvariantCulture;
+        Assert.Equal(["Extra usage this month: $4.20 of $50.00 spent.", "Credits left: 12.00 EUR."],
+            Wording.Spending(new(new(4.2m, "USD"), new(50, "USD"), new(12, "EUR")), english));
+        Assert.Equal(["Credits left: 1,234."], Wording.Spending(new(Balance: new(1234, null)), english));
+        Assert.Equal(["Credits: unlimited."], Wording.Spending(new(Unlimited: true), english));
+        Assert.Empty(Wording.Spending(null));
+    }
+
     [Theory]
     [InlineData(9.9, true, false)]
     [InlineData(10, false, true)]

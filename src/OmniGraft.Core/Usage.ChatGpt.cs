@@ -50,17 +50,54 @@ public static partial class Usage
 
     internal static UsageReport ParseCodex(JsonElement result)
     {
-        var limits = result.Field("rateLimitsByLimitId").Field("codex") ?? result.Field("rateLimits");
-        var found = new List<Limit>();
+        var byName = result.Field("rateLimitsByLimitId");
+        var limits = byName.Field("codex") ?? result.Field("rateLimits");
+        var found = CodexWindows(limits, null).ToList();
+        // Code review and some models have limits of their own.
+        if (byName is { ValueKind: JsonValueKind.Object } all)
+            foreach (var other in all.EnumerateObject().Where(o => o.Name != "codex").Take(20))
+                found.AddRange(CodexWindows(other.Value, ((JsonElement?)other.Value).Field("limitName").Text() ?? other.Name));
+        var personal = limits.Field("individualLimit");
+        if (personal.Field("remainingPercent").Number() is { } left)
+            found.Add(new("Personal spending", Math.Clamp(left, 0, 100), personal.Field("resetsAt").Date(), Extra: true));
+        return found.Count > 0 ? new(found, ChatGptPlan(limits.Field("planType").Text()), ParseSavedResets(result.Field("rateLimitResetCredits")))
+        {
+            Spending = ParseCredits(limits.Field("credits")), Allowance = result.Field("accountId").Text(),
+            Stopped = limits.Field("rateLimitReachedType").Text() switch
+            {
+                "workspace_owner_credits_depleted" or "workspace_member_credits_depleted" => "The workspace has no credits left.",
+                "workspace_owner_usage_limit_reached" or "workspace_member_usage_limit_reached" => "The workspace has reached its spending limit.",
+                _ => limits.Field("spendControlReached") is { ValueKind: JsonValueKind.True } ? "The spending limit has been reached." : null,
+            },
+        } : throw new GraftException("ChatGPT didn't report any limits for this account.");
+    }
+
+    private static IEnumerable<Limit> CodexWindows(JsonElement? limits, string? of)
+    {
         foreach (var name in new[] { "primary", "secondary" })
         {
             var window = limits.Field(name);
             if (window.Field("usedPercent").Number() is not { } used) continue;
             var minutes = window.Field("windowDurationMins").Number() ?? window.Field("durationMinutes").Number();
-            found.Add(LimitFromUsed(DurationName(minutes), used, window.Field("resetsAt").Date(),
-                minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null));
+            var length = DurationName(minutes);
+            yield return LimitFromUsed(of is null ? length : $"{Tidy(of)} {(length == "Weekly" || length == "Usage" ? length.ToLowerInvariant() : length)}", used, window.Field("resetsAt").Date(),
+                minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null) with { Extra = of is not null };
         }
-        return found.Count > 0 ? new(found, ChatGptPlan(limits.Field("planType").Text()), ParseSavedResets(result.Field("rateLimitResetCredits"))) : throw new GraftException("ChatGPT didn't report any limits for this account.");
+    }
+
+    /// Codex gives some limits no name but an id such as code_review.
+    private static string Tidy(string name)
+    {
+        name = new string(name.Replace('_', ' ').Where(c => !char.IsControl(c)).Take(40).ToArray()).Trim();
+        return name.Length == 0 ? "Other" : char.ToUpperInvariant(name[0]) + name[1..];
+    }
+
+    private static Spending? ParseCredits(JsonElement? credits)
+    {
+        if (credits.Field("unlimited") is { ValueKind: JsonValueKind.True }) return new(Unlimited: true);
+        return credits.Field("hasCredits") is { ValueKind: JsonValueKind.True }
+            && decimal.TryParse(credits.Field("balance").Text(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var balance) && balance >= 0
+            ? new(Balance: new(balance, null)) : null;
     }
 
     /// Only counted. Using one is the person's choice, and is done in ChatGPT.

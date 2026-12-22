@@ -200,6 +200,7 @@ internal sealed class MainModel : Observable
         foreach (var group in Groups)
         {
             Listing.Rank(group.Rows, Settings, now());
+            foreach (var row in group.Rows.Where(r => r.SharesWith is not null != r.Outlook.Contains("the same allowance as"))) ShowLimits(row);
             group.Together = Listing.Together(group.Rows, Settings);
             group.Arrange(search.Trim(), filter, Settings.Sort);
         }
@@ -609,6 +610,9 @@ internal sealed class MainModel : Observable
             // Turned off while the answer was on its way.
             if (row.Account.Paused) { Pause(row); return null; }
             (row.RawLimits, row.SavedResets, row.Plan) = (report.Limits, report.SavedResets, report.Plan ?? "");
+            (row.Spending, row.Stopped) = (report.Spending, report.Stopped);
+            // A workspace is one allowance for each person in it, so it takes both to tell.
+            row.Allowance = report.Allowance is { } allowance && row.SignIn.Email is { Length: > 0 } email ? $"{allowance}|{email.ToUpperInvariant()}" : null;
             row.LastSuccess = now();
             (row.UsageFailed, row.Restored, row.Failures, row.WaitUntil) = (false, false, 0, null);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
@@ -664,6 +668,7 @@ internal sealed class MainModel : Observable
             var limits = known.Limits.Where(l => Figures.StillHolds(l, known.Read, now())).ToList();
             if (limits.Count == 0) continue;
             (row.RawLimits, row.Plan, row.SavedResets) = (limits, known.Plan ?? "", known.SavedResets);
+            row.Spending = known.Spending;
             (row.Restored, row.LastSuccess, row.LastRead) = (true, known.Read, known.Read);
         }
     }
@@ -677,7 +682,7 @@ internal sealed class MainModel : Observable
         var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now()).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
-                Plan = r.Plan.Length > 0 ? r.Plan : null, SavedResets = r.SavedResets, WaitUntil = r.WaitUntil, Who = r.Restored && r.SignIn is null ? Known(r)?.Who : WhoIs(r),
+                Plan = r.Plan.Length > 0 ? r.Plan : null, SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Who = r.Restored && r.SignIn is null ? Known(r)?.Who : WhoIs(r),
             });
         // One after the other, so that the newest is what stays. Without them, the next start only shows less.
         saving = saving.ContinueWith(_ => { try { backend.SaveFigures(all); } catch (Exception) { } }, TaskScheduler.Default);
@@ -715,6 +720,9 @@ internal sealed class MainModel : Observable
         if (row.SavedResets is { } saved && !(saved.FirstExpires <= now()))
             lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
                 + (saved.FirstExpires is { } end ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
+        lines.AddRange(Wording.Spending(row.Spending));
+        if (row.IsCurrent && row.Stopped is { } stopped) lines.Insert(0, stopped);
+        if (row.SharesWith is { } other) lines.Add($"Uses the same allowance as “{other.Name}”.");
         // Claude and ChatGPT normally have one, so that its absence could look like a fault.
         if (row.IsCurrent && row.Account.Provider != Provider.Antigravity && row.RawLimits.Count > 0 && !row.RawLimits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1)))
             lines.Add("This account has no 5-hour limit.");
@@ -735,6 +743,7 @@ internal sealed class MainModel : Observable
     private static void Forget(AccountRow row)
     {
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
+        (row.Spending, row.Stopped, row.Allowance, row.SharesWith) = (null, null, null, null);
         (row.Plan, row.Outlook, row.Age, row.UsageFailed, row.Restored) = ("", "", "", false, false);
     }
 

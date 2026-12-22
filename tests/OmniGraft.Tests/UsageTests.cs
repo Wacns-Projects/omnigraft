@@ -327,6 +327,50 @@ public sealed class UsageTests : IDisposable
         string FindError() => Message(() => Usage.FindClaudeToken(_root, _root, Now));
     }
 
+    [Fact]
+    public void Codex_limits_for_one_kind_of_work_are_marked_as_extra()
+    {
+        var report = Usage.ParseCodex(Json("""
+            {"accountId":"acc","rateLimits":{},"rateLimitsByLimitId":{
+             "codex":{"primary":{"usedPercent":10,"windowDurationMins":300},"credits":{"hasCredits":true,"unlimited":false,"balance":"1234.5"},
+                      "individualLimit":{"limit":"100","used":"40","remainingPercent":60,"resetsAt":1798000000},"rateLimitReachedType":"workspace_member_credits_depleted"},
+             "code_review":{"limitName":null,"primary":{"usedPercent":25,"windowDurationMins":10080}},
+             "x1":{"limitName":"Codex Spark","primary":{"usedPercent":100,"windowDurationMins":300},"secondary":null},
+             "odd":7}}
+            """));
+        Assert.Equal([("5-hour", 90, false), ("Code review weekly", 75, true), ("Codex Spark 5-hour", 0, true), ("Personal spending", 60, true)],
+            report.Limits.Select(l => (l.Name, l.Remaining, l.Extra)));
+        Assert.Equal(new Spending(Balance: new(1234.5m, null)), report.Spending);
+        Assert.Equal(("acc", "The workspace has no credits left."), (report.Allowance, report.Stopped));
+    }
+
+    [Theory]
+    [InlineData("""{"hasCredits":false,"unlimited":false,"balance":"0"}""", false)]
+    [InlineData("""{"hasCredits":true,"unlimited":false,"balance":"lots"}""", false)]
+    [InlineData("""{"hasCredits":true,"unlimited":false,"balance":null}""", false)]
+    [InlineData("""{"hasCredits":false,"unlimited":true,"balance":null}""", true)]
+    [InlineData("null", false)]
+    public void Codex_credits_show_only_when_there_are_some(string credits, bool unlimited)
+    {
+        var report = Usage.ParseCodex(Json("""{"rateLimits":{"primary":{"usedPercent":1},"credits":""" + credits + "}}"));
+        Assert.Equal(unlimited ? new Spending(Unlimited: true) : null, report.Spending);
+        Assert.Null(report.Stopped);
+    }
+
+    [Fact]
+    public void Claude_extra_usage_is_read_in_its_own_currency()
+    {
+        const string old = """ "extra_usage":{"is_enabled":ON,"monthly_limit":5000,"used_credits":420,"currency":"USD","decimal_places":2}""";
+        Assert.Equal(new Spending(new(4.2m, "USD"), new(50, "USD")), Usage.ParseClaudeSpending("{" + old.Replace("ON", "true") + "}"));
+        Assert.Null(Usage.ParseClaudeSpending("{" + old.Replace("ON", "false") + "}"));
+        // The newer part of the answer goes first. A balance shows even with extra usage off.
+        Assert.Equal(new Spending(new(1500, "JPY"), new(9000, "JPY")), Usage.ParseClaudeSpending("{" + old.Replace("ON", "false")
+            + ""","spend":{"enabled":true,"used":{"amount_minor":1500,"currency":"JPY","exponent":0},"limit":{"amount_minor":9000,"currency":"JPY","exponent":0},"balance":null}}"""));
+        Assert.Equal(new Spending(Balance: new(5, "USD")), Usage.ParseClaudeSpending("""{"spend":{"enabled":false,"used":{"amount_minor":1,"currency":"USD"},"balance":{"amount_minor":500,"currency":"USD","exponent":2}}}"""));
+        foreach (var odd in new[] { "{}", "[]", "", """{"spend":7,"extra_usage":"x"}""", """{"spend":{"enabled":true,"used":{"amount_minor":-5,"currency":"USD","exponent":99}}}""" })
+            Assert.Null(Usage.ParseClaudeSpending(odd));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.TooManyRequests, "too many")]
     [InlineData(HttpStatusCode.Unauthorized, "Open that Claude once")]

@@ -58,11 +58,13 @@ internal static class Listing
         // Two that are equal are both a good choice, so neither is "the" one.
         if (most is not null && current.Count(r => r.LowestLeft >= most.LowestLeft) > 1) most = null;
         foreach (var row in rows)
+            row.SharesWith = row.Allowance is null ? null : rows.FirstOrDefault(r => r != row && r.Allowance == row.Allowance);
+        foreach (var row in rows)
             row.Standing = !row.IsCurrent || row.LowestLeft is not { } left ? Standing.None
                 : left <= 0 ? Standing.UsedUp
                 : left < settings.RedBelow ? Standing.Low
                 // Worth using before it is gone. A 5-hour limit always resets soon, so that says nothing.
-                : row.Chosen.Any(l => l.Limit is { Remaining: >= 20, Window: { } window } && window >= TimeSpan.FromDays(1)
+                : row.Chosen.Any(l => l.Limit is { Extra: false, Remaining: >= 20, Window: { } window } && window >= TimeSpan.FromDays(1)
                     && l.Limit.Resets - now is { } wait && wait > TimeSpan.Zero && wait <= TimeSpan.FromDays(1)) ? Standing.ResetsSoon
                 : row == most ? Standing.MostLeft : Standing.None;
     }
@@ -70,7 +72,8 @@ internal static class Listing
     /// What all accounts of an app have left together, limit by limit. Empty when there is nothing to add up.
     public static string Together(IReadOnlyList<AccountRow> rows, Settings settings)
     {
-        var current = rows.Where(r => r.IsCurrent && r.Chosen.Count > 0).ToList();
+        // One allowance counts once, however many accounts use it.
+        var current = rows.Where(r => r.IsCurrent && r.Chosen.Count > 0).DistinctBy(r => (object?)r.Allowance ?? r).ToList();
         if (current.Count < 2) return "";
         var parts = current.SelectMany(r => r.Chosen).GroupBy(l => l.Label).Where(g => g.Count() > 1).Take(3)
             .Select(g => (g.Key, Left: g.Average(l => Math.Clamp(l.Limit.Remaining, 0, 100))))

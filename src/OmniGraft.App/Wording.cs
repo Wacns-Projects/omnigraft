@@ -87,5 +87,21 @@ internal static class Wording
     public static string Dollars(double amount, CultureInfo? culture = null) => amount is > 0 and < 0.01 ? "<$0.01"
         : (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);
 
+    /// Credits have no currency.
+    public static string Money(Money money, CultureInfo? culture = null)
+    {
+        var amount = money.Amount.ToString(money.Currency is null && money.Amount == Math.Truncate(money.Amount) ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);
+        return money.Currency switch { null => amount, "USD" => "$" + amount, var currency => $"{amount} {currency}" };
+    }
+
+    public static IEnumerable<string> Spending(Spending? spending, CultureInfo? culture = null)
+    {
+        if (spending is null) yield break;
+        if (spending.Unlimited) yield return "Credits: unlimited.";
+        if (spending.Spent is { } spent)
+            yield return $"Extra usage this month: {Money(spent, culture)}{(spending.Allowed is { } allowed ? $" of {Money(allowed, culture)}" : "")} spent.";
+        if (spending.Balance is { } balance) yield return $"Credits left: {Money(balance, culture)}.";
+    }
+
     public static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];
 }

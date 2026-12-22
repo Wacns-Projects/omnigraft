@@ -38,11 +38,25 @@ public sealed record Account
 public sealed record LaunchPlan(string Exe, IReadOnlyList<string> Arguments,
     IReadOnlyDictionary<string, string?> Environment, string? AppUserModelId = null);
 
-/// <summary>A usage limit, as the percentage left. Window is how long it runs from one reset to the next.</summary>
-public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets, TimeSpan? Window = null);
+/// <summary>A usage limit, as the percentage left. Window is how long it runs from one reset to the next.
+/// Extra means it covers only one kind of work, so the account is still of use without it.</summary>
+public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets, TimeSpan? Window = null, bool Extra = false);
+
+/// <summary>An amount in a currency such as USD. Without one it is in the service's own credits.</summary>
+public sealed record Money(decimal Amount, string? Currency);
+
+/// <summary>What is paid beyond the plan: spent and allowed this month, and bought but not used yet.</summary>
+public sealed record Spending(Money? Spent = null, Money? Allowed = null, Money? Balance = null, bool Unlimited = false);
 
 /// <summary>What a service says about an account's usage. Plan and the rest are null when it doesn't say.</summary>
-public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = null, SavedResets? SavedResets = null);
+public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = null, SavedResets? SavedResets = null)
+{
+    public Spending? Spending { get; init; }
+    /// Why the service stopped the account, when that isn't one of its limits.
+    public string? Stopped { get; init; }
+    /// The same for two entries that use up one allowance. Never saved or shown.
+    public string? Allowance { get; init; }
+}
 
 /// <summary>Resets the person can still use by hand in ChatGPT, and when the first of them expires.</summary>
 public sealed record SavedResets(int Count, DateTimeOffset? FirstExpires);
