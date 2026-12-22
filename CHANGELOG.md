@@ -36,6 +36,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   chart, the list, the calendar and the exported file.
 - `omnigraft tokens` takes your own dates with `--from` and `--to`, and counts only some models
   or folders with `--model` and `--project`.
+- See in **Tokens and cost** how many tokens were used on this PC since each limit last reset,
+  with the estimated price.
 
 ## 0.3.1
 

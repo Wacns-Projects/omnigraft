@@ -546,6 +546,67 @@ public sealed class TokensWindowTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData("RefreshButton")]
+    [InlineData("OverButton")]
+    public void A_count_that_begins_by_itself_gives_the_keyboard_back(string name) => OnWindowThread(async () =>
+    {
+        var (backend, start) = (new HeldUp(), DateTimeOffset.Now.AddHours(-1));
+        var account = Account.Default(Provider.Claude);
+        var model = new TokensModel(backend, () => [account], () => DateTimeOffset.Now, default, () => [new(account, "5-hour", start, start.AddHours(5))]);
+        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var search = new TextBox();
+        var other = new Window { Content = search, Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        window.Show();
+        other.Show();
+        async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        while (!model.CanCount) await Task.Delay(20);
+        await Settle();
+        var button = (Button)window.FindName(name);
+        static void Use(Window one) => SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(one).Handle);
+
+        async Task Count(Action meanwhile)
+        {
+            Use(window);
+            button.Focus();
+            await Settle();
+            Assert.Same(button, Keyboard.FocusedElement);
+            // The limit has reset.
+            (backend.Gate, start) = (new(false), DateTimeOffset.Now);
+            var counting = model.LookAgainAsync();
+            await Settle();
+            Assert.Equal((false, false), (model.CanCount, button.IsKeyboardFocused));
+            meanwhile();
+            await Settle();
+            backend.Gate.Set();
+            await counting;
+            await Settle();
+        }
+        await Count(() => { });
+        Assert.Same(button, Keyboard.FocusedElement);
+
+        // A place chosen meanwhile is left alone, and so is another window until this one is used again.
+        await Count(() => ((UIElement)window.FindName("FilterButton")).Focus());
+        Assert.Same(window.FindName("FilterButton"), Keyboard.FocusedElement);
+        await Count(() => search.Focus());
+        Assert.Equal((false, search), (window.IsActive, Keyboard.FocusedElement));
+        Use(window);
+        await Settle();
+        Assert.Same(button, Keyboard.FocusedElement);
+        other.Close();
+        window.Close();
+    });
+
+    private sealed class HeldUp : DemoBackend, IBackend
+    {
+        public ManualResetEventSlim Gate { get; set; } = new(true);
+        TokenCount IBackend.CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)
+        {
+            Gate.Wait(TimeSpan.FromSeconds(30), cancel);
+            return CountTokens(account, progress, cancel);
+        }
+    }
+
     [Fact]
     public void The_place_is_found_among_lines_that_were_not_drawn_yet() => OnWindowThread(async () =>
     {
@@ -827,6 +888,49 @@ public sealed class TokensWindowTests
             await model.CountAsync();
             await Settle();
             Assert.Equal((button, 42), (Focused(), Inside<CheckBox>(projects).Count()));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(304, 1)]
+    [InlineData(720, 1)]
+    [InlineData(580, 2)]
+    [InlineData(1440, 2)]
+    public void Tokens_since_each_reset_fit_and_show_without_use_in_the_period(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var main = new MainModel(new DemoBackend());
+            await main.LoadAsync();
+            await main.RefreshAsync();
+            var model = main.Tokens();
+            model.Period = Period.Own;
+            model.OwnFrom = model.OwnTo = DateTime.Today.AddYears(-2);
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            window.Show();
+            while (!model.CanCount) await Task.Delay(20);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var (card, root) = ((Border)window.FindName("ResetCard"), (FrameworkElement)window.FindName("Root"));
+            Assert.True(model.IsEmpty && card.IsVisible);
+            // A bar would look like the part of the limit that is used.
+            Assert.DoesNotContain(Inside<ProgressBar>(card), b => b.IsVisible);
+            var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
+            Assert.All(model.SinceReset, l => Assert.Contains(texts, t => t.Text == l.Name));
+            // Without the bar, which has the whole line as its name, the number has to say what it is.
+            var spoken = texts.Select(t => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(t).GetName()).ToList();
+            Assert.All(model.SinceReset, l => Assert.Contains($"{l.Tokens} tokens", spoken));
+            foreach (var text in texts)
+            {
+                Assert.InRange(text.TransformToAncestor(root).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 0, root.ActualWidth);
+                if (text.TextWrapping != TextWrapping.NoWrap) continue;
+                var needs = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontWeight = text.FontWeight, FontFamily = text.FontFamily };
+                needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
+            }
             window.Close();
         }
         finally { TextSize.Scale = before; }

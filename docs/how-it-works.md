@@ -190,6 +190,17 @@ the window always opens with everything. In the command, `--model` takes a name 
 shows it, and `--project` takes a folder's name or full path. A folder's name counts every folder
 of that name.
 
+**Since each limit last reset** counts from the start of each limit's current window, whatever
+period is chosen, and follows the chosen account and filter. The start is the reset time the service
+last reported, less the length of the window. A limit is left out when either is unknown, when its
+reset has passed and it was not read again, when you hid it, or when it covers only one kind of work.
+Opening **Tokens and cost** never reads a limit. If a limit has reset since the last count, new
+records are counted by themselves while it is open. The tokens are not turned into a share of the
+limit: the limit also counts use on other devices and in the apps, and Claude Code inside an extra
+Claude window may be counted under Default. They can also be another person's: the chat records don't
+say who was signed in, so everyone who used the account on this PC since then is counted. A Claude
+limit can be read with the app's sign-in, while most of the tokens are Claude Code's.
+
 The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
 account and filter. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
 as going on until a day has passed without any. The four strengths of colour are quarters of the

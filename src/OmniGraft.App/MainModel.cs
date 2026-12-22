@@ -58,7 +58,13 @@ internal sealed class MainModel : Observable
 
     public Settings Settings { get; }
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
-    public TokensModel Tokens() => new(backend, () => AllRows.Select(r => r.Account).ToList(), now, quitting.Token);
+    public TokensModel Tokens() => new(backend, () => AllRows.Select(r => r.Account).ToList(), now, quitting.Token, Windows);
+
+    /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
+    private IReadOnlyList<WindowStart> Windows() =>
+        (from row in AllRows from shown in row.Chosen where !shown.Limit.Extra
+         let start = Forecast.Started(shown.Limit, now()) where start is not null
+         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100, row.Source)).ToList();
 
     public ObservableCollection<AppGroup> Groups { get; } = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p)));
     /// Every account of the apps that are shown.

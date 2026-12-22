@@ -1968,6 +1968,169 @@ public class AppTests
     }
 
     [Fact]
+    public async Task Tokens_are_counted_since_each_limit_last_reset_whatever_the_period()
+    {
+        var (clock, backend) = (new Clock(), new FakeBackend { EveryoneSignedIn = true, Whole = Now.AddDays(-3) });
+        backend.Limits["work"] =
+        [
+            new("5-hour", 50, Now.AddHours(3), TimeSpan.FromHours(5)), new("Weekly", 50, Now.AddDays(3), TimeSpan.FromDays(7)),
+            new("Weekly Opus", 50, Now.AddDays(3), TimeSpan.FromDays(7), Extra: true), new("Hidden", 50, Now.AddHours(3), TimeSpan.FromHours(5)), new("No length", 50, Now.AddHours(3)),
+        ];
+        backend.Limits["default"] = [new("5-hour", 50, Now.AddHours(1), TimeSpan.FromHours(5))];
+        backend.Tokens["work"] = [Used(Now.AddDays(-5), 70_000), Used(Now.AddDays(-2), 4000), Used(Now.AddHours(-2).AddSeconds(-1), 200, "someone-else"), Used(Now.AddHours(-2), 1000)];
+        backend.Tokens["default"] = [Used(Now.AddHours(-3), 3000)];
+        var main = new MainModel(backend, () => clock.Now);
+        await main.LoadAsync();
+        await main.RefreshAsync();
+        main.SaveLimitChoices([new(Provider.Claude, "Hidden", Hidden: true), new(Provider.Claude, "Weekly", "Week")]);
+        var reads = backend.Reads.Count;
+        var model = main.Tokens();
+        model.Period = Period.Own;
+        model.OwnFrom = model.OwnTo = Now.LocalDateTime.Date.AddDays(-20);
+        await model.CountAsync();
+        string Tokens(string name) => model.SinceReset.Single(l => l.Name == name).Tokens;
+        Assert.True(model.IsEmpty && model.HasReset);
+        Assert.Equal(["Claude: Default, 5-hour", "Claude: work, 5-hour", "Claude: work, Week"], model.SinceReset.Select(l => l.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(("3 K", "1 K", "5.2 K"), (Tokens("Claude: Default, 5-hour"), Tokens("Claude: work, 5-hour"), Tokens("Claude: work, Week")));
+        Assert.Equal([$"Since {Wording.At(Now.AddHours(-2), Now)}, resets {Wording.When(Now.AddHours(3), Now)}", $"Since {Wording.At(Now.AddDays(-4), Now)}, resets {Wording.When(Now.AddDays(3), Now)}. Some chats may be missing"],
+            model.SinceReset.Where(l => l.Name.Contains("work")).OrderBy(l => l.Name, StringComparer.Ordinal).Select(l => l.Detail));
+        Assert.Contains("Claude Code inside an extra Claude window may be counted under Default.", model.ResetNote);
+
+        // The account and the filter narrow it too.
+        model.Account = model.AccountChoices.First(a => a.Value == "Claude: work").Key;
+        await Until(() => model.SinceReset.Count == 2);
+        model.Models.Single(m => m.Name == "someone-else").IsChosen = true;
+        await Until(() => Tokens("Claude: work, Week") == "200");
+        Assert.Equal(("0", "$0.00"), (Tokens("Claude: work, 5-hour"), model.SinceReset.Single(l => l.Name.EndsWith("5-hour")).Price));
+        model.ShowEverything();
+        await Until(() => Tokens("Claude: work, Week") == "5.2 K");
+        Assert.Equal(reads, backend.Reads.Count);
+    }
+
+    [Fact]
+    public async Task A_limit_that_resets_leaves_the_tokens_window_until_it_is_read_and_is_then_counted_anew()
+    {
+        var (clock, backend) = (new Clock(), new FakeBackend());
+        backend.Limits["work"] = [new("5-hour", 50, Now.AddHours(1), TimeSpan.FromHours(5))];
+        backend.Tokens["work"] = [Used(Now, 1000)];
+        var main = new MainModel(backend, () => clock.Now);
+        await main.LoadAsync();
+        await main.RefreshAsync();
+        var model = main.Tokens();
+        await model.CountAsync();
+        Assert.Equal("1 K", Assert.Single(model.SinceReset).Tokens);
+
+        // The service moves the reset, and nothing has to be counted for that.
+        backend.Limits["work"] = [new("5-hour", 90, Now.AddHours(5).AddMinutes(-1), TimeSpan.FromHours(5))];
+        backend.Tokens["work"].Add(Used(Now.AddMinutes(1), 6000));
+        clock.Now = Now.AddMinutes(2);
+        await main.RefreshAsync();
+        await model.LookAgainAsync();
+        Assert.StartsWith($"Since {Wording.At(Now.AddMinutes(-1), clock.Now)}", Assert.Single(model.SinceReset).Detail);
+
+        clock.Now = Now.AddHours(5);
+        await model.LookAgainAsync();
+        Assert.False(model.HasReset);
+
+        // This one began after the last count.
+        backend.Tokens["work"] = [Used(Now, 1000), Used(Now.AddHours(5), 2000)];
+        backend.Limits["work"] = [new("5-hour", 90, Now.AddHours(9.5), TimeSpan.FromHours(5))];
+        await main.RefreshAsync();
+        var reads = backend.Reads.Count;
+        await model.LookAgainAsync();
+        Assert.Equal(("2 K", reads), (Assert.Single(model.SinceReset).Tokens, backend.Reads.Count));
+    }
+
+    [Fact]
+    public async Task Only_a_limit_that_changes_what_is_shown_is_counted_anew()
+    {
+        var (clock, backend) = (new Clock(), new FakeBackend { Antigravity = true, TokenProblem = new IOException() });
+        void Reset(string account, double left) => backend.Limits[account] = [new("5-hour", left, clock.Now.AddHours(5), TimeSpan.FromHours(5))];
+        Reset("work", 50);
+        Reset("agy", 50);
+        var main = new MainModel(backend, () => clock.Now);
+        await main.LoadAsync();
+        await main.RefreshAsync(asked: true);
+        Assert.All(main.AllRows.Where(r => r.Account.Name is "work" or "agy"), r => Assert.Single(r.RawLimits));
+        var model = main.Tokens();
+        await model.CountAsync();
+        var counts = backend.Counts.Count;
+        async Task Look(string account, double left, bool again)
+        {
+            clock.Now = clock.Now.AddMinutes(2);
+            Reset(account, left);
+            await main.RefreshAsync(asked: true);
+            Assert.Equal(clock.Now.AddHours(5), main.AllRows.Single(r => r.Account.Name == account).RawLimits[0].Resets);
+            clock.Now = clock.Now.AddSeconds(1);
+            await model.LookAgainAsync();
+            Assert.Equal(again, backend.Counts.Count > counts);
+            counts = backend.Counts.Count;
+            // Once is enough, even though these records can't be read.
+            await model.LookAgainAsync();
+            Assert.Equal(counts, backend.Counts.Count);
+        }
+        // Antigravity has no counts, and with nothing used there is nothing to count.
+        await Look("agy", 50, again: false);
+        await Look("work", 100, again: false);
+        await Look("work", 99, again: true);
+    }
+
+    [Fact]
+    public async Task What_was_used_while_the_records_were_read_is_counted_anew()
+    {
+        var (clock, backend) = (new Clock(), new FakeBackend { EveryoneSignedIn = true });
+        backend.Limits["work"] = [new("5-hour", 50, Now.AddMinutes(1), TimeSpan.FromHours(5))];
+        backend.Tokens["work"] = [Used(Now, 1000)];
+        var main = new MainModel(backend, () => clock.Now);
+        await main.LoadAsync();
+        await main.RefreshAsync();
+        var model = main.Tokens();
+        // Another account keeps the count going after this one was read, and the limit is reset and used meanwhile.
+        backend.Counting = a =>
+        {
+            if (a.Name != "new") return;
+            clock.Now = Now.AddMinutes(3);
+            backend.Tokens["work"].Add(Used(Now.AddMinutes(2), 2000));
+        };
+        await model.CountAsync();
+        backend.Counting = null;
+        backend.Limits["work"] = [new("5-hour", 90, Now.AddMinutes(1).AddHours(5), TimeSpan.FromHours(5))];
+        await main.RefreshAsync();
+        await model.LookAgainAsync();
+        Assert.Equal("2 K", Assert.Single(model.SinceReset, l => l.Name.Contains("work")).Tokens);
+
+        // A clock that was ahead hides a reset as well.
+        clock.Now = Now.AddDays(1);
+        await model.CountAsync();
+        clock.Now = Now.AddMinutes(6);
+        backend.Tokens["work"].Add(Used(Now.AddMinutes(5), 3000));
+        await model.LookAgainAsync();
+        Assert.Equal("5 K", Assert.Single(model.SinceReset, l => l.Name.Contains("work")).Tokens);
+        var counts = backend.Counts.Count;
+        await model.LookAgainAsync();
+        Assert.Equal(counts, backend.Counts.Count);
+    }
+
+    [Theory]
+    [InlineData(LimitSource.App, true)]
+    [InlineData(LimitSource.Command, false)]
+    [InlineData(null, true)]
+    public async Task Tokens_since_a_reset_may_be_another_persons_and_that_is_said(string? source, bool says)
+    {
+        var backend = new FakeBackend { Source = source };
+        backend.Limits["work"] = [new("5-hour", 50, Now.AddHours(1), TimeSpan.FromHours(5))];
+        var main = new MainModel(backend, () => Now);
+        await main.LoadAsync();
+        await main.RefreshAsync();
+        var model = main.Tokens();
+        await model.CountAsync();
+        Assert.Contains("whoever was signed in to the account", model.ResetNote);
+        Assert.Equal(says, model.ResetNote.Contains("Claude Code may be signed in as somebody else"));
+        model.Account = model.AccountChoices.First(a => a.Value == "Claude: Default").Key;
+        Assert.DoesNotContain("somebody else", model.ResetNote);
+    }
+
+    [Fact]
     public async Task An_account_removed_while_tokens_are_counted_is_left_out()
     {
         var backend = new FakeBackend();

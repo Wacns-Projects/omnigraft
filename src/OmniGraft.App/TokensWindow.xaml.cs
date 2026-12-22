@@ -22,6 +22,8 @@ internal partial class TokensWindow : Window
     private string chat = "";
     /// The keyboard's place went while another window was in use.
     private bool lost;
+    /// The button that had the keyboard when a count turned it off.
+    private Button? waiting;
 
     public TokensWindow(TokensModel model)
     {
@@ -60,6 +62,10 @@ internal partial class TokensWindow : Window
         }
         Loaded += async (_, _) => await model.CountAsync();
         Activated += async (_, _) => await model.LookAgainAsync();
+        // A limit can be read or reset while the window stays in front.
+        var minute = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        minute.Tick += async (_, _) => await model.LookAgainAsync();
+        minute.Start();
         SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 520;
         model.PropertyChanged += (_, e) =>
         {
@@ -82,12 +88,27 @@ internal partial class TokensWindow : Window
                 else if (held is not CheckBox || !FilterButton.Focus()) FindPlace();
             });
         };
+        // A count can begin by itself, and a button that is off loses the keyboard.
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not "") return;
+            if (!model.CanCount) { if (FocusManager.GetFocusedElement(this) is Button held && (held == RefreshButton || held == OverButton)) waiting = held; }
+            else if (waiting is not null) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (waiting is null || !model.CanCount) return;
+                // A place chosen meanwhile is left alone. Without one, the window still names the button, though the keyboard has left it.
+                if (FocusManager.GetFocusedElement(this) is { } place && place != this && place != waiting) waiting = null;
+                else if (!IsActive) lost = true;
+                else FindPlace();
+            });
+        };
         // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
         Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             if (!lost || !IsActive) return;
             lost = false;
-            if (FocusManager.GetFocusedElement(this) is not { } held || held == this || Holder(held) is not { IsVisible: true }) FindPlace();
+            if (FocusManager.GetFocusedElement(this) is not { } held || held == this || held == waiting || Holder(held) is not { IsVisible: true }) FindPlace();
+            waiting = null;
         });
         // Windows tells a screen reader only when asked to.
         model.PropertyChanged += (_, e) =>
@@ -108,7 +129,7 @@ internal partial class TokensWindow : Window
             Calendar.ShowChosen();
             Tell(DayText);
         };
-        Closed += (_, _) => model.Close();
+        Closed += (_, _) => { minute.Stop(); model.Close(); };
     }
 
     /// The figures of a line go under its name when there isn't room beside it.
@@ -121,6 +142,9 @@ internal partial class TokensWindow : Window
 
     internal void FindPlace()
     {
+        var button = waiting;
+        waiting = null;
+        if (button?.Focus() == true) return;
         // A new line has no link until it is laid out.
         List.UpdateLayout();
         if (BackButton.Focus()) return;

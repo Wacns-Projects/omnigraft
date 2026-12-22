@@ -18,11 +18,17 @@ internal sealed record TokenBar(string Spoken, double Height)
 /// <summary>One line of the list. Share is a percentage of the largest line. Chat is the key of a chat that can be opened; it holds a folder, so it is never shown.</summary>
 internal sealed record TokenLine(string Name, string Detail, string Tokens, string Price, double Share, string Chat = "")
 {
+    /// Whether it is compared with the largest line, by a bar.
+    public bool Compares { get; init; } = true;
     public bool Opens => Chat.Length > 0;
     public string OpenText => $"Show the replies of {Name}, {Detail}";
     public string PriceText => Price.Length > 0 ? Price : "-";
     public override string ToString() => $"{Name}, {Tokens} tokens, {(Price.Length > 0 ? Price : "no known price")}";
 }
+
+/// <summary>The window of a limit that is running now: from its last reset to the next. Used is whether any of the limit is gone.
+/// Source is the sign-in it was read with, as in UsageReport.</summary>
+internal sealed record WindowStart(Account Account, string Label, DateTimeOffset Start, DateTimeOffset Resets, bool Used = true, string? Source = null);
 
 /// <summary>A model or project the window can be narrowed to. Name is its path when two projects have the same name. Chosen is shared by the whole list.</summary>
 internal sealed class FilterChoice((string Key, string Name, string Path) what, HashSet<string> chosen, Action changed) : Observable
@@ -66,17 +72,24 @@ internal sealed class TokensModel : Observable
         public string ChatNote { get; init; } = "";
     }
 
+    private const string MayBeDefault = "Claude Code inside an extra Claude window may be counted under Default.";
+
     private static readonly View Nothing = new("", "", "", "", "", "", "", [], "", "", "", [], "");
 
     private readonly IBackend backend;
     private readonly Func<IReadOnlyList<Account>> listed;
     private IReadOnlyList<Account> accounts = [];
     private readonly Func<DateTimeOffset> now;
+    private readonly Func<IReadOnlyList<WindowStart>> windows;
     private readonly CancellationTokenSource closed;
     private readonly Dictionary<string, TokenCount> counted = [];
     private DateTimeOffset? done;
+    /// When each account's records were last begun to be read. What was written after that may not be counted.
+    private readonly Dictionary<string, DateTimeOffset> begun = [];
     private View view = Nothing;
     private ActivityYear? year;
+    /// What the lines about limits were made from.
+    private IReadOnlyList<WindowStart> shownWindows = [];
     private Period period = Period.Month;
     private SplitBy split;
     private string account = Every, state = "", problem = "";
@@ -91,9 +104,9 @@ internal sealed class TokensModel : Observable
     private bool filterOpen;
     private int asked;
 
-    public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting)
+    public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting, Func<IReadOnlyList<WindowStart>>? windows = null)
     {
-        (this.backend, this.listed, this.now) = (backend, listed, now);
+        (this.backend, this.listed, this.now, this.windows) = (backend, listed, now, windows ?? (() => []));
         var today = now().LocalDateTime.Date;
         own = (ownFrom, ownTo) = (today.AddDays(-29), today);
         LookAtAccounts();
@@ -107,6 +120,7 @@ internal sealed class TokensModel : Observable
         accounts = all.Where(a => TokenLog.Supports(a.Provider)).ToList();
         LeavesOutAntigravity = all.Count > accounts.Count;
         foreach (var gone in counted.Keys.Except(accounts.Select(Key)).ToList()) counted.Remove(gone);
+        foreach (var gone in begun.Keys.Except(accounts.Select(Key)).ToList()) begun.Remove(gone);
         if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
         List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
         if (choices.SequenceEqual(AccountChoices)) return;
@@ -221,6 +235,15 @@ internal sealed class TokensModel : Observable
     public Task OpenChatAsync(string chat) { openChat = chat; return ShowAsync(); }
     public Task CloseChatAsync() { openChat = null; return ShowAsync(); }
 
+    /// The tokens since each limit last reset. They follow the account and the filter, but not the period, because each window begins at a time of its own.
+    public IReadOnlyList<TokenLine> SinceReset { get; private set; } = [];
+    public bool HasReset => SinceReset.Count > 0;
+    public string ResetNote => "These don’t follow the period above. They count the chats on this PC, whoever was signed in to the account. A limit counts one person’s use, also on other devices and in the apps. "
+        // Nothing saved says whose sign-ins they are.
+        + (shownWindows.Any(w => w.Account.Provider == Provider.Claude && w.Source != LimitSource.Command && (account == Every || Key(w.Account) == account))
+            ? "Claude’s limits can come from the app’s sign-in, and Claude Code may be signed in as somebody else. " : "")
+        + MayBeDefault;
+
     /// The calendar follows the account and the measure, but not the period.
     public IReadOnlyList<ActivityDay>? Year => year?.Days;
     public bool HasYear => year is { ActiveDays: > 0 };
@@ -240,7 +263,7 @@ internal sealed class TokensModel : Observable
     private bool LeavesOutAntigravity { get; set; }
 
     public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Prices.Checked.ToString("d MMMM yyyy", Wording.Dates)}. It is not what your plan costs. "
-        + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. Claude Code inside an extra Claude window may be counted under Default."
+        + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. " + MayBeDefault
         + (LeavesOutAntigravity ? " Antigravity doesn’t save counts, so it isn’t here." : "");
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
@@ -269,6 +292,8 @@ internal sealed class TokensModel : Observable
             foreach (var a in accounts)
             {
                 if (!IsListed(a)) continue;
+                // Also when it can't be read, or every look would try again and say so.
+                begun[Key(a)] = now();
                 try
                 {
                     // Made here, so that it reports on this thread.
@@ -305,11 +330,16 @@ internal sealed class TokensModel : Observable
 
     public void Close() => closed.Cancel();
 
-    /// "Today" moves on at midnight, and so does what is on screen.
+    /// "Today" moves on at midnight and a limit's window at its reset, and so does what is on screen.
     public Task LookAgainAsync()
     {
         Changed(nameof(State));
-        return view.Made != default && view.Made.Date != now().LocalDateTime.Date ? ShowAsync() : Task.CompletedTask;
+        if (view.Made == default) return Task.CompletedTask;
+        var running = windows();
+        // The last count knows nothing of a window that began after it, and would say that nothing was used. With nothing used that is true,
+        // and some services then move the start on with each reading. The clock may also have been ahead, and hidden such a window.
+        if (running.Any(w => w.Used && begun.TryGetValue(Key(w.Account), out var from) && (w.Start > from || from > now()))) return CountAsync();
+        return view.Made.Date != now().LocalDateTime.Date || !running.SequenceEqual(shownWindows) ? ShowAsync() : Task.CompletedTask;
     }
 
     /// The replies on screen, for a file.
@@ -341,12 +371,13 @@ internal sealed class TokensModel : Observable
     private async Task ShowAsync()
     {
         var turn = ++asked;
-        var (uses, time, choice) = (Chosen(), now().LocalDateTime, (split, byPrice, openChat));
+        var (uses, moment, running, choice) = (Chosen(), now(), windows(), (split, byPrice, openChat));
+        var time = moment.LocalDateTime;
         var (first, end, days) = Start(time);
         var (onlyModels, onlyProjects) = (models.ToHashSet(models.Comparer), projects.ToHashSet(projects.Comparer));
         var weekStart = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
         // Hundreds of thousands of replies take a moment to add up.
-        var (made, madeYear, allModels, allProjects) = await Task.Run(() =>
+        var (made, madeYear, sinceReset, allModels, allProjects) = await Task.Run(() =>
         {
             var all = uses.SelectMany(a => a.Count.Uses);
             var (inModels, inProjects) = (all.Select(u => u.Model).ToHashSet(models.Comparer), all.Select(u => u.Project).ToHashSet(projects.Comparer));
@@ -357,6 +388,7 @@ internal sealed class TokensModel : Observable
             var shared = inProjects.CountBy(Folder, StringComparer.CurrentCultureIgnoreCase).Where(f => f.Value > 1).Select(f => f.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
             return (Make(uses, Fits, time, first, end, days, choice.split, choice.byPrice, choice.openChat),
                 ActivityYear.Of(all.Where(Fits), uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max(), DateOnly.FromDateTime(time), choice.byPrice, weekStart),
+                running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment)).ToList(),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
         });
         if (turn != asked) return; // Something else was chosen meanwhile.
@@ -364,7 +396,7 @@ internal sealed class TokensModel : Observable
         projects.IntersectWith(onlyProjects);
         Fill(Models, allModels, models);
         Fill(Projects, allProjects, projects);
-        (view, year) = (made with { Made = time }, madeYear);
+        (view, year, SinceReset, shownWindows) = (made with { Made = time }, madeYear, sinceReset, running);
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
@@ -372,6 +404,15 @@ internal sealed class TokensModel : Observable
 
     private static List<(string Key, string Name, string Path)> Sorted(IEnumerable<(string Key, string Name, string Path)> choices) =>
         choices.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+
+    private static TokenLine Since(WindowStart window, TokenCount count, Func<TokenUse, bool> fits, DateTimeOffset now)
+    {
+        var sum = TokenSum.Of(count.Uses.Where(u => u.At >= window.Start && fits(u)));
+        // Without a bar, which would look like the part of the limit that is used.
+        return new($"{Title(window.Account)}, {Wording.Capital(window.Label)}",
+            $"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}{(count.Whole > window.Start ? ". Some chats may be missing" : "")}",
+            Wording.Tokens(sum.Total), sum.Total == 0 ? Wording.Dollars(0) : PriceOf(sum), 0) { Compares = false };
+    }
 
     private static View Make(List<(Account Account, TokenCount Count)> accounts, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat)
     {

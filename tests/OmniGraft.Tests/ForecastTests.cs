@@ -27,6 +27,19 @@ public class ForecastTests
     public void Otherwise_there_is_no_forecast(double left, double hoursToReset) => Assert.Null(Forecast.RunsOut(FiveHour(left, hoursToReset), Now));
 
     [Fact]
+    public void A_window_began_its_length_before_it_resets()
+    {
+        Assert.Equal(Now.AddHours(-2), Forecast.Started(FiveHour(25, 3), Now));
+        Assert.Equal(Now.AddDays(-6), Forecast.Started(new("Weekly", 50, Now.AddDays(1), TimeSpan.FromDays(7)), Now));
+        Assert.Equal(Now, Forecast.Started(FiveHour(100, 5), Now));
+        // Reset since, and further away than the window is long.
+        Assert.Null(Forecast.Started(FiveHour(25, 0), Now));
+        Assert.Null(Forecast.Started(FiveHour(25, 5.1), Now));
+        Assert.Null(Forecast.Started(new("x", 10, null, TimeSpan.FromHours(5)), Now));
+        Assert.Null(Forecast.Started(new("x", 10, Now.AddHours(1)), Now));
+    }
+
+    [Fact]
     public void An_unknown_window_or_reset_gives_nothing()
     {
         Assert.Null(Forecast.RunsOut(new("x", 10, Now.AddHours(1)), Now));

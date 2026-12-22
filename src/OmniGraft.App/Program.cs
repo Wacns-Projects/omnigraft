@@ -257,13 +257,21 @@ internal static class Screenshot
         var root = (FrameworkElement)window.FindName("Root");
         var scroller = window.FindName("Scroller") as System.Windows.Controls.ScrollViewer;
         window.Show();
-        if (window is TokensWindow { DataContext: TokensModel tokens }) await tokens.CountAsync();
+        // The window counts by itself.
+        while (window is TokensWindow { DataContext: TokensModel { CanCount: false } }) await Task.Delay(50);
         // Tall enough for the whole list, so nothing is cut off.
         for (var i = 0; i < 3; i++)
         {
             await Task.Delay(200);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             if (view is null or "tokens") window.Height = window.ActualHeight + Math.Ceiling(scroller!.ScrollableHeight * TextSize.Scale);
+        }
+        // Windows makes no window higher than the screen.
+        if (view is null or "tokens" && scroller!.ScrollableHeight > 0)
+        {
+            window.Content = null;
+            window.Content = new System.Windows.Controls.ScrollViewer { Content = root, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Hidden };
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
 
         var size = new Rect(0, 0, root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale);

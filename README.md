@@ -48,6 +48,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 **Tokens and cost**
 - Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
+- See the tokens used since each limit last reset.
 - See a year of activity at a glance, with your streaks of days in a row.
 - Look at today, the last 7 or 30 days, all time or your own dates, and at only some
   models or projects.
@@ -57,7 +58,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
-  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account and a calendar of the last year">
+  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account, the tokens since each limit last reset and a calendar of the last year">
 </picture>
 
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
@@ -212,8 +213,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   added, and you can turn the check off.
 - To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
-  in `.omnigraft\tokens`. This happens when you open **Tokens and cost** or run
-  `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
+  in `.omnigraft\tokens`. This happens when you open **Tokens and cost**, when a limit resets while
+  it is open and when you run `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
   the next start. A log of usage checks is kept only if you turn it on. `.omnigraft\checks` holds
   when each account was last asked for, how long it is left alone and how often in a row the
