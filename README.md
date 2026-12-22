@@ -239,6 +239,12 @@ To make the installer and the portable zip in `artifacts\release`, use
 See [CONTRIBUTING.md](CONTRIBUTING.md) before you run a development copy, so that
 it does not touch your real accounts.
 
+## Roadmap
+
+[ROADMAP.md](ROADMAP.md) lists what is done, what comes in each version and what is
+still undecided. [Every feature, compared](docs/features.md) shows where the list
+comes from.
+
 ## Help
 
 Start with [Troubleshooting](docs/troubleshooting.md). To report a security
