@@ -138,12 +138,63 @@
     </DockPanel>
 
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-      <DockPanel LastChildFill="False">
-        <Button Content="_Settings" Click="ShowSettings" />
-        <Button Content="T_okens and cost" Click="ShowTokens" IsEnabled="{Binding ShowsList}" Margin="8,0,0,0" AutomationProperties.Name="Tokens and cost" />
-        <Button DockPanel.Dock="Right" Content="Check _now" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="Check for updates now" />
-        <TextBlock DockPanel.Dock="Right" Text="{x:Static local:MainModel.Version}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" />
-      </DockPanel>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Grid.Row="1" Orientation="Horizontal">
+          <Button Content="_Settings" Click="ShowSettings" />
+          <Button Content="T_okens and cost" Click="ShowTokens" IsEnabled="{Binding ShowsList}" Margin="8,0,0,0" AutomationProperties.Name="Tokens and cost" />
+        </StackPanel>
+        <!-- Everything about updates is told here, beside the button. It gets a line of its own when there isn't room. -->
+        <DockPanel VerticalAlignment="Center">
+          <DockPanel.Style>
+            <Style TargetType="DockPanel">
+              <Setter Property="Grid.Row" Value="1" />
+              <Setter Property="Grid.Column" Value="1" />
+              <Setter Property="HorizontalAlignment" Value="Right" />
+              <Setter Property="Margin" Value="16,0,12,0" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
+                  <Setter Property="Grid.Row" Value="0" />
+                  <Setter Property="Grid.Column" Value="0" />
+                  <Setter Property="Grid.ColumnSpan" Value="3" />
+                  <Setter Property="HorizontalAlignment" Value="Left" />
+                  <Setter Property="Margin" Value="0,0,0,8" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </DockPanel.Style>
+          <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
+                     Visibility="{Binding UpdateFailed, Converter={StaticResource Shown}}" />
+          <TextBlock x:Name="UpdateText" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <Grid Grid.Row="1" Grid.Column="2">
+          <Button Content="Check _now" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="Check for updates now">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding OffersUpdate}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+          <!-- Takes the place of the check once there is something to install. -->
+          <Button Click="Update" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding CanUpdate}"
+                  AutomationProperties.Name="{Binding UpdateActionName}" Visibility="{Binding OffersUpdate, Converter={StaticResource Shown}}">
+            <AccessText Text="{Binding UpdateAction}" />
+          </Button>
+        </Grid>
+      </Grid>
     </Border>
 
     <Border x:Name="MessageStrip" DockPanel.Dock="Top" Margin="24,0,24,12" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1"
@@ -164,16 +215,6 @@
                    AutomationProperties.Name="Problem" Visibility="{Binding MessageIsError, Converter={StaticResource Shown}}" />
         <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center"
                    AutomationProperties.LiveSetting="Assertive" />
-      </DockPanel>
-    </Border>
-
-    <Border DockPanel.Dock="Top" Margin="24,0,24,12" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1"
-            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding UpdateOffer, Converter={StaticResource HasText}}">
-      <DockPanel>
-        <Button DockPanel.Dock="Right" Content="{Binding UpdateAction}" Click="Update" IsEnabled="{Binding CanUpdate}" Margin="12,0,0,0"
-                AutomationProperties.Name="{Binding UpdateActionName}" />
-        <TextBlock Text="{Binding UpdateOffer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </DockPanel>
     </Border>
 

@@ -26,7 +26,7 @@ internal sealed class MainModel : Observable
     private string search = "";
     private int edits, loads, merged;
     private string updateMessage = "";
-    private bool checking, updating, checkAsked;
+    private bool checking, updating, checkAsked, updateFailed;
     private DateTimeOffset? lastChecked;
     private static readonly TimeSpan ChecksEvery = TimeSpan.FromHours(12);
 
@@ -179,7 +179,13 @@ internal sealed class MainModel : Observable
 
     /// Raised when a downloaded update is waiting for the app to quit.
     public event Action? ReadyToUpdate;
-    public string UpdateOffer { get => updateOffer; private set => Set(ref updateOffer, value); }
+    public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); } }
+    public bool OffersUpdate => updateOffer.Length > 0;
+    /// Beside the button, so that the answer is where the person looks for it.
+    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…" : Version;
+    public bool UpdateFailed => updateFailed;
+    /// Raised when the person asked and there is an answer.
+    public event Action? UpdateAnswered;
     /// Downloaded, so that only a restart is left.
     public bool UpdateIsReady => newVersion is not null && readyVersion == newVersion;
     public string UpdateAction => UpdateIsReady ? "_Restart now" : "_Install and restart";
@@ -211,9 +217,9 @@ internal sealed class MainModel : Observable
             UpdateOffer = Offered(found);
             var ready = Settings.DownloadUpdates && await Task.Run(() => !backend.Metered) && await FetchAsync(found);
             // Told once for each version, and once more if it could only be downloaded later.
-            if (told == (found, ready) || told == (found, true)) return;
+            if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
-            if (checkAsked) return;
+            if (checkAsked) { UpdateAnswered?.Invoke(); return; }
             if (ready) Alert?.Invoke($"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.");
             else Alert?.Invoke($"OmniGraft {found} is available", "Open OmniGraft to install it.");
         }
@@ -259,16 +265,19 @@ internal sealed class MainModel : Observable
         Changed(nameof(UpdateActionName));
         Changed(nameof(CanUpdate));
         Changed(nameof(CanCheck));
+        Changed(nameof(UpdateStatus));
     }
 
-    private void SayUpdate(string text, bool isError = false) => Say(updateMessage = text, isError);
+    private void SayUpdate(string text, bool isError = false)
+    {
+        (updateMessage, updateFailed) = (text, isError);
+        Changed(nameof(UpdateStatus));
+        Changed(nameof(UpdateFailed));
+        if (text.Length > 0) UpdateAnswered?.Invoke();
+    }
 
     /// An old answer must not stay beside a new one.
-    private void ClearUpdateMessage()
-    {
-        if (updateMessage.Length > 0 && Message == updateMessage) Say("");
-        updateMessage = "";
-    }
+    private void ClearUpdateMessage() => SayUpdate("");
 
     public async Task UpdateAsync()
     {

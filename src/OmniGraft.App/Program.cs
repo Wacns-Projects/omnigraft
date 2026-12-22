@@ -180,6 +180,7 @@ internal sealed class Session
         };
         model.Alert += tray.Tell;
         model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
+        model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus); };
 
         model.ReadyToUpdate += Quit;
 

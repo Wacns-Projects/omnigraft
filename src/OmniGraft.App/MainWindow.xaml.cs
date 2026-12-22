@@ -26,9 +26,13 @@ internal partial class MainWindow : Window
         Width = Math.Min(860 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 660;
-        model.MessageShown += () => (UIElementAutomationPeer.FromElement(MessageText)
-            ?? UIElementAutomationPeer.CreatePeerForElement(MessageText)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        model.MessageShown += () => Announce(MessageText);
+        model.UpdateAnswered += () => Announce(UpdateText);
     }
+
+    /// WPF doesn't tell a screen reader about new text by itself.
+    private static void Announce(UIElement text) =>
+        (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
     /// Usage moves under the name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
