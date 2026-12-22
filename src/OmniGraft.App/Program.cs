@@ -126,14 +126,16 @@ internal static class Program
                 e.Handled = true;
                 app.Shutdown(1);
             };
-            app.Startup += async (_, _) =>
+            app.Dispatcher.BeginInvoke(async () =>
             {
                 await Screenshot.Take(model, Path.GetFullPath(picture), options.View);
                 app.Shutdown();
-            };
+            });
             return app.Run();
         }
-        app.Startup += (_, _) => new Session(app, model, options.Background, shown);
+        // Not in the Startup event: on a busy PC, Windows can deliver what the Application queued while the
+        // look is set above. Startup is then over before anybody listens, and no window ever appears.
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, shown));
         return app.Run();
     }
 }

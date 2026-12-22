@@ -1,7 +1,8 @@
 # OmniGraft design
 
-Status: approved in outline. The desktop window waits for the sign-in check in
-"Order of work".
+This is the original design, from December 2026, kept for its reasons. Some of it has
+changed since: see [How it works](how-it-works.md) for how OmniGraft works today and the
+[roadmap](../ROADMAP.md) for what is planned.
 
 ## Why
 

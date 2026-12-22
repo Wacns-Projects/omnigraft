@@ -6,6 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - Updates download by themselves, and OmniGraft only asks for a restart to install them.
   On a metered connection it asks first. You can turn this off in Settings.
+- Fixed: on a busy PC, OmniGraft could start without showing its window or its icon.
 
 ## 0.2.0
 

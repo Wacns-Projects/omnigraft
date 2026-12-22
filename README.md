@@ -1,8 +1,12 @@
 # OmniGraft
 
-Use several Claude, ChatGPT/Codex and Antigravity accounts on one Windows PC, all
-signed in and open at the same time. Each account gets its own copy of the app's
-data, so there is no signing out and in to change account.
+[![CI](https://github.com/wacns/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wacns/omnigraft/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/wacns/omnigraft)](https://github.com/wacns/omnigraft/releases/latest)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+**Use several Claude, ChatGPT/Codex and Antigravity accounts on one Windows PC, side by
+side.** Each account has its own window and its own data, so you don't sign out and in to
+change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
@@ -12,74 +16,79 @@ data, so there is no signing out and in to change account.
 > [!IMPORTANT]
 > OmniGraft is unofficial. It is not affiliated with or endorsed by Anthropic,
 > OpenAI or Google. Use it only with accounts that are yours, and follow each
-> provider's terms. That is your responsibility.
+> provider's terms.
 
-## Status
+[Install](#install) · [Quick start](#quick-start) · [Limits](#limits) · [Privacy](#privacy) ·
+[Roadmap](ROADMAP.md) · [Troubleshooting](docs/troubleshooting.md)
 
-This is an early version. What has been checked so far:
+## Features
 
-| | Two windows side by side | Signing in to an extra account |
-|---|---|---|
-| ChatGPT 26.1215 | Tested | Still being checked |
-| Antigravity 2.36.0 | Tested | Still being checked |
-| Claude | Not yet tested with OmniGraft | Still being checked |
+**Accounts**
+- Open the desktop apps as any of your accounts, with several open at once.
+- Run the `claude`, `codex` and `agy` commands as an account you choose.
+- Give each extra account its own taskbar button, icon, Start menu entry and desktop shortcut.
+- Sort accounts into groups, add notes, set your own order and search.
+- Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
 
-"Still being checked" means we have not confirmed that signing in to an extra
-account always leaves your usual account signed in. Read [Limits](#limits) first.
-
-## What it does
-
-- Opens a desktop app as any of your accounts, with several open at once.
-- Runs `claude`, `codex` or `agy` as an account you choose.
-- Shows how much of each account's limits is left, where the service reports it.
-- Shows each account's plan, where the service says it, and when a limit would run out
-  at your current pace.
-- Opens a small panel with every limit from its icon near the clock, which can show a
-  percentage too.
-- Warns you when a limit is running low or used up, and tells you when it is back.
-- Keeps accounts in the order, groups and notes you choose, with a search.
-- Puts a desktop shortcut for an account on your desktop.
-- Gives each extra account its own taskbar button, icon and Start menu entry, and each
-  open extra ChatGPT account its own icon near the clock.
-- Uses profiles you already made in Claude Graft, where they are, and adds the accounts in
-  Codex Account Switcher, with their logins if you want.
+**Usage**
+- See what is left of each limit and when it resets, where the service reports it.
+- See each account's plan, and when a limit would run out at your current pace.
+- Check every limit from a small panel near the clock.
+- Be told when a limit is low, used up or back.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
   <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with a bar for each limit of each account">
 </picture>
 
-The account you already use in each app is listed as `default`. OmniGraft opens it
-but does not move it, change it or remove it.
+The account you already use in each app is listed as `default`. OmniGraft can open it, but
+does not move, change or remove it.
+
+## Project status
+
+OmniGraft is an early version, and signing in to extra accounts is still being tested. We
+have not yet confirmed that it always leaves your usual account signed in, so please read
+[Limits](#limits) first.
+
+| App | Two windows side by side | Signing in to an extra account |
+|---|---|---|
+| ChatGPT 26.1215 | Tested | Being tested |
+| Antigravity 2.36.0 | Tested | Being tested |
+| Claude | Not yet tested | Being tested |
 
 ## Install
 
-You need 64-bit Windows 10 or 11, and the apps you want to use: Claude,
-ChatGPT or Antigravity.
+You need 64-bit Windows 10 or 11, and at least one of Claude, ChatGPT or Antigravity.
 
-1. Download `OmniGraft-<version>-win-x64-Setup.exe` from
-   [Releases](https://github.com/wacns/omnigraft/releases).
-2. Run it. It installs for your Windows account only and does not need
-   administrator rights.
+1. Download `OmniGraft-<version>-win-x64-Setup.exe` from the
+   [latest release](https://github.com/wacns/omnigraft/releases/latest).
+2. Run it. It installs for your Windows account only and needs no administrator rights.
 
-The installer is not code-signed, so Windows SmartScreen will warn you about it.
-Before you choose **More info** and **Run anyway**, you can check the download
-against `SHA256SUMS.txt` from the same release:
+The installer is not code-signed, so Windows SmartScreen warns about it. Before you choose
+**More info** and **Run anyway**, you can compare the download with `SHA256SUMS.txt` from
+the same release:
 
 ```powershell
 Get-FileHash .\OmniGraft-*-Setup.exe -Algorithm SHA256
 ```
 
-There is also a portable zip. Unpack the whole folder and run `OmniGraft.exe`.
+Prefer not to install? Download the portable zip, unpack the whole folder and run
+`OmniGraft.exe`. The portable copy does not update itself.
 
-Once installed, OmniGraft looks for a new version on GitHub when it starts and twice
-a day, downloads it, and tells you when it is ready. It installs it only when you
-choose **Restart now**. Finish any `omnigraft` session in a terminal first.
-Your accounts are kept. On a metered connection it asks before downloading. You can
-turn the download or the whole check off in **Settings**. The portable copy does not update itself.
+### Updates
 
-`OmniGraft-<version>-full.nupkg` and `releases.win.json` in a release are for this
-check. You don't need to download them.
+The installed app checks GitHub when it starts and twice a day. It downloads a new version
+by itself and installs it when you choose **Restart now**. On a metered connection it asks
+before downloading. Your accounts are kept, and you can turn this off in **Settings**.
+
+If an `omnigraft` command is running in a terminal, finish it before you update.
+
+## Quick start
+
+1. Open OmniGraft from Start.
+2. Choose **Add account**, pick the app and give the account a name, such as `work`.
+3. Open it, and sign in inside the window that appears. **For Claude, use your email address
+   and the code it emails you**, not Google or company sign-in. [Limits](#limits) says why.
 
 ### The `omnigraft` command
 
@@ -92,18 +101,6 @@ To type just `omnigraft`, open Start, search for "Edit environment variables for
 your account", and add that `cli` folder to `Path`. Add the `cli` folder, not the
 one above it, which holds the desktop app under the same name.
 
-## Quick start
-
-With the app:
-
-1. Open OmniGraft from Start.
-2. Add an account, choose the app and give it a name such as `work`.
-3. Open it, and sign in inside the window that appears. For Claude, use your email
-   address and the code it emails you, not Google or company sign-in.
-   [Limits](#limits) says why.
-
-With the command:
-
 ```powershell
 omnigraft add chatgpt work
 omnigraft open chatgpt work
@@ -112,7 +109,7 @@ omnigraft usage
 ```
 
 The apps are called `claude`, `chatgpt` and `antigravity`. A name can have up to 40
-letters, digits, `-` and `_`. Other commands:
+letters, digits, `-` and `_`.
 
 | Command | What it does |
 |---|---|
@@ -127,7 +124,7 @@ letters, digits, `-` and `_`. Other commands:
 | `omnigraft doctor` | Checks what is installed and what OmniGraft can find |
 | `omnigraft help` | Shows every command and option |
 
-## What is separated
+## What each account keeps to itself
 
 | App | Desktop app | Command | Still shared |
 |---|---|---|---|
@@ -145,13 +142,12 @@ variables saved for your PC, so Claude Code inside it may use a saved
 
 ## Limits
 
-- **The installer is not code-signed.** Windows SmartScreen will warn about it.
 - **Do not use Google or company sign-in for an extra Claude account.** They finish
   in your browser, which opens a `claude://` link, and Windows gives that link to
   your usual Claude. The extra account then stays signed out, and your usual one may
   change account. A sign-in link in an email can go the same way. Closing the usual
-  Claude first is not expected to help, because Windows would open it again. We have
-  not tested this with OmniGraft, nor whether `codex://` links do the same.
+  Claude first is not expected to help, because Windows would open it again. This has
+  not been tested with OmniGraft, nor has whether `codex://` links do the same.
 - **Antigravity accounts use a home folder of their own.** It links back to `.ssh`
   and similar folders. A tool that keeps its settings somewhere else in your home
   folder will not find them there.
@@ -179,9 +175,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - It reads the email address in a ChatGPT account's saved sign-in to show it in the
   list. It does not send it anywhere. For Claude and Antigravity it shows only whether
   the account is signed in, where it can tell.
-- Groups and notes you write are kept there as plain text.
-- The apps save their sign-ins in each account's folder there. Treat that folder
-  as private, and do not share or upload it.
+- The apps save their sign-ins in each account's folder there, and your groups and notes
+  are plain text. Treat the `.omnigraft` folder as private, and do not share or upload it.
 - To check for updates, the installed app asks GitHub for this project's releases. As
   with any download, GitHub sees your IP address. Nothing about you or your accounts is
   added, and you can turn the check off.
@@ -228,7 +223,7 @@ before you uninstall:
 
 Your usual `default` accounts are not affected by any of this.
 
-## Build from source
+## Building from source
 
 You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 newer.
@@ -252,14 +247,15 @@ it does not touch your real accounts.
 
 ## Roadmap
 
-[ROADMAP.md](ROADMAP.md) lists what is done, what comes in each version and what is
-not going to be built. [Every feature, compared](docs/features.md) shows where the list
-comes from.
+[ROADMAP.md](ROADMAP.md) shows what is done and what is planned for each version.
+[The feature comparison](docs/features.md) shows which similar apps have each feature.
 
-## Help
+## Help and contributing
 
-Start with [Troubleshooting](docs/troubleshooting.md). To report a security
-problem, see [SECURITY.md](SECURITY.md).
+- **Something isn't working?** Start with [Troubleshooting](docs/troubleshooting.md), then
+  open an [issue](https://github.com/wacns/omnigraft/issues).
+- **Found a security problem?** Follow [SECURITY.md](SECURITY.md) and don't open a public issue.
+- **Want to help?** Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Credits
 
