@@ -284,6 +284,50 @@ public class AppTests
     }
 
     [Fact]
+    public void The_changelog_in_the_app_starts_with_this_version()
+    {
+        var all = News.All();
+        Assert.Equal(MainModel.VersionNumber, all[0].Version);
+        Assert.Contains(all, v => v.Version == "0.1.2");
+        Assert.All(all, v => Assert.NotEmpty(v.Lines));
+        // Nothing is left of the marks, whatever the changelog uses.
+        Assert.DoesNotContain(all.SelectMany(v => v.Lines).SelectMany(l => l.Texts), t => t.Text.Contains("**") || t.Text.Contains('`') || t.Text.Contains("]("));
+    }
+
+    [Fact]
+    public void A_changelog_is_read_into_versions_and_changes()
+    {
+        var read = News.Parse("# Changelog\r\n\r\nAbout it.\r\n\r\n## 2.0.0\r\n\r\nFirst line.\r\n\r\n- **Bold** and `code`\r\n  goes on, see [Limits](README.md#limits).\r\n- Two\r\n\r\n## 1.0.0\r\n- Old");
+        Assert.Equal(["2.0.0", "1.0.0"], read.Select(v => v.Version));
+        Assert.Equal([(false, "First line."), (true, "Bold and code goes on, see Limits."), (true, "Two")],
+            read[0].Lines.Select(l => (l.Bullet, string.Concat(l.Texts.Select(t => t.Text)))));
+        Assert.Equal([("Bold", true, false), (" and ", false, false), ("code", false, true)], read[0].Lines[1].Texts.Take(3).Select(t => (t.Text, t.Bold, t.Code)));
+    }
+
+    [Fact]
+    public async Task News_is_told_after_an_update_until_it_is_seen_but_not_after_installing()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            Assert.Equal(MainModel.VersionNumber, Settings.Load(folder).NewsSeen);
+            File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "NewsSeen": "0.3.0" }""");
+            Assert.Equal("0.3.0", Settings.Load(folder).NewsSeen);
+        }
+        finally { Directory.Delete(folder, true); }
+
+        var backend = new FakeBackend();
+        backend.LoadSettings().NewsSeen = "0.3.0";
+        var model = new MainModel(backend) { DownloadsUpdates = false };
+        Assert.Equal((true, $"Updated to {MainModel.Version}.", null), (model.HasNews, model.UpdateStatus, model.NewsPage));
+        model.SawNews();
+        Assert.Equal((false, MainModel.Version, MainModel.VersionNumber), (model.HasNews, model.UpdateStatus, backend.LoadSettings().NewsSeen));
+        backend.NewVersion = "9.0.0";
+        await model.CheckForUpdateAsync();
+        Assert.EndsWith("/releases/tag/v9.0.0", model.NewsPage);
+    }
+
+    [Fact]
     public void Options_are_read_strictly()
     {
         Assert.Equal((Provider.ChatGpt, "work"), Options.Parse(["--open", "codex", "work"]).Open);
@@ -949,7 +993,7 @@ public class AppTests
     /// One signed-in and one new Claude account; the other apps aren't installed.
     private sealed class FakeBackend : IBackend
     {
-        private readonly Settings settings = new();
+        private readonly Settings settings = new() { NewsSeen = MainModel.VersionNumber };
         public List<string> Reads { get; } = [];
         public HashSet<string> Open { get; } = [];
         public Exception? UsageProblem { get; set; }

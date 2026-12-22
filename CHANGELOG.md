@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - Checking for updates now answers beside the **Check now** button, which becomes
   **Restart now** when an update is ready.
+- **What's new**, beside the version, shows the changes of every version. After an update
+  it says which version you now have.
 
 ## 0.3.0
 

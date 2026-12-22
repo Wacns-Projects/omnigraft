@@ -174,7 +174,10 @@
           <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
                      Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                      Visibility="{Binding UpdateFailed, Converter={StaticResource Shown}}" />
-          <TextBlock x:Name="UpdateText" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+            <Hyperlink Click="ShowNews" AutomationProperties.Name="What’s new in OmniGraft">What’s new</Hyperlink>
+          </TextBlock>
+          <TextBlock x:Name="UpdateText" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <Grid Grid.Row="1" Grid.Column="2">
           <Button Content="Check _now" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}" AutomationProperties.Name="Check for updates now">

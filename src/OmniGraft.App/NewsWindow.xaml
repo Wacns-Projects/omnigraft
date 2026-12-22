@@ -1,0 +1,16 @@
+<Window x:Class="OmniGraft.App.NewsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="What’s new in OmniGraft" ShowInTaskbar="False" ResizeMode="CanResize" WindowStartupLocation="CenterOwner">
+  <DockPanel x:Name="Root" Background="Transparent">
+    <DockPanel DockPanel.Dock="Bottom" Margin="24,12,24,16" LastChildFill="False">
+      <Button DockPanel.Dock="Right" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" />
+      <TextBlock VerticalAlignment="Center">
+        <Hyperlink Click="ShowReleases">All versions on GitHub</Hyperlink>
+      </TextBlock>
+    </DockPanel>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="True" AutomationProperties.Name="Changes in each version">
+      <StackPanel x:Name="Versions" Margin="24,0,24,8" />
+    </ScrollViewer>
+  </DockPanel>
+</Window>

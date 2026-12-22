@@ -22,6 +22,8 @@ internal sealed class Settings
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }
+    /// The version whose changes the person has seen.
+    public string NewsSeen { get; set; } = "";
     public Theme Theme { get; set; }
     /// Shows how much of a limit is used instead of how much is left.
     public bool ShowUsed { get; set; }
@@ -48,6 +50,8 @@ internal sealed class Settings
                 }
                 catch (Exception e) when (e is JsonException or InvalidOperationException) { }
         }
+        // Nothing is new to somebody who has only just installed it.
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return new(); }
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;

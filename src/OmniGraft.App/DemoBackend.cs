@@ -13,7 +13,7 @@ internal sealed class DemoBackend : IBackend
         new(Provider.Claude, "Side project", "Claude Graft", @"C:\Users\you\Claude\side-project", null),
         new(Provider.ChatGpt, "client", "Codex Account Switcher", null, "codex-switcher:demo"),
     ];
-    private readonly Settings settings = new();
+    private readonly Settings settings = new() { NewsSeen = MainModel.VersionNumber };
     /// Antigravity shows as missing when false.
     private readonly bool antigravity;
 

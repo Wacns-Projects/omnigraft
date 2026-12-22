@@ -20,7 +20,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 50 |
-| 0.8 | The app itself | 44 |
+| 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -98,6 +98,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.3.1: Limits and the account list
 
 - [x] **Update status beside the button**: Says beside **Check now** whether there is a new version, how far its download is, or why the check failed.
+- [x] **What's new**: Shows the changes of every version in the app, says so after an update, and links to all releases. It is the same text as the [changelog](CHANGELOG.md).
 - [ ] **Sort and filter accounts**: By what is left, when it resets, plan or state.
 - [ ] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
 - [ ] **Codex Spark and code review limits**: Adds bars for the extra limits Codex sets on code reviews and special models.
@@ -292,7 +293,6 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Check for and install app updates** *(partly there)*: The app finds a new version, downloads it with progress, installs it and restarts, with choices such as cancel, skip, how often and test versions.
 - [ ] **Install updates without asking**: New versions install quietly when no window is open. Off by default.
 - [ ] **Update notification with buttons and icon mark** *(partly there)*: A Windows notification offers Install and shows progress, and a small dot on the icon says an update is waiting.
-- [ ] **What's new**: Shows the main changes before or once after an update, with a link to all release notes.
 - [ ] **Installer, portable copy and ARM version** *(partly there)*: Install without administrator rights, run from an unpacked folder, or use a version made for ARM PCs.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **First-run setup guide** *(partly there)*: On first start the app finds what is installed and signed in, and walks you through the missing steps.
