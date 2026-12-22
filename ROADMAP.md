@@ -14,8 +14,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2 | See everything at a glance | Done |
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
-| 0.3.1 | Limits and the account list | 20 |
-| 0.3.2 | History, subscriptions and deeper figures | 13 |
+| 0.3.1 | Limits and the account list | Done |
+| 0.3.2 | History, subscriptions and deeper figures | 20 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -99,26 +99,26 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 - [x] **Update status beside the button**: Says beside **Check now** whether there is a new version, how far its download is, or why the check failed.
 - [x] **What's new**: Shows the changes of every version in the app, says so after an update, and links to all releases. It is the same text as the [changelog](CHANGELOG.md).
-- [ ] **Sort and filter accounts**: By what is left, when it resets, plan or state.
-- [ ] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
-- [ ] **Codex Spark and code review limits**: Adds bars for the extra limits Codex sets on code reviews and special models.
-- [ ] **Say plainly when a limit does not exist or is unknown** *(partly there)*: Says that an account has no 5-hour limit, or that a reset time is unknown, instead of showing a zero or nothing.
-- [ ] **Total left across all accounts**: Adds up what is left over all accounts of an app, with the number that are running low.
-- [ ] **Most urgent account and limit first** *(partly there)*: Makes accounts running low, used up or resetting soon stand out, marks the one with most left, and shows the tightest limit first.
-- [ ] **Organisations and shared allowances**: Reads the limits of the organisation in use, marks team accounts, and says when two entries share one allowance.
-- [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
-- [ ] **Extra usage and credit balances**: Shows money spent beyond the plan and what is left of paid credits.
-- [ ] **Choose and order the limits shown**: Hides, pins, renames or reorders limits and apps, such as weekly only.
-- [ ] **Colour levels** *(partly there)*: Turns bars amber and then red as a limit fills, with adjustable levels.
-- [ ] **Card layouts, detail and gauge styles**: Shows accounts as one line, cards or rings, folds healthy ones away and opens a limit for more detail such as its models.
-- [ ] **Automatic refresh and its timing** *(partly there)*: Reads limits in the background as often as chosen, on opening the window, after sleep, or only by hand.
-- [ ] **Refresh one account**: Reads the limits of a single account only.
-- [ ] **Fresher figures for the account in use**: Reads the account being used more often than the others.
-- [ ] **Age of figures, failures and waiting** *(partly there)*: Keeps old figures with their time, explains why a reading failed, and waits when the service asks, with an optional log.
-- [ ] **Last figures shown at start**: Shows the last known limits at once when the program starts.
-- [ ] **Where limits are read from** *(partly there)*: Reads limits through the official commands or a saved sign-in, tries another when one fails, or lets the person pick.
-- [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
-- [ ] **List usage by account or by Claude**: Shows every account once, or each Claude with all the accounts it uses.
+- [x] **Sort and filter accounts**: By what is left, when it resets, plan or state.
+- [x] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
+- [x] **Codex Spark and code review limits**: Adds bars for the extra limits Codex sets on code reviews and special models.
+- [x] **Say plainly when a limit does not exist or is unknown**: Says that an account has no 5-hour limit, or that a reset time is unknown, instead of showing a zero or nothing.
+- [x] **Total left across all accounts**: Shows the average left over all accounts of an app, with the number that are running low or used up. Accounts that share one allowance count once.
+- [x] **Most urgent account and limit first**: Makes accounts running low, used up or resetting soon stand out, marks the one with most left, and shows the tightest limit first.
+- [x] **Extra usage and credit balances**: Shows money spent beyond the plan and what is left of paid credits, where Claude or ChatGPT reports it.
+- [x] **Choose and order the limits shown**: Hides, renames or reorders the limits of each app, such as weekly only.
+- [x] **Colour levels**: Turns bars amber and then red as a limit fills, with adjustable levels.
+- [x] **Card layouts and gauge styles**: Shows accounts as one line, cards or rings, and folds those with plenty left.
+- [x] **Automatic refresh and its timing**: Reads limits in the background as often as chosen, on opening the window, after sleep, or only by hand.
+- [x] **Refresh one account**: Reads the limits of a single account only.
+- [x] **Fresher figures for the account in use**: Reads the account being used more often than the others.
+- [x] **Age of figures, failures and waiting**: Keeps old figures with their time, explains why a reading failed, and waits when the service asks, with an optional log.
+- [x] **Last figures shown at start**: Shows the last known limits at once when the program starts.
+- [x] **Clear history and release notes**: Every change has its own pull request with a labelled title, and each release lists them.
+- [x] **Proof of where a download comes from**: Every file of a release carries signed proof that GitHub built it from this project.
+- [x] **Checked before it is merged**: `main` is protected. A change needs a pull request that builds, passes the tests and a security scan, and adds no package with a known problem.
+- [x] **Kept up to date by itself**: Monthly updates of packages and Actions, labels on issues and pull requests, and closing of issues that wait 44 days for an answer.
+- [x] **Accounts that share one allowance**: Says when two ChatGPT entries use up the same limits.
 
 ## 0.3.2: History, subscriptions and deeper figures
 
@@ -135,6 +135,13 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Value of the plan and a budget**: Compares the estimated cost with the plan price, and can warn at a budget.
 - [ ] **Reply speed**: Shows how fast replies came.
 - [ ] **More places to count from**: Adds other folders or WSL, shows what is missing, and erases the record.
+- [ ] **A limit in detail**: Opens a limit to show more about it, such as the models it covers.
+- [ ] **Order the apps and pin limits**: Puts the apps in any order, and keeps chosen limits at the top.
+- [ ] **Organisations and team accounts**: Reads the limits of the organisation in use, and marks team accounts.
+- [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
+- [ ] **Where limits are read from** *(partly there)*: Reads limits through the official commands or a saved sign-in, tries another when one fails, or lets the person pick.
+- [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
+- [ ] **List usage by account or by Claude**: Shows every account once, or each Claude with all the accounts it uses.
 
 ## 0.4: Chats and working agents
 
@@ -224,7 +231,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Choose or move where accounts are stored** *(partly there)*: Keep one account, or all of them, in another folder or on another drive.
 - [ ] **Rename an account everywhere** *(partly there)*: Give an account another name, and have its shortcuts and pinned buttons follow.
 - [ ] **Recycle bin for deleted accounts**: Bring back an account you deleted by mistake.
-- [ ] **Notice the same account added twice**: Says when two entries are really the same account and share one allowance.
+- [ ] **Notice the same account added twice** *(partly there)*: Says so when a login is added a second time, and for Claude too. ChatGPT entries already say when they share one allowance.
 - [ ] **Tell workspaces of one login apart** *(partly there)*: Keeps personal and team workspaces under one email as separate, clearly marked accounts and warns if the login lands in the wrong one.
 - [ ] **Settings of its own for each account**: Give each account its own refresh interval, alerts and other choices.
 - [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
