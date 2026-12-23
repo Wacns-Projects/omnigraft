@@ -163,14 +163,15 @@ public sealed class FilesTests : IDisposable
     }
 
     [Fact]
-    public async Task AnAtomicWriteWaitsForAReaderToFinish()
+    public void AnAtomicWriteWaitsForAReaderToFinish()
     {
         var path = _temp.File("old", "list.json");
         var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var write = Task.Run(() => Files.WriteAtomic(path, "new"));
-        await Task.Delay(100);
-        reader.Dispose();
-        await write;
+        // With a thread of its own, because the shared ones can all be busy for longer than the write waits.
+        var closing = new Thread(() => { Thread.Sleep(100); reader.Dispose(); });
+        closing.Start();
+        Files.WriteAtomic(path, "new");
+        closing.Join();
         Assert.Equal("new", File.ReadAllText(path));
     }
 }

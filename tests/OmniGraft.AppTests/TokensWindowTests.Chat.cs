@@ -1,0 +1,299 @@
+// The look the app has. Without it, WPF uses other boxes and lists.
+#pragma warning disable WPF0001
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+/// The window that shows one conversation.
+public sealed partial class TokensWindowTests
+{
+    private static async Task<ChatWindow> OpenReader(ChatModel model, double width = 760, double height = 700, Action<string>? copy = null)
+    {
+        var window = new ChatWindow(model, copy) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = height };
+        window.Show();
+        while (!model.IsReady) await Task.Delay(10);
+        await SettleReader(window);
+        return window;
+    }
+
+    private static async Task SettleReader(Window window) { for (var i = 0; i < 10; i++) { await Task.Delay(10); await Settle(window); } }
+
+    private static ListBox Steps(Window window) => (ListBox)window.FindName("List");
+    private static ListBoxItem RowOf(Window window, StepRow row) => (ListBoxItem)Steps(window).ItemContainerGenerator.ContainerFromItem(row);
+    private static ChatModel DemoReader()
+    {
+        var backend = new DemoBackend();
+        return new(backend, backend.LoadChats(backend.Accounts().First(a => a is { Provider: Provider.Claude, IsDefault: true }), default).Chats[4]);
+    }
+
+    private static async Task Press(Window window, Key key)
+    {
+        var target = Keyboard.FocusedElement as UIElement ?? window;
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        target.RaiseEvent(args);
+        if (!args.Handled) target.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+        await SettleReader(window);
+    }
+
+    [Theory]
+    [InlineData(360, 1)]
+    [InlineData(760, 1)]
+    [InlineData(540, 2.25)]
+    [InlineData(1400, 2.25)]
+    public void The_reader_fits_its_window(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = DemoReader();
+            var window = await OpenReader(model, width, 360 * scale);
+            var (root, list) = ((FrameworkElement)window.FindName("Root"), Steps(window));
+            // The boxes above leave room for the conversation.
+            Assert.True(list.ActualHeight > root.ActualHeight * 0.25, $"{list.ActualHeight} of {root.ActualHeight}");
+            foreach (var part in Inside<FrameworkElement>(root).Where(e => e is TextBlock or ButtonBase or TextBox && e.IsVisible && e.ActualWidth > 0))
+                Assert.InRange(part.TransformToAncestor(root).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 0, root.ActualWidth + 0.5);
+            var copy = (Button)window.FindName("CopyButton");
+            Assert.InRange(copy.TransformToAncestor(root).TransformBounds(new(0, 0, copy.ActualWidth, copy.ActualHeight)).Bottom, 1, root.ActualHeight);
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Fact]
+    public void A_long_conversation_makes_only_the_rows_on_screen_and_opens_at_a_place() => OnWindowThread(async () =>
+    {
+        var steps = Enumerable.Range(0, 5000).Select(n => ChatModelTests.Step(n, n % 10 == 0 ? StepKind.Prompt : StepKind.Reply, $"Step {n} " + new string('x', n % 300))).ToList();
+        steps[4321] = steps[4321] with { IsCut = true };
+        var backend = new FakeBackend { Reading = _ => new(steps, false), Finding = _ => [steps[4321].Place] };
+        backend.WholeSteps[steps[4321].Place] = string.Join("\n", Enumerable.Range(0, 3000).Select(n => $"line {n}")) + "\nthe needle";
+        var model = new ChatModel(backend, ChatModelTests.Made, "needle", steps[4321].Place);
+        var window = await OpenReader(model);
+        Assert.InRange(Inside<ListBoxItem>(Steps(window)).Count(), 1, 99);
+        var item = RowOf(window, model.Rows[4321]);
+        Assert.InRange(item.TranslatePoint(default, Steps(window)).Y, -5, Steps(window).ActualHeight);
+        var box = Assert.Single(Inside<TextBox>(item), b => b.IsVisible);
+        Assert.Equal("needle", box.SelectedText);
+        Assert.InRange(box.GetRectFromCharacterIndex(box.SelectionStart).Top, 0, box.ActualHeight);
+        Assert.NotNull(AdornerLayer.GetAdornerLayer(box)!.GetAdorners(box));
+        Assert.Equal("1 of 1", ((TextBlock)window.FindName("FoundText")).Text);
+        Assert.Equal(model.Prompts[432], ((ComboBox)window.FindName("GoToBox")).SelectedItem);
+        // Another prompt from the list above.
+        ((ComboBox)window.FindName("GoToBox")).SelectedIndex = 3;
+        await SettleReader(window);
+        Assert.Equal(30, ((StepRow)Steps(window).SelectedItem).Number);
+        Assert.InRange(RowOf(window, model.Rows[30]).TranslatePoint(default, Steps(window)).Y, -5, 40);
+        // The rows are listed anew with another kind, and the place stays.
+        await model.GoAsync(steps[4000].Place);
+        model.ShowsThinking = true;
+        await SettleReader(window);
+        Assert.Equal(4000, ((StepRow)Steps(window).SelectedItem).Number);
+        Assert.InRange(Inside<ListBoxItem>(Steps(window)).Count(), 1, 99);
+        window.Close();
+    });
+
+    [Fact]
+    public void Text_of_a_conversation_is_only_text() => OnWindowThread(async () =>
+    {
+        const string text = "See https://example.com/_a_ and file://server/share, <Hyperlink NavigateUri=\"https://example.com\">x</Hyperlink> {Binding Title} [a](b) _c";
+        var kinds = Enum.GetValues<StepKind>().Where(k => k != StepKind.Picture).ToList();
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(kinds.Select((k, i) => ChatModelTests.Step(i, k, text, text)).ToList(), false) }, ChatModelTests.Made with { Title = text }) { };
+        model.ShowsThinking = true;
+        var window = await OpenReader(model, height: 1400);
+        foreach (var row in model.Rows) await model.ToggleAsync(row);
+        await SettleReader(window);
+        Assert.Empty(Inside<TextBlock>(window).SelectMany(b => b.Inlines).OfType<Hyperlink>());
+        var boxes = Inside<TextBox>(Steps(window)).Where(b => b.IsVisible).ToList();
+        Assert.NotEmpty(boxes);
+        Assert.All(boxes, b => Assert.Equal((text, true), (b.Text, b.IsReadOnly)));
+        // An underscore isn't taken for an access key.
+        Assert.Equal(text, ((TextBlock)window.FindName("TitleText")).Text);
+        Assert.Contains(Inside<TextBlock>(Steps(window)), b => b.Text == "Command: " + text);
+        Assert.Contains(Inside<TextBlock>((ComboBox)window.FindName("GoToBox")), b => b.Text.Contains("https://example.com/_a_"));
+        window.Close();
+    });
+
+    [Fact]
+    public void The_keyboard_opens_a_step_and_goes_through_a_high_one() => OnWindowThread(async () =>
+    {
+        var copied = "";
+        var steps = new List<ChatStep>
+        {
+            ChatModelTests.Step(0, StepKind.Prompt, string.Join("\n", Enumerable.Range(0, 60))), ChatModelTests.Step(1, StepKind.Command, "run", "Bash", "a"),
+            ChatModelTests.Step(2, StepKind.Result, string.Join("\n", Enumerable.Range(0, 60)), "", "a"), ChatModelTests.Step(3, StepKind.Reply, "Done."),
+        };
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false) }, ChatModelTests.Made);
+        var window = await OpenReader(model, height: 500, copy: text => copied = text);
+        var list = Steps(window);
+        Assert.Equal(0, list.SelectedIndex);
+        var item = RowOf(window, model.Rows[0]);
+        Assert.StartsWith("You, ", AutomationProperties.GetName(item));
+        Assert.Equal(AutomationHeadingLevel.Level2, AutomationProperties.GetHeadingLevel(item));
+        var scroller = Inside<ScrollViewer>(list).First();
+        var top = scroller.VerticalOffset;
+        Assert.True(window.ScrollWithin(item, Key.Down));
+        await SettleReader(window);
+        Assert.InRange(scroller.VerticalOffset, top + 40, top + 60);
+        var presses = 0;
+        while (window.ScrollWithin(item, Key.PageDown) && ++presses < 20) await SettleReader(window);
+        Assert.InRange(presses, 1, 10);
+        Assert.False(window.ScrollWithin(item, Key.Down));
+
+        ((Button)window.FindName("CopyButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+        await SettleReader(window);
+        Assert.StartsWith("You, ", copied);
+        Assert.EndsWith("59", copied);
+        Assert.Equal("Copied.", ((TextBlock)window.FindName("Status")).Text);
+
+        // Only a window in front has the keyboard, which a test can't be sure of.
+        await model.GoAsync(steps[1].Place);
+        await SettleReader(window);
+        if (RowOf(window, model.Rows[1]).Focus() && window.IsActive)
+        {
+            await Press(window, Key.Enter);
+            Assert.True(model.Rows[1].IsOpen);
+            Assert.Equal("Result", AutomationProperties.GetName((DependencyObject)Keyboard.FocusedElement));
+            await Press(window, Key.Escape);
+            Assert.Same(RowOf(window, model.Rows[1]), Keyboard.FocusedElement);
+            await Press(window, Key.Enter);
+            Assert.False(model.Rows[1].IsOpen);
+            ((TextBox)window.FindName("FindBox")).Focus();
+            await Press(window, Key.Escape);
+            Assert.True(window.IsVisible);
+            await Press(window, Key.Escape);
+            Assert.False(window.IsVisible);
+        }
+        window.Close();
+    });
+
+    /// What the file says about dots per inch is often wrong, and would make a picture tiny or huge.
+    [Theory]
+    [InlineData(300)]
+    [InlineData(96)]
+    [InlineData(10)]
+    public void A_picture_is_as_wide_as_its_pixels(double dots) => OnWindowThread(async () =>
+    {
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(600, 200, dots, dots, System.Windows.Media.PixelFormats.Bgr32, null, new byte[600 * 4 * 200], 600 * 4)));
+        using var file = new System.IO.MemoryStream();
+        encoder.Save(file);
+        var model = new ChatModel(new FakeBackend { Reading = _ => new([ChatModelTests.Step(0, StepKind.Picture, "", "a.png")], false), ChatPicture = file.ToArray() }, ChatModelTests.Made);
+        var window = new ChatWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, Width = 1000, Height = 700 };
+        window.Show();
+        for (var i = 0; i < 500 && (model.Rows.Count == 0 || model.Rows[0].Picture is null); i++) await Task.Delay(20);
+        await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        var picture = Inside<Image>(window).Single(i => i.Name == "PictureBox");
+        Assert.Equal((600, 200), (Math.Round(picture.ActualWidth), Math.Round(picture.ActualHeight)));
+        window.Close();
+    });
+
+    [Fact]
+    public void Only_pictures_on_screen_are_loaded() => OnWindowThread(async () =>
+    {
+        var steps = Enumerable.Range(0, 200).Select(n => ChatModelTests.Step(n, StepKind.Picture, "", $"{n}.png")).ToList();
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false), ChatPicture = new DemoBackend().ReadPicture(ChatModelTests.Made, default) }, ChatModelTests.Made);
+        var window = await OpenReader(model);
+        await SettleReader(window);
+        int Loaded() => model.Rows.Count(r => r.Picture is not null);
+        Assert.InRange(Loaded(), 1, 15);
+        await model.GoAsync(steps[150].Place);
+        for (var i = 0; i < 5; i++) await SettleReader(window);
+        Assert.NotNull(model.Rows[150].Picture);
+        Assert.Null(model.Rows[75].Picture);
+        Assert.InRange(Loaded(), 2, ChatModel.MostPictures);
+        window.Close();
+    });
+
+    [Fact]
+    public void What_is_on_screen_stays_there_when_kinds_change_or_it_is_read_again() => OnWindowThread(async () =>
+    {
+        var steps = Enumerable.Range(0, 400).Select(n => ChatModelTests.Step(n, n % 10 == 0 ? StepKind.Prompt : n % 10 == 5 ? StepKind.Thinking : StepKind.Reply, $"Step {n}")).ToList();
+        var model = new ChatModel(new FakeBackend { Reading = _ => new([.. steps], false) }, ChatModelTests.Made);
+        var window = await OpenReader(model);
+        var scroller = Inside<ScrollViewer>(Steps(window)).First();
+        int Top() => Inside<ListBoxItem>(Steps(window)).Where(i => i.IsVisible && i.TranslatePoint(new(0, i.ActualHeight), scroller).Y > 1 && i.TranslatePoint(default, scroller).Y < scroller.ViewportHeight).Min(i => ((StepRow)i.DataContext).Number);
+        // With the wheel, which chooses no step.
+        scroller.ScrollToVerticalOffset(6000);
+        await SettleReader(window);
+        var top = Top();
+        Assert.InRange(top, 50, 300);
+        model.ShowsThinking = true;
+        await SettleReader(window);
+        Assert.InRange(Top(), top - 1, top + 1);
+        scroller.ScrollToVerticalOffset(12_000);
+        await SettleReader(window);
+        top = Top();
+        steps.Add(ChatModelTests.Step(400, StepKind.Reply, "New"));
+        await model.ReadAsync();
+        await SettleReader(window);
+        Assert.InRange(Top(), top - 1, top + 1);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_list_of_prompts_makes_few_rows_and_goes_to_the_same_one_again() => OnWindowThread(async () =>
+    {
+        var steps = Enumerable.Range(0, 3000).Select(n => ChatModelTests.Step(n, StepKind.Prompt, $"Step {n}")).ToList();
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false) }, ChatModelTests.Made);
+        var window = await OpenReader(model);
+        window.ThemeMode = ThemeMode.Dark;
+        await SettleReader(window);
+        var (box, scroller) = ((ComboBox)window.FindName("GoToBox"), Inside<ScrollViewer>(Steps(window)).First());
+        scroller.ScrollToVerticalOffset(9000);
+        await SettleReader(window);
+        Assert.InRange(scroller.VerticalOffset, 5000, 10_000);
+        box.IsDropDownOpen = true;
+        await SettleReader(window);
+        Assert.InRange(Enumerable.Range(0, box.Items.Count).Count(i => box.ItemContainerGenerator.ContainerFromIndex(i) is not null), 1, 99);
+        var first = (ComboBoxItem)box.ItemContainerGenerator.ContainerFromIndex(0);
+        first.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent });
+        await SettleReader(window);
+        Assert.InRange(scroller.VerticalOffset, 0, 20);
+        // And with the keyboard.
+        scroller.ScrollToVerticalOffset(9000);
+        box.IsDropDownOpen = true;
+        await SettleReader(window);
+        first = (ComboBoxItem)box.ItemContainerGenerator.ContainerFromIndex(0);
+        first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        await SettleReader(window);
+        Assert.InRange(scroller.VerticalOffset, 0, 20);
+        window.Close();
+    });
+
+    [Fact]
+    public void The_step_with_the_keyboard_can_be_seen_in_the_dark() => OnWindowThread(async () =>
+    {
+        var window = await OpenReader(DemoReader());
+        window.ThemeMode = ThemeMode.Dark;
+        await SettleReader(window);
+        var item = Inside<ListBoxItem>(Steps(window)).First();
+        // Windows draws its own in black.
+        Assert.Null(item.FocusVisualStyle);
+        item.Focus();
+        await SettleReader(window);
+        if (item.IsKeyboardFocused) Assert.Same(window.FindResource("TextFillColorPrimaryBrush"), Inside<Border>(item).First().BorderBrush);
+        window.Close();
+    });
+
+    [Fact]
+    public void Copying_a_damaged_record_says_so() => OnWindowThread(async () =>
+    {
+        Exception? problem = null;
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.UnhandledException += (_, e) => (problem, e.Handled) = (e.Exception, true);
+        var model = DemoReader();
+        var window = await OpenReader(model, copy: _ => throw new System.IO.InvalidDataException("damaged"));
+        ((Button)window.FindName("CopyButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+        await SettleReader(window);
+        Assert.Null(problem);
+        Assert.StartsWith("The text couldn’t be copied.", ((TextBlock)window.FindName("Status")).Text);
+        window.Close();
+    });
+}
