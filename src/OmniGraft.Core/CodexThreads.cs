@@ -37,6 +37,6 @@ internal sealed class CodexThreads : ICodexThreads
         var exe = Apps.FindCodexForLimits() ?? throw Apps.Missing(Provider.ChatGpt);
         if (!account.IsDefault) CodexSandbox.LockLogin(account.HomeDir!);
         // On a thread of its own, so that nothing waits for the window's.
-        Task.Run(() => Usage.WithCodexAsync(more => Usage.CodexStart(account, exe, more), Longest, refused, use)).GetAwaiter().GetResult();
+        Task.Run(() => Usage.WithCodexAsync(more => Usage.CodexStart(account, exe, more), Longest, refused, use, account)).GetAwaiter().GetResult();
     }
 }

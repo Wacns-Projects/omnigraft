@@ -86,7 +86,7 @@ public sealed class AccountStore(string root)
         return list[index] = With(list[index]);
     });
 
-    private static string? Tidy(string? text, int longest)
+    internal static string? Tidy(string? text, int longest)
     {
         text = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         return text.Length == 0 ? null : text.Length > longest ? text[..longest].TrimEnd() : text;
@@ -108,6 +108,14 @@ public sealed class AccountStore(string root)
 
     public Account Add(Provider provider, string name, string? source = null) => Locked(list =>
     {
+        var account = Make(list, provider, name, source);
+        list.Add(account);
+        return account;
+    });
+
+    /// Makes the folders of a new account, which isn't in the list yet.
+    private Account Make(List<Account> list, Provider provider, string name, string? source)
+    {
         if (source is not null && list.Any(a => a.Source == source))
             throw new GraftException($"'{name}' was already imported.");
         name = CheckName(list, provider, name);
@@ -127,8 +135,106 @@ public sealed class AccountStore(string root)
         // Not in Remove: the same sign-in can be added again from another tool, and its wait isn't over.
         new ReadGate(Root).Forget(account);
         Directory.CreateDirectory(account.HomeDir);
-        list.Add(account);
         return account;
+    }
+
+    /// Adds the accounts of a file, all or none. The list is saved before the logins, so that after a power cut no login is left
+    /// where nothing shows it.
+    internal IReadOnlyList<Account> AddAll(IReadOnlyList<AccountOffer> offers, bool onlyHere, IReadOnlyList<string> usualHomes, Func<Account, bool> isInUse, TimeSpan? wait = null)
+    {
+        if (offers.Count == 0 || offers.Any(o => o.Kind == OfferKind.Known)) throw new GraftException("Choose at least one account that isn’t here yet.");
+        var (made, logins, added) = (new List<Account>(), new List<(string File, byte[]? Before)>(), new List<(Account Account, AccountOffer Offer)>());
+        var held = new List<IDisposable?>();
+        try
+        {
+            Directory.CreateDirectory(Root);
+            var order = Saved().ToList();
+            // Before the list, which others need meanwhile. An export takes them in the same order, so that neither waits for the other.
+            foreach (var offer in offers.Where(o => o.Kind == OfferKind.Login).OrderBy(o => order.FindIndex(a => Files.Same(a.DataDir!, o.Here!.DataDir!)))) held.Add(LoginUse.Alone(offer.Here!, wait));
+            using var gate = Gate();
+            var before = Saved();
+            var list = before.ToList();
+            try
+            {
+                foreach (var offer in offers)
+                {
+                    var paused = offer.Login is not null && !onlyHere;
+                    Account account;
+                    if (offer.Kind == OfferKind.Login)
+                    {
+                        var index = list.FindIndex(a => a.Created == offer.Here!.Created && Files.Same(a.DataDir!, offer.Here.DataDir!));
+                        if (index < 0) throw new GraftException($"“{offer.Name}” was removed meanwhile. Choose the file again.");
+                        account = list[index] = list[index] with { Paused = paused };
+                        if (isInUse(account)) throw new GraftException($"“{account.Name}” is open. Quit it first, then import its login.");
+                    }
+                    else
+                    {
+                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom };
+                        made.Add(account);
+                        list.Add(account);
+                    }
+                    added.Add((account, offer));
+                }
+                Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json));
+                foreach (var (account, offer) in added)
+                {
+                    if (offer.Login is not { } login) continue;
+                    // Another OmniGraft can have brought it since the file was looked at.
+                    if (login.UserOf(list.Where(a => a != account).Prepend(Account.Default(Provider.ChatGpt)), usualHomes) is { } user)
+                        throw new GraftException($"The login of “{offer.Name}” is used by “{user.Name}” already.");
+                    if (offer.Kind == OfferKind.New) held.Add(LoginUse.Alone(account, wait));
+                    var file = CodexLogin.FileIn(account.HomeDir!);
+                    var old = offer.Older is null ? null : File.ReadAllBytes(file);
+                    login.Write(account.HomeDir!, Root, offer.Older);
+                    // Only what was written here is taken back, never a login that was kept.
+                    logins.Add((file, old));
+                }
+                return added.Select(a => a.Account).ToList();
+            }
+            catch
+            {
+                TakeBack(made, logins, before, () => LetGo(held));
+                throw;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The accounts couldn’t be added. {e.Message}"); }
+        finally { LetGo(held); }
+
+        // The folder of an account can't be deleted while its file is open.
+        static void LetGo(List<IDisposable?> held) { foreach (var one in held) one?.Dispose(); held.Clear(); }
+    }
+
+    /// The logins first, as they matter most. What can't be taken back doesn't keep the rest from it.
+    private void TakeBack(List<Account> made, List<(string File, byte[]? Before)> logins, IReadOnlyList<Account> before, Action letGo)
+    {
+        var left = new List<string>();
+        void Try(string what, Action undo)
+        {
+            try { undo(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { left.Add(what); }
+        }
+        foreach (var (file, old) in logins)
+            Try(file, () =>
+            {
+                if (old is null) { Files.Retry(() => { File.Delete(file); return true; }); return; }
+                Files.WriteAtomic(file, old);
+                CodexSandbox.LockLogin(Path.GetDirectoryName(file)!);
+            });
+        // No check could use one of them until here, and the folders can't be deleted before.
+        letGo();
+        foreach (var folder in made.Select(a => Path.GetDirectoryName(a.HomeDir!)!)) Try(folder, () => Files.DeleteTree(folder));
+        Try(ListFile, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(before, Json)));
+        if (left.Count > 0) throw new GraftException($"The accounts couldn’t be added, and this couldn’t be taken back: {string.Join(", ", left)}. Nothing else was changed. Restart the PC, then import the file again.");
+    }
+
+    /// Changes nothing else, and says whether it had to.
+    internal bool Pause(Account account, bool paused) => Locked(list =>
+    {
+        var index = list.FindIndex(a => a.Provider == account.Provider && Files.Same(a.DataDir!, account.DataDir!));
+        if (index < 0) throw new GraftException($"“{account.Name}” isn’t in the list any more.");
+        if (list[index].Paused == paused) return false;
+        list[index] = list[index] with { Paused = paused };
+        return true;
     });
 
     /// Uses another tool's data folder where it is.
@@ -274,7 +380,7 @@ public sealed class AccountStore(string root)
     }
 
     // Chromium holds this file open for as long as the app uses the folder.
-    private static bool IsOpen(Account account)
+    internal static bool IsOpen(Account account)
     {
         try { using var file = new FileStream(Path.Combine(account.DataDir!, "lockfile"), FileMode.Open, FileAccess.Read, FileShare.None); }
         catch (Exception e) { return Files.IsInUse(e); }
@@ -301,6 +407,8 @@ public sealed class AccountStore(string root)
             throw new GraftException($"There is already a {Providers.Label(provider)} account called '{name}'.");
         return name;
     }
+
+    internal static bool IsName(string name) => IsWord(name) && !IsReserved(name);
 
     // The name becomes a folder and a command-line word.
     private static bool IsWord(string name) => name.Length is > 0 and <= 40 && name.All(IsWordCharacter) && name[0] != '-';

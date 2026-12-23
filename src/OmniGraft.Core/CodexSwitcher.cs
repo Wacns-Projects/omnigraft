@@ -70,36 +70,36 @@ public static class CodexSwitcher
     }
 
     /// Gives an account the login the Switcher saved. The Switcher's own file is left as it is.
-    public static void BringLogin(Login login, Account account)
+    public static void BringLogin(Login login, Account account, AccountStore store)
     {
         account.RefuseIfOnlyRead();
         if (IsRunning())
             throw new GraftException("Codex Account Switcher is running and could renew this login meanwhile. Quit it from its icon near the clock, then try again.");
         if (Running.Find(account) is not null)
             throw new GraftException($"“{account.Name}” is open. Quit it first, then try again.");
-        BringLogin(login, account, Launcher.DefaultCodexHome);
-        CodexSandbox.LockLogin(account.HomeDir!);
+        BringLogin(login, account, Launcher.UsualCodexHomes, store.All(), store.Root);
     }
 
-    internal static void BringLogin(Login login, Account account, string defaultHome)
+    internal static void BringLogin(Login login, Account account, IReadOnlyList<string> usualHomes, IReadOnlyList<Account> all, string root)
     {
         if (login.File is not { } file || account.HomeDir is not { } home || account.Provider != Provider.ChatGpt)
             throw new GraftException($"There is no saved login to bring for “{login.Name}”. Open the account and sign in once.");
         var target = Path.Combine(home, "auth.json");
         if (File.Exists(target)) throw new GraftException($"“{account.Name}” already has a login, so it was kept.");
-        string text;
-        try { text = Files.Retry(() => File.ReadAllText(file)); }
+        CodexLogin saved;
+        try { saved = CodexLogin.Read(file); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             throw new GraftException($"The saved login for “{login.Name}” can't be read. Open the account and sign in once.");
         }
-        var tokens = JsonFields.Parse(text).Field("tokens");
-        var refresh = tokens.Field("refresh_token").Text();
-        var id = tokens.Field("account_id").Text();
-        if (refresh is null || id is null || login.AccountId is { } expected && id != expected)
+        catch (GraftException)
+        {
             throw new GraftException($"The saved login for “{login.Name}” isn't usable. Open the account and sign in once.");
-        if (JsonFields.ReadFile(Path.Combine(defaultHome, "auth.json")).Field("tokens").Field("refresh_token").Text() == refresh)
-            throw new GraftException($"“{login.Name}” is the login your usual ChatGPT uses, so it wasn't copied: sharing it would sign one of them out.");
-        Files.WriteAtomic(target, text);
+        }
+        if (login.AccountId is { } expected && saved.AccountId != expected)
+            throw new GraftException($"The saved login for “{login.Name}” isn't usable. Open the account and sign in once.");
+        if (saved.UserOf(all, usualHomes) is { } user)
+            throw new GraftException($"“{login.Name}” is the login {(user.IsDefault ? "your usual ChatGPT" : $"“{user.Name}”")} uses, so it wasn't copied: sharing it would sign one of them out.");
+        saved.Write(home, root);
     }
 }

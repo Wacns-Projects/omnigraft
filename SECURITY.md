@@ -29,5 +29,10 @@ Anyone who can sign in to your Windows account can use them too.
 Antigravity sign-ins for extra accounts are kept in a file and not in Windows
 Credential Manager. Do not share, sync or upload `%USERPROFILE%\.omnigraft`.
 
+A file from **Settings > Export** with ChatGPT logins is encrypted (AES-256-GCM, with a key made from the password by
+PBKDF2-SHA256 in 600,000 rounds). Whoever has the file can try passwords as often as they like, so use the one OmniGraft
+suggests or one just as hard to guess. Import only files you made: a login somebody else gives you is their account, and
+they can see what is done in it.
+
 Releases are not code-signed. Download them only from this repository and check them
 against `SHA256SUMS.txt`.

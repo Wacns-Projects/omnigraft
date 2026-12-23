@@ -144,6 +144,13 @@
           <Button DockPanel.Dock="Right" Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />
           <TextBlock Text="Show limits of Claude sign-ins in other folders" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
         </DockPanel>
+        <DockPanel Style="{StaticResource Line}">
+          <WrapPanel DockPanel.Dock="Right">
+            <Button Content="Export…" Click="ExportAccounts" Margin="0,2,8,2" AutomationProperties.Name="Export accounts to a file" />
+            <Button Content="Import…" Click="ImportAccounts" Margin="0,2,0,2" AutomationProperties.Name="Import accounts from a file" />
+          </WrapPanel>
+          <TextBlock Text="Move accounts to another PC in a file" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+        </DockPanel>
         <CheckBox Content="Keep a history of limits on this PC, for 90 days" IsChecked="{Binding KeepHistory}" />
         <DockPanel LastChildFill="False">
           <Button DockPanel.Dock="Right" Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />

@@ -28,11 +28,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.5 | Alerts from agents | Done |
 | 0.4.6 | Order in conversations | Done |
 | 0.4.7 | Moving and restoring conversations | Done |
-| 0.4.8 | Shared conversations | 5 |
-| 0.4.9 | Answers from outside the app | 5 |
+| 0.4.8 | Import and export accounts | Done |
+| 0.4.9 | Shared conversations | 5 |
+| 0.4.10 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
-| 0.7 | Account care and moving to another PC | 50 |
+| 0.7 | Account care and moving to another PC | 48 |
 | 0.8 | The app itself | 42 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -257,7 +258,12 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
 - [x] **Open a ChatGPT export**: Reads the file with your chats that chatgpt.com sends when you ask for your data.
 
-## 0.4.8: Shared conversations
+## 0.4.8: Import and export accounts
+
+- [x] **Import accounts from a file**: Adds accounts from a file that OmniGraft saved, or a ChatGPT login from the `auth.json` of Codex, after showing what is in it.
+- [x] **Export accounts to a file**: Saves chosen accounts with their groups and notes, and ChatGPT logins behind a password if you ask for them.
+
+## 0.4.9: Shared conversations
 
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
@@ -265,7 +271,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
 - [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 
-## 0.4.9: Answers from outside the app
+## 0.4.10: Answers from outside the app
 
 - [ ] **Approve or deny from outside the app**: Shows an agent's permission requests in a small window where you can allow or deny them.
 - [ ] **Answer questions and plans from outside the app**: Shows an agent's questions or finished plan in a small window where you can answer.
@@ -330,7 +336,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Choose or move where accounts are stored** *(partly there)*: Keep one account, or all of them, in another folder or on another drive.
 - [ ] **Rename an account everywhere** *(partly there)*: Give an account another name, and have its shortcuts and pinned buttons follow.
 - [ ] **Recycle bin for deleted accounts**: Bring back an account you deleted by mistake.
-- [ ] **Notice the same account added twice** *(partly there)*: Says so when a login is added a second time, and for Claude too. ChatGPT entries already say when they share one allowance.
+- [ ] **Notice the same account added twice** *(partly there)*: Says so for Claude too. ChatGPT entries already say when they share one allowance, and a ChatGPT login isn't imported a second time.
 - [ ] **Tell workspaces of one login apart** *(partly there)*: Keeps personal and team workspaces under one email as separate, clearly marked accounts and warns if the login lands in the wrong one.
 - [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks and choosing its Claude sign-in are already there.
 - [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
@@ -365,8 +371,6 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Show which saved account the usual app uses** *(partly there)*: Marks the account your normal app or command is signed in to and notices when it changes.
 - [ ] **Add logins already on this PC**: Finds or saves the accounts already signed in to the apps, so you need not sign in again.
 - [ ] **Bring accounts from more account managers**: Adds accounts saved in tools other than Claude Graft and Codex Account Switcher.
-- [ ] **Export accounts to a file**: Saves chosen accounts, with their logins, to a file or the clipboard.
-- [ ] **Import accounts from a file or pasted token**: Adds accounts from an exported file, a login file or pasted login text.
 - [ ] **Back up accounts and move to another PC**: Makes regular copies of the account list and logins, and restores them here or on a new computer.
 - [ ] **Back up accounts to the cloud**: Uploads account backups to online storage.
 - [ ] **Connection and proxy checks**: Shows your public address, country, trust score and connection speed, and tests a proxy.

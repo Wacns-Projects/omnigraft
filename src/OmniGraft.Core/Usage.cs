@@ -22,10 +22,11 @@ public static partial class Usage
 
     /// Throws GraftException with a message for the person when it can't be read, and TooSoonException when it mustn't be yet.
     /// Of all the entries, those signed in to the same ChatGPT account share its minute, and any of them can be used to read it.
-    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => ReadAsync(account, gate, ClaudeHttp, cancel, all);
+    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => ReadAsync(account, gate, ClaudeHttp, cancel, all,
+        isOff: a => new AccountStore(gate.Root).All().Any(now => now.Paused && now.Provider == a.Provider && (a.IsDefault ? now.IsDefault : !now.IsDefault && Files.Same(now.DataDir!, a.DataDir!))));
 
     internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default,
-        IReadOnlyList<Account>? all = null, Func<Account, Action, CancellationToken, Task<UsageReport>>? codex = null)
+        IReadOnlyList<Account>? all = null, Func<Account, Action, CancellationToken, Task<UsageReport>>? codex = null, Func<Account, bool>? isOff = null)
     {
         if (account.LimitsOnly)
         {
@@ -44,6 +45,9 @@ public static partial class Usage
             // One whose checks are off isn't used for another, but the minute is its own too.
             account = gate.Choose(whose, account, same.Where(a => !a.Paused).ToList());
         }
+        // Its checks may have been turned off since the list was read, because its login is on another PC now. After this line nobody can move it.
+        using var use = LoginUse.Share(account);
+        if (!account.Paused && isOff?.Invoke(account) == true) throw new GraftException("Usage checks are off for this account.");
         // Called last, so that a login or a command that can't be used doesn't cost the minute.
         string? signIn = null;
         void Take(string? hash) => gate.Take(account, whose, same, signIn = hash);
@@ -90,7 +94,7 @@ public static partial class Usage
 
     /// Starts a command with no window, hands it to the caller, and always ends it, if need be after returning.
     private static async Task<T> WithCommandAsync<T>(ProcessStartInfo start, TimeSpan timeout, string app,
-        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null, string aim = "report usage", Action<Task<string>>? errors = null, bool untilItEnds = false)
+        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null, string aim = "report usage", Action<Task<string>>? errors = null, Account? user = null, bool untilItEnds = false)
     {
         start.CreateNoWindow = true;
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
@@ -101,6 +105,7 @@ public static partial class Usage
         limit.CancelAfter(timeout);
         Process? process = null;
         var answered = false;
+        var loginUse = user is null ? null : LoginUse.Share(user);
         try
         {
             process = Process.Start(start) ?? throw new GraftException($"The {app} command didn't start.");
@@ -124,17 +129,19 @@ public static partial class Usage
             if (process is not null)
             {
                 // After an answer it has nothing left to save.
-                var ending = EndAsync(process, answered ? TimeSpan.FromSeconds(2) : timeToFinish ?? TimeToFinish);
+                var ending = EndAsync(process, answered ? TimeSpan.FromSeconds(2) : timeToFinish ?? TimeToFinish, loginUse);
                 Endings[ending] = true;
                 _ = ending.ContinueWith(e => Endings.TryRemove(e, out _), TaskScheduler.Default);
                 if (!answered && untilItEnds) await ending;
             }
+            else loginUse?.Dispose();
         }
     }
 
     // Closing its input lets the command finish saving a login it has just renewed.
-    private static async Task EndAsync(Process process, TimeSpan timeToFinish)
+    private static async Task EndAsync(Process process, TimeSpan timeToFinish, IDisposable? loginUse)
     {
+        using var held = loginUse;
         using var ending = process;
         try { process.StandardInput.Close(); } catch (Exception e) when (e is IOException or InvalidOperationException) { }
         // Nobody reads its output any more, and a full pipe would stop it.

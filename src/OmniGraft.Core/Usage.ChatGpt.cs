@@ -18,16 +18,16 @@ public static partial class Usage
         var start = CodexStart(account, Apps.FindCodexForLimits() ?? throw Apps.Missing(Provider.ChatGpt));
         take();
         if (!account.IsDefault) CodexSandbox.LockLogin(account.HomeDir!);
-        return await AskCodexAsync(start, CommandTimeout, cancel);
+        return await AskCodexAsync(start, CommandTimeout, cancel, user: account);
     }
 
     internal static Task<UsageReport> AskCodexAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancel,
-        TimeSpan? timeToFinish = null) =>
+        TimeSpan? timeToFinish = null, Account? user = null) =>
         WithCommandAsync(start, timeout, "ChatGPT", async (process, stop) =>
         {
             var ask = await GreetAsync(process, null, "The ChatGPT command stopped before it reported usage. Update it, then try again.", stop);
             return ParseCodex(await ask("account/rateLimits/read", new { }));
-        }, cancel, timeToFinish);
+        }, cancel, timeToFinish, user: user);
 
     /// Sends one request to Codex's app server and hands back its result.
     internal delegate Task<JsonElement> Ask(string method, object parameters);
@@ -61,7 +61,7 @@ public static partial class Usage
 
     /// Uses Codex's app server for something about its conversations. When it fails, Codex has ended by then, because until then
     /// it can still do what it was asked, such as delete.
-    internal static async Task<T> WithCodexAsync<T>(Func<string[], ProcessStartInfo> start, TimeSpan timeout, string refused, Func<Ask, Task<T>> use)
+    internal static async Task<T> WithCodexAsync<T>(Func<string[], ProcessStartInfo> start, TimeSpan timeout, string refused, Func<Ask, Task<T>> use, Account? user = null)
     {
         Task<string>? errors = null;
         var greeted = false;
@@ -81,7 +81,7 @@ public static partial class Usage
             var ask = await GreetAsync(process, refused, "The Codex command stopped early. Update it, then try again.", stop);
             greeted = true;
             return await use(ask);
-        }, default, TimeSpan.FromSeconds(15), "answer", e => errors = e, untilItEnds: true);
+        }, default, TimeSpan.FromSeconds(15), "answer", e => errors = e, user, untilItEnds: true);
     }
 
     /// The result, if this line answers that request. Log lines, notifications and other answers give null.

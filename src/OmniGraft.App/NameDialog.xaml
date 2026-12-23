@@ -13,6 +13,7 @@
     <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" FontWeight="SemiBold"
                AutomationProperties.LiveSetting="Assertive" />
     <TextBlock x:Name="Hint" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Button x:Name="FromFile" Content="Import from a _file…" Click="ImportClick" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" AutomationProperties.Name="Import accounts from a file" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
       <Button x:Name="Accept" IsDefault="True" Click="AcceptClick" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" />
       <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />

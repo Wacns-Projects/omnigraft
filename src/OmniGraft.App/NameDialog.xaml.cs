@@ -30,6 +30,7 @@ internal partial class NameDialog : Window
         foreach (var group in model.Groups)
             dialog.AppChoice.Items.Add(new ComboBoxItem { Content = group.Installed ? group.Label : $"{group.Label} (not installed)", Tag = group });
         dialog.AppChoice.SelectedIndex = 0;
+        dialog.FromFile.Visibility = Visibility.Visible;
         return dialog;
     }
 
@@ -68,6 +69,13 @@ internal partial class NameDialog : Window
         dialog.Hint.Text = string.Join(" ", new[] { rows.Count > 1 ? "Only the tags that all of them have are shown, and others stay." : "", known.Count > 0 ? $"Used before: {string.Join(", ", known.Take(20))}." : "", "They are only in OmniGraft." }.Where(t => t.Length > 0));
         AutomationProperties.SetHelpText(dialog.NameBox, dialog.Hint.Text);
         return dialog;
+    }
+
+    private void ImportClick(object sender, RoutedEventArgs e)
+    {
+        var owner = Owner;
+        Close();
+        new ImportAccountsDialog((MainModel)owner.DataContext) { Owner = owner }.ShowDialog();
     }
 
     private AppGroup Chosen => (AppGroup)((ComboBoxItem)AppChoice.SelectedItem).Tag;

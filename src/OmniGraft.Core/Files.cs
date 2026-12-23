@@ -58,7 +58,7 @@ public static class Files
     /// Readers see the old file or the new one, never half of it.
     public static void WriteAtomic(string path, string text) => WriteAtomic(path, Encoding.UTF8.GetBytes(text));
 
-    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes)
+    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes, bool replace = true)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -71,7 +71,7 @@ public static class Files
                 // On the disk before the rename, or a power cut could leave an empty file.
                 file.Flush(flushToDisk: true);
             }
-            Retry(() => { File.Move(temp, path, overwrite: true); return true; });
+            Retry(() => { File.Move(temp, path, replace); return true; });
         }
         finally { File.Delete(temp); }
     }

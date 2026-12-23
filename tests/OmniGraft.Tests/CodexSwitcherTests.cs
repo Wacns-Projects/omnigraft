@@ -60,19 +60,19 @@ public sealed class CodexSwitcherTests : IDisposable
     }
 
     private static string Auth(string account, string refresh) =>
-        $$$"""{"tokens":{"account_id":"{{{account}}}","refresh_token":"{{{refresh}}}"}}""";
+        AccountFileTests.Auth(account, refresh);
 
     [Fact]
     public void ALoginIsBroughtOnceAndTheSwitchersCopyIsKept()
     {
         var (login, account, home) = Saved(Auth("acc", "mine"));
-        CodexSwitcher.BringLogin(login, account, home);
+        CodexSwitcher.BringLogin(login, account, [home], [Account.Default(Provider.ChatGpt), account], Path.Combine(_root, "home"));
         var target = Path.Combine(account.HomeDir!, "auth.json");
-        Assert.Equal(Auth("acc", "mine"), File.ReadAllText(target));
+        Assert.Contains("\"refresh_token\": \"mine\"", File.ReadAllText(target));
         Assert.Equal(Auth("acc", "mine"), File.ReadAllText(login.File!));
         Assert.True(SignIn.Read(account).SignedIn);
         File.WriteAllText(target, "newer");
-        Assert.Throws<GraftException>(() => CodexSwitcher.BringLogin(login, account, home));
+        Assert.Throws<GraftException>(() => CodexSwitcher.BringLogin(login, account, [home], [Account.Default(Provider.ChatGpt), account], Path.Combine(_root, "home")));
         Assert.Equal("newer", File.ReadAllText(target));
     }
 
@@ -83,7 +83,7 @@ public sealed class CodexSwitcherTests : IDisposable
     public void ALoginThatCouldDoHarmIsNotBrought(string id, string refresh)
     {
         var (login, account, home) = Saved(Auth(id, refresh));
-        Assert.Throws<GraftException>(() => CodexSwitcher.BringLogin(login, account, home));
+        Assert.Throws<GraftException>(() => CodexSwitcher.BringLogin(login, account, [home], [Account.Default(Provider.ChatGpt), account], Path.Combine(_root, "home")));
         Assert.Empty(Directory.EnumerateFileSystemEntries(account.HomeDir!));
         Assert.Equal(Auth("other", "usual"), File.ReadAllText(Path.Combine(home, "auth.json")));
     }

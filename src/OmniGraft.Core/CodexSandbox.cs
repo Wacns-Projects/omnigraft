@@ -90,6 +90,9 @@ public static class CodexSandbox
         catch (Exception e) when (e is IdentityNotMappedException or SystemException) { return null; }
     }
 
+    /// Before the first login is written there. Opening an account does the same, but that can be later.
+    internal static void Protect(string root) { if (FindGroup() is { } group) Quietly(() => Protect(root, group)); }
+
     // ChatGPT lets these users read every folder in the home folder, again each time it starts.
     // Taking that away would not last, but Windows puts a refusal before it.
     internal static void Protect(string root, SecurityIdentifier group) => Deny(Directory.CreateDirectory(root), group);

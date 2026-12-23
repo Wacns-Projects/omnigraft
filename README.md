@@ -30,6 +30,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Sort accounts into groups, add notes, set your own order and search.
 - Keep your own list of plans with their prices and renewal dates, and see the next 12 months.
 - Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
+- Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.
 
 **Usage**
 - See what is left of each limit and when it resets, where the service reports it.
@@ -186,6 +187,8 @@ letters, digits, `-` and `_`.
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
 | `omnigraft import claude-graft` | Adds the profiles you made in Claude Graft |
 | `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name. `--with-logins` brings their logins too; stop using the Switcher for those accounts afterwards |
+| `omnigraft export my-accounts` | Saves your accounts in a file for another PC. `--with-logins` takes ChatGPT logins along behind a password; stop using those accounts here afterwards |
+| `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
 | `omnigraft doctor` | Checks what is installed and what OmniGraft can find |
 | `omnigraft help` | Shows every command and option |
 
@@ -249,6 +252,9 @@ variables saved for your PC, so Claude Code inside it may use a saved
   only whether the account is signed in, where it can tell.
 - The apps save their sign-ins in each account's folder there, and your groups and notes
   are plain text. Treat the `.omnigraft` folder as private, and do not share or upload it.
+- A file you export has the names, groups and notes of your accounts, and anyone who has it can read them. ChatGPT
+  logins go into it only if you ask, and then the whole file is encrypted with your password. OmniGraft sends the file
+  nowhere and doesn't keep the password.
 - To check for updates, the installed app asks GitHub for this project's releases. As
   with any download, GitHub sees your IP address. Nothing about you or your accounts is
   added, and you can turn the check off.

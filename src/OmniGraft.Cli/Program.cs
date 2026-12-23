@@ -53,7 +53,8 @@ static async Task<int> Dispatch(string[] args)
                 "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"), file, from, to, models, projects);
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
-        case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
+        case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));
+        case "export": RefuseTypedPassword(rest); return Export(Read(rest, "omnigraft export <file> [<app> [<name>]] [--with-logins]", 1, 3, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "resume": return Resume(Read(rest, "omnigraft resume <app> <name> <id>", 3, 3));
@@ -452,9 +453,18 @@ static bool Confirm()
 
 static int Import(Input input)
 {
-    if (input.Words[0].Equals("codex-switcher", StringComparison.OrdinalIgnoreCase)) return ImportSwitcher(input.Has("--with-logins"));
-    if (!input.Words[0].Equals("claude-graft", StringComparison.OrdinalIgnoreCase))
-        throw new UsageError($"OmniGraft can't import from '{input.Words[0]}'. Usage: omnigraft import claude-graft|codex-switcher");
+    var isSwitcher = input.Words[0].Equals("codex-switcher", StringComparison.OrdinalIgnoreCase);
+    if (!isSwitcher && !input.Words[0].Equals("claude-graft", StringComparison.OrdinalIgnoreCase))
+    {
+        // 'export' adds the ending by itself, so it can be left out here too.
+        var file = File.Exists(input.Words[0]) ? input.Words[0] : input.Words[0] + AccountFile.Ending;
+        if (Directory.Exists(input.Words[0]) && !File.Exists(file)) throw new UsageError($"'{input.Words[0]}' is a folder. Name the file in it.");
+        if (!File.Exists(file)) throw new UsageError($"There is no file '{input.Words[0]}'. Usage: omnigraft import claude-graft|codex-switcher|<file>");
+        if (input.Has("--with-logins")) throw new UsageError("A file brings the logins that are in it. Usage: omnigraft import <file> [--yes]");
+        return ImportFile(file, input.Has("--yes"));
+    }
+    if (input.Has("--yes")) throw new UsageError("--yes is only for a file. Usage: omnigraft import claude-graft|codex-switcher");
+    if (isSwitcher) return ImportSwitcher(input.Has("--with-logins"));
     if (input.Has("--with-logins"))
         throw new UsageError("Claude Graft profiles always keep their logins. Usage: omnigraft import claude-graft");
     var profiles = ClaudeGraft.Find();
@@ -477,6 +487,96 @@ static int Import(Input input)
     }
     Console.WriteLine("Imported profiles stay where Claude Graft keeps them, and both tools can open them.");
     return 0;
+}
+
+// The list of commands in PowerShell keeps what was typed, and other programs can see it. It isn't repeated here either.
+static void RefuseTypedPassword(string[] args)
+{
+    if (args.Any(a => a.StartsWith("--pass", StringComparison.OrdinalIgnoreCase)))
+        throw new UsageError("A password can't be typed as part of a command, because it would be kept. 'export' makes one, and 'import' asks for it.");
+}
+
+static int Export(Input input)
+{
+    var (store, withLogins) = (Store(), input.Has("--with-logins"));
+    if (input.Words.Length == 1 && Enum.GetValues<Provider>().Any(p => Providers.Key(p).Equals(input.Words[0], StringComparison.OrdinalIgnoreCase)))
+        throw new UsageError($"The name of the file comes first. For the accounts of one app: omnigraft export <file> {input.Words[0].ToLowerInvariant()}");
+    if (Path.GetFileName(input.Words[0]).Length == 0 || Directory.Exists(input.Words[0])) throw new UsageError($"'{input.Words[0]}' is a folder. Add a name for the file.");
+    Provider? app = input.Words.Length > 1 ? App(input.Words[1]) : null;
+    var accounts = input.Words.Length == 3 ? [store.Find(app!.Value, input.Words[2])]
+        : store.All().Where(a => AccountFile.CanSave(a) && (app is null || a.Provider == app)).ToList();
+    if (accounts.Count == 0) throw new GraftException("There are no accounts to export. The default ones belong to the apps: sign in to those on the other PC.");
+    var file = input.Words[0].EndsWith(AccountFile.Ending, StringComparison.OrdinalIgnoreCase) ? input.Words[0] : input.Words[0] + AccountFile.Ending;
+    var password = withLogins ? AccountFile.NewPassword() : null;
+    var saved = AccountFile.Save(store, file, accounts, password, replace: false);
+    Console.WriteLine($"Saved {(saved.Count == 1 ? "1 account" : $"{saved.Count} accounts")} in {Path.GetFullPath(file)}.");
+    foreach (var (name, why) in saved.Without) Console.WriteLine($"{name} went without its login: {why}");
+    if (password is null)
+    {
+        Console.WriteLine("It has names, groups and notes, which anyone who has it can read. On the other PC, sign in once to each.");
+        return 0;
+    }
+    Console.WriteLine($"Password: {password}");
+    Console.WriteLine("Write it down: OmniGraft doesn't keep it, and without it the file can't be opened.");
+    if (saved.Logins.Count > 0 || saved.Without.Count == 0) Console.WriteLine(saved.Logins.Count == 0 ? "None of these accounts has a login of ChatGPT to take along."
+        : $"Holds the ChatGPT login of {string.Join(", ", saved.Logins)}. A login works in one place only: import it on the other PC, and don't use or sign out of "
+            + $"{(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more. Their limits aren't checked here from now on.");
+    return 0;
+}
+
+static int ImportFile(string file, bool yes)
+{
+    var store = Store();
+    IReadOnlyList<AccountOffer> offers;
+    try { offers = AccountFile.Look(store, file); }
+    catch (PasswordNeeded)
+    {
+        if (Console.IsInputRedirected) throw new GraftException("This file has a password, which has to be typed in a terminal. Or import it in OmniGraft's window, under Settings.");
+        offers = AccountFile.Look(store, file, AskPassword());
+    }
+    WriteTable(["App", "Name", "Login", "About"], offers.Select(o => new[]
+    {
+        Providers.Label(o.App), o.Name, o.Kind == OfferKind.Known ? "" : o.HasLogin ? "in the file" : "sign in once",
+        string.Join(". ", new[] { o.Remark, o.Email is { } email ? $"The file says it is {email}" : "", o.Note ?? "" }.Where(t => t.Length > 0)),
+    }));
+    // Those that only may be the same account as another are left to the window, where each can be ticked, unless the file has nothing else.
+    var chosen = offers.Where(o => o.Kind != OfferKind.Known && (o.Suggested || offers.Count == 1 && !o.IsGuess)).ToList();
+    if (chosen.Count == 0)
+    {
+        Console.WriteLine(offers.All(o => o.Kind == OfferKind.Known) ? "Everything in this file is here already." : "Nothing was changed. Import this in OmniGraft's window, under Settings, where you can choose each.");
+        return 0;
+    }
+    var hasLogin = chosen.Any(o => o.HasLogin);
+    var left = offers.Where(o => o.Kind != OfferKind.Known && !chosen.Contains(o)).ToList();
+    if (left.Count > 0) Console.WriteLine($"Left out, because it may be an account that is here already: {string.Join(", ", left.Select(o => o.Name))}. You can choose it in OmniGraft's window, under Settings.");
+    if (hasLogin) Console.WriteLine("Whoever owns a login sees what is done with it. Import only your own accounts, from files you made.");
+    if (!yes)
+    {
+        if (Console.IsInputRedirected) throw new GraftException("There is nobody here to confirm this, so nothing was changed. Add --yes to import without asking.");
+        Console.Write($"Type yes to import {string.Join(", ", chosen.Select(o => o.Name))}: ");
+        if (Console.ReadLine()?.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase) != true) { Console.WriteLine("Nothing was changed."); return 1; }
+    }
+    foreach (var account in AccountFile.Add(store, chosen, onlyHere: false)) Console.WriteLine($"Added {Title(account)}.");
+    if (chosen.Any(o => !o.HasLogin)) Console.WriteLine("Open each one without a login and sign in once.");
+    if (hasLogin)
+    {
+        Console.WriteLine("A login works in one place only, so don't use it anywhere else any more. Once you have stopped, turn on checking its limits in OmniGraft's window, under Details.");
+        Console.WriteLine(left.Any(o => o.HasLogin) ? "Keep the file: it still has a login that wasn't imported." : "Now delete the file: it still holds the login, also in the Recycle Bin and in backups.");
+    }
+    return 0;
+}
+
+static string AskPassword()
+{
+    Console.Write("Password of the file (it isn't shown): ");
+    var typed = new System.Text.StringBuilder();
+    for (; ; )
+    {
+        var key = Console.ReadKey(intercept: true);
+        if (key.Key == ConsoleKey.Enter) { Console.WriteLine(); return typed.ToString(); }
+        if (key.Key == ConsoleKey.Backspace) { if (typed.Length > 0) typed.Length--; }
+        else if (key.KeyChar >= ' ') typed.Append(key.KeyChar);
+    }
 }
 
 static int ImportSwitcher(bool withLogins)
@@ -505,7 +605,7 @@ static int ImportSwitcher(bool withLogins)
         if (!withLogins) continue;
         try
         {
-            CodexSwitcher.BringLogin(login, account);
+            CodexSwitcher.BringLogin(login, account, store);
             Console.WriteLine("  Brought its login.");
         }
         catch (GraftException e) { failed = true; Console.Error.WriteLine("  " + e.Message); }
@@ -581,7 +681,8 @@ static void WriteJson<T>(T value) =>
 
 static void WriteTable(string[] header, IEnumerable<string[]> body)
 {
-    var rows = body.Prepend(header).ToList();
+    // An email address or a note can come from a file of somebody else, and hold codes that repaint the terminal.
+    var rows = body.Prepend(header).Select(r => r.Select(AccountFile.Plain).ToArray()).ToList();
     var widths = header.Select((_, column) => rows.Max(r => r[column].Length)).ToArray();
     foreach (var row in rows)
         Console.WriteLine(string.Join("  ", row.Select((cell, column) => cell.PadRight(widths[column]))).TrimEnd());

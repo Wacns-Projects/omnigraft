@@ -19,6 +19,7 @@ public sealed class TooSoonException(string message, DateTimeOffset until, bool 
 /// So has each sign-in OmniGraft itself reads with, because another tool can copy one from one account's folder to another's.</summary>
 public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
 {
+    internal string Root => root;
     private static readonly TimeSpan AtMostEvery = TimeSpan.FromMinutes(1), LongestWait = TimeSpan.FromDays(1);
     private readonly Func<DateTimeOffset> now = now ?? (() => DateTimeOffset.UtcNow);
 

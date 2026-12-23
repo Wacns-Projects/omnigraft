@@ -1,0 +1,109 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Media;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>An account that can be saved in the file.</summary>
+internal sealed class ExportLine(AccountRow row) : Observable
+{
+    private bool chosen = true;
+    public AccountRow Row => row;
+    public string Name => row.FullName;
+    public bool Chosen { get => chosen; set => Set(ref chosen, value); }
+}
+
+/// <summary>Saves chosen accounts in a file, for another PC.</summary>
+internal partial class ExportAccountsDialog : Window
+{
+    private readonly MainModel model;
+    private readonly List<ExportLine> lines;
+    private bool busy;
+
+    /// Replaced by tests, which can't answer a dialog.
+    internal Func<string?> Choose { get; set; }
+    internal Action<string> Copy { get; set; } = text => Clipboard.SetDataObject(Secret(text), copy: true);
+
+    public ExportAccountsDialog(MainModel model)
+    {
+        this.model = model;
+        lines = model.Exportable.Select(r => new ExportLine(r)).ToList();
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        List.ItemsSource = lines;
+        PasswordBox.Text = AccountFile.NewPassword();
+        Choose = () =>
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Export accounts", Filter = ImportAccountsDialog.OwnFiles, DefaultExt = AccountFile.Ending,
+                FileName = $"Accounts {DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{AccountFile.Ending}",
+            };
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        };
+        Refresh();
+    }
+
+    private void ChoiceChanged(object sender, RoutedEventArgs e) => Refresh();
+
+    private void Refresh()
+    {
+        // Also raised while the window is still being built.
+        if (Note is null) return;
+        var withLogins = WithLogins.IsChecked == true;
+        PasswordPart.Visibility = withLogins ? Visibility.Visible : Visibility.Collapsed;
+        // What is being saved can't change any more, above all the password.
+        List.IsEnabled = WithLogins.IsEnabled = PasswordPart.IsEnabled = !busy;
+        SaveButton.IsEnabled = !busy && lines.Any(l => l.Chosen);
+        Note.Text = lines.Count == 0 ? "There are no accounts to export yet. Those you add show up here."
+            : withLogins ? "Logins of Claude and Antigravity can’t be moved. Sign in once to those accounts on the other PC. Conversations aren’t in the file either."
+            : "The file has their names, groups and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.";
+    }
+
+    private void CopyPassword(object sender, RoutedEventArgs e)
+    {
+        try { Copy(PasswordBox.Text); Say("The password is on the clipboard."); }
+        catch (Exception x) when (x is ExternalException) { Say("Another program is using the clipboard. Try again."); }
+    }
+
+    private async void SaveClick(object sender, RoutedEventArgs e)
+    {
+        var password = WithLogins.IsChecked == true ? PasswordBox.Text : null;
+        if (password is not null && AccountFile.Weakness(password) is { } weak) { Say(weak); PasswordBox.Focus(); return; }
+        if (busy || Choose() is not { } file) return;
+        busy = true;
+        Refresh();
+        Say(password is null ? "Saving…" : "Saving… This can take a minute or two if limits are being checked.");
+        var answer = await model.ExportAccountsAsync(file, lines.Where(l => l.Chosen).Select(l => l.Row).ToList(), password);
+        busy = false;
+        Refresh();
+        Say(answer);
+        // It was off meanwhile, which takes the keyboard away from it.
+        SaveButton.Focus();
+    }
+
+    /// What comes of it, and the password, would be gone with the window.
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        e.Cancel |= busy;
+        base.OnClosing(e);
+    }
+
+    /// Text that Windows keeps out of the clipboard's history and doesn't send to other devices.
+    internal static DataObject Secret(string text)
+    {
+        var data = new DataObject(DataFormats.UnicodeText, text);
+        foreach (var name in new[] { "ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory", "CanUploadToCloudClipboard" }) data.SetData(name, new MemoryStream(new byte[4]));
+        return data;
+    }
+
+    private void Say(string text)
+    {
+        Status.Text = text;
+        MainWindow.Announce(Status);
+    }
+}

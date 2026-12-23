@@ -106,7 +106,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     internal static string? EmailIn(string? jwt) => Claims(jwt).Field("email").Text();
 
     /// A JWT's middle part. The signature isn't checked: this is only for labels.
-    private static JsonElement? Claims(string? jwt)
+    internal static JsonElement? Claims(string? jwt)
     {
         if (jwt?.Split('.') is not [_, var payload, _]) return null;
         try { return JsonFields.Parse(Encoding.UTF8.GetString(Base64Url.DecodeFromChars(payload))); }
