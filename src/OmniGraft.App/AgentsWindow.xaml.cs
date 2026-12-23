@@ -20,6 +20,7 @@ internal partial class AgentsWindow : Window
     {
         DataContext = this.model = model;
         InitializeComponent();
+        model.Confirm = text => MessageBox.Show(this, text, "Stop session", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
         Width = Math.Min(620 * TextSize.Scale, SystemParameters.WorkArea.Width);
@@ -54,6 +55,12 @@ internal partial class AgentsWindow : Window
     private async void Go(object sender, RoutedEventArgs e)
     {
         await model.GoAsync();
+        if (model.Problem.Length > 0 && IsLoaded) MainWindow.Announce(ProblemText);
+    }
+
+    private async void Stop(object sender, RoutedEventArgs e)
+    {
+        await model.StopAsync();
         if (model.Problem.Length > 0 && IsLoaded) MainWindow.Announce(ProblemText);
     }
 

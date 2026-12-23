@@ -140,10 +140,12 @@ internal class DemoBackend : IBackend
 
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => DemoChats.Agents(accounts);
     public bool ShowSession(Agent agent) => true;
+    public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => [];
+    public StopResult StopSession(Agent agent) => StopResult.Failed;
     public nint? WindowOf(Agent agent) => null;
     public IReadOnlyList<int> CodexProcesses() => [];
     public (nint Window, bool IsUsed) Front() => (0, true);
-    public void Mark(nint window, AgentState? state) { }
+    public bool Mark(nint window, AgentState? state) => true;
     public IDisposable KeepAwake() => new CancellationTokenSource();
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }

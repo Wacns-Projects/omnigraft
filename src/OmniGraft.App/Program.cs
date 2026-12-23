@@ -157,6 +157,8 @@ internal static class Program
 /// <summary>The running app: one window, the tray icon and the timers.</summary>
 internal sealed class Session
 {
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
+
     private readonly Application app;
     private readonly MainModel model;
     private readonly MainWindow window;
@@ -169,6 +171,13 @@ internal sealed class Session
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model);
+        // Told to every window when Explorer has started again, also to a hidden one.
+        var again = RegisterWindowMessage("TaskbarCreated");
+        System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle())?.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
+        {
+            if (message == again) model.AgentAlerts.MarkAgain();
+            return 0;
+        });
         panel = new TrayPanel(model, Show);
         tray = new Tray(model, Show, panel, Quit);
         // The demo's accounts aren't real, so nothing by the clock should stand for them.
@@ -291,7 +300,7 @@ internal static class Screenshot
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), "agent-settings" => SettingsWindow.AtAgents(model),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };

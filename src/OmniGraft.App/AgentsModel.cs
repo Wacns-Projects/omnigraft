@@ -18,18 +18,22 @@ internal sealed class AgentRow(Agent agent) : Observable
     /// Its last steps, the newest last.
     public IReadOnlyList<string> Steps { get; private set; } = [];
     public string Last => Steps.Count > 0 ? Steps[^1] : "";
-    public string Spoken => string.Join(", ", new[] { Title, AgentsModel.NameOf(Agent.State), Time, Detail.Replace(" · ", ", ").Replace(":", ""), Last }.Where(p => p.Length > 0));
+    public string Spoken => string.Join(", ", new[] { Title, AgentsModel.NameOf(Agent.State), Time, Detail.Replace(" · ", ", ").Replace(":", ""), WarningText, Last }.Where(p => p.Length > 0));
     public override string ToString() => Spoken;
 
-    public void Show(Agent agent, bool isFirst, DateTimeOffset now)
+    /// What it did that the person wanted to be warned of.
+    public string Warning { get; private set; } = "";
+    public string WarningText => Warning.Length > 0 ? $"Have a look: {Warning}." : "";
+
+    public void Show(Agent agent, bool isFirst, DateTimeOffset now, string warning)
     {
-        Agent = agent;
+        (Agent, Warning) = (agent, warning);
         Title = agent.Chat?.Title is { Length: > 0 } title ? title : "Without a title";
         Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
         Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
         Heading = isFirst ? AgentsModel.NameOf(agent.State) : "";
         Steps = agent.Steps;
-        var next = string.Join("\n", [Title, $"{agent.State}", Time, Detail, Heading, .. Steps]);
+        var next = string.Join("\n", [Title, $"{agent.State}", Time, Detail, Heading, Warning, .. Steps]);
         if (next == shown) return;
         shown = next;
         Changed("");
@@ -43,11 +47,14 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private bool looking, looked;
     private string counts = "";
 
+    public Func<string, string> WarningOf { get; init; } = _ => "";
     /// Belongs to the app, because it goes on when this window is closed.
     public Awake? Awake { get; init; }
     public ObservableCollection<AgentRow> Rows { get; } = [];
-    public AgentRow? Selected { get; set { Set(ref field, value); Changed(nameof(CanOpen)); Changed(nameof(HasSelected)); } }
+    public AgentRow? Selected { get; set { Set(ref field, value); Changed(nameof(CanOpen)); Changed(nameof(CanStop)); Changed(nameof(HasSelected)); } }
     public bool HasSelected => Selected is not null;
+    /// Codex doesn't record the program of a session.
+    public bool CanStop => Selected?.Agent is { Process: > 0, Started: not null };
     public bool CanOpen => Selected?.Agent.Chat is not null;
     /// How many are in each state. What went wrong stays until the next thing is tried.
     public string Status { get; private set => Set(ref field, value); } = "Looking…";
@@ -85,7 +92,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             while (at < Rows.Count && Rows[at].Agent.Key != agents[i].Key) at++;
             if (at == Rows.Count) Rows.Insert(i, new(agents[i]));
             else if (at != i) Rows.Move(at, i);
-            Rows[i].Show(agents[i], i == 0 || agents[i - 1].State != agents[i].State, now());
+            Rows[i].Show(agents[i], i == 0 || agents[i - 1].State != agents[i].State, now(), WarningOf(agents[i].Key));
         }
         Selected = chosen is not null && Rows.Contains(chosen) ? chosen : Rows.FirstOrDefault();
         Changed(nameof(CanOpen));
@@ -114,6 +121,24 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         try { shown = await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         if (!shown) Problem = agent.Process == 0 ? "Codex doesn’t record which window a session is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
+    }
+
+    public Func<string, bool> Confirm { get; set; } = _ => false;
+    public async Task StopAsync()
+    {
+        if (Selected is not { Agent: { Process: > 0, Started: not null } agent } row) return;
+        Problem = "";
+        if (!Confirm($"Stop “{ChatModel.OneLine(row.Title, 60)}”?\n\nIt ends at once, with the commands it runs. What it was doing can be left half done. The conversation is kept, and you can resume it.")) return;
+        var stopped = StopResult.Failed;
+        try { stopped = await Task.Run(() => backend.StopSession(agent)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        Problem = stopped switch
+        {
+            StopResult.Stopped => "It was stopped.", StopResult.Gone => "It had ended already.",
+            StopResult.Around => "OmniGraft was started from this session, so stopping it would end OmniGraft too. Close it in its own window.",
+            _ => "It couldn’t be stopped. Close it in its own window.",
+        };
+        await LookAsync();
     }
 
     /// The conversation of the chosen one, with the account whose app lists it.

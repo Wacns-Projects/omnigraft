@@ -84,6 +84,80 @@ public sealed class AgentAlertsTests
     }
 
     [Fact]
+    public async Task WarningsAreToldAndStayUntilTheSessionEnds()
+    {
+        var asked = 0;
+        backend.Warnings = (agents, rules) => { if (rules is not null) asked++; return rules is null ? [] : agents.Take(1).SelectMany(a => new[] { new AgentWarning(a, "one"), new AgentWarning(a, "two") }).ToList(); };
+        await Look(One("a", AgentState.Working));
+        Assert.Empty(told);
+        wanted = new(false, false, false, false, new(true, [], false, 0));
+        await alerts.LookAsync();
+        Assert.Equal([("Have a look at Claude", "shop: one; two", 1)], told);
+        backend.Warnings = (_, _) => [];
+        await alerts.LookAsync();
+        Assert.Equal("one; two", alerts.WarningOf(One("a", AgentState.Working).Key));
+        await Look();
+        Assert.Equal(("", 1), (alerts.WarningOf(One("a", AgentState.Working).Key), asked));
+    }
+
+    [Fact]
+    public async Task AGuardThatFailsKeepsNoAlertBack()
+    {
+        backend.Windows["a"] = 7;
+        await Look(One("a", AgentState.Working));
+        backend.Warnings = (_, _) => throw new GraftException("tokens.json can't be read");
+        await Look(One("a", AgentState.Waiting));
+        Assert.Single(told);
+        Assert.Single(backend.Marks);
+    }
+
+    [Fact]
+    public async Task OfSeveralInTheWindowInUseEachIsTold()
+    {
+        (backend.Windows["a"], backend.Windows["b"], backend.InFront) = (7, 7, (7, true));
+        await Look(One("a", AgentState.Working), One("b", AgentState.Working));
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Working));
+        Assert.Single(told);
+        Assert.Empty(backend.Marks);
+    }
+
+    [Fact]
+    public async Task TheNextQuestionIsToldAndSoIsTheEndOfASilentTurn()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        await Look(One("a", AgentState.Waiting, "permission") with { Since = at }, One("b", AgentState.Unknown));
+        await Look(One("a", AgentState.Waiting, "permission") with { Since = at }, One("b", AgentState.Unknown));
+        Assert.Empty(told);
+        await Look(One("a", AgentState.Waiting, "permission") with { Since = at.AddSeconds(9) }, One("b", AgentState.Idle));
+        Assert.Equal(2, Assert.Single(told).Count);
+    }
+
+    [Fact]
+    public async Task AWarningAndTheEndOfAnotherAreOneNotification()
+    {
+        await Look(One("a", AgentState.Working), One("b", AgentState.Working));
+        backend.Warnings = (agents, _) => [new(agents[0], "one")];
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Idle));
+        Assert.Equal([("Have a look at 2 agents", "shop: one\nshop: has finished", 2)], told);
+    }
+
+    [Fact]
+    public async Task AMarkWindowsDidNotTakeIsTriedAgain()
+    {
+        backend.Windows["a"] = 7;
+        backend.TakesMarks = false;
+        await Look(One("a", AgentState.Waiting));
+        backend.TakesMarks = true;
+        await alerts.LookAsync();
+        Assert.Single(backend.Marks);
+        // Explorer began again.
+        backend.Marks.Clear();
+        alerts.MarkAgain();
+        await alerts.LookAsync();
+        Assert.Single(backend.Marks);
+    }
+
+    [Fact]
     public async Task AWindowOfCodexIsFoundAgainWhenItsProcessesChange()
     {
         // Two are open, so nothing tells in which one it is.

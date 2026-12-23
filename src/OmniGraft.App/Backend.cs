@@ -62,13 +62,18 @@ internal interface IBackend
     IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel);
     /// Brings forward the window a session runs in, and says whether it was found.
     bool ShowSession(Agent agent);
+    /// What they did since the last time that the person wants to be warned of. Null forgets where that was.
+    IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel);
+    /// Ends a session and what it started, and says whether it was there.
+    StopResult StopSession(Agent agent);
     /// The window a session runs in, if it is found. It takes a moment.
     nint? WindowOf(Agent agent);
     IReadOnlyList<int> CodexProcesses();
     /// The window in front, or 0, and whether the person is at the PC.
     (nint Window, bool IsUsed) Front();
     /// Puts a dot on a window's taskbar button: red for Waiting, green for Idle, none for null. Used from the UI thread.
-    void Mark(nint window, AgentState? state);
+    /// False when Windows didn't take it.
+    bool Mark(nint window, AgentState? state);
     /// Windows doesn't go to sleep by itself until this is disposed.
     IDisposable KeepAwake();
 
@@ -238,14 +243,27 @@ internal sealed class LiveBackend : IBackend
     private readonly AgentWatch agents = new();
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) { lock (agents) return agents.Look(accounts, cancel); }
     public bool ShowSession(Agent agent) => SessionWindow.Show(agent);
+    private readonly Lock guarding = new();
+    private AgentGuard? guard;
+    public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel)
+    {
+        lock (guarding)
+        {
+            if (rules is null) { guard = null; return []; }
+            // The person's own prices matter only here. Without them, the usual ones do.
+            if (rules.Cost > 0) try { rules = rules with { Prices = new(LoadTokenChoices()) }; } catch (Exception e) when (TokenCounting.IsUnreadable(e)) { }
+            return (guard ??= new()).Look(agents, rules, cancel);
+        }
+    }
+    public StopResult StopSession(Agent agent) => AgentWatch.Stop(agent);
     public nint? WindowOf(Agent agent) => SessionWindow.Find(agent);
     public IReadOnlyList<int> CodexProcesses() => SessionWindow.CodexProcesses();
     public (nint Window, bool IsUsed) Front() => SessionWindow.Front();
-    public void Mark(nint window, AgentState? state)
+    public bool Mark(nint window, AgentState? state)
     {
         using var dot = state is null ? null : TrayPicture.Dot(state == AgentState.Waiting);
         // Windows keeps a copy.
-        TaskbarBadge.Set(window, dot?.Handle ?? 0, state == AgentState.Waiting ? "An agent waits for you" : "An agent has finished");
+        return TaskbarBadge.Set(window, dot?.Handle ?? 0, state == AgentState.Waiting ? "An agent waits for you" : "An agent has finished");
     }
     public IDisposable KeepAwake() => new PowerRequest("OmniGraft keeps the PC awake, as chosen in its Agents window");
 

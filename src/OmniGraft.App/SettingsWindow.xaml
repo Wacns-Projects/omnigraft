@@ -153,7 +153,7 @@
 
         <TextBlock Text="Conversations" Style="{StaticResource Heading}" />
         <CheckBox Content="Show conversations" IsChecked="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=ChatsNote}" />
-        <TextBlock x:Name="ChatsNote" Text="This is for the Conversations and Agents windows. They read them only while they are open or keep the PC awake, and keep no copy except what you save yourself. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+        <TextBlock x:Name="ChatsNote" Text="This is for the Conversations and Agents windows. Conversations are read while one of them is open, while agents keep the PC awake, and for what you choose under Agents. No copy is kept except what you save yourself. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
 
         <TextBlock Text="Notifications" Style="{StaticResource Heading}" />
         <DockPanel Style="{StaticResource Line}">
@@ -168,16 +168,32 @@
         </DockPanel>
         <CheckBox Content="Tell me when it is _used up" IsChecked="{Binding AlertWhenUsedUp}" IsEnabled="{Binding AlertsAtAll}" />
         <CheckBox Content="Tell me when a used-up limit is _back" IsChecked="{Binding AlertWhenBack}" IsEnabled="{Binding AlertsAtAll}" />
+
+        <TextBlock x:Name="AgentsHeading" Text="Agents" Style="{StaticResource Heading}" />
         <CheckBox Content="Tell me when an agent waits f_or me" IsChecked="{Binding AlertWhenAgentWaits}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
         <CheckBox Content="Tell me when an agent has finished" IsChecked="{Binding AlertWhenAgentIsDone}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
         <CheckBox Content="Mark the taskbar button of its window" IsChecked="{Binding MarkAgents}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="Red while an agent waits for you, green when one has finished" ToolTip="Red while an agent waits for you, green when one has finished" />
+        <CheckBox Content="Warn when an agent uses a file with passwords or keys" IsChecked="{Binding WarnOfSecrets}" IsEnabled="{Binding ShowConversations}" ToolTip="Such as .env, id_rsa or credentials.json" AutomationProperties.HelpText="Such as .env, id_rsa or credentials.json. You are told afterwards, and nothing is stopped" />
+        <CheckBox Content="Warn when an agent keeps failing or fills the disk" IsChecked="{Binding WarnOfRunaways}" IsEnabled="{Binding ShowConversations}" ToolTip="5 commands in a row failed, it stopped with an error, its record grew by 500 MB within an hour, or the disk has less than 2 GB left" AutomationProperties.HelpText="5 commands in a row failed, it stopped with an error, its record grew by 500 megabytes within an hour, or the disk has less than 2 gigabytes left" />
+        <DockPanel Style="{StaticResource Line}" IsEnabled="{Binding ShowConversations}">
+          <Label Content="Warn when an agent costs" Target="{Binding ElementName=CostChoice}" />
+          <ComboBox x:Name="CostChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding WarnOfCost}" AutomationProperties.Name="Warn when an agent costs" AutomationProperties.HelpText="Estimated at API prices. This is not a bill">
+            <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="$5 or more an hour"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="$20 or more an hour"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="$50 or more an hour"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+            <ComboBoxItem Content="$100 or more an hour"><ComboBoxItem.Tag><sys:Int32>100</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+          </ComboBox>
+        </DockPanel>
+        <Label Content="Warn when a command or file name contains (one on each line)" Target="{Binding ElementName=WordsBox}" Margin="0,6,0,4" />
+        <TextBox x:Name="WordsBox" Text="{Binding WarnOfWords, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding ShowConversations}" AcceptsReturn="True" MinLines="2" MaxLines="5" MaxLength="2000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Warn when a command or file name contains, one on each line" />
         <DockPanel Style="{StaticResource Line}" IsEnabled="{Binding AlertsAboutAgents}">
           <Label Content="Sound for agents" Target="{Binding ElementName=SoundChoice}" />
           <Button DockPanel.Dock="Right" Content="Choose a file…" Click="ChooseSound" Margin="8,0,0,0" AutomationProperties.Name="Choose a sound file" />
           <ComboBox x:Name="SoundChoice" Style="{StaticResource Choice}" ItemsSource="{Binding SoundChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding AgentSound}" AutomationProperties.Name="Sound for agents" />
         </DockPanel>
         <CheckBox Content="Name the conversation on screen at the icon by the clock" IsChecked="{Binding NameOnScreen}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
-        <TextBlock x:Name="AgentsNote" Text="For Claude Code and Codex, by reading their records every few seconds. Codex doesn’t record when it waits. You aren’t told about a session whose window you are using." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+        <TextBlock x:Name="AgentsNote" Text="For Claude Code and Codex, by reading their records every few seconds. Codex doesn’t record when it waits. You aren’t told that a session waits or has finished while you are using its window, unless that window has several." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
 
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />
         <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" />

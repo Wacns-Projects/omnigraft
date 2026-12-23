@@ -80,6 +80,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Copy a link to a conversation or to one step in it, which opens it in OmniGraft again. `omnigraft chat` does the same from a terminal.
 - See which sessions of Claude Code and Codex are working, have finished or wait for you, with their last steps, and go to their window.
 - Keep the PC from going to sleep while they work, or for some hours.
+- Be told when one waits for you, has finished or does something risky.
 - Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text. OmniGraft itself never changes a conversation.
 
 <picture>

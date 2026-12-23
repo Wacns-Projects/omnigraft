@@ -334,6 +334,10 @@ internal sealed partial class CodexChats : ChatReader
 
     private const string TypedCommand = "Command";
 
+    /// It stands in the lines above the output, in either form.
+    [GeneratedRegex(@"\A(?:(?:Chunk ID|Wall time|Total output lines|Original token count)[^\n]*\n)*(?:Exit code:|Process exited with code) (-?\d+)\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex ExitCode();
+
     /// It looks at nothing but this line, so that a step keeps its number. Pictures come first, so that theirs is the same in every file.
     private static IEnumerable<ChatStep> StepsOf(JsonElement line, bool sent)
     {
@@ -414,7 +418,8 @@ internal sealed partial class CodexChats : ChatReader
                 // The answer of a command can be packed together with how it ended.
                 if (output.Text() is ['{', ..] packed && JsonFields.Parse(packed) is { } inside && inside.Field("output") is { ValueKind: JsonValueKind.String } text)
                     return [New(StepKind.Result, "", Whole(text)) with { Call = call, Failed = inside.Field("metadata").Field("exit_code").Number() is not (null or 0) }];
-                return [New(StepKind.Result, "", string.Join("\n", Texts(output))) with { Call = call }];
+                var answer = string.Join("\n", Texts(output));
+                return [New(StepKind.Result, "", answer) with { Call = call, Failed = ExitCode().Match(answer) is { Success: true } code && code.Groups[1].Value != "0" }];
             default: return [];
         }
     }

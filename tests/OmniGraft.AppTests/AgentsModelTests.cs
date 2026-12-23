@@ -15,7 +15,7 @@ public sealed class AgentsModelTests
     public AgentsModelTests() => model = new(backend, () => [Home], () => now, default);
 
     private static Agent One(string id, AgentState state, int minutes = 5, params string[] steps) => new(Home, id, state, Noon.AddMinutes(-minutes))
-        { Folder = @"C:\work\shop", Steps = steps, Process = 7, Chat = new(Home, id, @"C:\b\" + id, "Chat " + id, @"C:\work\shop", Noon) };
+        { Folder = @"C:\work\shop", Steps = steps, Process = 7, Started = Noon, Chat = new(Home, id, @"C:\b\" + id, "Chat " + id, @"C:\work\shop", Noon) };
 
     [Fact]
     public async Task RowsStandUnderTheirStateAndStayTheSameWhenTheyMove()
@@ -43,6 +43,28 @@ public sealed class AgentsModelTests
         backend.Sessions = _ => [One("a", AgentState.Idle)];
         await model.LookAsync();
         Assert.Same(model.Rows[0], model.Selected);
+    }
+
+    [Fact]
+    public async Task OnlyAProgramThatIsKnownIsStoppedAndOnlyAfterAsking()
+    {
+        backend.Sessions = _ => [One("a", AgentState.Working), One("b", AgentState.Idle) with { Process = 0 }];
+        await model.LookAsync();
+        await model.StopAsync();
+        Assert.Empty(backend.Stopped);
+        var asked = "";
+        model.Confirm = text => { asked = text; return true; };
+        await model.StopAsync();
+        Assert.Contains("“Chat a”", asked);
+        Assert.Equal(("a", "It was stopped."), (Assert.Single(backend.Stopped).Id, model.Problem));
+        backend.StopResult = StopResult.Around;
+        await model.StopAsync();
+        Assert.StartsWith("OmniGraft was started from this session", model.Problem);
+        backend.Stopped.RemoveAt(1);
+        model.Selected = model.Rows[1];
+        Assert.False(model.CanStop);
+        await model.StopAsync();
+        Assert.Single(backend.Stopped);
     }
 
     [Fact]

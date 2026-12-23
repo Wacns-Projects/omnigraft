@@ -57,6 +57,11 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Sessions(accounts);
     public Func<Agent, bool> ShowingSession { get; set; } = _ => false;
     public bool ShowSession(Agent agent) => ShowingSession(agent);
+    public Func<IReadOnlyList<Agent>, GuardRules?, IReadOnlyList<AgentWarning>> Warnings { get; set; } = (_, _) => [];
+    public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => Warnings(agents, rules);
+    public List<Agent> Stopped { get; } = [];
+    public StopResult StopResult { get; set; }
+    public StopResult StopSession(Agent agent) { Stopped.Add(agent); return StopResult; }
     /// The windows of sessions, by their id.
     public Dictionary<string, nint> Windows { get; } = [];
     public List<int> Codex { get; } = [];
@@ -65,7 +70,8 @@ internal sealed class FakeBackend : IBackend
     public (nint Window, bool IsUsed) InFront { get; set; } = (0, true);
     public (nint Window, bool IsUsed) Front() => InFront;
     public Dictionary<nint, AgentState> Marks { get; } = [];
-    public void Mark(nint window, AgentState? state) { if (state is { } its) Marks[window] = its; else Marks.Remove(window); }
+    public bool TakesMarks { get; set; } = true;
+    public bool Mark(nint window, AgentState? state) { if (state is { } its && TakesMarks) Marks[window] = its; else Marks.Remove(window); return TakesMarks; }
     /// How many requests to stay awake there are now.
     public int Awake { get; private set; }
     public Exception? AwakeProblem { get; set; }

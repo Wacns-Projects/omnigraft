@@ -480,11 +480,18 @@ All of these are off until you choose them under **Settings > Agents**. While on
 closed. How things are at the first look isn't told, only what changes after it.
 
 - **Notifications** say that a session waits for you or has finished, but not while you are using its window: it is in front, and something was typed or clicked within the
-  last two minutes. A click on one goes to that window. They show the title of the conversation.
+  last two minutes. For a window with several sessions you are told all the same, because nothing says which of them you see. A click on one goes to that window. They show the title of the conversation.
 - **Dots on the taskbar**: red while a session waits, green when one has finished and you haven't been at its window since. The dot is on the window the session runs in. A
   program can have only one, so an app that sets its own can replace it. They are taken away when OmniGraft closes.
 - **The conversation on screen** shows when the mouse is on the icon by the clock, and in the panel that opens from it. Nothing records which of several
   conversations a window shows, so it is the one that was used last there.
+- **Warnings** are about what a session did since the last look, and come afterwards: nothing is prevented or stopped by itself. OmniGraft can warn when a shell command, a file it read or one it changed
+  names a file that usually holds passwords or keys (such as `.env`, `id_rsa`, `credentials.json`), or has words you wrote down; when 5 commands in a row failed or it stopped with an
+  error; when its record grew by 500 MB within an hour or the disk has less than 2 GB left; and when its tokens within an hour are worth more than an amount, at API prices.
+  A notification names the file, word or number and never the whole command. A file, a word and the size are told once in a conversation. The others can come again, the cost once an hour at most. What helper agents do isn't looked at.
+
+**Stop** in the Agents window ends a session of Claude Code and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
+OmniGraft checks that the program is still the same one. Codex doesn't record which program a session belongs to.
 
 ## Safety
 

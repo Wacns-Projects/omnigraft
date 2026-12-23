@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using OmniGraft.Core;
 
@@ -39,6 +40,13 @@ internal partial class SettingsWindow : Window
         MaxHeight = SystemParameters.WorkArea.Height;
     }
 
+    /// The box in use hands over its text only when the keyboard leaves it.
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        (FocusManager.GetFocusedElement(this) as System.Windows.Controls.TextBox)?.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+        base.OnClosing(e);
+    }
+
     private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = this }.ShowDialog();
 
     private void ShowSignIns(object sender, RoutedEventArgs e) => new SignInsDialog(model) { Owner = this }.ShowDialog();
@@ -62,6 +70,14 @@ internal partial class SettingsWindow : Window
     {
         TrayChoice.ItemsSource = model.TrayChoices;
         TrayChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+    }
+
+    /// For a picture of its lower part.
+    public static SettingsWindow AtAgents(MainModel model)
+    {
+        var window = new SettingsWindow(model);
+        window.Loaded += (_, _) => { window.UpdateLayout(); window.AgentsHeading.BringIntoView(new(0, 0, 10, 100_000)); };
+        return window;
     }
 
     private void ChooseSound(object sender, RoutedEventArgs e)

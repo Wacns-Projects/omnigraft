@@ -435,7 +435,9 @@ internal sealed partial class ClaudeChats : ChatReader
             switch (line.Field("type").Text())
             {
                 case "user": return Said(line, message.Field("content"), at, line.Field("origin") is null).ToList();
-                case "assistant": return Answered(message, at).ToList();
+                case "assistant":
+                    var failed = IsTrue(line, "isApiErrorMessage");
+                    return Answered(message, at).Select(a => failed && a.Item1.Kind == StepKind.Note ? (a.Item1 with { Failed = true }, a.Item2) : a).ToList();
                 // Sent while Claude was at work. Most of these are notices of background tasks.
                 case "attachment" when line.Field("attachment") is { } sent && sent.Field("type").Text() == "queued_command": return Said(sent, sent.Field("prompt"), at, false).ToList();
                 default: return [];
