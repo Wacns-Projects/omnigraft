@@ -36,6 +36,7 @@ public sealed partial class TokensWindowTests
     private static void OnWindowThread(Func<Task> action, string? culture = null)
     {
         Exception? problem = null;
+        var done = new ManualResetEventSlim();
         var thread = new Thread(() =>
         {
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
@@ -45,11 +46,15 @@ public sealed partial class TokensWindowTests
                 Dispatcher.CurrentDispatcher.InvokeShutdown();
             });
             Dispatcher.Run();
-        });
+            done.Set();
+            // It never ends. While a thread with windows ends, Windows' text input can still call WPF, and .NET then stops
+            // the whole run (github.com/dotnet/wpf/issues/11785). Waiting this way still answers calls from other threads.
+            new ManualResetEvent(false).WaitOne();
+        }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         if (culture is not null) thread.CurrentCulture = new(culture);
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromMinutes(1)));
+        Assert.True(done.Wait(TimeSpan.FromMinutes(1)));
         if (problem is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(problem);
     }
 
