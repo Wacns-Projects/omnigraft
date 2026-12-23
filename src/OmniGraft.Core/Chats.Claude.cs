@@ -22,19 +22,65 @@ internal sealed partial class ClaudeChats : ChatReader
             var here = place.Where(f => IsChat(f.File)).ToList();
             lock (files) files.AddRange(here);
         })), () => listed = InApp(account)], look => look(), cancel);
-        var chats = new List<Chat>();
+        var (chats, kept, keptByApp) = (new List<Chat>(), TokenRecords.KeptFor(account), TokenRecords.KeptFor(account, ofApp: true));
         var unreadable = 0;
         Crew.ForEach(files, f =>
         {
             try
             {
-                if (Read(account, f.File, f.Key.StartsWith("agents:"), listed) is { } chat) lock (chats) chats.Add(chat);
+                if (Read(account, f.File, f.Key.StartsWith("agents:"), listed) is var (chat, ofApp))
+                    lock (chats) chats.Add((ofApp ? keptByApp : kept) is { } days && chat.OnlyRead is null ? chat with { EndsOn = new DateTimeOffset(f.File.LastWriteTimeUtc).AddDays(days) } : chat);
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { } // deleted meanwhile
             catch (Exception) { Interlocked.Increment(ref unreadable); }
         }, cancel);
         // A chat that was copied by hand to another project has the same id there.
-        return new(chats.GroupBy(c => c.Key).Select(g => g.MaxBy(c => c.Last)!).OrderByDescending(c => c.Last).ToList(), unreadable);
+        return new(MarkCopies(chats.GroupBy(c => c.Key).Select(g => g.MaxBy(c => c.Last)!).OrderByDescending(c => c.Last).ToList(), cancel), unreadable);
+    }
+
+    /// The names of the messages in a record, as long as it stays the same. Only those that begin alike are read.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (long Length, HashSet<string> Messages)> messages = new(StringComparer.OrdinalIgnoreCase);
+
+    /// A conversation that was split off, or resumed without a word, holds nothing that the other one doesn't have.
+    private static List<Chat> MarkCopies(List<Chat> chats, CancellationToken cancel)
+    {
+        var alike = chats.Where(c => c.Begin.Length > 0).GroupBy(c => c.Begin).Where(g => g.Count() > 1).ToList();
+        if (alike.Count == 0) return chats;
+        Crew.ForEach(alike.SelectMany(g => g).Where(c => !messages.TryGetValue(c.File, out var known) || known.Length != c.Size).ToList(), chat =>
+        {
+            try
+            {
+                using var stream = ChatFiles.Open(chat.File, out _);
+                var its = new HashSet<string>();
+                var isWhole = true;
+                // One with a message that has no name, or that can't be read or isn't finished, is never called a copy.
+                var end = TokenRecords.EachLine(stream, (line, _) =>
+                {
+                    if (line.IsEmpty) isWhole = false;
+                    else if (Holds(line.Span))
+                    {
+                        using var parsed = TokenRecords.Parse(line);
+                        if (parsed is null) isWhole = false;
+                        else if (IsTrue(parsed.RootElement, "isSidechain")) return true;
+                        else if (parsed.RootElement.Field("uuid").Text() is { Length: > 0 } id) its.Add(id);
+                        else isWhole = false;
+                    }
+                    return isWhole;
+                }, cancel);
+                isWhole &= end >= stream.Length;
+                messages[chat.File] = (chat.Size, isWhole ? its : []);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }, cancel);
+        var copies = new Dictionary<string, string>();
+        foreach (var group in alike)
+        {
+            var its = group.Where(c => messages.TryGetValue(c.File, out var known) && known.Length == c.Size && known.Messages.Count > 0)
+                .Select(c => (Chat: c, messages[c.File].Messages)).OrderByDescending(c => c.Messages.Count).ThenByDescending(c => c.Chat.Last).ThenBy(c => c.Chat.Id, StringComparer.Ordinal).ToList();
+            for (var i = 1; i < its.Count; i++)
+                if (its.Take(i).FirstOrDefault(o => !copies.ContainsKey(o.Chat.Key) && its[i].Messages.IsSubsetOf(o.Messages)) is { Chat: { } whole }) copies[its[i].Chat.Key] = whole.Id;
+        }
+        return chats.Select(c => copies.TryGetValue(c.Key, out var of) ? c with { CopyOf = of } : c).ToList();
     }
 
     /// Helper agents are in deeper folders, and files that were set aside have more in their name than the id.
@@ -62,13 +108,13 @@ internal sealed partial class ClaudeChats : ChatReader
     }
 
     /// Null for a file without a conversation in it, such as one that was only just made.
-    private static Chat? Read(Account account, FileInfo file, bool agent, Dictionary<string, (string? Title, bool Archived)> listed)
+    private static (Chat Chat, bool OfApp)? Read(Account account, FileInfo file, bool agent, Dictionary<string, (string? Title, bool Archived)> listed)
     {
         using var stream = ChatFiles.Open(file.FullName, out _);
         var id = Path.GetFileNameWithoutExtension(file.Name);
         var known = listed.GetValueOrDefault(id);
         var length = stream.Length;
-        var ends = new Ends(file.Directory!.Name);
+        var (ends, begin) = (new Ends(file.Directory!.Name), "");
         foreach (var size in new[] { Usual, Most })
         {
             ends = new(file.Directory!.Name);
@@ -76,6 +122,7 @@ internal sealed partial class ClaudeChats : ChatReader
             Take(0, whole ? length : size, true);
             // The first prompt is only looked for further on when there is no other title.
             var begun = ends.FirstPrompt.Length > 0;
+            begin = ends.FirstMessage;
             if (!whole) Take(length - size, size, false);
             if (whole || ends.Last is not null && ends.Matching.Length > 0 && (begun || known.Title is not null || ends.HasTitle)) break;
         }
@@ -104,14 +151,17 @@ internal sealed partial class ClaudeChats : ChatReader
             stream.Seek(0, SeekOrigin.Begin);
             return stream.ReadByte() is '{' or -1 ? null : throw new InvalidDataException();
         }
-        return new(account, id, file.FullName, OneLine(known.Title is { } title && !string.IsNullOrWhiteSpace(title) ? title : ends.Title), ends.Folder, ends.Last ?? file.LastWriteTimeUtc)
+        // A chat that the Claude app let go of is treated like any other.
+        var ofApp = ends.IsOfApp && !File.Exists(Path.ChangeExtension(file.FullName, ".desktop-released.json"));
+        return (new(account, id, file.FullName, OneLine(known.Title is { } title && !string.IsNullOrWhiteSpace(title) ? title : ends.Title), ends.Folder, ends.Last ?? file.LastWriteTimeUtc)
         {
             Started = ends.Started,
             Branch = ends.Branch,
             Archived = known.Archived,
+            Begin = begin,
             Size = length,
             OnlyRead = agent ? OnlyInTheApp : null,
-        };
+        }, ofApp);
     }
 
     internal static string OneLine(string text)
@@ -126,18 +176,23 @@ internal sealed partial class ClaudeChats : ChatReader
     /// <summary>What the beginning and the end of a record say about the chat.</summary>
     private sealed class Ends(string directory)
     {
-        private string custom = "", ai = "", lastPrompt = "", command = "", relocated = "", first = "";
+        private string custom = "", ai = "", lastPrompt = "", command = "", relocated = "", first = "", firstApp = "", lastApp = "";
 
         public DateTimeOffset? Started { get; private set; }
         /// Null when the end holds no message, because one from the beginning can be much older.
         public DateTimeOffset? Last { get; private set; }
         public bool HasMessage { get; private set; }
+        /// The name of the first one that was added.
+        public string FirstMessage { get; private set; } = "";
         public string Branch { get; private set; } = "";
         public string FirstPrompt { get; private set; } = "";
         /// The folder the chat is kept under. A chat can go through several, and only this one is sure to find it again.
         public string Matching { get; private set; } = "";
         public string Folder => new[] { Matching, relocated, first }.FirstOrDefault(f => f.Length > 0) ?? "";
         public string Title => new[] { custom, ai, lastPrompt, FirstPrompt, command }.FirstOrDefault(t => t.Length > 0) ?? "";
+
+        /// Claude Code asks what began the chat and what went on with it last.
+        public bool IsOfApp => new[] { firstApp, lastApp }.Any(a => a is "claude-desktop" or "claude-desktop-3p" or "local-agent" or "local_agent");
 
         /// Apart from a prompt, which may be any one from the end.
         public bool HasTitle => custom.Length + ai.Length + lastPrompt.Length > 0;
@@ -169,6 +224,7 @@ internal sealed partial class ClaudeChats : ChatReader
         {
             var folder = line.Field("cwd").Text() ?? "";
             if (first.Length == 0) first = folder;
+            if (line.Field("entrypoint").Text() is { Length: > 0 } app) (firstApp, lastApp) = (firstApp.Length == 0 ? app : firstApp, app);
             if (Matching.Length == 0 && IsKeptIn(folder, directory)) Matching = folder;
             switch (line.Field("type").Text())
             {
@@ -180,6 +236,7 @@ internal sealed partial class ClaudeChats : ChatReader
                     if (Matching.Length == 0 && IsKeptIn(relocated, directory)) Matching = relocated;
                     return;
                 case "user" or "assistant" when !IsTrue(line, "isSidechain"):
+                    if (!HasMessage) FirstMessage = line.Field("uuid").Text() ?? "";
                     HasMessage = true;
                     if (line.Field("timestamp").Date() is { } at) (Started, Last) = (Started ?? at, at);
                     // Claude Code writes HEAD when there is no branch.
@@ -323,7 +380,7 @@ internal sealed partial class ClaudeChats : ChatReader
         if (same.Count == 0) return [];
         var (listed, chats) = (InApp(chat.Home), new List<Chat>());
         foreach (var f in same)
-            try { if (Read(chat.Home, f.File, f.Key.StartsWith("agents:"), listed) is { } other) chats.Add(other); }
+            try { if (Read(chat.Home, f.File, f.Key.StartsWith("agents:"), listed) is var (other, _)) chats.Add(other); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
         return chats.OrderByDescending(c => c.Last).ToList();
     }

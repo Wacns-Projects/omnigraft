@@ -153,7 +153,9 @@
 
         <TextBlock Text="Conversations" Style="{StaticResource Heading}" />
         <CheckBox Content="Show conversations" IsChecked="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=ChatsNote}" />
-        <TextBlock x:Name="ChatsNote" Text="This is for the Conversations and Agents windows. Conversations are read while one of them is open, while agents keep the PC awake, and for what you choose under Agents. No copy is kept except what you save yourself. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+        <TextBlock x:Name="ChatsNote" Text="This is for the Conversations and Agents windows. Conversations are read while one of them is open, while agents keep the PC awake, and for what you choose under Agents. No copy is kept except what you save or keep yourself. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+        <CheckBox Content="Keep copies of conversations before Claude Code deletes them" IsChecked="{Binding KeepOldChats}" IsEnabled="{Binding ShowConversations}" ToolTip="Claude Code deletes conversations that were not used for 30 days, or as long as its settings say" AutomationProperties.HelpText="Claude Code deletes conversations that were not used for 30 days, or as long as its settings say. Copies are plain text in OmniGraft’s folder" />
+        <TextBlock x:Name="KeepState" Text="{Binding KeepState}" Style="{StaticResource Quiet}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
 
         <TextBlock Text="Notifications" Style="{StaticResource Heading}" />
         <DockPanel Style="{StaticResource Line}">

@@ -31,14 +31,16 @@ internal static class TokenRecords
         : account.HomeDir ?? (account.Provider == Provider.ChatGpt ? Launcher.DefaultCodexHome : Usage.DefaultClaudeHome);
 
     /// After how many days without use the tool deletes a chat, or null when it never does. Some type a huge number to keep them all.
-    internal static int? KeptFor(Account account)
+    /// Those of the Claude app are kept for good, unless a setting of their own says otherwise.
+    internal static int? KeptFor(Account account, bool ofApp = false)
     {
         if (account.Provider != Provider.Claude) return null;
-        const int usual = 30;
+        int? usual = ofApp ? null : 30;
         try
         {
             using var settings = JsonDocument.Parse(OmniGraft.Core.Files.Retry(() => File.ReadAllText(Path.Combine(Home(account), "settings.json"))));
-            return settings.RootElement.Field("cleanupPeriodDays").Number() is >= 0 and var days ? days <= 36_500 ? (int)days : null : usual;
+            var days = settings.RootElement.Field(ofApp ? "desktopSessionCleanupPeriodDays" : "cleanupPeriodDays").Number();
+            return ofApp && days == 0 ? null : days is >= 0 ? days <= 36_500 ? (int)days : null : usual;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return usual; }
     }

@@ -32,12 +32,12 @@ public sealed partial class TokensWindowTests
         var window = Shown(model, 700, 700);
         await Until(window, () => model.Rows.Count > 5);
         var list = (ListBox)window.FindName("List");
-        var its = model.Rows.Skip(2).Take(2).ToList();
+        var its = model.Rows.Where(r => !r.Chat.HasCopy).Skip(2).Take(2).ToList();
         list.SelectedItems.Clear();
         foreach (var row in its) list.SelectedItems.Add(row);
         await Settle(window);
         MenuItem Item(string text) => window.SortMenu(list.SelectedItems.Cast<ChatRow>().ToList()).Items.Cast<MenuItem>().Single(i => ((string)i.Header).Contains(text));
-        Assert.Equal(["_Pin 2 conversations", "_Tags of 2 conversations…", "_Hide 2 conversations"], window.SortMenu(its).Items.Cast<MenuItem>().Select(i => i.Header));
+        Assert.Equal(["_Pin 2 conversations", "_Tags of 2 conversations…", "_Hide 2 conversations", "_Keep copies of 2 conversations"], window.SortMenu(its).Items.Cast<MenuItem>().Select(i => i.Header));
         Item("_Pin").RaiseEvent(new(MenuItem.ClickEvent));
         await Settle(window);
         Assert.Equal(its.Select(r => r.Chat.Key).Order(), model.Rows.Take(2).Select(r => r.Chat.Key).Order());

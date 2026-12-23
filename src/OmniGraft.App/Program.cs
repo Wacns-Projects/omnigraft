@@ -215,6 +215,7 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
         model.RefreshAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.RefreshState); };
         Every(TimeSpan.FromMinutes(1), model.WatchBudgetAsync);
+        Every(TimeSpan.FromMinutes(1), model.KeepOldChatsAsync);
         Every(TimeSpan.FromMinutes(1), () => model.CheckForUpdateAsync());
         Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
         // Countdowns and "runs out about" move on by themselves. So does the taskbar's colour.

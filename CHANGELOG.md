@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.6
+
+- **Organise** pins, renames, tags or hides conversations, one or many at a time. The apps’ own records aren’t changed.
+- **Version** in a conversation shows it as it was before or after a prompt was edited or taken back.
+- Copies of a Claude conversation that hold nothing of their own are left out of the list. **Show > Copies** has them.
+- The list says when Claude Code will delete an old conversation, and OmniGraft can keep a copy that you can still read.
+  **Settings** can do that by itself.
+
 ## 0.4.5
 
 - **Settings > Agents** can tell you when a session of Claude Code or Codex waits for you or has finished, with a sound of

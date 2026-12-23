@@ -77,6 +77,8 @@ internal sealed class Settings
     public bool HideEmails { get; set; }
     /// Without this, there is no button for conversations, and none is opened.
     public bool ShowConversations { get; set; } = true;
+    /// Keeps copies of conversations that Claude Code deletes soon.
+    public bool KeepOldChats { get; set; }
     /// Keeps the PC awake while agents work.
     public bool AwakeForAgents { get; set; }
     /// How the list of conversations is grouped. Nothing else about it is saved.

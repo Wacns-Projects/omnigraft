@@ -105,6 +105,62 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
+    public async Task Copies_are_left_out_until_they_are_asked_for()
+    {
+        await Task.Yield();
+        var backend = Three();
+        backend.Conversations["work"] = new([Made(Work, "c", "Middle", 2), Made(Work, "d", "Copy", 3) with { CopyOf = "c" }]);
+        var model = Model(backend);
+        await model.LoadAsync();
+        Assert.Equal(["New", "Middle", "Old"], Titles(model));
+        Assert.Contains("1 copy is left out.", model.Status);
+        Assert.Equal(["All", "Copies"], model.ViewChoices.Select(c => c.Value));
+        model.View = ChatsModel.Copies;
+        Assert.Equal(["Copy"], Titles(model));
+        model.View = ChatsModel.Current;
+        // With the other one hidden, neither would be seen.
+        model.Sort(model.Rows.Where(r => r.Title == "Middle").ToList(), n => n with { Hidden = true });
+        Assert.Equal(["New", "Copy", "Old"], Titles(model));
+        backend.ChangeChatNotes([Made(Work, "c", "Middle", 2)], n => n with { Hidden = false });
+        await model.LoadAsync();
+        model.View = ChatsModel.Copies;
+        // One the person sorted is shown like any other.
+        model.Sort([model.Rows[0]], n => n with { Pinned = true });
+        Assert.Equal(ChatsModel.Current, model.View);
+        Assert.Equal(["Copy", "New", "Middle", "Old"], Titles(model));
+    }
+
+    [Fact]
+    public async Task What_is_deleted_soon_says_so_and_can_be_kept()
+    {
+        await Task.Yield();
+        var backend = Three();
+        var soon = Made(Work, "c", "Soon", 2) with { EndsOn = AppTests.Now.AddDays(3.5), File = Path.Combine(TokenHome(Work), "c.jsonl") };
+        backend.Conversations["work"] = new([soon, soon with { Id = "d", Title = "Later", EndsOn = AppTests.Now.AddDays(20) }]);
+        var model = Model(backend);
+        await model.LoadAsync();
+        Assert.Equal("_Keep a copy of 1 that is deleted soon", model.KeepText);
+        backend.KeepProblem = new GraftException("There is too little room.");
+        await model.KeepEndingAsync();
+        Assert.Contains("too little room", model.Kept);
+        Assert.NotEqual("", model.KeepText);
+        backend.KeepProblem = null;
+        backend.Conversations["work"] = new([soon with { HasCopy = true }]);
+        await model.KeepEndingAsync();
+        Assert.Equal("c", Assert.Single(backend.KeptChats).Id);
+        Assert.Equal(("1 copy is kept.", ""), (model.Kept, model.KeepText));
+    }
+
+    private static string TokenHome(Account account) => account.HomeDir!;
+
+    [Theory]
+    [InlineData(-1, "when it next starts")]
+    [InlineData(5, "within a day")]
+    [InlineData(30, "tomorrow")]
+    [InlineData(80, "in 3 days")]
+    public void The_end_is_told_in_days(int hours, string text) => Assert.Equal("Claude Code deletes it " + text, ChatsModel.EndOf(TimeSpan.FromHours(hours), Provider.Claude));
+
+    [Fact]
     public async Task Notes_that_cannot_be_read_hide_nothing_and_are_told()
     {
         await Task.Yield();

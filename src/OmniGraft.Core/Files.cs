@@ -76,6 +76,14 @@ public static class Files
         finally { File.Delete(temp); }
     }
 
+    /// Has Windows store what is written into a folder from now on in less space. Not every disk can, and then nothing changes.
+    public static void Compress(string folder)
+    {
+        using var handle = CreateFile(folder, 0xC0000000, 7, 0, 3, 0x02000000, 0);
+        // FSCTL_SET_COMPRESSION with COMPRESSION_FORMAT_DEFAULT.
+        if (!handle.IsInvalid) DeviceIoControl(handle, 0x0009C040, [1, 0], 2, 0, 0, out _, 0);
+    }
+
     /// Deletes a folder, dropping links inside it without touching their targets.
     public static void DeleteTree(string path)
     {

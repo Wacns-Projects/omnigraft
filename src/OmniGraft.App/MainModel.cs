@@ -211,6 +211,28 @@ internal sealed class MainModel : Observable
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
     public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
     public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); if (!value) Awake.Choice = Awake.No; } }
+    public bool KeepOldChats { get => Settings.KeepOldChats; set { Choose(() => Settings.KeepOldChats = value); keptLast = null; if (value) _ = KeepOldChatsAsync(); else KeepState = ""; } }
+    /// What the last look for old conversations did, beside the choice.
+    public string KeepState { get; private set => Set(ref field, value); } = "";
+    private DateTimeOffset? keptLast;
+    private bool keepingOld;
+    private static readonly TimeSpan KeepsEvery = TimeSpan.FromHours(6);
+
+    public async Task KeepOldChatsAsync()
+    {
+        if (keepingOld || !Settings.KeepOldChats || !ShowConversations || !ShowsList || keptLast is { } last && (now() - last).Duration() < KeepsEvery) return;
+        (keepingOld, keptLast) = (true, now());
+        try
+        {
+            var (all, cancel) = (Counted, quitting.Token);
+            var count = await Task.Run(() => backend.KeepOldChats(all, cancel), cancel);
+            KeepState = $"Last looked {Wording.At(now(), now())}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { KeepState = Problem.Describe(e, "Copies couldn’t be made."); }
+        finally { keepingOld = false; }
+    }
+
     /// Links to conversations open here as long as conversations are shown.
     public void OfferLinks()
     {

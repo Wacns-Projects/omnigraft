@@ -46,6 +46,61 @@ public sealed class ChatsCodexTests : IDisposable
     private string Reply(string text) => Item("AgentMessage", ("content", new[] { new { type = "Text", text } }), ("phase", "final_answer"));
     private static (string, object?) Base(int id, long end, long offset) => ("history_base", new { thread_id = Id(id), end_ordinal_exclusive = end, end_byte_offset = offset });
 
+    private KeptChats Kept => new(Path.Combine(root, "own"), Files.DeleteTree);
+    private IReadOnlyList<Chat> Merged() => Kept.Merge(account, ChatFiles.List(account, default), default).Chats;
+    private static string[] Texts(Chat chat) => ChatFiles.Read(chat, new Progress<double>(), default).Steps.Select(s => s.Text).ToArray();
+
+    [Fact]
+    public void ANewCopyLeavesNothingOfTheOldOne()
+    {
+        var file = Save(1, Meta(1) + User("One"));
+        Kept.Keep(Assert.Single(Merged()), default);
+        // It went on and was archived.
+        var text = File.ReadAllText(file) + User("Two");
+        File.Delete(file);
+        file = Save(Name(1), text, "archived_sessions");
+        Assert.False(Assert.Single(Merged()).HasCopy);
+        Kept.Keep(Assert.Single(Merged()), default);
+        Assert.True(Assert.Single(Merged()).HasCopy);
+        File.Delete(file);
+        var copy = Assert.Single(Merged());
+        Assert.True(copy.IsKeptCopy);
+        Assert.Equal(["One", "Two"], Texts(copy));
+        Kept.Forget(copy);
+        Assert.Empty(Merged());
+    }
+
+    [Fact]
+    public void CopiesNeverDependOnEachOther()
+    {
+        var before = Meta(1) + User("One");
+        Save(1, before);
+        Save(2, Meta(2, Base(1, 2, Encoding.UTF8.GetByteCount(before))) + User("Two"), minute: 1);
+        var both = Merged();
+        Assert.Equal(2, both.Count);
+        foreach (var chat in both) Kept.Keep(chat, default);
+        Directory.Delete(Path.Combine(account.HomeDir!, "sessions"), true);
+        Assert.Equal(2, Merged().Count);
+        Kept.Forget(Merged().Single(c => c.Id == Id(1)));
+        // The part the other one begins with is still there, and is no conversation of its own.
+        Assert.Equal(["One", "Two"], Texts(Assert.Single(Merged())));
+    }
+
+    [Fact]
+    public void HelpersAreKeptWithTheirChat()
+    {
+        var text = Meta(1) + User("One") + Item("SubAgentActivity", ("kind", "started"), ("agent_path", "/root/tests"), ("agent_thread_id", Id(7)));
+        Save(1, text);
+        ordinal = 0;
+        Save(7, Meta(7, ("thread_source", "subagent"), ("agent_path", "/root/tests")) + Reply("Done"), minute: 1);
+        var chat = Merged().Single(c => c.Id == Id(1));
+        IReadOnlyList<Chat> Helpers(Chat of) => ChatFiles.Helpers(of, ChatFiles.Read(of, new Progress<double>(), default).Steps.Select(s => s.Call).ToHashSet(), default);
+        Assert.Single(Helpers(chat));
+        Kept.Keep(chat, default);
+        Directory.Delete(Path.Combine(account.HomeDir!, "sessions"), true);
+        Assert.Equal(["Done"], Texts(Assert.Single(Helpers(Merged().Single(c => c.Id == Id(1))))));
+    }
+
     private static string Name(int id, string more = "", int minute = 0) => $"rollout-2030-05-14T12-{minute:00}-00-{Id(id)}{more}.jsonl";
     private string Save(int id, string text, string more = "", int minute = 0) => Save(Name(id, more, minute), text);
     private string Save(string name, string text, string folder = @"sessions\2030\05\14")

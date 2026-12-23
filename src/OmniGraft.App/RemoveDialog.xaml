@@ -10,7 +10,7 @@
         <TextBlock TextWrapping="Wrap" Text="Keep its files, including the sign-in" />
       </RadioButton>
       <RadioButton x:Name="Delete" GroupName="Files" Margin="0,4,0,0" Checked="ChoiceChanged">
-        <TextBlock TextWrapping="Wrap" Text="Delete its files for good, including the sign-in and local history" />
+        <TextBlock TextWrapping="Wrap" Text="Delete its files for good, including the sign-in, local history and kept copies of conversations" />
       </RadioButton>
     </StackPanel>
     <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed" FontWeight="SemiBold"

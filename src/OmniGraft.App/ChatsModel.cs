@@ -45,11 +45,12 @@ internal sealed class ChatRow(Chat chat) : Observable
         var project = ChatsModel.NameOf(chat.Project);
         var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
         var archived = chat.Archived ? "archived" : "";
+        var kept = chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
         var places = match is null ? 0 : match.Hits.Count + match.More;
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
-            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived, note.Hidden ? "hidden" : "", tags), heading,
-            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", note.Tags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
+            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived, kept, note.Hidden ? "hidden" : "", tags), heading,
+            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, kept, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", note.Tags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
                 helpers.Count switch { 0 => "", 1 => "found in 1 helper agent", _ => $"found in {helpers.Count:N0} helper agents" }),
             match is { More: > 0 } ? $"and {match.More:N0} more" : "", match);
         // Others can be as many as before.
@@ -115,7 +116,7 @@ internal sealed class ChatsModel : Observable
     private CancellationTokenSource? asked;
     private string account = Every, view = Current, search = "", unread = "", unsearched = "", unfound = "", unsorted = "";
     /// The choices of which conversations show, besides a tag, which begins with #.
-    internal const string Current = "", Pinned = "pinned", Hidden = "hidden";
+    internal const string Current = "", Pinned = "pinned", Hidden = "hidden", Copies = "copies";
     private IReadOnlyDictionary<string, ChatNote> notes = new Dictionary<string, ChatNote>();
     /// Ends when the lists were read.
     private TaskCompletionSource listing = new();
@@ -171,6 +172,10 @@ internal sealed class ChatsModel : Observable
     }
 
     private ChatNote NoteOf(Chat chat) => notes.GetValueOrDefault(ChatNotes.KeyOf(chat)) ?? new();
+    /// Not one the person sorted, or it would be gone from where they put it.
+    /// Nor when the other one is hidden, or neither would be seen.
+    private bool IsCopy(Chat chat) => chat.CopyOf is { } of && NoteOf(chat).IsEmpty && !NoteOf(chat with { Id = of }).Hidden;
+    private bool IsInView(Chat chat) => view == Copies ? IsCopy(chat) : !IsCopy(chat) && IsInView(NoteOf(chat));
     private bool IsInView(ChatNote note) => view switch { Hidden => note.Hidden, Pinned => note is { Pinned: true, Hidden: false }, Current => !note.Hidden, _ => !note.Hidden && note.Tags.Contains(view[1..], StringComparer.CurrentCultureIgnoreCase) };
     public IReadOnlyList<string> AllTags => notes.Values.SelectMany(n => n.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
 
@@ -178,10 +183,17 @@ internal sealed class ChatsModel : Observable
     {
         try { (notes, unsorted) = (read(), ""); }
         catch (Exception e) when (e is GraftException or System.IO.IOException or UnauthorizedAccessException) { unsorted = App.Problem.Describe(e, "Names and tags couldn’t be read."); }
+        LookAtViews();
+        Changed(nameof(Problem));
+    }
+
+    private void LookAtViews()
+    {
         List<KeyValuePair<string, string>> choices = [new(Current, "All")];
         if (notes.Values.Any(n => n.Pinned)) choices.Add(new(Pinned, "Pinned"));
         choices.AddRange(AllTags.Select(t => new KeyValuePair<string, string>("#" + t, "#" + t)));
         if (notes.Values.Any(n => n.Hidden)) choices.Add(new(Hidden, "Hidden"));
+        if (lists.Values.Any(l => l.Chats.Any(IsCopy))) choices.Add(new(Copies, "Copies"));
         // The last one of its kind can be gone.
         if (choices.All(c => c.Key != view)) view = Current;
         if (!choices.SequenceEqual(ViewChoices))
@@ -193,11 +205,48 @@ internal sealed class ChatsModel : Observable
             relisting = false;
         }
         Changed(nameof(View));
-        Changed(nameof(Problem));
     }
 
     /// Null when the last change was saved.
     public string? SortProblem => unsorted.Length > 0 ? unsorted : null;
+    internal static readonly TimeSpan EndsSoon = TimeSpan.FromDays(7);
+    internal static string EndOf(TimeSpan left, Provider provider) =>
+        $"{(provider == Provider.Claude ? "Claude Code" : Providers.Label(provider))} deletes it {(left <= TimeSpan.Zero ? "when it next starts" : left < TimeSpan.FromDays(1) ? "within a day" : left < TimeSpan.FromDays(2) ? "tomorrow" : $"in {(int)left.TotalDays} days")}";
+
+    private IReadOnlyList<Chat> Ending => Listed().SelectMany(l => l.Chats).Where(c => !IsCopy(c) && KeptChats.IsEnding(c, now(), EndsSoon)).DistinctBy(c => c.Key).ToList();
+    /// The button beside the state, for those that are deleted soon.
+    public string KeepText => keeping || Ending.Count is not (> 0 and var count) ? "" : count == 1 ? "_Keep a copy of 1 that is deleted soon" : $"_Keep copies of {count:N0} that are deleted soon";
+    /// How the keeping went.
+    public string Kept { get; private set => Set(ref field, value); } = "";
+    private bool keeping;
+
+    public Task KeepEndingAsync() => KeepAsync(Ending);
+    public Task KeepAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(KeptChats.CanKeep).ToList(), "Keeping copies…", its =>
+        backend.KeepChats(its, closed.Token) is var count && count == 1 ? "1 copy is kept." : $"{count:N0} copies are kept.");
+    public Task ForgetKeptAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.HasCopy).ToList(), "Deleting…", its =>
+    {
+        backend.ForgetKept(its);
+        return its.Count == 1 ? "The copy is in the Recycle Bin." : $"{its.Count:N0} copies are in the Recycle Bin.";
+    });
+
+    private async Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, string> change)
+    {
+        if (keeping || its.Count == 0) return;
+        (keeping, Kept) = (true, during);
+        Changed(nameof(KeepText));
+        string answer;
+        try { answer = await Task.Run(() => change(its), closed.Token); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception e) { answer = App.Problem.Describe(e, "That didn’t work."); }
+        finally { keeping = false; }
+        if (closed.IsCancellationRequested) return;
+        Kept = answer;
+        // A look that began before may have missed it.
+        while (loading) await listing.Task;
+        await LoadAsync();
+        Changed(nameof(KeepText));
+    }
+
     /// Changes how some conversations are sorted. What went wrong is told as a problem.
     public void Sort(IReadOnlyList<ChatRow> its, Func<ChatNote, ChatNote> change)
     {
@@ -259,6 +308,7 @@ internal sealed class ChatsModel : Observable
                 count > 0 ? Many(count) + "." : "",
                 copies switch { 0 => "", 1 => "1 copy of a Claude chat in ChatGPT is left out.", _ => $"{copies:N0} copies of Claude chats in ChatGPT are left out." },
                 view != Hidden && hidden > 0 ? $"{Many(hidden)} hidden." : "",
+                view != Copies && copied > 0 ? copied == 1 ? "1 copy is left out." : $"{copied:N0} copies are left out." : "",
                 broken > 0 ? $"{Many(broken)} couldn’t be read." : "",
             }.Where(t => t.Length > 0));
         }
@@ -340,6 +390,7 @@ internal sealed class ChatsModel : Observable
                 var (one, list, isGone) = await task;
                 if (list is not null) lists[Key(one)] = list;
                 else (isGone ? gone : failed).Add(TitleOf(one));
+                LookAtViews();
                 Show();
             }
         }
@@ -486,7 +537,7 @@ internal sealed class ChatsModel : Observable
         // Two entries can use one folder.
         foreach (var chat in Listed().SelectMany(l => l.Chats)) chats.TryAdd(chat.Key, chat);
         var fitting = chats.Values.Where(c => words.Count == 0 || matches.ContainsKey(c.Key) || helping.ContainsKey(c.Key) || Fits(c)).OrderByDescending(c => c.Last).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
-        (hidden, fitting) = (fitting.Count(c => NoteOf(c).Hidden), fitting.Where(c => IsInView(NoteOf(c))).ToList());
+        (hidden, copied, fitting) = (fitting.Count(c => NoteOf(c).Hidden), fitting.Count(IsCopy), fitting.Where(IsInView).ToList());
         var wanted = new List<ChatRow>();
         // The group with the newest chat comes first.
         foreach (var (name, members) in Pins(fitting).Concat(Groups(fitting.Where(c => !IsApart(c)).ToList(), time)))
@@ -504,14 +555,14 @@ internal sealed class ChatsModel : Observable
         if (wished is not null && !rows.ContainsKey(wished.Chat.Key)) wished = at >= 0 && wanted.Count > 0 ? wanted[Math.Min(at, wanted.Count - 1)] : null;
         selected = wished is not null && Rows.Contains(wished) ? wished : null;
         showing = false;
-        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers) }) Changed(name);
+        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers), nameof(KeepText) }) Changed(name);
         Shown?.Invoke();
     }
 
     /// Pinned ones stand above the groups, but among themselves they need no heading of that name.
     private bool IsApart(Chat chat) => view != Pinned && NoteOf(chat).Pinned;
     private IEnumerable<(string Name, List<Chat> Chats)> Pins(List<Chat> chats) => chats.Where(IsApart).ToList() is { Count: > 0 } pins ? [("Pinned", pins)] : [];
-    private int hidden;
+    private int hidden, copied;
 
     private IEnumerable<(string Name, List<Chat> Chats)> Groups(List<Chat> chats, DateTimeOffset time)
     {
