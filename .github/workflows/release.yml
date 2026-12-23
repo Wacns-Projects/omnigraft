@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 
+# Each commit on main has a group of its own. In a shared one, the next merge would replace a release that waits.
 concurrency:
-  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
