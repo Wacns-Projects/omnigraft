@@ -28,7 +28,9 @@ internal static class Help
         Information
           usage [<app> [<name>]] [--json]    Show how much of each limit is left.
                                              An account is read at most once a minute
-          tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API
+          tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API.
+                                             Folders added in the window count too, by the name they have there.
+                                             One with the same name as an account counts together with it
               --today, --week, --month       Only today, the last 7 days or the last 30
               --from <date>, --to <date>     Only these days, both included, written like 2026-12-31
               --model <name>                 Only this model. Can be used more than once

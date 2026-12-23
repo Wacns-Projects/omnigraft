@@ -121,11 +121,12 @@
         <Button x:Name="RefreshButton" Content="_Refresh" Click="Count" IsEnabled="{Binding CanRefresh}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
         <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period, account and filter as a file for a spreadsheet" />
         <!-- What is needed less often. Its own buttons would fill a small window with large text. -->
-        <Button x:Name="MoreButton" Content="_More" Click="ShowMore" Margin="0,2,12,2" ToolTip="A picture to share, prices, currency, starting over and erasing">
+        <Button x:Name="MoreButton" Content="_More" Click="ShowMore" Margin="0,2,12,2" ToolTip="A picture to share, prices, currency, other folders, starting over and erasing">
           <Button.ContextMenu>
             <ContextMenu Opened="ScaleMenu">
               <MenuItem Header="_Make a picture…" Click="MakePicture" IsEnabled="{Binding CanPicture}" ToolTip="A picture of your usage to share, without names, emails or projects" />
               <MenuItem Header="_Prices and currency…" Click="ShowPrices" ToolTip="Correct a price, say which model a name stands for, or show costs in another currency" />
+              <MenuItem Header="Other _folders…" Click="ShowPlaces" ToolTip="Count the chats of other .claude and .codex folders on this PC too" />
               <MenuItem Header="Start _over…" Click="CountAgain" IsEnabled="{Binding CanRefresh}" ToolTip="Forgets the counts and makes them again" />
               <MenuItem Header="_Erase and stop counting…" Click="Erase" IsEnabled="{Binding CanCount}" ToolTip="Deletes all token counts and counts nothing until you turn it on again" />
             </ContextMenu>

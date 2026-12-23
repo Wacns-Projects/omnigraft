@@ -247,7 +247,7 @@ public sealed class AccountStore(string root)
         return index >= 0 ? index : throw new GraftException($"No {Providers.Label(provider)} account called '{name}'.");
     }
 
-    private static string CheckName(List<Account> list, Provider provider, string name)
+    internal static string CheckName(List<Account> list, Provider provider, string name)
     {
         name = name.Trim();
         if (!IsWord(name))
@@ -281,7 +281,11 @@ public sealed class AccountStore(string root)
     /// By the folder, which the file with the counts is named after.
     private bool IsCounted(Account account)
     {
-        try { return Saved().Append(Account.Default(account.Provider)).Any(a => a.Provider == account.Provider && Files.Same(TokenRecords.Home(a), TokenRecords.Home(account))); }
+        try
+        {
+            return Saved().Append(Account.Default(account.Provider)).Concat(TokenChoices.Load(Root).Places.Select(p => p.ToAccount()))
+                .Any(a => a.Provider == account.Provider && Files.Same(TokenRecords.Home(a), TokenRecords.Home(account)));
+        }
         // Chats that are gone can't be counted again.
         catch (GraftException) { return true; }
     }

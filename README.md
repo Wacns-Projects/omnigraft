@@ -52,6 +52,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 **Tokens and cost**
 - Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
+- Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
 - See the tokens used since each limit last reset.
 - Compare the estimated cost of the last 30 days with the plan prices you typed in.
 - Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
@@ -222,11 +223,12 @@ variables saved for your PC, so Claude Code inside it may use a saved
   added, and you can turn the check off.
 - To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
-  in `.omnigraft\tokens`. This happens when you open **Tokens and cost**, when a limit resets while
+  in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **More > Other folders**, only
+  on this PC, and changes nothing in them. This happens when you open **Tokens and cost**, when a limit resets while
   it is open and when you run `omnigraft tokens`. If you type a budget for the month, it also happens in
   the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. **More > Erase and stop counting** deletes
   the counts, and OmniGraft then counts nothing until you turn it on again.
-  Prices, the exchange rate and the budget you type are kept in `.omnigraft\tokens.json`.
+  Prices, the exchange rate, the budget you type and the folders you add are kept in `.omnigraft\tokens.json`.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only

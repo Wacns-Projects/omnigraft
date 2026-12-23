@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 5 |
+| 0.3.2 | History, subscriptions and deeper figures | 4 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -139,7 +139,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Monthly budget**: Tells when the estimated cost of the month reaches an amount the person sets.
 - [ ] **Reply speed**: Shows how fast replies came.
 - [x] **Erase the counts**: Erases all token counts and stops counting, and shows from when chats may be missing.
-- [ ] **More places to count from**: Adds other Claude or Codex folders on the PC.
+- [x] **More places to count from**: Adds other Claude or Codex folders on the PC.
 - [x] **A limit in detail**: Opens a limit to show more about it, such as when it resets, how long it runs, the pace and the model or group of models it covers.
 - [x] **Order the apps**: Puts the apps in any order.
 - [x] **Pin limits**: Keeps chosen limits at the top of each account.
@@ -170,7 +170,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Resume a conversation in a terminal** *(partly there)*: Continues an old conversation in a terminal as the right account, or copies the command that does it.
 - [ ] **Export conversations**: Saves or copies a conversation as text, a web page or a picture, or moves it to another PC.
 - [ ] **Keep old conversations longer**: Archives, backs up or compresses conversations, and warns before Claude Code deletes old ones.
-- [ ] **Choose where conversations are read from**: Adds other Claude or Codex folders, including those inside Linux on Windows.
+- [ ] **Choose where conversations are read from**: Adds other Claude or Codex folders, including those inside Linux on Windows, and counts the tokens of those inside Linux too.
 - [ ] **Links to a conversation**: Opens a chosen conversation or message from a link or command, and copies its ID or file path.
 - [ ] **See which agents are working or waiting**: Lists the running sessions of every account and shows whether each is working, finished or waiting for you.
 - [ ] **Go to a session's window** *(partly there)*: One click brings forward the terminal or app where a session runs.

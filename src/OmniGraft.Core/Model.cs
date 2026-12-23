@@ -31,6 +31,8 @@ public sealed record Account
     /// The sign-in its limits are read with, one of LimitSource. Null, or a word from a newer version, means automatic.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ReadFrom { get; init; }
 
+    /// Only a folder whose tokens are counted, from TokenChoices.Places.
+    [JsonIgnore] public bool IsPlace { get; init; }
     [JsonIgnore] public bool IsDefault => DataDir is null;
 
     public static Account Default(Provider provider) => new() { Provider = provider, Name = DefaultName };

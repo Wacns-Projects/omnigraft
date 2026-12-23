@@ -2181,7 +2181,7 @@ public class AppTests
         var backend = new FakeBackend { Choices = own, ChoicesProblem = new GraftException("It can't be read.") };
         backend.Tokens["work"] = [Used(Now, 1_000_000)];
         var model = new TokensModel(backend, () => backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList(), () => Now, default);
-        const string problem = "It can't be read. Until then, list prices and US dollars are used, and new chats aren’t counted.";
+        const string problem = "It can't be read. Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing.";
         await model.CountAsync();
         // It may say that nothing is to be counted.
         Assert.Equal((problem, 0, ""), (model.Problem, backend.Counts.Count, model.State));

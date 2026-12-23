@@ -70,6 +70,10 @@ Versions follow [Semantic Versioning](https://semver.org).
   cost**. The chats of Claude Code and Codex are never touched.
 - **Tokens and cost** says from which day Claude chats may be missing, because Claude Code deletes
   old ones.
+- Count the chats of other `.claude` and `.codex` folders on this PC with **More > Other folders**.
+  `omnigraft tokens` and the budget count them too.
+- **Tokens and cost** also counts the usual Claude Code and Codex chats when the desktop app isn't
+  installed.
 
 ## 0.3.1
 

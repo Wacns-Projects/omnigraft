@@ -57,7 +57,7 @@ internal partial class SubscriptionsWindow : Window
         Total.Text = string.Join("\n", SubscriptionText.Totals(list));
         Total.Visibility = Total.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Intro.Text = (list.Count == 0 ? "Nothing here yet. Add a plan you pay for to see when it renews. " : "") + "OmniGraft shows only what you type here. It doesn’t check it with any service.";
-        var lines = SubscriptionText.Lines(list, today, AccountOf, s => s.Id == answer.Id ? answer.Text : "").ToList();
+        var lines = SubscriptionText.Lines(list, today, model.AccountOf, s => s.Id == answer.Id ? answer.Text : "").ToList();
         var months = SubscriptionText.Months(list, today).ToList();
         Year.Visibility = months.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // A screen reader would lose its place in lines that are made again.
@@ -74,8 +74,6 @@ internal partial class SubscriptionsWindow : Window
         List.ItemsSource = lines;
         FindPlace();
     }
-
-    private string AccountOf(Subscription s) => model.RowOf(s)?.FullName ?? "";
 
     private int Find(Guid id) => List.ItemsSource is List<SubscriptionLine> lines ? lines.FindIndex(l => l.Subscription.Id == id) : -1;
 

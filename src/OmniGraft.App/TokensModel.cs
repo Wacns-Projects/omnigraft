@@ -103,6 +103,8 @@ internal sealed class TokensModel : Observable
     private SplitBy split;
     private string account = Every, state = "", unread = "";
     private bool byPrice = true, counting, relisting;
+    /// A folder was added during a count, which knows nothing of it.
+    private bool recount;
     private DateTime ownFrom, ownTo;
     /// The last dates that made sense, which are the ones on screen.
     private (DateTime First, DateTime Last) own;
@@ -132,6 +134,7 @@ internal sealed class TokensModel : Observable
         var all = listed();
         accounts = all.Where(a => TokenLog.Supports(a.Provider)).ToList();
         LeavesOutAntigravity = all.Count > accounts.Count;
+        accounts = [.. accounts, .. TokenPlaces.Accounts(Choices, all)];
         foreach (var gone in counted.Keys.Except(accounts.Select(Key)).ToList()) counted.Remove(gone);
         foreach (var gone in begun.Keys.Except(accounts.Select(Key)).ToList()) begun.Remove(gone);
         missing.IntersectWith(accounts.Select(Key));
@@ -316,7 +319,7 @@ internal sealed class TokensModel : Observable
     private void ReadChoices()
     {
         try { (Choices, ChoicesProblem) = (backend.LoadTokenChoices(), ""); }
-        catch (GraftException e) { (Choices, ChoicesProblem) = (new(), e.Message + " Until then, list prices and US dollars are used, and new chats aren’t counted."); }
+        catch (GraftException e) { (Choices, ChoicesProblem) = (new() { Places = Choices.Places }, e.Message + " Until then, list prices and US dollars are used, new chats aren’t counted and folders you added may be missing."); }
         prices = new(Choices);
         FillBudget();
     }
@@ -377,7 +380,7 @@ internal sealed class TokensModel : Observable
     private string Changes => Choices.Changes switch { 0 => "", 1 => ", with your change to 1 model", var many => $", with your changes to {many:N0} models" };
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
-    private static string Title(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}";
+    private static string Title(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";
 
     /// Shows the last count at once, then adds what is new.
     public async Task CountAsync(bool again = false)
@@ -386,8 +389,8 @@ internal sealed class TokensModel : Observable
         counting = true;
         state = "Counting…";
         (unread, answer, OnAnswer) = ("", "", "");
-        LookAtAccounts();
         ReadChoices();
+        LookAtAccounts();
         if (IsOff) (again, state) = (false, "");
         Changed("");
         var cancel = closed.Token;
@@ -408,7 +411,7 @@ internal sealed class TokensModel : Observable
             }
             // Nothing is counted, but the prices in use may have changed.
             if (ChoicesProblem.Length > 0) await ShowAsync();
-            var failed = new List<string>();
+            var (failed, gone) = (new List<string>(), new List<string>());
             // A file that can't be read may say that counting is off.
             foreach (var a in IsOff || ChoicesProblem.Length > 0 ? [] : accounts)
             {
@@ -422,11 +425,13 @@ internal sealed class TokensModel : Observable
                     if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) counted[Key(a)] = count;
                     else counted.Remove(Key(a));
                     missing.Remove(Key(a));
+                    if (IsListed(a) && TokenPlaces.IsGone(a)) { gone.Add(Title(a)); missing.Add(Key(a)); }
                 }
                 catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); missing.Add(Key(a)); }
                 await ShowAsync();
             }
             unread = failed.Count > 0 ? $"The records of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment." : "";
+            if (gone.Count > 0) unread = $"{unread} {(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone)} can’t be found now, so the last counts are shown.".TrimStart();
             if (Problem.Length > 0) Changed(nameof(Problem));
             if (IsOn && ChoicesProblem.Length == 0) done = now();
         }
@@ -436,6 +441,9 @@ internal sealed class TokensModel : Observable
             counting = false;
             Changed("");
         }
+        if (!recount || cancel.IsCancellationRequested) return;
+        recount = false;
+        await CountAsync();
     }
 
     private Task ClearAsync()
@@ -452,7 +460,7 @@ internal sealed class TokensModel : Observable
         + (counted.Values.SelectMany(c => c.Uses).Select(u => u.At).DefaultIfEmpty(DateTimeOffset.MaxValue).Min() is var first && first < DateTimeOffset.MaxValue
             ? $"The counts go back to {Date(DateOnly.FromDateTime(first.LocalDateTime))}. " : "")
         + "Claude Code deletes old chats after a while, and chats that are gone can’t be counted again, even if you turn counting on later. This can’t be undone.\n\n"
-        + "The chats of Claude and Codex stay as they are, and so do your prices, currency and budget.";
+        + "The chats of Claude and Codex stay as they are, and so do your prices, currency, budget and list of folders.";
 
     /// Deletes every count and stops counting. Says how it went beside the buttons.
     public async Task EraseAsync()
@@ -497,7 +505,52 @@ internal sealed class TokensModel : Observable
         else await CountAsync();
     }
 
-    private bool IsListed(Account a) => listed().Any(b => Key(a) == Key(b));
+    /// Counts the chats of a .claude or .codex folder beside those of the accounts. Gives the folder, or why not.
+    public async Task<(TokenPlace? Added, string Problem)> AddPlaceAsync(string folder)
+    {
+        try
+        {
+            var (provider, real) = await Task.Run(() => TokenPlaces.Look(folder));
+            if (Save(now => TokenPlaces.With(now, provider, real, listed())) is { Length: > 0 } problem) return (null, problem);
+            LookAtAccounts();
+            _ = CountSoonAsync();
+            return (Choices.Places[^1], "");
+        }
+        catch (Exception e) when (IsUnreadable(e)) { return (null, App.Problem.Describe(e, "The folder couldn’t be read.")); }
+    }
+
+    private Task CountSoonAsync()
+    {
+        recount = counting;
+        return counting ? Task.CompletedTask : CountAsync();
+    }
+
+    /// Says what went wrong, or nothing.
+    public string RenamePlace(TokenPlace place, string name)
+    {
+        var problem = Save(now => TokenPlaces.Renamed(now, place, name, listed()));
+        if (problem.Length == 0) LookAtAccounts();
+        return problem;
+    }
+
+    /// Takes a folder off the list and deletes its counts, never the folder. Says what went wrong, or nothing.
+    public async Task<string> RemovePlaceAsync(TokenPlace place)
+    {
+        if (Save(now => TokenPlaces.Without(now, place)) is { Length: > 0 } problem) return problem;
+        LookAtAccounts();
+        var shown = ShowAsync();
+        try { if (!TokenPlaces.SharesCounts(place, listed())) await Task.Run(() => backend.ForgetTokens(place.ToAccount())); }
+        catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, "The folder is off the list, but its counts couldn’t be deleted."); }
+        await shown;
+        return "";
+    }
+
+    /// Why a folder's chats aren't counted now, or "".
+    public string PlaceState(TokenPlace place) =>
+        TokenPlaces.IsGone(place.ToAccount()) ? "The folder can’t be found now. Its last counts are still shown."
+        : accounts.All(a => Key(a) != Key(place.ToAccount())) ? "Not counted, because it is the same as, inside or around a folder that is counted already." : "";
+
+    private bool IsListed(Account a) => a.IsPlace ? Choices.Places.Any(p => Key(p.ToAccount()) == Key(a)) : listed().Any(b => Key(a) == Key(b));
     private static bool IsUnreadable(Exception e) => TokenCounting.IsUnreadable(e);
 
     public void Close() => closed.Cancel();
@@ -600,7 +653,7 @@ internal sealed class TokensModel : Observable
                 ActivityYear.Of(fitted, whole, DateOnly.FromDateTime(time), choice.byPrice, weekStart, prices: choice.prices),
                 (fitted, whole, $"{(parts.Count > 0 ? $"Counts only {string.Join(" and ", parts)}." : "")} {(unreadable ? "Some records couldn’t be read, so tokens may be missing." : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
-                uses.Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
+                uses.Where(a => !a.Account.IsPlace).Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
                 InMonth(every, notAll, time, choice.prices),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
         });

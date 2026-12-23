@@ -101,7 +101,7 @@ static Provider App(string text)
 
 static AccountStore Store() => new(AccountStore.DefaultRoot);
 static Account Chosen(Input input) => Store().Find(App(input.Words[0]), input.Words[1]);
-static string Title(Account a) => $"{Providers.Label(a.Provider)} ({a.Name})";
+static string Title(Account a) => $"{Providers.Label(a.Provider)} ({a.Name}{(a.IsPlace ? ", added folder" : "")})";
 static string Command(string verb, Account a) => $"omnigraft {verb} {Providers.Key(a.Provider)} {a.Name}";
 
 static int ShowHelp()
@@ -272,8 +272,13 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     if (input.Words.Length > 0 && !TokenLog.Supports(App(input.Words[0])))
         throw new GraftException("Antigravity doesn't save how many tokens it used, so there is nothing to count.");
     var store = Store();
-    IReadOnlyList<Account> accounts = input.Words.Length == 2 ? [Chosen(input)]
-        : store.All().Where(a => TokenLog.Supports(a.Provider) && (input.Words.Length == 0 || a.Provider == App(input.Words[0]))).ToList();
+    // First, because a count takes longer than finding out that these can't be read.
+    var choices = TokenChoices.Load(store.Root);
+    if (choices.Off) throw new GraftException(TokenLog.IsOff);
+    var all = store.All();
+    var accounts = all.Concat(TokenPlaces.Accounts(choices, all)).Where(a => TokenLog.Supports(a.Provider) && (input.Words.Length == 0 || a.Provider == App(input.Words[0]))).ToList();
+    // An account and an added folder can have the same name. Both count then, each on a line of its own.
+    if (input.Words.Length == 2) accounts = accounts.Where(a => a.Name.Equals(input.Words[1], StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } named ? named : [Chosen(input)];
 
     var first = period switch
     {
@@ -287,14 +292,12 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
         return day >= first && !(day > to) && (models.Count == 0 || models.Contains(model, StringComparer.OrdinalIgnoreCase))
             && (projects.Count == 0 || projects.Any(p => p.Equals(project, StringComparison.OrdinalIgnoreCase) || !p.Contains('\\') && project.EndsWith('\\' + p, StringComparison.OrdinalIgnoreCase)));
     }
-    // First, because a count takes longer than finding out that these can't be read.
-    var choices = TokenChoices.Load(store.Root);
-    if (choices.Off) throw new GraftException(TokenLog.IsOff);
     var prices = new PriceTable(choices);
     var log = new TokenLog(store.Root, store: store);
     var uses = new List<(Account Account, TokenUse Use)>();
     foreach (var account in accounts)
     {
+        if (TokenPlaces.IsGone(account)) Console.Error.WriteLine($"{account.HomeDir} isn't there now, so its last counts are used.");
         // The first count of a long history can take a minute.
         var shown = -1;
         var progress = Console.IsErrorRedirected ? null : new Direct(part =>
@@ -339,15 +342,15 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
             : "No tokens were found for this time, model and project. Use names in full, as --by-model and --by-project show them.");
         return 0;
     }
-    var all = TokenSum.Of(uses.Select(u => u.Use), prices);
+    var total = TokenSum.Of(uses.Select(u => u.Use), prices);
     string[] Line(string name, TokenSum sum) =>
         [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
             sum.Unpriced == sum.Total ? "-" : choices.Convert(sum.Cost).ToString(choices.IsInDollars ? "$#,0.00" : "#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (choices.IsInDollars ? "" : " " + choices.Currency) + (sum.Unpriced > 0 ? "+" : "")];
     WriteTable([by switch { "--by-model" => "MODEL", "--by-project" => "PROJECT", "--by-day" => "DAY", _ => "ACCOUNT" }, "INPUT", "CACHE READ", "CACHE WRITE", "OUTPUT", "TOTAL", "API PRICE"],
-        groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", all)] : []));
+        groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", total)] : []));
     Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{(choices.Changes > 0 ? $" with the prices you changed ({choices.Changes})" : "")}, not what your plan costs."
         + (choices.IsInDollars ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $" In {choices.Currency} at the rate you typed{(choices.RateSet is { } day ? $" on {day:yyyy-MM-dd}" : "")}: 1 USD is {choices.Rate:0.##########} {choices.Currency}."))
-        + (all.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
+        + (total.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
     return 0;
 }
 

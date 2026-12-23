@@ -1,0 +1,124 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>A folder the person added. A new name is saved when they leave the box.</summary>
+internal sealed class PlaceLine(TokenPlace place, TokensModel model) : Observable
+{
+    private string answer = "";
+
+    public TokenPlace Place { get; private set; } = place;
+    public string Heading => $"{Providers.Label(Place.Provider)}: {Place.Name}";
+    public string Folder => Place.Folder;
+    public string State => model.PlaceState(Place);
+    public string NameSpoken => $"Name of {Heading}";
+    public string RemoveSpoken => $"Remove {Heading}";
+    /// What came of the last change, beside the box and the button.
+    public string Answer { get => answer; set => Set(ref answer, value); }
+
+    public string Name
+    {
+        get => Place.Name;
+        set
+        {
+            var name = value.Trim();
+            // The same answer as the last time wouldn't be read out again.
+            Answer = "";
+            Answer = name == Place.Name ? "" : model.RenamePlace(Place, name) is { Length: > 0 } problem ? $"{problem} It is still called “{Place.Name}”." : "Saved.";
+            if (Answer == "Saved.") Place = Place with { Name = name };
+            foreach (var changed in new[] { nameof(Name), nameof(Heading), nameof(NameSpoken), nameof(RemoveSpoken) }) Changed(changed);
+        }
+    }
+}
+
+/// <summary>Other folders whose chats are counted beside those of the accounts.</summary>
+internal partial class PlacesDialog : Window
+{
+    private readonly TokensModel model;
+    private readonly ObservableCollection<PlaceLine> lines;
+    private bool busy;
+
+    /// Replaced by tests, which can't answer a dialog.
+    internal Func<string?> Choose { get; set; }
+    internal Func<string, bool> Confirm { get; set; }
+
+    public PlacesDialog(TokensModel model)
+    {
+        this.model = model;
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Choose = () =>
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a .claude or .codex folder" };
+            return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+        };
+        Confirm = text => MessageBox.Show(this, text, "Remove folder", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        _ = model.LookAtChoicesAsync();
+        AddButton.IsEnabled = model.ChoicesProblem.Length == 0;
+        lines = new(model.ChoicesProblem.Length > 0 ? [] : model.Choices.Places.Select(p => new PlaceLine(p, model)));
+        List.ItemsSource = lines;
+        if (model.ChoicesProblem.Length > 0) (Problem.Text, Problem.Visibility) = (model.ChoicesProblem, Visibility.Visible);
+        Loaded += (_, _) => AddButton.Focus();
+    }
+
+    private async void Add(object sender, RoutedEventArgs e)
+    {
+        if (busy || Choose() is not { } folder) return;
+        busy = true;
+        Say("Looking for chats…");
+        var (added, problem) = await model.AddPlaceAsync(folder);
+        busy = false;
+        if (added is not null) lines.Add(new(added, model));
+        Say(added is null ? problem : $"Added {lines[^1].Heading}.{(model.IsOff ? " It is counted once you turn counting on." : "")}");
+    }
+
+    private async void Remove(object sender, RoutedEventArgs e)
+    {
+        var line = (PlaceLine)((FrameworkElement)sender).DataContext;
+        if (busy || !Confirm($"Stop counting {line.Heading}?\n\nIts counts are deleted. Chats that are gone from the folder can’t be counted again, even if you add it again. The folder itself stays as it is.")) return;
+        busy = true;
+        line.Answer = "Removing…";
+        var problem = await model.RemovePlaceAsync(line.Place);
+        busy = false;
+        if (model.Choices.Places.Any(p => TokenPlaces.IsSame(p, line.Place))) { line.Answer = problem; return; }
+        // The button goes with its line, and nobody should remove the next one by pressing the same key again.
+        AddButton.Focus();
+        lines.Remove(line);
+        Say(problem.Length > 0 ? problem : $"Removed {line.Heading}.");
+    }
+
+    private void Say(string text)
+    {
+        Status.Text = text;
+        Status.BringIntoView();
+        MainWindow.Announce(Status);
+    }
+
+    private void AnswerChanged(object? sender, DataTransferEventArgs e)
+    {
+        // It has to be on screen before it can be read out.
+        if (sender is TextBlock { Text.Length: > 0 } text) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { text.BringIntoView(); MainWindow.Announce(text); });
+    }
+
+    /// Enter and Escape close the window without leaving the box, which would lose the name in it.
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (FocusManager.GetFocusedElement(this) is TextBox { DataContext: PlaceLine line } box && box.Text.Trim() != line.Name)
+        {
+            box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            // It was refused, and the reason would go with the window.
+            e.Cancel = line.Answer != "Saved.";
+        }
+        base.OnClosing(e);
+    }
+}

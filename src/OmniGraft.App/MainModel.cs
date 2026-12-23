@@ -60,7 +60,7 @@ internal sealed class MainModel : Observable
     public Settings Settings { get; }
     public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
-    public TokensModel Tokens() => new(backend, () => AllRows.Select(r => r.Account).ToList(), now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem));
+    public TokensModel Tokens() => new(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem));
 
     /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
     private IReadOnlyList<WindowStart> Windows() =>
@@ -73,6 +73,14 @@ internal sealed class MainModel : Observable
     public IEnumerable<AccountRow> Rows => Groups.Where(g => !g.IsHidden).SelectMany(g => g.Rows);
     /// Those of hidden apps too, for what isn’t about the list.
     public IEnumerable<AccountRow> AllRows => Groups.SelectMany(g => g.Rows);
+
+    /// Claude Code or Codex can be used without the desktop app, whose own account then has no row, though its chats still count.
+    private IReadOnlyList<Account> withoutRow = [];
+    /// The accounts whose tokens are counted.
+    private IReadOnlyList<Account> Counted => [.. AllRows.Select(r => r.Account), .. withoutRow];
+    /// Those a subscription can be for.
+    public IReadOnlyList<(AccountLink Link, string Name)> Payable =>
+        [.. AllRows.Select(r => (LinkTo(r), r.FullName)), .. withoutRow.Select(a => (LinkTo(a), $"{Providers.Label(a.Provider)} default account"))];
 
     public bool Loaded { get => loaded; private set { loaded = value; Changed(""); } }
     public string LoadError { get => loadError; private set { loadError = value; Changed(""); } }
@@ -447,17 +455,21 @@ internal sealed class MainModel : Observable
         {
             IReadOnlyList<Account> accounts;
             Dictionary<Provider, bool> installed;
+            IReadOnlyList<Account> rowless;
             int before, load;
             // Read again when something was changed meanwhile, or the old list would undo it on screen.
             do
             {
                 (before, load) = (edits, ++loads);
-                (accounts, installed) = await Task.Run(() =>
-                    (backend.Accounts(), Enum.GetValues<Provider>().ToDictionary(p => p, backend.Installed)));
+                (accounts, installed, rowless) = await Task.Run(() =>
+                {
+                    var (all, apps) = (backend.Accounts(), Enum.GetValues<Provider>().ToDictionary(p => p, backend.Installed));
+                    return (all, apps, all.Where(a => a.IsDefault && !apps[a.Provider] && backend.HasChats(a)).ToList());
+                });
             }
             while (before != edits);
             // A load that started later has already shown a newer list.
-            if (load > merged) { Merge(accounts, installed); merged = load; }
+            if (load > merged) { withoutRow = rowless; Merge(accounts, installed); merged = load; }
             loadError = "";
             Loaded = true;
         }
@@ -857,8 +869,8 @@ internal sealed class MainModel : Observable
     public string SubscriptionsProblem { get; private set; } = "";
     public DateOnly Today => DateOnly.FromDateTime(now().DateTime);
 
-    public AccountRow? RowOf(Subscription subscription) =>
-        subscription.Account is { } link ? AllRows.FirstOrDefault(r => LinkTo(r) == link) : null;
+    /// The account a subscription is for, or "" when it is for none of those listed.
+    public string AccountOf(Subscription subscription) => Payable.FirstOrDefault(a => a.Link == subscription.Account).Name ?? "";
     public static AccountLink LinkTo(AccountRow row) => LinkTo(row.Account);
     public static AccountLink LinkTo(Account account) => new(Key(account), account.Created);
 
@@ -1083,15 +1095,19 @@ internal sealed class MainModel : Observable
         var cancel = quitting.Token;
         bool IsDue(TokenChoices choices) => choices is { Off: false, TellBudget: true, Budget: { } budget } && Budget.Compares(choices) && Settings.BudgetTold != Budget.Mark(budget, now().LocalDateTime);
         // The default account can't be removed, though its row goes when its app is missing, as during an update.
-        bool IsListed(Account account) => account.IsDefault || AllRows.Any(r => r.Account.Provider == account.Provider && r.Account.DataDir == account.DataDir);
+        bool IsListed(Account account) => account.IsPlace ? HasPlace(account) : account.IsDefault || AllRows.Any(r => r.Account.Provider == account.Provider && r.Account.DataDir == account.DataDir);
         try
         {
-            if (!IsDue(await Task.Run(backend.LoadTokenChoices, cancel))) return;
+            var before = await Task.Run(backend.LoadTokenChoices, cancel);
+            if (!IsDue(before)) return;
             lastCounted = now();
+            var accounts = Counted.ToList();
+            accounts.AddRange(await Task.Run(() => TokenPlaces.Accounts(before, accounts), cancel));
             var (counts, missing) = (new List<TokenCount>(), false);
-            foreach (var account in AllRows.Select(r => r.Account).Where(a => TokenLog.Supports(a.Provider)).ToList())
+            foreach (var account in accounts.Where(a => TokenLog.Supports(a.Provider)))
             {
                 if (!IsListed(account)) continue;
+                missing |= TokenPlaces.IsGone(account);
                 try { if (await backend.CountWhileListedAsync(account, () => IsListed(account), again: false, new Progress<double>(), cancel) is { } count) counts.Add(count); }
                 catch (Exception e) when (TokenCounting.IsUnreadable(e)) { missing = true; }
             }
@@ -1111,6 +1127,13 @@ internal sealed class MainModel : Observable
         // Tokens and cost says what is wrong with a file, and the next look tries again.
         catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }
         finally { counting = false; }
+    }
+
+    /// Whether the person still wants the folder counted. If that can't be read they do, or its counts would be forgotten.
+    private bool HasPlace(Account account)
+    {
+        try { return backend.LoadTokenChoices().Places.Any(p => p.Provider == account.Provider && Files.Same(p.Folder, account.HomeDir!)); }
+        catch (Exception e) when (TokenCounting.IsUnreadable(e)) { return true; }
     }
 
     public Task OpenAsync(AccountRow row) => OpenAsync(row, "");

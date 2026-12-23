@@ -18,6 +18,9 @@ internal sealed class FakeBackend : IBackend
     public TaskCompletionSource? Slow { get; set; }
     public Offer? Offer { get; set; }
     public Dictionary<string, List<TokenUse>> Tokens { get; } = [];
+    /// Apps that have chats, whether they are installed or not.
+    public HashSet<Provider> Chats { get; } = [];
+    public bool HasChats(Account account) => Chats.Contains(account.Provider);
     public Exception? TokenProblem { get; set; }
     public List<string> Forgotten { get; } = [];
     public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);

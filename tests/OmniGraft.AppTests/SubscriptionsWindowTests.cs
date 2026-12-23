@@ -160,7 +160,7 @@ public sealed partial class TokensWindowTests
             await Save();
             Assert.Equal("Mine", dialog.Saved);
             var saved = Assert.Single(backend.Subscriptions);
-            Assert.Equal((new Money(20, "EUR"), Every.Month, new DateOnly(2030, 1, 31), true, model.Rows.Single(r => r.Name == "work")), (saved.Price, saved.Every, saved.Next, saved.Renews, model.RowOf(saved)));
+            Assert.Equal((new Money(20, "EUR"), Every.Month, new DateOnly(2030, 1, 31), true, model.Rows.Single(r => r.Name == "work").FullName), (saved.Price, saved.Every, saved.Next, saved.Renews, model.AccountOf(saved)));
 
             // A short month's day stands in for the 31st only on screen.
             var june = saved with { Next = new(2030, 3, 31) };

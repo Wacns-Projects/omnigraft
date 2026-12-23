@@ -27,7 +27,7 @@ internal partial class SubscriptionDialog : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        List<KeyValuePair<AccountLink?, string>> accounts = [new(null, "None of those listed"), .. model.AllRows.Select(r => new KeyValuePair<AccountLink?, string>(MainModel.LinkTo(r), r.FullName))];
+        List<KeyValuePair<AccountLink?, string>> accounts = [new(null, "None of those listed"), .. model.Payable.Select(a => new KeyValuePair<AccountLink?, string>(a.Link, a.Name))];
         // Its app may not be installed just now, and saving must not lose the link.
         if (before?.Account is { } link && accounts.All(a => a.Key != link)) accounts.Add(new(link, "An account that isn’t listed"));
         AccountBox.ItemsSource = accounts;
