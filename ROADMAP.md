@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 20 |
+| 0.3.2 | History, subscriptions and deeper figures | 19 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -26,7 +26,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 20 |
 | 0.13 | Subscriptions in other tools | 9 |
-| 0.14 | More services and deeper figures | 14 |
+| 0.14 | More services and deeper figures | 15 |
 | 0.15 | Chatting and working with agents | 12 |
 | 0.16 | Files, Git and safe places to work | 9 |
 | 0.17 | A gateway for other models and tools | 16 |
@@ -124,7 +124,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 - [x] **One reading a minute for the command too**: The app and `omnigraft usage` share the once-a-minute rule and any wait a service asks for.
 - [ ] **Limit history charts**: Charts past limit readings over hours or weeks, with resets marked, and can be exported or cleared.
-- [ ] **Subscription end and renewal date**: Shows until when a plan is paid, whether it renews, and marks old information.
+- [x] **Subscription end date**: Shows until when a ChatGPT plan is paid, as saved at sign-in, and marks old information.
 - [ ] **Own subscription list**: Keeps typed-in plans, prices and renewal dates with a calendar.
 - [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
 - [ ] **Own prices and currency**: Lets the person correct prices, match model names and show another currency.
@@ -435,6 +435,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 
 ## 0.14: More services and deeper figures
 
+- [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
 - [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Grok, Qoder, GitLab and similar services, including their sign-ins and regions.
 - [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Grok, Gemini, local models and many others.
 - [ ] **Balances and custom usage queries**: Shows prepaid balances of API services, figures from account-sharing servers, or results of own scripts.

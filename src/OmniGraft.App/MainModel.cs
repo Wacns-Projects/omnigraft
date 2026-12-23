@@ -164,6 +164,7 @@ internal sealed class MainModel : Observable
             (row.Layout, row.CanMove) = (Settings.Layout, Settings.Sort == SortBy.MyOrder);
             row.HidesEmail = Settings.HideEmails;
             row.ShowsUsed = Settings.ShowUsed;
+            ShowPaid(row);
             ShowLimits(row);
         }
         Arrange();
@@ -596,6 +597,7 @@ internal sealed class MainModel : Observable
             var account = row.Account;
             var wasOut = row.SignIn is { SignedIn: false };
             row.SignIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
+            ShowPaid(row);
             if (row.Account.Paused)
             {
                 Pause(row);
@@ -646,6 +648,8 @@ internal sealed class MainModel : Observable
             row.Allowance = report.Allowance is { } allowance && row.SignIn.Email is { Length: > 0 } email ? $"{allowance}|{email.ToUpperInvariant()}" : null;
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
             row.Who = WhoIs(row);
+            row.FreeFor = row.Plan == "Free" ? row.Who ?? "" : null;
+            ShowPaid(row);
             row.LastSuccess = now();
             (row.UsageFailed, row.Restored, row.Failures, row.WaitUntil) = (false, false, 0, null);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
@@ -708,6 +712,10 @@ internal sealed class MainModel : Observable
 
     private string? WhoIs(AccountRow row) => Figures.Mark(row.Account, row.SignIn?.Email);
 
+    /// A free plan isn't paid, whatever an old sign-in says, and it still is one while its checks are off.
+    private void ShowPaid(AccountRow row) =>
+        row.Paid = row.FreeFor is { } who && who == (WhoIs(row) ?? "") ? "" : Wording.Paid(row.SignIn?.Paid, now());
+
     private Figures? Known(AccountRow row) =>
         (last ??= backend.LoadFigures()).GetValueOrDefault(Key(row.Account)) is { } known && known.Created == row.Account.Created ? known : null;
 
@@ -719,6 +727,7 @@ internal sealed class MainModel : Observable
             row.LookedUp = true;
             if (Known(row) is not { } known || known.Read > now()) continue;
             if (known.WaitUntil > now()) row.WaitUntil = known.WaitUntil;
+            if (known.Plan == "Free") row.FreeFor = known.Who ?? "";
             row.LastRead = known.Asked <= now() ? known.Asked : null;
             var limits = known.Limits.Where(l => Figures.StillHolds(l, known.Read, now())).ToList();
             // A wait holds for an account whose checks are off too, as they can be turned on again.
@@ -735,10 +744,10 @@ internal sealed class MainModel : Observable
     private void SaveFigures()
     {
         if (!ShowsList) return;
-        var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery).ToDictionary(r => Key(r.Account), r =>
+        var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery || r.FreeFor is not null).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
-                Plan = r.Plan.Length > 0 ? r.Plan : null, SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who,
+                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null),
             });
         // One after the other, so that the newest is what stays. Without them, the next start only shows less.
         saving = saving.ContinueWith(_ => { try { backend.SaveFigures(all); } catch (Exception) { } }, TaskScheduler.Default);

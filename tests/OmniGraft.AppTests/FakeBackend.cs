@@ -44,14 +44,16 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
         accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
     public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
-        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email);
+        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid };
+    public PaidUntil? Paid { get; set; }
+    public string? Plan { get; set; }
     public bool EveryoneSignedIn { get; set; }
     public bool PausedWork { get; set; }
     public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
     {
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
-        return UsageProblem is { } e ? throw e : new([new("5-hour", 6, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))]);
+        return UsageProblem is { } e ? throw e : new([new("5-hour", 6, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan);
     }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;

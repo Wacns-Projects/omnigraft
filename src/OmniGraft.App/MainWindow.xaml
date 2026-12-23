@@ -53,6 +53,8 @@
             <TextBlock Text="{Binding Identity}" Style="{StaticResource Quiet}" />
             <TextBlock Text="{Binding PlanText}" Style="{StaticResource Quiet}"
                        Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding PaidText}" Style="{StaticResource Quiet}"
+                       Visibility="{Binding PaidText, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding Origin}" Style="{StaticResource Quiet}"
                        Visibility="{Binding Origin, Converter={StaticResource HasText}}" />
             <Border CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" Padding="6,1"

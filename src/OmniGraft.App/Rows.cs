@@ -65,7 +65,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private Standing standing = Standing.None;
     private Layout layout;
     private bool unfolded, canMove = true;
-    private string outlook = "", plan = "", asked = "", age = "";
+    private string outlook = "", plan = "", paid = "", asked = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
@@ -82,6 +82,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// What to expect: when a limit runs out, and resets that are saved up.
     public string Outlook { get => outlook; set => Set(ref outlook, value); }
     public string Plan { get => plan; set { if (plan != value) { plan = value; Changed(""); } } }
+    /// Until when the plan is paid, in words.
+    public string Paid { get => paid; set { if (paid != value) { paid = value; Changed(""); } } }
     public bool HidesEmail { get => hidesEmail; set { if (hidesEmail != value) { hidesEmail = value; Changed(""); } } }
     public bool ShowsUsed { get => showsUsed; set { if (showsUsed != value) { showsUsed = value; Changed(""); } } }
     /// Fits what the person searches for.
@@ -117,6 +119,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool NoShortLimit { get; set; }
     /// A mark of whose figures these are.
     public string? Who { get; set; }
+    /// The mark of the person last seen with a free plan. Kept when the figures are not.
+    public string? FreeFor { get; set; }
     /// The same for accounts that use up one allowance.
     public string? Allowance { get; set; }
     public AccountRow? SharesWith { get; set; }
@@ -137,6 +141,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string State => isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + " plan" : "";
+    public string PaidText => signIn?.SignedIn != false ? paid : "";
     public string Group => account.Group ?? "";
     public string Note => account.Note ?? "";
     /// The default account is the app's own, so it can't be renamed, moved or removed here.
@@ -152,7 +157,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, Note }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Note }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
