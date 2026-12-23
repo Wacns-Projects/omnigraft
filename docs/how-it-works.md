@@ -263,8 +263,10 @@ The usual folders of Claude Code and Codex count as the default accounts, also w
 With **More > Other folders** you can add `.claude` and `.codex` folders that belong to no account here, such as
 those of an old PC. They are counted like an account, also by `omnigraft tokens` and for the budget, but
 are in no list of accounts, and nothing opens them or reads their limits. (To show limits, add the folder under **Settings** instead.) Only their chats, and how long Claude Code keeps those, are read, never a sign-in.
-OmniGraft takes only folders on this PC: a path that begins with `\\`, a network drive and a folder inside Linux are
-refused before anything is read. A link is followed to the real folder first. A folder that is the same
+OmniGraft takes only folders on this PC. A network drive or another path that begins with `\\` is
+refused before anything is read. A folder inside Linux on Windows (WSL) works while that Linux runs, such as `\\wsl$\Ubuntu\home\me\.claude`.
+Looking into it would start Linux, so OmniGraft first asks Windows with `wsl --list --running`, which starts nothing, and else shows the last counts.
+Linux could still stop in the few seconds after that. At most four files in it are read at a time, and sessions open there aren't shown under **Agents**. A link is followed to the real folder first. A folder that is the same
 as, inside or around one that is counted already is refused too, and is left out later if an account begins to use it.
 Two separate copies of the same chats can't be told apart, so don't add a copy. If a folder can't be found, such as on a drive that isn't
 connected, the window says so and its last counts stay. Removing it from the list deletes its counts and leaves the

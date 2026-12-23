@@ -151,13 +151,20 @@ public static class ChatFiles
     /// Text beyond this is left out of a step, and shown when somebody asks for it.
     internal const int LongestText = 4000;
 
-    public static ChatList List(Account account, CancellationToken cancel) => ChatReader.For(account.Provider).List(account, cancel);
+    public static ChatList List(Account account, CancellationToken cancel)
+    {
+        Wsl.Require(TokenRecords.Home(account));
+        return ChatReader.For(account.Provider).List(account, cancel);
+    }
 
-    public static IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) =>
-        ChatReader.For(chat.Home.Provider).Helpers(chat, calls, cancel);
+    public static IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel)
+    {
+        Wsl.Require(chat.File);
+        return ChatReader.For(chat.Home.Provider).Helpers(chat, calls, cancel);
+    }
 
     /// Counts the tokens of helpers on several threads, and hands over each as soon as it is done: null when they aren't recorded. Nothing is saved.
-    public static void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => Crew.ForEach(helpers, helper =>
+    public static void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => Crew.ForEachFile(helpers, h => h.File, helper =>
     {
         HelperUse? use = null;
         try
@@ -183,7 +190,11 @@ public static class ChatFiles
         return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds };
     }
 
-    public static IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) => ChatReader.For(chat.Home.Provider).Sharing(chat, lines, cancel);
+    public static IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
+    {
+        Wsl.Require(chat.File);
+        return ChatReader.For(chat.Home.Provider).Sharing(chat, lines, cancel);
+    }
 
     /// The whole text of a step, or null when it isn't there any more.
     public static string? Step(Chat chat, StepPlace place)
@@ -205,6 +216,7 @@ public static class ChatFiles
     /// Tests bring a reader of their own.
     internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null, Action<byte[]?>? pictureOf = null, Action<ReplySize>? size = null)
     {
+        Wsl.Require(chat.File);
         reader ??= ChatReader.For(chat.Home.Provider);
         reader.Cancel = cancel;
         var parts = reader.Parts(chat);
@@ -267,6 +279,7 @@ public static class ChatFiles
     /// A packed file is unpacked while it is read.
     internal static Stream Open(string file, out FileStream raw)
     {
+        Wsl.Require(file);
         raw = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
         return file.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? new ZstdSharp.DecompressionStream(raw, leaveOpen: false) : raw;
     }

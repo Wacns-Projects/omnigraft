@@ -509,8 +509,6 @@ public sealed class TokensTests : IDisposable
     }
 
     [Theory]
-    [InlineData(@"\\wsl.localhost\Ubuntu\home\me\.claude")]
-    [InlineData(@"\\wsl$\Ubuntu\home\me\.claude")]
     [InlineData(@"\\server.example.com\share\.claude")]
     [InlineData(@"\\?\C:\old\.claude")]
     [InlineData("//server.example.com/share/.claude")]

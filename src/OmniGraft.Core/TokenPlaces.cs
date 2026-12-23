@@ -10,7 +10,7 @@ public sealed record TokenPlace(Provider Provider, string Name, string Folder)
 /// <summary>Finds and checks the folders in TokenChoices.Places. Sign-ins in them are never opened.</summary>
 public static class TokenPlaces
 {
-    private const string NotHere = "Only folders on this PC can be used, not those on a network or inside Linux.";
+    private const string NotHere = "Only folders on this PC can be used, not those on a network or inside Linux.", Elsewhere = "Only folders on this PC can be used, not those on a network.";
 
     // By the text alone: looking for one of the others could start Linux or wait for another computer.
     internal static bool HasDrive(string path) =>
@@ -18,8 +18,12 @@ public static class TokenPlaces
 
     private static bool IsLocal(string path) => HasDrive(path) && new DriveInfo(path[..1]).DriveType != DriveType.Network;
 
-    /// Such as on a drive that isn't connected. What was counted of it before still holds.
-    public static bool IsGone(Account account) => (account.IsPlace || account.LimitsOnly) && !(IsLocal(account.HomeDir!) && Directory.Exists(account.HomeDir));
+    /// Such as on a drive that isn't connected, or in a Linux that doesn't run. What was counted of it before still holds. This can take a moment.
+    public static bool IsGone(Account account) => (account.IsPlace || account.LimitsOnly)
+        && !((Wsl.Split(account.HomeDir) is var (linux, _) ? Wsl.Runs(linux) : IsLocal(account.HomeDir!)) && Directory.Exists(account.HomeDir));
+
+    /// The Linux it is in, or null.
+    public static string? LinuxOf(string folder) => Wsl.Split(folder)?.Name;
 
     /// The places to count beside these accounts. One that an account uses by now, or that another place holds, is left out, or its chats would count twice.
     public static IReadOnlyList<Account> Accounts(TokenChoices choices, IEnumerable<Account> accounts)
@@ -38,7 +42,7 @@ public static class TokenPlaces
     /// Which app the folder's chats are of, and its real path.
     public static (Provider Provider, string Folder) Look(string folder)
     {
-        folder = Local(folder);
+        folder = Wsl.Split(folder) is var (linux, path) ? InLinux(linux, path) : Local(folder, Elsewhere);
         try
         {
             if (HoldsClaude(folder)) return (Provider.Claude, folder);
@@ -49,11 +53,19 @@ public static class TokenPlaces
     }
 
     /// The real path of a folder on this PC. Refuses any other before looking for it.
-    internal static string Local(string folder)
+    internal static string Local(string folder, string refusal = NotHere)
     {
-        if (!IsLocal(folder)) throw new GraftException(NotHere);
+        if (!IsLocal(folder)) throw new GraftException(refusal);
         folder = Real(folder);
-        return IsLocal(folder) ? folder : throw new GraftException(NotHere);
+        return IsLocal(folder) ? folder : throw new GraftException(refusal);
+    }
+
+    private static string InLinux(string name, string path)
+    {
+        // Linux sees the drives of Windows there, and their folders would count twice.
+        if (path.Split('\\') is ["mnt", { Length: 1 }, ..]) throw new GraftException("This folder is on a drive of Windows. Choose it there instead.");
+        if (!Wsl.Runs(name)) throw new GraftException($"Linux ({name}) isn't running. Start it, then add the folder again.");
+        return $@"\\wsl$\{name}\{path}";
     }
 
     /// Any folder can have one called projects, so there have to be chats where Claude Code puts them.
@@ -103,7 +115,7 @@ public static class TokenPlaces
     public static bool IsSame(TokenPlace one, TokenPlace other) => one.Provider == other.Provider && Files.Same(one.Folder, other.Folder);
 
     internal static bool IsUsable(TokenPlace? place) =>
-        place is { Name: not null, Folder: not null } && place.Provider != Provider.Antigravity && place.Name.Trim().Length > 0 && HasDrive(place.Folder);
+        place is { Name: not null, Folder: not null } && place.Provider != Provider.Antigravity && place.Name.Trim().Length > 0 && (HasDrive(place.Folder) || Wsl.Stored(place.Folder) == place.Folder);
 
     /// Where the accounts' tools keep chats, and the usual ones even when their app isn't there.
     private static List<(Account Account, string Folder)> Folders(IEnumerable<Account> accounts) =>

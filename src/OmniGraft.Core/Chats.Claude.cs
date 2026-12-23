@@ -24,7 +24,7 @@ internal sealed partial class ClaudeChats : ChatReader
         })), () => listed = InApp(account)], look => look(), cancel);
         var (chats, kept, keptByApp) = (new List<Chat>(), TokenRecords.KeptFor(account), TokenRecords.KeptFor(account, ofApp: true));
         var unreadable = 0;
-        Crew.ForEach(files, f =>
+        Crew.ForEachFile(files, f => f.File.FullName, f =>
         {
             try
             {
@@ -46,7 +46,7 @@ internal sealed partial class ClaudeChats : ChatReader
     {
         var alike = chats.Where(c => c.Begin.Length > 0).GroupBy(c => c.Begin).Where(g => g.Count() > 1).ToList();
         if (alike.Count == 0) return chats;
-        Crew.ForEach(alike.SelectMany(g => g).Where(c => !messages.TryGetValue(c.File, out var known) || known.Length != c.Size).ToList(), chat =>
+        Crew.ForEachFile(alike.SelectMany(g => g).Where(c => !messages.TryGetValue(c.File, out var known) || known.Length != c.Size), c => c.File, chat =>
         {
             try
             {
@@ -372,7 +372,7 @@ internal sealed partial class ClaudeChats : ChatReader
     {
         if (lines.Count == 0 || IsHelper(chat.File)) return [];
         var same = new List<(string Key, FileInfo File)>();
-        Crew.ForEach(TokenRecords.Files(chat.Home).Where(f => IsChat(f.File) && !Files.Same(f.File.FullName, chat.File)).ToList(), f =>
+        Crew.ForEachFile(TokenRecords.Files(chat.Home).Where(f => IsChat(f.File) && !Files.Same(f.File.FullName, chat.File)), f => f.File.FullName, f =>
         {
             try { if (FirstMessage(f.File.FullName, cancel) is { } id && lines.Contains(id)) lock (same) same.Add(f); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

@@ -11,7 +11,7 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="The folders of your accounts are always counted. Here you can add other .claude and .codex folders on this PC, such as those of an old PC. OmniGraft only reads the token counts in their chats, and changes nothing in them." />
+                   Text="The folders of your accounts are always counted. Here you can add other .claude and .codex folders on this PC, such as those of an old PC. OmniGraft only reads the token counts in their chats, and changes nothing in them. A folder inside Linux on Windows (WSL) works too, while that Linux is running." />
         <TextBlock Style="{StaticResource Quiet}" Margin="0,0,0,12" Text="Don’t add a copy of a folder that is counted already. The chats in both would count twice." />
         <WrapPanel>
           <Button x:Name="AddButton" Content="_Add a folder…" Click="Add" Margin="0,2,12,2" AutomationProperties.Name="Add a folder" />

@@ -21,7 +21,7 @@ public static class ChatSearch
     public static int FindInHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
     {
         var (helpers, unlisted) = (new System.Collections.Concurrent.ConcurrentDictionary<string, (Chat Helper, Chat Of)>(), 0);
-        Crew.ForEach(chats.Where(HasHelpers).ToList(), chat =>
+        Crew.ForEachFile(chats.Where(HasHelpers), c => c.File, chat =>
         {
             try { foreach (var helper in ChatFiles.Helpers(chat, [], cancel)) helpers.TryAdd(helper.Key, (helper, chat)); }
             catch (Exception e) when (e is not OperationCanceledException) { Interlocked.Increment(ref unlisted); }
@@ -72,7 +72,7 @@ public static class ChatSearch
         var unread = 0;
         var (gate, all, done, told) = (new object(), chats.Sum(Weight), 0.0, 0.0);
 
-        Crew.ForEach(chats.OrderByDescending(c => c.Last).ToList(), chat =>
+        Crew.ForEachFile(chats.OrderByDescending(c => c.Last), c => c.File, chat =>
         {
             // One for each chat, because it remembers what it read.
             var its = reader ?? ChatReader.For(chat.Home.Provider);

@@ -130,6 +130,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     public bool Keep(Chat chat, CancellationToken cancel)
     {
         if (!CanKeep(chat)) return false;
+        Wsl.Require(chat.File);
         var (home, folder) = (TokenRecords.Home(chat.Home), FolderOf(chat));
         lock (gate)
         {

@@ -47,7 +47,7 @@ public sealed class PlacesTests : IDisposable
         // It has no plan to compare with, and can't be chosen for one.
         Assert.DoesNotContain("attic", model.PlansNote);
         Assert.Contains("counted already", (await model.AddPlaceAsync(folder)).Problem);
-        Assert.StartsWith("Only folders on this PC", (await model.AddPlaceAsync(@"\\wsl.localhost\Ubuntu\home\me\.claude")).Problem);
+        Assert.StartsWith("Only folders on this PC", (await model.AddPlaceAsync(@"\\server.example.com\share\.claude")).Problem);
 
         Assert.NotEqual("", model.RenamePlace(added!, "work"));
         Assert.Equal("", model.RenamePlace(added!, "cellar"));
@@ -125,7 +125,9 @@ public sealed class PlacesTests : IDisposable
         var place = new TokenPlace(Provider.Claude, "attic", Path.Combine(root, "Attic", ".claude"));
         var (_, model, backend) = await Loaded(new() { Places = [place] });
         Assert.Equal("The folder of Claude: attic (added folder) can’t be found now, so the last counts are shown.", model.Problem);
-        Assert.StartsWith("The folder can’t be found now.", model.PlaceState(place));
+        Assert.StartsWith("The folder can’t be found now.", await model.PlaceStateAsync(place));
+        // This name is on no PC, so nothing is asked for it.
+        Assert.Equal("Linux (og-none) isn’t running, or the folder can’t be found in it. Its last counts are still shown.", await model.PlaceStateAsync(new(Provider.Claude, "me", @"\\wsl$\og-none\home\me\.claude")));
         // Starting over could not count it again.
         await model.CountAsync(again: true);
         Assert.DoesNotContain("attic", backend.Forgotten);
