@@ -721,6 +721,131 @@ public sealed class TokensWindowTests
     });
 
     [Theory]
+    [InlineData(304, 1)]
+    [InlineData(460, 1)]
+    [InlineData(580, 2)]
+    [InlineData(920, 2)]
+    public void Models_and_projects_are_ticked_with_the_keyboard_and_fit(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new ManyProjects();
+            var all = backend.Accounts().ToList();
+            var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default);
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+#pragma warning disable WPF0001 // The boxes of the app's own look are larger.
+            window.ThemeMode = ThemeMode.Light;
+#pragma warning restore WPF0001
+            window.Show();
+            async Task Settle()
+            {
+                while (!model.CanCount) await Task.Delay(20);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            await Settle();
+            var (button, panel, everything) = ((ToggleButton)window.FindName("FilterButton"), (FrameworkElement)window.FindName("FilterPanel"), (Button)window.FindName("EverythingButton"));
+            var (models, projects, scroller) = ((ItemsControl)window.FindName("ModelList"), (ItemsControl)window.FindName("ProjectList"), (ScrollViewer)window.FindName("Scroller"));
+            IInputElement Focused() => FocusManager.GetFocusedElement(window);
+            string Name(UIElement e) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e).GetName();
+            async Task Move(FocusNavigationDirection to) { ((UIElement)Focused()).MoveFocus(new(to)); await Settle(); }
+            // Both halves of a key, as a check box waits for the second.
+            async Task Press(Key key)
+            {
+                var on = (UIElement)Focused();
+                foreach (var half in new[] { Keyboard.KeyDownEvent, Keyboard.KeyUpEvent }) on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on), 0, key) { RoutedEvent = half });
+                await Settle();
+            }
+            Assert.Equal((false, "Filter"), (panel.IsVisible, Name(button)));
+            button.Focus();
+            await Press(Key.Space);
+            Assert.True(panel.IsVisible);
+
+            // Tab stops once in each list, however long it is.
+            await Move(FocusNavigationDirection.Next);
+            var boxes = Inside<CheckBox>(models).ToList();
+            Assert.Same(boxes[0], Focused());
+            await Move(FocusNavigationDirection.Next);
+            boxes = Inside<CheckBox>(projects).ToList();
+            Assert.Equal((43, boxes[0]), (boxes.Count, Focused()));
+            for (var i = 1; i < boxes.Count; i++)
+            {
+                // The list around it may answer the key first.
+                var down = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(boxes[i]), 0, Key.Down) { RoutedEvent = Keyboard.KeyDownEvent };
+                ((UIElement)Focused()).RaiseEvent(down);
+                if (!down.Handled) await Move(FocusNavigationDirection.Down);
+                await Settle();
+                Assert.Same(boxes[i], Focused());
+                var place = boxes[i].TransformToAncestor(scroller).TransformBounds(new(boxes[i].RenderSize));
+                Assert.True(place.Top >= -0.5 && (place.Bottom <= scroller.ViewportHeight + 0.5 || place.Height > scroller.ViewportHeight), $"{i}: {place} in {scroller.ViewportHeight}");
+            }
+            await Move(FocusNavigationDirection.Down);
+            Assert.Contains(Focused(), boxes);
+            Assert.Equal(("web_shop", @"C:\Users\you\Projects\web_shop"), (Name(boxes[^1]), boxes[^1].ToolTip));
+
+            // Ticking leaves the keyboard where it is, and so does a count.
+            boxes[^1].Focus();
+            await Press(Key.Space);
+            while (model.Total != "1 K") await Task.Delay(20);
+            await model.CountAsync();
+            await Settle();
+            Assert.Equal((boxes[^1], true, "Filter: 1 project"), (Focused(), boxes[^1].IsChecked, Name(button)));
+
+            var root = (FrameworkElement)window.FindName("Root");
+            Rect Box(FrameworkElement e) => e.TransformToAncestor(root).TransformBounds(new(0, 0, e.ActualWidth, e.ActualHeight));
+            Inside<CheckBox>(models).First().IsChecked = true;
+            await Settle();
+            foreach (var one in Inside<FrameworkElement>(panel).Where(e => e is TextBlock or ButtonBase).Append(button)) Assert.InRange(Box(one).Right, 0, root.ActualWidth);
+            foreach (var text in Inside<TextBlock>(window).Where(t => t.IsVisible && t.Text.Length > 0 && t.TextWrapping == TextWrapping.NoWrap))
+            {
+                // The _ of an access key isn't drawn.
+                var needs = new TextBlock { Text = text.Text.Replace("_", ""), FontSize = text.FontSize, FontWeight = text.FontWeight, FontFamily = text.FontFamily };
+                needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
+            }
+            Assert.InRange(root.ActualHeight - scroller.ActualHeight, 1, root.ActualHeight / 2);
+
+            // At the end of a list the wheel moves the window.
+            scroller.ScrollToTop();
+            await Settle();
+            var list = Inside<ScrollViewer>(panel).Last();
+            list.ScrollToBottom();
+            await Settle();
+            Inside<CheckBox>(list).Last().RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, 0, -120) { RoutedEvent = Mouse.PreviewMouseWheelEvent });
+            await Settle();
+            Assert.True(scroller.VerticalOffset > 0);
+
+            everything.Focus();
+            everything.RaiseEvent(new(ButtonBase.ClickEvent));
+            await Settle();
+            Assert.Equal((button, false, false), (Focused(), everything.IsEnabled, boxes[^1].IsChecked));
+
+            // The box under the keyboard goes with its account.
+            boxes[^1].Focus();
+            all.RemoveAll(a => a.Name == "work");
+            await model.CountAsync();
+            await Settle();
+            Assert.Equal((button, 42), (Focused(), Inside<CheckBox>(projects).Count()));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    private sealed class ManyProjects : DemoBackend, IBackend
+    {
+        TokenCount IBackend.SavedTokens(Account account) => Count(account);
+        TokenCount IBackend.CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Count(account);
+        private static TokenUse Use(string project) => new(DateTimeOffset.Now, "a-model-with-a-rather-long-name", $@"C:\Users\you\Projects\{project}", "a", 0, 0, 0, 0, 1000);
+        private static TokenCount Count(Account account) => new(account switch
+        {
+            { Provider: Provider.Claude, IsDefault: true } => [.. Enumerable.Range(10, 40).Select(i => Use($"project-{i}")), .. new[] { "first", "second" }.Select(f => Use($@"a-long-name-without-any-spaces-for-the-{f}-folder\app"))],
+            { Provider: Provider.Claude, Name: "work" } => [Use("web_shop")],
+            _ => [],
+        }, DateTimeOffset.MinValue);
+    }
+
+    [Theory]
     [InlineData("en-GB")]
     [InlineData("th-TH")]
     [InlineData("ar-SA")]

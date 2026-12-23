@@ -1706,12 +1706,13 @@ public class AppTests
         await model.CloseChatAsync();
         Assert.True(model.IsSplit && model.Lines.All(l => l.Opens));
 
-        foreach (var other in new Action[] { () => model.Period = Period.All, () => model.Account = model.AccountChoices.First(a => a.Value == "Claude: work").Key, () => model.Split = SplitBy.Model, () => model.OwnTo = Now.LocalDateTime.Date.AddDays(1) })
+        foreach (var other in new Action[] { () => model.Period = Period.All, () => model.Account = model.AccountChoices.First(a => a.Value == "Claude: work").Key, () => model.Split = SplitBy.Model, () => model.Projects[0].IsChosen = true, () => model.OwnTo = Now.LocalDateTime.Date.AddDays(1) })
         {
             (model.Period, model.Account) = (Period.Week, "");
             await Open();
             other();
             await Until(() => model.IsSplit);
+            model.ShowEverything();
         }
 
         (model.Period, model.Account) = (Period.Week, "");
@@ -1822,6 +1823,100 @@ public class AppTests
         model.OwnTo = new(2030, 4, 30);
         await Until(() => model.Bars.Count == 4);
         Assert.Equal((new DateTime(2030, 1, 1).ToString("MMM yyyy"), new DateTime(2030, 4, 1).ToString("MMM yyyy")), (model.From, model.To));
+    }
+
+    [Fact]
+    public async Task Only_the_ticked_models_and_projects_count_everywhere()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] =
+        [
+            Used(Now.AddDays(-9), 500), Used(Now.AddDays(-9), 7000, "other-model"), Used(Now.AddDays(-1), 1000), Used(Now, 2000, project: @"C:\WORK\shop", chat: "b"),
+            Used(Now, 40_000, "other-model"), Used(Now, 90_000, project: @"D:\site", chat: "c"), Used(Now, 5000, "", "", "d"),
+        ];
+        var model = await Counted(backend, Now);
+        model.ByPrice = false;
+        Assert.Equal((false, "F_ilter"), (model.IsFiltered, model.FilterText));
+        // Letters large or small make one project of a folder.
+        Assert.Equal(["claude-opus-5-6", "Model not recorded", "other-model"], model.Models.Select(m => m.Name));
+        Assert.Equal(["Project not recorded", "shop", "site"], model.Projects.Select(p => p.Name));
+        Assert.Equal([null, @"C:\work\shop", @"D:\site"], model.Projects.Select(p => p.Path));
+
+        var (opus, shop) = (model.Models[0], model.Projects[1]);
+        (opus.IsChosen, shop.IsChosen) = (true, true);
+        Assert.Equal("F_ilter: 1 model, 1 project", model.FilterText);
+        await Until(() => model.Total == "3 K");
+        Assert.Equal("Tokens: 6 times the 7 days before", model.Change);
+        Assert.Equal([0, 0, 0, 0, 0, 0.5, 1], model.Bars.Select(b => b.Height));
+        Assert.Equal("3 K", Assert.Single(model.Lines).Tokens);
+        Assert.Equal(3, (await model.ExportAsync()).TrimEnd().Split('\n').Length);
+        Assert.StartsWith("Used on 3 days.", model.YearText);
+        Assert.Equal(500, model.Year!.Single(d => d.Date == DateOnly.FromDateTime(Now.LocalDateTime.AddDays(-9))).Sum.Total);
+
+        // The choices are the same ones after a count, or the keyboard would lose its place.
+        backend.Tokens["work"].Add(Used(Now, 1000, "a-new-model"));
+        await model.CountAsync();
+        Assert.Equal((4, opus, shop), (model.Models.Count, model.Models[1], model.Projects[1]));
+        Assert.Equal("3 K", model.Total);
+
+        (opus.IsChosen, shop.IsChosen, model.Models[0].IsChosen, model.Projects[2].IsChosen) = (false, false, true, true);
+        await Until(() => model.IsEmpty);
+        Assert.Equal((true, "No tokens fit this period and filter."), (model.CanFilter, model.EmptyText));
+        model.ShowEverything();
+        await Until(() => model.Total == "139 K");
+        Assert.DoesNotContain(model.Models.Concat(model.Projects), c => c.IsChosen);
+        Assert.Equal((false, "No tokens were used in this period."), (model.IsFiltered, model.EmptyText));
+    }
+
+    [Fact]
+    public async Task The_choices_go_beyond_the_lines_and_projects_of_one_name_show_their_path()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [.. Enumerable.Range(0, 60).Select(i => Used(Now.AddDays(-300), 1000, project: $@"C:\work\p{i}")), Used(Now, 1, project: @"C:\a\app"), Used(Now, 1, project: @"C:\b\App")];
+        var model = await Counted(backend, Now);
+        Assert.Equal(62, model.Projects.Count);
+        Assert.Equal([@"C:\a\app", @"C:\b\App", "p0"], model.Projects.Take(3).Select(p => p.Name));
+    }
+
+    [Fact]
+    public async Task What_an_account_took_with_it_no_longer_filters()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [Used(Now, 1000), Used(Now, 1000, "gone")];
+        backend.Tokens["default"] = [Used(Now, 5000), Used(Now, 3000, project: @"D:\site")];
+        var all = backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList();
+        var model = new TokensModel(backend, () => all, () => Now, default);
+        Assert.False(model.CanFilter);
+        model.IsFilterOpen = true;
+        Assert.False(model.IsFilterOpen);
+        await model.CountAsync();
+        Assert.True(model.CanFilter && model.IsFilterOpen);
+        model.Models.Single(m => m.Name == "gone").IsChosen = true;
+        model.Projects[0].IsChosen = true;
+        await Until(() => model.Total == "1 K");
+        all.RemoveAll(a => a.Name == "work");
+        await model.CountAsync();
+        Assert.Equal(("5 K", "F_ilter: 1 project"), (model.Total, model.FilterText));
+        Assert.Single(model.Models);
+        // Neither has the other account's choices.
+        model.Projects[0].IsChosen = false;
+        model.Projects[1].IsChosen = true;
+        await Until(() => model.Total == "3 K");
+        model.Account = model.AccountChoices.First(a => a.Value == "Claude: new").Key;
+        await Until(() => !model.CanFilter);
+        Assert.False(model.IsFiltered);
+    }
+
+    [Fact]
+    public async Task A_filter_does_not_hide_that_chats_may_be_missing()
+    {
+        var backend = new FakeBackend { Whole = Now.AddDays(-10) };
+        backend.Tokens["work"] = [Used(Now.AddDays(-9), 500), Used(Now, 1000), Used(Now, 1000, "other-model")];
+        var model = await Counted(backend, Now);
+        model.Models[0].IsChosen = true;
+        await Until(() => model.Total == "1 K");
+        Assert.Equal("", model.Change);
+        Assert.StartsWith("Used on at least 2 days.", model.YearText);
     }
 
     [Fact]

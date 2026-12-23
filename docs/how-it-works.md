@@ -183,8 +183,15 @@ missing, so the window compares two periods only when it knows that both are com
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
 
+**Filter** narrows all figures, the calendar and the exported file to the models and projects
+you tick. The lists hold everything the chosen accounts ever used, and what another account
+used leaves the filter when you change the account. A filter is not saved, so
+the window always opens with everything. In the command, `--model` takes a name as `--by-model`
+shows it, and `--project` takes a folder's name or full path. A folder's name counts every folder
+of that name.
+
 The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
-account. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
+account and filter. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
 as going on until a day has passed without any. The four strengths of colour are quarters of the
 days with use, by price or by tokens. If chats may be missing from part of the year, the window
 says from when it is complete. All of it is worked out from the counts above, so nothing more is

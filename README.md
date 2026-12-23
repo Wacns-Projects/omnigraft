@@ -49,7 +49,8 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - See a year of activity at a glance, with your streaks of days in a row.
-- Look at today, the last 7 or 30 days, all time or your own dates.
+- Look at today, the last 7 or 30 days, all time or your own dates, and at only some
+  models or projects.
 - See what they would cost through the API, how much came from the cache and how that
   compares with the period before.
 - Save the figures as a spreadsheet file.
@@ -142,6 +143,7 @@ letters, digits, `-` and `_`.
 | `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
+| `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |

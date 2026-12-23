@@ -56,6 +56,63 @@ public sealed class TokensTests : IDisposable
         Assert.Equal((10, 2000, 100, 200, "a", @"C:\work\shop"), (first.Input, first.CacheRead, first.CacheWrite, first.CacheWriteLong, first.Session, first.Project));
     }
 
+    /// Runs the real command for a made-up account. Never without its name, or it would count this PC's own chats.
+    private async Task<(int Exit, string Said, string Problem)> Command(params string[] args)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe"), ["tokens", "claude", "work", .. args])
+        {
+            CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, Environment = { ["OMNIGRAFT_HOME"] = root },
+        })!;
+        var (said, problem) = (process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
+        await process.WaitForExitAsync();
+        return (process.ExitCode, await said, await problem);
+    }
+
+    [Fact]
+    public async Task TheCommandCountsOnlyTheChosenDaysModelsAndProjects()
+    {
+        static string At(int day, int hour, int minute) => new DateTime(2030, 5, day, hour, minute, 0, DateTimeKind.Local).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ", System.Globalization.CultureInfo.InvariantCulture);
+        var work = new AccountStore(root).Add(Provider.Claude, "work");
+        var folder = Path.Combine(work.HomeDir!, "projects", "p");
+        Claude("a.jsonl", Reply("1", 1, at: At(7, 23, 59)) + Reply("2", 2, at: At(8, 0, 0)) + Reply("3", 4, "Other-Model", At(10, 23, 59)) + Reply("4", 8, at: At(11, 0, 0)), folder);
+        Claude("b.jsonl", Reply("5", 16, at: At(9, 12, 0), cwd: "D:\\\\other\\\\my shop"), folder);
+        Claude("c.jsonl", Reply("6", 0, at: At(9, 12, 0), extra: ""","iterations":[{"type":"advisor_message","output_tokens":32}]""", cwd: ""), folder);
+        async Task<long> Output(params string[] args)
+        {
+            var (exit, said, problem) = await Command([.. args, "--json"]);
+            Assert.True(exit == 0, problem);
+            return System.Text.Json.JsonDocument.Parse(said).RootElement.EnumerateArray().Sum(g => g.GetProperty("output").GetInt64());
+        }
+        Assert.Equal(63, await Output());
+        Assert.Equal(54, await Output("--from", "2030-05-08", "--to", "2030-05-10"));
+        Assert.Equal(62, await Output("--from", "2030-05-08"));
+        Assert.Equal(1, await Output("--to", "2030-05-07"));
+        Assert.Equal(4, await Output("--model", "other-model"));
+        Assert.Equal(36, await Output("--model", "other-model", "--by-model", "--model", "unknown"));
+        Assert.Equal(15, await Output("--project", "SHOP"));
+        Assert.Equal(31, await Output("--project", "c:/work/shop/", "--project", "my shop"));
+        Assert.Equal(32, await Output("--project", "unknown"));
+        Assert.Equal(2, await Output("--model", "claude-opus-5-6", "--project", "shop", "--from", "2030-05-08", "--to", "2030-05-10"));
+        Assert.Equal(0, await Output("--project", "hop"));
+
+        Assert.Contains("--by-project", (await Command("--project", "hop")).Said);
+        Assert.Equal(2, (await Command("--model", "other-model", "--csv")).Said.TrimEnd().Split('\n').Length);
+        foreach (var (args, why) in new (string[], string)[]
+        {
+            (["--from", "08/05/2030"], "--from needs a date like 2026-12-31, not '08/05/2030'."),
+            (["--to"], "--to needs a date"),
+            (["--from", "2030-05-08", "--from", "2030-05-09"], "Use --from only once."),
+            (["--from", "2030-05-08", "--to", "2030-05-07"], "must not be after"),
+            (["--week", "--to", "2030-05-07"], "can't be combined with --week"),
+            (["--model", "--json"], "--model needs a model name."),
+        })
+        {
+            var (exit, _, problem) = await Command(args);
+            Assert.Equal(2, exit);
+            Assert.Contains(why, problem);
+        }
+    }
+
     [Fact]
     public void AnAdvisorsTokensAreCountedForItsOwnModel()
     {

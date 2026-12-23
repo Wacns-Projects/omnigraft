@@ -30,6 +30,9 @@ internal static class Help
                                              An account is read at most once a minute
           tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API
               --today, --week, --month       Only today, the last 7 days or the last 30
+              --from <date>, --to <date>     Only these days, both included, written like 2026-12-31
+              --model <name>                 Only this model. Can be used more than once
+              --project <folder>             Only this folder, by its name or full path. Can be used more than once
               --by-model, --by-project, --by-day
               --json, --csv                  For other programs. --csv lists every reply
               --csv --out <file>             Save that list as a file for a spreadsheet.

@@ -71,6 +71,31 @@
           </DataTrigger>
         </DataTemplate.Triggers>
       </DataTemplate>
+
+      <Style x:Key="Choices" TargetType="ItemsControl">
+        <!-- One stop for Tab, however many there are. The arrow keys move between them. -->
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+        <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ItemTemplate">
+          <Setter.Value>
+            <DataTemplate DataType="{x:Type local:FilterChoice}">
+              <!-- A text of its own, or the first _ in a name would become an access key. -->
+              <CheckBox IsChecked="{Binding IsChosen}" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Path}">
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+              </CheckBox>
+            </DataTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <Style x:Key="ChoiceScroller" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+        <!-- Cuts a line in half, which shows that there are more. -->
+        <Setter Property="MaxHeight" Value="176" />
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Focusable" Value="False" />
+        <EventSetter Event="PreviewMouseWheel" Handler="PassWheelOn" />
+      </Style>
     </ResourceDictionary>
   </Window.Resources>
   <Window.InputBindings>
@@ -87,7 +112,7 @@
       <!-- Wraps, so that every button stays in reach with large text. -->
       <WrapPanel>
         <Button Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
-        <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period and account as a file for a spreadsheet" />
+        <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period, account and filter as a file for a spreadsheet" />
         <Button Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="0,2,12,2" ToolTip="Forgets the counts and makes them again" />
         <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
       </WrapPanel>
@@ -109,6 +134,8 @@
             <ComboBoxItem Content="By price"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
             <ComboBoxItem Content="By tokens"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
           </ComboBox>
+          <ToggleButton x:Name="FilterButton" Content="{Binding FilterText}" IsChecked="{Binding IsFilterOpen}" IsEnabled="{Binding CanFilter}" Margin="0,0,8,8"
+                        ToolTip="Show only some models or projects" AutomationProperties.HelpText="Shows or hides the lists of models and projects" />
         </WrapPanel>
         <StackPanel Visibility="{Binding IsOwn, Converter={StaticResource Shown}}">
           <WrapPanel>
@@ -125,9 +152,24 @@
                      Visibility="{Binding DateProblem, Converter={StaticResource HasText}}" />
         </StackPanel>
 
+        <Border x:Name="FilterPanel" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding IsFilterOpen, Converter={StaticResource Shown}}">
+          <StackPanel>
+            <TextBlock Text="Show only what you tick. With nothing ticked in a list, all of it is shown. The arrow keys move within a list." Style="{StaticResource Quiet}" Margin="0,0,0,8" />
+            <TextBlock Text="Models" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level2" />
+            <ScrollViewer Style="{StaticResource ChoiceScroller}">
+              <ItemsControl x:Name="ModelList" Style="{StaticResource Choices}" ItemsSource="{Binding Models}" AutomationProperties.Name="Models" />
+            </ScrollViewer>
+            <TextBlock Text="Projects" FontWeight="SemiBold" Margin="0,10,0,0" AutomationProperties.HeadingLevel="Level2" />
+            <ScrollViewer Style="{StaticResource ChoiceScroller}">
+              <ItemsControl x:Name="ProjectList" Style="{StaticResource Choices}" ItemsSource="{Binding Projects}" AutomationProperties.Name="Projects" />
+            </ScrollViewer>
+            <Button x:Name="EverythingButton" Content="Show _all" Click="ShowEverything" IsEnabled="{Binding IsFiltered}" HorizontalAlignment="Left" Margin="0,10,0,0" AutomationProperties.Name="Show all models and projects" />
+          </StackPanel>
+        </Border>
+
         <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Assertive"
                    Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
-        <TextBlock Text="No tokens were used in this period." Margin="0,16" Visibility="{Binding IsEmpty, Converter={StaticResource Shown}}" />
+        <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" Margin="0,16" Visibility="{Binding IsEmpty, Converter={StaticResource Shown}}" />
 
         <StackPanel Visibility="{Binding HasUse, Converter={StaticResource Shown}}">
           <Border Style="{StaticResource Card}" Margin="0,4,0,12">

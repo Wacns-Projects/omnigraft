@@ -74,11 +74,12 @@ internal partial class TokensWindow : Window
         {
             if (e.PropertyName is not "" || FocusManager.GetFocusedElement(this) is not { } held) return;
             var place = Holder(held);
-            if (held is Hyperlink || held == BackButton) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            if (held is Hyperlink or CheckBox || held == BackButton) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 if (place is not { IsVisible: false }) return;
                 // Taking the keyboard would bring this window in front of the one in use.
-                if (IsActive) FindPlace(); else lost = true;
+                if (!IsActive) lost = true;
+                else if (held is not CheckBox || !FilterButton.Focus()) FindPlace();
             });
         };
         // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
@@ -141,6 +142,22 @@ internal partial class TokensWindow : Window
     {
         BackButton.Focus();
         await model.CloseChatAsync();
+    }
+
+    private void ShowEverything(object sender, RoutedEventArgs e)
+    {
+        // The button is of no use now, and would take the keyboard's place with it.
+        FilterButton.Focus();
+        model.ShowEverything();
+    }
+
+    /// A list keeps the wheel even at its end, and the window would seem stuck.
+    private void PassWheelOn(object sender, MouseWheelEventArgs e)
+    {
+        var list = (ScrollViewer)sender;
+        if (e.Delta > 0 ? list.VerticalOffset > 0 : list.VerticalOffset < list.ScrollableHeight) return;
+        e.Handled = true;
+        Scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
     }
 
     private async void Count(object sender, RoutedEventArgs e) => await model.CountAsync();

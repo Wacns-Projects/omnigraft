@@ -47,8 +47,10 @@ static async Task<int> Dispatch(string[] args)
         case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
         case "tokens":
             var file = TakeValue(ref rest, "--out", "a file name");
-            return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month] [--by-model|--by-project|--by-day] [--json|--csv [--out <file>]]", 0, 2,
-                "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"), file);
+            var (from, to) = (TakeDate(ref rest, "--from"), TakeDate(ref rest, "--to"));
+            var (models, projects) = (TakeValues(ref rest, "--model", "a model name"), TakeValues(ref rest, "--project", "a folder"));
+            return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month|--from <date> --to <date>] [--model <name>] [--project <folder>] [--by-model|--by-project|--by-day] [--json|--csv [--out <file>]]", 0, 2,
+                "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"), file, from, to, models, projects);
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
@@ -58,14 +60,27 @@ static async Task<int> Dispatch(string[] args)
     }
 }
 
-static string? TakeValue(ref string[] args, string option, string what)
+static string? TakeValue(ref string[] args, string option, string what) =>
+    TakeValues(ref args, option, what) is var given && given.Count < 2 ? given.FirstOrDefault() : throw new UsageError($"Use {option} only once.");
+
+static List<string> TakeValues(ref string[] args, string option, string what)
 {
-    var at = Array.FindIndex(args, a => a.Equals(option, StringComparison.OrdinalIgnoreCase));
-    if (at < 0) return null;
-    if (at + 1 == args.Length || args[at + 1].Length == 0 || args[at + 1][0] == '-') throw new UsageError($"{option} needs {what}.");
-    var value = args[at + 1];
-    args = [.. args[..at], .. args[(at + 2)..]];
-    return value;
+    var values = new List<string>();
+    while (Array.FindIndex(args, a => a.Equals(option, StringComparison.OrdinalIgnoreCase)) is >= 0 and var at)
+    {
+        if (at + 1 == args.Length || args[at + 1].Length == 0 || args[at + 1][0] == '-') throw new UsageError($"{option} needs {what}.");
+        values.Add(args[at + 1]);
+        args = [.. args[..at], .. args[(at + 2)..]];
+    }
+    return values;
+}
+
+static DateTime? TakeDate(ref string[] args, string option)
+{
+    const string what = "a date like 2026-12-31";
+    if (TakeValue(ref args, option, what) is not { } text) return null;
+    return DateTime.TryParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var day)
+        ? day : throw new UsageError($"{option} needs {what}, not '{text}'.");
 }
 
 static Input Read(string[] args, string usage, int least, int most, params string[] options)
@@ -242,11 +257,13 @@ static async Task<int> ShowUsage(Input input)
     return readings.All(r => r.Error is not null) ? 1 : 0;
 }
 
-static int Tokens(Input input, string? file)
+static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<string> models, List<string> projects)
 {
     string? One(params string[] options) => options.Where(input.Has).ToList() is var given && given.Count < 2 ? given.FirstOrDefault()
         : throw new UsageError($"Choose one of {string.Join(", ", options)}.");
     var (period, by, form) = (One("--today", "--week", "--month"), One("--by-model", "--by-project", "--by-day"), One("--json", "--csv"));
+    if (period is not null && (from ?? to) is not null) throw new UsageError($"--from and --to can't be combined with {period}.");
+    if (from > to) throw new UsageError("The day in --from must not be after the day in --to.");
     if (file is not null && form != "--csv") throw new UsageError("--out works only with --csv.");
     if (form == "--csv" && by is not null) throw new UsageError("--csv lists every reply, so it can't be combined with --by-model, --by-project or --by-day.");
     if (input.Words.Length > 0 && !TokenLog.Supports(App(input.Words[0])))
@@ -257,8 +274,16 @@ static int Tokens(Input input, string? file)
 
     var first = period switch
     {
-        "--today" => DateTime.Today, "--week" => DateTime.Today.AddDays(-6), "--month" => DateTime.Today.AddDays(-29), _ => DateTime.MinValue,
+        "--today" => DateTime.Today, "--week" => DateTime.Today.AddDays(-6), "--month" => DateTime.Today.AddDays(-29), _ => from ?? DateTime.MinValue,
     };
+    // Names as this command prints them. A folder can also be given without its path.
+    projects = projects.Select(p => p.Replace('/', '\\').TrimEnd('\\')).ToList();
+    bool Fits(TokenUse use)
+    {
+        var (day, model, project) = (use.At.LocalDateTime.Date, use.Model.Length > 0 ? use.Model : "unknown", use.Project.Length > 0 ? use.Project : "unknown");
+        return day >= first && !(day > to) && (models.Count == 0 || models.Contains(model, StringComparer.OrdinalIgnoreCase))
+            && (projects.Count == 0 || projects.Any(p => p.Equals(project, StringComparison.OrdinalIgnoreCase) || !p.Contains('\\') && project.EndsWith('\\' + p, StringComparison.OrdinalIgnoreCase)));
+    }
     var log = new TokenLog(store.Root);
     var uses = new List<(Account Account, TokenUse Use)>();
     foreach (var account in accounts)
@@ -269,7 +294,7 @@ static int Tokens(Input input, string? file)
         {
             if ((int)(part * 100) is var now && now > shown) Console.Error.Write($"\rCounting {Title(account)}: {shown = now}% ");
         });
-        uses.AddRange(log.Update(account, progress).Uses.Where(u => u.At.LocalDateTime >= first).Select(u => (account, u)));
+        uses.AddRange(log.Update(account, progress).Uses.Where(Fits).Select(u => (account, u)));
         if (shown >= 0) Console.Error.WriteLine();
     }
     if (file is not null)
@@ -301,7 +326,12 @@ static int Tokens(Input input, string? file)
         }));
         return 0;
     }
-    if (groups.Count == 0) { Console.WriteLine("No tokens were found for this time."); return 0; }
+    if (groups.Count == 0)
+    {
+        Console.WriteLine(models.Count + projects.Count == 0 ? "No tokens were found for this time."
+            : "No tokens were found for this time, model and project. Use names in full, as --by-model and --by-project show them.");
+        return 0;
+    }
     var all = TokenSum.Of(uses.Select(u => u.Use));
     string[] Line(string name, TokenSum sum) =>
         [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
