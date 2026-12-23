@@ -37,6 +37,18 @@ public sealed partial class TokensWindowTests
         if (!e.Handled) on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
     }
 
+    /// Doesn't end a search before it may, or a slow PC would never see one that goes on.
+    private sealed class HeldSearch : DemoBackend, IBackend
+    {
+        public ManualResetEventSlim MayEnd { get; } = new();
+
+        void IBackend.SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+        {
+            SearchChats(chats, words, found, progress, cancel);
+            MayEnd.Wait(cancel);
+        }
+    }
+
     [Theory]
     [InlineData(360, 1)]
     [InlineData(720, 1)]
@@ -48,7 +60,8 @@ public sealed partial class TokensWindowTests
         TextSize.Scale = scale;
         try
         {
-            var main = new MainModel(new DemoBackend());
+            var backend = new HeldSearch();
+            var main = new MainModel(backend);
             await main.LoadAsync();
             var model = main.Chats();
             (Chat Chat, string Words, StepPlace? Place)? opened = null;
@@ -89,6 +102,7 @@ public sealed partial class TokensWindowTests
             model.Search = "discount";
             await Until(window, () => model.IsSearching && model.Status.Contains('%'));
             Fits();
+            backend.MayEnd.Set();
             await Until(window, () => !model.IsSearching);
             Fits();
             Assert.Contains(Inside<TextBlock>(list), t => t.Inlines.OfType<System.Windows.Documents.Run>().Any(r => r.Text == "discount" && r.FontWeight == FontWeights.SemiBold));
