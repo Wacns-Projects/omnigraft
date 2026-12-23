@@ -8,7 +8,7 @@ type(area): what changes
 ```
 
 - Start with one of the types below, in lower case.
-- The area is optional: `accounts`, `usage`, `tokens`, `window`, `tray`, `cli`, `update`, `docs` or `release`.
+- The area is optional: `accounts`, `usage`, `tokens`, `chats`, `window`, `tray`, `cli`, `update`, `docs` or `release`.
 - Say what changes for the person using it, in 72 characters or fewer, without a full stop.
 - Add `!` before the colon if something that worked before now works differently, and explain it in the
   description.
