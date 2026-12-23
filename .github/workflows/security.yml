@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
   schedule:
     - cron: '41 4 * * 1' # new kinds of problems are found in old code too
 
@@ -40,6 +41,7 @@ jobs:
           category: /language:${{ matrix.language }}
 
   dependencies:
+    # In the merge queue it is skipped, which counts as passed, as it was done for the pull request.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
