@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## 0.4.0
+## 0.3.4
 
 - Updates install without a window of their own, whose **OK** button did nothing. OmniGraft closes
   and opens again as the new version, and says so if that didn't work.

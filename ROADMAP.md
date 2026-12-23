@@ -17,6 +17,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3.1 | Limits and the account list | Done |
 | 0.3.2 | History, subscriptions and deeper figures | Done |
 | 0.3.3 | Faster updates | Done |
+| 0.3.4 | Quieter updates | Done |
 | 0.4 | Find and read conversations | 4 |
 | 0.4.1 | A closer look at conversations | 9 |
 | 0.4.2 | Working agents | 4 |
@@ -160,9 +161,12 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 - [x] **New versions are noticed within minutes**: Looks for a new version every 15 minutes, without asking GitHub more than it allows.
 
-## 0.4: Find and read conversations
+## 0.3.4: Quieter updates
 
 - [x] **Updates without an extra window**: OmniGraft closes, installs the update and opens again, and says so if that failed.
+
+## 0.4: Find and read conversations
+
 - [ ] **List of all local conversations**: Shows past coding conversations of every account in one list, grouped by project, date or app.
 - [ ] **Search all conversations**: Finds a past conversation by its words, title, folder or ID across all accounts.
 - [ ] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with an outline, filters and find.
