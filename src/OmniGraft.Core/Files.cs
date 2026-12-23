@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -58,7 +60,8 @@ public static class Files
     /// Readers see the old file or the new one, never half of it.
     public static void WriteAtomic(string path, string text) => WriteAtomic(path, Encoding.UTF8.GetBytes(text));
 
-    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes, bool replace = true)
+    /// With isPrivate, other users of the PC can't read it, whatever the folder lets them.
+    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes, bool replace = true, bool isPrivate = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -67,6 +70,8 @@ public static class Files
             // Not CreateNew: seen on Windows 11 build 26300 to fail with "already exists" in a folder reached through a junction.
             using (var file = new FileStream(temp, FileMode.Create))
             {
+                // Before anything is in it.
+                if (isPrivate) OnlyForMe(temp);
                 file.Write(bytes);
                 // On the disk before the rename, or a power cut could leave an empty file.
                 file.Flush(flushToDisk: true);
@@ -74,6 +79,16 @@ public static class Files
             Retry(() => { File.Move(temp, path, replace); return true; });
         }
         finally { File.Delete(temp); }
+    }
+
+    private static void OnlyForMe(string file)
+    {
+        using var me = WindowsIdentity.GetCurrent();
+        var access = new FileSecurity();
+        access.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        foreach (var who in new[] { me.User!, new(WellKnownSidType.LocalSystemSid, null), new(WellKnownSidType.BuiltinAdministratorsSid, null) })
+            access.AddAccessRule(new(who, FileSystemRights.FullControl, AccessControlType.Allow));
+        new FileInfo(file).SetAccessControl(access);
     }
 
     /// Has Windows store what is written into a folder from now on in less space. Not every disk can, and then nothing changes.

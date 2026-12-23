@@ -20,7 +20,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     private readonly Lock gate = new();
 
     // Short, because the paths inside can be long. An id comes from a record, and could be any text.
-    private static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToUpperInvariant())))[..16];
+    internal static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToUpperInvariant())))[..16];
     internal string FolderOf(Account account) => Path.Combine(root, "kept", $"{Providers.Key(account.Provider)}-{Hash(Files.Full(TokenRecords.Home(account)))}");
     private static string IndexIn(string folder) => Path.Combine(folder, "kept.json");
     internal string FolderOf(Chat chat) => chat.IsKeptCopy ? chat.Home.HomeDir! : Path.Combine(FolderOf(chat.Home), Hash(chat.Id));
