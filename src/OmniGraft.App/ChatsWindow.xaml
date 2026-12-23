@@ -82,6 +82,7 @@
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <WrapPanel>
         <Button x:Name="OpenButton" Content="_Open" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,2,8,2" ToolTip="Read the selected conversation (Enter)" AutomationProperties.Name="Open the selected conversation" />
+        <Button x:Name="SortButton" Content="Organi_se" Click="ShowSorting" IsEnabled="{Binding CanOpen}" Margin="0,2,8,2" ToolTip="Pin, rename, tag or hide the selected conversations. Hold Ctrl or Shift to select several" AutomationProperties.Name="Organise the selected conversations" />
         <Button x:Name="RefreshButton" Content="_Refresh" Command="NavigationCommands.Refresh" Margin="0,2,8,2" ToolTip="Look for new conversations (F5)" AutomationProperties.Name="Refresh the list" />
       </WrapPanel>
     </Border>
@@ -105,6 +106,10 @@
             <ComboBoxItem Content="App" Tag="{x:Static local:GroupBy.App}" />
           </ComboBox>
         </DockPanel>
+        <DockPanel Margin="16,0,0,8">
+          <Label Content="Sho_w" Target="{Binding ElementName=ViewBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
+          <ComboBox x:Name="ViewBox" MinWidth="100" MaxWidth="260" ItemsSource="{Binding ViewChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding View}" ToolTip="All but the hidden ones, or those with a tag" AutomationProperties.Name="Show" />
+        </DockPanel>
       </WrapPanel>
       <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Assertive"
                  Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
@@ -119,7 +124,7 @@
     <Grid>
       <!-- Never inside a panel that scrolls, or every row would be made at once. -->
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource Chat}" ItemContainerStyle="{StaticResource Row}"
-               Background="Transparent" BorderThickness="0" Padding="0" KeyDown="ListKey" TextSearch.TextPath="Title" AutomationProperties.Name="Conversations"
+               Background="Transparent" BorderThickness="0" Padding="0" KeyDown="ListKey" SelectionMode="Extended" ContextMenuOpening="ShowSorting" TextSearch.TextPath="Title" AutomationProperties.Name="Conversations"
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
       <StackPanel Margin="24,16" Visibility="{Binding EmptyText, Converter={StaticResource HasText}}">
