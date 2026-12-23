@@ -220,5 +220,8 @@ public sealed class AskPipeTests : IDisposable
         Assert.Equal("", await Call(Asked(mode: "dontAsk")));
         Assert.Equal("", await Call(Asked(input: $"{{\"command\":\"{new string('x', HookCall.Longest)}\"}}")));
         Assert.Contains("allow", await Call(Asked(input: $"{{\"command\":\"{new string('x', HookCall.Longest / 2)}\"}}")));
+        // These take three and six times as much between the two.
+        Assert.Contains("allow", await Call(Asked(input: $"{{\"command\":\"{new string('é', HookCall.Longest / 2 - 1000)}\"}}")));
+        Assert.Contains("allow", await Call(Asked(input: $"{{\"command\":\"{new string('\'', HookCall.Longest - 1000)}\"}}")));
     }
 }

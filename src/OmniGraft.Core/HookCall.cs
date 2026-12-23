@@ -25,6 +25,8 @@ public sealed record HookAnswer(HookDecision Do, string Say = "", IReadOnlyDicti
 public static class HookCall
 {
     public const int Longest = 1 << 20;
+    /// One byte of a request can take six between the two, such as \u0027, and some words of our own come on top.
+    private const int LongestSent = 6 * Longest + (1 << 16);
     /// Claude Code ends the command after 600 seconds.
     public const int Seconds = 600;
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300);
@@ -174,7 +176,7 @@ public static class HookCall
         var length = new byte[4];
         if (await pipe.ReadAtLeastAsync(length, 4, false, stop) < 4) return null;
         var size = BinaryPrimitives.ReadInt32LittleEndian(length);
-        if (size is <= 0 or > 2 * Longest) return null;
+        if (size is <= 0 or > LongestSent) return null;
         var message = new byte[size];
         return await pipe.ReadAtLeastAsync(message, size, false, stop) < size ? null : message;
     }
