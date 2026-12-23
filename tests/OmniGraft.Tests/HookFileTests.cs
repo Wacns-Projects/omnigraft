@@ -363,6 +363,24 @@ public sealed class HookFileTests : IDisposable
     }
 
     [Fact]
+    public void OtherUsersCannotReadTheBackup()
+    {
+        Save("{}");
+        var own = Directory.CreateDirectory(Path.Combine(root, "own"));
+        var open = own.GetAccessControl();
+        var world = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+        open.AddAccessRule(new(world, FileSystemRights.Read, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+        own.SetAccessControl(open);
+        hook.Add(account);
+        bool IsOpen(string ending) => new FileInfo(Assert.Single(Kept, f => f.EndsWith(ending))).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Any(r => r.IdentityReference == world);
+        Assert.True(IsOpen(".json"));
+        Assert.False(IsOpen(".backup"));
+        Assert.Equal("{}", File.ReadAllText(Kept.Single(f => f.EndsWith(".backup"))));
+        hook.Remove(account);
+        Assert.Empty(Kept);
+    }
+
+    [Fact]
     public void RemoveAllGoesOnAfterAFailure()
     {
         Account broken = Named("broken"), never = Named("never"), gone = Named("gone");

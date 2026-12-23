@@ -220,7 +220,8 @@ public sealed class HookFile(AccountStore store, string program, string instance
     {
         Directory.CreateDirectory(Own);
         if (before is null) File.Delete(BackupOf(home));
-        else Files.WriteAtomic(BackupOf(home), before);
+        // The settings can hold keys.
+        else Files.WriteAtomic(BackupOf(home), before, isPrivate: true);
         Files.WriteAtomic(NoteOf(home), JsonSerializer.Serialize(note));
     }
 
