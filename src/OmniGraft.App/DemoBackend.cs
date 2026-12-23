@@ -229,6 +229,7 @@ internal class DemoBackend : IBackend
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }
     public Task<string?> FindUpdate() => Task.FromResult<string?>(null);
+    public Task<string?> NewestVersion() => Task.FromResult<string?>(null);
     public bool Metered => false;
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => Task.CompletedTask;
     public void InstallUpdateAfterExit() { }

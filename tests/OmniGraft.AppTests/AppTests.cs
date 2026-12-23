@@ -1339,6 +1339,49 @@ public class AppTests
     }
 
     [Fact]
+    public async Task A_new_version_is_noticed_within_minutes_by_a_quick_look()
+    {
+        var backend = new FakeBackend();
+        var time = Now;
+        var model = new MainModel(backend, () => time);
+        var alerts = new List<string>();
+        model.Alert += (title, _) => alerts.Add(title);
+        async Task After(int minutes) { time = time.AddMinutes(minutes); await model.CheckForUpdateAsync(); }
+        await After(0);
+        Assert.Equal((1, 0), (backend.UpdateChecks, backend.Looks));
+        await After(14);
+        Assert.Equal(0, backend.Looks);
+        await After(1);
+        // Nothing newer, no answer, or an older one: the full check waits.
+        foreach (var seen in new[] { MainModel.VersionNumber, "0.0.1", "soon" }) { backend.NewVersion = seen; await After(15); }
+        Assert.Equal((1, 4), (backend.UpdateChecks, backend.Looks));
+
+        backend.NewVersion = "9.0.0";
+        await After(15);
+        Assert.Equal((2, true), (backend.UpdateChecks, model.UpdateIsReady));
+        Assert.Equal(["OmniGraft 9.0.0 is ready"], alerts);
+        // It is on offer already.
+        await After(15);
+        Assert.Equal((2, 6), (backend.UpdateChecks, backend.Looks));
+        backend.NewVersion = "9.1.0";
+        await After(15);
+        Assert.Equal("OmniGraft 9.1.0 is ready. Restart to install it.", model.UpdateOffer);
+
+        model.ChecksForUpdates = false;
+        await After(15);
+        Assert.Equal(7, backend.Looks);
+    }
+
+    [Theory]
+    [InlineData("""{"Assets":[{"PackageId":"OmniGraft","Version":"0.3.9","Type":"Full"},{"Version":"0.3.10","Type":"Delta"}]}""", "0.3.10")]
+    [InlineData("""{"Assets":[]}""", null)]
+    [InlineData("""{"Assets":[{"Version":"new"}]}""", null)]
+    [InlineData("""{"Assets":3}""", null)]
+    [InlineData("""[]""", null)]
+    [InlineData("<html>", null)]
+    public void The_newest_version_is_read_from_the_file_of_the_release(string file, string? newest) => Assert.Equal(newest, Updates.Newest(file));
+
+    [Fact]
     public async Task A_check_that_fails_is_tried_again_and_a_good_one_waits()
     {
         var backend = new FakeBackend { CheckAnswer = new() };
@@ -1355,6 +1398,10 @@ public class AppTests
         Assert.Equal(("No connection.", true), (model.UpdateStatus, model.CanCheck));
         Assert.Equal((1, true), (answers, model.UpdateFailed));
         backend.CheckAnswer = null;
+        time = time.AddMinutes(14);
+        await model.CheckForUpdateAsync();
+        Assert.Equal(1, backend.UpdateChecks);
+        time = time.AddMinutes(1);
         await model.CheckForUpdateAsync();
         Assert.Equal((2, MainModel.Version, false), (backend.UpdateChecks, model.UpdateStatus, model.UpdateFailed));
         time = time.AddHours(11);

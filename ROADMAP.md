@@ -16,6 +16,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
 | 0.3.2 | History, subscriptions and deeper figures | Done |
+| 0.3.3 | Faster updates | Done |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -147,6 +148,10 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
 - [x] **Faster counting**: Counts tokens on as many processor cores as other programs leave free.
 - [x] **List a shared ChatGPT account once**: Entries signed in to the same ChatGPT account are read once and show their limits once. Settings can show them at each entry instead.
+
+## 0.3.3: Faster updates
+
+- [x] **New versions are noticed within minutes**: Looks for a new version every 15 minutes, without asking GitHub more than it allows.
 
 ## 0.4: Chats and working agents
 

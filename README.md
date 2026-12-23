@@ -118,7 +118,7 @@ Prefer not to install? Download the portable zip, unpack the whole folder and ru
 
 ### Updates
 
-The installed app checks GitHub when it starts and twice a day. It downloads a new version
+The installed app checks GitHub when it starts and looks for a new version every 15 minutes. It downloads one
 by itself and installs it when you choose **Restart now**. On a metered connection it asks
 before downloading. Your accounts are kept, and you can turn this off in **Settings**.
 

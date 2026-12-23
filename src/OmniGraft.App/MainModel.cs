@@ -38,8 +38,10 @@ internal sealed class MainModel : Observable
     private string updateMessage = "";
     private bool checking, updating, checkAsked, updateFailed;
     private DateTimeOffset answered;
-    private DateTimeOffset? lastChecked;
+    private DateTimeOffset? lastChecked, lastLooked;
     private static readonly TimeSpan ChecksEvery = TimeSpan.FromHours(12);
+    /// How often it looks whether a new version is out, or tries a check again that had no answer.
+    private static readonly TimeSpan LooksForUpdatesEvery = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan AnswerStaysFor = TimeSpan.FromMinutes(5);
 
     public MainModel(IBackend backend, Func<DateTimeOffset>? now = null)
@@ -321,8 +323,15 @@ internal sealed class MainModel : Observable
         // A check that is already running answers the person too.
         checkAsked |= asked && !updating;
         if (checking || updating) return;
-        // Counted from the last answer, so that a check without a connection is tried again soon.
-        if (!asked && (!Settings.CheckForUpdates || now() - lastChecked < ChecksEvery)) return;
+        if (!asked)
+        {
+            if (!Settings.CheckForUpdates || now() - lastLooked < LooksForUpdatesEvery) return;
+            lastLooked = now();
+            // Counted from the last answer, so that a check without a connection is tried again soon.
+            if (now() - lastChecked < ChecksEvery && !await IsNewerOutAsync()) return;
+            // The person may have asked meanwhile.
+            if (checking || updating) return;
+        }
         checking = true;
         UpdateStateChanged();
         ClearUpdateMessage();
@@ -354,6 +363,10 @@ internal sealed class MainModel : Observable
             UpdateStateChanged();
         }
     }
+
+    /// Whether a version is out that isn't on offer yet.
+    private async Task<bool> IsNewerOutAsync() =>
+        await Task.Run(backend.NewestVersion) is { } newest && newest != newVersion && System.Version.TryParse(newest, out var there) && there > System.Version.Parse(VersionNumber);
 
     private string Offered(string version) =>
         UpdateIsReady ? $"OmniGraft {version} is ready. Restart to install it." : $"OmniGraft {version} is available.";
