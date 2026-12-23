@@ -74,6 +74,70 @@ public sealed class ExportsTests : IDisposable
     }
 
     [Fact]
+    public void AnExportOfChatGptShowsTheVersionOnScreenLast()
+    {
+        var file = Zip("gpt.zip", ("chat.html", "no"), ("conversations-000.json", """
+            [{"conversation_id":"00000000-0000-4000-8000-000000000001","id":"x","title":"Trip","create_time":1905000000.5,"update_time":1905000900.25,"current_node":"end","mapping":{
+              "root":{"id":"root","message":null,"parent":null},
+              "sys":{"id":"sys","parent":"root","message":{"author":{"role":"system"},"content":{"content_type":"text","parts":["You are a model."]},"metadata":{}}},
+              "me":{"id":"me","parent":"sys","message":{"author":{"role":"user"},"content":{"content_type":"user_editable_context","user_profile":"private"},"metadata":{"is_visually_hidden_from_conversation":true}}},
+              "q":{"id":"q","parent":"me","message":{"author":{"role":"user"},"create_time":1905000001,"content":{"content_type":"multimodal_text","parts":[{"content_type":"image_asset_pointer","asset_pointer":"file-service://x"},"Where \"to\"?"]},"metadata":{"attachments":[{"name":"map.png"}]}}},
+              "a1":{"id":"a1","parent":"q","message":{"author":{"role":"assistant"},"recipient":"all","create_time":1905000002,"content":{"content_type":"text","parts":["Rome."]},"metadata":{}}},
+              "t":{"id":"t","parent":"q","message":{"author":{"role":"assistant"},"recipient":"all","create_time":1905000001.5,"content":{"content_type":"thoughts","thoughts":[{"summary":"Weather","content":"It rains in Rome."}]},"metadata":{}}},
+              "c":{"id":"c","parent":"t","message":{"author":{"role":"assistant"},"recipient":"python","create_time":1905000001.6,"content":{"content_type":"code","text":"print(1)"},"metadata":{}}},
+              "o":{"id":"o","parent":"c","message":{"author":{"role":"tool","name":"python"},"recipient":"all","create_time":1905000001.7,"content":{"content_type":"execution_output","text":"1"},"metadata":{}}},
+              "a2":{"id":"a2","parent":"o","message":{"author":{"role":"assistant"},"recipient":"all","create_time":1905000001.8,"content":{"content_type":"text","parts":["Oslo."]},"metadata":{}}},
+              "new":{"id":"new","parent":"a2","message":{"author":{"role":"assistant"},"recipient":"all","create_time":1905000001.9,"content":{"content_type":"hologram_view"},"metadata":{}}},
+              "end":{"id":"end","parent":"new","message":{"author":{"role":"assistant"},"recipient":"all","content":{"content_type":"reasoning_recap","content":"Thought for 3s"},"metadata":{}}}
+            }}]
+            """));
+        var (export, count) = exports.Open([file], default);
+        Assert.Equal((1, Provider.ChatGpt, true), (count, export.Provider, export.IsExport));
+        Assert.StartsWith("chatgpt.com export of", export.Name);
+        var chat = Assert.Single(ChatFiles.List(export, default).Chats);
+        Assert.Equal((First, "Trip", DateTimeOffset.FromUnixTimeSeconds(1905000900)), (chat.Id, chat.Title, chat.Last));
+        // Rome is the newer answer, but Oslo was on screen.
+        Assert.Equal([(StepKind.Note, "File: map.png", ""), (StepKind.Prompt, "", "Where \"to\"?"), (StepKind.Reply, "", "Rome."), (StepKind.Note, "Another answer to the same prompt", ""), (StepKind.Thinking, "", "It rains in Rome."),
+            (StepKind.Command, "python", "print(1)"), (StepKind.Result, "", "1"), (StepKind.Reply, "", "Oslo."), (StepKind.Note, "hologram view", "")], Steps(chat).Select(s => (s.Kind, s.Name, s.Text)));
+        // What the app tells the model isn't kept either.
+        Assert.DoesNotContain("private", File.ReadAllText(chat.File));
+        Assert.Equal(ExportedChats.OnlyInTheExport, ChatResume.Of(chat).Refusal);
+        Assert.False(DeletedChats.CanDelete(chat));
+        Assert.False(KeptChats.CanKeep(chat));
+        // The next start still knows whose it is.
+        Assert.Equal(Provider.ChatGpt, Assert.Single(new Exports(Path.Combine(root, "own")).All()).Provider);
+    }
+
+    [Fact]
+    public void AFirstPromptOfChatGptThatWasEditedIsAVersion()
+    {
+        var chat = Assert.Single(Open(Text("gpt.json", """
+            [{"id":"c-1","title":"Trip","current_node":"a2","mapping":{
+              "sys":{"parent":null,"message":{"author":{"role":"system"},"content":{"content_type":"text","parts":[""]}}},
+              "q1":{"parent":"sys","message":{"author":{"role":"user"},"create_time":1905000001,"content":{"content_type":"text","parts":["One"]}}},
+              "a1":{"parent":"q1","message":{"author":{"role":"assistant"},"create_time":1905000002,"content":{"content_type":"text","parts":["First"]}}},
+              "q2":{"parent":"sys","message":{"author":{"role":"user"},"create_time":1905000003,"content":{"content_type":"text","parts":["Two"]}}},
+              "a2":{"parent":"q2","message":{"author":{"role":"assistant"},"create_time":1905000004,"content":{"content_type":"text","parts":["Second"]}}}}}]
+            """)));
+        var steps = Steps(chat);
+        Assert.Equal(["One", "First", "Two", "Second"], steps.Select(s => s.Text));
+        var prompts = steps.Where(s => s.Kind == StepKind.Prompt).Select(s => s.After).ToList();
+        Assert.True(prompts is [{ Length: > 0 } one, var two] && one == two);
+    }
+
+    [Fact]
+    public void ATreeOfChatGptThatRunsInACircleEnds()
+    {
+        var chat = Assert.Single(Open(Text("gpt.json", """
+            [{"id":"c-1","title":null,"current_node":"gone","mapping":{
+              "a":{"parent":"b","message":{"author":{"role":"user"},"content":{"content_type":"text","parts":["One",""]}}},
+              "b":{"parent":"c","message":null},"c":{"parent":"b","message":null},
+              "d":{"parent":"d","message":{"author":{"role":"assistant"},"content":{"content_type":"text","parts":["Two"]}}}}}]
+            """)));
+        Assert.Equal(["One", "Two"], Steps(chat).Where(s => s.Kind != StepKind.Note).Select(s => s.Text).Order());
+    }
+
+    [Fact]
     public void AnExportIsOnlyToRead()
     {
         var chat = Assert.Single(Open(Json("conversations.json", Chat(First, "Trip", 5, Said("a", "human", "Where to?", 1)))));
@@ -149,8 +213,8 @@ public sealed class ExportsTests : IDisposable
     [Fact]
     public void WhatIsNoExportIsRefusedWithTheReason()
     {
-        const string none = "No conversations of claude.ai were found";
-        Assert.Contains("export of ChatGPT", Refused(Text("gpt.json", """[{"id":"1","title":"Hi","mapping":{}}]""")));
+        const string none = "No conversations of claude.ai or ChatGPT were found";
+        Assert.Contains("two services", Refused(Text("gpt.json", """[{"id":"1","title":"Hi","mapping":{}}]"""), Json("claude.json", Chat(First, "Trip", 5, Said("a", "human", "Where to?", 1)))));
         Assert.Contains("only lists the downloads", Refused(Text("manifest.json", """{"version":1,"data_files":[{"category":"conversations"}]}""")));
         Assert.Contains(none, Refused(Text("other.json", """{"a":1}""")));
         Assert.Contains(none, Refused(Text("empty.json", "")));

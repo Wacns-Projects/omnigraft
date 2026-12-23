@@ -243,7 +243,7 @@ internal partial class ChatsWindow : Window
 
     private IReadOnlyList<string> AskForExport()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose the ZIP or conversations.json from claude.ai", Filter = "Exports of claude.ai|*.zip;*.json|All files|*.*", Multiselect = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose the ZIP or conversations.json from claude.ai or ChatGPT", Filter = "Exports|*.zip;*.json|All files|*.*", Multiselect = true };
         return dialog.ShowDialog(this) == true ? dialog.FileNames : [];
     }
 

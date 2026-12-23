@@ -27,7 +27,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.4 | Working agents | Done |
 | 0.4.5 | Alerts from agents | Done |
 | 0.4.6 | Order in conversations | Done |
-| 0.4.7 | Moving and restoring conversations | 4 |
+| 0.4.7 | Moving and restoring conversations | 3 |
 | 0.4.8 | Shared conversations | 4 |
 | 0.4.9 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
@@ -255,7 +255,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Take conversations to another PC**: Saves chosen conversations in one file, and adds them to an account on another PC.
 - [x] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux while it runs, and counts their tokens too.
 - [x] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
-- [ ] **Open a ChatGPT export**: Reads the file with your chats that chatgpt.com sends when you ask for your data.
+- [x] **Open a ChatGPT export**: Reads the file with your chats that chatgpt.com sends when you ask for your data.
 
 ## 0.4.8: Shared conversations
 
