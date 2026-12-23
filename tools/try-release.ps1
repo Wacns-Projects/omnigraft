@@ -1,0 +1,92 @@
+#Requires -Version 7
+# Tries a finished release as people will use it: starts the portable copy, updates the version before to it, and
+# installs it from nothing. Installs and removes OmniGraft for real, so it only runs on GitHub's machines.
+param(
+    [Parameter(Mandatory)][string]$Version,
+    [Parameter(Mandatory)][string]$Release, # the folder that tools/package.ps1 filled
+    [Parameter(Mandatory)][string]$Before, # the installer of the version before
+    [Parameter(Mandatory)][string]$Pictures
+)
+
+$ErrorActionPreference = 'Stop'
+$installed = Join-Path $env:LOCALAPPDATA 'OmniGraft'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'This installs and removes OmniGraft, so it only runs on GitHub. To try a build here, start artifacts/publish/OmniGraft.exe --demo.'
+}
+if (Test-Path $installed) { throw 'OmniGraft is already installed here.' }
+$Release = (Resolve-Path $Release).Path
+$Pictures = (New-Item $Pictures -ItemType Directory -Force).FullName
+
+# Waits for the program itself only: an installer may leave another one running.
+function Invoke-Program([string]$Program, [string[]]$Arguments, [int]$Seconds = 120) {
+    $process = Start-Process $Program $Arguments -PassThru
+    $null = $process.Handle # or the exit code is lost
+    if (-not $process.WaitForExit($Seconds * 1000)) { $process.Kill($true); throw "$Program $Arguments took more than $Seconds seconds." }
+    if ($process.ExitCode -ne 0) { throw "$Program $Arguments ended with code $($process.ExitCode)." }
+}
+
+function Test-Copy([string]$Folder, [string]$Expected, [string]$Name) {
+    $found = (& (Join-Path $Folder 'cli/omnigraft.exe') --version | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or $found -notmatch "(^|\s)$([regex]::Escape($Expected))$") { throw "$Name should be $Expected, but the command says '$found'." }
+    $about = (Get-Item (Join-Path $Folder 'OmniGraft.exe')).VersionInfo.ProductVersion -replace '\+.*'
+    if ($about -ne $Expected) { throw "$Name should be $Expected, but the app is $about." }
+    $picture = Join-Path $Pictures "$Name.png"
+    Invoke-Program (Join-Path $Folder 'OmniGraft.exe') @('--demo', '--screenshot', "`"$picture`"", '--theme', 'light')
+    # A window that shows nothing makes a far smaller picture.
+    if (-not (Test-Path $picture) -or (Get-Item $picture).Length -lt 50KB) { throw "$Name doesn't draw its window." }
+    Write-Host "$Name works and is $Expected."
+}
+
+function Wait-Installed([string]$Expected) {
+    $list = Join-Path $installed 'current/sq.version'
+    foreach ($attempt in 1..60) {
+        if ((Test-Path $list) -and ([xml](Get-Content $list -Raw)).package.metadata.version -eq $Expected) { return }
+        Start-Sleep 1
+    }
+    throw "$Expected was not installed."
+}
+
+function Stop-App { Get-Process OmniGraft -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 2 }
+
+# The files are whole, and installed copies are told of the right one.
+$names = 'SHA256SUMS.txt', 'releases.win.json', "OmniGraft-$Version-full.nupkg", "OmniGraft-$Version-win-x64-Setup.exe", "OmniGraft-$Version-win-x64-portable.zip"
+$there = (Get-ChildItem $Release -File).Name
+if (Compare-Object $names $there) { throw "The release should hold $($names -join ', '), but holds $($there -join ', ')." }
+$sums = Get-Content (Join-Path $Release 'SHA256SUMS.txt')
+if ($sums.Count -ne $names.Count - 1) { throw 'SHA256SUMS.txt does not list every file.' }
+foreach ($line in $sums) {
+    $sum, $name = $line -split '  ', 2
+    if ((Get-FileHash (Join-Path $Release $name) -Algorithm SHA256).Hash -ne $sum) { throw "$name does not match SHA256SUMS.txt." }
+}
+$package = Join-Path $Release "OmniGraft-$Version-full.nupkg"
+$offered = @((Get-Content (Join-Path $Release 'releases.win.json') -Raw | ConvertFrom-Json).Assets)
+if ($offered.Count -ne 1 -or $offered[0].Version -ne $Version -or $offered[0].FileName -ne (Split-Path $package -Leaf) -or
+    $offered[0].SHA256 -ne (Get-FileHash $package -Algorithm SHA256).Hash) { throw 'releases.win.json does not describe this package.' }
+Write-Host 'The files are whole.'
+
+$portable = Join-Path $env:RUNNER_TEMP 'portable'
+Expand-Archive (Join-Path $Release "OmniGraft-$Version-win-x64-portable.zip") $portable
+Test-Copy $portable $Version 'portable'
+
+if ((Split-Path $Before -Leaf) -notmatch '^OmniGraft-(\d+\.\d+\.\d+)-win-x64-Setup\.exe$') { throw "$Before isn't an installer of OmniGraft." }
+$old = $Matches[1]
+if ([version]$old -ge [version]$Version) { throw "$Version isn't newer than $old, so nobody would get it." }
+$update = Join-Path $installed 'Update.exe'
+
+Invoke-Program $Before @('--silent')
+Wait-Installed $old
+Stop-App
+Invoke-Program $update @('--silent', 'apply', '--norestart', '--package', "`"$package`"")
+Wait-Installed $Version
+Test-Copy (Join-Path $installed 'current') $Version "updated-from-$old"
+Stop-App
+
+Invoke-Program $update @('--silent', 'uninstall')
+# The folder itself goes a few seconds after the program has ended, and would take a new installation with it.
+foreach ($attempt in 1..60) { if (-not (Test-Path $installed)) { break }; Start-Sleep 1 }
+if (Test-Path $installed) { throw "OmniGraft was removed, but left $((Get-ChildItem $installed -Recurse -Name) -join ', ')." }
+Write-Host "Removed after $attempt seconds."
+
+Invoke-Program (Join-Path $Release "OmniGraft-$Version-win-x64-Setup.exe") @('--silent')
+Wait-Installed $Version
+Test-Copy (Join-Path $installed 'current') $Version 'installed'

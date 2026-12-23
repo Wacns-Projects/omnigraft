@@ -1,53 +1,70 @@
 name: Release
 
+# Merging "chore(release): 0.4.0" builds that version, tries it and publishes it. If anything fails, nothing is
+# published. A pull request that changes the version or how it is packaged gets the same, without the publishing.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+  pull_request:
+    paths: [.github/workflows/release.yml, Directory.Build.props, tools/*.ps1, .config/dotnet-tools.json]
+  workflow_dispatch: # to try again after a problem outside the repository
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
   DOTNET_NOLOGO: true
 
 jobs:
-  package:
-    runs-on: windows-latest
-    timeout-minutes: 30
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+      publish: ${{ steps.decide.outputs.publish }}
+      notes: ${{ steps.decide.outputs.notes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Check the tag matches the version
-        shell: pwsh
-        run: |
-          $version = ([xml](Get-Content Directory.Build.props -Raw)).SelectSingleNode('//Version').InnerText
-          if ($env:GITHUB_REF_NAME -cne "v$version") {
-            throw "The tag is $env:GITHUB_REF_NAME but Directory.Build.props says $version."
-          }
+      - name: Decide what to build
+        id: decide
+        run: bash tools/release-version.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
+  package:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
       - name: Test
+        if: needs.version.outputs.publish == 'true' # CI does it for a pull request
         run: dotnet test OmniGraft.slnx -c Release
         env:
           OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
 
       - name: Package
         shell: pwsh
-        run: ./tools/package.ps1
-
-      - name: Write the notes
-        shell: pwsh
-        run: ./tools/release-notes.ps1 -Version $env:GITHUB_REF_NAME.Substring(1) -Out artifacts/notes.md
+        run: ./tools/package.ps1 -Version $env:VERSION
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -56,17 +73,63 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Write the notes
+        if: needs.version.outputs.notes == 'true'
+        shell: pwsh
+        run: ./tools/release-notes.ps1 -Version $env:VERSION -Out artifacts/notes.md
+
       # Apart from the packages, because everything beside those is offered for download.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.version.outputs.notes == 'true'
         with:
           name: notes
           path: artifacts/notes.md
           if-no-files-found: error
           retention-days: 7
 
+  # On a clean PC: starts the portable copy, updates the version people have now, and installs from nothing.
+  try:
+    needs: [version, package]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # to download the packages
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the packages and the version before
+        shell: pwsh
+        run: |
+          gh run download $env:GITHUB_RUN_ID --name release --dir release
+          if ($LASTEXITCODE) { throw 'The packages could not be downloaded.' }
+          gh release download --pattern '*-Setup.exe' --dir before
+          if ($LASTEXITCODE) { throw 'The version before could not be downloaded.' }
+
+      - name: Try them
+        shell: pwsh
+        run: ./tools/try-release.ps1 -Version $env:VERSION -Release release -Before (Get-Item before/*-Setup.exe).FullName -Pictures pictures
+        env:
+          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Only this job can write, and it runs none of the repository's code.
-  draft:
-    needs: package
+  publish:
+    needs: [version, try]
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -74,14 +137,15 @@ jobs:
       actions: read # to download the packages
       id-token: write # to sign as this workflow
       attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Download the packages
         run: |
           gh run download "$GITHUB_RUN_ID" --name release --dir release
           gh run download "$GITHUB_RUN_ID" --name notes --dir notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
 
       - name: Check them
         run: sha256sum --check SHA256SUMS.txt
@@ -92,8 +156,15 @@ jobs:
         with:
           subject-path: release/*
 
-      - name: Create the draft release
-        run: gh release create "$GITHUB_REF_NAME" release/* --draft --verify-tag --title "OmniGraft ${GITHUB_REF_NAME#v}" --notes-file notes/notes.md --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      # It becomes public, with its tag, only once all files are uploaded.
+      - name: Publish
+        run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --latest --title "OmniGraft $VERSION" --notes-file notes/notes.md --generate-notes
+
+      - name: Check that installed copies can find it
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsSL "https://github.com/$GH_REPO/releases/latest/download/releases.win.json" -o feed.json && cmp feed.json release/releases.win.json; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::$VERSION is published, but the newest list of updates isn't the one of this version."
+          exit 1

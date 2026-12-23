@@ -58,11 +58,14 @@ queue, where GitHub tests it together with those ahead of it and merges it if th
 
 ## Making a release
 
-1. Set the version in `Directory.Build.props` and update `CHANGELOG.md`, in a pull request such as
-   `chore(release): 0.4.0`.
-2. Run `.\tools\package.ps1` in PowerShell 7 and try the result.
-3. Push a tag such as `v0.4.0`. It must match the version. GitHub then builds the
-   packages and makes a draft release to check and publish. Its notes start with that
-   version's part of `CHANGELOG.md`, followed by every pull request since the last release.
+1. Set the version in `Directory.Build.props` and update `CHANGELOG.md`, in a pull request with the title
+   `chore(release): 0.4.0`. The changelog's part for that version opens the release notes, followed by every
+   pull request since the last release.
+2. GitHub builds the packages for that pull request and tries them: it starts the portable copy, updates the
+   version before and installs from nothing. The run keeps pictures of the window. Look at them and at the notes.
+3. Merging it publishes the version. GitHub builds and tries it again first, and publishes nothing if a step fails.
+   To try again after a passing problem, start the **Release** workflow by hand on `main`.
+
+`.\tools\package.ps1` in PowerShell 7 builds the same packages on your PC.
 
 By contributing you agree that your work is under the [MIT licence](LICENSE).
