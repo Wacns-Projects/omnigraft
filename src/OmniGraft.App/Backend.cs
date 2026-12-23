@@ -43,8 +43,8 @@ internal interface IBackend
     /// The whole text of a step that was cut, or null when it is gone.
     string? ReadStep(Chat chat, StepPlace place);
     byte[]? ReadPicture(Chat chat, StepPlace place);
-    /// Calls found from several threads.
-    void SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel);
+    /// Calls found from several threads, and returns how many conversations couldn't be read to the end.
+    int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel);
     /// Every place in one conversation, in order, also in text that was cut.
     IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel);
 
@@ -185,7 +185,7 @@ internal sealed class LiveBackend : IBackend
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
     public string? ReadStep(Chat chat, StepPlace place) => ChatFiles.Step(chat, place);
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatFiles.Picture(chat, place);
-    public void SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.Find(chats, words, found, progress, cancel);
+    public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.Find(chats, words, found, progress, cancel);
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => ChatSearch.FindIn(chat, words, cancel);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);

@@ -45,7 +45,7 @@ internal sealed partial class CodexChats : ChatReader
                     Started = about.Started, Branch = about.Branch, Archived = about.Archived, Size = record.File.Length,
                 };
                 var title = new[] { about.Name, names.GetValueOrDefault(thread.Key), about.Title, about.Preview }
-                    .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t) && !AppTags.IsFromApp(t)) ?? FirstPrompt(chat, row is not null, cancel);
+                    .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t) && !AppText.IsFromCodex(t)) ?? FirstPrompt(chat, row is not null, cancel);
                 lock (chats) chats.Add(chat with { Title = OneLine(title) });
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { } // deleted meanwhile
@@ -349,7 +349,7 @@ internal sealed partial class CodexChats : ChatReader
         var call = sent.Field("call_id").Text() ?? "";
         switch (sent.Field("type").Text())
         {
-            case "message" when sent.Field("role").Text() == "user": return Texts(sent.Field("content")).Where(t => !AppTags.IsFromApp(t)).Select(t => New(StepKind.Prompt, "", t));
+            case "message" when sent.Field("role").Text() == "user": return Texts(sent.Field("content")).Where(t => !AppText.IsFromCodex(t)).Select(t => New(StepKind.Prompt, "", t));
             case "message" when sent.Field("role").Text() == "assistant": return Texts(sent.Field("content")).Select(t => New(StepKind.Reply, "", t));
             case "reasoning": return Thought(sent.Field("summary"), sent.Field("content"));
             case "function_call" or "custom_tool_call":
@@ -369,9 +369,9 @@ internal sealed partial class CodexChats : ChatReader
 
     /// Chats that were copied from Claude have notices in them that look as if the person sent them.
     private static ChatStep Said(string text) =>
-        AppTags.Command(text) is { } command ? New(StepKind.Note, TypedCommand, command)
-        : !AppTags.IsFromApp(text) ? New(StepKind.Prompt, "", text)
-        : New(StepKind.Note, text.TrimStart().StartsWith(AppTags.Interrupted) ? "Interrupted" : text.TrimStart().StartsWith("<task-notification") ? "Background task" : "Added by the app", text);
+        AppText.Command(text) is { } command ? New(StepKind.Note, TypedCommand, command)
+        : !AppText.IsFromCodex(text) ? New(StepKind.Prompt, "", text)
+        : New(StepKind.Note, text.TrimStart().StartsWith(AppText.Interrupted) ? "Interrupted" : text.TrimStart().StartsWith("<task-notification") ? "Background task" : "Added by the app", text);
 
     private static IEnumerable<ChatStep> Thought(params JsonElement?[] parts) =>
         string.Join("\n\n", parts.SelectMany(Texts)) is { Length: > 0 } text ? [New(StepKind.Thinking, "", text)] : [];
@@ -437,49 +437,5 @@ internal sealed partial class CodexChats : ChatReader
         if (value.Text() is { } text) return text;
         try { return v.ValueKind == JsonValueKind.String ? v.GetRawText()[1..^1] : v.GetRawText(); }
         catch (InvalidOperationException) { return ""; } // not text at all
-    }
-
-    /// <summary>Tells what an app put into a conversation from what the person typed. The records don't say.</summary>
-    private static class AppTags
-    {
-        internal const string Interrupted = "[Request interrupted";
-
-        // Not every tag: a person can begin with one too, and pasted text comes in <pasted_content>.
-        private static readonly string[] Tags =
-        [
-            "command-name", "command-message", "command-args", "local-command-stdout", "local-command-stderr", "local-command-caveat",
-            "system-reminder", "task-notification", "ci-monitor-event", "scheduled-task", "bash-input", "bash-stdout", "bash-stderr",
-            "preview-annotation-context", "ide_opened_file", "ide_selection", "user-prompt-submit-hook",
-            // What Codex itself sends along.
-            "environment_context", "user_instructions", "recommended_plugins", "skill", "turn_aborted", "subagent_notification", "user_shell_command", "INSTRUCTIONS",
-        ];
-
-        public static bool IsFromApp(string text)
-        {
-            var start = text.AsSpan().TrimStart();
-            if (start.StartsWith(Interrupted) || start.StartsWith("# AGENTS.md instructions")) return true;
-            if (start.IsEmpty || start[0] != '<') return false;
-            start = start[1..];
-            foreach (var tag in Tags)
-                if (start.StartsWith(tag) && start.Length > tag.Length && (start[tag.Length] is '>' or '/' || char.IsWhiteSpace(start[tag.Length]))) return true;
-            return false;
-        }
-
-        /// The command as it was typed, such as "/review 12", or null when the text isn't one.
-        public static string? Command(string text)
-        {
-            var start = text.AsSpan().TrimStart();
-            if (!start.StartsWith("<command-name>") && !start.StartsWith("<command-message>")) return null;
-            return Inside("command-name") is { Length: > 0 } name ? $"{name} {Inside("command-args")}".TrimEnd() : null;
-
-            string? Inside(string tag)
-            {
-                var from = text.IndexOf($"<{tag}>", StringComparison.Ordinal);
-                if (from < 0) return null;
-                from += tag.Length + 2;
-                var end = text.IndexOf($"</{tag}>", from, StringComparison.Ordinal);
-                return end < 0 ? null : text[from..end].Trim();
-            }
-        }
     }
 }

@@ -42,10 +42,11 @@ public sealed partial class TokensWindowTests
     {
         public ManualResetEventSlim MayEnd { get; } = new();
 
-        void IBackend.SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+        int IBackend.SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
         {
-            SearchChats(chats, words, found, progress, cancel);
+            var unread = SearchChats(chats, words, found, progress, cancel);
             MayEnd.Wait(cancel);
+            return unread;
         }
     }
 

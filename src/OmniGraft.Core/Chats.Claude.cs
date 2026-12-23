@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text.Json;
 
 namespace OmniGraft.Core;
@@ -72,12 +73,24 @@ internal sealed class ClaudeChats : ChatReader
         {
             ends = new(file.Directory!.Name);
             var whole = length <= 2 * size;
-            ends.Add(Bytes(stream, 0, whole ? length : size), true);
+            Take(0, whole ? length : size, true);
             // The first prompt is only looked for further on when there is no other title.
             var begun = ends.FirstPrompt.Length > 0;
-            if (!whole) ends.Add(Bytes(stream, length - size, size), false);
+            if (!whole) Take(length - size, size, false);
             if (whole || ends.Last is not null && ends.Matching.Length > 0 && (begun || known.Title is not null || ends.HasTitle)) break;
         }
+        void Take(long from, long count, bool isStart)
+        {
+            // Shared, because a list looks at hundreds of files.
+            var bytes = ArrayPool<byte>.Shared.Rent((int)count);
+            try
+            {
+                stream.Seek(from, SeekOrigin.Begin);
+                ends.Add(bytes.AsMemory(0, stream.ReadAtLeast(bytes.AsSpan(0, (int)count), (int)count, throwOnEndOfStream: false)), isStart);
+            }
+            finally { ArrayPool<byte>.Shared.Return(bytes); }
+        }
+
         // One message can be bigger than both ends, such as one with a picture. This is rare, so then all of it is read.
         if (!ends.HasMessage && length > 2 * Most)
         {
@@ -87,7 +100,10 @@ internal sealed class ClaudeChats : ChatReader
         }
         // Hooks and titles alone are no conversation, but in a big file a message may be too long for any reader.
         if (!ends.HasMessage && ends.FirstPrompt.Length == 0 && (length <= 2 * Most || ends.Folder.Length == 0 && ends.Title.Length == 0))
-            return length == 0 || Bytes(stream, 0, 1) is [(byte)'{'] ? null : throw new InvalidDataException();
+        {
+            stream.Seek(0, SeekOrigin.Begin);
+            return stream.ReadByte() is '{' or -1 ? null : throw new InvalidDataException();
+        }
         return new(account, id, file.FullName, OneLine(known.Title is { } title && !string.IsNullOrWhiteSpace(title) ? title : ends.Title), ends.Folder, ends.Last ?? file.LastWriteTimeUtc)
         {
             Started = ends.Started,
@@ -96,14 +112,6 @@ internal sealed class ClaudeChats : ChatReader
             Size = length,
             OnlyRead = agent ? OnlyInTheApp : null,
         };
-    }
-
-    private static byte[] Bytes(Stream stream, long from, long count)
-    {
-        var bytes = new byte[count];
-        stream.Seek(from, SeekOrigin.Begin);
-        var got = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
-        return got == bytes.Length ? bytes : bytes[..got];
     }
 
     internal static string OneLine(string text)
@@ -373,47 +381,5 @@ internal sealed class ClaudeChats : ChatReader
         if (value.Text() is { } text) return text;
         try { return v.ValueKind == JsonValueKind.String ? v.GetRawText()[1..^1] : v.GetRawText(); }
         catch (InvalidOperationException) { return ""; } // not text at all
-    }
-}
-
-/// <summary>Tells what the app put into a conversation from what the person typed. The records often don't say.</summary>
-internal static class AppText
-{
-    internal const string Interrupted = "[Request interrupted";
-
-    // Not every tag: a person can begin with one too, and pasted text comes in <pasted_content>.
-    private static readonly string[] Tags =
-    [
-        "command-name", "command-message", "command-args", "local-command-stdout", "local-command-stderr", "local-command-caveat",
-        "system-reminder", "task-notification", "ci-monitor-event", "scheduled-task", "bash-input", "bash-stdout", "bash-stderr",
-        "preview-annotation-context", "ide_opened_file", "ide_selection", "user-prompt-submit-hook",
-    ];
-
-    public static bool IsFromApp(string text)
-    {
-        var start = text.AsSpan().TrimStart();
-        if (start.StartsWith(Interrupted)) return true;
-        if (start.IsEmpty || start[0] != '<') return false;
-        start = start[1..];
-        foreach (var tag in Tags)
-            if (start.StartsWith(tag) && start.Length > tag.Length && (start[tag.Length] is '>' or '/' || char.IsWhiteSpace(start[tag.Length]))) return true;
-        return false;
-    }
-
-    /// The command as it was typed, such as "/review 12", or null when the text isn't one.
-    public static string? Command(string text)
-    {
-        var start = text.AsSpan().TrimStart();
-        if (!start.StartsWith("<command-name>") && !start.StartsWith("<command-message>")) return null;
-        return Inside("command-name") is { Length: > 0 } name ? $"{name} {Inside("command-args")}".TrimEnd() : null;
-
-        string? Inside(string tag)
-        {
-            var from = text.IndexOf($"<{tag}>", StringComparison.Ordinal);
-            if (from < 0) return null;
-            from += tag.Length + 2;
-            var end = text.IndexOf($"</{tag}>", from, StringComparison.Ordinal);
-            return end < 0 ? null : text[from..end].Trim();
-        }
     }
 }
