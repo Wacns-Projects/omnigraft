@@ -1,0 +1,206 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Every past conversation on this PC, and the search in them.</summary>
+internal partial class ChatsWindow : Window
+{
+    public static readonly DependencyProperty IsNarrowProperty =
+        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(ChatsWindow));
+
+    private readonly ChatsModel model;
+    /// The keyboard's place went while another window was in use.
+    private bool lost;
+    /// What the list shows now.
+    private (string, string?, GroupBy) asked;
+
+    /// Shows a conversation. With a place, it was found there by these words; otherwise they are empty.
+    public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
+
+    public ChatsWindow(ChatsModel model)
+    {
+        DataContext = this.model = model;
+        asked = Asked;
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
+        Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        // Lower than this, no row would fit between the boxes and the buttons.
+        MinHeight = Math.Min(Math.Max(360, 340 * TextSize.Scale), SystemParameters.WorkArea.Height);
+        Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 480;
+        Loaded += async (_, _) => { SearchBox.Focus(); await model.LoadAsync(); };
+        Activated += (_, _) => model.LookAgain();
+        model.Shown += KeepPlace;
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Search) or nameof(ChatsModel.Account) or nameof(ChatsModel.Group)) ShowStart(); };
+        // Windows tells a screen reader only when asked to.
+        model.Told += () => Say(model.EmptyText.Length > 0 ? EmptyText : StatusText);
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Problem) && model.Problem.Length > 0) Say(ProblemText); };
+        // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
+        Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (!lost || !IsActive) return;
+            lost = false;
+            if (FocusManager.GetFocusedElement(this) is not UIElement { IsVisible: true } held || held == this || held == List || held is ListBoxItem) FindPlace();
+        });
+        Closed += (_, _) => model.Close();
+    }
+
+    /// The time of a chat goes under its title when there isn't room beside it.
+    public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    /// It has to be on screen before it can be read out.
+    private void Say(UIElement text) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (text.IsVisible) MainWindow.Announce(text); });
+
+    private (string, string?, GroupBy) Asked => (model.Search, model.Account, model.Group);
+
+    /// Other rows begin at the first one, or at the chosen one. The list would stay as far down as it was, and the newest wouldn't be seen.
+    private void ShowStart()
+    {
+        // The box of accounts is only being filled anew.
+        if (model.Account is null || asked == Asked) return;
+        asked = Asked;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if ((model.Selected ?? model.Rows.FirstOrDefault()) is { } row) List.ScrollIntoView(row);
+        });
+    }
+
+    /// A row or button that goes away would take the keyboard's place in the window with it.
+    private void KeepPlace()
+    {
+        var held = FocusManager.GetFocusedElement(this);
+        // The list itself takes the keyboard from a row that is made anew.
+        var inList = held is ListBoxItem || held == List;
+        if (!inList && held != StopButton && held != ClearButton) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            // A place chosen meanwhile is left alone. Without one, the window still names the old one, the list or itself.
+            if (FocusManager.GetFocusedElement(this) is { } now && now != held && now != List && now != this) return;
+            if (inList ? model.Rows.Count > 0 && (model.Selected is null ? List.IsFocused : FocusManager.GetFocusedElement(this) is ListBoxItem { IsVisible: true } row && row.DataContext == model.Selected)
+                : ((UIElement)held).IsVisible) return;
+            // Taking the keyboard would bring this window in front of the one in use.
+            if (!IsActive) lost = true;
+            else if (inList) FindPlace();
+            else SearchBox.Focus();
+        });
+    }
+
+    private void FindPlace()
+    {
+        if (model.Selected is null || !FocusRow()) SearchBox.Focus();
+    }
+
+    /// A row that isn't on screen has no part of the window until it is scrolled to.
+    private bool FocusRow()
+    {
+        if (model.Selected is not { } row) return false;
+        // Before it is laid out, a new list puts scrolling off until later.
+        List.UpdateLayout();
+        List.ScrollIntoView(row);
+        List.UpdateLayout();
+        return List.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item && item.Focus();
+    }
+
+    private void Find(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }
+
+    private async void SearchKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Down or Key.Enter)) return;
+        e.Handled = true;
+        if (e.Key == Key.Enter) { await model.SearchNowAsync(); return; }
+        if (model.Rows.Count == 0) return;
+        model.Selected ??= model.Rows[0];
+        FocusRow();
+    }
+
+    private void ListKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        Open(null);
+    }
+
+    private void Open(object sender, RoutedEventArgs e) => Open(null);
+
+    private void OpenRow(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        // At the place that was pressed, when it is one of those found.
+        var pressed = e.OriginalSource switch { FrameworkElement part => part.DataContext, FrameworkContentElement part => part.DataContext, _ => null };
+        Open((pressed as HitLine)?.Place);
+        e.Handled = true;
+    }
+
+    private void Open(StepPlace? place)
+    {
+        if (model.Selected is not { } row) return;
+        place ??= row.Hits.Count > 0 ? row.Hits[0].Place : null;
+        OpenChat(row.Chat, place is null ? "" : model.Search.Trim(), place);
+    }
+
+    private void Stop(object sender, RoutedEventArgs e) => model.Stop();
+    private async void Refresh(object sender, RoutedEventArgs e) => await model.LoadAsync();
+
+    private void ClearSearch(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Focus();
+        model.Search = "";
+    }
+
+    private void LeaveSearchOrClose(object sender, RoutedEventArgs e)
+    {
+        if (model.Search.Length > 0) ClearSearch(sender, e);
+        else Close();
+    }
+}
+
+/// <summary>Writes a place that was found, with the words in bold.</summary>
+internal static class Marked
+{
+    public static readonly DependencyProperty HitProperty =
+        DependencyProperty.RegisterAttached("Hit", typeof(HitLine), typeof(Marked), new(null, (text, e) => Write((TextBlock)text, (HitLine?)e.NewValue)));
+    public static HitLine? GetHit(DependencyObject text) => (HitLine?)text.GetValue(HitProperty);
+    public static void SetHit(DependencyObject text, HitLine? hit) => text.SetValue(HitProperty, hit);
+
+    private static void Write(TextBlock block, HitLine? hit)
+    {
+        block.Inlines.Clear();
+        if (hit is null) return;
+        block.Inlines.Add($"{hit.Label}: ");
+        foreach (var (text, isWord) in Split(hit.Text, hit.Words))
+        {
+            var run = new Run(text);
+            if (isWord)
+            {
+                run.FontWeight = FontWeights.SemiBold;
+                run.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+            }
+            block.Inlines.Add(run);
+        }
+    }
+
+    internal static IEnumerable<(string Text, bool IsWord)> Split(string text, IReadOnlyList<string> words)
+    {
+        var from = 0;
+        while (from < text.Length)
+        {
+            // The first one, and the longest of those that begin there.
+            var next = words.Select(w => (At: text.IndexOf(w, from, StringComparison.OrdinalIgnoreCase), w.Length)).Where(n => n.At >= 0)
+                .OrderBy(n => n.At).ThenByDescending(n => n.Length).FirstOrDefault((At: text.Length, Length: 0));
+            if (next.At > from) yield return (text[from..next.At], false);
+            if (next.Length > 0) yield return (text.Substring(next.At, next.Length), true);
+            from = next.At + next.Length;
+        }
+    }
+}

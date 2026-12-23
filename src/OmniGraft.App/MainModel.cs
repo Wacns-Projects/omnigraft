@@ -63,6 +63,8 @@ internal sealed class MainModel : Observable
     public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
     public TokensModel Tokens() => new(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem));
+    /// The same for the list of conversations.
+    public ChatsModel Chats() => new(backend, () => Counted, now, quitting.Token);
 
     /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
     private IReadOnlyList<WindowStart> Windows() =>

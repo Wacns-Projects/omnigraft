@@ -1,0 +1,447 @@
+using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Text.RegularExpressions;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+internal enum GroupBy { Project, Date, App }
+
+/// <summary>A place in a chat where the words were found. Words are the ones to make bold.</summary>
+internal sealed record HitLine(string Label, string Text, IReadOnlyList<string> Words, StepPlace Place);
+
+/// <summary>One conversation in the list. It stays the same object as long as the chat is there, so that the list keeps its place.</summary>
+internal sealed class ChatRow(Chat chat) : Observable
+{
+    private sealed record Look(string Title, string Time, string Detail, string Heading, string Spoken, string More, ChatMatch? Match);
+
+    private Look look = new("", "", "", "", "", "", null);
+
+    public Chat Chat { get; private set; } = chat;
+    public string Title => look.Title;
+    public string Time => look.Time;
+    public string Detail => look.Detail;
+    /// Over the first one of a group, otherwise "".
+    public string Heading => look.Heading;
+    public string Spoken => look.Spoken;
+    public IReadOnlyList<HitLine> Hits { get; private set; } = [];
+    public string More => look.More;
+    public override string ToString() => Spoken;
+
+    public void Show(Chat chat, ChatMatch? match, IReadOnlyList<string> words, string heading, bool namesProject, DateTimeOffset now)
+    {
+        Chat = chat;
+        var title = chat.Title.Length > 0 ? chat.Title : "Without a title";
+        var time = ChatsModel.TimeOf(chat.Last, now);
+        var project = ChatsModel.NameOf(chat.Project);
+        var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
+        var archived = chat.Archived ? "archived" : "";
+        var places = match is null ? 0 : match.Hits.Count + match.More;
+        static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
+        var next = new Look(title, time,
+            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived), heading,
+            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" }),
+            match is { More: > 0 } ? $"and {match.More:N0} more" : "", match);
+        if (next == look) return;
+        if (match != look.Match) Hits = match?.Hits.Select(h => new HitLine(ChatsModel.LabelOf(h, chat), h.Extract, words, h.Place)).ToList() ?? [];
+        look = next;
+        Changed("");
+    }
+}
+
+/// <summary>The rows on screen. A few changes are made one by one, so that the keyboard stays where it is. Many at once would take long.</summary>
+internal sealed class ChatRows : ObservableCollection<ChatRow>
+{
+    private const int MostSteps = 60;
+
+    public void Show(IReadOnlyList<ChatRow> wanted)
+    {
+        var (here, stays) = (this.ToHashSet(), wanted.ToHashSet());
+        var kept = this.Where(stays.Contains).ToList();
+        var moved = kept.Zip(wanted.Where(here.Contains)).Count(p => p.First != p.Second);
+        if (Count - kept.Count + wanted.Count - kept.Count + moved > MostSteps)
+        {
+            Items.Clear();
+            foreach (var row in wanted) Items.Add(row);
+            OnPropertyChanged(new(nameof(Count)));
+            OnPropertyChanged(new("Item[]"));
+            OnCollectionChanged(new(NotifyCollectionChangedAction.Reset));
+            return;
+        }
+        for (var i = Count - 1; i >= 0; i--) if (!stays.Contains(this[i])) RemoveAt(i);
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (i < Count && this[i] == wanted[i]) continue;
+            if (here.Contains(wanted[i])) Move(IndexOf(wanted[i]), i);
+            else Insert(i, wanted[i]);
+        }
+    }
+}
+
+/// <summary>The list of conversations and the search in them. Nothing of it is saved. Used from the UI thread only.</summary>
+internal sealed partial class ChatsModel : Observable
+{
+    /// Shorter words are in nearly every conversation.
+    private const int ShortestSearch = 2;
+    private const string Every = "";
+    private static readonly TimeSpan SaysEvery = TimeSpan.FromSeconds(5);
+
+    private readonly IBackend backend;
+    private readonly Func<IReadOnlyList<Account>> listed;
+    private readonly Func<DateTimeOffset> now;
+    private readonly CancellationTokenSource closed;
+    private IReadOnlyList<Account> accounts = [];
+    private readonly Dictionary<string, ChatList> lists = [];
+    private readonly Dictionary<string, ChatRow> rows = [];
+    /// Where the words were found, by the key of the chat.
+    private readonly Dictionary<string, ChatMatch> matches = [];
+    /// The search that is going on. One that was replaced must not change anything any more.
+    private CancellationTokenSource? asked;
+    private string account = Every, search = "", unread = "", unsearched = "";
+    private IReadOnlyList<string> words = [];
+    private GroupBy group;
+    private bool relisting, showing, loading, loaded, searching;
+    /// How much was searched, from 0 to 1. Null before it begins.
+    private double? part;
+    private bool stopped;
+    private ChatRow? selected;
+    /// What the person chose. It is selected again when it comes back, such as after a search.
+    private ChatRow? wished;
+
+    public ChatsModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting)
+    {
+        (this.backend, this.listed, this.now) = (backend, listed, now);
+        closed = CancellationTokenSource.CreateLinkedTokenSource(quitting);
+        LookAtAccounts();
+    }
+
+    /// Which account's app lists a chat, when that isn't the one whose folder holds it. Asked on another thread. Without it, nothing is said about that.
+    internal Func<Chat, Account?>? ListedBy { get; init; }
+    /// How long nothing is typed before the text is searched.
+    internal TimeSpan Pause { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    public ChatRows Rows { get; } = [];
+    /// After the rows were changed.
+    public event Action? Shown;
+    /// The state is worth saying aloud.
+    public event Action? Told;
+
+    public IReadOnlyList<KeyValuePair<string, string>> AccountChoices { get; private set; } = [];
+    /// A list that is being filled hands back null.
+    public string? Account
+    {
+        get => relisting ? null : account;
+        set
+        {
+            if (value is null || value == account) return;
+            account = value;
+            Changed();
+            _ = LookInsideAsync(TimeSpan.Zero, keeps: true);
+        }
+    }
+
+    public GroupBy Group { get => group; set { if (value == group) return; group = value; Changed(); Show(); } }
+
+    public string Search
+    {
+        get => search;
+        set
+        {
+            if (value == search) return;
+            var before = words;
+            search = value;
+            words = Words(value);
+            Changed();
+            // Only a space, or a quote that is still open.
+            if (words.SequenceEqual(before)) { if (words.Count > 0) Show(); return; }
+            _ = LookInsideAsync(Pause);
+        }
+    }
+
+    public ChatRow? Selected
+    {
+        get => selected;
+        // The list lets go of a row that moves.
+        set { if (showing || value == selected) return; selected = wished = value; Changed(); Changed(nameof(CanOpen)); }
+    }
+    public bool CanOpen => selected is not null;
+    public bool IsSearching => searching && !loading;
+
+    /// Titles, folders and ids are matched at once, and the text only from this length on.
+    private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
+
+    public string Problem => $"{unread} {unsearched}".Trim();
+
+    public string Status
+    {
+        get
+        {
+            var count = Rows.Count;
+            if (loading) return "Looking for conversations…";
+            if (searching) return $"{(part is { } done ? $"Searching: {Percent(done)}." : "Searching…")} {Many(count, "No")} so far.";
+            if (stopped) return $"Stopped{(part is { } at ? $" at {Percent(at)}" : "")}. {Many(count, "No")} so far.";
+            if (words.Count > 0) return count > 0 ? $"{Many(count)} found." : "";
+            var shown = Listed().ToList();
+            var (copies, broken) = (shown.Sum(l => l.Copies), shown.Sum(l => l.Unreadable));
+            return string.Join(" ", new[]
+            {
+                count > 0 ? Many(count) + "." : "",
+                copies switch { 0 => "", 1 => "1 copy of a Claude chat in ChatGPT is left out.", _ => $"{copies:N0} copies of Claude chats in ChatGPT are left out." },
+                broken > 0 ? $"{Many(broken)} couldn’t be read." : "",
+            }.Where(t => t.Length > 0));
+        }
+    }
+
+    /// In place of the list, when there is nothing in it.
+    public string EmptyText => Rows.Count > 0 || loading || searching || stopped || !loaded ? ""
+        : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”. Helper agents aren’t searched."
+            : $"No title, folder or ID contains “{search.Trim()}”. Type at least {ShortestSearch} characters to search the text too."
+        // They may be in what couldn't be read.
+        : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
+        : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
+        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here.";
+    public bool CanClear => EmptyText.Length > 0 && words.Count > 0;
+
+    /// They can be added, renamed and removed while the window is open.
+    private void LookAtAccounts()
+    {
+        var all = listed();
+        accounts = [.. all, .. TokenPlaces.Accounts(Choices(), all)];
+        foreach (var gone in lists.Keys.Except(accounts.Select(Key)).ToList()) lists.Remove(gone);
+        if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
+        List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), TitleOf(a)))];
+        if (choices.SequenceEqual(AccountChoices)) return;
+        // The box would show nothing if its list changed under a choice, so it has none meanwhile.
+        relisting = true;
+        Changed(nameof(Account));
+        AccountChoices = choices;
+        Changed(nameof(AccountChoices));
+        relisting = false;
+        Changed(nameof(Account));
+    }
+
+    /// Which folders were added is saved with the choices about tokens.
+    private TokenChoices Choices()
+    {
+        try { (var choices, unread) = (backend.LoadTokenChoices(), ""); return choices; }
+        catch (Exception e) when (TokenCounting.IsUnreadable(e)) { unread = App.Problem.Describe(e, "The list of added folders couldn’t be read.") + " Conversations in folders you added may be missing."; return new(); }
+    }
+
+    /// Looks at every account anew. What was read before stays until then, and for good when an account can't be read now.
+    public async Task LoadAsync()
+    {
+        if (loading || closed.IsCancellationRequested) return;
+        loading = true;
+        // The search begins again afterwards.
+        asked?.Cancel();
+        (asked, searching, stopped, unsearched) = (null, false, false, "");
+        LookAtAccounts();
+        Show();
+        // What is still wrong is said once, at the end.
+        if (Problem.Length == 0) Changed(nameof(Problem));
+        var cancel = closed.Token;
+        var (failed, gone) = (new List<string>(), new List<string>());
+        try
+        {
+            async Task<(Account Account, ChatList? List, bool Gone)> Read(Account one)
+            {
+                try
+                {
+                    return await Task.Run<(Account, ChatList?, bool)>(() =>
+                    {
+                        if (TokenPlaces.IsGone(one)) return (one, null, true);
+                        var list = backend.LoadChats(one, cancel);
+                        return (one, ListedBy is not { } find ? list : list with { Chats = list.Chats.Select(c => c with { ListedBy = find(c) ?? c.ListedBy }).ToList() }, false);
+                    }, cancel);
+                }
+                // A record can be damaged in many ways, and one account never ends the others.
+                catch (Exception e) when (e is not OperationCanceledException) { return (one, null, false); }
+            }
+            await foreach (var task in Task.WhenEach(accounts.Select(Read).ToList()).WithCancellation(cancel))
+            {
+                var (one, list, isGone) = await task;
+                if (list is not null) lists[Key(one)] = list;
+                else (isGone ? gone : failed).Add(TitleOf(one));
+                Show();
+            }
+        }
+        catch (OperationCanceledException) { return; }
+        finally { loading = false; }
+        loaded = true;
+        if (failed.Count > 0) unread += $" The conversations of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment.";
+        if (gone.Count > 0) unread += $" {(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone)} can’t be found now.";
+        unread = unread.Trim();
+        if (LooksInside) await LookInsideAsync(TimeSpan.Zero, keeps: true);
+        else { Show(); Told?.Invoke(); }
+        if (Problem.Length > 0) Changed(nameof(Problem));
+    }
+
+    /// Without the pause, and once more if it is done already.
+    public Task SearchNowAsync() => LooksInside && (!searching || part is null) ? LookInsideAsync(TimeSpan.Zero, keeps: true) : Task.CompletedTask;
+
+    public void Stop()
+    {
+        if (!searching) return;
+        asked?.Cancel();
+        (asked, searching, stopped) = (null, false, true);
+        Show();
+        Told?.Invoke();
+    }
+
+    public void Close()
+    {
+        closed.Cancel();
+        asked = null;
+    }
+
+    /// The day may be another one by now.
+    public void LookAgain() { if (loaded) Show(); }
+
+    /// Searches the text of the chosen accounts' chats. Earlier answers to the same words can stay until the new ones are there.
+    private async Task LookInsideAsync(TimeSpan pause, bool keeps = false)
+    {
+        asked?.Cancel();
+        (asked, part, stopped) = (null, null, false);
+        if (unsearched.Length > 0) { unsearched = ""; Changed(nameof(Problem)); }
+        if (!keeps) matches.Clear();
+        searching = LooksInside;
+        Show();
+        // Begins once the list is there.
+        if (!searching || loading || closed.IsCancellationRequested) return;
+        using var mine = CancellationTokenSource.CreateLinkedTokenSource(closed.Token);
+        asked = mine;
+        var (cancel, text, heard) = (mine.Token, search, new Heard());
+        try
+        {
+            if (pause > TimeSpan.Zero) await Task.Delay(pause, cancel);
+            var chats = Listed().SelectMany(l => l.Chats).OrderByDescending(c => c.Last).ToList();
+            var (fresh, said) = (new HashSet<string>(), now());
+            part = 0;
+            var work = Task.Run(() => backend.SearchChats(chats, text, heard.Found.Enqueue, heard, cancel), cancel);
+            void Take()
+            {
+                while (heard.Found.TryDequeue(out var match)) { matches[match.Chat.Key] = match; fresh.Add(match.Chat.Key); }
+                part = heard.Part;
+                Show();
+            }
+            while (!work.IsCompleted)
+            {
+                // All that came meanwhile at once, or many answers would keep the window busy.
+                await Task.WhenAny(work, Task.Delay(100, cancel));
+                if (cancel.IsCancellationRequested) break;
+                Take();
+                if (now() - said < SaysEvery || work.IsCompleted) continue;
+                said = now();
+                Told?.Invoke();
+            }
+            await work;
+            cancel.ThrowIfCancellationRequested();
+            foreach (var old in matches.Keys.Except(fresh).ToList()) matches.Remove(old);
+            searching = false;
+            Take();
+        }
+        // Stopped, replaced or closed. Whoever did that has shown it.
+        catch (Exception) when (cancel.IsCancellationRequested) { return; }
+        catch (Exception e)
+        {
+            (searching, stopped, unsearched) = (false, true, App.Problem.Describe(e, "The search couldn’t be finished."));
+            Show();
+            Changed(nameof(Problem));
+        }
+        finally { if (asked == mine) asked = null; }
+        Told?.Invoke();
+    }
+
+    /// What a search says from its own threads.
+    private sealed class Heard : IProgress<double>
+    {
+        private double part;
+        public ConcurrentQueue<ChatMatch> Found { get; } = [];
+        public double Part => Volatile.Read(ref part);
+        public void Report(double value) => Volatile.Write(ref part, value);
+    }
+
+    /// The lists of the chosen accounts.
+    private IEnumerable<ChatList> Listed() => lists.Where(l => account == Every || l.Key == account).Select(l => l.Value);
+
+    private void Show()
+    {
+        var (at, time) = (selected is null ? -1 : Rows.IndexOf(selected), now());
+        var chats = new Dictionary<string, Chat>();
+        // Two entries can use one folder.
+        foreach (var chat in Listed().SelectMany(l => l.Chats)) chats.TryAdd(chat.Key, chat);
+        var fitting = chats.Values.Where(c => words.Count == 0 || matches.ContainsKey(c.Key) || Fits(c)).OrderByDescending(c => c.Last).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+        var wanted = new List<ChatRow>();
+        // The group with the newest chat comes first.
+        foreach (var (name, members) in Groups(fitting, time))
+            foreach (var chat in members)
+            {
+                if (!rows.TryGetValue(chat.Key, out var row)) rows[chat.Key] = row = new(chat);
+                row.Show(chat, words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words, chat == members[0] ? $"{name} ({members.Count:N0})" : "", group != GroupBy.Project, time);
+                wanted.Add(row);
+            }
+        showing = true;
+        Rows.Show(wanted);
+        var there = lists.Values.SelectMany(l => l.Chats).Select(c => c.Key).ToHashSet();
+        foreach (var gone in rows.Keys.Where(k => !there.Contains(k)).ToList()) rows.Remove(gone);
+        // One that is only hidden comes back. In place of one that is gone, its neighbour is chosen.
+        if (wished is not null && !rows.ContainsKey(wished.Chat.Key)) wished = at >= 0 && wanted.Count > 0 ? wanted[Math.Min(at, wanted.Count - 1)] : null;
+        selected = wished is not null && Rows.Contains(wished) ? wished : null;
+        showing = false;
+        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear) }) Changed(name);
+        Shown?.Invoke();
+    }
+
+    private IEnumerable<(string Name, List<Chat> Chats)> Groups(List<Chat> chats, DateTimeOffset time)
+    {
+        if (group == GroupBy.App) return chats.GroupBy(c => c.Home.Provider).OrderBy(g => g.Key).Select(g => (Providers.Label(g.Key), g.ToList()));
+        if (group == GroupBy.Date) return chats.GroupBy(c => DayOf(c.Last, time)).Select(g => (g.Key, g.ToList()));
+        var projects = chats.GroupBy(c => c.Project, StringComparer.OrdinalIgnoreCase).ToList();
+        // By the whole path when two have the same name.
+        var twice = projects.GroupBy(p => NameOf(p.Key), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return projects.Select(p => (NameOf(p.Key) is { Length: > 0 } name ? twice.Contains(name) ? p.Key : name : "Folder not recorded", p.ToList()));
+    }
+
+    private bool Fits(Chat chat) => words.All(w => new[] { chat.Title, chat.Folder, chat.Branch, chat.Id }.Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
+
+    /// Words in quotes stay together.
+    internal static IReadOnlyList<string> Words(string text) =>
+        Parts().Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value.Trim() : m.Value).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    [GeneratedRegex("\"([^\"]*)\"?|[^\\s\"]+")] private static partial Regex Parts();
+
+    private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
+    internal static string TitleOf(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";
+    internal static string NameOf(string path) => path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
+    private static string Many(int count, string? none = null) => count == 1 ? "1 conversation" : $"{(count == 0 ? none ?? "0" : count.ToString("N0"))} conversations";
+    /// Never 100% before the end.
+    private static string Percent(double part) => $"{Math.Floor(Math.Clamp(part, 0, 0.99) * 100):0}%";
+
+    internal static string TimeOf(DateTimeOffset at, DateTimeOffset now)
+    {
+        var here = Wording.Here(at, now);
+        return here.Date == now.Date ? $"Today {here:t}" : here.Year == now.Year || here.Date == now.Date.AddDays(-1) ? Wording.Capital(Wording.At(at, now)) : Wording.Day(at, now);
+    }
+
+    private static string DayOf(DateTimeOffset at, DateTimeOffset now)
+    {
+        var here = Wording.Here(at, now);
+        return (now.Date - here.Date).Days switch
+        {
+            <= 0 => "Today", 1 => "Yesterday", < 7 => "Last 7 days", < 30 => "Last 30 days", _ => here.DateTime.ToString("MMMM yyyy", Wording.Dates),
+        };
+    }
+
+    internal static string LabelOf(ChatHit hit, Chat chat) => hit.Kind switch
+    {
+        StepKind.Prompt => "You",
+        StepKind.Reply => Providers.Label(chat.Home.Provider),
+        StepKind.Thinking => "Thinking",
+        StepKind.Command => "Command",
+        StepKind.Result => "Output",
+        StepKind.Change => hit.Name.Length > 0 ? $"File change in {NameOf(hit.Name.Replace('/', '\\'))}" : "File change",
+        StepKind.Picture => "Picture",
+        _ => "Note",
+    };
+}
