@@ -169,9 +169,42 @@ public sealed class SignInTests : IDisposable
     }
 
     [Fact]
-    public void Default_Antigravity_is_unknown_and_bad_folders_do_not_throw()
+    public void Antigravity_names_its_account()
     {
-        Assert.Equal(new SignIn(null, null), SignIn.Read(Account.Default(Provider.Antigravity)));
+        const string saved = """{"token":{"access_token":"a","refresh_token":"r"},"auth_method":"consumer","id_token_email":" you@example.com "}""";
+        Write(@".gemini\antigravity-cli\antigravity-oauth-token", saved);
+        Assert.Equal(new SignIn(true, "you@example.com"), Read(Provider.Antigravity));
+        // The usual account's sign-in is in Credential Manager.
+        SignIn Usual(string? kept) => SignIn.Read(Account.Default(Provider.Antigravity), name => name == "gemini:antigravity" ? kept : throw new InvalidOperationException(name));
+        Assert.Equal(new SignIn(true, "you@example.com"), Usual(saved));
+        Assert.Equal(new SignIn(true, "you@example.com"), Usual("go-keyring-base64:" + Convert.ToBase64String(Encoding.UTF8.GetBytes(saved))));
+        // Older ones don't name it.
+        Assert.Equal(new SignIn(true, null), Usual("""{"token":{"refresh_token":"r"}}"""));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("x")]
+    [InlineData("[]")]
+    [InlineData("go-keyring-base64:%")]
+    [InlineData("""{"token":{},"id_token_email":"you@example.com"}""")]
+    public void Without_a_sign_in_Antigravity_can_not_be_told(string? kept) =>
+        Assert.Equal(new SignIn(null, null), SignIn.Read(Account.Default(Provider.Antigravity), _ => kept));
+
+    [Fact]
+    public void Credential_Manager_is_read_and_a_missing_entry_is_null()
+    {
+        var name = "omnigraft-test:" + Guid.NewGuid().ToString("N");
+        Assert.Null(CredentialManager.Read(name));
+        TestCredential.Write(name, "é {}");
+        try { Assert.Equal("é {}", CredentialManager.Read(name)); }
+        finally { TestCredential.Delete(name); }
+    }
+
+    [Fact]
+    public void Bad_folders_do_not_throw()
+    {
         Assert.Equal(new SignIn(null, null), SignIn.Read(Provider.Claude, null, _root));
     }
 }

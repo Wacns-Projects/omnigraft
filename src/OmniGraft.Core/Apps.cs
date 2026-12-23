@@ -50,8 +50,27 @@ public static class Apps
         return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(folder => folder.Trim('"', ' '))
             // A relative entry would run whatever is in the current folder.
-            .Where(Path.IsPathFullyQualified).Select(folder => Path.Combine(folder, exe))
-            .FirstOrDefault(File.Exists) ?? (provider == Provider.ChatGpt ? CodexOfTheApp(exe) : null);
+            .Where(Path.IsPathFullyQualified).Select(folder =>
+                Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider == Provider.ChatGpt ? CodexOfNpm(folder) : null)
+            .FirstOrDefault(found => found is not null) ?? (provider == Provider.ChatGpt ? CodexOfTheApp(exe) : null);
+    }
+
+    /// The app's own goes first here: the app saved the sign-in, and an installed command can be too old for it.
+    public static string? FindCodexForLimits() => FindCodexForLimits(FindDesktop(Provider.ChatGpt) is not null);
+
+    /// Copies left behind by an app that was removed never update, so they don't go first.
+    internal static string? FindCodexForLimits(bool appInstalled) => (appInstalled ? CodexOfTheApp("codex.exe") : null) ?? FindCli(Provider.ChatGpt);
+
+    /// npm puts a script on the PATH that starts the program in a package for this kind of processor.
+    // The places follow CodexClient.swift in Codex Account Switcher, (c) 2026 liuzhao1225, MIT.
+    private static string? CodexOfNpm(string folder)
+    {
+        if (!File.Exists(Path.Combine(folder, "codex.cmd"))) return null;
+        var (cpu, machine) = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? ("arm64", "aarch64") : ("x64", "x86_64");
+        var modules = Path.Combine(folder, "node_modules");
+        return (from packages in new[] { Path.Combine(modules, "@openai", "codex", "node_modules"), modules }
+                from last in new[] { "bin", "codex" }
+                select Path.Combine(packages, "@openai", "codex-win32-" + cpu, "vendor", machine + "-pc-windows-msvc", last, "codex.exe")).FirstOrDefault(File.Exists);
     }
 
     /// The ChatGPT app brings a codex of its own and copies it to a folder with another name for each version.
@@ -69,8 +88,10 @@ public static class Apps
             && File.Exists(inside) ? inside : null;
     }
 
-    public static string Cli(Provider provider) => FindCli(provider)
-        ?? throw new GraftException($"The '{CliName(provider)}' command isn't installed. " + provider switch
+    public static string Cli(Provider provider) => FindCli(provider) ?? throw Missing(provider);
+
+    internal static GraftException Missing(Provider provider) =>
+        new GraftException($"The '{CliName(provider)}' command isn't installed. " + provider switch
         {
             Provider.Claude => "Get Claude Code at claude.com/claude-code.",
             Provider.ChatGpt => "It comes with the ChatGPT app. Install or update the app.",

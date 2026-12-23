@@ -160,7 +160,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
         { Email.Length: > 0 } when hidesEmail => "Signed in, email hidden",
         { Email: { Length: > 0 } email } => email,
         { SignedIn: true } => "Signed in",
-        // Antigravity's own sign-in is in Credential Manager, which is left alone. But its limits could be read.
+        // Antigravity may keep its sign-in where it isn't looked for. But its limits could be read.
         _ when IsCurrent && lastSuccess is not null => "Signed in",
         _ => "Can’t tell whether it’s signed in",
     };
