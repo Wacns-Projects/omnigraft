@@ -78,7 +78,14 @@ internal sealed class ClaudeChats : ChatReader
             if (!whole) ends.Add(Bytes(stream, length - size, size), false);
             if (whole || ends.Last is not null && ends.Matching.Length > 0 && (begun || known.Title is not null || ends.HasTitle)) break;
         }
-        // Hooks and titles alone are no conversation, but in a big file the messages may only be too far in.
+        // One message can be bigger than both ends, such as one with a picture. This is rare, so then all of it is read.
+        if (!ends.HasMessage && length > 2 * Most)
+        {
+            ends = new(file.Directory!.Name);
+            stream.Seek(0, SeekOrigin.Begin);
+            TokenRecords.EachLine(stream, ends.AddLine, default);
+        }
+        // Hooks and titles alone are no conversation, but in a big file a message may be too long for any reader.
         if (!ends.HasMessage && ends.FirstPrompt.Length == 0 && (length <= 2 * Most || ends.Folder.Length == 0 && ends.Title.Length == 0))
             return length == 0 || Bytes(stream, 0, 1) is [(byte)'{'] ? null : throw new InvalidDataException();
         return new(account, id, file.FullName, OneLine(known.Title is { } title && !string.IsNullOrWhiteSpace(title) ? title : ends.Title), ends.Folder, ends.Last ?? file.LastWriteTimeUtc)
@@ -133,10 +140,14 @@ internal sealed class ClaudeChats : ChatReader
             if (!fromStart) (Last, bytes) = (null, bytes[(bytes.Span.IndexOf((byte)'\n') + 1)..]);
             while (bytes.Span.IndexOf((byte)'\n') is >= 0 and var end)
             {
-                var line = bytes[..end];
+                AddLine(bytes[..end]);
                 bytes = bytes[(end + 1)..];
-                if (IsOfUse(line.Span) && TokenRecords.Parse(line) is { } parsed) using (parsed) Add(parsed.RootElement);
             }
+        }
+
+        public void AddLine(ReadOnlyMemory<byte> line)
+        {
+            if (IsOfUse(line.Span) && TokenRecords.Parse(line) is { } parsed) using (parsed) Add(parsed.RootElement);
         }
 
         private bool IsOfUse(ReadOnlySpan<byte> line)

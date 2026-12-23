@@ -165,11 +165,11 @@ public sealed class ChatsClaudeTests : IDisposable
     }
 
     [Fact]
-    public void WithoutAMessageNearTheEndsTheTimeIsThatOfTheFile()
+    public void WithoutAMessageNearTheEndsAllOfItIsRead()
     {
-        var file = Save(1, Filler(1_300_000) + User("Too far in") + Filler(1_300_000) + Json(new { type = "ai-title", aiTitle = "Named" }));
+        var file = Save(1, Filler(1_300_000) + User("Too far in", 7) + Filler(1_300_000) + Json(new { type = "ai-title", aiTitle = "Named" }));
         File.SetLastWriteTimeUtc(file, new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-        Assert.Equal(("Named", "", 2031), (Only().Title, Only().Folder, Only().Last.Year));
+        Assert.Equal(("Named", Shop, 2030, 7), (Only().Title, Only().Folder, Only().Last.Year, Only().Last.Minute));
     }
 
     [Fact]
@@ -193,6 +193,18 @@ public sealed class ChatsClaudeTests : IDisposable
         Save(3, Json(new { type = "user", message = new { content = "Without a time" } }));
         var list = List();
         Assert.Equal((Id(3), 0), (Assert.Single(list.Chats).Id, list.Unreadable));
+    }
+
+    /// Such as one with a picture. It is also more than the list reads of a file at first.
+    [Fact]
+    public void AMessageBiggerThanWhatIsReadOfEachEndIsStillAChat()
+    {
+        var picture = new object[] { Image(new byte[1_800_000]), Text("What is this?") };
+        Save(1, User(picture));
+        Save(2, Filler(1_100_000) + User(picture, 5) + Claude(new[] { Text("A cat") }, 6) + Filler(1_100_000));
+        var chats = List().Chats;
+        Assert.Equal([(Id(2), "What is this?", Shop), (Id(1), "What is this?", Shop)], chats.Select(c => (c.Id, c.Title, c.Folder)));
+        Assert.Equal(chats[1].Last.AddMinutes(6), chats[0].Last);
     }
 
     [Theory]
