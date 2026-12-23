@@ -148,6 +148,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Limits of Claude sign-ins in other folders**: Finds Claude sign-ins in other folders on the PC and shows their limits too, without changing the folders.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
+- [x] **Faster counting**: Counts tokens on as many processor cores as other programs leave free.
 - [x] **List a shared ChatGPT account once**: Entries signed in to the same ChatGPT account are read once and show their limits once. Settings can show them at each entry instead.
 
 ## 0.4: Chats and working agents

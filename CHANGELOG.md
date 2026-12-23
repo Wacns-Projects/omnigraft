@@ -78,6 +78,9 @@ Versions follow [Semantic Versioning](https://semver.org).
   `.claude-work`, with **Settings > Other folders**. OmniGraft only reads there: it never opens, signs
   in to or changes such a folder.
 - `omnigraft list --json` has a new field, `limitsOnly`.
+- Counting tokens is faster. It uses the processor cores that other programs leave free, up to
+  twelve, and lets go of them when those programs need more. Looking for new chats takes less than half
+  the time.
 
 ## 0.3.1
 

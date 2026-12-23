@@ -44,7 +44,10 @@ internal static class TokenRecords
     }
 
     /// The records of an account. Key names a file wherever it is moved to, compressed or not.
-    public static IEnumerable<(string Key, FileInfo File)> Files(Account account)
+    public static IEnumerable<(string Key, FileInfo File)> Files(Account account) => Places(account).SelectMany(p => p);
+
+    /// The same for each place they are in, which can be searched at the same time. Nothing is read before a list is gone through.
+    internal static IEnumerable<IEnumerable<(string Key, FileInfo File)>> Places(Account account)
     {
         // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
@@ -53,18 +56,18 @@ internal static class TokenRecords
 
         if (account.Provider == Provider.ChatGpt)
         {
-            return new[] { "sessions", "archived_sessions" }.SelectMany(f => In(Path.Combine(Home(account), f), "*.jsonl*"))
+            return [new[] { "sessions", "archived_sessions" }.SelectMany(f => In(Path.Combine(Home(account), f), "*.jsonl*"))
                 .Where(f => f.Name.EndsWith(".jsonl") || f.Name.EndsWith(".jsonl.zst"))
                 // While one is being compressed, both are there.
-                .GroupBy(f => f.Name.Replace(".zst", "")).Select(g => (g.Key, g.MinBy(f => f.Name.Length)!));
+                .GroupBy(f => f.Name.Replace(".zst", "")).Select(g => (g.Key, g.MinBy(f => f.Name.Length)!))];
         }
         if (account.Provider != Provider.Claude) return [];
         var projects = Path.Combine(Home(account), "projects");
         // The Claude app's own agents. Beside each is an audit file with the same replies again.
         var agents = Path.Combine(account.DataDir ?? Usage.DefaultClaudeData(), "local-agent-mode-sessions");
         var inside = $"{Path.DirectorySeparatorChar}.claude{Path.DirectorySeparatorChar}projects{Path.DirectorySeparatorChar}";
-        return In(projects, "*.jsonl").Select(f => (Path.GetRelativePath(projects, f.FullName), f))
-            .Concat(In(agents, "*.jsonl").Where(f => f.FullName.Contains(inside)).Select(f => ("agents:" + Path.GetRelativePath(agents, f.FullName), f)));
+        return [In(projects, "*.jsonl").Select(f => (Path.GetRelativePath(projects, f.FullName), f)),
+            In(agents, "*.jsonl").Where(f => f.FullName.Contains(inside)).Select(f => ("agents:" + Path.GetRelativePath(agents, f.FullName), f))];
     }
 
     /// A chat's own id, which its subagents share.

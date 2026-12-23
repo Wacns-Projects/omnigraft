@@ -266,7 +266,9 @@ connected, the window says so and its last counts stay. Removing it from the lis
 folder as it is. If a folder and an account have the same name, `omnigraft tokens` with that name counts both, each on a line of its own.
 The list is kept in `tokens.json`.
 
-The first count reads everything, which can take a minute if there are many gigabytes.
+The first count reads everything, which can take a minute if there are many gigabytes. It uses the processor cores that
+other programs leave free, up to twelve. It looks five times a second how many that is, and gives cores back when
+your programs need more. On a busy PC it goes on with up to four.
 After that only new records are read. Records are read when you open **Tokens and cost** or choose
 **Refresh** there, when a limit resets while it is open, when you run `omnigraft tokens` and, only if you
 type a budget, in the background as told below. The counts are kept in `tokens` in OmniGraft's

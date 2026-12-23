@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 
 namespace OmniGraft.Core;
@@ -72,24 +73,24 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     private TokenCount Count(Account account, IProgress<double>? progress, CancellationToken cancel)
     {
         var path = PathOf(account);
+        // With tens of megabytes of counts and thousands of chats, each of these takes a while.
+        var listing = Task.Run(() => List(account));
         var index = Load(path);
+        var files = listing.GetAwaiter().GetResult();
         var known = index.Files;
         var started = now();
         // Whatever the app deleted since the last count, or before the first one, was missed.
         var kept = TokenRecords.KeptFor(account) is { } days ? started.AddDays(-days) : DateTimeOffset.MinValue;
         if (index.Counted is not { } last || last < kept) index.Whole = kept;
-        var changed = TokenRecords.Files(account)
-            .Select(f => (f.Key, f.File, Packed: f.File.Name.EndsWith(".zst"), Size: SizeOf(f.File)))
-            .Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed))
-            .ToList();
+        var changed = files.Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed))
+            // The longest first, or one of them could be left to a single core at the end.
+            .OrderByDescending(f => f.Size).ToList();
         if (changed.Count > 0)
         {
             var (all, done, saved) = (Math.Max(1, changed.Sum(f => f.Size!.Value)), 0L, System.Diagnostics.Stopwatch.StartNew());
-            // Not every core: this runs beside the person's work.
-            var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 4, 1, 4), CancellationToken = cancel };
             try
             {
-                Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(changed, System.Collections.Concurrent.EnumerablePartitionerOptions.NoBuffering), options, f =>
+                Crew.ForEach(changed, f =>
                 {
                     Entry? old;
                     lock (known) old = known.GetValueOrDefault(f.Key);
@@ -102,7 +103,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                         // The first count can take a while, and closing the window must not lose it.
                         if (saved.Elapsed > TimeSpan.FromSeconds(20)) { SaveFor(account, path, index); saved.Restart(); }
                     }
-                });
+                }, cancel);
                 index.Counted = started;
             }
             finally { lock (known) SaveFor(account, path, index); }
@@ -175,6 +176,15 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     {
         try { Files.Retry(() => { File.Delete(path); return true; }); }
         catch (DirectoryNotFoundException) { }
+    }
+
+    private static List<(string Key, FileInfo File, bool Packed, long? Size)> List(Account account)
+    {
+        var places = TokenRecords.Places(account).Select(p => Task.Run(p.ToList)).ToList();
+        var files = places.SelectMany(p => p.GetAwaiter().GetResult()).ToList();
+        try { return files.AsParallel().Select(f => (f.Key, f.File, Packed: f.File.Name.EndsWith(".zst"), Size: SizeOf(f.File))).ToList(); }
+        // Callers know the one that is inside.
+        catch (AggregateException e) { ExceptionDispatchInfo.Throw(e.InnerExceptions[0]); throw; }
     }
 
     private static long? SizeOf(FileInfo file)
