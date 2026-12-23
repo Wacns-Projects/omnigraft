@@ -21,9 +21,29 @@ internal static class TrayPicture
     private static bool TaskbarIsLight =>
         Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "SystemUsesLightTheme", 0) is 1;
 
+    /// The mark on a taskbar button. The two differ in more than their colour: the one that waits has a bar in it.
+    public static Icon Dot(bool waits)
+    {
+        using var picture = new Bitmap(32, 32);
+        using (var canvas = Graphics.FromImage(picture))
+        {
+            canvas.SmoothingMode = SmoothingMode.AntiAlias;
+            using var fill = new SolidBrush(waits ? Color.FromArgb(0xC4, 0x2B, 0x1C) : Color.FromArgb(0x0F, 0x7B, 0x0F));
+            canvas.FillEllipse(Brushes.White, 0, 0, 31, 31);
+            canvas.FillEllipse(fill, 2, 2, 27, 27);
+            if (waits) { canvas.FillRectangle(Brushes.White, 13.5f, 7, 4, 11); canvas.FillRectangle(Brushes.White, 13.5f, 20.5f, 4, 4); }
+        }
+        return Iconize(picture);
+    }
+
     public static Icon Draw(string text, Color colour, Size size)
     {
         using var picture = Paint(text, colour, size);
+        return Iconize(picture);
+    }
+
+    private static Icon Iconize(Bitmap picture)
+    {
         var handle = picture.GetHicon();
         // The copy owns its picture; the handle from Windows has to be given back.
         try { using var borrowed = Icon.FromHandle(handle); return (Icon)borrowed.Clone(); }

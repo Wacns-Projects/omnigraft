@@ -45,6 +45,16 @@ internal sealed class Settings
     public int AmberBelow { get; set; } = 30;
     public bool AlertWhenUsedUp { get; set; } = true;
     public bool AlertWhenBack { get; set; } = true;
+    /// Both off at first, because they read the records of the sessions all the time.
+    public bool AlertWhenAgentWaits { get; set; }
+    public bool AlertWhenAgentIsDone { get; set; }
+    /// Dots on the taskbar buttons of the windows they run in.
+    public bool MarkAgents { get; set; }
+    /// The conversation on screen, at the icon by the clock.
+    public bool NameOnScreen { get; set; }
+    /// The sound of notifications about agents: "" for that of Windows, Silent, or the path of a .wav file.
+    public string AgentSound { get; set; } = "";
+    public const string Silent = "none";
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }
@@ -98,6 +108,7 @@ internal sealed class Settings
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
         settings.BudgetTold ??= "";
         settings.Installing ??= "";
+        settings.AgentSound ??= "";
         settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         // An app that OmniGraft got since then comes last.
         settings.AppOrder = (settings.AppOrder ?? []).Where(Enum.IsDefined).Union(Enum.GetValues<Provider>()).ToList();

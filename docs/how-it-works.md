@@ -474,6 +474,18 @@ setting is changed, and Windows ends the request when OmniGraft closes. `powercf
 a terminal can't be chosen from outside. Codex doesn't record which program a session belongs to, so its window is only found when all `codex` programs are in the same one.
 `omnigraft agents` prints the same list. The window and its button are off when **Settings > Show conversations** is off.
 
+### Alerts from agents
+
+All of these are off until you choose them under **Settings > Agents**. While one is on, OmniGraft looks at the same files every four seconds, also when its window is
+closed. How things are at the first look isn't told, only what changes after it.
+
+- **Notifications** say that a session waits for you or has finished, but not while you are using its window: it is in front, and something was typed or clicked within the
+  last two minutes. A click on one goes to that window. They show the title of the conversation.
+- **Dots on the taskbar**: red while a session waits, green when one has finished and you haven't been at its window since. The dot is on the window the session runs in. A
+  program can have only one, so an app that sets its own can replace it. They are taken away when OmniGraft closes.
+- **The conversation on screen** shows when the mouse is on the icon by the clock, and in the panel that opens from it. Nothing records which of several
+  conversations a window shows, so it is the one that was used last there.
+
 ## Safety
 
 - The `default` account cannot be renamed or removed.

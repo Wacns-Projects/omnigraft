@@ -16,8 +16,27 @@ public static class SessionWindow
         return SetForegroundWindow(window);
     }
 
+    /// The window in front, and whether the person is there: something was typed or clicked not long ago.
+    /// 0 for our own windows and the taskbar, which only come in front of what the person is at.
+    public static (nint Window, bool IsUsed) Front()
+    {
+        var input = new LastInput { Size = 8 };
+        var used = !GetLastInputInfo(ref input) || unchecked((uint)Environment.TickCount - input.Time) <= 120_000;
+        var front = GetForegroundWindow();
+        GetWindowThreadProcessId(front, out var owner);
+        return (front != 0 && owner != (uint)Environment.ProcessId && !TaskbarWindows.Contains(ClassOf(front)) ? GetAncestor(front, 3) : 0, used);
+    }
+
+    private static readonly string[] TaskbarWindows = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];
+    private static string ClassOf(nint window)
+    {
+        var name = new char[128];
+        return new(name, 0, GetClassName(window, name, name.Length));
+    }
+    [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, char[] name, int size);
+
     /// Codex doesn't record its process. When all that run are in one window, it is that one.
-    internal static nint? Find(Agent agent)
+    public static nint? Find(Agent agent)
     {
         if (agent.Process > 0) return Of(agent.Process, Parents());
         var ids = new List<int>();
@@ -86,6 +105,9 @@ public static class SessionWindow
 
     private static bool IsShown(nint window) => IsWindowVisible(window) && GetWindow(window, 4) == 0 && (GetWindowLong(window, -20) & 0x80) == 0; // GW_OWNER, WS_EX_TOOLWINDOW
 
+    private struct LastInput { public uint Size, Time; }
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput last);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     private delegate bool WindowSeen(nint window, nint data);
     [DllImport("kernel32.dll")] private static extern bool AttachConsole(int process);
     [DllImport("kernel32.dll")] private static extern bool FreeConsole();

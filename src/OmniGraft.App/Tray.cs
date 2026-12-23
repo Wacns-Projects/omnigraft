@@ -1,3 +1,5 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows;
 using OmniGraft.Core;
 using Forms = System.Windows.Forms;
@@ -10,6 +12,8 @@ internal sealed class Tray : IDisposable
     private readonly Forms.NotifyIcon icon;
     private readonly MainModel model;
     private readonly System.Drawing.Icon logo;
+    /// What a click on the notification on screen does. Null for showing OmniGraft.
+    private Action? clicked;
     private (string Text, int Colour, System.Drawing.Size Size)? drawn;
 
     public Tray(MainModel model, Action show, TrayPanel panel, Action quit)
@@ -27,7 +31,8 @@ internal sealed class Tray : IDisposable
         // The first click opened the panel, and the second took it away again.
         icon.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
         model.UsageShown += Update;
-        icon.BalloonTipClicked += (_, _) => show();
+        model.AgentAlerts.OnScreenChanged += Update;
+        icon.BalloonTipClicked += (_, _) => { if (clicked is { } its) its(); else show(); };
         Fill(icon.ContextMenuStrip.Items, model, show, quit);
         // Windows Forms cancels a menu that was empty before this event.
         icon.ContextMenuStrip.Opening += (_, e) => { Fill(icon.ContextMenuStrip.Items, model, show, quit); e.Cancel = false; };
@@ -36,7 +41,7 @@ internal sealed class Tray : IDisposable
     /// Shows the chosen percentage, and the lowest limits when the mouse is on the icon.
     public void Update()
     {
-        icon.Text = Hint(model.Lowest);
+        icon.Text = Hint(model.Lowest, model.OnScreen);
         (string, int, System.Drawing.Size)? wanted = null;
         if (model.TrayLeft is { } left)
             // Rounded the same way as in the window.
@@ -50,9 +55,9 @@ internal sealed class Tray : IDisposable
     }
 
     /// Windows allows 127 characters.
-    internal static string Hint(IEnumerable<AccountRow> lowest)
+    internal static string Hint(IEnumerable<AccountRow> lowest, string onScreen = "")
     {
-        var text = "OmniGraft";
+        var text = onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) : "OmniGraft";
         foreach (var row in lowest)
         {
             var line = $"\n{Providers.Label(row.Account.Provider)} {row.TrayText}";
@@ -62,7 +67,56 @@ internal sealed class Tray : IDisposable
         return text;
     }
 
-    public void Tell(string title, string text) => icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None);
+    public void Tell(string title, string text)
+    {
+        clicked = null;
+        icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None);
+    }
+
+    /// The sound is as in Settings.AgentSound.
+    public void Tell(string title, string text, string sound, Action click)
+    {
+        clicked = click;
+        // Without a way to be quiet, the usual sound is better than no notification.
+        if (sound.Length == 0 || !Quietly(icon, title, text)) { icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None); return; }
+        if (sound == Settings.Silent) return;
+        // It plays on another thread. A file that is gone, or isn't a sound, is left out.
+        _ = Task.Run(() => { try { using var player = new System.Media.SoundPlayer(sound); player.PlaySync(); } catch (Exception) { } });
+    }
+
+    /// Windows Forms can't show one without a sound, so Windows is asked directly, for the same icon.
+    internal static bool Quietly(Forms.NotifyIcon icon, string title, string text)
+    {
+        if (Own(icon) is not var (window, id)) return false;
+        var data = new IconData { Size = Marshal.SizeOf<IconData>(), Window = window, Id = id, Flags = 0x10, Text = Cut(text, 255), Title = Cut(title, 63), InfoFlags = 0x10, Tip = "" }; // NIF_INFO, NIIF_NOSOUND
+        return Shell_NotifyIcon(1, ref data); // NIM_MODIFY
+        static string Cut(string text, int most) => text.Length <= most ? text : text[..(most - 1)] + "…";
+    }
+
+    /// The window and number Windows knows the icon by, which Windows Forms keeps for itself.
+    internal static (nint Window, uint Id)? Own(Forms.NotifyIcon icon)
+    {
+        object? Field(string name) => typeof(Forms.NotifyIcon).GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(icon);
+        return Field("_window") is Forms.NativeWindow { Handle: not 0 } window && Field("_id") is uint id ? (window.Handle, id) : null;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct IconData
+    {
+        public int Size;
+        public nint Window;
+        public uint Id, Flags, Message;
+        public nint Icon;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Tip;
+        public uint State, StateMask;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string Text;
+        public uint Timeout;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string Title;
+        public uint InfoFlags;
+        public Guid Item;
+        public nint BalloonIcon;
+    }
+    [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconW", CharSet = CharSet.Unicode)] private static extern bool Shell_NotifyIcon(uint what, ref IconData data);
 
     internal static void Fill(Forms.ToolStripItemCollection items, MainModel model, Action show, Action quit)
     {

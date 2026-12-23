@@ -50,6 +50,8 @@ internal sealed class MainModel : Observable
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token);
+        AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         OrderGroups();
     }
 
@@ -125,6 +127,28 @@ internal sealed class MainModel : Observable
     public int AlertBelow { get => Settings.AlertBelow; set => Choose(() => Settings.AlertBelow = value); }
     public bool AlertWhenUsedUp { get => Settings.AlertWhenUsedUp; set => Choose(() => Settings.AlertWhenUsedUp = value); }
     public bool AlertWhenBack { get => Settings.AlertWhenBack; set => Choose(() => Settings.AlertWhenBack = value); }
+    public bool AlertWhenAgentWaits { get => Settings.AlertWhenAgentWaits; set => Choose(() => Settings.AlertWhenAgentWaits = value); }
+    public bool AlertWhenAgentIsDone { get => Settings.AlertWhenAgentIsDone; set => Choose(() => Settings.AlertWhenAgentIsDone = value); }
+    public bool MarkAgents { get => Settings.MarkAgents; set => Choose(() => Settings.MarkAgents = value); }
+    public bool NameOnScreen { get => Settings.NameOnScreen; set => Choose(() => Settings.NameOnScreen = value); }
+    private AgentWishes AgentWishes => ShowConversations ? new(AlertWhenAgentWaits, AlertWhenAgentIsDone, MarkAgents, NameOnScreen) : default;
+    /// Over the limits in the panel by the clock.
+    public string OnScreen => AgentAlerts.OnScreen;
+    public bool AlertsAboutAgents => ShowConversations && (AlertWhenAgentWaits || AlertWhenAgentIsDone);
+    /// A list without the saved choice hands back null.
+    public string? AgentSound { get => Settings.AgentSound; set { if (value is not null) Choose(() => Settings.AgentSound = value); } }
+    public IReadOnlyList<KeyValuePair<string, string>> SoundChoices =>
+    [
+        new("", "Windows’ notification sound"), new(Settings.Silent, "None"),
+        .. Settings.AgentSound is not ("" or Settings.Silent) and var file ? [new KeyValuePair<string, string>(file, System.IO.Path.GetFileName(file))] : Array.Empty<KeyValuePair<string, string>>(),
+    ];
+    public AgentAlerts AgentAlerts { get; }
+    /// Brings forward the window of a session.
+    public async Task<bool> GoToAsync(Agent agent)
+    {
+        try { return await Task.Run(() => backend.ShowSession(agent)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return false; }
+    }
     public bool AlertsAtAll => Settings.AlertBelow != 0;
     public int RefreshEvery { get => Settings.RefreshEvery; set => Choose(() => Settings.RefreshEvery = value); }
     public bool OpenOnesMoreOften { get => Settings.OpenOnesMoreOften; set => Choose(() => Settings.OpenOnesMoreOften = value); }

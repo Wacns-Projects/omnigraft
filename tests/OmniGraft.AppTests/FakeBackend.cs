@@ -57,6 +57,13 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Sessions(accounts);
     public Func<Agent, bool> ShowingSession { get; set; } = _ => false;
     public bool ShowSession(Agent agent) => ShowingSession(agent);
+    /// The windows of sessions, by their id.
+    public Dictionary<string, nint> Windows { get; } = [];
+    public nint? WindowOf(Agent agent) => Windows.TryGetValue(agent.Id, out var window) ? window : null;
+    public (nint Window, bool IsUsed) InFront { get; set; } = (0, true);
+    public (nint Window, bool IsUsed) Front() => InFront;
+    public Dictionary<nint, AgentState> Marks { get; } = [];
+    public void Mark(nint window, AgentState? state) { if (state is { } its) Marks[window] = its; else Marks.Remove(window); }
     /// How many requests to stay awake there are now.
     public int Awake { get; private set; }
     public Exception? AwakeProblem { get; set; }

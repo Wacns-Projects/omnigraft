@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -61,6 +62,12 @@ internal partial class SettingsWindow : Window
     {
         TrayChoice.ItemsSource = model.TrayChoices;
         TrayChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+    }
+
+    private void ChooseSound(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media") };
+        if (dialog.ShowDialog(this) == true) model.AgentSound = dialog.FileName;
     }
 
     private async void ShowLog(object sender, RoutedEventArgs e)

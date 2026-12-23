@@ -174,7 +174,7 @@ internal sealed class Session
         // The demo's accounts aren't real, so nothing by the clock should stand for them.
         var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
         model.Polled += accounts.Update;
-        app.Exit += (_, _) => { model.Quit(); tray.Dispose(); accounts.Dispose(); };
+        app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); };
         app.SessionEnding += (_, _) => quitting = true;
         app.DispatcherUnhandledException += (_, e) =>
         {
@@ -192,6 +192,12 @@ internal sealed class Session
             tray.Tell("OmniGraft is still running", "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
         };
         model.Alert += tray.Tell;
+        model.AgentAlerts.Told += (title, text, agents) => tray.Tell(title, text, model.Settings.AgentSound, async () =>
+        {
+            // One session has a window of its own to go to. For more, or when it isn't found, there is the list.
+            if (agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
+        });
+        Every(TimeSpan.FromSeconds(4), model.AgentAlerts.LookAsync);
         model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus); };
 

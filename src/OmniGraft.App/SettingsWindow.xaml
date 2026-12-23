@@ -168,6 +168,16 @@
         </DockPanel>
         <CheckBox Content="Tell me when it is _used up" IsChecked="{Binding AlertWhenUsedUp}" IsEnabled="{Binding AlertsAtAll}" />
         <CheckBox Content="Tell me when a used-up limit is _back" IsChecked="{Binding AlertWhenBack}" IsEnabled="{Binding AlertsAtAll}" />
+        <CheckBox Content="Tell me when an agent waits f_or me" IsChecked="{Binding AlertWhenAgentWaits}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
+        <CheckBox Content="Tell me when an agent has finished" IsChecked="{Binding AlertWhenAgentIsDone}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
+        <CheckBox Content="Mark the taskbar button of its window" IsChecked="{Binding MarkAgents}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="Red while an agent waits for you, green when one has finished" ToolTip="Red while an agent waits for you, green when one has finished" />
+        <DockPanel Style="{StaticResource Line}" IsEnabled="{Binding AlertsAboutAgents}">
+          <Label Content="Sound for agents" Target="{Binding ElementName=SoundChoice}" />
+          <Button DockPanel.Dock="Right" Content="Choose a file…" Click="ChooseSound" Margin="8,0,0,0" AutomationProperties.Name="Choose a sound file" />
+          <ComboBox x:Name="SoundChoice" Style="{StaticResource Choice}" ItemsSource="{Binding SoundChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding AgentSound}" AutomationProperties.Name="Sound for agents" />
+        </DockPanel>
+        <CheckBox Content="Name the conversation on screen at the icon by the clock" IsChecked="{Binding NameOnScreen}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
+        <TextBlock x:Name="AgentsNote" Text="For Claude Code and Codex, by reading their records every few seconds. Codex doesn’t record when it waits. You aren’t told about a session whose window you are using." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
 
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />
         <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" />

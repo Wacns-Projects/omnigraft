@@ -25,7 +25,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.2 | Antigravity’s email | Done |
 | 0.4.3 | A closer look at conversations | Done |
 | 0.4.4 | Working agents | Done |
-| 0.4.5 | Alerts from agents | 5 |
+| 0.4.5 | Alerts from agents | 2 |
 | 0.4.6 | Order in conversations | 4 |
 | 0.4.7 | Moving and restoring conversations | 6 |
 | 0.4.8 | Shared conversations | 4 |
@@ -233,9 +233,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.5: Alerts from agents
 
-- [ ] **Alert when an agent finishes or needs you**: Shows a notification or plays a chosen sound, and stays quiet when you are already watching.
-- [ ] **Badges on taskbar buttons**: Puts a red or green dot on an account's taskbar button when it needs you or has finished.
-- [ ] **Name of the conversation on screen**: Shows the title of the conversation in front beside the clock.
+- [x] **Alert when an agent finishes or needs you**: Shows a notification or plays a chosen sound, and stays quiet when you are already watching.
+- [x] **Badges on taskbar buttons**: Puts a red or green dot on the taskbar button of the window an agent runs in when it needs you or has finished.
+- [x] **Name of the conversation on screen**: Shows the title of the conversation in front when the mouse is on the icon by the clock, and in its panel.
 - [ ] **Alerts for risky or unusual actions**: Notifies you when an agent opens a secrets file, fails or matches a rule you wrote.
 - [ ] **Stop runaway agents**: Warns about or stops sessions that repeat failing work, cost too much or fill the disk with logs.
 
