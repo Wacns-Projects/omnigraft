@@ -221,6 +221,34 @@ public sealed class ChatsClaudeTests : IDisposable
     }
 
     [Fact]
+    public void ARecordThatHoldsNothingOfItsOwnIsACopy()
+    {
+        Save(1, Named("a", "b<a", "c<b"));
+        Save(2, Named("a", "b<a"));
+        Save(3, Named("a", "b<a", "d<b"));
+        // The same as 1, but older.
+        File.SetLastWriteTimeUtc(Save(4, Named("a", "b<a", "c<b")), new(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Save(5, Named("x"));
+        Save(6, Named("b"));
+        string Copies() => string.Join(' ', List().Chats.Where(c => c.CopyOf is not null).Select(c => c.Id[^1]).Order());
+        var alike = List().Chats.Where(c => c.Id[^1] is '1' or '4').ToList();
+        Assert.Equal("4", string.Join("", alike.Where(c => c.CopyOf is not null).Select(c => c.Id[^1])));
+        Assert.Equal("2 4", Copies());
+        Assert.Contains(One(2).CopyOf, new[] { Id(1), Id(3) });
+        // It goes on by itself, so it is one no more.
+        Save(2, Named("a", "b<a", "e<b"));
+        Assert.Equal("4", Copies());
+        // Half a line could be a message of its own.
+        Save(4, Named("a", "b<a", "c<b") + "{\"type\":\"user\"");
+        Assert.Equal("", Copies());
+        Save(4, Named("a", "b<a", "c<b"));
+        Assert.Equal("4", Copies());
+        // A message without a name could be one the other doesn't have.
+        Save(4, Named("a", "b<a", "c<b") + User("More", 1, Shop, ("uuid", null)));
+        Assert.Equal("", Copies());
+    }
+
+    [Fact]
     public void APromptKnowsWhatItWasSentAfter()
     {
         var steps = Steps(Named("a", "b<a", "c<a") + Claude("Yes"));

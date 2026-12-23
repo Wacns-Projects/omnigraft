@@ -246,6 +246,9 @@ internal class DemoBackend : IBackend
     }
 
     private IReadOnlyList<Subscription> subscriptions = MadeUp(DateOnly.FromDateTime(DateTime.Now));
+    public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => chats.Count(KeptChats.CanKeep);
+    public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => 0;
+    public void ForgetKept(IReadOnlyList<Chat> chats) { }
     private readonly Dictionary<string, ChatNote> notes = [];
     public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => new Dictionary<string, ChatNote>(notes);
     public IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change)

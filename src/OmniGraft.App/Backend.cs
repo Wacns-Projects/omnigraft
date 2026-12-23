@@ -116,6 +116,11 @@ internal interface IBackend
     void ClearUnknownHistory(Account account, DateTimeOffset now, string? source);
     /// Drops what every account has kept for too long.
     void TrimHistory(DateTimeOffset now);
+    /// Makes a copy of each, and says how many it was.
+    int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel);
+    /// The same for all that a tool deletes soon.
+    int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel);
+    void ForgetKept(IReadOnlyList<Chat> chats);
     /// How the person sorted the conversations, by ChatNotes.KeyOf.
     IReadOnlyDictionary<string, ChatNote> LoadChatNotes();
     IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change);
@@ -224,7 +229,12 @@ internal sealed class LiveBackend : IBackend
     public TokenChoices LoadTokenChoices() => TokenChoices.Load(store.Root);
     public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => TokenChoices.Change(store.Root, change);
 
-    public ChatList LoadChats(Account account, CancellationToken cancel) => ChatFiles.List(account, cancel);
+    public ChatList LoadChats(Account account, CancellationToken cancel) => Kept.Merge(account, ChatFiles.List(account, cancel), cancel);
+    // One for all, because it keeps two changes apart.
+    private KeptChats Kept { get; } = new(AccountStore.DefaultRoot);
+    public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Kept.KeepAll(chats, cancel);
+    public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => Kept.KeepOld(accounts, DateTimeOffset.Now, cancel);
+    public void ForgetKept(IReadOnlyList<Chat> chats) { foreach (var chat in chats) Kept.Forget(chat); }
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => ChatFiles.Helpers(chat, calls, cancel);
     public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
@@ -286,6 +296,8 @@ internal sealed class LiveBackend : IBackend
         if (!account.LimitsOnly && Running.Find(account) is not null)
             throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
         store.Remove(account.Provider, account.Name, deleteFiles);
+        // They are a part of its history too.
+        if (deleteFiles) Kept.ForgetAll(account);
     }
 
     public string? Warning(Account account) => Launcher.Warning(account);

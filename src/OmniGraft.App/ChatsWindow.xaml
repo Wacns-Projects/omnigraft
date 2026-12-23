@@ -108,7 +108,7 @@
         </DockPanel>
         <DockPanel Margin="16,0,0,8">
           <Label Content="Sho_w" Target="{Binding ElementName=ViewBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
-          <ComboBox x:Name="ViewBox" MinWidth="100" MaxWidth="260" ItemsSource="{Binding ViewChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding View}" ToolTip="All but the hidden ones, or those with a tag" AutomationProperties.Name="Show" />
+          <ComboBox x:Name="ViewBox" MinWidth="100" MaxWidth="260" ItemsSource="{Binding ViewChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding View}" ToolTip="All but hidden ones and copies, or those with a tag" AutomationProperties.Name="Show" />
         </DockPanel>
       </WrapPanel>
       <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Assertive"
@@ -117,6 +117,8 @@
         <TextBlock x:Name="StatusText" Text="{Binding Status}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite"
                    Visibility="{Binding Status, Converter={StaticResource HasText}}" />
         <Button x:Name="StopButton" Content="S_top" Click="Stop" AutomationProperties.Name="Stop searching" Visibility="{Binding IsSearching, Converter={StaticResource Shown}}" />
+        <Button x:Name="KeepButton" Content="{Binding KeepText}" Click="KeepEnding" Margin="0,4,12,0" ToolTip="Claude Code deletes conversations that were not used for some time. Copies stay in OmniGraft’s folder" Visibility="{Binding KeepText, Converter={StaticResource HasText}}" />
+        <TextBlock x:Name="KeptText" Text="{Binding Kept}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Kept, Converter={StaticResource HasText}}" />
         <Button x:Name="HelpersButton" Content="Search _helper agents too" Click="SearchHelpers" ToolTip="They can hold far more text than the conversations, so this can take a while" Visibility="{Binding CanSearchHelpers, Converter={StaticResource Shown}}" />
       </WrapPanel>
     </StackPanel>

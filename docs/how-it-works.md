@@ -450,12 +450,26 @@ writes to the conversation and uses that account's limits. **Copy command** give
   app is open, for five minutes after a change, and after you resumed the conversation from here.
 - If another account's Claude app lists the conversation, the window says so, because the limits of the account that holds it are used.
 
-These windows save nothing from a conversation, except a file you ask for with **Save as**. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
+These windows save nothing from a conversation, except a file you ask for with **Save as** and copies you ask for with **Keep a copy**. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
 When it is off, the button is gone and open windows close.
 
 **Organise** pins, renames, tags or hides the chosen conversations. This is kept in `conversations.json` in OmniGraft's folder, by app and ID, so copies of a conversation in two
 accounts share it. The apps' own records aren't changed, so the apps still show their own titles. Hidden conversations are still in the search, which says how many it left out; choose **Hidden**
 under **Show** to see them. A file that can't be read is never written over.
+
+When all messages of a Claude conversation are also in another one of the account, such as after it was split off and never used, it is a **copy** and left out of the list, which says how many there are.
+**Show > Copies** has them. One you pinned, named or tagged always stays in the list. No record is deleted.
+
+Claude Code deletes conversations that were not used for 30 days, or as long as `cleanupPeriodDays` in its settings says. It does so when it starts.
+It keeps those that were begun or last continued in the Claude app, unless `desktopSessionCleanupPeriodDays` is set. In the last week before that, the list says when, and a button
+under it keeps copies. **Organise > Keep a copy** does the same for any Claude or ChatGPT conversation. Antigravity's can't be kept this way.
+
+- Copies are plain text in `kept` in OmniGraft's folder, with the helper agents and long results of a conversation. Windows stores them compressed where the disk can. OmniGraft never changes the originals or Claude Code's settings.
+- When the original is gone, the copy takes its place in the list. It can be read and searched, but not continued. It isn't counted under **Tokens and cost** again.
+- A conversation that went on after it was copied needs a new copy, which replaces the old one.
+- **Settings > Keep copies of conversations before Claude Code deletes them** is off at first. When it is on, OmniGraft looks every six hours while it runs and copies what is deleted within ten days, except the copies described above.
+- **Organise > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
+- No copy is made when less than 1 GB would be left on the disk.
 
 ## Agents
 

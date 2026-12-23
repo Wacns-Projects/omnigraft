@@ -42,6 +42,7 @@ internal partial class ChatsWindow : Window
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Search) or nameof(ChatsModel.Account) or nameof(ChatsModel.Group)) ShowStart(); };
         // Windows tells a screen reader only when asked to.
         model.Told += () => Say(model.EmptyText.Length > 0 ? EmptyText : StatusText);
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Kept) && model.Kept.Length > 0) Say(KeptText); };
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Problem) && model.Problem.Length > 0) Say(ProblemText); };
         // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
         Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
@@ -81,7 +82,7 @@ internal partial class ChatsWindow : Window
         var held = FocusManager.GetFocusedElement(this);
         // The list itself takes the keyboard from a row that is made anew.
         var inList = held is ListBoxItem || held == List;
-        if (!inList && held != StopButton && held != ClearButton && held != HelpersButton) return;
+        if (!inList && held != StopButton && held != KeepButton && held != ClearButton && held != HelpersButton) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             // A place chosen meanwhile is left alone. Without one, the window still names the old one, the list or itself.
@@ -185,8 +186,17 @@ internal partial class ChatsWindow : Window
         if (its.Count == 1) Add("_Rename…", () => NameDialog.RenameChat(this, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog());
         Add($"_Tags{(many.Length > 0 ? " of" + many : "")}…", () => NameDialog.TagChats(this, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog());
         Add((hide ? "_Hide" : "S_how again") + many, () => model.Sort(its, n => n with { Hidden = hide }));
+        if (its.Any(r => !r.Chat.HasCopy && KeptChats.CanKeep(r.Chat))) Add(its.Count > 1 ? $"_Keep copies of{many}" : "_Keep a copy", async () => await model.KeepAsync(its.Select(r => r.Chat).ToList()));
+        if (its.Where(r => r.Chat.HasCopy).Select(r => r.Chat).ToList() is { Count: > 0 } copies)
+            Add(copies.Count > 1 ? $"_Delete {copies.Count:N0} kept copies…" : "_Delete the kept copy…", async () =>
+            {
+                var last = copies.Count(c => c.IsKeptCopy);
+                var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{copies.Count:N0} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{last:N0} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
+                if (MessageBox.Show(this, text, "Delete copy", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.ForgetKeptAsync(copies);
+            });
         return menu;
     }
+    private async void KeepEnding(object sender, RoutedEventArgs e) => await model.KeepEndingAsync();
 
     private HelpersWindow? helpers;
 

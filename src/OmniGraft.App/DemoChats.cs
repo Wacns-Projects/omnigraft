@@ -42,6 +42,8 @@ internal static class DemoChats
             chats[5] = chats[5] with { Title = "إصلاح صفحة الدفع", Folder = @"C:\Users\you\Projects\web-shop" };
             chats[6] = chats[6] with { Title = "", Folder = "" };
             chats[7] = chats[7] with { ListedBy = new() { Provider = Provider.Claude, Name = "work", DataDir = @"C:\Users\you\work", HomeDir = @"C:\Users\you\work-home" } };
+            chats[3] = chats[3] with { EndsOn = DateTimeOffset.Now.AddDays(3.5), File = Path.Combine(chats[3].Home.HomeDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"), "demo.jsonl") };
+            chats[2] = chats[2] with { HasCopy = true };
             chats[8] = chats[8] with { OnlyRead = "The Claude app’s own agents can’t be continued in a terminal." };
         }
         return new(chats, Unreadable: account.Provider == Provider.ChatGpt && account.IsDefault ? 1 : 0, Copies: account.Provider == Provider.ChatGpt && account.IsDefault ? 12 : 0);

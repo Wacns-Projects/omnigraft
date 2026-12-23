@@ -26,7 +26,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.3 | A closer look at conversations | Done |
 | 0.4.4 | Working agents | Done |
 | 0.4.5 | Alerts from agents | Done |
-| 0.4.6 | Order in conversations | 2 |
+| 0.4.6 | Order in conversations | Done |
 | 0.4.7 | Moving and restoring conversations | 6 |
 | 0.4.8 | Shared conversations | 4 |
 | 0.4.9 | Answers from outside the app | 5 |
@@ -242,9 +242,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.4.6: Order in conversations
 
 - [x] **Organise conversations**: Pin, rename, tag or hide conversations in OmniGraft's list, one or many at a time.
-- [ ] **Keep old conversations longer**: Archives, backs up or compresses conversations, and warns before Claude Code deletes old ones.
+- [x] **Keep old conversations longer**: Keeps compressed copies of conversations, and warns before Claude Code deletes old ones.
 - [x] **Switch between versions of a prompt**: Shows only one version of a conversation at a time after an edit, and what was taken back in ChatGPT.
-- [ ] **Hide copies of a conversation**: Leaves out records that hold nothing another one doesn't have.
+- [x] **Hide copies of a conversation**: Leaves out records that hold nothing another one doesn't have.
 
 ## 0.4.7: Moving and restoring conversations
 

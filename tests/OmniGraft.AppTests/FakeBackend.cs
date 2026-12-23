@@ -181,6 +181,11 @@ internal sealed class FakeBackend : IBackend
     public void TrimHistory(DateTimeOffset now) { lock (History) Trims.Add(now); }
     public IReadOnlyList<Subscription> Subscriptions { get; set; } = [];
     public Exception? SubscriptionsProblem { get; set; }
+    public List<Chat> KeptChats { get; } = [];
+    public Exception? KeepProblem { get; set; }
+    public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) { if (KeepProblem is { } e) throw e; KeptChats.AddRange(chats); return chats.Count; }
+    public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => KeepProblem is { } e ? throw e : 2;
+    public void ForgetKept(IReadOnlyList<Chat> chats) => KeptChats.RemoveAll(chats.Contains);
     private readonly Dictionary<string, ChatNote> notes = [];
     public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => NotesProblem is { } e ? throw e : new Dictionary<string, ChatNote>(notes);
     public Exception? NotesProblem { get; set; }

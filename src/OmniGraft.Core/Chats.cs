@@ -23,6 +23,18 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// Set for a record that the app doesn't go on in, such as from before a chat was taken back. Such a one has the id of the chat too.
     public string Version { get; init; } = "";
 
+    /// The name of its first message, which a copy has too. Only for Claude, and "" when it isn't near the beginning.
+    internal string Begin { get; init; } = "";
+    /// The id of the chat that has all of its messages, when there is one.
+    public string? CopyOf { get; init; }
+
+    /// When the tool deletes it, unless it is used until then. Null when it never does.
+    public DateTimeOffset? EndsOn { get; init; }
+    /// OmniGraft has a copy of it as it is now.
+    public bool HasCopy { get; init; }
+    /// It is that copy, because the original is gone.
+    public bool IsKeptCopy { get; init; }
+
     /// The same chat after another look. The id alone isn't enough, because another folder can hold a copy.
     public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}{(Version.Length > 0 ? "|" + Version : "")}".ToUpperInvariant();
 }
