@@ -20,11 +20,11 @@ internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveD
 {
     private const int Weeks = 53;
 
-    public static ActivityYear Of(IEnumerable<TokenUse> uses, DateTimeOffset whole, DateOnly today, bool byPrice, DayOfWeek weekStart, TimeZoneInfo? zone = null)
+    public static ActivityYear Of(IEnumerable<TokenUse> uses, DateTimeOffset whole, DateOnly today, bool byPrice, DayOfWeek weekStart, TimeZoneInfo? zone = null, PriceTable? prices = null)
     {
         DateTime Here(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local).DateTime;
         var first = today.AddDays(-((today.DayOfWeek - weekStart + 7) % 7) - 7 * (Weeks - 1));
-        var sums = uses.GroupBy(u => DateOnly.FromDateTime(Here(u.At))).Where(g => g.Key >= first && g.Key <= today).ToDictionary(g => g.Key, g => TokenSum.Of(g));
+        var sums = uses.GroupBy(u => DateOnly.FromDateTime(Here(u.At))).Where(g => g.Key >= first && g.Key <= today).ToDictionary(g => g.Key, g => TokenSum.Of(g, prices));
         double Measure(TokenSum sum) => byPrice ? sum.Cost : sum.Total;
         var measures = sums.Values.Select(Measure).ToList();
         // Quarters of the days with use, so that one very busy day doesn't make all others look the same.

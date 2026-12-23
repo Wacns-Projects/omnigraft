@@ -1995,7 +1995,6 @@ public class AppTests
         Assert.Equal(("3 K", "1 K", "5.2 K"), (Tokens("Claude: Default, 5-hour"), Tokens("Claude: work, 5-hour"), Tokens("Claude: work, Week")));
         Assert.Equal([$"Since {Wording.At(Now.AddHours(-2), Now)}, resets {Wording.When(Now.AddHours(3), Now)}", $"Since {Wording.At(Now.AddDays(-4), Now)}, resets {Wording.When(Now.AddDays(3), Now)}. Some chats may be missing"],
             model.SinceReset.Where(l => l.Name.Contains("work")).OrderBy(l => l.Name, StringComparer.Ordinal).Select(l => l.Detail));
-        Assert.Contains("Claude Code inside an extra Claude window may be counted under Default.", model.ResetNote);
 
         // The account and the filter narrow it too.
         model.Account = model.AccountChoices.First(a => a.Value == "Claude: work").Key;
@@ -2112,24 +2111,86 @@ public class AppTests
         Assert.Equal(counts, backend.Counts.Count);
     }
 
-    [Theory]
-    [InlineData(LimitSource.App, true)]
-    [InlineData(LimitSource.Command, false)]
-    [InlineData(null, true)]
-    public async Task Tokens_since_a_reset_may_be_another_persons_and_that_is_said(string? source, bool says)
+    [Fact]
+    public async Task Own_prices_reach_every_figure_and_the_exported_file()
     {
-        var backend = new FakeBackend { Source = source };
+        var backend = new FakeBackend { EveryoneSignedIn = true };
         backend.Limits["work"] = [new("5-hour", 50, Now.AddHours(1), TimeSpan.FromHours(5))];
+        backend.Tokens["work"] = [new(Now, "in-house", @"C:\work\shop", "a", 0, 1_000_000, 0, 0, 1_000_000)];
         var main = new MainModel(backend, () => Now);
         await main.LoadAsync();
         await main.RefreshAsync();
         var model = main.Tokens();
         await model.CountAsync();
-        Assert.Contains("whoever was signed in to the account", model.ResetNote);
-        Assert.Equal(says, model.ResetNote.Contains("Claude Code may be signed in as somebody else"));
-        model.Account = model.AccountChoices.First(a => a.Value == "Claude: Default").Key;
-        Assert.DoesNotContain("somebody else", model.ResetNote);
+        Assert.Equal(("Unknown", "", ""), (model.Price, model.ReusedNote, Assert.Single(model.Lines).Price));
+        Assert.DoesNotContain("your change", model.About);
+        Assert.Equal(["in-house"], model.PricedModels());
+
+        Assert.Equal("", model.Save(_ => new() { Prices = new Dictionary<string, OwnPrice> { ["in-house"] = new(3, 1, 0, 0, 6) } }));
+        await Until(() => model.Price == "$7.00");
+        Assert.Equal(("Saved about $2.00", "$7.00"), (model.ReusedNote, Assert.Single(model.Lines).Price));
+        Assert.EndsWith("$7.00", model.Highest);
+        Assert.Equal("$7.00", Assert.Single(model.SinceReset, l => l.Name.Contains("work")).Price);
+        Assert.Contains("$7.00", model.Year!.Single(d => d.Sum.Replies > 0).ToString());
+        Assert.EndsWith(",7\r\n", await model.ExportAsync());
+        Assert.Contains("with your change to 1 model", model.About);
+        await model.OpenChatAsync($"Claude/{backend.Accounts().Single(a => a.Name == "work").DataDir}/a");
+        Assert.Equal((true, "$7.00"), (model.InChat, Assert.Single(model.Lines).Price));
+        Assert.Contains("$7.00", model.ChatNote);
+
+        // As the listed one costs.
+        model.Save(_ => new() { SameAs = new Dictionary<string, string> { ["in-house"] = "claude-opus-5-6" } });
+        await Until(() => model.Price == "$20.20");
     }
+
+    [Fact]
+    public async Task Own_prices_that_cannot_be_read_are_said_and_never_replaced()
+    {
+        var own = new TokenChoices { Prices = new Dictionary<string, OwnPrice> { ["claude-opus-5-6"] = new(1, 1, 1, 1, 1) } };
+        var backend = new FakeBackend { Choices = own, ChoicesProblem = new GraftException("It can't be read.") };
+        backend.Tokens["work"] = [Used(Now, 1_000_000)];
+        var model = new TokensModel(backend, () => backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList(), () => Now, default);
+        await model.CountAsync();
+        Assert.Equal(("It can't be read. Until then, list prices are used.", "$20.00"), (model.Problem, model.Price));
+        Assert.Equal("It can't be read.", model.Save(_ => new()));
+        Assert.Same(own, backend.Choices);
+        // It doesn't hide that a period is empty.
+        model.Period = Period.Own;
+        model.OwnFrom = model.OwnTo = Now.LocalDateTime.Date.AddDays(-9);
+        await model.CloseChatAsync();
+        Assert.True(model.IsEmpty);
+        model.Period = Period.Month;
+
+        // What the window says goes with the prices in use, also between two counts.
+        var said = 0;
+        model.PropertyChanged += (_, e) => said += e.PropertyName == nameof(model.Problem) ? 1 : 0;
+        backend.ChoicesProblem = null;
+        await model.LookAtChoicesAsync();
+        Assert.Equal(("", "$1.00", 1), (model.Problem, model.Price, said));
+        backend.ChoicesProblem = new GraftException("It can't be read.");
+        await model.LookAtChoicesAsync();
+        await model.LookAtChoicesAsync();
+        Assert.Equal(("It can't be read. Until then, list prices are used.", "$20.00", 2), (model.Problem, model.Price, said));
+
+        // A change is made to what is saved, not to the empty choices that are left after a read that failed.
+        backend.ChoicesProblem = null;
+        Assert.Equal("", model.Save(now => now with { SameAs = new Dictionary<string, string> { ["in-house"] = "gpt-6-sol" } }));
+        await model.CloseChatAsync();
+        Assert.Equal((own.Prices, "gpt-6-sol", "", "$1.00"), (backend.Choices.Prices, backend.Choices.SameAs["in-house"], model.Problem, model.Price));
+    }
+
+    [Theory]
+    [InlineData("en-US", "2.50", 2.5)]
+    [InlineData("en-US", "2,50", null)]
+    [InlineData("en-US", "1,000", null)]
+    [InlineData("de-DE", " 2,50 ", 2.5)]
+    [InlineData("de-DE", "2.50", null)]
+    [InlineData("fr-FR", "2.50", 2.5)]
+    [InlineData("en-US", "-1", null)]
+    [InlineData("en-US", "1e5", null)]
+    [InlineData("en-US", "", null)]
+    public void A_typed_number_is_never_read_as_another_one(string culture, string text, double? number) =>
+        Assert.Equal(number, Wording.Number(text, new(culture)));
 
     [Fact]
     public async Task An_account_removed_while_tokens_are_counted_is_left_out()

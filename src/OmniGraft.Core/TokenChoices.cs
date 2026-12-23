@@ -1,0 +1,59 @@
+using System.Text;
+using System.Text.Json;
+
+namespace OmniGraft.Core;
+
+/// <summary>A price the person typed, in US dollars for a million tokens.</summary>
+public sealed record OwnPrice(double Input, double CacheRead, double CacheWrite, double CacheWriteLong, double Output)
+{
+    /// Every price is below this, so that a slip of the finger doesn't make a cost of billions.
+    public const double Limit = 100_000;
+    public static bool Fits(double price) => price is >= 0 and < Limit;
+    internal bool IsUsable => Fits(Input) && Fits(CacheRead) && Fits(CacheWrite) && Fits(CacheWriteLong) && Fits(Output);
+}
+
+/// <summary>What the person chose about tokens, in tokens.json beside accounts.json. The window and the command both use it.
+/// Models are named as Prices.Name writes them.</summary>
+public sealed record TokenChoices
+{
+    // A price that is left out must not become 0.
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, IgnoreReadOnlyProperties = true, RespectRequiredConstructorParameters = true };
+
+    public IReadOnlyDictionary<string, OwnPrice> Prices { get; init; } = new Dictionary<string, OwnPrice>();
+    /// Models that cost the same as another one.
+    public IReadOnlyDictionary<string, string> SameAs { get; init; } = new Dictionary<string, string>();
+
+    /// The number of models whose price the person changed.
+    public int Changes => Prices.Keys.Union(SameAs.Keys).Count();
+
+    private static string PathIn(string root) => Path.Combine(root, "tokens.json");
+
+    public static TokenChoices Load(string root)
+    {
+        try
+        {
+            var text = Files.Retry(() => File.ReadAllText(PathIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
+            var saved = JsonSerializer.Deserialize<TokenChoices>(text, Json);
+            if (saved is not { Prices: not null, SameAs: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)) throw new JsonException();
+            // It can be edited by hand.
+            return saved with
+            {
+                Prices = saved.Prices.ToDictionary(p => Core.Prices.Name(p.Key), p => p.Value),
+                SameAs = saved.SameAs.ToDictionary(s => Core.Prices.Name(s.Key), s => Core.Prices.Name(s.Value)),
+            };
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
+        catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices you typed, so fix it or move it aside.");
+        }
+    }
+
+    /// Changes what is in the file now, which may have been edited by hand since it was last read. Refuses to replace a file that can't be read.
+    public static TokenChoices Change(string root, Func<TokenChoices, TokenChoices> change)
+    {
+        var changed = change(Load(root));
+        Files.WriteAtomic(PathIn(root), JsonSerializer.Serialize(changed, Json));
+        return changed;
+    }
+}

@@ -68,20 +68,25 @@ public static partial class Prices
 
     private static Price Flat(double input, double read, double output) => new(input, read, input, input, output);
 
-    /// Null for a model the list doesn't have. A similar name is no reason to guess.
-    public static Price? For(string model) => Known.GetOrAdd(model, m => List.GetValueOrDefault(Ending().Replace(m.ToLowerInvariant(), "")));
+    /// The models of the list.
+    public static IEnumerable<string> Names => List.Keys;
 
-    // Asked for every reply, and there can be hundreds of thousands.
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Price?> Known = new();
+    /// A model as the list writes it.
+    public static string Name(string model) => Ending().Replace(model.ToLowerInvariant(), "");
+
+    /// Null for a model the list doesn't have. A similar name is no reason to guess.
+    public static Price? For(string model, PriceTable? own = null) => (own ?? PriceTable.Listed).For(model);
+
+    internal static Price? Listed(string name) => List.GetValueOrDefault(name);
 
     // The date of a version, and the mark of a longer context, which cost nothing extra.
     [GeneratedRegex(@"(-\d{8})?(\[1m\])?$")]
     private static partial Regex Ending();
 
     /// Null when the model has no known price.
-    public static double? Cost(TokenUse use)
+    public static double? Cost(TokenUse use, PriceTable? own = null)
     {
-        if (For(use.Model) is not { } price) return null;
+        if (For(use.Model, own) is not { } price) return null;
         var isLong = use.Prompt > price.LongFrom;
         var sent = use.Input * price.Input + use.CacheRead * price.CacheRead + use.CacheWrite * price.CacheWrite + use.CacheWriteLong * price.CacheWriteLong;
         return (sent * (isLong ? price.LongSent : 1) + use.Output * price.Output * (isLong ? price.LongOutput : 1))
@@ -89,6 +94,27 @@ public static partial class Prices
     }
 
     /// What the cache saved on this reply, against sending the same text as ordinary input. Less than 0 when writing cost more than reading saved.
-    public static double? Saved(TokenUse use) =>
-        Cost(use) is { } cost ? Cost(use with { Input = use.Prompt, CacheRead = 0, CacheWrite = 0, CacheWriteLong = 0 }) - cost : null;
+    public static double? Saved(TokenUse use, PriceTable? own = null) =>
+        Cost(use, own) is { } cost ? Cost(use with { Input = use.Prompt, CacheRead = 0, CacheWrite = 0, CacheWriteLong = 0 }, own) - cost : null;
+}
+
+/// <summary>The price list with the person's changes. A change makes a new table, so that one sum never mixes two.</summary>
+public sealed class PriceTable(TokenChoices choices)
+{
+    /// Without any changes.
+    internal static readonly PriceTable Listed = new(new());
+
+    // Asked for every reply, and there can be hundreds of thousands.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Price?> known = new();
+
+    public Price? For(string model) => known.GetOrAdd(model, m =>
+    {
+        var name = Prices.Name(m);
+        // One step only, so that two names can't point at each other. A name that isn't there means no price, and not the one it had.
+        return Own(name) ?? (choices.SameAs.TryGetValue(name, out var other) ? Own(other) ?? Prices.Listed(other) : Prices.Listed(name));
+    });
+
+    // The rules for long prompts and fast mode stay those of the list.
+    private Price? Own(string name) => choices.Prices.GetValueOrDefault(name) is not { } own ? null
+        : (Prices.Listed(name) ?? new(0, 0, 0, 0, 0)) with { Input = own.Input, CacheRead = own.CacheRead, CacheWrite = own.CacheWrite, CacheWriteLong = own.CacheWriteLong, Output = own.Output };
 }

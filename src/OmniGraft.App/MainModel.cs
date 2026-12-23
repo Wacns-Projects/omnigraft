@@ -65,7 +65,7 @@ internal sealed class MainModel : Observable
     private IReadOnlyList<WindowStart> Windows() =>
         (from row in AllRows from shown in row.Chosen where !shown.Limit.Extra
          let start = Forecast.Started(shown.Limit, now()) where start is not null
-         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100, row.Source)).ToList();
+         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100)).ToList();
 
     public ObservableCollection<AppGroup> Groups { get; } = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p)));
     /// Every account of the apps that are shown.

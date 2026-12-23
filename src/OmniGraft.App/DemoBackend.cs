@@ -76,6 +76,9 @@ internal class DemoBackend : IBackend
 
     public TokenCount SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
     public void ForgetTokens(Account account) { }
+    private TokenChoices choices = new();
+    public TokenChoices LoadTokenChoices() => choices;
+    public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => choices = change(choices);
 
     /// The same made-up chats each time, over the last 330 days, with less use further back.
     public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)

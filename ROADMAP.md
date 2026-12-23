@@ -127,7 +127,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Subscription end date**: Shows until when a ChatGPT plan is paid, as saved at sign-in, and marks old information.
 - [x] **Own subscription list**: Keeps typed-in plans, prices and renewal dates, with a list by month of what renews or ends in the next 12 months.
 - [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
-- [ ] **Own prices and currency**: Lets the person correct prices, match model names and show another currency.
+- [x] **Own prices**: Lets the person correct prices and match model names.
+- [ ] **Costs in another currency**: Shows costs in a currency the person chooses, at a rate they type.
 - [ ] **Share picture and yearly review**: Makes a picture or recap of usage to share, with badges.
 - [x] **Tokens in the current limit window**: Counts tokens and their estimated price since each limit last reset.
 - [x] **Tokens for each reply**: Opens a chat to show the time, model, tokens and estimated price of each reply.

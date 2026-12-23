@@ -14,6 +14,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
+      tokens.json                         the prices you typed
       tokens\                             token counts, without any text
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
@@ -215,7 +216,7 @@ OmniGraft counts tokens from the records the tools already keep:
 The first count reads everything, which can take a minute if there are many gigabytes.
 After that only new records are read. The counts are kept in `tokens` in OmniGraft's
 folder, so they stay when a tool deletes its old chats. They hold times, model names,
-project folders and numbers. **Start over** forgets them and counts again, and removing an
+project folders and numbers. **More > Start over** forgets them and counts again, and removing an
 account removes its counts.
 
 Claude Code deletes chats that were not used for 30 days, or for as long as
@@ -241,7 +242,8 @@ records are counted by themselves while it is open. The tokens are not turned in
 limit: the limit also counts use on other devices and in the apps, and Claude Code inside an extra
 Claude window may be counted under Default. They can also be another person's: the chat records don't
 say who was signed in, so everyone who used the account on this PC since then is counted. A Claude
-limit can be read with the app's sign-in, while most of the tokens are Claude Code's.
+limit can be read with the app's sign-in, while most of the tokens are Claude Code's, which may be
+signed in as somebody else.
 
 The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
 account and filter. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
@@ -261,6 +263,13 @@ A Git worktree in `.claude\worktrees` counts towards its project.
 The cost uses the public API list prices, which are part of OmniGraft and carry their
 date. It includes the higher prices for long prompts and fast mode. A model that isn't in
 the list gets no price, and the total then ends in `+`.
+
+With **More > Prices** you can type your own price for a model, or say that a name costs the
+same as a model in the list. OmniGraft never guesses this from a similar name. An own price comes
+before the list, and the rules for long prompts and fast mode stay those of the list. A date or
+`[1m]` at the end of a model's name makes no difference. Changes are kept in `tokens.json`, and
+the window, the exported file and `omnigraft tokens` all use them. If that file can't be read, it is never
+replaced: the window says so and uses list prices, and the command stops.
 
 ## Safety
 
