@@ -115,7 +115,7 @@ public sealed partial class AgentGuard
             else if (step.Kind == StepKind.Note && step.Failed && rules.Runaway) found("stopped with an error");
             if (step.Kind is not (StepKind.Command or StepKind.Change)) return;
             // What is written into a file isn't looked at, only which file it is.
-            var text = step.Kind == StepKind.Change ? step.Name : step.Text;
+            var text = step.Kind != StepKind.Change ? step.Text : step.Name.Length > 0 ? step.Name : string.Join('\n', PatchedFile().Matches(step.Text).Select(m => m.Groups[1].Value));
             if (rules.Secrets && (step.Kind == StepKind.Change || UsesFiles(step.Name)))
                 foreach (var secret in SecretsIn(text)) if (its.Told.Add("secret " + secret)) found($"named the file {secret}, which can hold secrets");
             foreach (var word in rules.Words)
@@ -142,6 +142,10 @@ public sealed partial class AgentGuard
 
     [GeneratedRegex("""(?<![\w.\-])(?<file>\.env(?!\.(example|sample|template|dist)\b)(\.[\w\-]+)?|id_(rsa|dsa|ecdsa|ed25519)|[\w\-.]+\.(pem|pfx|p12|ppk|kdbx)|\.credentials(\.json)?|credentials\.json|(?<=[\\/])credentials|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|auth\.json|secrets?\.(json|ya?ml|toml))(?![\w\-]|\.\w)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Secret();
+
+    /// Older records of Codex name the files only in the patch. The lines that are written into them begin with a sign or a space.
+    [GeneratedRegex(@"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): ([^\r\n]+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex PatchedFile();
 
     private static long? FreeOn(string path)
     {

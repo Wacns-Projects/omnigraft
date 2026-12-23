@@ -22,9 +22,10 @@ public sealed class AgentGuardTests : IDisposable
     public void Dispose() => Directory.Delete(root, true);
 
     private static readonly GuardRules Everything = new(true, ["rm -rf"], true, 5);
+    private Provider app = Provider.Claude;
     private List<string> Look(GuardRules? rules = null)
     {
-        var home = new Account { Provider = Provider.Claude, Name = "work", DataDir = root, HomeDir = root };
+        var home = new Account { Provider = app, Name = "work", DataDir = root, HomeDir = root };
         var agent = new Agent(home, "a", AgentState.Working, null) { Chat = new(home, "a", file, "Chat", root, now) };
         return guard.Look([agent], rules ?? Everything, default).Select(w => w.Text).ToList();
     }
@@ -85,6 +86,31 @@ public sealed class AgentGuardTests : IDisposable
         Assert.Empty(Look());
         Add("assistant", new[] { new { type = "tool_use", id = "y", name = "Write", input = new { file_path = @"C:\work\.env", content = "A=1" } } });
         Assert.Single(Look());
+    }
+
+    private void Codex(object payload, string type = "response_item") => File.AppendAllText(file, JsonSerializer.Serialize(new { type, timestamp = now, payload }) + "\n");
+
+    [Fact]
+    public void AnOlderRecordOfCodexNamesFilesInThePatchAndHowACommandEndedAboveItsOutput()
+    {
+        app = Provider.ChatGpt;
+        Codex(new { id = "a", cwd = root }, "session_meta");
+        Assert.Empty(Look());
+        Codex(new { type = "custom_tool_call", name = "apply_patch", call_id = "p", input = "*** Begin Patch\n*** Update File: notes.md\n@@\n+never rm -rf id_rsa\n+*** Add File: old.pem\n*** End Patch" });
+        Assert.Empty(Look());
+        Codex(new { type = "custom_tool_call", name = "apply_patch", call_id = "q", input = "*** Begin Patch\n*** Add File: web/.env\n+A=1\n*** Update File: a.txt\n*** Move to: key.pem\n*** End Patch" });
+        Assert.Equal(["named the file .env, which can hold secrets", "named the file key.pem, which can hold secrets"], Look());
+
+        string[] ends = ["Exit code: 1\nWall time: 0.1 seconds\nOutput:\nno", "Wall time: 0.1 seconds\nExit code: 1\nOutput:\nno", "Chunk ID: 1f\nWall time: 0.1 seconds\nProcess exited with code 2\nOutput:\nno"];
+        void Ends(string output) => Codex(new { type = "function_call_output", call_id = "c", output });
+        for (var i = 0; i < 4; i++) Ends(ends[i % 3]);
+        // What the command itself said is no sign of how it ended.
+        Ends("Wall time: 0.1 seconds\nExit code: 0\nOutput:\nExit code: 1");
+        Ends("Wall time: 0.1 seconds\nOutput:\nExit code: 1");
+        for (var i = 0; i < 4; i++) Ends(ends[i % 3]);
+        Assert.Empty(Look());
+        Ends(ends[1]);
+        Assert.Equal(["5 commands in a row failed"], Look());
     }
 
     [Fact]

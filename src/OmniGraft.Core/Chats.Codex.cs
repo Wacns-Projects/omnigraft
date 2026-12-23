@@ -334,7 +334,8 @@ internal sealed partial class CodexChats : ChatReader
 
     private const string TypedCommand = "Command";
 
-    [GeneratedRegex(@"\AExit code: (-?\d+)\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    /// It stands in the lines above the output, in either form.
+    [GeneratedRegex(@"\A(?:(?:Chunk ID|Wall time|Total output lines|Original token count)[^\n]*\n)*(?:Exit code:|Process exited with code) (-?\d+)\r?$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex ExitCode();
 
     /// It looks at nothing but this line, so that a step keeps its number. Pictures come first, so that theirs is the same in every file.
