@@ -153,7 +153,7 @@
 
         <TextBlock Text="Conversations" Style="{StaticResource Heading}" />
         <CheckBox Content="Show conversations" IsChecked="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=ChatsNote}" />
-        <TextBlock x:Name="ChatsNote" Text="This is for the Conversations and Agents windows. They read them only while they are open, and keep no copy except what you save yourself. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+        <TextBlock x:Name="ChatsNote" Text="This is for the Conversations and Agents windows. They read them only while they are open or keep the PC awake, and keep no copy except what you save yourself. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
 
         <TextBlock Text="Notifications" Style="{StaticResource Heading}" />
         <DockPanel Style="{StaticResource Line}">

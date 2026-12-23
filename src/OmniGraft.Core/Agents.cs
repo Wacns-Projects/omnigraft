@@ -15,6 +15,10 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public string Folder { get; init; } = "";
     public IReadOnlyList<string> Steps { get; init; } = [];
     public Chat? Chat { get; init; }
+    /// Its turn is over, and only a command it began in the background still runs.
+    public bool IsBackground { get; init; }
+    /// When it last wrote something.
+    public DateTimeOffset? Written { get; init; }
     /// 0 when the records don't name it.
     public int Process { get; init; }
     /// With the folder, because a copy of the conversation can be open as another account.
@@ -28,8 +32,11 @@ public sealed class AgentWatch
 {
     /// One of Codex that has finished stays this long, because nothing tells whether it is still open.
     internal static readonly TimeSpan Finished = TimeSpan.FromHours(1);
+    /// A turn of Codex that is still open after this long without a word may belong to one that was closed in the middle of it.
+    internal static readonly TimeSpan Doubtful = TimeSpan.FromHours(1);
+    private static readonly TimeSpan KeptAfterAProblem = TimeSpan.FromMinutes(1), MayBeWithHelpers = TimeSpan.FromMinutes(10);
     private const int MostSteps = 5;
-    private static readonly TimeSpan ListsAgain = TimeSpan.FromMinutes(5), ListsNew = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ListsAgain = TimeSpan.FromMinutes(5), ListsNew = TimeSpan.FromSeconds(5);
     /// Most turns begin within the first of these. A longer look is only taken when it has to be.
     private static readonly int[] Tails = [256 << 10, 4 << 20, 64 << 20];
 
@@ -37,6 +44,11 @@ public sealed class AgentWatch
     private readonly Func<IReadOnlyList<DateTimeOffset>> codexStarts;
     private readonly Func<DateTimeOffset> now;
     private readonly Dictionary<string, (DateTimeOffset At, Dictionary<string, Chat> Chats)> lists = [];
+    /// What a list didn't have, such as helpers. Looking for it again would find nothing.
+    private readonly HashSet<string> missing = new(StringComparer.OrdinalIgnoreCase);
+    /// What was read last, for a moment in which a file can't be.
+    private readonly Dictionary<string, JsonElement> abouts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DateTimeOffset At, IReadOnlyList<Agent> Agents)> last = [];
     private readonly Dictionary<string, (long Length, DateTime Written, End End)> ends = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> looked = new(StringComparer.OrdinalIgnoreCase);
 
@@ -56,10 +68,16 @@ public sealed class AgentWatch
         {
             cancel.ThrowIfCancellationRequested();
             // Two entries can use one folder.
-            if (account.Provider == Provider.Antigravity || !seen.Add($"{account.Provider}/{Files.Full(TokenRecords.Home(account))}")) continue;
-            try { found.AddRange(account.Provider == Provider.Claude ? OfClaude(account, cancel) : OfCodex(account, starts, cancel)); }
-            // The other accounts are still good.
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+            var key = $"{account.Provider}/{Files.Full(TokenRecords.Home(account))}";
+            if (account.Provider == Provider.Antigravity || !seen.Add(key)) continue;
+            try
+            {
+                var its = account.Provider == Provider.Claude ? OfClaude(account, cancel).ToList() : OfCodex(account, starts, cancel);
+                last[key] = (now(), its);
+                found.AddRange(its);
+            }
+            // The other accounts are still good, and this one's sessions didn't all end at once.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { if (last.TryGetValue(key, out var was) && now() - was.At < KeptAfterAProblem) found.AddRange(was.Agents); }
         }
         foreach (var gone in ends.Keys.Where(f => !looked.Contains(f)).ToList()) ends.Remove(gone);
         return found.DistinctBy(a => a.Key).OrderBy(a => a.State).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).ToList();
@@ -68,25 +86,40 @@ public sealed class AgentWatch
     private IEnumerable<Agent> OfClaude(Account account, CancellationToken cancel)
     {
         var folder = Path.Combine(TokenRecords.Home(account), "sessions");
-        if (!Directory.Exists(folder) || Files.IsLink(folder)) yield break;
+        // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
+        if (!Directory.Exists(folder) || !account.IsDefault && (Files.IsLink(folder) || Files.IsLink(TokenRecords.Home(account)))) yield break;
         var open = new List<(JsonElement About, string Id, int Process)>();
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.json", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
-            // Between two looks it is written anew, and then the next look has it.
-            if (JsonFields.ReadFile(file.FullName) is { } about && about.Field("sessionId").Text() is { } id && about.Field("pid").Number() is > 0 and < int.MaxValue and var pid
+            if (ReadAbout(file.FullName) is { } about && !IsSpare(about) && about.Field("sessionId").Text() is { } id && about.Field("pid").Number() is > 0 and < int.MaxValue and var pid
                 // A file can outlive its process, whose number another one may have by now.
                 && startOf((int)pid) is { } started && started <= At(about, "updatedAt", "startedAt") + TimeSpan.FromSeconds(5)) open.Add((about, id, (int)pid));
-        var chats = ChatsOf(account, open.Select(o => o.Id), cancel);
+        // One without a record yet gets one when it is asked something, and then its state changes.
+        var chats = ChatsOf(account, open.Select(o => (o.Id, $"{o.About.Field("statusUpdatedAt").Number()}")), cancel);
         foreach (var (about, id, process) in open)
         {
-            var state = about.Field("status").Text() switch { "busy" => AgentState.Working, "waiting" => AgentState.Waiting, "idle" => AgentState.Idle, _ => AgentState.Unknown };
+            var state = about.Field("status").Text() switch { "busy" or "shell" => AgentState.Working, "waiting" => AgentState.Waiting, "idle" => AgentState.Idle, _ => AgentState.Unknown };
             var chat = chats.GetValueOrDefault(id);
             yield return new(account, id, state, state == AgentState.Working ? At(about, "promptedAt", "statusUpdatedAt") : At(about, "statusUpdatedAt"))
             {
                 WaitingFor = state == AgentState.Waiting ? ClaudeChats.OneLine(about.Field("waitingFor").Text() ?? "") : "", Folder = about.Field("cwd").Text() ?? "",
-                Process = process, Chat = chat, Steps = chat is null ? [] : EndOf(chat).Steps,
+                IsBackground = about.Field("status").Text() == "shell", Process = process, Chat = chat, Steps = chat is null ? [] : EndOf(chat).Steps, Written = Later(At(about, "updatedAt"), chat, state == AgentState.Working),
             };
         }
 
+        DateTimeOffset? Later(DateTimeOffset? at, Chat? chat, bool works)
+        {
+            if (chat is null) return at;
+            DateTimeOffset written = File.GetLastWriteTimeUtc(chat.File);
+            var latest = at > written ? at.Value : written;
+            // Its helpers can be at work for hours while it only waits for them.
+            var helpers = Path.Combine(Path.ChangeExtension(chat.File, null), "subagents");
+            if (works && now() - latest > MayBeWithHelpers && Directory.Exists(helpers) && !Files.IsLink(helpers))
+                foreach (var helper in new DirectoryInfo(helpers).EnumerateFiles("*.jsonl", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+                    if (helper.LastWriteTimeUtc > latest.UtcDateTime) latest = helper.LastWriteTimeUtc;
+            return latest;
+        }
+        // Prepared for later, or at work for Claude Code itself.
+        static bool IsSpare(JsonElement about) => about.Field("spare") is { ValueKind: JsonValueKind.True } || about.Field("parkedJobId").Text() is { Length: > 0 } || about.Field("kind").Text() is "daemon" or "daemon-worker";
         static DateTimeOffset? At(JsonElement about, params string[] names) =>
             names.Select(n => about.Field(n).Number()).FirstOrDefault(n => n is > 0 and < 1e14) is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds((long)ms) : null;
     }
@@ -95,11 +128,13 @@ public sealed class AgentWatch
     {
         // No Codex runs, so nothing of it does.
         if (starts.Count == 0) return [];
-        var recent = TokenRecords.Files(account).Where(f => f.File.Name.EndsWith(".jsonl") && f.File.LastWriteTimeUtc > now().UtcDateTime - TimeSpan.FromDays(1)
+        // While Codex has a file open, the list of a folder goes on naming its old time, so each is asked itself.
+        var recent = TokenRecords.Files(account).Where(f => { f.File.Refresh(); return f.File.Exists; }).Where(f => f.File.Name.EndsWith(".jsonl") && f.File.LastWriteTimeUtc > now().UtcDateTime - TimeSpan.FromDays(1)
             // What was cut off when Codex ended is still open in its record.
             && starts.Any(s => s.UtcDateTime <= f.File.LastWriteTimeUtc)).Select(f => f.File).ToList();
         if (recent.Count == 0) return [];
-        var chats = ChatsOf(account, recent.Select(f => f.FullName), cancel);
+        // A new record may not have been readable yet, so one that has grown to twice its size is looked for again. Helpers are never found, however often.
+        var chats = ChatsOf(account, recent.Select(f => (f.FullName, $"{System.Numerics.BitOperations.Log2((ulong)f.Length)}")), cancel);
         var found = new List<Agent>();
         foreach (var file in recent)
         {
@@ -107,19 +142,29 @@ public sealed class AgentWatch
             if (!chats.TryGetValue(file.FullName, out var chat)) continue;
             var end = EndOf(chat);
             if (end.Works is not { } works || !works && now() - end.At > Finished) continue;
-            found.Add(new(account, chat.Id, works ? AgentState.Working : AgentState.Idle, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps });
+            found.Add(new(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc });
         }
         return found;
     }
 
+    /// It is written anew again and again, and a look can come in the middle of that.
+    private JsonElement? ReadAbout(string file)
+    {
+        if (JsonFields.ReadFile(file) is { } about) return abouts[file] = about;
+        return abouts.TryGetValue(file, out var was) ? was : null;
+    }
+
     /// The chats of an account by their id and file. Listing them takes a moment, so it is only done again for a new one or after a while.
-    private Dictionary<string, Chat> ChatsOf(Account account, IEnumerable<string> wanted, CancellationToken cancel)
+    /// Stamp changes when one that wasn't there may be there now.
+    private Dictionary<string, Chat> ChatsOf(Account account, IEnumerable<(string Name, string Stamp)> wanted, CancellationToken cancel)
     {
         var (key, time) = ($"{account.Provider}/{TokenRecords.Home(account)}", now());
-        if (lists.TryGetValue(key, out var known) && time - known.At < (wanted.All(known.Chats.ContainsKey) ? ListsAgain : ListsNew)) return known.Chats;
+        var all = wanted.ToList();
+        if (lists.TryGetValue(key, out var known) && time - known.At < (all.All(w => known.Chats.ContainsKey(w.Name) || missing.Contains($"{w.Name}/{w.Stamp}")) ? ListsAgain : ListsNew)) return known.Chats;
         var chats = new Dictionary<string, Chat>(StringComparer.OrdinalIgnoreCase);
         foreach (var chat in ChatFiles.List(account, cancel).Chats) (chats[chat.Id], chats[chat.File]) = (chat, chat);
         lists[key] = (time, chats);
+        foreach (var (name, stamp) in all) if (!chats.ContainsKey(name)) missing.Add($"{name}/{stamp}");
         return chats;
     }
 
@@ -135,6 +180,8 @@ public sealed class AgentWatch
             var before = ends.TryGetValue(chat.File, out var known) ? known : default;
             if (before.End is { } same && before.Length == file.Length && before.Written == file.LastWriteTimeUtc) return same;
             var end = Read(chat, Tails[0]);
+            // The last line can be longer than that.
+            if (end.Steps.Count == 0 && file.Length > Tails[0]) end = Read(chat, Tails[1]);
             // Only Codex records say when a turn begins and ends. When none did in what was added since, it is as it was.
             if (chat.Home.Provider == Provider.ChatGpt && end.Works is null)
                 if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At };

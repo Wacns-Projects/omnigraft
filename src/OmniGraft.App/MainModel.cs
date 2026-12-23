@@ -49,6 +49,7 @@ internal sealed class MainModel : Observable
         this.backend = backend;
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
+        Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         OrderGroups();
     }
 
@@ -69,7 +70,10 @@ internal sealed class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
-    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token);
+    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake };
+    public Awake Awake { get; }
+    /// After a restart, as it was chosen.
+    public void StayAwake() { if (Settings.AwakeForAgents && ShowConversations) Awake.Choice = Awake.WhileWorking; }
     /// One conversation. With a place, it opens where these words were found.
     public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now) { Resumed = resumed };
     private readonly Dictionary<string, DateTimeOffset> resumed = [];
@@ -175,7 +179,7 @@ internal sealed class MainModel : Observable
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
     public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
-    public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); } }
+    public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); if (!value) Awake.Choice = Awake.No; } }
     /// Links to conversations open here as long as conversations are shown.
     public void OfferLinks()
     {

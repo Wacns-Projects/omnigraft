@@ -26,10 +26,10 @@ internal sealed class AgentRow(Agent agent) : Observable
         Agent = agent;
         Title = agent.Chat?.Title is { Length: > 0 } title ? title : "Without a title";
         Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
-        Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : "" }.Where(p => p.Length > 0));
+        Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
         Heading = isFirst ? AgentsModel.NameOf(agent.State) : "";
         Steps = agent.Steps;
-        var next = string.Join("\n", [Title, Time, Detail, Heading, .. Steps]);
+        var next = string.Join("\n", [Title, $"{agent.State}", Time, Detail, Heading, .. Steps]);
         if (next == shown) return;
         shown = next;
         Changed("");
@@ -43,6 +43,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private bool looking, looked;
     private string counts = "";
 
+    /// Belongs to the app, because it goes on when this window is closed.
+    public Awake? Awake { get; init; }
     public ObservableCollection<AgentRow> Rows { get; } = [];
     public AgentRow? Selected { get; set { Set(ref field, value); Changed(nameof(CanOpen)); Changed(nameof(HasSelected)); } }
     public bool HasSelected => Selected is not null;
@@ -53,6 +55,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public string EmptyText => looked && Rows.Count == 0 ? "No session of Claude Code or Codex is open. Those you start show here by themselves." : "";
     /// Raised when the number in a state changed, but not for the first look.
     public event Action? Told;
+    /// Before and after the rows change, which takes the keyboard away from one that moves.
+    public event Action? Changing, HasChanged;
 
     public async Task LookAsync()
     {
@@ -72,6 +76,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
 
     private void Show(IReadOnlyList<Agent> agents)
     {
+        Changing?.Invoke();
         var chosen = Selected;
         for (var i = Rows.Count - 1; i >= 0; i--) if (agents.All(a => a.Key != Rows[i].Agent.Key)) Rows.RemoveAt(i);
         for (var i = 0; i < agents.Count; i++)
@@ -84,6 +89,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         }
         Selected = chosen is not null && Rows.Contains(chosen) ? chosen : Rows.FirstOrDefault();
         Changed(nameof(CanOpen));
+        HasChanged?.Invoke();
 
         var before = counts;
         counts = string.Join(", ", agents.GroupBy(a => a.State).Select(g => (g.Key, g.Count()) switch
@@ -108,6 +114,15 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         try { shown = await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         if (!shown) Problem = agent.Process == 0 ? "Codex doesn’t record which window a session is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
+    }
+
+    /// The conversation of the chosen one, with the account whose app lists it.
+    public async Task<Chat?> ChatAsync()
+    {
+        if (Selected?.Agent.Chat is not { } chat) return null;
+        var all = accounts();
+        try { return await Task.Run(() => chat with { ListedBy = backend.WhoLists(all)(chat) ?? chat.ListedBy }); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return chat; }
     }
 
     public void Close() => closed.Cancel();

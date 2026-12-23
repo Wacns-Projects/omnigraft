@@ -140,6 +140,7 @@ internal class DemoBackend : IBackend
 
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => DemoChats.Agents(accounts);
     public bool ShowSession(Agent agent) => true;
+    public IDisposable KeepAwake() => new CancellationTokenSource();
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }
 

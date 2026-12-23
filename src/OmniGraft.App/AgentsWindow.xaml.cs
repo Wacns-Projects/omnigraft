@@ -25,8 +25,13 @@ internal partial class AgentsWindow : Window
         Width = Math.Min(620 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MinHeight = Math.Min(Math.Max(300, 280 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(600 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        Root.SizeChanged += (_, _) => Bar.MaxHeight = Root.ActualHeight / 2;
         timer.Tick += async (_, _) => { if (WindowState != WindowState.Minimized) await model.LookAsync(); };
         model.Told += () => { if (IsActive) MainWindow.Announce(StatusText); };
+        // A row that moves gets a new container, and the keyboard goes to the list instead.
+        var focused = false;
+        model.Changing += () => focused = List.IsKeyboardFocusWithin;
+        model.HasChanged += () => { if (focused && (Keyboard.FocusedElement as ListBoxItem)?.Content != model.Selected) FocusRow(); };
         Loaded += async (_, _) =>
         {
             await model.LookAsync();
@@ -52,7 +57,7 @@ internal partial class AgentsWindow : Window
         if (model.Problem.Length > 0 && IsLoaded) MainWindow.Announce(ProblemText);
     }
 
-    private void Open(object sender, RoutedEventArgs e) { if (model.Selected?.Agent.Chat is { } chat) OpenChat(chat, "", null); }
+    private async void Open(object sender, RoutedEventArgs e) { if (await model.ChatAsync() is { } chat && IsLoaded) OpenChat(chat, "", null); }
 
     private void OpenRow(object sender, MouseButtonEventArgs e)
     {

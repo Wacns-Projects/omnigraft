@@ -30,14 +30,20 @@ public static class SessionWindow
     private static nint? Of(int process, Dictionary<int, (int Parent, string Name, DateTime Start)> all) => OfConsole(process) ?? OfParents(process, all);
 
     private static readonly Lock Console = new();
+    private delegate bool ConsoleEvent(uint what);
+    private static readonly ConsoleEvent Stays = what => what < 2; // CTRL_C_EVENT, CTRL_BREAK_EVENT
+    [DllImport("kernel32.dll")] private static extern bool SetConsoleCtrlHandler(ConsoleEvent handler, bool add);
     private static nint? OfConsole(int process)
     {
         lock (Console)
         {
             // One of our own, such as in a command, would have to be given up for it.
-            if (GetConsoleWindow() != 0 || !AttachConsole(process)) return null;
+            if (GetConsoleWindow() != 0) return null;
+            // Ctrl+C there, just now, would end us too.
+            SetConsoleCtrlHandler(Stays, true);
+            if (!AttachConsole(process)) { SetConsoleCtrlHandler(Stays, false); return null; }
             try { return GetAncestor(GetConsoleWindow(), 3) is var root && root != 0 && IsShown(root) ? root : null; } // GA_ROOTOWNER
-            finally { FreeConsole(); }
+            finally { FreeConsole(); SetConsoleCtrlHandler(Stays, false); }
         }
     }
 

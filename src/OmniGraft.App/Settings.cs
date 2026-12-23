@@ -61,6 +61,8 @@ internal sealed class Settings
     public bool HideEmails { get; set; }
     /// Without this, there is no button for conversations, and none is opened.
     public bool ShowConversations { get; set; } = true;
+    /// Keeps the PC awake while agents work.
+    public bool AwakeForAgents { get; set; }
     /// How the list of conversations is grouped. Nothing else about it is saved.
     public GroupBy GroupChats { get; set; }
     /// What the icon by the clock shows: "" for the logo, LowestLimit, or one account's key.

@@ -57,6 +57,11 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Sessions(accounts);
     public Func<Agent, bool> ShowingSession { get; set; } = _ => false;
     public bool ShowSession(Agent agent) => ShowingSession(agent);
+    /// How many requests to stay awake there are now.
+    public int Awake { get; private set; }
+    public Exception? AwakeProblem { get; set; }
+    public IDisposable KeepAwake() { if (AwakeProblem is { } e) throw e; Awake++; return new Ends(() => Awake--); }
+    private sealed class Ends(Action end) : IDisposable { public void Dispose() => end(); }
     public Func<Chat, IReadOnlyList<Chat>> Others { get; set; } = _ => [];
     public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) => Others(chat);
     public Action<IReadOnlyList<Chat>, Action<Chat, HelperUse?>, CancellationToken> CountingHelpers { get; set; } = (helpers, counted, _) => { foreach (var h in helpers) counted(h, null); };

@@ -204,6 +204,7 @@ internal sealed class Session
         Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
         // Countdowns and "runs out about" move on by themselves. So does the taskbar's colour.
         Every(TimeSpan.FromMinutes(1), () => { model.ShowUsage(); return Task.CompletedTask; });
+        Every(TimeSpan.FromSeconds(15), () => model.Awake.LookAsync());
         // An icon must not outlive its account while nobody looks at the list.
         Every(TimeSpan.FromSeconds(20), () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
         // A window that appears while nobody looks at the list still needs its own taskbar button.
@@ -235,6 +236,7 @@ internal sealed class Session
     {
         await loaded;
         model.SayIfUpdateFailed();
+        model.StayAwake();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
     }
 

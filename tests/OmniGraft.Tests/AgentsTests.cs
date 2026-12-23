@@ -154,6 +154,100 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void ACommandInTheBackgroundIsWorkAndASpareSessionIsNone()
+    {
+        var account = Of(Provider.Claude);
+        Session(account, 1, "shell");
+        foreach (var (id, more) in new[] { (2, "\"spare\":true"), (3, "\"parkedJobId\":\"x\""), (4, "\"kind\":\"daemon\"") })
+        {
+            var file = Session(account, id, "idle");
+            File.WriteAllText(file, "{" + more + "," + File.ReadAllText(file)[1..]);
+        }
+        var agent = Assert.Single(watch.Look([account], default));
+        Assert.Equal((AgentState.Working, true), (agent.State, agent.IsBackground));
+    }
+
+    [Fact]
+    public void AFileThatIsHalfWrittenCountsAsBefore()
+    {
+        var account = Of(Provider.Claude);
+        var file = Session(account, 1, "busy");
+        Assert.Single(watch.Look([account], default));
+        File.WriteAllText(file, "{\"pid\":1,");
+        Assert.Equal(AgentState.Working, Assert.Single(watch.Look([account], default)).State);
+        File.Delete(file);
+        Assert.Empty(watch.Look([account], default));
+    }
+
+    /// Windows names the old time in the list of a folder until the file is closed.
+    [Fact]
+    public void AnOldConversationThatCodexWritesToIsFound()
+    {
+        var account = Of(Provider.ChatGpt);
+        var file = Codex(account, 1, Turn("task_started"));
+        File.SetLastWriteTimeUtc(file, now.UtcDateTime.AddDays(-3));
+        codex.Add(now.AddHours(-1));
+        Assert.Empty(watch.Look([account], default));
+        using var held = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        held.Write(System.Text.Encoding.UTF8.GetBytes(Line("event_msg", new { type = "task_started" })));
+        held.Flush();
+        Assert.Equal(AgentState.Working, Assert.Single(watch.Look([account], default)).State);
+    }
+
+    [Fact]
+    public void ATurnThatHasLongBeenSilentIsInDoubt()
+    {
+        var account = Of(Provider.ChatGpt);
+        var file = Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-9));
+        File.SetLastWriteTimeUtc(file, now.UtcDateTime - AgentWatch.Doubtful - TimeSpan.FromMinutes(1));
+        Assert.Equal(AgentState.Unknown, Assert.Single(watch.Look([account], default)).State);
+    }
+
+    [Fact]
+    public void ACodexRecordThatWasOnlyBegunIsFoundSoon()
+    {
+        var account = Of(Provider.ChatGpt);
+        codex.Add(now.AddHours(-1));
+        var file = Codex(account, 1, Turn("task_started"));
+        var whole = File.ReadAllText(file);
+        File.WriteAllText(file, whole[..20]);
+        File.SetLastWriteTimeUtc(file, now.UtcDateTime);
+        Assert.Empty(watch.Look([account], default));
+        File.WriteAllText(file, whole);
+        File.SetLastWriteTimeUtc(file, now.UtcDateTime);
+        now += TimeSpan.FromSeconds(6);
+        Assert.Single(watch.Look([account], default));
+    }
+
+    [Fact]
+    public void ANewConversationIsFoundSoonAndOneThatIsNotThereIsNotLookedForAgain()
+    {
+        var account = Of(Provider.Claude);
+        Session(account, 1, "idle");
+        Assert.Null(Assert.Single(watch.Look([account], default)).Chat);
+        Chat(account, 1, Said("user", "Fix it"));
+        now += TimeSpan.FromSeconds(6);
+        Assert.Null(Assert.Single(watch.Look([account], default)).Chat);
+        // It was asked something.
+        Session(account, 1, "busy", minutesAgo: 1);
+        Assert.NotNull(Assert.Single(watch.Look([account], default)).Chat);
+    }
+
+    [Fact]
+    public void HelpersAtWorkCountAsWritten()
+    {
+        var account = Of(Provider.Claude);
+        Session(account, 1, "busy", minutesAgo: 200);
+        Chat(account, 1, Said("user", "Fix it"));
+        var main = Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(1) + ".jsonl");
+        File.SetLastWriteTimeUtc(main, now.UtcDateTime.AddMinutes(-200));
+        Assert.True(now - Assert.Single(watch.Look([account], default)).Written > TimeSpan.FromHours(3));
+        Save(Path.Combine(Path.ChangeExtension(main, null), "subagents", "workflows", "w", "agent-1.jsonl"), "{}\n");
+        Assert.True(now - Assert.Single(watch.Look([account], default)).Written < TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
     public void ARecordInUseIsRead()
     {
         var account = Of(Provider.Claude);
