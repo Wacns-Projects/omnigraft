@@ -213,6 +213,7 @@ internal sealed class Session
     private async Task Start()
     {
         await model.LoadAsync();
+        model.SayIfUpdateFailed();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
     }
 

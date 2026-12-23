@@ -162,6 +162,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4: Find and read conversations
 
+- [x] **Updates without an extra window**: OmniGraft closes, installs the update and opens again, and says so if that failed.
 - [ ] **List of all local conversations**: Shows past coding conversations of every account in one list, grouped by project, date or app.
 - [ ] **Search all conversations**: Finds a past conversation by its words, title, folder or ID across all accounts.
 - [ ] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with an outline, filters and find.
