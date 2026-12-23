@@ -35,14 +35,20 @@ public static class SessionWindow
     }
     [DllImport("user32.dll", EntryPoint = "GetClassNameW", CharSet = CharSet.Unicode)] private static extern int GetClassName(nint window, char[] name, int size);
 
+    /// Which window a session of Codex is in can change when one of these does.
+    public static IReadOnlyList<int> CodexProcesses()
+    {
+        var ids = new List<int>();
+        foreach (var process in Process.GetProcessesByName("codex")) using (process) ids.Add(process.Id);
+        return ids.Order().ToList();
+    }
+
     /// Codex doesn't record its process. When all that run are in one window, it is that one.
     public static nint? Find(Agent agent)
     {
         if (agent.Process > 0) return Of(agent.Process, Parents());
-        var ids = new List<int>();
-        foreach (var process in Process.GetProcessesByName("codex")) using (process) ids.Add(process.Id);
         var parents = Parents();
-        return ids.Select(id => Of(id, parents)).Distinct().ToList() is [{ } only] ? only : null;
+        return CodexProcesses().Select(id => Of(id, parents)).Distinct().ToList() is [{ } only] ? only : null;
     }
 
     /// A terminal hosts consoles of programs it didn't start, and can have several windows, so the console is asked first.

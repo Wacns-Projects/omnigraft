@@ -59,6 +59,8 @@ internal sealed class FakeBackend : IBackend
     public bool ShowSession(Agent agent) => ShowingSession(agent);
     /// The windows of sessions, by their id.
     public Dictionary<string, nint> Windows { get; } = [];
+    public List<int> Codex { get; } = [];
+    public IReadOnlyList<int> CodexProcesses() => Codex.ToList();
     public nint? WindowOf(Agent agent) => Windows.TryGetValue(agent.Id, out var window) ? window : null;
     public (nint Window, bool IsUsed) InFront { get; set; } = (0, true);
     public (nint Window, bool IsUsed) Front() => InFront;

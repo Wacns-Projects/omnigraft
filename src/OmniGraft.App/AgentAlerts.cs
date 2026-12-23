@@ -13,8 +13,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     private Dictionary<string, AgentState>? known;
     /// Those that finished and weren't looked at since.
     private readonly HashSet<string> unseen = [];
-    /// Finding a window takes a moment, and a session stays in its own. 0 when none was found.
-    private readonly Dictionary<(string Key, int Process), (nint Window, int Look)> windows = [];
+    /// Finding a window takes a moment, and a session stays in its own. 0 when none was found. One of Codex is told only from all the processes of Codex, so those are in the key.
+    private readonly Dictionary<(string Key, string Processes), (nint Window, int Look)> windows = [];
     private readonly Dictionary<nint, AgentState> marked = [];
     private const int LooksUntilFoundAgain = 75;
     private int looks;
@@ -55,9 +55,10 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         var agents = backend.Agents(all, quit).Select(a => a.IsBackground ? a with { State = AgentState.Idle } : a).ToList();
         var (front, isUsed) = backend.Front();
         looks++;
+        string? codex = null;
         nint WindowOf(Agent agent)
         {
-            var key = (agent.Key, agent.Process);
+            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : codex ??= string.Join(' ', backend.CodexProcesses()));
             if (windows.TryGetValue(key, out var its) && looks - its.Look < LooksUntilFoundAgain) return its.Window;
             var window = backend.WindowOf(agent) ?? 0;
             windows[key] = (window, looks);
@@ -68,7 +69,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         var news = known is null ? [] : agents.Where(a => IsNews(a, known.TryGetValue(a.Key, out var was) ? was : null)).ToList();
         known = agents.ToDictionary(a => a.Key, a => a.State);
         news.RemoveAll(IsWatched);
-        foreach (var gone in windows.Keys.Where(k => !known.ContainsKey(k.Key)).ToList()) windows.Remove(gone);
+        foreach (var gone in windows.Where(w => !known.ContainsKey(w.Key.Key) || looks - w.Value.Look >= LooksUntilFoundAgain).Select(w => w.Key).ToList()) windows.Remove(gone);
 
         unseen.UnionWith(news.Where(a => a.State == AgentState.Idle).Select(a => a.Key));
         unseen.RemoveWhere(k => !known.TryGetValue(k, out var state) || state != AgentState.Idle);

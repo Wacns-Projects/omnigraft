@@ -84,6 +84,26 @@ public sealed class AgentAlertsTests
     }
 
     [Fact]
+    public async Task AWindowOfCodexIsFoundAgainWhenItsProcessesChange()
+    {
+        // Two are open, so nothing tells in which one it is.
+        backend.Codex.AddRange([1, 2]);
+        await Look(One("a", AgentState.Waiting));
+        Assert.Empty(backend.Marks);
+        backend.Windows["a"] = 7;
+        await alerts.LookAsync();
+        Assert.Empty(backend.Marks);
+        backend.Codex.Remove(2);
+        await alerts.LookAsync();
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+        // Another one is opened, and it is unclear once more.
+        backend.Codex.Add(3);
+        backend.Windows.Remove("a");
+        await alerts.LookAsync();
+        Assert.Empty(backend.Marks);
+    }
+
+    [Fact]
     public async Task NoMarkIsLeftBehind()
     {
         backend.Windows["a"] = 7;
