@@ -12,8 +12,9 @@ public class UsageSignedOutTests
         try
         {
             var account = new Account { Provider = Provider.ChatGpt, Name = "work", DataDir = empty, HomeDir = empty };
-            var error = await Assert.ThrowsAsync<GraftException>(() => Usage.ReadAsync(account));
-            Assert.Contains("Not signed in", error.Message);
+            // Twice: signing in needn't wait for a minute that nobody used.
+            for (var i = 0; i < 2; i++)
+                Assert.Contains("Not signed in", (await Assert.ThrowsAsync<GraftException>(() => Usage.ReadAsync(account, new(empty)))).Message);
             Assert.Empty(Directory.EnumerateFileSystemEntries(empty));
         }
         finally { Directory.Delete(empty, true); }

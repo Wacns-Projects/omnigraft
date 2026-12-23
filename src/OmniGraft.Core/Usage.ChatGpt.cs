@@ -13,6 +13,14 @@ public static partial class Usage
 
     internal static ProcessStartInfo CodexStart(Account account, string exe) => CommandStart(account, exe, CodexArguments);
 
+    private static async Task<UsageReport> ReadCodexAsync(Account account, Action take, CancellationToken cancel)
+    {
+        var start = CodexStart(account, Apps.Cli(Provider.ChatGpt));
+        take();
+        if (!account.IsDefault) CodexSandbox.LockLogin(account.HomeDir!);
+        return await AskCodexAsync(start, CommandTimeout, cancel);
+    }
+
     internal static Task<UsageReport> AskCodexAsync(ProcessStartInfo start, TimeSpan timeout, CancellationToken cancel,
         TimeSpan? timeToFinish = null) =>
         WithCommandAsync(start, timeout, "ChatGPT", async (process, stop) =>

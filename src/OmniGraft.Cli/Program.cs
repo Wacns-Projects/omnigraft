@@ -313,7 +313,7 @@ static int Tokens(Input input, string? file)
 
 static async Task<Reading> ReadUsage(Account account, CancellationToken cancel)
 {
-    try { return new(account, await Usage.ReadAsync(account, cancel), null); }
+    try { return new(account, await Usage.ReadAsync(account, new(AccountStore.DefaultRoot), cancel), null); }
     catch (GraftException e) { return new(account, new([]), e.Message); }
     catch (OperationCanceledException) { return new(account, new([]), "The service took too long to answer. Try again later."); }
     catch (Exception e) { return new(account, new([]), $"Its usage couldn't be read ({e.GetType().Name})."); }

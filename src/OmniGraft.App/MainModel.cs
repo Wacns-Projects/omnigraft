@@ -562,7 +562,7 @@ internal sealed class MainModel : Observable
                 SayRefresh("");
                 Updated = $"Updated {now():t}";
             }
-            else if (asked && !follows && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null))
+            else if (asked && !follows && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null || r.HeldBack))
                 SayRefresh(Rows.FirstOrDefault(r => r.WaitUntil > now()) is { } busy ? Refusal(busy) : "Checked less than a minute ago. Try again shortly.");
             if (asked && read.Any(r => r == false)) SayRefresh(read.Any(r => r == true) ? $"Updated {now():t}, but not every account" : "Usage couldn’t be read");
         }
@@ -585,6 +585,7 @@ internal sealed class MainModel : Observable
     {
         if (row.Reading) return null;
         row.Reading = true;
+        var (tried, lastRead, note) = (row.LastTried, row.LastRead, "");
         row.LastTried = now();
         var cancel = quitting.Token;
         var held = false;
@@ -627,13 +628,10 @@ internal sealed class MainModel : Observable
             }
             if (now() - row.LastRead < ReadAtMostEvery || row.WaitUntil > now())
             {
-                // A wait outlasts what was said before it, except why the last reading failed.
-                if (row.Limits.Count == 0 && (row.UsageNote.Length == 0 || row.WaitUntil > now() && !row.UsageFailed)) row.UsageNote = Refusal(row);
-                // Nothing to show yet, so the next look in a minute reads it.
-                if (row.Limits.Count == 0 && !(row.WaitUntil > now())) row.LastTried = null;
+                LeaveOut(row);
                 return null;
             }
-            row.LastRead = now();
+            (row.LastRead, row.HeldBack, note) = (now(), false, row.UsageNote);
             // Now, so that a restart doesn't ask again too soon.
             SaveFigures();
             if (row.Limits.Count == 0) row.UsageNote = "Reading usage…";
@@ -649,7 +647,7 @@ internal sealed class MainModel : Observable
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
             row.Who = WhoIs(row);
             row.LastSuccess = now();
-            (row.UsageFailed, row.Restored, row.Failures, row.Refusals, row.WaitUntil) = (false, false, 0, 0, null);
+            (row.UsageFailed, row.Restored, row.Failures, row.WaitUntil) = (false, false, 0, null);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
             ShowLimits(row);
             Warn(row);
@@ -659,6 +657,15 @@ internal sealed class MainModel : Observable
         }
         catch (Exception) when (cancel.IsCancellationRequested) { return null; }
         catch (Exception) when (row.Account.Paused) { Pause(row); return null; }
+        catch (TooSoonException e)
+        {
+            // The omnigraft command came first. Nothing failed, so everything stays as it was and the next look tries again.
+            (row.LastTried, row.LastRead, row.HeldBack, row.UsageNote) = (tried, lastRead, true, note);
+            if (e.ServiceAsked) row.WaitUntil = e.Until;
+            LeaveOut(row);
+            SaveFigures();
+            return null;
+        }
         catch (Exception e)
         {
             var problem = e is OperationCanceledException
@@ -666,11 +673,9 @@ internal sealed class MainModel : Observable
                 : Problem.Describe(e, "Usage couldn’t be read.");
             row.UsageFailed = true;
             row.Failures++;
-            if (e is BusyException busy)
+            if (e is BusyException { Wait: { } wait })
             {
-                // Longer each time when the service doesn't say: 5, 10, 20, 40 and then 60 minutes.
-                row.Refusals++;
-                row.WaitUntil = now() + (busy.Wait ?? TimeSpan.FromMinutes(Math.Min(60, 5 * Math.Pow(2, Math.Min(row.Refusals, 9) - 1))));
+                row.WaitUntil = now() + wait;
                 problem = $"{Providers.Label(row.Account.Provider)} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(row.WaitUntil.Value, now())}.";
             }
             Log(row, "failed: " + problem);
@@ -689,6 +694,16 @@ internal sealed class MainModel : Observable
             Arrange();
             UsageShown?.Invoke();
         }
+    }
+
+    /// It is too soon to read this account again.
+    private void LeaveOut(AccountRow row)
+    {
+        if (row.Limits.Count > 0) return;
+        // A wait outlasts what was said before it, except why the last reading failed.
+        if (row.UsageNote.Length == 0 || row.WaitUntil > now() && !row.UsageFailed) row.UsageNote = Refusal(row);
+        // Nothing to show yet, so the next look in a minute reads it.
+        if (!(row.WaitUntil > now())) row.LastTried = null;
     }
 
     private string? WhoIs(AccountRow row) => Figures.Mark(row.Account, row.SignIn?.Email);

@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.2
+
+- Fixed: the app and `omnigraft usage` now share the rule that an account is read at most
+  once a minute, and any wait a service asks for. A script that runs the command twice in a
+  minute gets a message instead of figures.
+- When a service asks for time without saying how long, OmniGraft waits 5 minutes, then 10, 20,
+  40 and 60 while it keeps refusing.
+- An expired login no longer uses up the minute in the command, so you can try again as soon
+  as you have renewed it.
+
 ## 0.3.1
 
 - Checking for updates now answers beside the **Check now** button, which becomes

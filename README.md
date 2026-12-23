@@ -209,7 +209,9 @@ variables saved for your PC, so Claude Code inside it may use a saved
   in `.omnigraft\tokens`. This happens when you open **Tokens and cost** or run
   `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
-  the next start. A log of usage checks is kept only if you turn it on.
+  the next start. A log of usage checks is kept only if you turn it on. `.omnigraft\checks` holds
+  when each account was last asked for, how long it is left alone and how often in a row the
+  service asked for that, so that the app and the command together read it at most once a minute.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
   refresh token. The name of the plan is read from the same saved login.

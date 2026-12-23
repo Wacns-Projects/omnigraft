@@ -13,6 +13,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       usage-log.txt                       a log of usage checks, only if you turn it on
       tokens\                             token counts, without any text
+      checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
 
@@ -128,7 +129,12 @@ They can't read the saved logins.
 Limits are read every 10 minutes and when you open the window, or as you choose in
 **Settings**. Accounts that are open are read every 3 minutes, unless you turn that off. An
 account is never read more than once a minute, and when a service asks OmniGraft to wait, it
-does.
+does. The app and `omnigraft usage` share this rule: if one of them has just read an account,
+the other leaves it alone and says when to try again. If the service doesn't say how long to
+wait, it is 5 minutes, and then 10, 20, 40 and 60 while it keeps refusing. A small file for
+each account in `checks` holds the time, how long to wait and how often in a row the service
+asked for that, and nothing else. When nothing could be asked, for example because the login
+has expired, the command can try again at once.
 
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.

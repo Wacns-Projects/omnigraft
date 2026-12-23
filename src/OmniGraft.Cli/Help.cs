@@ -26,7 +26,8 @@ internal static class Help
           login <app> <name>                 Sign that command in
 
         Information
-          usage [<app> [<name>]] [--json]    Show how much of each limit is left
+          usage [<app> [<name>]] [--json]    Show how much of each limit is left.
+                                             An account is read at most once a minute
           tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API
               --today, --week, --month       Only today, the last 7 days or the last 30
               --by-model, --by-project, --by-day

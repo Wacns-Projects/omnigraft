@@ -46,9 +46,10 @@ public static partial class Usage
     }
 
     internal static async Task<UsageReport> ReadClaudeAsync(string dataDir, string homeDir, HttpClient http,
-        DateTimeOffset now, CancellationToken cancel)
+        DateTimeOffset now, Action take, CancellationToken cancel)
     {
         var token = FindClaudeToken(dataDir, homeDir, now);
+        take();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

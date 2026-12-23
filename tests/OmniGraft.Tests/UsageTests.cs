@@ -202,7 +202,7 @@ public sealed class UsageTests : IDisposable
         var limits = await Usage.AskAntigravityAsync(Script($$"""
             [void][Console]::In.ReadToEnd()
             [Console]::Out.Write('{{AntigravityAnswer.ReplaceLineEndings(" ")}}')
-            """), TimeSpan.FromSeconds(60), default);
+            """), TimeSpan.FromSeconds(60), () => { }, default);
         Assert.Equal(3, limits.Count);
     }
 
@@ -213,7 +213,10 @@ public sealed class UsageTests : IDisposable
         var asked = Path.Combine(_root, "asked");
         File.WriteAllText(command, $$"""@echo x>>"{{asked}}" & @echo {"status":"SUCCESS","response":"hello"}""");
         var error = "";
+        var taken = 0;
         for (var i = 0; i < 2; i++) error = await Ask();
+        // Nor does it cost the minute.
+        Assert.Equal(1, taken);
         Assert.Contains("Update it", error);
         Assert.Single(File.ReadAllLines(asked));
         File.SetLastWriteTimeUtc(command, DateTime.UtcNow.AddMinutes(1));
@@ -221,7 +224,7 @@ public sealed class UsageTests : IDisposable
         Assert.Equal(2, File.ReadAllLines(asked).Length);
 
         async Task<string> Ask() => (await Assert.ThrowsAsync<GraftException>(() => Usage.AskAntigravityAsync(
-            new ProcessStartInfo(command) { UseShellExecute = false }, TimeSpan.FromSeconds(60), default))).Message;
+            new ProcessStartInfo(command) { UseShellExecute = false }, TimeSpan.FromSeconds(60), () => taken++, default))).Message;
     }
 
     // Claude
@@ -498,7 +501,7 @@ public sealed class UsageTests : IDisposable
     }
 
     private Task<UsageReport> ReadClaude(Web web) =>
-        Usage.ReadClaudeAsync(_root, _root, new HttpClient(web), Now, default);
+        Usage.ReadClaudeAsync(_root, _root, new HttpClient(web), Now, () => { }, default);
 
     private void WriteCommandLineLogin(string token, int minutes) => File.WriteAllText(Path.Combine(_root, ".credentials.json"),
         $$$"""{"claudeAiOauth":{"accessToken":"{{{token}}}","refreshToken":"r","expiresAt":{{{Ms(minutes)}}}}}""");
