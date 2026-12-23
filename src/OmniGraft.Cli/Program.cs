@@ -57,7 +57,7 @@ static async Task<int> Dispatch(string[] args)
         case "export": RefuseTypedPassword(rest); return Export(Read(rest, "omnigraft export <file> [<app> [<name>]] [--with-logins]", 1, 3, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
-        case "resume": return Resume(Read(rest, "omnigraft resume <app> <name> <id> [--copy]", 3, 3, "--copy"));
+        case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
@@ -208,11 +208,21 @@ static int Run(string[] args)
     return Launcher.Run(account, args[2..] is ["--", .. var after] ? after : args[2..]);
 }
 
-static int Resume(Input input)
+static int Resume(string[] args)
 {
+    const string usage = "omnigraft resume <app> <name> <id> [--copy | --as <name>]";
+    var input = Read(args, usage, 3, 4, "--copy", "--as");
+    // The name belongs right behind it, or another word could be taken for it.
+    var signs = input.Has("--as") && args.Length == 5 && args[3].Equals("--as", StringComparison.OrdinalIgnoreCase);
+    if (input.Has("--as") != signs || input.Words.Length != (signs ? 4 : 3)) throw new UsageError($"Usage: {usage}");
     var account = Store().Find(App(input.Words[0]), input.Words[1]);
     account.RefuseIfOnlyRead();
-    return Launcher.Run(account, ChatResume.FromAnywhere(account, input.Words[2], input.Has("--copy")));
+    var signer = signs ? Store().Find(App(input.Words[0]), input.Words[3]) : account;
+    signer.RefuseIfOnlyRead();
+    var arguments = signs ? ChatResume.FromAnywhere(account, input.Words[2], signer) : ChatResume.FromAnywhere(account, input.Words[2], input.Has("--copy"));
+    // Nothing writes to the old one when it goes on as a copy.
+    if (!input.Has("--copy") && ChatResume.Caution(new(account, input.Words[2], arguments[1], "", "", default), DateTimeOffset.Now, Store().All()) is { } caution) Console.Error.WriteLine(caution);
+    return Launcher.Run(signer, arguments);
 }
 
 static int Login(Input input)

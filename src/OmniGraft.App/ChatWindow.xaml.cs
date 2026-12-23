@@ -374,6 +374,7 @@ internal partial class ChatWindow : Window
     internal Func<string, bool> Confirm { get; set; }
 
     private async void Resume(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm), steps: false);
+    private async void ResumeAsLister(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm, asLister: true), steps: false);
     private async void ResumeCopy(object sender, RoutedEventArgs e) => Say(await model.ResumeCopyAsync(), steps: false);
     private async void ResumeElsewhere(object sender, RoutedEventArgs e) { if (ChooseFolder() is { } folder) Say(await model.ResumeAsync(Confirm, folder), steps: false); }
     private async void CopyCommand(object sender, RoutedEventArgs e) => Say(await model.CopyResumeAsync(copy), steps: false);

@@ -187,6 +187,20 @@ public sealed class AccountStoreTests : IDisposable
     }
 
     [Fact]
+    public void OneWhoseConversationAnotherAccountHasOpenKeepsItsFiles()
+    {
+        const string id = "00000000-0000-4000-8000-000000000001";
+        var (work, other) = (_store.Add(Provider.Claude, "work"), _store.Add(Provider.Claude, "other"));
+        var record = Path.Combine(Directory.CreateDirectory(Path.Combine(work.HomeDir!, "projects", "p")).FullName, id + ".jsonl");
+        File.WriteAllText(record, "");
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(other.HomeDir!, "sessions")).FullName, "1.json"), $$"""{"pid":{{me.Id}},"sessionId":"{{id}}","procStart":"{{me.StartTime.ToFileTimeUtc()}}"}""");
+        Assert.Contains("as 'other'", Assert.Throws<GraftException>(() => _store.Remove(Provider.Claude, "work", deleteData: true)).Message);
+        Assert.True(File.Exists(record));
+        Assert.Equal(2, _store.Saved().Count);
+    }
+
+    [Fact]
     public void FilesThePersonPutBesideAProfileStay()
     {
         var work = _store.Add(Provider.Claude, "work");

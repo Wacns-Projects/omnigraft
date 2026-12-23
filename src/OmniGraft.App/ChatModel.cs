@@ -790,6 +790,8 @@ internal sealed class ChatModel : Observable
     public bool CanResume { get; private set => Set(ref field, value); }
     public bool CanResumeCopy { get; private set => Set(ref field, value); }
     public bool CanResumeElsewhere { get; private set => Set(ref field, value); }
+    /// For a conversation in the Claude app of an account that doesn't hold it. Otherwise "".
+    public string ListerText => Chat.ListedBy is { } other ? $"Resume as {(other.IsDefault ? "Default" : other.Name.Replace("_", "__"))}" : "";
 
     private async Task LookAtResumeAsync()
     {
@@ -808,7 +810,7 @@ internal sealed class ChatModel : Observable
     internal Dictionary<string, DateTimeOffset> Resumed { get; init; } = [];
 
     /// Goes on in a terminal and hands back what to say about it. What there is to know first is asked, and nothing happens without a yes.
-    public async Task<string> ResumeAsync(Func<string, bool> confirm, string? folder = null)
+    public async Task<string> ResumeAsync(Func<string, bool> confirm, string? folder = null, bool asLister = false)
     {
         // A second click while the first is still at work would open a second terminal.
         if (resuming || !(folder is null ? CanResume : CanResumeElsewhere)) return "";
@@ -817,8 +819,10 @@ internal sealed class ChatModel : Observable
         {
             // A window that was closed meanwhile has nobody to ask.
             if (await CautionAsync() is { } caution && (closed.IsCancellationRequested || !confirm(caution))) return "";
-            await Task.Run(() => backend.Resume(Chat, folder));
+            var signer = asLister ? Chat.ListedBy : null;
+            await Task.Run(() => backend.Resume(Chat, folder, signer: signer));
             Resumed[Chat.Key] = now();
+            if (signer is not null) return $"Opened in a terminal as {ChatsModel.TitleOf(signer)}, whose limits are used. The tokens still count for {ChatsModel.TitleOf(Chat.Home)}, which holds the conversation. If Claude Code asks, sign in as that account.";
             return folder is null ? "Opened in a terminal." : $"Opened in {folder}." + (Chat.Home.Provider == Provider.Claude ? $" The conversation stays with its old project. To move it, type /cd {folder} in Claude Code." : " Codex may ask which folder to use.");
         }
         catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }

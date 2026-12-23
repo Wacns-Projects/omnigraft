@@ -79,7 +79,7 @@ public sealed class AgentWatch
             if (account.Provider == Provider.Antigravity || !seen.Add(key)) continue;
             try
             {
-                var its = account.Provider == Provider.Claude ? OfClaude(account, cancel).ToList() : OfCodex(account, starts, cancel);
+                var its = account.Provider == Provider.Claude ? OfClaude(account, accounts, cancel).ToList() : OfCodex(account, starts, cancel);
                 last[key] = (now(), its);
                 found.AddRange(its);
             }
@@ -90,7 +90,7 @@ public sealed class AgentWatch
         return found.DistinctBy(a => a.Key).OrderBy(a => a.State).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).ToList();
     }
 
-    private IEnumerable<Agent> OfClaude(Account account, CancellationToken cancel)
+    private IEnumerable<Agent> OfClaude(Account account, IReadOnlyList<Account> accounts, CancellationToken cancel)
     {
         var folder = Path.Combine(TokenRecords.Home(account), "sessions");
         // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
@@ -103,6 +103,12 @@ public sealed class AgentWatch
                 && (long.TryParse(about.Field("procStart").Text(), out var begun) ? started.ToFileTime() == begun : (bool?)null) is not false and var isSure) open.Add((about, id, (int)pid, isSure == true ? started : null));
         // One without a record yet gets one when it is asked something, and then its state changes.
         var chats = ChatsOf(account, open.Select(o => (o.Id, $"{o.About.Field("statusUpdatedAt").Number()}")), cancel);
+        // An account can continue a conversation of another one, whose folder then has the record.
+        var elsewhere = open.Where(o => !chats.ContainsKey(o.Id)).Select(o => o.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (elsewhere.Count > 0) chats = new(chats, StringComparer.OrdinalIgnoreCase);
+        foreach (var other in accounts.Where(a => a is { Provider: Provider.Claude, LimitsOnly: false } && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(account)) && !Wsl.IsPath(a.HomeDir)))
+            foreach (var id in elsewhere.Where(i => !chats.ContainsKey(i) && ChatResume.IsId(i) && ClaudeChats.Has(other, i)).ToList())
+                if (ChatsOf(other, [(id, "")], cancel).TryGetValue(id, out var its)) chats[id] = its;
         foreach (var (about, id, process, started) in open)
         {
             var state = about.Field("status").Text() switch { "busy" or "shell" => AgentState.Working, "waiting" => AgentState.Waiting, "idle" => AgentState.Idle, _ => AgentState.Unknown };

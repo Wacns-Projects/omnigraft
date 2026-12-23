@@ -55,6 +55,25 @@ public sealed class ChatCopiesTests : IDisposable, ICodexThreads
         return ChatFiles.List(account, default).Chats.Single(c => c.Id == id);
     }
     private static Dictionary<string, (string Text, DateTime Written)> All(Account account) => Directory.EnumerateFiles(account.HomeDir!, "*", SearchOption.AllDirectories).ToDictionary(f => Path.GetRelativePath(account.HomeDir!, f), f => (File.ReadAllText(f), File.GetLastWriteTimeUtc(f)));
+    /// Such as with "resume --as".
+    [Fact]
+    public void OneThatAnotherAccountHasOpenIsNotCopied()
+    {
+        var (from, to, third) = (Home(Provider.Claude, "from"), Home(Provider.Claude, "to"), Home(Provider.Claude, "third"));
+        var chat = Claude(from);
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        var session = Write(to, @"sessions\1.json", new { pid = me.Id, sessionId = First, procStart = $"{me.StartTime.ToFileTimeUtc()}" });
+        // Its own record would then hide that it has this one open.
+        Assert.Contains("open in Claude Code", Assert.Throws<GraftException>(() => copies.Copy(chat, to, default)).Message);
+        Assert.Contains("open in Claude Code", Assert.Throws<GraftException>(() => copies.Copy(chat, third, default, [from, to, third])).Message);
+        Assert.False(ClaudeChats.Has(to, First) || ClaudeChats.Has(third, First));
+        Assert.Equal(to, ChatResume.UserOf(from, [from, third, to]));
+        Assert.Null(ChatResume.UserOf(third, [from, third, to]));
+        File.Delete(session);
+        copies.Copy(chat, to, default, [from, to, third]);
+        Assert.True(ClaudeChats.Has(to, First));
+    }
+
     private string Refused(Chat chat, Account to)
     {
         var (mine, its) = (All(chat.Home), All(to));
@@ -136,6 +155,11 @@ public sealed class ChatCopiesTests : IDisposable, ICodexThreads
         var chats = ChatFiles.List(from, default).Chats.OrderByDescending(c => c.Id).ToList();
         copies.Copy(chats[0], to, default);
         Assert.Equal(All(from).ToDictionary(f => f.Key, f => f.Value.Text), All(to).ToDictionary(f => f.Key, f => f.Value.Text));
+        // Nor does it come along to one that has the first open.
+        var open = Home(Provider.Claude, "d");
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        Write(open, @"sessions\1.json", new { pid = me.Id, sessionId = First, procStart = $"{me.StartTime.ToFileTimeUtc()}" });
+        Assert.Contains("open in Claude Code", Refused(chats[0], open));
         // Both chosen, the first one comes along with the second.
         var third = Home(Provider.Claude, "c");
         Assert.Equal((Second, 2), (chats[0].Id, copies.CopyAll(chats, third, default)));

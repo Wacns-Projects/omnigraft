@@ -309,6 +309,9 @@ public sealed class AccountStore(string root)
             throw new GraftException($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again.");
         if (deleteData)
         {
+            // Windows doesn't notice that one, because its command runs from the folder of the other account.
+            if (ChatResume.UserOf(account, list.Prepend(Account.Default(Provider.Claude))) is { } user)
+                throw new GraftException($"A conversation of '{account.Name}' is open in Claude Code as '{user.Name}'. Close it, then try again.");
             string[] folders = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
             // All of them first, so that a refusal deletes nothing.
             foreach (var folder in folders)

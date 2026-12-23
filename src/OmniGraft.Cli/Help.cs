@@ -34,6 +34,8 @@ internal static class Help
           chat <link>                        The same with a link copied there
           resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it
               --copy                         In a new conversation. The old one stays as it is. Not for Antigravity
+              --as <name>                    As another account of Claude, with its limits. The tokens count for the
+                                             account that holds the conversation
 
         Command line
           run <app> <name> [--] [args...]    Run claude, codex or agy as an account
