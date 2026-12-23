@@ -338,10 +338,11 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     var all = TokenSum.Of(uses.Select(u => u.Use), prices);
     string[] Line(string name, TokenSum sum) =>
         [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
-            sum.Unpriced == sum.Total ? "-" : sum.Cost.ToString("$#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (sum.Unpriced > 0 ? "+" : "")];
+            sum.Unpriced == sum.Total ? "-" : choices.Convert(sum.Cost).ToString(choices.IsInDollars ? "$#,0.00" : "#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (choices.IsInDollars ? "" : " " + choices.Currency) + (sum.Unpriced > 0 ? "+" : "")];
     WriteTable([by switch { "--by-model" => "MODEL", "--by-project" => "PROJECT", "--by-day" => "DAY", _ => "ACCOUNT" }, "INPUT", "CACHE READ", "CACHE WRITE", "OUTPUT", "TOTAL", "API PRICE"],
         groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", all)] : []));
     Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{(choices.Changes > 0 ? $" with the prices you changed ({choices.Changes})" : "")}, not what your plan costs."
+        + (choices.IsInDollars ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $" In {choices.Currency} at the rate you typed{(choices.RateSet is { } day ? $" on {day:yyyy-MM-dd}" : "")}: 1 USD is {choices.Rate:0.##########} {choices.Currency}."))
         + (all.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
     return 0;
 }

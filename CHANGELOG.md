@@ -52,6 +52,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   model costs the same as another one. The totals, the exported file and `omnigraft tokens` use
   your prices.
 - **Start over** in **Tokens and cost** is now under **More**.
+- See costs in another currency, at a rate you type. OmniGraft never looks up a rate, and
+  exported files stay in US dollars.
 
 ## 0.3.1
 

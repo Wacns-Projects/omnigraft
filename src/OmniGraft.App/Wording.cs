@@ -149,6 +149,16 @@ internal static class Wording
     public static string Dollars(double amount, CultureInfo? culture = null) => amount is > 0 and < 0.01 ? "<$0.01"
         : (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);
 
+    /// An estimated cost, in the currency the person chose. Some currencies run into millions, which are shortened as tokens are.
+    public static string Cost(double dollars, TokenChoices choices, CultureInfo? culture = null)
+    {
+        if (choices.IsInDollars) return Dollars(dollars, culture);
+        var amount = choices.Convert(dollars);
+        return (amount is > 0 and < 0.01 ? "<" + 0.01.ToString("N2", culture ?? CultureInfo.CurrentCulture)
+            : amount >= 999_500 ? Tokens((long)amount, culture)
+            : amount.ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture)) + " " + choices.Currency;
+    }
+
     /// Credits have no currency.
     public static string Money(Money money, CultureInfo? culture = null)
     {

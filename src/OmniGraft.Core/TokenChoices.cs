@@ -23,6 +23,20 @@ public sealed record TokenChoices
     /// Models that cost the same as another one.
     public IReadOnlyDictionary<string, string> SameAs { get; init; } = new Dictionary<string, string>();
 
+    /// The three letters of the currency that costs are shown in. Prices, and what is written for other programs, stay in US dollars.
+    public string Currency { get; init; } = Dollar;
+    /// What 1 US dollar is in that currency, as the person typed it. Nothing looks it up.
+    public double Rate { get; init; } = 1;
+    public DateOnly? RateSet { get; init; }
+
+    public const string Dollar = "USD";
+    public const double RateLimit = 10_000_000;
+    public static bool IsCurrency(string text) => text.Length == 3 && text.All(char.IsAsciiLetterUpper);
+    public static bool FitsRate(double rate) => rate is > 0 and < RateLimit;
+    public bool IsInDollars => Currency == Dollar;
+    /// A cost in the chosen currency.
+    public double Convert(double dollars) => IsInDollars ? dollars : dollars * Rate;
+
     /// The number of models whose price the person changed.
     public int Changes => Prices.Keys.Union(SameAs.Keys).Count();
 
@@ -34,7 +48,8 @@ public sealed record TokenChoices
         {
             var text = Files.Retry(() => File.ReadAllText(PathIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
             var saved = JsonSerializer.Deserialize<TokenChoices>(text, Json);
-            if (saved is not { Prices: not null, SameAs: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)) throw new JsonException();
+            if (saved is not { Prices: not null, SameAs: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)
+                || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)) throw new JsonException();
             // It can be edited by hand.
             return saved with
             {
@@ -45,7 +60,7 @@ public sealed record TokenChoices
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices you typed, so fix it or move it aside.");
+            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices and currency you chose, so fix it or move it aside.");
         }
     }
 

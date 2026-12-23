@@ -57,7 +57,8 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Look at today, the last 7 or 30 days, all time or your own dates, and at only some
   models or projects.
 - See what they would cost through the API, how much came from the cache and how that
-  compares with the period before. Correct a price or match a model's name when the list is wrong.
+  compares with the period before. Correct a price, match a model's name
+  or show costs in another currency at a rate you type.
 - Save the figures as a spreadsheet file.
 
 <picture>
@@ -219,7 +220,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. This happens when you open **Tokens and cost**, when a limit resets while
   it is open and when you run `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
-  Prices you type are kept in `.omnigraft\tokens.json`.
+  Prices and the exchange rate you type are kept in `.omnigraft\tokens.json`.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at

@@ -14,7 +14,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
-      tokens.json                         the prices you typed
+      tokens.json                         your own prices and currency
       tokens\                             token counts, without any text
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
@@ -264,12 +264,17 @@ The cost uses the public API list prices, which are part of OmniGraft and carry 
 date. It includes the higher prices for long prompts and fast mode. A model that isn't in
 the list gets no price, and the total then ends in `+`.
 
-With **More > Prices** you can type your own price for a model, or say that a name costs the
+With **More > Prices and currency** you can type your own price for a model, or say that a name costs the
 same as a model in the list. OmniGraft never guesses this from a similar name. An own price comes
 before the list, and the rules for long prompts and fast mode stay those of the list. A date or
 `[1m]` at the end of a model's name makes no difference. Changes are kept in `tokens.json`, and
 the window, the exported file and `omnigraft tokens` all use them. If that file can't be read, it is never
-replaced: the window says so and uses list prices, and the command stops.
+replaced: the window says so and uses list prices in US dollars, and the command stops.
+
+Costs can be shown in another currency, in the window and in the table of `omnigraft tokens`. You type
+what 1 US dollar is in it, and OmniGraft never looks up a rate. The same rate is used for all
+days, also for past ones. Everything is still worked out in US dollars, and prices are typed in
+them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_usd` and `costUsd` say.
 
 ## Safety
 
