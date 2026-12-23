@@ -51,7 +51,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         };
     }
 
-    private static bool IsId(string id) => Guid.TryParseExact(id, "D", out _) && id.All(c => char.IsAsciiHexDigit(c) || c == '-');
+    internal static bool IsId(string id) => Guid.TryParseExact(id, "D", out _) && id.All(c => char.IsAsciiHexDigit(c) || c == '-');
 
     /// Another PC isn't even asked, because Windows would sign in there.
     private static bool IsElsewhere(string folder)

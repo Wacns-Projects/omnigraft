@@ -77,6 +77,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
 - Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
 - Resume a conversation in a terminal as the account whose folder holds it, or copy the command that does it.
+- Copy a link to a conversation or to one step in it, which opens it in OmniGraft again. `omnigraft chat` does the same from a terminal.
 - Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text. OmniGraft itself never changes a conversation.
 
 <picture>
@@ -255,6 +256,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   written in a log, unless you save a conversation yourself with **Save as**; only how the list is grouped is remembered. What you copy goes to the Windows clipboard, whose
   history may keep it. Turn off **Settings > Show conversations** to remove the button and close these windows.
   **Tokens and cost** still reads the same files for its counts, as described above.
+  While this is on, the installed app also tells Windows, for your user only, that it opens `omnigraft://` links. A link only shows a conversation that is
+  on this PC.
   **Resume in a terminal** starts the tool's own command, which works with its service as usual and adds to the conversation.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.

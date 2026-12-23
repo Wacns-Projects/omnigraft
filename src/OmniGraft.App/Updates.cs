@@ -18,10 +18,12 @@ internal sealed class Updates(IVelopackLocator? locator = null)
     private readonly Lazy<UpdateManager> manager = new(() => new(new GithubSource(Project, null, prerelease: false), null, locator));
     private UpdateInfo? found;
 
+    public bool IsInstalled => manager.Value.IsInstalled;
+
     /// The newer version, or null when this is the newest. The portable copy has no installer to update it.
     public async Task<string?> FindAsync()
     {
-        if (!manager.Value.IsInstalled)
+        if (!IsInstalled)
             throw new GraftException($"This copy wasn't installed, so it can't update itself. New versions are at {Project}/releases.");
         try { found = await manager.Value.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromMinutes(1)); }
         catch (Exception e) when (IsConnection(e)) { throw new GraftException("GitHub couldn't be reached to check for updates. Try again later."); }

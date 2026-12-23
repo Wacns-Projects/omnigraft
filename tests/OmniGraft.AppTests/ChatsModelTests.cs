@@ -57,6 +57,27 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
+    public async Task A_link_finds_its_conversation_whatever_is_shown_and_looks_again_for_a_new_one()
+    {
+        await Task.Yield();
+        var (id, other) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        var backend = Three();
+        backend.Conversations["work"] = new([Made(Work, id, "Linked", 2)]);
+        var model = Model(backend);
+        // Also before the list was ever read.
+        Assert.Equal("Linked", (await model.FindAsync(new(Provider.Claude, id)))!.Title);
+        (model.Account, model.Search) = (model.AccountChoices.Single(c => c.Value == "Claude: Default").Key, "Old");
+        Assert.Equal("Linked", (await model.FindAsync(new(Provider.Claude, id)))!.Title);
+
+        Assert.Null(await model.FindAsync(new(Provider.ChatGpt, id)));
+        Assert.Contains("wasn’t found", model.Problem);
+        backend.Conversations["default"] = new([Made(Usual, other, "Newer", 0), Made(Usual, id, "Copy", 1)]);
+        Assert.Equal("Newer", (await model.FindAsync(new(Provider.Claude, other)))!.Title);
+        Assert.Equal("", model.Problem);
+        Assert.Equal("Copy", (await model.FindAsync(new(Provider.Claude, id)))!.Title);
+    }
+
+    [Fact]
     public async Task Copies_of_a_project_belong_to_it_and_equal_names_show_the_path()
     {
         await Task.Yield();

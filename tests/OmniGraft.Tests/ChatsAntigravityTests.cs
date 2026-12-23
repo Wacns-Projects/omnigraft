@@ -351,6 +351,7 @@ public sealed class ChatsAntigravityTests : IDisposable
         Assert.Equal([0, 0, 1, 0, 0], steps.Select(s => s.Place.Part));
         Assert.Equal((true, true), (steps[2].IsCut, steps[4].IsCut));
         Assert.Equal(["Go", "query: a", longer, "one", longer], steps.Select(s => ChatFiles.Step(chat, s.Place)));
+        Assert.All(steps, s => Assert.Equal(s.Place, ChatLink.To(chat, s.Place)!.PlaceIn(chat)));
     }
 
     [Fact]

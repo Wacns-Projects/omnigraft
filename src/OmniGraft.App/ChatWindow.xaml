@@ -151,6 +151,16 @@
         <Button x:Name="CommandButton" Content="Copy comman_d" Click="CopyCommand" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="The command that does the same, for PowerShell"
                 AutomationProperties.Name="Copy the command that resumes it, for PowerShell" AutomationProperties.HelpText="{Binding ResumeText}" />
         <Button x:Name="CopyButton" Content="_Copy steps" Click="CopySteps" Margin="0,2,8,2" ToolTip="The selected steps (Ctrl+C)" AutomationProperties.Name="Copy the selected steps" />
+        <Button x:Name="MoreButton" Content="Cop_y other" Click="ShowMore" Margin="0,2,8,2" ToolTip="A link, the ID or the file path" AutomationProperties.Name="Copy a link, the ID or the file path">
+          <Button.ContextMenu>
+            <ContextMenu Opened="ScaleMenu">
+              <MenuItem Header="_Link to this conversation" Click="CopyLink" IsEnabled="{Binding CanLink, Mode=OneTime}" ToolTip="Opens it in OmniGraft on this PC. The link holds no text, name or path" />
+              <MenuItem x:Name="StepLinkItem" Header="Link to the selected _step" Click="CopyStepLink" />
+              <MenuItem Header="_ID" Click="CopyId" />
+              <MenuItem Header="_File path" Click="CopyPath" />
+            </ContextMenu>
+          </Button.ContextMenu>
+        </Button>
         <Button x:Name="SaveButton" Content="_Save as…" Click="Save" Margin="0,2,12,2" ToolTip="The whole text of the kinds of steps ticked under Show as a web page or text, or the selected steps as a picture" AutomationProperties.Name="Save as a web page, text or picture" />
         <TextBlock x:Name="Status" Style="{StaticResource Quiet}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </WrapPanel>
@@ -161,6 +171,7 @@
     <StackPanel DockPanel.Dock="Top" Margin="24,0">
       <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,12,0,4" Visibility="{Binding Problem, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
       <TextBlock x:Name="StateText" Text="{Binding State}" TextWrapping="Wrap" Margin="0,12,0,4" Visibility="{Binding State, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="LostText" Text="{Binding Lost}" TextWrapping="Wrap" Margin="0,10,0,2" Visibility="{Binding Lost, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
       <TextBlock Text="{Binding Midway}" Style="{StaticResource Quiet}" Margin="0,10,0,2" Visibility="{Binding Midway, Converter={StaticResource HasText}}" />
     </StackPanel>
     <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->

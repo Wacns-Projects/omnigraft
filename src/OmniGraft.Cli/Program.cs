@@ -55,6 +55,7 @@ static async Task<int> Dispatch(string[] args)
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
+        case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
     }
@@ -501,6 +502,16 @@ static int Shortcut(Input input)
     var launcher = FindLauncher() ?? throw new GraftException(
         "OmniGraft.exe, which the shortcut would open, isn't in the folder above this command or beside it. Install OmniGraft again to put it back.");
     Console.WriteLine($"Created {Shortcuts.Create(account, launcher)}.");
+    return 0;
+}
+
+static int ShowChat(Input input)
+{
+    var link = ChatLink.Parse(input.Words.Length == 1 ? input.Words[0] : $"{ChatLink.Scheme}://{Providers.Key(App(input.Words[0]))}/{input.Words[1]}")
+        ?? throw new UsageError(input.Words.Length == 1 ? "That isn't a link to a conversation." : "That isn't the ID of a conversation.");
+    var launcher = FindLauncher() ?? throw new GraftException("OmniGraft.exe, which shows conversations, isn't in the folder above this command or beside it. Install OmniGraft again to put it back.");
+    Launcher.Leave(launcher, "--link", link.ToString());
+    Console.WriteLine("Opening the conversation in OmniGraft.");
     return 0;
 }
 

@@ -211,6 +211,9 @@ internal sealed class ChatModel : Observable
     /// About a beginning that is missing.
     public string Midway { get; private set => Set(ref field, value); } = "";
 
+    /// About a step that was asked for and isn't there.
+    public string Lost { get; private set => Set(ref field, value); } = "";
+
     private readonly HashSet<StepKind> hidden = [StepKind.Thinking];
     public bool ShowsMessages { get => Shows(StepKind.Reply); set => Show(value, StepKind.Prompt, StepKind.Reply, StepKind.Note); }
     public bool ShowsCommands { get => Shows(StepKind.Command); set => Show(value, StepKind.Command, StepKind.Result); }
@@ -257,6 +260,7 @@ internal sealed class ChatModel : Observable
             (all, rowOf, Selected) = (rows, places, null);
             Prompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
             Midway = text.StartsMidway ? "The beginning is in another conversation that isn’t on this PC." : "";
+            Lost = found && !places.ContainsKey(place!.Value) ? "The step you asked for isn’t there any more." : "";
             IsReading = false;
             ShowRows();
             finding = FindAsync(TimeSpan.Zero, place);
@@ -332,6 +336,7 @@ internal sealed class ChatModel : Observable
     public async Task ShowAsync(string words, StepPlace? place)
     {
         if (place is not { } at) return;
+        Lost = "";
         this.words = words;
         Changed(nameof(Words));
         // The reading goes there when it is done.
@@ -397,6 +402,17 @@ internal sealed class ChatModel : Observable
         foreach (var row in rows.OrderBy(r => r.Number)) parts.Add(ChatExport.Text(row, await WholeAsync(row)));
         return string.Join("\n\n", parts).ReplaceLineEndings();
     }
+
+    /// A link to this conversation, or to the step chosen in it. Null when none can be made.
+    public async Task<string?> LinkAsync(bool toStep)
+    {
+        if (toStep && Selected is null) return null;
+        var place = toStep ? Selected!.Step.Place : (StepPlace?)null;
+        try { return (await Task.Run(() => ChatLink.To(Chat, place)))?.ToString(); }
+        // An older part of the conversation is gone.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+    public bool CanLink => ChatLink.To(Chat) is not null;
 
     private bool saving;
 

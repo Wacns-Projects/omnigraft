@@ -98,7 +98,9 @@ internal sealed class ChatsModel : Observable
     private readonly Dictionary<string, ChatMatch> matches = [];
     /// The search that is going on. One that was replaced must not change anything any more.
     private CancellationTokenSource? asked;
-    private string account = Every, search = "", unread = "", unsearched = "";
+    private string account = Every, search = "", unread = "", unsearched = "", unfound = "";
+    /// Ends when the lists were read.
+    private TaskCompletionSource listing = new();
     private IReadOnlyList<string> words = [];
     private GroupBy group;
     private bool relisting, showing, loading, loaded, searching;
@@ -173,7 +175,7 @@ internal sealed class ChatsModel : Observable
     /// Titles, folders and ids are matched at once, and the text only from this length on.
     private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
 
-    public string Problem => $"{unread} {unsearched}".Trim();
+    public string Problem => string.Join(" ", new[] { unfound, unread, unsearched }.Where(t => t.Length > 0));
 
     public string Status
     {
@@ -235,7 +237,7 @@ internal sealed class ChatsModel : Observable
     public async Task LoadAsync()
     {
         if (loading || closed.IsCancellationRequested) return;
-        loading = true;
+        (loading, listing, unfound) = (true, new(TaskCreationOptions.RunContinuationsAsynchronously), "");
         // The search begins again afterwards.
         asked?.Cancel();
         (asked, searching, stopped, unsearched) = (null, false, false, "");
@@ -271,7 +273,7 @@ internal sealed class ChatsModel : Observable
             }
         }
         catch (OperationCanceledException) { return; }
-        finally { loading = false; }
+        finally { loading = false; listing.TrySetResult(); }
         loaded = true;
         if (failed.Count > 0) unread += $" The conversations of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment.";
         if (gone.Count > 0) unread += $" {(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone)} can’t be found now.";
@@ -279,6 +281,24 @@ internal sealed class ChatsModel : Observable
         if (LooksInside) await LookInsideAsync(TimeSpan.Zero, keeps: true);
         else { Show(); Told?.Invoke(); }
         if (Problem.Length > 0) Changed(nameof(Problem));
+    }
+
+    /// The conversation a link names, among all accounts whatever is shown. The newest of several copies, or null when there is none.
+    public async Task<Chat?> FindAsync(ChatLink link)
+    {
+        Chat? Look() => lists.Values.SelectMany(l => l.Chats).Where(c => c.Home.Provider == link.Provider && c.Id.Equals(link.Id, StringComparison.OrdinalIgnoreCase)).MaxBy(c => c.Last);
+        if (unfound.Length > 0) { unfound = ""; Changed(nameof(Problem)); }
+        // It may be newer than the list, so that is read once more before giving up.
+        if (loading) await listing.Task;
+        if (Look() is { } known) return known;
+        if (closed.IsCancellationRequested) return null;
+        if (!loading) _ = LoadAsync();
+        await listing.Task;
+        if (closed.IsCancellationRequested) return null;
+        if (Look() is { } found) return found;
+        unfound = "The conversation in this link wasn’t found. It may be deleted, or belong to an account or folder that isn’t in OmniGraft.";
+        Changed(nameof(Problem));
+        return null;
     }
 
     /// Without the pause, and once more if it is done already.

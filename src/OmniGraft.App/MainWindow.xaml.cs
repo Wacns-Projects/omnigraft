@@ -153,6 +153,24 @@ internal partial class MainWindow : Window
     /// The open conversations, by their key. They belong to this window, so that the list can come in front of them.
     private readonly Dictionary<string, ChatWindow> readers = [];
 
+    /// From outside the app. It only ever shows a conversation.
+    public async Task OpenLinkAsync(ChatLink link)
+    {
+        if (!model.ShowConversations) { model.Say("Conversations are turned off. Turn on Show conversations in Settings to open this link.", true); return; }
+        ShowChats(this, new());
+        if (await chats!.FindAsync(link) is not { } chat || !model.ShowConversations) return;
+        StepPlace? place = null;
+        if (link.HasStep)
+        {
+            try { place = await Task.Run(() => link.PlaceIn(chat)); }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+            // One that no step has, so that the reader says it is gone.
+            place ??= new("", link.Offset, link.Part);
+        }
+        // What is being looked for in a window that is open already stays.
+        if (model.ShowConversations) OpenChat(chat, readers.GetValueOrDefault(chat.Key) is { DataContext: ChatModel open } ? open.Words : "", place);
+    }
+
     private void ShowChats(object sender, RoutedEventArgs e)
     {
         if (!model.ShowConversations) return;

@@ -288,6 +288,8 @@ public sealed class ChatsCodexTests : IDisposable
         var text = Read(chat);
         Assert.Equal(expected, Texts(text));
         Assert.False(text.StartsMidway);
+        // A link finds each step again, in whichever file it is.
+        Assert.All(text.Steps, s => Assert.Equal(s.Place, ChatLink.Parse(ChatLink.To(chat, s.Place)!.ToString())!.PlaceIn(chat)));
         Assert.Equal(3, text.Steps.Select(s => s.Place.File).Distinct().Count());
     }
 
