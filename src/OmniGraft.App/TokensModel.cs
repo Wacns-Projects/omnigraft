@@ -351,21 +351,11 @@ internal sealed class TokensModel : Observable
                 {
                     // Made here, so that it reports on this thread.
                     var progress = new Progress<double>(part => { if (counting) Say($"Counting {Title(a)}: {Math.Floor(part * 100):0}%"); });
-                    counted[Key(a)] = await Task.Run(() =>
-                    {
-                        if (again) backend.ForgetTokens(a);
-                        return backend.CountTokens(a, progress, cancel);
-                    }, cancel);
+                    if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) counted[Key(a)] = count;
+                    else counted.Remove(Key(a));
                     missing.Remove(Key(a));
                 }
                 catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); missing.Add(Key(a)); }
-                if (!IsListed(a))
-                {
-                    // Removed while it was counted, which wrote its counts again.
-                    counted.Remove(Key(a));
-                    try { await Task.Run(() => backend.ForgetTokens(a), CancellationToken.None); }
-                    catch (Exception e) when (IsUnreadable(e)) { }
-                }
                 await ShowAsync();
             }
             unread = failed.Count > 0 ? $"The records of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment." : "";
@@ -381,7 +371,7 @@ internal sealed class TokensModel : Observable
     }
 
     private bool IsListed(Account a) => listed().Any(b => Key(a) == Key(b));
-    private static bool IsUnreadable(Exception e) => e is IOException or UnauthorizedAccessException or GraftException or AggregateException;
+    private static bool IsUnreadable(Exception e) => TokenCounting.IsUnreadable(e);
 
     public void Close() => closed.Cancel();
 

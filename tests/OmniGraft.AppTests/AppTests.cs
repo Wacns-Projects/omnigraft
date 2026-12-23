@@ -2341,6 +2341,22 @@ public class AppTests
     }
 
     [Fact]
+    public async Task Only_an_account_that_is_gone_is_forgotten_after_its_count_also_when_it_failed()
+    {
+        var backend = new FakeBackend();
+        var work = backend.Accounts().First(a => a.Name == "work");
+        Task<TokenCount?> Count(bool listed) => backend.CountWhileListedAsync(work, () => listed, again: false, new Progress<double>(), default);
+        Assert.NotNull(await Count(listed: true));
+        Assert.Empty(backend.Forgotten);
+        Assert.Null(await Count(listed: false));
+        backend.TokenProblem = new IOException("no");
+        await Assert.ThrowsAsync<IOException>(() => Count(listed: true));
+        Assert.Single(backend.Forgotten);
+        Assert.Null(await Count(listed: false));
+        Assert.Equal(["work", "work"], backend.Forgotten);
+    }
+
+    [Fact]
     public async Task Records_that_cannot_be_read_leave_the_other_accounts_counted()
     {
         var backend = new FakeBackend { TokenProblem = new IOException("no") };

@@ -23,6 +23,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
         public DateTimeOffset? Counted { get; set; }
     }
 
+    /// Two counts at once would undo each other, and one under way would write back what was just forgotten. This holds only for those who share this log.
+    private readonly SemaphoreSlim turn = new(1);
     private readonly Func<DateTimeOffset> now = now ?? (() => DateTimeOffset.UtcNow);
 
     /// Antigravity keeps no counts that can be read.
@@ -34,10 +36,17 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
     /// What was counted before, without looking for more.
     public TokenCount Saved(Account account) => Supports(account.Provider) ? Result(Load(PathOf(account))) : new([], DateTimeOffset.MinValue);
 
-    /// Counts what is new and returns everything. Progress goes from 0 to 1.
+    /// Counts what is new and returns everything. Progress goes from 0 to 1. Waits for another count to end.
     public TokenCount Update(Account account, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
         if (!Supports(account.Provider)) return new([], DateTimeOffset.MinValue);
+        turn.Wait(cancel);
+        try { return Count(account, progress, cancel); }
+        finally { turn.Release(); }
+    }
+
+    private TokenCount Count(Account account, IProgress<double>? progress, CancellationToken cancel)
+    {
         var path = PathOf(account);
         var index = Load(path);
         var known = index.Files;
@@ -93,9 +102,14 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
     public void Forget(Account account)
     {
         if (!Supports(account.Provider)) return;
-        foreach (var path in new[] { PathOf(account), PathOf(account) + Damaged })
-            try { Files.Retry(() => { File.Delete(path); return true; }); }
-            catch (DirectoryNotFoundException) { }
+        turn.Wait();
+        try
+        {
+            foreach (var path in new[] { PathOf(account), PathOf(account) + Damaged })
+                try { Files.Retry(() => { File.Delete(path); return true; }); }
+                catch (DirectoryNotFoundException) { }
+        }
+        finally { turn.Release(); }
     }
 
     private static long? SizeOf(FileInfo file)
