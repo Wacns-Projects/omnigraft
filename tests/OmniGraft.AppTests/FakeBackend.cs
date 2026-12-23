@@ -42,6 +42,21 @@ internal sealed class FakeBackend : IBackend
     public Exception? ChoicesProblem { get; set; }
     public TokenChoices LoadTokenChoices() => ChoicesProblem is { } e ? throw e : Choices;
     public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => Choices = ChoicesProblem is { } e ? throw e : change(Choices);
+    /// The conversations by the name of the account. One without a list has none.
+    public Dictionary<string, ChatList> Conversations { get; } = [];
+    public Dictionary<string, Exception> ChatProblems { get; } = [];
+    public ChatList LoadChats(Account account, CancellationToken cancel) => ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider == Provider.Claude ? Conversations.GetValueOrDefault(account.Name) ?? new([]) : new([]);
+    public Func<Chat, ChatText>? Reading { get; set; }
+    public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => Reading?.Invoke(chat) ?? new([], false);
+    public Dictionary<StepPlace, string> WholeSteps { get; } = [];
+    public string? ReadStep(Chat chat, StepPlace place) => WholeSteps.GetValueOrDefault(place);
+    public byte[]? ChatPicture { get; set; }
+    public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatPicture;
+    /// What a search does. It runs on another thread.
+    public Action<IReadOnlyList<Chat>, string, Action<ChatMatch>, IProgress<double>, CancellationToken>? Searching { get; set; }
+    public void SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => Searching?.Invoke(chats, words, found, progress, cancel);
+    public Func<string, IReadOnlyList<StepPlace>>? Finding { get; set; }
+    public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => Finding?.Invoke(words) ?? [];
     public bool Antigravity { get; set; }
     public string? Caution { get; set; }
     private Account? imported;

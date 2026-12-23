@@ -1,0 +1,168 @@
+using System.Text.Json;
+
+namespace OmniGraft.Core;
+
+/// <summary>A conversation as the list shows it. Nothing of it is saved. Home is the account whose folder holds it, and File
+/// is its record, or its folder when it has none that can be read.</summary>
+public sealed record Chat(Account Home, string Id, string File, string Title, string Folder, DateTimeOffset Last)
+{
+    public DateTimeOffset? Started { get; init; }
+    public string Branch { get; init; } = "";
+    public bool Archived { get; init; }
+    public long Size { get; init; }
+    /// The account whose app lists it, when that isn't Home.
+    public Account? ListedBy { get; init; }
+    /// Why it can only be read, such as a chat of the Claude app's own agents. Null when it can be continued.
+    public string? OnlyRead { get; init; }
+
+    /// The same chat after another look. The id alone isn't enough, because another folder can hold a copy.
+    public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}".ToUpperInvariant();
+}
+
+/// <summary>The chats of one account. Copies counts those of Codex that were left out because their original in Claude is still here.</summary>
+public sealed record ChatList(IReadOnlyList<Chat> Chats, int Unreadable = 0, int Copies = 0);
+
+/// <summary>What a part of a conversation is. Change is a command that edits a file, and Note is what the app added by itself.</summary>
+public enum StepKind { Prompt, Reply, Thinking, Command, Result, Change, Picture, Note }
+
+/// <summary>Where a step is saved: the line that begins at Offset, unpacked if the file is packed, and which part of it.</summary>
+public readonly record struct StepPlace(string File, long Offset, int Part);
+
+/// <summary>One part of a conversation. Name is the tool of a command, the file of a change or the title of a note.</summary>
+public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, string Text, StepPlace Place)
+{
+    /// Joins a command and its result.
+    public string Call { get; init; } = "";
+    public bool Failed { get; init; }
+    /// ChatFiles.Step gives the rest.
+    public bool IsCut { get; init; }
+}
+
+/// <summary>A conversation to read. StartsMidway means that an earlier part is in a file that is gone.</summary>
+public sealed record ChatText(IReadOnlyList<ChatStep> Steps, bool StartsMidway);
+
+/// <summary>A place where the words were found, with a little of the text around them.</summary>
+public sealed record ChatHit(StepKind Kind, string Name, string Extract, StepPlace Place);
+
+/// <summary>A chat the words were found in: the first few places, and how many more there are.</summary>
+public sealed record ChatMatch(Chat Chat, IReadOnlyList<ChatHit> Hits, int More);
+
+/// <summary>A file a chat is made of. A chat that continues another one takes the lines of that file before Until, counted by Ordinals.</summary>
+internal sealed record ChatPart(string File, long Until = long.MaxValue, bool StartsMidway = false);
+
+/// <summary>What differs between the apps. Steps gives the whole text, for reading and for the search, so that whatever is
+/// found can be shown too.</summary>
+internal abstract class ChatReader
+{
+    public static ChatReader For(Provider provider) => provider switch
+    {
+        Provider.Claude => new ClaudeChats(),
+        Provider.ChatGpt => new CodexChats(),
+        _ => new AntigravityChats(),
+    };
+
+    /// A file that can't be read is counted and never stops the rest. A missing folder means no chats.
+    public abstract ChatList List(Account account, CancellationToken cancel);
+
+    /// The files the chat is made of, oldest first.
+    public virtual IReadOnlyList<ChatPart> Parts(Chat chat) => [new(chat.File)];
+
+    /// Reads one line after the other of a part, and may remember what it saw. Lines it doesn't know give nothing. The first
+    /// line asked for can be any, for a single step, so it must give the same steps in the same order then.
+    public abstract Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part);
+
+    /// Whether a line can hold a step, judged by its bytes, before it is parsed.
+    public virtual bool MayHoldSteps(ReadOnlySpan<byte> line) => true;
+
+    /// The picture of a step of this kind.
+    public virtual byte[]? Picture(JsonElement line, int part) => null;
+}
+
+/// <summary>Reads conversations. Nothing here writes, and a file stays free for the app that owns it.</summary>
+public static class ChatFiles
+{
+    /// Text beyond this is left out of a step, and shown when somebody asks for it.
+    internal const int LongestText = 4000;
+
+    public static ChatList List(Account account, CancellationToken cancel) => ChatReader.For(account.Provider).List(account, cancel);
+
+    public static ChatText Read(Chat chat, IProgress<double> progress, CancellationToken cancel)
+    {
+        var steps = new List<ChatStep>();
+        var midway = false;
+        EachStep(chat, null, step => { steps.Add(Cut(step)); return true; }, progress, cancel, () => midway = true);
+        return new(steps, midway);
+    }
+
+    /// The whole text of a step, or null when it isn't there any more.
+    public static string? Step(Chat chat, StepPlace place)
+    {
+        var reader = ChatReader.For(chat.Home.Provider);
+        if (reader.Parts(chat).FirstOrDefault(p => Files.Same(p.File, place.File)) is not { } part) return null;
+        return At(place, line => reader.Steps(part)(line).Select((s, i) => (s, i)).FirstOrDefault(s => s.i == place.Part).s?.Text);
+    }
+
+    public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home.Provider).Picture(line, place.Part));
+
+    /// Hands over the steps of a chat with their whole text, until one is refused. MayMatch spares parsing the lines it turns down.
+    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null)
+    {
+        var reader = ChatReader.For(chat.Home.Provider);
+        var parts = reader.Parts(chat);
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var part = parts[i];
+            if (part.StartsMidway) startsMidway?.Invoke();
+            var stepsOf = reader.Steps(part);
+            using var stream = Open(part.File, out var raw);
+            var (goesOn, told) = (true, 0L);
+            TokenRecords.EachLine(stream, (line, offset) =>
+            {
+                if (raw.Length > 0 && raw.Position - told > 1 << 22) { told = raw.Position; progress?.Report((i + (double)told / raw.Length) / parts.Count); }
+                if (line.IsEmpty) return goesOn = use(new(StepKind.Note, null, "A part that is too large to show", "", new(part.File, offset, 0)));
+                if (!reader.MayHoldSteps(line.Span) || mayMatch?.Invoke(line) == false || TokenRecords.Parse(line) is not { } parsed) return true;
+                using (parsed)
+                {
+                    if (IsAfter(parsed.RootElement, part)) return false;
+                    var number = 0;
+                    foreach (var step in stepsOf(parsed.RootElement))
+                        if (!use(step with { Place = new(part.File, offset, number++) })) return goesOn = false;
+                }
+                return true;
+            }, cancel);
+            if (!goesOn) return;
+        }
+    }
+
+    private static bool IsAfter(JsonElement line, ChatPart part) => part.Until < long.MaxValue && line.Field("ordinal").Number() >= part.Until;
+
+    internal static ChatStep Cut(ChatStep step)
+    {
+        if (step.Text.Length <= LongestText) return step;
+        // Not between the halves of one character.
+        var end = char.IsHighSurrogate(step.Text[LongestText - 1]) ? LongestText - 1 : LongestText;
+        return step with { Text = step.Text[..end], IsCut = true };
+    }
+
+    private static T? At<T>(StepPlace place, Func<JsonElement, T?> use) where T : class
+    {
+        using var stream = Open(place.File, out _);
+        if (stream.CanSeek) stream.Seek(place.Offset, SeekOrigin.Begin);
+        T? found = null;
+        var from = stream.CanSeek ? place.Offset : 0;
+        TokenRecords.EachLine(stream, (line, offset) =>
+        {
+            if (from + offset < place.Offset) return true;
+            if (from + offset == place.Offset && !line.IsEmpty && TokenRecords.Parse(line) is { } parsed) using (parsed) found = use(parsed.RootElement);
+            return false;
+        }, default);
+        return found;
+    }
+
+    /// A packed file is unpacked while it is read.
+    internal static Stream Open(string file, out FileStream raw)
+    {
+        raw = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+        return file.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? new ZstdSharp.DecompressionStream(raw, leaveOpen: false) : raw;
+    }
+}

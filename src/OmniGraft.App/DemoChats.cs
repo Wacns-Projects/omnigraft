@@ -1,0 +1,127 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Made-up conversations for --demo, one for each state a row can be in. They always look the same.</summary>
+internal static class DemoChats
+{
+    private static readonly (string Title, string Project)[] Subjects =
+    [
+        ("Fix the checkout total", "web-shop"), ("Add a returns page", "web-shop"), ("Speed up the product search", "web-shop"), ("Why do the stock tests fail?", "web-shop"),
+        ("Monthly sales report", "reports"), ("Send the report on the first of the month", "reports"), ("Charts for the yearly review", "reports"),
+        ("New front page", "website"), ("Check the site for broken links", "website"), ("Translate the help pages", "website"),
+        ("Dark theme", "app"), ("Crash when the phone is offline", "app"), ("Ask before deleting a photo", "app"),
+    ];
+
+    public static ChatList List(Account account)
+    {
+        var (count, first) = (account.Provider, account.IsDefault, account.Name) switch
+        {
+            (Provider.Claude, true, _) => (16, 0), (Provider.Claude, _, "work") => (7, 3),
+            (Provider.ChatGpt, true, _) => (9, 5), (Provider.ChatGpt, _, "work") => (4, 8),
+            (Provider.Antigravity, true, _) => (4, 10), _ => (0, 0),
+        };
+        var chats = new List<Chat>();
+        for (var i = 0; i < count; i++)
+        {
+            var (title, project) = Subjects[(first + i) % Subjects.Length];
+            var last = DateTimeOffset.Now.AddMinutes(-14 - first * 61).AddHours(-i * i * 5.5);
+            chats.Add(new(account, new Guid(first, (short)i, (short)account.Provider, new byte[8]).ToString(), $@"C:\Users\you\{account.Provider}-{account.Name}-{i}.jsonl", title, $@"C:\Users\you\Projects\{project}", last)
+            {
+                Started = last.AddMinutes(-52), Branch = i % 3 == 0 ? "main" : "", Size = 40_000 + i * 90_000, Archived = account.Provider == Provider.ChatGpt && i % 4 == 3,
+            });
+        }
+        // One of each kind that is easy to get wrong.
+        if (account is { Provider: Provider.Claude, IsDefault: true })
+        {
+            chats[4] = chats[4] with { Title = "Compare the sales of every shop with last year, leave out the ones that opened since, and write down which numbers you were not sure about so that I can check them by hand" };
+            chats[5] = chats[5] with { Title = "إصلاح صفحة الدفع", Folder = @"C:\Users\you\Projects\web-shop" };
+            chats[6] = chats[6] with { Title = "", Folder = "" };
+            chats[7] = chats[7] with { ListedBy = new() { Provider = Provider.Claude, Name = "work", DataDir = @"C:\Users\you\work", HomeDir = @"C:\Users\you\work-home" } };
+            chats[8] = chats[8] with { OnlyRead = "The Claude app’s own agents can’t be continued in a terminal." };
+        }
+        return new(chats, Unreadable: account.Provider == Provider.ChatGpt && account.IsDefault ? 1 : 0, Copies: account.Provider == Provider.ChatGpt && account.IsDefault ? 12 : 0);
+    }
+
+    public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false);
+    public static string? Step(Chat chat, StepPlace place) => Steps(chat).FirstOrDefault(s => s.Place == place)?.Text;
+
+    public static void Search(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+    {
+        for (var i = 0; i < chats.Count; i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            Thread.Sleep(15); // so that the progress can be seen
+            var hits = Hits(chats[i], words).ToList();
+            if (hits.Count > 0) found(new(chats[i], hits.Take(3).ToList(), Math.Max(0, hits.Count - 3)));
+            progress.Report((i + 1.0) / chats.Count);
+        }
+    }
+
+    public static IReadOnlyList<StepPlace> Find(Chat chat, string words) => Hits(chat, words).Select(h => h.Place).ToList();
+
+    private static IEnumerable<ChatHit> Hits(Chat chat, string words)
+    {
+        foreach (var step in Steps(chat))
+            if (words.Trim() is { Length: > 0 } wanted && step.Text.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) is >= 0 and var at)
+            {
+                var from = Math.Max(0, at - 30);
+                yield return new(step.Kind, step.Name, step.Text[from..Math.Min(step.Text.Length, at + wanted.Length + 60)].ReplaceLineEndings(" "), step.Place);
+            }
+    }
+
+    private static List<ChatStep> Steps(Chat chat)
+    {
+        var steps = new List<ChatStep>();
+        var at = chat.Started ?? chat.Last;
+        void Add(StepKind kind, string text, string name = "", string call = "", bool failed = false) =>
+            steps.Add(new(kind, at = at.AddSeconds(35), name, text, new(chat.File, steps.Count, 0)) { Call = call, Failed = failed });
+
+        Add(StepKind.Prompt, $"{(chat.Title.Length > 0 ? chat.Title : "Have a look at this folder")}. The total is wrong after a discount, see the picture.");
+        Add(StepKind.Picture, "", "cart.png");
+        Add(StepKind.Thinking, "The total is probably taken from the wrong place. I should read the cart first, then run the tests.");
+        Add(StepKind.Reply, "I’ll look at how the total is added up and run the tests first.");
+        Add(StepKind.Command, "npm test -- cart", "Bash", "1");
+        Add(StepKind.Result, "2 failed, 41 passed\n\n  cart › takes a discount off once\n    expected 90, got 80", "", "1", failed: true);
+        Add(StepKind.Reply, "The discount is taken off twice: once for each product and once more at the end. I’ll remove the second one.");
+        Add(StepKind.Change, "- const total = sum - discount - discount;\n+ const total = sum - discount;", @"src\cart.ts", "2");
+        Add(StepKind.Result, "The file was changed.", "", "2");
+        Add(StepKind.Command, "npm test", "Bash", "3");
+        Add(StepKind.Result, string.Join("\n", Enumerable.Range(1, 160).Select(n => $"ok {n} - the cart adds up {n} products and one discount")), "", "3");
+        Add(StepKind.Reply, "All 160 tests pass now. The total of the example in your picture is 90.00.");
+        for (var i = 0; i < 6; i++)
+        {
+            Add(StepKind.Prompt, i % 2 == 0 ? "Please add a test for two discounts at once." : "Can you also round the total to whole cents?");
+            Add(StepKind.Command, i % 2 == 0 ? @"src\cart.test.ts" : "git diff --stat", i % 2 == 0 ? "Read" : "Bash", $"r{i}");
+            Add(StepKind.Result, i % 2 == 0 ? "test('takes a discount off once', () => { … })" : " src/cart.ts | 2 +-\n 1 file changed", "", $"r{i}");
+            Add(StepKind.Reply, i % 2 == 0 ? "Done. The new test uses 10% and a voucher of 5.00 together." : "Done. Amounts are rounded at the very end, so that small differences don’t add up.");
+            if (i == 2) Add(StepKind.Note, "The cart took the discount off twice. That is fixed, with a test. Still open: rounding.", "Shortened here");
+        }
+        return steps;
+    }
+
+    /// A drawing of a receipt, so that no picture file is needed.
+    public static byte[] Picture()
+    {
+        var visual = new DrawingVisual();
+        using (var draw = visual.RenderOpen())
+        {
+            draw.DrawRectangle(Brushes.White, null, new Rect(0, 0, 320, 180));
+            for (var i = 0; i < 4; i++)
+            {
+                draw.DrawRectangle(Brushes.Silver, null, new Rect(24, 28 + i * 32, 150 - i * 18, 10));
+                draw.DrawRectangle(i == 3 ? Brushes.IndianRed : Brushes.Gray, null, new Rect(236, 28 + i * 32, 60, 10));
+            }
+        }
+        var bitmap = new RenderTargetBitmap(320, 180, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
+        using var stream = new MemoryStream();
+        png.Save(stream);
+        return stream.ToArray();
+    }
+}
