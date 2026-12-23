@@ -215,8 +215,9 @@ variables saved for your PC, so Claude Code inside it may use a saved
   account, choose **No**: each new setup changes passwords the other accounts rely on.
 - **No automatic switching.** A conversation stays with the account it started in,
   even when that account reaches its limit.
-- **Usage can be unavailable.** ChatGPT needs the `codex` command and Antigravity
-  needs the `agy` command. A service can also change how it reports usage.
+- **Usage can be unavailable.** Antigravity needs the `agy` command, which
+  its app doesn't include ([get it from Google](https://antigravity.google/download)). ChatGPT needs `codex`,
+  which comes with its app. A service can also change how it reports usage.
 - **The cost is an estimate.** It uses the API list prices known when your version was
   made, unless you typed your own, and is not what your plan charges. Antigravity saves no token counts.
 - **Only conversations on this PC.** Chats on claude.ai and chatgpt.com aren't stored here, so they aren't listed.

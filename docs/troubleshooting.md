@@ -47,6 +47,10 @@ OmniGraft looks for the Windows desktop app and the command in their usual place
 The command is also looked for on your PATH. Only an `.exe` counts, so a command
 installed through npm may not be found. Install the provider's Windows version.
 
+- `codex` comes with the ChatGPT app, so installing or updating the app is enough.
+- `agy` doesn't come with the Antigravity app. Get Antigravity CLI from
+  [Google's download page](https://antigravity.google/download). Sign in to it once if it asks.
+
 ## An account says "Open, hidden"
 
 ChatGPT keeps running when you close its window with the X, and other apps may too.

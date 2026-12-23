@@ -178,6 +178,32 @@ public sealed class LauncherTests : IDisposable
     }
 
     [Fact]
+    public void CodexComesWithTheChatGptAppButAnInstalledCommandGoesFirst()
+    {
+        Set("LOCALAPPDATA", _temp.At("local"));
+        Set("PATH", _temp.Folder("tools"));
+        var old = _temp.File("", "local", "OpenAI", "Codex", "bin", "a1", "codex.exe");
+        var current = _temp.File("", "local", "OpenAI", "Codex", "bin", "0b", "codex.exe");
+        // Not every folder there has it.
+        _temp.File("", "local", "OpenAI", "Codex", "bin", "ff", "rg.exe");
+        File.SetLastWriteTimeUtc(old, new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+        File.SetLastWriteTimeUtc(current, new(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(current, Apps.FindCli(Provider.ChatGpt));
+        var own = _temp.File("", "tools", "codex.exe");
+        Assert.Equal(own, Apps.FindCli(Provider.ChatGpt));
+    }
+
+    [Fact]
+    public void AMissingCommandSaysWhereToGetIt()
+    {
+        Set("LOCALAPPDATA", _temp.At("local"));
+        Set("PATH", "");
+        var missing = Assert.Throws<GraftException>(() => Apps.Cli(Provider.Antigravity)).Message;
+        Assert.Contains("'agy' command isn't installed", missing);
+        Assert.Contains("antigravity.google/download", missing);
+    }
+
+    [Fact]
     public void ClaudeFoldersAreFoundFromInsideAnAntigravityAccount()
     {
         Set("APPDATA", _temp.At("roaming"));
