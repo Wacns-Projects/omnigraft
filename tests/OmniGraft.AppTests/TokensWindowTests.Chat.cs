@@ -527,6 +527,21 @@ public sealed partial class TokensWindowTests
         await SettleReader(window);
         Inside<Button>(RowOf(window, again)).Single(b => b.Content is "Earlier version").RaiseEvent(new(ButtonBase.ClickEvent));
         await Until(window, () => model.Selected == again.Earlier);
+
+        var box = (ComboBox)window.FindName("VersionBox");
+        Assert.True(box.IsVisible);
+        Assert.Equal((3, 0), (box.Items.Count, box.SelectedIndex));
+        box.SelectedIndex = 1;
+        await SettleReader(window);
+        Assert.Equal(1, box.SelectedIndex);
+        Assert.DoesNotContain(again.Earlier, model.Rows);
+        for (var i = 0; i < 5; i++)
+        {
+            await model.ReadAsync();
+            await SettleReader(window);
+            // The choice on screen is still the one that holds.
+            Assert.Equal((1, model.Versions[1]), (box.SelectedIndex, model.Version));
+        }
         window.Close();
     });
 

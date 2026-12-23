@@ -293,6 +293,32 @@ internal sealed partial class CodexChats : ChatReader
         return found.OrderBy(h => h.Started ?? h.Last).ToList();
     }
 
+    /// The other records of the chat, from before it was taken back, and the chats that begin with a part of this one or that this one begins with.
+    public override IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
+    {
+        if (chat.Helper is not null) return [];
+        var (heads, chats) = (new List<(Record Record, Head Head)>(), new List<Chat>());
+        Crew.ForEach(Records(chat.Home).ToList(), record =>
+        {
+            try { if (HeadOf(record.File.FullName) is { } head && !IsHelper(head.Meta)) lock (heads) heads.Add((record, head)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        }, cancel);
+        if (heads.FirstOrDefault(h => Files.Same(h.Record.File.FullName, chat.File)) is not { Record: { } mine, Head: { } own }) return [];
+        bool Names(string? id, Record record) => id is not null && (record.Id.Equals(id, StringComparison.OrdinalIgnoreCase) || record.Rollout.Equals(id, StringComparison.OrdinalIgnoreCase));
+        foreach (var (record, _) in heads.Where(h => h.Record != mine && h.Record.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)))
+            chats.Add(chat with
+            {
+                File = record.File.FullName, Last = record.File.LastWriteTimeUtc, Size = record.File.Length, Version = record.Name, OnlyRead = OnlyAnotherVersion,
+                Title = $"{(string.CompareOrdinal(record.Name, mine.Name) < 0 ? "Before it was taken back" : "After it was taken back")}: {chat.Title}",
+            });
+        var related = heads.Where(h => !h.Record.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)
+            && (Names(h.Head.Base?.Id, mine) || Names(own.Base?.Id, h.Record) || own.Base is { } from && from.Id.Equals(h.Head.Base?.Id, StringComparison.OrdinalIgnoreCase)))
+            .Select(h => h.Record.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (related.Count > 0) chats.AddRange(new CodexChats().List(chat.Home, cancel).Chats.Where(c => related.Contains(c.Id)));
+        return chats.OrderByDescending(c => c.Last).ToList();
+    }
+    private const string OnlyAnotherVersion = "This is another version of the conversation, so it can’t be continued. Continue the one in the list.";
+
     private bool HasItems(string file, Head? head)
     {
         if (head?.Meta.Field("history_mode").Text() == "paginated") return true;
@@ -305,7 +331,7 @@ internal sealed partial class CodexChats : ChatReader
     }
 
     public override bool MayHoldSteps(ReadOnlySpan<byte> line) =>
-        line.IndexOf("\"item_completed\""u8) >= 0 || line.IndexOf("\"input_image\""u8) >= 0 || line.IndexOf("\"turn_aborted\""u8) >= 0 || line.IndexOf("\"task_complete\""u8) >= 0
+        line.IndexOf("\"item_completed\""u8) >= 0 || line.IndexOf("\"input_image\""u8) >= 0 || line.IndexOf("\"turn_aborted\""u8) >= 0 || line.IndexOf("\"task_complete\""u8) >= 0 || line.IndexOf("\"thread_rolled_back\""u8) >= 0
         || older && (line.IndexOf("\"response_item\""u8) >= 0 || line.IndexOf("\"compacted\""u8) >= 0);
 
     public override bool MayHoldSize(ReadOnlySpan<byte> line) => line.IndexOf("\"token_count\""u8) >= 0 || line.IndexOf("\"token_usage_record\""u8) >= 0;
@@ -349,9 +375,10 @@ internal sealed partial class CodexChats : ChatReader
             ("event_msg", "item_completed") when sent && payload.Field("item").Field("type").Text() == "Plan" => [],
             ("event_msg", "item_completed") => Item(payload.Field("item")),
             ("event_msg", "turn_aborted") => [New(StepKind.Note, "Interrupted", "")],
+            ("event_msg", "thread_rolled_back") when payload.Field("num_turns").Number() is >= 1 and <= 10_000 and var turns => [New(StepKind.Note, "Taken back", "") with { TakesBack = (int)turns }],
             // Such as that a limit was reached.
             ("event_msg", "task_complete") when payload.Field("error") is { } error => [New(StepKind.Note, "Error", Whole(error.Field("message"))) with { Failed = true }],
-            ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "")).Concat(sent ? Sent(payload) : []),
+            ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "") with { IsSent = payload.Field("role").Text() == "user" }).Concat(sent ? Sent(payload) : []),
             ("compacted", _) when sent => [New(StepKind.Note, ChatStep.Shortened, Whole(payload.Field("message")))],
             _ => [],
         };

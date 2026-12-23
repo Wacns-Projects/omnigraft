@@ -282,6 +282,97 @@ public sealed class ChatModelTests
         Assert.StartsWith("Shop 1 (", model.Others[1].Text);
     }
 
+    /// Codex can save the pictures of a prompt in the line before it. The picture a command gave stands there too, and isn't part of the prompt.
+    [Fact]
+    public async Task Pictures_in_a_line_of_their_own_go_with_their_prompt()
+    {
+        var offset = 0;
+        ChatStep Step(StepKind kind, string text = "", bool sent = false, int back = 0) => new(kind, AppTests.Now, "", text, new(@"C:\new.jsonl", offset++, 0)) { IsSent = sent, TakesBack = back };
+        var steps = new List<ChatStep>
+        {
+            Step(StepKind.Prompt, "One"), Step(StepKind.Picture, "of a command"), Step(StepKind.Picture, "sent", sent: true), Step(StepKind.Prompt, "Two"),
+            Step(StepKind.Note, back: 1), Step(StepKind.Prompt, "Three"),
+        };
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false) }, Made, now: () => AppTests.Now);
+        await model.ReadAsync();
+        model.Version = model.Versions[1];
+        Assert.Equal(["One", "of a command", "", "Three"], model.Rows.Select(r => r.Step.Text));
+
+        // The step the person looks at is taken back, and the latest version stays chosen.
+        model.Selected = model.Rows[^1];
+        StepRow? went = null;
+        model.Moved += (row, _) => went = row;
+        steps.AddRange([Step(StepKind.Note, back: 1), Step(StepKind.Prompt, "Four")]);
+        await model.ReadAsync();
+        Assert.Equal("Latest version", model.Version!.Text);
+        Assert.Equal(["One", "of a command", "", "", "Four"], model.Rows.Select(r => r.Step.Text));
+        Assert.Contains(went, model.Rows);
+    }
+
+    [Fact]
+    public async Task One_version_can_be_shown_alone()
+    {
+        var chat = new Chat(new() { Provider = Provider.Claude, Name = "" }, "1", @"C:\new.jsonl", "Shop", "", AppTests.Now);
+        var offset = 0;
+        ChatStep Step(StepKind kind, string text, string after = "", int back = 0) => new(kind, AppTests.Now, "", text, new(@"C:\new.jsonl", offset++, 0)) { After = after, TakesBack = back };
+        var steps = new List<ChatStep>
+        {
+            Step(StepKind.Prompt, "One", "a"), Step(StepKind.Reply, "1"), Step(StepKind.Prompt, "Two", "b"), Step(StepKind.Reply, "2"), Step(StepKind.Prompt, "Three", "c"),
+            // Goes back over two prompts at once, and the third is gone with them.
+            Step(StepKind.Prompt, "Two!", "b"), Step(StepKind.Reply, "2!"),
+            Step(StepKind.Note, "", back: 1), Step(StepKind.Prompt, "Four"),
+        };
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false) }, chat, now: () => AppTests.Now);
+        await model.ReadAsync();
+        string[] Texts() => model.Rows.Select(r => r.Step.Text).ToArray();
+        Assert.Equal((9, "All together"), (model.Rows.Count, model.Version!.Text));
+        Assert.Equal(4, model.Versions.Count);
+        Assert.StartsWith("Version 2, until ", model.Versions[2].Text);
+        Assert.EndsWith(": Two!", model.Versions[2].Text);
+
+        model.Version = model.Versions[1];
+        Assert.Equal(["One", "1", "", "Four"], Texts());
+        Assert.Equal(["One", "Four"], model.Prompts.Select(p => p.Row.Step.Text));
+        Assert.Equal("5 of 9 steps are only in other versions.", model.VersionText);
+        model.Version = model.Versions[2];
+        Assert.Equal(["One", "1", "Two!", "2!"], Texts());
+        model.Version = model.Versions[3];
+        Assert.Equal(["One", "1", "Two", "2", "Three"], Texts());
+        // A step of another version brings that one.
+        await model.GoAsync(steps[6].Place);
+        Assert.Equal((model.Versions[2], "2!"), (model.Version, model.Selected!.Step.Text));
+
+        // The latest stays the latest when the conversation goes on.
+        model.Version = model.Versions[1];
+        steps.Add(Step(StepKind.Reply, "4"));
+        await model.ReadAsync();
+        Assert.Equal(["One", "1", "", "Four", "4"], Texts());
+        // The list on screen hands back nothing while it is filled.
+        model.Version = null;
+        Assert.Equal(5, model.Rows.Count);
+
+        // Each prompt has a picture, which is in the same line.
+        ChatStep At(StepKind kind, long line, int part, string text = "", string after = "") => new(kind, AppTests.Now, "", text, new(@"C:\new.jsonl", line, part)) { After = after };
+        steps = [Step(StepKind.Prompt, "One"), At(StepKind.Picture, 900, 0), At(StepKind.Prompt, 900, 1, "Two", "b"), At(StepKind.Picture, 901, 0), At(StepKind.Prompt, 901, 1, "Two!", "b")];
+        await model.ReadAsync();
+        model.Version = model.Versions[1];
+        Assert.Equal([0, 901, 901], model.Rows.Select(r => r.Step.Place.Offset < 900 ? 0 : r.Step.Place.Offset));
+        model.Version = model.Versions[2];
+        Assert.Equal([0, 900, 900], model.Rows.Select(r => r.Step.Place.Offset < 900 ? 0 : r.Step.Place.Offset));
+
+        // More than there were.
+        steps = [Step(StepKind.Prompt, "One"), Step(StepKind.Note, "", back: 9), Step(StepKind.Prompt, "Two")];
+        await model.ReadAsync();
+        // One that is gone gives all of them.
+        Assert.Null(model.Version!.Shows);
+        model.Version = model.Versions[1];
+        Assert.Equal(["", "Two"], Texts());
+        steps = [Step(StepKind.Note, "", back: 1), Step(StepKind.Prompt, "One")];
+        await model.ReadAsync();
+        Assert.False(model.HasVersions);
+        Assert.Equal(2, model.Rows.Count);
+    }
+
     [Fact]
     public async Task Kinds_can_be_hidden()
     {

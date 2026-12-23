@@ -148,6 +148,20 @@
               </ComboBox.ItemTemplate>
             </ComboBox>
           </DockPanel>
+          <WrapPanel Margin="0,0,0,8" Visibility="{Binding HasVersions, Converter={StaticResource Shown}}">
+            <DockPanel Margin="0,0,12,0">
+              <Label Content="_Version" Target="{Binding ElementName=VersionBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <ComboBox x:Name="VersionBox" MinWidth="160" MaxWidth="420" ItemsSource="{Binding Versions}" SelectedItem="{Binding Version}" AutomationProperties.Name="Version"
+                        ToolTip="A prompt that was sent again or taken back begins another version">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:VersionChoice}">
+                    <TextBlock Text="{Binding Text, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </DockPanel>
+            <TextBlock x:Name="VersionText" Text="{Binding VersionText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </WrapPanel>
           <WrapPanel x:Name="ShowBoxes">
             <TextBlock Text="Show" VerticalAlignment="Center" Margin="0,0,10,0" />
             <CheckBox Content="_Messages" IsChecked="{Binding ShowsMessages}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show messages" />

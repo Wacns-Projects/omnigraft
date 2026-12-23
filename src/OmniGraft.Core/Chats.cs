@@ -20,8 +20,11 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// The folder of the project. Agents work in copies of it, which belong to it.
     public string Project => TokenRecords.ProjectOf(Folder);
 
+    /// Set for a record that the app doesn't go on in, such as from before a chat was taken back. Such a one has the id of the chat too.
+    public string Version { get; init; } = "";
+
     /// The same chat after another look. The id alone isn't enough, because another folder can hold a copy.
-    public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}".ToUpperInvariant();
+    public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}{(Version.Length > 0 ? "|" + Version : "")}".ToUpperInvariant();
 }
 
 /// <summary>An agent that worked for a conversation. Call is what its step has, or the id of a workflow, which is in the result of its command.
@@ -50,6 +53,12 @@ public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, st
     public bool IsCut { get; init; }
     /// Only of what the person sent: names the line it was sent after. Two with the same are versions of one prompt.
     public string After { get; init; } = "";
+
+    /// A picture the person sent with the next prompt, which can be in a line of its own.
+    public bool IsSent { get; init; }
+
+    /// How many of the last prompts, with all that followed them, the person took back here.
+    public int TakesBack { get; init; }
 
     /// The name of the note where the app shortened the chat to make room.
     internal const string Shortened = "Shortened here";
