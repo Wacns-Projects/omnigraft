@@ -58,6 +58,8 @@ public sealed partial class TokensWindowTests
     [InlineData(680, 1)]
     [InlineData(800, 1)]
     [InlineData(860, 1)]
+    [InlineData(930, 1)]
+    [InlineData(1000, 1)]
     [InlineData(1360, 2)]
     public void A_long_answer_about_updates_fits_beside_its_button(double width, double scale) => OnWindowThread(async () =>
     {
@@ -80,8 +82,8 @@ public sealed partial class TokensWindowTests
             var needed = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontFamily = text.FontFamily, TextWrapping = TextWrapping.Wrap };
             needed.Measure(new(text.ActualWidth, double.PositiveInfinity));
             Assert.InRange(needed.DesiredSize.Height, 1, text.ActualHeight + 1);
-            var all = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "Check _now").Append<FrameworkElement>(text).Select(Box).ToList();
-            Assert.Equal(5, all.Count);
+            var all = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "_Conversations" or "Check _now").Append<FrameworkElement>(text).Select(Box).ToList();
+            Assert.Equal(6, all.Count);
             foreach (var one in all)
             {
                 Assert.True(one.Left >= 0 && one.Right <= root.ActualWidth + 0.5 && one.Bottom <= root.ActualHeight + 0.5, $"{one} is outside {root.ActualWidth}x{root.ActualHeight}");

@@ -199,9 +199,9 @@ public sealed partial class TokensWindowTests
             window.Show();
             await Settle(window);
             var root = (FrameworkElement)window.FindName("Root");
-            var buttons = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "Check _now")
+            var buttons = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "_Conversations" or "Check _now")
                 .Select(b => b.TransformToAncestor(root).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight))).ToList();
-            Assert.Equal(4, buttons.Count);
+            Assert.Equal(5, buttons.Count);
             // A button without enough room keeps its size and is cut off by the panel around it.
             var panel = Inside<WrapPanel>(root).Single(p => p.Children.OfType<Button>().Any(b => b.Content is "S_ubscriptions"));
             Assert.All(panel.Children.OfType<Button>(), b => Assert.InRange(b.TransformToAncestor(panel).Transform(new(b.ActualWidth, 0)).X, 1, panel.ActualWidth + 0.5));

@@ -123,6 +123,67 @@ public sealed partial class TokensWindowTests
     }, "en-GB");
 
     [Fact]
+    public void The_button_opens_the_list_and_one_window_for_each_conversation() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        var main = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        main.Show();
+        await Settle(main);
+        var button = Inside<Button>(main).Single(b => b.Content is "_Conversations");
+        void Click() => button.RaiseEvent(new(ButtonBase.ClickEvent));
+        Click();
+        var list = Assert.Single(main.OwnedWindows.OfType<ChatsWindow>());
+        Click();
+        Assert.Same(list, Assert.Single(main.OwnedWindows.OfType<ChatsWindow>()));
+        var chats = (ChatsModel)list.DataContext;
+        await Until(list, () => chats.Rows.Count == 40);
+        List<ChatWindow> Readers() => main.OwnedWindows.OfType<ChatWindow>().ToList();
+
+        chats.Selected = chats.Rows[0];
+        var open = (Button)list.FindName("OpenButton");
+        open.RaiseEvent(new(ButtonBase.ClickEvent));
+        var reader = Assert.Single(Readers());
+        var read = (ChatModel)reader.DataContext;
+        await Until(reader, () => read.IsReady);
+        Assert.Equal((chats.Rows[0].Chat.Key, ""), (read.Chat.Key, read.Words));
+
+        // The same one again, now at the words that were looked for.
+        chats.Search = "discount";
+        await Until(list, () => chats.Rows.Any(r => r.Chat.Key == read.Chat.Key && r.Hits.Count > 0) && !chats.IsSearching);
+        chats.Selected = chats.Rows.First(r => r.Chat.Key == read.Chat.Key);
+        open.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Same(reader, Assert.Single(Readers()));
+        await Until(reader, () => read.CanStep);
+        Assert.Equal("discount", read.Words);
+        Assert.Equal(chats.Selected!.Hits[0].Place, read.Selected!.Step.Place);
+
+        chats.Selected = chats.Rows.First(r => r.Chat.Key != read.Chat.Key);
+        open.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal(2, Readers().Count);
+
+        // Its record was moved, such as when Codex archives it. The open window knows only the old place.
+        list.OpenChat(read.Chat with { File = read.Chat.File + ".moved" }, "", null);
+        Assert.Equal(2, Readers().Count);
+        Assert.DoesNotContain(reader, Readers());
+        Assert.Contains(Readers(), r => ((ChatModel)r.DataContext).Chat.File.EndsWith(".moved"));
+
+        // Without the feature, nothing of a conversation stays on screen.
+        model.ShowConversations = false;
+        await Settle(main);
+        Assert.Empty(main.OwnedWindows);
+        Assert.False(button.IsVisible);
+        Click();
+        Assert.Empty(main.OwnedWindows);
+        model.ShowConversations = true;
+        await Settle(main);
+        Assert.True(button.IsVisible);
+        Click();
+        Assert.Single(main.OwnedWindows.OfType<ChatsWindow>());
+        main.Close();
+    });
+
+    [Fact]
     public void A_long_list_makes_few_rows_and_keeps_the_keyboard() => OnWindowThread(async () =>
     {
         var work = new Account { Provider = Provider.Claude, Name = "work", DataDir = @"X:\work", HomeDir = @"X:\hwork" };

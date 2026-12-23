@@ -236,6 +236,20 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
+    public async Task The_grouping_is_remembered_and_nothing_else()
+    {
+        var main = new MainModel(new DemoBackend());
+        await main.LoadAsync();
+        var first = main.Chats();
+        Assert.Equal(GroupBy.Project, first.Group);
+        (first.Group, first.Search) = (GroupBy.Date, "discount");
+        first.Close();
+        var second = main.Chats();
+        Assert.Equal((GroupBy.Date, GroupBy.Date, ""), (second.Group, main.Settings.GroupChats, second.Search));
+        second.Close();
+    }
+
+    [Fact]
     public async Task It_says_how_many_could_not_be_searched()
     {
         await Task.Yield();

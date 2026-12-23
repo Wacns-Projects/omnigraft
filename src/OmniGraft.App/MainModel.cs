@@ -64,7 +64,13 @@ internal sealed class MainModel : Observable
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
     public TokensModel Tokens() => new(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem));
     /// The same for the list of conversations.
-    public ChatsModel Chats() => new(backend, () => Counted, now, quitting.Token);
+    public ChatsModel Chats() => new(backend, () => Counted, now, quitting.Token)
+    {
+        Group = Settings.GroupChats,
+        Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
+    };
+    /// One conversation. With a place, it opens where these words were found.
+    public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now);
 
     /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
     private IReadOnlyList<WindowStart> Windows() =>
@@ -167,6 +173,7 @@ internal sealed class MainModel : Observable
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
     public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
+    public bool ShowConversations { get => Settings.ShowConversations; set => Choose(() => Settings.ShowConversations = value); }
     public Theme Theme { get => Settings.Theme; set { Choose(() => Settings.Theme = value); ThemeChanged?.Invoke(); } }
     public event Action? ThemeChanged;
 

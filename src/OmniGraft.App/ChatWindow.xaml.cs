@@ -46,6 +46,9 @@ internal partial class ChatWindow : Window
         Closed += (_, _) => model.Close();
     }
 
+    public Chat Chat => model.Chat;
+    public Task ShowAsync(string words, StepPlace? place) => model.ShowAsync(words, place);
+
     internal static IEnumerable<T> Parts<T>(DependencyObject parent) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)

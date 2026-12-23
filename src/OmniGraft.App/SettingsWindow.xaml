@@ -151,6 +151,10 @@
         </DockPanel>
         <TextBlock x:Name="LogProblem" FontSize="12" TextWrapping="Wrap" HorizontalAlignment="Right" AutomationProperties.LiveSetting="Assertive" />
 
+        <TextBlock Text="Conversations" Style="{StaticResource Heading}" />
+        <CheckBox Content="Show conversations" IsChecked="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=ChatsNote}" />
+        <TextBlock x:Name="ChatsNote" Text="The Conversations windows read them only while they are open, and keep no copy. Tokens and cost reads the same files to count tokens." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
+
         <TextBlock Text="Notifications" Style="{StaticResource Heading}" />
         <DockPanel Style="{StaticResource Line}">
           <Label Content="Tell me when a limit is l_ow" Target="{Binding ElementName=AlertChoice}" />

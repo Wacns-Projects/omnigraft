@@ -369,6 +369,35 @@ what 1 US dollar is in it, and OmniGraft never looks up a rate. The same rate is
 days, also for past ones. Everything is still worked out in US dollars, and prices are typed in
 them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_usd` and `costUsd` say.
 
+## Conversations
+
+**Conversations** lists past conversations from the records the tools already keep:
+
+- **Claude:** `projects` in each account's `.claude` folder, and the records of the agents that the desktop app runs, in
+  the account's data folder. Titles you see in the Claude app come from its own list there.
+- **ChatGPT:** `sessions` and `archived_sessions` in each account's Codex folder, compressed ones too. Titles come from Codex's
+  database `state_5.sqlite` and its file `session_index.jsonl`. Codex can import Claude chats. A copy is left out of the list and counted above it
+  as long as the original is still there and the copy wasn't continued in Codex.
+- **Antigravity:** `conversation_summaries.db` and the texts under `brain`, in `.gemini` of each account's home folder.
+
+Folders added under **Tokens and cost > More > Other folders** are included. Helper agents that a conversation started are left out.
+
+Every file is opened only for reading, so a tool can go on writing to it. For the list, it reads only as much of a
+file as it needs for the title, folder and times: usually the beginning and end of a Claude chat, or all of a small one, and at
+most the beginning of the others. Databases are read without locking or changing them. A search reads the files themselves each time, on several threads, because OmniGraft
+keeps no index. All words must be in the same step, in any order. Words in quotes must stand together. A changed file is found by its path too.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/reader-dark.png">
+  <img src="images/reader-light.png" width="600" alt="An example conversation, with a prompt, a picture, a reply and a command with its result">
+</picture>
+
+Each conversation opens in a window of its own. All of its text is shown as plain text: nothing in it can become a link, load
+anything or run. Pictures are shown only if they are saved in the conversation. **Copy** puts the chosen steps on the Windows clipboard.
+
+These windows save nothing from a conversation. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
+When it is off, the button is gone and open windows close.
+
 ## Safety
 
 - The `default` account cannot be renamed or removed.
