@@ -1081,7 +1081,7 @@ internal sealed class MainModel : Observable
         if (counting || !ShowsList || lastCounted is { } last && (now() - last).Duration() < CountsEvery) return;
         counting = true;
         var cancel = quitting.Token;
-        bool IsDue(TokenChoices choices) => choices is { TellBudget: true, Budget: { } budget } && Budget.Compares(choices) && Settings.BudgetTold != Budget.Mark(budget, now().LocalDateTime);
+        bool IsDue(TokenChoices choices) => choices is { Off: false, TellBudget: true, Budget: { } budget } && Budget.Compares(choices) && Settings.BudgetTold != Budget.Mark(budget, now().LocalDateTime);
         // The default account can't be removed, though its row goes when its app is missing, as during an update.
         bool IsListed(Account account) => account.IsDefault || AllRows.Any(r => r.Account.Provider == account.Provider && r.Account.DataDir == account.DataDir);
         try

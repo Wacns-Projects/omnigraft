@@ -237,6 +237,9 @@ public sealed class TokensTests : IDisposable
         File.WriteAllText(Path.Combine(claude.HomeDir!, "settings.json"), """{"cleanupPeriodDays":365}""");
         later.Forget(claude);
         Assert.Equal(time.AddDays(-365), later.Update(claude).Whole);
+        File.WriteAllText(Path.Combine(claude.HomeDir!, "settings.json"), """{"cleanupPeriodDays":99999}""");
+        later.Forget(claude);
+        Assert.Equal(DateTimeOffset.MinValue, later.Update(claude).Whole);
         // Counted every day, but not used for longer than chats are kept.
         File.Delete(Path.Combine(claude.HomeDir!, "settings.json"));
         later.Forget(claude);
@@ -342,6 +345,97 @@ public sealed class TokensTests : IDisposable
         }));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
         Assert.Single(log.Update(claude).Uses);
+    }
+
+    [Fact]
+    public void ErasingTakesEveryCountAndNothingElseAndNothingIsCountedUntilItIsTurnedOn()
+    {
+        var chat = Claude("a.jsonl", Reply("1", 5));
+        CodexFile(Meta + Record("a", Counts(1, 0, 1)));
+        TokenChoices.Change(root, _ => new() { Budget = new(80, "USD") });
+        log.Update(claude);
+        log.Update(codex);
+        var folder = Path.Combine(root, "tokens");
+        foreach (var name in new[] { "claude-0.bin", "claude-1.bin.damaged", "claude-2.bin.0.tmp", "notes.txt" }) File.WriteAllText(Path.Combine(folder, name), "x");
+        log.EraseAll();
+        Assert.Equal("notes.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(folder))));
+        Assert.Equal((true, new Money(80, "USD")), (TokenChoices.Load(root).Off, TokenChoices.Load(root).Budget));
+        Assert.Contains("\"m-1\"", File.ReadAllText(chat));
+        // Another copy of OmniGraft knows it too.
+        Assert.Equal(TokenLog.IsOff, Assert.Throws<GraftException>(() => new TokenLog(root).Update(claude)).Message);
+        Assert.Single(Directory.GetFiles(folder));
+        // Nor while the file can't be read, which may say so.
+        var choices = Path.Combine(root, "tokens.json");
+        File.WriteAllText(choices, "{");
+        Assert.Contains(choices, Assert.Throws<GraftException>(() => log.Update(claude)).Message);
+        Assert.Contains(choices, Assert.Throws<GraftException>(log.EraseAll).Message);
+        File.Delete(choices);
+        Assert.Single(log.Update(claude).Uses);
+    }
+
+    [Fact]
+    public void ACountOfAnotherProgramLeavesNothingAfterErasing()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        new TokenLog(root).Update(claude, new Then(log.EraseAll));
+        Assert.Empty(log.Saved(claude).Uses);
+        Assert.False(Directory.Exists(Path.Combine(root, "tokens")) && Directory.EnumerateFiles(Path.Combine(root, "tokens")).Any());
+    }
+
+    [Fact]
+    public async Task ErasingStopsACountThatRunsInsteadOfWaitingForIt()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        for (var i = 0; i < 40; i++) Claude($"b{i}.jsonl", Reply($"b{i}", 5));
+        var (read, erasing) = (0, Task.CompletedTask);
+        var stopped = Assert.Throws<GraftException>(() => log.Update(claude, new Then(() =>
+        {
+            if (Interlocked.Increment(ref read) > 1) return;
+            erasing = Task.Run(log.EraseAll);
+            for (var i = 0; !TokenChoices.Load(root).Off; i++) { Assert.True(i < 1000); Thread.Sleep(5); }
+            // It is told right after that is saved. Without it, this would go on to the last chat.
+            Assert.False(erasing.Wait(TimeSpan.FromMilliseconds(100)));
+        })));
+        Assert.Equal(TokenLog.IsOff, stopped.Message);
+        await erasing;
+        Assert.InRange(read, 1, 40);
+        Assert.Empty(Directory.GetFiles(Path.Combine(root, "tokens")));
+        TokenChoices.Change(root, now => now with { Off = false });
+        Assert.Equal(41, log.Update(claude).Uses.Count);
+    }
+
+    [Fact]
+    public void WhatAnInterruptedErasingLeftIsDeletedButNothingWhileCountingIsOn()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        log.Update(claude);
+        log.FinishErasing();
+        Assert.Single(log.Saved(claude).Uses);
+        TokenChoices.Change(root, now => now with { Off = true });
+        new TokenLog(root).FinishErasing();
+        Assert.Empty(Directory.GetFiles(Path.Combine(root, "tokens")));
+    }
+
+    [Fact]
+    public void WhatCannotBeErasedIsSaidAndCountingIsStillOff()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        log.Update(claude);
+        using (new FileStream(Directory.GetFiles(Path.Combine(root, "tokens"))[0], FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Equal("Counting is off, but 1 file couldn't be erased. Try again.", Assert.Throws<GraftException>(log.EraseAll).Message);
+        Assert.True(TokenChoices.Load(root).Off);
+        log.EraseAll();
+        Assert.Empty(Directory.GetFiles(Path.Combine(root, "tokens")));
+    }
+
+    [Fact]
+    public async Task TheCommandSaysThatCountingIsOff()
+    {
+        new AccountStore(root).Add(Provider.Claude, "work");
+        log.EraseAll();
+        var (exit, said, problem) = await Command("--json");
+        Assert.Equal((1, ""), (exit, said));
+        Assert.Contains("Counting is off", problem);
     }
 
     [Fact]

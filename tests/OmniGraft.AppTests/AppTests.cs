@@ -2181,8 +2181,15 @@ public class AppTests
         var backend = new FakeBackend { Choices = own, ChoicesProblem = new GraftException("It can't be read.") };
         backend.Tokens["work"] = [Used(Now, 1_000_000)];
         var model = new TokensModel(backend, () => backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList(), () => Now, default);
+        const string problem = "It can't be read. Until then, list prices and US dollars are used, and new chats aren’t counted.";
         await model.CountAsync();
-        Assert.Equal(("It can't be read. Until then, list prices and US dollars are used.", "$20.00"), (model.Problem, model.Price));
+        // It may say that nothing is to be counted.
+        Assert.Equal((problem, 0, ""), (model.Problem, backend.Counts.Count, model.State));
+        backend.ChoicesProblem = null;
+        await model.CountAsync();
+        backend.ChoicesProblem = new GraftException("It can't be read.");
+        await model.CountAsync();
+        Assert.Equal((problem, "$20.00", 1), (model.Problem, model.Price, backend.Counts.Count(c => c == "work")));
         Assert.Equal("It can't be read.", model.Save(_ => new()));
         Assert.Same(own, backend.Choices);
         // It doesn't hide that a period is empty.
@@ -2201,7 +2208,7 @@ public class AppTests
         backend.ChoicesProblem = new GraftException("It can't be read.");
         await model.LookAtChoicesAsync();
         await model.LookAtChoicesAsync();
-        Assert.Equal(("It can't be read. Until then, list prices and US dollars are used.", "$20.00", 2), (model.Problem, model.Price, said));
+        Assert.Equal((problem, "$20.00", 2), (model.Problem, model.Price, said));
 
         // A change is made to what is saved, not to the empty choices that are left after a read that failed.
         backend.ChoicesProblem = null;

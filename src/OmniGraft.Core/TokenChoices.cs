@@ -33,6 +33,8 @@ public sealed record TokenChoices
     public Money? Budget { get; init; }
     /// Whether to say so when that is reached. Only then, and with a budget, are chats counted without being asked.
     public bool TellBudget { get; init; } = true;
+    /// The person erased the counts, and nothing is counted until they turn it on again.
+    public bool Off { get; init; }
     public const decimal BudgetLimit = 1_000_000_000_000;
     public static bool FitsBudget(decimal amount) => amount is > 0 and < BudgetLimit;
 
@@ -68,7 +70,7 @@ public sealed record TokenChoices
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices, currency and budget you chose, so fix it or move it aside.");
+            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices, currency and budget you chose and whether tokens are counted, so fix it or move it aside.");
         }
     }
 

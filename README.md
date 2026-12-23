@@ -62,6 +62,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
   compares with the period before. Correct a price, match a model's name
   or show costs in another currency at a rate you type.
 - Save the figures as a spreadsheet file.
+- Erase all counts and stop counting whenever you like.
 - Make a picture of a period or a year to share, without names, emails or projects.
 
 <picture>
@@ -223,7 +224,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. This happens when you open **Tokens and cost**, when a limit resets while
   it is open and when you run `omnigraft tokens`. If you type a budget for the month, it also happens in
-  the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. Remove that folder to erase the counts.
+  the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. **More > Erase and stop counting** deletes
+  the counts, and OmniGraft then counts nothing until you turn it on again.
   Prices, the exchange rate and the budget you type are kept in `.omnigraft\tokens.json`.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.

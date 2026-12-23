@@ -118,25 +118,35 @@
     <Border x:Name="Bar" DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <!-- Wraps, so that every button stays in reach with large text. -->
       <WrapPanel>
-        <Button x:Name="RefreshButton" Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
+        <Button x:Name="RefreshButton" Content="_Refresh" Click="Count" IsEnabled="{Binding CanRefresh}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
         <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period, account and filter as a file for a spreadsheet" />
         <!-- What is needed less often. Its own buttons would fill a small window with large text. -->
-        <Button x:Name="MoreButton" Content="_More" Click="ShowMore" Margin="0,2,12,2" ToolTip="A picture to share, prices, currency and starting over">
+        <Button x:Name="MoreButton" Content="_More" Click="ShowMore" Margin="0,2,12,2" ToolTip="A picture to share, prices, currency, starting over and erasing">
           <Button.ContextMenu>
             <ContextMenu Opened="ScaleMenu">
               <MenuItem Header="_Make a picture…" Click="MakePicture" IsEnabled="{Binding CanPicture}" ToolTip="A picture of your usage to share, without names, emails or projects" />
               <MenuItem Header="_Prices and currency…" Click="ShowPrices" ToolTip="Correct a price, say which model a name stands for, or show costs in another currency" />
-              <MenuItem Header="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" ToolTip="Forgets the counts and makes them again" />
+              <MenuItem Header="Start _over…" Click="CountAgain" IsEnabled="{Binding CanRefresh}" ToolTip="Forgets the counts and makes them again" />
+              <MenuItem Header="_Erase and stop counting…" Click="Erase" IsEnabled="{Binding CanCount}" ToolTip="Deletes all token counts and counts nothing until you turn it on again" />
             </ContextMenu>
           </Button.ContextMenu>
         </Button>
-        <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+        <TextBlock x:Name="StateText" Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </WrapPanel>
     </Border>
 
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,20" Grid.IsSharedSizeScope="True">
-        <WrapPanel>
+        <Border x:Name="OffCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding IsOff, Converter={StaticResource Shown}}">
+          <StackPanel>
+            <TextBlock Text="Counting is off" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="OmniGraft counts no tokens, and has no counts to show. When you turn it on, it counts the chats that are still on this PC." TextWrapping="Wrap" Margin="0,2,0,8" />
+            <Button x:Name="OnButton" Content="_Turn on counting" Click="TurnOn" IsEnabled="{Binding CanCount}" HorizontalAlignment="Left" />
+            <TextBlock x:Name="OnAnswer" Text="{Binding OnAnswer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive"
+                       Visibility="{Binding OnAnswer, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </Border>
+        <WrapPanel Visibility="{Binding IsOn, Converter={StaticResource Shown}}">
           <ComboBox Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Period}" AutomationProperties.Name="Period">
             <ComboBoxItem Content="Today" Tag="{x:Static local:Period.Today}" />
             <ComboBoxItem Content="Last 7 days" Tag="{x:Static local:Period.Week}" />
@@ -186,6 +196,9 @@
         <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Assertive"
                    Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
         <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" Margin="0,16" Visibility="{Binding IsEmpty, Converter={StaticResource Shown}}" />
+
+        <!-- Also when nothing was used in the period, which may be why. -->
+        <TextBlock x:Name="MissingText" Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="0,0,0,8" Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
 
         <StackPanel Visibility="{Binding HasUse, Converter={StaticResource Shown}}">
           <Border Style="{StaticResource Card}" Margin="0,4,0,12">
@@ -270,7 +283,7 @@
             <Button x:Name="PlansButton" Content="S_ubscriptions…" Click="ShowSubscriptions" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Your own list of plans and what you pay for them" />
           </StackPanel>
         </Border>
-        <Border x:Name="BudgetCard" Style="{StaticResource Card}" Margin="0,0,0,12">
+        <Border x:Name="BudgetCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding IsOn, Converter={StaticResource Shown}}">
           <StackPanel>
             <TextBlock Text="Budget for this month" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
             <TextBlock Text="One amount for all accounts, models and projects, from the 1st of the month. It is compared with the estimated API price, which is not a bill. It never stops an app." Style="{StaticResource Quiet}" Margin="0,2,0,8" />

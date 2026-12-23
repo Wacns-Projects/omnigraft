@@ -69,6 +69,8 @@ internal sealed class TokensModel : Observable
         /// The chat whose replies the lines are, or "".
         public string ChatName { get; init; } = "";
         public string ChatNote { get; init; } = "";
+        /// From when on no chats are missing, when that is within the period. Otherwise "".
+        public string Missing { get; init; } = "";
     }
 
     private const string MayBeDefault = "Claude Code inside an extra Claude window may be counted under Default.";
@@ -106,6 +108,8 @@ internal sealed class TokensModel : Observable
     private (DateTime First, DateTime Last) own;
     private string notADate = "";
     private string? openChat;
+    /// How erasing went.
+    private string answer = "";
     /// Empty shows everything. Not saved, because a window that opens with parts missing would puzzle.
     private readonly HashSet<string> models = [], projects = new(StringComparer.OrdinalIgnoreCase);
     private bool filterOpen;
@@ -144,7 +148,7 @@ internal sealed class TokensModel : Observable
     }
 
     public Period Period { get => period; set { if (value != period) openChat = null; Set(ref period, value); notADate = ""; Changed(nameof(IsOwn)); _ = ShowAsync(); } }
-    public bool IsOwn => period == Period.Own;
+    public bool IsOwn => period == Period.Own && IsOn;
     /// The first and last day of the person's own dates, both included. A box that was emptied hands back null.
     public DateTime? OwnFrom { get => ownFrom; set => Choose(value ?? ownFrom, ownTo); }
     public DateTime? OwnTo { get => ownTo; set => Choose(ownFrom, value ?? ownTo); }
@@ -253,11 +257,11 @@ internal sealed class TokensModel : Observable
     public IReadOnlyList<PlanLine> Plans { get; private set; } = [];
     /// Which accounts were used without a price to compare with, or why the list of subscriptions can't be read.
     public string PlansNote { get; private set; } = "";
-    public bool HasPlans => Plans.Count > 0 || PlansNote.Length > 0;
+    public bool HasPlans => IsOn && (Plans.Count > 0 || PlansNote.Length > 0);
 
     /// The month so far beside the budget, for every account, whatever is chosen here. Null without one.
     public BudgetState? Month { get; private set; }
-    public string MonthText => Month is { } month ? $"This month: {month.Amounts}.{(month.Reached ? " The budget is reached." : "")}"
+    public string MonthText => IsOff ? "" : Month is { } month ? $"This month: {month.Amounts}.{(month.Reached ? " The budget is reached." : "")}"
         : Choices.Budget is not { } budget ? ""
         : Budget.Compares(Choices) ? "" : $"Your budget is {Budget.Written(budget)}. To compare it, choose {budget.Currency} under More > Prices and currency, or save an amount in {Choices.Currency}.";
     public string BudgetLabel => $"Bu_dget for a month, in {Choices.Currency}";
@@ -312,7 +316,7 @@ internal sealed class TokensModel : Observable
     private void ReadChoices()
     {
         try { (Choices, ChoicesProblem) = (backend.LoadTokenChoices(), ""); }
-        catch (GraftException e) { (Choices, ChoicesProblem) = (new(), e.Message + " Until then, list prices and US dollars are used."); }
+        catch (GraftException e) { (Choices, ChoicesProblem) = (new(), e.Message + " Until then, list prices and US dollars are used, and new chats aren’t counted."); }
         prices = new(Choices);
         FillBudget();
     }
@@ -345,15 +349,22 @@ internal sealed class TokensModel : Observable
 
     public string ChartName => byPrice ? "Estimated API price over time" : "Tokens over time";
     public bool HasUse => view.Lines.Count > 0;
-    public bool IsEmpty => !counting && !HasUse && unread.Length == 0;
+    public bool IsEmpty => !counting && !HasUse && unread.Length == 0 && !IsOff;
     public string EmptyText => IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
+    public string Missing => view.Missing;
 
     /// What is being counted, or when that was last done.
-    public string State => counting ? state : done is { } at ? $"Counted {Wording.At(at, now())}" : "";
+    public string State => counting ? state : answer.Length > 0 ? answer : done is { } at ? $"Counted {Wording.At(at, now())}" : "";
     private void Say(string text) { state = text; Changed(nameof(State)); }
     /// What the last count couldn’t read, and why the person’s own prices aren’t used.
     public string Problem => $"{unread} {ChoicesProblem}".Trim();
     public bool CanCount => !counting;
+    /// Nothing is counted, and no counts are kept.
+    public bool IsOff => Choices.Off;
+    public bool IsOn => !IsOff;
+    public bool CanRefresh => CanCount && IsOn;
+    /// Why counting couldn't be turned on, beside its button.
+    public string OnAnswer { get; private set; } = "";
     private bool LeavesOutAntigravity { get; set; }
 
     public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}{Changes}. It is not what your plan costs. " + InCurrency
@@ -374,22 +385,32 @@ internal sealed class TokensModel : Observable
         if (counting) return;
         counting = true;
         state = "Counting…";
-        unread = "";
+        (unread, answer, OnAnswer) = ("", "", "");
         LookAtAccounts();
         ReadChoices();
+        if (IsOff) (again, state) = (false, "");
         Changed("");
         var cancel = closed.Token;
         try
         {
-            if (!again && counted.Count == 0)
+            if (IsOff)
+            {
+                await ClearAsync();
+                try { await Task.Run(backend.FinishErasingTokens, cancel); }
+                catch (Exception e) when (IsUnreadable(e)) { answer = App.Problem.Describe(e, "Some counts couldn’t be erased."); }
+            }
+            else if (!again && counted.Count == 0)
             {
                 foreach (var a in accounts)
                     try { counted[Key(a)] = await Task.Run(() => backend.SavedTokens(a), cancel); }
                     catch (Exception e) when (IsUnreadable(e)) { } // Counting it, below, says so.
                 await ShowAsync();
             }
+            // Nothing is counted, but the prices in use may have changed.
+            if (ChoicesProblem.Length > 0) await ShowAsync();
             var failed = new List<string>();
-            foreach (var a in accounts)
+            // A file that can't be read may say that counting is off.
+            foreach (var a in IsOff || ChoicesProblem.Length > 0 ? [] : accounts)
             {
                 if (!IsListed(a)) continue;
                 // Also when it can't be read, or every look would try again and say so.
@@ -407,7 +428,7 @@ internal sealed class TokensModel : Observable
             }
             unread = failed.Count > 0 ? $"The records of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment." : "";
             if (Problem.Length > 0) Changed(nameof(Problem));
-            done = now();
+            if (IsOn && ChoicesProblem.Length == 0) done = now();
         }
         catch (OperationCanceledException) { }
         finally
@@ -415,6 +436,65 @@ internal sealed class TokensModel : Observable
             counting = false;
             Changed("");
         }
+    }
+
+    private Task ClearAsync()
+    {
+        counted.Clear();
+        begun.Clear();
+        missing.Clear();
+        (openChat, done) = (null, null);
+        return ShowAsync();
+    }
+
+    /// What the person has to know before they erase the counts.
+    public string EraseQuestion => "Erase all token counts and stop counting?\n\n"
+        + (counted.Values.SelectMany(c => c.Uses).Select(u => u.At).DefaultIfEmpty(DateTimeOffset.MaxValue).Min() is var first && first < DateTimeOffset.MaxValue
+            ? $"The counts go back to {Date(DateOnly.FromDateTime(first.LocalDateTime))}. " : "")
+        + "Claude Code deletes old chats after a while, and chats that are gone can’t be counted again, even if you turn counting on later. This can’t be undone.\n\n"
+        + "The chats of Claude and Codex stay as they are, and so do your prices, currency and budget.";
+
+    /// Deletes every count and stops counting. Says how it went beside the buttons.
+    public async Task EraseAsync()
+    {
+        if (counting) return;
+        // Nothing may be counted meanwhile.
+        (counting, state, unread, OnAnswer) = (true, "Erasing…", "", "");
+        Changed("");
+        try
+        {
+            await Task.Run(backend.EraseTokens);
+            answer = "The counts are erased.";
+        }
+        catch (Exception e) when (IsUnreadable(e)) { answer = App.Problem.Describe(e, "The counts couldn’t be erased."); }
+        try
+        {
+            ReadChoices();
+            // It is a long text, which the bar has no room for.
+            if (ChoicesProblem.Length > 0) answer = "Nothing was erased. The reason is above.";
+            // Even when a file is left, it is not shown again.
+            if (IsOff) await ClearAsync();
+        }
+        finally
+        {
+            counting = false;
+            Changed("");
+        }
+    }
+
+    public async Task TurnOnAsync()
+    {
+        var problem = "";
+        // What couldn't be erased would be there again once counting is on.
+        try { await Task.Run(backend.FinishErasingTokens); }
+        catch (Exception e) when (IsUnreadable(e)) { problem = App.Problem.Describe(e, "Some counts couldn’t be erased."); }
+        if (problem.Length == 0) problem = Save(now => now with { Off = false });
+        if (problem.Length > 0)
+        {
+            OnAnswer = problem;
+            Changed(nameof(OnAnswer));
+        }
+        else await CountAsync();
     }
 
     private bool IsListed(Account a) => listed().Any(b => Key(a) == Key(b));
@@ -426,7 +506,7 @@ internal sealed class TokensModel : Observable
     public Task LookAgainAsync()
     {
         Changed(nameof(State));
-        if (view.Made == default) return Task.CompletedTask;
+        if (view.Made == default || IsOff) return Task.CompletedTask;
         var running = windows();
         // The last count knows nothing of a window that began after it, and would say that nothing was used. With nothing used that is true,
         // and some services then move the start on with each reading. The clock may also have been ahead, and hidden such a window.
@@ -567,7 +647,10 @@ internal sealed class TokensModel : Observable
     {
         var every = accounts.SelectMany(a => a.Count.Uses.Where(fits).Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
         var chosen = every.Where(u => u.At >= first && u.At < end).ToList();
-        if (chosen.Count == 0) return Nothing;
+        // Only for an app that deletes chats, and not when it keeps them for longer than it has been there.
+        var whole = accounts.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole.LocalDateTime).DefaultIfEmpty().Max();
+        var missing = whole > first && whole > Oldest ? $"Claude chats from before {Date(DateOnly.FromDateTime(whole))} may be missing, because Claude Code deletes old chats." : "";
+        if (chosen.Count == 0) return Nothing with { Missing = missing };
         // How far the period has come.
         var last = time < end ? time : end.AddTicks(-1);
         var sum = TokenSum.Of(chosen.Select(u => u.Use), prices);
@@ -628,9 +711,9 @@ internal sealed class TokensModel : Observable
         var (chatName, chatNote) = ("", "");
         if (openChat is not null && chosen.Where(u => ChatKey(u.Account, u.Use) == openChat).OrderBy(u => u.At).ToList() is { Count: > 0 } replies)
         {
-            var whole = TokenSum.Of(replies.Select(u => u.Use), prices);
+            var chatSum = TokenSum.Of(replies.Select(u => u.Use), prices);
             chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
-            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{replies.Count:N0} replies")} in this period, {Wording.Tokens(whole.Total)} tokens, {(PriceOf(whole, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
+            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{replies.Count:N0} replies")} in this period, {Wording.Tokens(chatSum.Total)} tokens, {(PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
                 + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "");
             var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use], prices))).ToList();
             var largest = latest.Max(u => Measure(u.Sum));
@@ -645,7 +728,7 @@ internal sealed class TokensModel : Observable
             sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Cost(sum.Saved, prices.Choices)}" : "",
             PartsOf(sum),
             bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {bars.MaxBy(b => b.Height)!.Spoken}" : "", lines, note)
-            { Uses = chosen.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote };
+            { Uses = chosen.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote, Missing = missing };
     }
 
     /// Its agents share the chat's own id, but another account can have the same one.
