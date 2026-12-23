@@ -17,7 +17,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public Chat? Chat { get; init; }
     /// 0 when the records don't name it.
     public int Process { get; init; }
-    public string Key => $"{Home.Provider}/{Id}";
+    /// With the folder, because a copy of the conversation can be open as another account.
+    public string Key => $"{Home.Provider}/{Files.Full(TokenRecords.Home(Home)).ToUpperInvariant()}/{Id}";
 }
 
 /// <summary>Looks at which sessions of Claude Code and Codex are open. It only reads what the tools write by themselves, and asks nothing of them.

@@ -79,6 +79,15 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void ACopyInAnotherAccountIsASessionOfItsOwn()
+    {
+        var (one, other) = (Of(Provider.Claude), Of(Provider.Claude, "other"));
+        Session(one, 1, "idle");
+        Session(other, 1, "busy");
+        Assert.Equal([("other", AgentState.Working), ("work", AgentState.Idle)], watch.Look([one, other], default).Select(a => (a.Home.Name, a.State)));
+    }
+
+    [Fact]
     public void TwoEntriesOfOneFolderAreLookedAtOnce()
     {
         var account = Of(Provider.Claude);
