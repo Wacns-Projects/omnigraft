@@ -130,13 +130,13 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     public bool Keep(Chat chat, CancellationToken cancel)
     {
         if (!CanKeep(chat)) return false;
-        Wsl.Require(chat.File);
         var (home, folder) = (TokenRecords.Home(chat.Home), FolderOf(chat));
         lock (gate)
         {
             var made = folder + Unfinished;
             try
             {
+                Wsl.Require(chat.File);
                 if (!File.Exists(chat.File)) return false;
                 // Before it is copied, so that one that grows meanwhile counts as changed.
                 var size = new FileInfo(chat.File).Length;

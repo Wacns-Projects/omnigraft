@@ -52,9 +52,15 @@ public sealed class WslTests : IDisposable
         foreach (var touch in new Action[]
         {
             () => ChatFiles.List(home, default), () => ChatFiles.Read(chat, new Progress<double>(), default), () => ChatFiles.Helpers(chat, [], default),
-            () => ChatFiles.Sharing(chat, new HashSet<string>(), default), () => ChatFiles.Step(chat, new(chat.File, 0, 0)), () => new KeptChats(root).Keep(chat, default),
+            () => ChatFiles.Sharing(chat, new HashSet<string>(), default), () => ChatFiles.Step(chat, new(chat.File, 0, 0)),
         })
             Assert.Contains("isn't running", Assert.Throws<IOException>(touch).Message);
+        // The others are kept all the same.
+        var here = new Account { Provider = Provider.Claude, Name = "work", DataDir = Path.Combine(root, "data"), HomeDir = Path.Combine(root, "home") };
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(here.HomeDir, "projects", "C--work")).FullName, "00000000-0000-4000-8000-000000000002.jsonl");
+        File.WriteAllText(file, "{}\n");
+        var kept = new KeptChats(Path.Combine(root, "own"));
+        Assert.Matches("isn't running.* 1 other copy was made", Assert.Throws<GraftException>(() => kept.KeepAll([chat, chat with { Home = here, Id = "00000000-0000-4000-8000-000000000002", File = file }], default)).Message);
         Assert.Equal(1, ChatSearch.Find([chat], "fix", _ => { }, new Progress<double>(), default));
         Assert.True(asked >= 9);
         asked = 0;

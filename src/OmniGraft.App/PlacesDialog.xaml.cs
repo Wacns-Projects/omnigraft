@@ -82,14 +82,19 @@ internal partial class PlacesDialog : Window
         if (busy || Choose() is not { } folder) return;
         busy = true;
         Say("Looking for chats…");
-        var (added, problem) = await model.AddPlaceAsync(folder);
-        busy = false;
-        if (added is not null)
+        PlaceLine? line = null;
+        var problem = "";
+        try
         {
-            lines.Add(new(added, model));
-            await lines[^1].LookAsync();
+            (var added, problem) = await model.AddPlaceAsync(folder);
+            if (added is not null)
+            {
+                lines.Add(line = new(added, model));
+                await line.LookAsync();
+            }
         }
-        Say(added is null ? problem : $"Added {lines[^1].Heading}.{(model.IsOff ? " It is counted once you turn counting on." : "")}");
+        finally { busy = false; }
+        Say(line is null ? problem : $"Added {line.Heading}.{(model.IsOff ? " It is counted once you turn counting on." : "")}");
     }
 
     private async void Remove(object sender, RoutedEventArgs e)
