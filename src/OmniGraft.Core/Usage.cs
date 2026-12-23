@@ -151,9 +151,15 @@ public static partial class Usage
 /// <summary>Reads fields that may be missing, null or of another type; each of those gives null.</summary>
 internal static class JsonFields
 {
-    public static JsonElement? Field(this JsonElement? parent, string name) =>
-        parent is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value)
-            && value.ValueKind != JsonValueKind.Null ? value : null;
+    public static JsonElement? Field(this JsonElement? parent, string name)
+    {
+        try
+        {
+            return parent is { ValueKind: JsonValueKind.Object } p && p.TryGetProperty(name, out var value)
+                && value.ValueKind != JsonValueKind.Null ? value : null;
+        }
+        catch (InvalidOperationException) { return null; } // another name in it has half of a surrogate pair
+    }
 
     public static JsonElement? Field(this JsonElement parent, string name) => Field((JsonElement?)parent, name);
 
