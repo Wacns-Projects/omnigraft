@@ -50,6 +50,19 @@ public sealed class LinkTests
     }
 
     [Fact]
+    public void A_link_counts_even_if_the_connection_stays_open()
+    {
+        var name = "OmniGraft.Test." + Guid.NewGuid().ToString("N");
+        using var got = new BlockingCollection<ChatLink>();
+        using var pipe = new LinkPipe(name, got.Add);
+        using var client = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+        client.Connect(Wait);
+        client.Write(Encoding.ASCII.GetBytes(Link.ToString()));
+        Assert.True(got.TryTake(out var link, Wait));
+        Assert.Equal(Link, link);
+    }
+
+    [Fact]
     public void Nobody_listening_is_said() => Assert.False(LinkPipe.Send("OmniGraft.Test." + Guid.NewGuid().ToString("N"), Link, TimeSpan.FromMilliseconds(50)));
 
     [Fact]

@@ -24,7 +24,10 @@ internal sealed class LinkPipe : IDisposable
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(stop);
                 limit.CancelAfter(Patience);
                 var bytes = new byte[ChatLink.Longest + 1];
-                var read = await pipe.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, limit.Token);
+                var read = 0;
+                try { while (read < bytes.Length && await pipe.ReadAsync(bytes.AsMemory(read), limit.Token) is > 0 and var more) read += more; }
+                // On a busy PC the end can come late. What is here already counts.
+                catch (OperationCanceledException) when (read > 0) { }
                 if (ChatLink.Parse(Encoding.ASCII.GetString(bytes, 0, read)) is { } link) got(link);
             }
             // One that says nothing, or the name is taken. The next one may do better.
