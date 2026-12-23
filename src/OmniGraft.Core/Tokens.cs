@@ -194,7 +194,7 @@ internal static class TokenRecords
 
     private static long Count(JsonElement? parent, string name) => parent.Field(name).Number() is >= 0 and < 1e12 and var n ? (long)n : 0;
 
-    private static JsonDocument? Parse(ReadOnlyMemory<byte> line)
+    internal static JsonDocument? Parse(ReadOnlyMemory<byte> line)
     {
         try { return JsonDocument.Parse(line); }
         catch (JsonException) { return null; }
@@ -205,18 +205,22 @@ internal static class TokenRecords
     internal static ulong Hash(ReadOnlySpan<byte> bytes) => BitConverter.ToUInt64(System.Security.Cryptography.SHA256.HashData(bytes));
 
     /// Hands over each finished line, and returns where the last of them ended. The app may still be writing the next.
-    internal static long EachLine(Stream stream, Action<ReadOnlyMemory<byte>> use, CancellationToken cancel)
+    internal static long EachLine(Stream stream, Action<ReadOnlyMemory<byte>> use, CancellationToken cancel) =>
+        EachLine(stream, (line, _) => { if (!line.IsEmpty) use(line); return true; }, cancel);
+
+    /// The same with the place where each line begins, counted from where the stream was. A line that is too long comes without its text. False stops.
+    internal static long EachLine(Stream stream, Func<ReadOnlyMemory<byte>, long, bool> use, CancellationToken cancel, int longest = LongestLine)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(1 << 20);
         try
         {
-            var (held, seen, done, skipping) = (0, 0, 0L, false);
+            var (held, seen, done, skipping, began) = (0, 0, 0L, false, 0L);
             while (true)
             {
                 cancel.ThrowIfCancellationRequested();
                 if (held == buffer.Length)
                 {
-                    if (held >= LongestLine) { done += held; (held, seen, skipping) = (0, 0, true); }
+                    if (held >= longest) { if (!skipping) began = done; done += held; (held, seen, skipping) = (0, 0, true); }
                     else
                     {
                         var larger = ArrayPool<byte>.Shared.Rent(buffer.Length * 2);
@@ -232,9 +236,10 @@ internal static class TokenRecords
                 while (buffer.AsSpan(seen, held - seen).IndexOf((byte)'\n') is >= 0 and var at)
                 {
                     var end = seen + at;
-                    if (!skipping && end > start) use(buffer.AsMemory(start, end - start));
+                    var goesOn = skipping ? use(default, began) : end == start || use(buffer.AsMemory(start, end - start), done);
                     skipping = false;
                     done += end + 1 - start;
+                    if (!goesOn) return done;
                     seen = start = end + 1;
                 }
                 buffer.AsSpan(start, held - start).CopyTo(buffer);

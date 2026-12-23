@@ -37,6 +37,17 @@ internal interface IBackend
     /// Hands back what was saved.
     TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change);
 
+    /// The conversations in an account's folder. Read anew each time.
+    ChatList LoadChats(Account account, CancellationToken cancel);
+    ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel);
+    /// The whole text of a step that was cut, or null when it is gone.
+    string? ReadStep(Chat chat, StepPlace place);
+    byte[]? ReadPicture(Chat chat, StepPlace place);
+    /// Calls found from several threads.
+    void SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel);
+    /// Every place in one conversation, in order, also in text that was cut.
+    IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel);
+
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
@@ -160,6 +171,13 @@ internal sealed class LiveBackend : IBackend
     public void FinishErasingTokens() => Tokens.FinishErasing();
     public TokenChoices LoadTokenChoices() => TokenChoices.Load(store.Root);
     public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => TokenChoices.Change(store.Root, change);
+
+    public ChatList LoadChats(Account account, CancellationToken cancel) => ChatFiles.List(account, cancel);
+    public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
+    public string? ReadStep(Chat chat, StepPlace place) => ChatFiles.Step(chat, place);
+    public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatFiles.Picture(chat, place);
+    public void SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.Find(chats, words, found, progress, cancel);
+    public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => ChatSearch.FindIn(chat, words, cancel);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder
