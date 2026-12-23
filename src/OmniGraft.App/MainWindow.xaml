@@ -118,6 +118,7 @@
                   <MenuItem Header="_Bring to front" Click="BringForward" Visibility="{Binding WillClose, Converter={StaticResource Shown}}" />
                   <MenuItem Header="_Quit…" Click="Quit" Visibility="{Binding CanQuit, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Refr_esh usage" Click="RefreshOne" Visibility="{Binding ChecksUsage, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="L_imits in detail…" Click="ShowLimit" Visibility="{Binding HasLimits, Converter={StaticResource Shown}}" />
                   <MenuItem Header="_Group and note…" Click="ShowDetails" />
                   <MenuItem Header="Re_name…" Click="Rename" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Move _up" Click="MoveUp" Visibility="{Binding ShowsMove, Converter={StaticResource Shown}}" />

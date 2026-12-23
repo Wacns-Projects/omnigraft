@@ -128,12 +128,15 @@ public sealed class TokensWindowTests
         dialog.Show();
         async Task Settle() => await dialog.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         await Settle();
-        // The first limit goes down and is then the last of its app.
-        var down = Inside<Button>(dialog).First(b => b.Name == "DownButton");
-        down.Focus();
-        down.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-        await Settle();
-        Assert.Equal(["Weekly", "5-hour"], model.LimitChoices().Take(2).Select(c => c.Name));
+        // The first limit goes down twice and is then the last of its app.
+        for (var i = 0; i < 2; i++)
+        {
+            var down = Inside<Button>(dialog).Where(b => b.Name == "DownButton").ElementAt(i);
+            down.Focus();
+            down.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Settle();
+        }
+        Assert.Equal(["Weekly", "Fable weekly", "5-hour"], model.LimitChoices().Take(3).Select(c => c.Name));
         var focused = Assert.IsType<Button>(System.Windows.Input.FocusManager.GetFocusedElement(dialog));
         Assert.Equal(("UpButton", "5-hour"), (focused.Name, ((LimitLine)focused.DataContext).Name));
         var box = Inside<TextBox>(dialog).First();
@@ -230,6 +233,144 @@ public sealed class TokensWindowTests
             }
         }
         finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_limit_opens_with_all_that_is_known_and_a_refresh_answers_beside_its_button(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var (backend, clock) = (new FakeBackend { Left = 42 }, new Clock());
+            var long1 = "A model with quite a long name that goes on";
+            backend.Limits["work"] = [new("5-hour", 42, clock.Now.AddHours(3), TimeSpan.FromHours(5)), new("Weekly", 60, clock.Now.AddDays(3), TimeSpan.FromDays(7)),
+                new(long1 + " weekly", 8, clock.Now.AddDays(3), TimeSpan.FromDays(7), Extra: true) { Covers = long1 }];
+            var model = new MainModel(backend, () => clock.Now);
+            await model.LoadAsync();
+            await model.RefreshAsync();
+            var row = model.Rows.Single(r => r.Name == "work");
+            Assert.True(row.HasLimits);
+            Assert.False(model.Rows.Single(r => r.Name == "new").HasLimits);
+            var window = new LimitWindow(null, model, row) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+            window.Show();
+            // As small as a screen of 1366 by 768 with a taskbar.
+            window.MaxHeight = Math.Min(window.MaxHeight, 720);
+            T Find<T>(string name) => (T)window.FindName(name);
+            var (box, lines, status, root, scroller) = (Find<ComboBox>("LimitBox"), Find<ItemsControl>("Lines"), Find<TextBlock>("Status"), Find<FrameworkElement>("Root"), Find<ScrollViewer>("Scroller"));
+            async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            string About(string name) => lines.Items.Cast<DetailLine>().SingleOrDefault(l => l.Name == name)?.Value ?? "";
+            async Task Press()
+            {
+                Find<Button>("RefreshButton").RaiseEvent(new(ButtonBase.ClickEvent));
+                for (var i = 0; i < 500 && (row.Reading || status.Text is "" or "Refreshing…"); i++) await Task.Delay(10);
+                await Settle();
+            }
+            await Settle();
+            // The one with the least left, but not one for a single model.
+            Assert.Equal(("5-hour", 3), (box.SelectedValue, box.Items.Count));
+            Assert.Equal("42% left, 58% used", About("Left and used"));
+            Assert.Equal("", status.Text);
+
+            box.SelectedIndex = 2;
+            await Settle();
+            Assert.Equal("Only " + long1, About("Covers"));
+            Assert.Equal("Covers: Only " + long1, lines.Items.Cast<DetailLine>().Single(l => l.Name == "Covers").ToString());
+            var content = (FrameworkElement)scroller.Content;
+            Assert.All(Inside<TextBlock>(content).Where(t => t.IsVisible && t.ActualWidth > 0),
+                t => Assert.InRange(t.TransformToAncestor(content).TransformBounds(new(0, 0, t.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5));
+            var close = Inside<Button>(root).Single(b => b.IsCancel);
+            Assert.InRange(close.TransformToAncestor(root).Transform(new(0, close.ActualHeight)).Y, 1, root.ActualHeight);
+            Assert.InRange(window.ActualHeight, 1, 720);
+            // Lines that don't all fit are reached with the arrow keys.
+            Assert.True(scroller.Focusable);
+
+            // Too soon, and it doesn't ask the service.
+            var reads = backend.Reads.Count;
+            await Press();
+            Assert.Equal(("Checked less than a minute ago. Try again shortly.", reads), (status.Text, backend.Reads.Count));
+            clock.Now = clock.Now.AddMinutes(2);
+            model.ShowUsage();
+            Assert.Equal("", status.Text);
+            backend.Limits["work"][2] = backend.Limits["work"][2] with { Remaining = 5 };
+            var (items, shownLines) = (box.ItemsSource, lines.ItemsSource);
+            await Press();
+            Assert.StartsWith("Updated ", status.Text);
+            Assert.Equal((reads + 1, "5% left, 95% used"), (backend.Reads.Count, About("Left and used")));
+            // The choices are the same, and new ones would close an open box.
+            Assert.Same(items, box.ItemsSource);
+            Assert.NotSame(shownLines, lines.ItemsSource);
+            shownLines = lines.ItemsSource;
+            model.ShowUsage();
+            Assert.Same(shownLines, lines.ItemsSource);
+
+            // A reading that fails says why, and stays there.
+            clock.Now = clock.Now.AddMinutes(2);
+            backend.UsageProblem = new GraftException("Claude didn’t answer.");
+            await Press();
+            Assert.EndsWith("Claude didn’t answer.", status.Text);
+            Assert.Equal("", About("Pace"));
+
+            // The limit is gone, and the others can still be chosen.
+            clock.Now = clock.Now.AddMinutes(2);
+            backend.UsageProblem = null;
+            backend.Limits["work"].RemoveAt(2);
+            await Press();
+            var gone = Find<TextBlock>("Gone");
+            Assert.True(gone.IsVisible && !lines.IsVisible);
+            Assert.StartsWith("There are no figures for this limit now.", gone.Text);
+            box.SelectedIndex = 1;
+            await Settle();
+            Assert.True(!gone.IsVisible && lines.IsVisible);
+            Assert.Equal("60% left, 40% used", About("Left and used"));
+
+            window.Close();
+            var last = lines.ItemsSource;
+            clock.Now = clock.Now.AddHours(1);
+            model.ShowUsage();
+            Assert.Same(last, lines.ItemsSource);
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Fact]
+    public void A_removed_account_shows_no_limits_and_is_not_read_again() => OnWindowThread(async () =>
+    {
+        var (backend, clock) = (new FakeBackend(), new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var row = model.Rows.Single(r => r.Name == "work");
+        var window = new LimitWindow(null, model, row) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        T Find<T>(string name) => (T)window.FindName(name);
+        Assert.True(Find<ItemsControl>("Lines").IsVisible);
+        // As the omnigraft command does it.
+        backend.Hidden = "work";
+        await model.LoadAsync();
+        Assert.Equal(("This account is no longer in the list.", false), (Find<TextBlock>("Gone").Text, Find<ItemsControl>("Lines").IsVisible));
+        Assert.False(Find<Button>("RefreshButton").IsEnabled || Find<ComboBox>("LimitBox").IsEnabled);
+        clock.Now = clock.Now.AddMinutes(2);
+        var reads = backend.Reads.Count;
+        // F5 comes here without the button.
+        await model.RefreshOneAsync(row);
+        Assert.Equal((reads, ""), (backend.Reads.Count, row.Asked));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_pinned_limit_opens_first_and_one_that_is_named_before_it() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        model.SaveLimitChoices(model.LimitChoices().Select(c => c with { Pinned = c.Name == "5-hour", Label = c.Name == "5-hour" ? "short" : "" }));
+        var row = model.Rows.First();
+        ComboBox Box(string? limit) => (ComboBox)new LimitWindow(null, model, row, limit).FindName("LimitBox");
+        Assert.Equal(("5-hour", "Short"), (Box(null).SelectedValue, ((KeyValuePair<string, string>)Box(null).SelectedItem).Value));
+        Assert.Equal("Fable weekly", Box("Fable weekly").SelectedValue);
     });
 
     [Fact]

@@ -562,6 +562,7 @@ public class AppTests
         Assert.Equal((Provider.ChatGpt, "work"), Options.Parse(["--open", "codex", "work"]).Open);
         Assert.True(Options.Parse(["--background"]).Background);
         Assert.Equal(2, Options.Parse(["--demo", "--text-scale", "200"]).TextScale);
+        Assert.Equal("limit", Options.Parse(["--demo", "--screenshot", "a.png", "--view", "limit"]).View);
         foreach (var bad in new string[][] { ["--dmeo"], ["--open", "claude"], ["--open", "word", "a"], ["--theme", "dark"],
                      ["--screenshot", "a.png"], ["--demo", "--theme", "pink"], ["--demo", "--open", "claude", "a"], ["--demo", "--text-scale", "9"] })
             Assert.Throws<GraftException>(() => Options.Parse(bad));

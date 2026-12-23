@@ -61,7 +61,11 @@ public sealed record LaunchPlan(string Exe, IReadOnlyList<string> Arguments,
 
 /// <summary>A usage limit, as the percentage left. Window is how long it runs from one reset to the next.
 /// Extra means it covers only one kind of work, so the account is still of use without it.</summary>
-public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets, TimeSpan? Window = null, bool Extra = false);
+public sealed record Limit(string Name, double Remaining, DateTimeOffset? Resets, TimeSpan? Window = null, bool Extra = false)
+{
+    /// The model, group of models or kind of work it is for, as the service calls it. Null when the service names none.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Covers { get; init; }
+}
 
 /// <summary>An amount in a currency such as USD. Without one it is in the service's own credits.</summary>
 public sealed record Money(decimal Amount, string? Currency);

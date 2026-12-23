@@ -354,6 +354,68 @@ public sealed class ListingTests
         Assert.Equal(["Antigravity", "ChatGPT", "Claude"], new MainModel(again).Groups.Select(g => g.Label));
     }
 
+    private static string[] About(AccountRow row, Settings? settings = null, DateTimeOffset? now = null) =>
+        LimitDetail.Lines(row, row.Chosen[0].Limit, row.Chosen[0].Label, settings ?? new(), now ?? Now).Select(l => l.ToString()).ToArray();
+
+    [Fact]
+    public void A_limit_in_detail_says_all_that_is_known()
+    {
+        // 2 of 5 hours have gone by.
+        var row = Row("a", new Limit("5-hour", 25, Now.AddHours(3), FiveHours));
+        (row.LastSuccess, row.Source) = (Now, LimitSource.Command);
+        row.Chosen = [(row.RawLimits[0], "short one", false)];
+        string[] expected =
+        [
+            "Renamed from: 5-hour", "Left and used: 25% left, 75% used", $"Resets: {Wording.When(Now.AddHours(3), Now)}, in 3 h 0 min", "Length: 5 hours from one reset to the next",
+            "Covers: The service names no single model", $"Pace: Even use would be at 60% left. At this pace it runs out about {Wording.When(Now.AddMinutes(40), Now)}.",
+            $"Read: {Wording.At(Now, Now)}", "Read with: Claude Code’s sign-in",
+        ];
+        Assert.Equal(expected, About(row));
+        // Both figures stay, whichever the person prefers.
+        var used = About(row, new() { ShowUsed = true });
+        Assert.Equal(expected[1], used[1]);
+        Assert.StartsWith("Pace: Even use would be at 40% used.", used[5]);
+        Assert.DoesNotContain(About(row, new() { ShowPace = false }), l => l.StartsWith("Pace"));
+        // The time it named has gone by, and nothing newer is known.
+        Assert.Contains("Pace: Even use would be at 60% left.", About(row, now: Now.AddHours(1)));
+        Assert.Contains("Resets: Now", About(row, now: Now.AddHours(3)));
+        Assert.DoesNotContain(About(row, now: Now.AddHours(3)), l => l.StartsWith("Pace"));
+        // Old figures say nothing about the pace now, nor what the service would call it.
+        row.UsageFailed = true;
+        Assert.Equal(expected.Where(l => !l.StartsWith("Pace") && !l.StartsWith("Covers")), About(row));
+        (row.UsageFailed, row.Restored) = (false, true);
+        Assert.Equal(expected.Where(l => !l.StartsWith("Pace") && !l.StartsWith("Covers")), About(row));
+    }
+
+    [Fact]
+    public void A_limit_in_detail_leaves_out_what_is_not_known()
+    {
+        string[] Lines(Limit limit) { var row = Row("a", limit); row.LastSuccess = Now; return About(row); }
+        var read = $"Read: {Wording.At(Now, Now)}";
+        // An extra limit without a name, as for personal spending.
+        Assert.Equal(["Left and used: 60% left, 40% used", "Resets: Reset time unknown", read], Lines(new("Spending", 60, null, Extra: true)));
+        Assert.Equal(["Left and used: 100% left, 0% used", "Resets: Starts when used", "Length: 7 days from one reset to the next", "Covers: Only Example", read],
+            Lines(new("Example weekly", 100, null, Week, Extra: true) { Covers = "Example" }));
+        Assert.Contains("Covers: Gemini Models", Lines(new("Gemini weekly", 100, null, Week) { Covers = "Gemini Models" }));
+        Assert.Contains("Left and used: None left, all used", Lines(new("5-hour", 0, Now.AddHours(1), FiveHours)));
+        Assert.Contains("Pace: Even use would be at 40% left.", Lines(new("5-hour", 0, Now.AddHours(2), FiveHours)));
+        Assert.Contains("Pace: Even use would be at 40% left. At this pace it lasts until the reset.", Lines(new("5-hour", 50, Now.AddHours(2), FiveHours)));
+    }
+
+    [Theory]
+    [InlineData(300, "5 hours")]
+    [InlineData(60, "1 hour")]
+    [InlineData(90, "90 minutes")]
+    [InlineData(1, "1 minute")]
+    [InlineData(1440, "1 day")]
+    [InlineData(1500, "25 hours")]
+    [InlineData(43200, "30 days")]
+    [InlineData(0, "")]
+    [InlineData(-300, "")]
+    [InlineData(null, "")]
+    public void The_length_of_a_limit_is_in_words(int? minutes, string expected) =>
+        Assert.Equal(expected, Wording.Length(minutes is { } m ? TimeSpan.FromMinutes(m) : null));
+
     [Fact]
     public async Task A_hidden_limit_counts_nowhere()
     {
@@ -361,11 +423,11 @@ public sealed class ListingTests
         var work = model.Rows.Single(r => r.Name == "work" && r.Account.Provider == Provider.Claude);
         Assert.Equal(Standing.Low, work.Standing);
         var choices = model.LimitChoices();
-        Assert.Equal(6, choices.Count);
+        Assert.Equal(7, choices.Count);
         model.SaveLimitChoices(choices.Select(c => c with { Hidden = c.Name == "5-hour" }));
         Assert.Equal((1, 41.0, false), (work.Limits.Count, work.LowestLeft, work.IsUrgent));
         model.SaveLimitChoices(choices.Select(c => c with { Hidden = true }));
         Assert.Contains("Every limit of this account is hidden", work.Outlook);
-        Assert.Equal(6, model.LimitChoices().Count);
+        Assert.Equal(7, model.LimitChoices().Count);
     }
 }

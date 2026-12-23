@@ -75,7 +75,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Open, but with no window.
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
-    public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); } }
+    public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(HasLimits)); } }
+    public bool HasLimits => limits.Count > 0;
     /// Stands in for the bars, or explains why they are old.
     public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }

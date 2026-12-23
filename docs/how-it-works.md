@@ -156,6 +156,12 @@ each account in `checks` holds the time, how long to wait and how often in a row
 asked for that, and nothing else. When nothing could be asked, for example because the login
 has expired, the command can try again at once.
 
+Under **…**, **Limits in detail** shows everything known about one limit. What it covers is the name
+the service gives: a model for Claude, a model or kind of work for ChatGPT, and a group of models for
+Antigravity. Services don't say whether use of a model with a limit of its own also counts towards the
+general limits, so OmniGraft doesn't either. The pace goes by the time of the last reading, and is
+left out when the figures are from an earlier run or the last reading failed.
+
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.
 

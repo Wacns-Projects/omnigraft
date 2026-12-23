@@ -38,6 +38,14 @@ internal static class Wording
             : $"Resets in {left.Days} d {left.Hours} h";
     }
 
+    /// How long a limit runs, in the largest unit that fits. Empty when that isn't known.
+    public static string Length(TimeSpan? length)
+    {
+        if (length is not { TotalMinutes: >= 1 } time) return "";
+        var (count, unit) = time.Ticks % TimeSpan.TicksPerDay == 0 ? (time.TotalDays, "day") : time.Ticks % TimeSpan.TicksPerHour == 0 ? (time.TotalHours, "hour") : (Math.Round(time.TotalMinutes), "minute");
+        return $"{count:0} {unit}{(count == 1 ? "" : "s")}";
+    }
+
     /// Dates as the date boxes show and read them: in the Gregorian calendar, also where Windows uses another one.
     public static DateTimeFormatInfo Dates
     {

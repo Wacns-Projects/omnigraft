@@ -59,11 +59,12 @@ internal class DemoBackend : IBackend
     {
         await Task.Delay(300, cancel);
         var now = DateTimeOffset.Now;
-        UsageReport Both(double five, double hours, double week, double days, string? plan = null, SavedResets? saved = null) =>
-            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7))], plan, saved) { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null };
+        UsageReport Both(double five, double hours, double week, double days, string? plan = null, SavedResets? saved = null, params Limit[] more) =>
+            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7)), .. more], plan, saved) { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null };
         return Id(a) switch
         {
-            "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x") with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
+            "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x", null, new Limit("Fable weekly", 47, now.AddDays(3.2), TimeSpan.FromDays(7), Extra: true) { Covers = "Fable" })
+                with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
             "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
             "ChatGpt/default" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),

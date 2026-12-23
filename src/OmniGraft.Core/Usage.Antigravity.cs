@@ -58,7 +58,7 @@ public static partial class Usage
                     Math.Clamp(left * 100, 0, 100), bucket.Field("reset_time").Date(), bucket.Field("window").Text() switch
                     {
                         "5h" => TimeSpan.FromHours(5), "weekly" => TimeSpan.FromDays(7), _ => null,
-                    }));
+                    }) { Covers = group.Field("name").Text() });
         return limits.Count > 0 ? limits : throw new GraftException("Antigravity didn't report any limits for this account.");
     }
 
