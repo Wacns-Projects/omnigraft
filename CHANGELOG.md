@@ -54,6 +54,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 - **Start over** in **Tokens and cost** is now under **More**.
 - See costs in another currency, at a rate you type. OmniGraft never looks up a rate, and
   exported files stay in US dollars.
+- Make a picture of your usage to share with **More > Make a picture** in **Tokens and cost**, for
+  the period on screen or a whole year, with badges. It holds no account names, emails, projects
+  or folders, and leaves the price out unless you tick it.
 
 ## 0.3.1
 

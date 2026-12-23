@@ -2,7 +2,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>One day of the calendar. Level is 0 without use, and otherwise 1 to 4 compared with the other days of the year.</summary>
+/// <summary>One day of the calendar. Level is 0 without use, and otherwise 1 to 4 compared with the other days. It is -1 for a day before the first, which only fills the week.</summary>
 internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
 {
     public string Price { get; init; } = "";
@@ -14,17 +14,18 @@ internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
     }
 }
 
-/// <summary>The 53 weeks up to today, from the first day of a week. A streak is days in a row with a reply.
+/// <summary>The 53 weeks up to today, from the first day of a week, or the days from another one. A streak is days in a row with a reply.
 /// CountedFrom is the first full day, and before it some replies may be missing.</summary>
 internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveDays, int Current, int Longest, DateOnly? CountedFrom)
 {
     private const int Weeks = 53;
 
-    public static ActivityYear Of(IEnumerable<TokenUse> uses, DateTimeOffset whole, DateOnly today, bool byPrice, DayOfWeek weekStart, TimeZoneInfo? zone = null, PriceTable? prices = null)
+    public static ActivityYear Of(IEnumerable<TokenUse> uses, DateTimeOffset whole, DateOnly today, bool byPrice, DayOfWeek weekStart, TimeZoneInfo? zone = null, PriceTable? prices = null, DateOnly? from = null)
     {
         DateTime Here(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local).DateTime;
-        var first = today.AddDays(-((today.DayOfWeek - weekStart + 7) % 7) - 7 * (Weeks - 1));
-        var sums = uses.GroupBy(u => DateOnly.FromDateTime(Here(u.At))).Where(g => g.Key >= first && g.Key <= today).ToDictionary(g => g.Key, g => TokenSum.Of(g, prices));
+        DateOnly WeekOf(DateOnly day) => day.AddDays(-((day.DayOfWeek - weekStart + 7) % 7));
+        var begin = from ?? WeekOf(today).AddDays(-7 * (Weeks - 1));
+        var sums = uses.GroupBy(u => DateOnly.FromDateTime(Here(u.At))).Where(g => g.Key >= begin && g.Key <= today).ToDictionary(g => g.Key, g => TokenSum.Of(g, prices));
         double Measure(TokenSum sum) => byPrice ? sum.Cost : sum.Total;
         var measures = sums.Values.Select(Measure).ToList();
         // Quarters of the days with use, so that one very busy day doesn't make all others look the same.
@@ -33,18 +34,24 @@ internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveD
         var none = TokenSum.Of([]);
         var days = new List<ActivityDay>();
         int running = 0, longest = 0, current = 0;
-        for (var day = first; day <= today; day = day.AddDays(1))
+        for (var day = WeekOf(begin); day <= today; day = day.AddDays(1))
         {
             var used = sums.TryGetValue(day, out var sum);
-            days.Add(new(day, sum ?? none, used ? Level(sum!) : 0) { Price = TokensModel.PriceOf(sum ?? none, prices?.Choices) });
+            days.Add(new(day, sum ?? none, used ? Level(sum!) : day < begin ? -1 : 0) { Price = TokensModel.PriceOf(sum ?? none, prices?.Choices) });
             running = used ? running + 1 : 0;
             longest = Math.Max(longest, running);
             // Today has only begun, so a day without use yet doesn't end it.
             if (used || day < today) current = running;
         }
-        var from = Here(whole);
+        return new(days, sums.Count, current, longest, FullFrom(whole, begin, zone));
+    }
+
+    /// The first full day, or null when nothing is missing since the first one.
+    public static DateOnly? FullFrom(DateTimeOffset whole, DateOnly first, TimeZoneInfo? zone = null)
+    {
+        var from = TimeZoneInfo.ConvertTime(whole, zone ?? TimeZoneInfo.Local).DateTime;
         // A day that was counted only from some hour on isn't complete.
-        return new(days, sums.Count, current, longest, from > first.ToDateTime(default) ? DateOnly.FromDateTime(from.AddDays(1).AddTicks(-1)) : null);
+        return from > first.ToDateTime(default) ? DateOnly.FromDateTime(from.AddDays(1).AddTicks(-1)) : null;
     }
 
     public string Summary

@@ -252,7 +252,7 @@ internal static class Screenshot
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model),
-            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model),
+            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);
@@ -276,19 +276,8 @@ internal static class Screenshot
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
 
-        var size = new Rect(0, 0, root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale);
-        var drawing = new DrawingVisual();
-        using (var pen = drawing.RenderOpen())
-        {
-            // The window itself is see-through where Windows 11 paints its backdrop.
-            pen.DrawRectangle((Brush)window.FindResource("SolidBackgroundFillColorBaseBrush"), null, size);
-            pen.DrawRectangle(new VisualBrush(root) { Stretch = Stretch.Fill }, null, size);
-        }
-        var bitmap = new RenderTargetBitmap((int)(size.Width * Sharpness), (int)(size.Height * Sharpness), 96 * Sharpness, 96 * Sharpness, PixelFormats.Pbgra32);
-        bitmap.Render(drawing);
-        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using (var file = File.Create(path)) encoder.Save(file);
+        Picture.Save(Picture.Render(root, new(root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale), Sharpness), path);
         window.Close();
     }
 

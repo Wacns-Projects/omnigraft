@@ -58,7 +58,7 @@ internal sealed class TokensModel : Observable
     private const int MostDays = 62;
     private const string Every = "";
     /// Neither app was there before. An earlier day typed by mistake would need thousands of columns.
-    private static readonly DateTime Oldest = new(2020, 1, 1);
+    internal static readonly DateTime Oldest = new(2020, 1, 1);
 
     private sealed record View(string Total, string Change, string Price, string PriceNote, string Reused, string ReusedNote, string Parts,
         IReadOnlyList<TokenBar> Bars, string From, string To, string Highest, IReadOnlyList<TokenLine> Lines, string More)
@@ -86,8 +86,12 @@ internal sealed class TokensModel : Observable
     private PriceTable prices = new(new());
     /// When each account's records were last begun to be read. What was written after that may not be counted.
     private readonly Dictionary<string, DateTimeOffset> begun = [];
+    /// The accounts whose records couldn't be read by the last count.
+    private readonly HashSet<string> missing = [];
     private View view = Nothing;
     private ActivityYear? year;
+    /// Every reply of the chosen accounts that fits the filter, whatever the period, since when they are complete, and what else to know about them.
+    private (IReadOnlyList<TokenUse> Uses, DateTimeOffset Whole, string Note) fitting = ([], default, "");
     /// What the lines about limits were made from.
     private IReadOnlyList<WindowStart> shownWindows = [];
     private Period period = Period.Month;
@@ -121,6 +125,7 @@ internal sealed class TokensModel : Observable
         LeavesOutAntigravity = all.Count > accounts.Count;
         foreach (var gone in counted.Keys.Except(accounts.Select(Key)).ToList()) counted.Remove(gone);
         foreach (var gone in begun.Keys.Except(accounts.Select(Key)).ToList()) begun.Remove(gone);
+        missing.IntersectWith(accounts.Select(Key));
         if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
         List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
         if (choices.SequenceEqual(AccountChoices)) return;
@@ -340,8 +345,9 @@ internal sealed class TokensModel : Observable
                         if (again) backend.ForgetTokens(a);
                         return backend.CountTokens(a, progress, cancel);
                     }, cancel);
+                    missing.Remove(Key(a));
                 }
-                catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); }
+                catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); missing.Add(Key(a)); }
                 if (!IsListed(a))
                 {
                     // Removed while it was counted, which wrote its counts again.
@@ -387,6 +393,30 @@ internal sealed class TokensModel : Observable
         return Task.Run(() => TokenExport.Csv(shown, own));
     }
 
+    /// Not during a count, which would leave out what isn't counted yet.
+    public bool CanPicture => !counting && fitting.Uses.Count > 0;
+
+    /// The period on screen, then each year with a reply.
+    public IReadOnlyList<RecapPeriod> RecapPeriods()
+    {
+        var time = now().LocalDateTime;
+        var (first, end, _) = Start(time);
+        var title = period switch { Period.Today => "Today", Period.Week => "Last 7 days", Period.Month => "Last 30 days", Period.All => "All time", _ => "My tokens" };
+        var (from, to) = period == Period.All ? ((DateOnly?)null, Today) : (DateOnly.FromDateTime(first), DateOnly.FromDateTime(end).AddDays(-1));
+        RecapPeriod Year(int year) => new($"{year} in review", $"{year} in review", new(year, 1, 1), year < time.Year ? new(year, 12, 31) : Today, IsYear: true);
+        return [new($"On screen: {(IsOwn ? "own dates" : title.ToLowerInvariant())}", title, from, to),
+            .. fitting.Uses.Select(u => u.At.LocalDateTime.Year).Distinct().Where(y => y >= Oldest.Year && y <= time.Year).OrderDescending().Select(Year)];
+    }
+
+    /// Null when nothing was used in the period.
+    public Task<Recap?> RecapAsync(RecapPeriod period)
+    {
+        var (from, own, weekStart) = (fitting, prices, WeekStart);
+        return Task.Run(() => Recap.Of(from.Uses, period, from.Whole, own, weekStart, from.Note));
+    }
+
+    private static DayOfWeek WeekStart => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
+
     private List<(Account Account, TokenCount Count)> Chosen() =>
         accounts.Where(a => (account == Every || Key(a) == account) && counted.ContainsKey(Key(a))).Select(a => (a, counted[Key(a)])).ToList();
 
@@ -413,9 +443,10 @@ internal sealed class TokensModel : Observable
         var time = moment.LocalDateTime;
         var (first, end, days) = Start(time);
         var (onlyModels, onlyProjects) = (models.ToHashSet(models.Comparer), projects.ToHashSet(projects.Comparer));
-        var weekStart = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
+        var (weekStart, oneAccount) = (WeekStart, account != Every && accounts.Count > 1);
+        var unreadable = accounts.Any(a => (account == Every || Key(a) == account) && missing.Contains(Key(a)));
         // Hundreds of thousands of replies take a moment to add up.
-        var (made, madeYear, sinceReset, allModels, allProjects) = await Task.Run(() =>
+        var (made, madeYear, fits, sinceReset, allModels, allProjects) = await Task.Run(() =>
         {
             var all = uses.SelectMany(a => a.Count.Uses);
             var (inModels, inProjects) = (all.Select(u => u.Model).ToHashSet(models.Comparer), all.Select(u => u.Project).ToHashSet(projects.Comparer));
@@ -424,8 +455,12 @@ internal sealed class TokensModel : Observable
             onlyProjects.IntersectWith(inProjects);
             bool Fits(TokenUse u) => (onlyModels.Count == 0 || onlyModels.Contains(u.Model)) && (onlyProjects.Count == 0 || onlyProjects.Contains(u.Project));
             var shared = inProjects.CountBy(Folder, StringComparer.CurrentCultureIgnoreCase).Where(f => f.Value > 1).Select(f => f.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
+            var fitted = all.Where(Fits).ToList();
+            var whole = uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max();
+            var parts = new[] { oneAccount ? "one account" : "", onlyModels.Count > 0 ? "some models" : "", onlyProjects.Count > 0 ? "some projects" : "" }.Where(p => p.Length > 0).ToList();
             return (Make(uses, Fits, time, first, end, days, choice.split, choice.byPrice, choice.openChat, choice.prices),
-                ActivityYear.Of(all.Where(Fits), uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max(), DateOnly.FromDateTime(time), choice.byPrice, weekStart, prices: choice.prices),
+                ActivityYear.Of(fitted, whole, DateOnly.FromDateTime(time), choice.byPrice, weekStart, prices: choice.prices),
+                (fitted, whole, $"{(parts.Count > 0 ? $"Counts only {string.Join(" and ", parts)}." : "")} {(unreadable ? "Some records couldn’t be read, so tokens may be missing." : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
         });
@@ -434,7 +469,7 @@ internal sealed class TokensModel : Observable
         projects.IntersectWith(onlyProjects);
         Fill(Models, allModels, models);
         Fill(Projects, allProjects, projects);
-        (view, year, SinceReset, shownWindows) = (made with { Made = time }, madeYear, sinceReset, running);
+        (view, year, fitting, SinceReset, shownWindows) = (made with { Made = time }, madeYear, fits, sinceReset, running);
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
@@ -486,13 +521,7 @@ internal sealed class TokensModel : Observable
         // Months from before the first count say nothing.
         var begin = days is > 0 and <= MostDays ? first : new[] { first, every.Min(u => u.At).Date }.Max();
         var columns = Columns(begin, last > begin ? last : begin, hours: days == 1);
-        var filled = new List<TokenUse>[columns.Count];
-        foreach (var (_, use, at) in chosen)
-        {
-            var column = columns.FindLastIndex(c => c.From <= at);
-            if (column >= 0) (filled[column] ??= []).Add(use);
-        }
-        var sums = filled.Select(f => TokenSum.Of(f ?? [], prices)).ToList();
+        var sums = Fill(columns, chosen.Select(u => (u.Use, u.At)), prices);
         var highest = sums.Max(Measure);
         var bars = columns.Select((c, i) => new TokenBar($"{c.Name}: {(sums[i].Replies == 0 ? "nothing" : Says(sums[i]))}", highest > 0 ? Measure(sums[i]) / highest : 0)).ToList();
 
@@ -556,6 +585,18 @@ internal sealed class TokensModel : Observable
 
     private static string Folder(string path) => path.Length == 0 ? "Project not recorded"
         : path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
+
+    /// What was used from the start of each column to the next.
+    internal static List<TokenSum> Fill(List<(DateTime From, string Name)> columns, IEnumerable<(TokenUse Use, DateTime At)> uses, PriceTable prices)
+    {
+        var filled = new List<TokenUse>[columns.Count];
+        foreach (var (use, at) in uses)
+        {
+            var column = columns.FindLastIndex(c => c.From <= at);
+            if (column >= 0) (filled[column] ??= []).Add(use);
+        }
+        return filled.Select(f => TokenSum.Of(f ?? [], prices)).ToList();
+    }
 
     /// Hours for a day, days for up to two months, and months beyond that.
     internal static List<(DateTime From, string Name)> Columns(DateTime begin, DateTime end, bool hours)
