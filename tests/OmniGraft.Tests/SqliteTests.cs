@@ -160,6 +160,36 @@ public sealed class SqliteTests : IDisposable
     }
 
     [Fact]
+    public void WhatTheAppSavesWhileItIsReadIsSeenAlsoAfterItEmptiedItsLog()
+    {
+        using var app = Busy(New());
+        app.Do("PRAGMA wal_checkpoint(TRUNCATE)");
+        using var database = Sqlite.Open(New());
+        List<string?> Now() => database.Read("SELECT id FROM chats ORDER BY id", row => row.Text(0));
+        Assert.Equal(["a", "b"], Now());
+        app.Do("INSERT INTO chats VALUES ('c', 'Third', 3)");
+        Assert.Equal(["a", "b", "c"], Now());
+    }
+
+    /// Nothing tells SQLite of these changes, as there was no app to share files with.
+    [Theory]
+    [InlineData(Log, false)]
+    [InlineData(Log, true)]
+    [InlineData("PRAGMA journal_mode = DELETE", false)]
+    [InlineData("PRAGMA journal_mode = DELETE", true)]
+    public void AnAppThatStartsWhileItsDatabaseIsReadGivesNoOldRows(string mode, bool closesAgain)
+    {
+        using (new Writer(New(), mode, Table, One)) { }
+        using var database = Sqlite.Open(New());
+        Assert.Single(database.Read("SELECT id FROM chats", row => row.Text(0)));
+        var app = new Writer(New(), Two);
+        if (closesAgain) app.Dispose();
+        Assert.ThrowsAny<IOException>(() => database.Read("SELECT id FROM chats", row => row.Text(0)));
+        app.Dispose();
+        Assert.Equal(["First", "Second"], Titles(New()));
+    }
+
+    [Fact]
     public void ABrokenFileIsRefused()
     {
         File.WriteAllText(New("text.sqlite"), new string('x', 5000));

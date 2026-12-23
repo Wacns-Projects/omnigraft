@@ -9,7 +9,10 @@ namespace OmniGraft.Core;
 internal sealed class Sqlite : IDisposable
 {
     private readonly Connection connection;
-    private readonly string name;
+    private readonly string path, name;
+    /// Only without an app to share files with. Then SQLite looks for no changes, so Read does.
+    private readonly FileStream? alone;
+    private readonly (long Length, DateTime Written) asOpened;
 
     /// Keep it open only for a few short questions: the app can't tidy up its files meanwhile.
     public static Sqlite Open(string path)
@@ -21,18 +24,22 @@ internal sealed class Sqlite : IDisposable
             if (IsHalfWritten(path + "-journal", name)) throw new IOException($"The database {name} is being changed.");
             // Held until SQLite has it open too. Were the app to close and remove it in between, SQLite would make a new one.
             using var log = OpenIfThere(path + "-wal", name);
-            // Without a log there is nothing to share with the app, and only "immutable" keeps SQLite from making the files for that.
-            if (log is null || log.Length == 0) return new(path, name, "immutable=1");
-            // "immutable" would miss what is only in the log, without a word. The shared file is neither made nor changed.
-            if (!File.Exists(path + "-shm")) throw new IOException($"The database {name} can't be read without changing it.");
-            return new(path, name, "readonly_shm=1");
+            // The shared file is neither made nor changed. An empty log needs it too, as the app can write again at any moment.
+            if (log is not null && File.Exists(path + "-shm")) return new(path, name, "readonly_shm=1");
+            // "immutable" would miss what is only in the log, without a word.
+            if (log?.Length > 0) throw new IOException($"The database {name} can't be read without changing it.");
+            // Nobody has it open, and only "immutable" keeps SQLite from making the files to share.
+            var alone = OpenIfThere(path, name) ?? throw new FileNotFoundException($"The database {name} isn't there.");
+            try { return new(path, name, "immutable=1", alone); }
+            catch { alone.Dispose(); throw; }
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { throw new IOException("This Windows has no SQLite that OmniGraft can use.", e); }
     }
 
-    private Sqlite(string path, string name, string how)
+    private Sqlite(string path, string name, string how, FileStream? alone = null)
     {
-        this.name = name;
+        (this.path, this.name, this.alone) = (path, name, alone);
+        if (alone is not null) asOpened = Now(alone);
         // Escaped as a whole, or # ? and % would mean something else.
         var code = sqlite3_open_v2(Utf8($"file:{Uri.EscapeDataString(path)}?mode=ro&{how}"), out connection, ReadOnly | IsUri | OneAtATime, 0);
         try
@@ -47,7 +54,22 @@ internal sealed class Sqlite : IDisposable
         catch { connection.Dispose(); throw; }
     }
 
-    public void Dispose() => connection.Dispose();
+    public void Dispose()
+    {
+        connection.Dispose();
+        alone?.Dispose();
+    }
+
+    /// From the open file, because a folder's list tells of changes late.
+    private static (long, DateTime) Now(FileStream file) => (file.Length, File.GetLastWriteTimeUtc(file.SafeFileHandle));
+
+    /// An app has opened the database since. What was read may be old, or half old and half new.
+    private void RefuseIfChanged()
+    {
+        if (alone is null) return;
+        using var log = OpenIfThere(path + "-wal", name);
+        if (log?.Length > 0 || IsHalfWritten(path + "-journal", name) || Now(alone) != asOpened) throw new IOException($"The database {name} is being changed.");
+    }
 
     public bool HasTable(string table) =>
         Read("SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ? COLLATE NOCASE", _ => 1, table).Count > 0;
@@ -68,6 +90,7 @@ internal sealed class Sqlite : IDisposable
             int code;
             while ((code = sqlite3_step(statement)) == HasRow) rows.Add(use(new(statement)));
             if (code != Done) Check(code);
+            RefuseIfChanged();
             return rows;
         }
         finally { sqlite3_finalize(statement); }
