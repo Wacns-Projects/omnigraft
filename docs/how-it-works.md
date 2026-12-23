@@ -9,7 +9,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
     %USERPROFILE%\.omnigraft\
       accounts.json                       the list of accounts
       settings.json                       the desktop app's settings
-      defaults.json                       groups and notes of the default accounts
+      defaults.json                       groups, notes and usage choices of the default accounts
       limits.json                         the last limits that were read
       usage-log.txt                       a log of usage checks, only if you turn it on
       tokens\                             token counts, without any text
@@ -118,7 +118,16 @@ They can't read the saved logins.
 - **Claude:** reads the access token the app or command saved, and asks
   `api.anthropic.com`. If the token has expired, open that Claude once to renew it.
   OmniGraft does not renew it, because each refresh token works once and using it
-  would sign Claude out.
+  would sign Claude out. The app and Claude Code each have a sign-in, and they can belong to
+  different people. OmniGraft uses the app's, and Claude Code's if the app has none that is
+  still valid. Under **…**, **Group and note**, you can choose one of them, and only that one
+  is then used. The list, the panel near the clock and `omnigraft usage` say so when the limits
+  were read with Claude Code's sign-in, or with the one you chose.
+
+  Each reading sends one request, even when Claude refuses the sign-in. The next reading,
+  a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
+  remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
+  sign-in unless you chose the other. The choice counts for the command too.
 - **ChatGPT:** starts `codex app-server` as the account and asks it. Until when a plan is
   paid comes from the saved sign-in instead, if it says so. That date can be old:
   once it has passed, or ChatGPT last checked it more than a week ago, OmniGraft says when

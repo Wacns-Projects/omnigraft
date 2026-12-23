@@ -84,6 +84,10 @@ internal static class Wording
         return over ? text + ". It may have renewed since." : text;
     }
 
+    /// Which of a Claude account's two sign-ins its limits come from, or nothing when that is the usual one.
+    public static string ReadWith(string? source, string? chosen) =>
+        LimitSource.ToName(source, chosen) is { } name ? $"Read with {name}’s sign-in." : "";
+
     /// When something was read: the time, with the day when that wasn't today.
     public static string At(DateTimeOffset time, DateTimeOffset now, CultureInfo? culture = null)
     {

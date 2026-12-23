@@ -183,7 +183,7 @@ public class AppTests
         await model.RefreshAsync();
         var row = Row(model, "work");
         Assert.Equal(("Free plan", ""), (row.PlanText, row.PaidText));
-        await model.DescribeAsync(row, "", "", paused: true);
+        await model.DescribeAsync(row, "", "", paused: true, readFrom: null);
         await Until(() => row.UsageNote.Contains("are off"));
         model.ShowUsage();
         Assert.Equal(("", ""), (row.PlanText, row.PaidText));
@@ -238,7 +238,7 @@ public class AppTests
         var (model, _, _) = await Loaded();
         var row = Row(model, "work");
         Assert.True(model.Groups[0].Rows[0].IsFirst);
-        Assert.Null(await model.DescribeAsync(row, "Client", "blue folder", false));
+        Assert.Null(await model.DescribeAsync(row, "Client", "blue folder", false, null));
         model.Search = "claude BLUE";
         Assert.Equal([row], model.Rows.Where(r => r.IsMatch));
         Assert.True(row.IsFirst);
@@ -255,13 +255,13 @@ public class AppTests
     {
         var (model, backend, clock) = await Loaded();
         var row = Row(model, "work");
-        await model.DescribeAsync(row, "", "", paused: true);
+        await model.DescribeAsync(row, "", "", paused: true, readFrom: null);
         await Until(() => row.UsageNote.Contains("off"));
         Assert.Empty(row.Limits);
         Assert.Null(row.LowestLeft);
         Assert.False(row.ShowsInPanel);
         var reads = backend.Reads.Count;
-        await model.DescribeAsync(row, "", "", paused: false);
+        await model.DescribeAsync(row, "", "", paused: false, readFrom: null);
         // Switching checks off and on is no way around one reading a minute.
         await Until(() => row.UsageNote.Contains("less than a minute ago"));
         Assert.Equal(reads, backend.Reads.Count);
@@ -280,7 +280,7 @@ public class AppTests
         var refresh = model.RefreshAsync();
         var row = Row(model, "work");
         await Until(() => backend.Reads.Count == 1);
-        await model.DescribeAsync(row, "", "", paused: true);
+        await model.DescribeAsync(row, "", "", paused: true, readFrom: null);
         backend.Slow.SetResult();
         await refresh;
         Assert.Contains("checks are off", row.UsageNote);
@@ -292,9 +292,145 @@ public class AppTests
     {
         var (model, backend, _) = await Loaded();
         var reads = backend.Reads.Count;
-        await model.DescribeAsync(Row(model, "work"), "Client", "note", paused: false);
+        await model.DescribeAsync(Row(model, "work"), "Client", "note", paused: false, readFrom: null);
         await Task.Delay(100);
         Assert.Equal(reads, backend.Reads.Count);
+    }
+
+    [Fact]
+    public async Task Choosing_another_sign_in_forgets_the_figures_but_is_no_way_around_one_reading_a_minute()
+    {
+        var (model, backend, clock) = await Loaded();
+        var row = Row(model, "work");
+        var reads = backend.Reads.Count;
+        Assert.Null(await model.DescribeAsync(row, "", "", paused: false, readFrom: "command"));
+        await Until(() => row.UsageNote.Contains("less than a minute ago"));
+        Assert.Empty(row.Limits);
+        Assert.Equal(reads, backend.Reads.Count);
+        // Nor would a restart bring back what may be another person's limits.
+        await model.Saved;
+        Assert.DoesNotContain(backend.Figures.Values, f => f.Limits.Count > 0);
+        clock.Now += TimeSpan.FromMinutes(1);
+        backend.Source = "command";
+        await model.RefreshDueAsync();
+        Assert.Equal((2, reads + 1), (row.Limits.Count, backend.Reads.Count));
+        Assert.Contains("Read with Claude Code’s sign-in.", row.ReadWith);
+
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromHours(1));
+        await model.RefreshOneAsync(row);
+        reads = backend.Reads.Count;
+        await model.DescribeAsync(row, "", "", paused: false, readFrom: null);
+        await Until(() => row.UsageNote.Contains("asked OmniGraft to wait until"));
+        clock.Now += TimeSpan.FromMinutes(5);
+        await model.RefreshOneAsync(row);
+        Assert.Equal(reads, backend.Reads.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_answer_for_the_sign_in_chosen_before_is_not_shown(bool fails)
+    {
+        var (model, backend, clock) = await Loaded();
+        var row = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(11);
+        if (fails) backend.UsageProblem = new GraftException("The other sign-in failed.");
+        (backend.Slow, backend.Source) = (new(), "app");
+        backend.Reads.Clear();
+        var one = model.RefreshOneAsync(row);
+        await Until(() => backend.Reads.Count > 0);
+        await model.DescribeAsync(row, "", "", paused: false, readFrom: "command");
+        backend.Slow.SetResult();
+        await one;
+        Assert.Empty(row.Limits);
+        Assert.False(row.UsageFailed);
+        Assert.Contains("less than a minute ago", row.UsageNote);
+        Assert.DoesNotContain("Updated", row.ReadNote);
+        Assert.Single(backend.Reads);
+    }
+
+    [Theory]
+    [InlineData("app", null, "")]
+    [InlineData(null, null, "")]
+    [InlineData("command", null, "Read with Claude Code’s sign-in.")]
+    [InlineData("command", "command", "Read with Claude Code’s sign-in.")]
+    [InlineData("app", "app", "Read with the Claude app’s sign-in.")]
+    [InlineData("app", "browser", "")]
+    public void The_sign_in_is_named_when_it_is_not_the_usual_one_or_was_chosen(string? source, string? chosen, string expected) =>
+        Assert.Equal(expected, Wording.ReadWith(source, chosen));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Another_sign_ins_limits_do_not_say_that_a_used_up_one_is_back(bool chosen)
+    {
+        var (model, backend, clock) = await Loaded();
+        var row = Row(model, "work");
+        var told = new List<string>();
+        model.Alert += (title, _) => told.Add(title);
+        await Read("app", 0);
+        Assert.Equal(["Claude limit used up"], told);
+        told.Clear();
+        if (chosen)
+        {
+            await model.DescribeAsync(row, "", "", paused: false, readFrom: "command");
+            await Until(() => row.UsageNote.Contains("less than a minute ago"));
+        }
+        await Read("command", 60);
+        Assert.Empty(told);
+        // Its own limits are told as usual, though the other one's reset at the same time.
+        await Read("command", 0);
+        Assert.Equal(["Claude limit used up"], told);
+        await Read("command", 60);
+        Assert.Equal("Claude limit is back", told[^1]);
+        told.Clear();
+        if (chosen) await model.DescribeAsync(row, "", "", paused: false, readFrom: null);
+        await Read("app", 60);
+        Assert.Equal(["Claude limit is back"], told);
+
+        async Task Read(string source, double left)
+        {
+            clock.Now += TimeSpan.FromMinutes(2);
+            (backend.Source, backend.Left) = (source, left);
+            await model.RefreshOneAsync(row);
+            Assert.StartsWith("Updated", row.ReadNote);
+        }
+    }
+
+    [Fact]
+    public async Task A_choice_from_a_newer_version_is_automatic_so_saving_a_note_keeps_the_figures()
+    {
+        var (backend, clock) = (new FakeBackend { WorkReadFrom = "browser" }, new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var row = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.Slow = new();
+        backend.Reads.Clear();
+        var one = model.RefreshOneAsync(row);
+        await Until(() => backend.Reads.Count > 0);
+        await model.DescribeAsync(row, "", "a note", paused: false, readFrom: null);
+        Assert.Equal((2, "a note"), (row.Limits.Count, row.Note));
+        // Nor is the answer on its way thrown away.
+        backend.Slow.SetResult();
+        await one;
+        Assert.Equal(clock.Now, row.LastSuccess);
+    }
+
+    [Fact]
+    public async Task The_sign_in_is_still_named_after_a_restart()
+    {
+        var (first, backend, clock) = await Loaded();
+        backend.Source = "command";
+        clock.Now += TimeSpan.FromMinutes(2);
+        await first.RefreshAsync(asked: true);
+        await first.Saved;
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        Assert.True(Row(model, "work").Restored);
+        Assert.Contains("Read with Claude Code’s sign-in.", Row(model, "work").ReadWith);
     }
 
     [Fact]
@@ -842,7 +978,7 @@ public class AppTests
         backend.Reads.Clear();
         var work = Row(model, "work");
         Assert.True(work.Account.Paused);
-        await model.DescribeAsync(work, "", "", paused: false);
+        await model.DescribeAsync(work, "", "", paused: false, readFrom: null);
         await Until(() => work.UsageNote.Contains("asked OmniGraft to wait until"));
         Assert.DoesNotContain("work", backend.Reads);
         Assert.Contains(backend.Figures.Values, f => f.WaitUntil is not null);
@@ -908,9 +1044,9 @@ public class AppTests
         await model.RefreshOneAsync(work);
         Assert.Equal(clock.Now.AddMinutes(5), work.WaitUntil);
         // Checks off and on again: the row must say what it waits for now.
-        await model.DescribeAsync(work, "", "", paused: true);
+        await model.DescribeAsync(work, "", "", paused: true, readFrom: null);
         await Until(() => work.UsageNote.Contains("are off"));
-        await model.DescribeAsync(work, "", "", paused: false);
+        await model.DescribeAsync(work, "", "", paused: false, readFrom: null);
         await Until(() => work.UsageNote.Contains("asked OmniGraft to wait until"));
     }
 

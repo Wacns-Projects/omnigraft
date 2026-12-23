@@ -1,21 +1,41 @@
 <Window x:Class="OmniGraft.App.DetailsDialog" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:OmniGraft.Core;assembly=OmniGraft.Core"
         SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
-  <StackPanel x:Name="Root" Margin="24,16,24,24">
-    <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,6" />
-    <ComboBox x:Name="GroupBox" IsEditable="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Group"
-              AutomationProperties.HelpText="For example Work or Personal" />
-    <Label Content="_Note" Target="{Binding ElementName=NoteBox}" Padding="0,16,0,6" />
-    <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
-    <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-               Text="Both show in the list and can be searched for. They are saved as plain text, so don’t put passwords here." />
-    <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" Margin="0,16,0,0" />
-    <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" FontWeight="SemiBold"
-               AutomationProperties.LiveSetting="Assertive" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-      <Button x:Name="Accept" Content="Save" IsDefault="True" Click="AcceptClick" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" />
-      <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+  <!-- With large text this can be taller than the screen, and Save must stay in reach. -->
+  <Grid x:Name="Root" Background="Transparent">
+    <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,6" />
+        <ComboBox x:Name="GroupBox" IsEditable="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Group"
+                  AutomationProperties.HelpText="For example Work or Personal" />
+        <Label Content="_Note" Target="{Binding ElementName=NoteBox}" Padding="0,16,0,6" />
+        <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="Both show in the list and can be searched for. They are saved as plain text, so don’t put passwords here." />
+        <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" Margin="0,16,0,0" />
+        <!-- With checks off too: the omnigraft command still reads an account that is named. -->
+        <StackPanel x:Name="Source">
+          <Label Content="_Read limits with" Target="{Binding ElementName=SourceChoice}" Padding="0,16,0,6" />
+          <ComboBox x:Name="SourceChoice" HorizontalAlignment="Stretch" SelectedValuePath="Tag" AutomationProperties.Name="Read limits with"
+                    AutomationProperties.HelpText="{Binding Text, ElementName=SourceHelp}">
+            <ComboBoxItem Content="Automatic" Tag="" />
+            <ComboBoxItem Content="The Claude app’s sign-in" Tag="{x:Static core:LimitSource.App}" />
+            <ComboBoxItem Content="Claude Code’s sign-in" Tag="{x:Static core:LimitSource.Command}" />
+          </ComboBox>
+          <TextBlock x:Name="SourceHelp" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     Text="Automatic uses the app’s sign-in, and Claude Code’s when that one doesn’t work. They can belong to different people." />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Margin="24,8,24,24">
+      <TextBlock x:Name="Problem" TextWrapping="Wrap" Visibility="Collapsed" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <Button x:Name="Accept" Content="Save" IsDefault="True" Click="AcceptClick" Style="{DynamicResource AccentButtonStyle}" MinWidth="96" />
+        <Button Content="Cancel" IsCancel="True" MinWidth="96" Margin="8,0,0,0" />
+      </StackPanel>
     </StackPanel>
-  </StackPanel>
+  </Grid>
 </Window>

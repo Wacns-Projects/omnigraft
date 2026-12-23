@@ -22,7 +22,7 @@ internal class DemoBackend : IBackend
         this.antigravity = antigravity;
         accounts =
         [
-            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client" }, Made(Provider.Claude, "studio") with { Imported = true },
+            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client" }, Made(Provider.Claude, "studio") with { Imported = true, Note = "Shared by the design team", ReadFrom = LimitSource.Command },
             Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = "Billed to the client" }, Made(Provider.ChatGpt, "research"),
             Account.Default(Provider.Antigravity),
         ];
@@ -60,7 +60,7 @@ internal class DemoBackend : IBackend
         await Task.Delay(300, cancel);
         var now = DateTimeOffset.Now;
         UsageReport Both(double five, double hours, double week, double days, string? plan = null, SavedResets? saved = null) =>
-            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7))], plan, saved);
+            new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7))], plan, saved) { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null };
         return Id(a) switch
         {
             "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x") with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
@@ -129,9 +129,9 @@ internal class DemoBackend : IBackend
         return renamed;
     }
 
-    public Account Describe(Account account, string group, string note, bool paused)
+    public Account Describe(Account account, string group, string note, bool paused, string? readFrom)
     {
-        var changed = account with { Group = group.Trim() is { Length: > 0 } g ? g : null, Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused };
+        var changed = account with { Group = group.Trim() is { Length: > 0 } g ? g : null, Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
         lock (gate) accounts[accounts.IndexOf(account)] = changed;
         return changed;
     }

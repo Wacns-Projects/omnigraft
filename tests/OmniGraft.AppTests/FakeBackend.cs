@@ -32,7 +32,7 @@ internal sealed class FakeBackend : IBackend
     private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
 
     public IReadOnlyList<Account> Accounts() => ListProblem is { } e ? throw e
-        : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork }, Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
+        : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
             .Where(a => a.Name != Hidden).ToList();
@@ -49,11 +49,16 @@ internal sealed class FakeBackend : IBackend
     public string? Plan { get; set; }
     public bool EveryoneSignedIn { get; set; }
     public bool PausedWork { get; set; }
+    public string? WorkReadFrom { get; set; }
+    /// The sign-in a report says it used.
+    public string? Source { get; set; }
+    /// Of the 5-hour limit, in percent.
+    public double Left { get; set; } = 6;
     public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
     {
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
-        return UsageProblem is { } e ? throw e : new([new("5-hour", 6, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan);
+        return UsageProblem is { } e ? throw e : new([new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan) { Source = Source };
     }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
@@ -82,7 +87,11 @@ internal sealed class FakeBackend : IBackend
     public List<string> Brought { get; } = [];
     public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
     public Account Rename(Account account, string name) => throw new NotSupportedException();
-    public Account Describe(Account account, string group, string note, bool paused) => account with { Group = group, Note = note, Paused = paused };
+    public Account Describe(Account account, string group, string note, bool paused, string? readFrom)
+    {
+        if (account.Name == "work") WorkReadFrom = readFrom;
+        return account with { Group = group, Note = note, Paused = paused, ReadFrom = readFrom };
+    }
     public void Move(Account account, bool up) => throw new NotSupportedException();
     public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
     public string? Warning(Account account) => Caution;

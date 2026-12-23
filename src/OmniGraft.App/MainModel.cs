@@ -522,7 +522,7 @@ internal sealed class MainModel : Observable
         // One under way may only look at the sign-in. If it does read, the next one is refused.
         var before = row.LastSuccess;
         while (row.Reading) await Task.Delay(50);
-        var read = row.LastSuccess != before ? true : await ReadUsageAsync(row, asked: true);
+        var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
         (row.Asked, row.AskedAt) = (read == true ? $"Updated {now():t}" : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? "" : Refusal(row), now());
         SaveFigures();
     }
@@ -590,11 +590,14 @@ internal sealed class MainModel : Observable
         row.LastTried = now();
         var cancel = quitting.Token;
         var held = false;
+        var account = row.Account;
+        // The answer on its way is for the sign-in chosen before, which may be another person's.
+        bool ChoseAnother() => LimitSource.Known(row.Account.ReadFrom) != LimitSource.Known(account.ReadFrom);
         try
         {
             await readers.WaitAsync(cancel);
             held = true;
-            var account = row.Account;
+            account = row.Account;
             var wasOut = row.SignIn is { SignedIn: false };
             row.SignIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
             ShowPaid(row);
@@ -642,8 +645,9 @@ internal sealed class MainModel : Observable
             var report = await Task.Run(() => backend.ReadUsage(account, giveUp.Token), giveUp.Token);
             // Turned off while the answer was on its way.
             if (row.Account.Paused) { Pause(row); return null; }
+            if (ChoseAnother()) { LeaveOut(row); return null; }
             (row.RawLimits, row.SavedResets, row.Plan) = (report.Limits, report.SavedResets, report.Plan ?? "");
-            (row.Spending, row.Stopped) = (report.Spending, report.Stopped);
+            (row.Spending, row.Stopped, row.Source) = (report.Spending, report.Stopped, report.Source);
             // A workspace is one allowance for each person in it, so it takes both to tell.
             row.Allowance = report.Allowance is { } allowance && row.SignIn.Email is { Length: > 0 } email ? $"{allowance}|{email.ToUpperInvariant()}" : null;
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
@@ -664,12 +668,14 @@ internal sealed class MainModel : Observable
         catch (TooSoonException e)
         {
             // The omnigraft command came first. Nothing failed, so everything stays as it was and the next look tries again.
-            (row.LastTried, row.LastRead, row.HeldBack, row.UsageNote) = (tried, lastRead, true, note);
+            (row.LastTried, row.LastRead, row.HeldBack, row.UsageNote) = (tried, lastRead, true, ChoseAnother() ? "" : note);
             if (e.ServiceAsked) row.WaitUntil = e.Until;
             LeaveOut(row);
             SaveFigures();
             return null;
         }
+        // A wait still counts, as it is for the whole account.
+        catch (Exception e) when (e is not BusyException && ChoseAnother()) { LeaveOut(row); return null; }
         catch (Exception e)
         {
             var problem = e is OperationCanceledException
@@ -733,7 +739,7 @@ internal sealed class MainModel : Observable
             // A wait holds for an account whose checks are off too, as they can be turned on again.
             if (limits.Count == 0 || row.Account.Paused) continue;
             (row.RawLimits, row.Plan, row.SavedResets) = (limits, known.Plan ?? "", known.SavedResets);
-            (row.Spending, row.Who) = (known.Spending, known.Who);
+            (row.Spending, row.Who, row.Source) = (known.Spending, known.Who, known.Source);
             (row.Restored, row.LastSuccess, row.LastRead) = (true, known.Read, row.LastRead ?? known.Read);
         }
     }
@@ -747,7 +753,7 @@ internal sealed class MainModel : Observable
         var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery || r.FreeFor is not null).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
-                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null),
+                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), Source = r.Source,
             });
         // One after the other, so that the newest is what stays. Without them, the next start only shows less.
         saving = saving.ContinueWith(_ => { try { backend.SaveFigures(all); } catch (Exception) { } }, TaskScheduler.Default);
@@ -793,6 +799,7 @@ internal sealed class MainModel : Observable
             lines.Add("This account has no 5-hour limit.");
         if (row.RawLimits.Count > 0 && row.Chosen.Count == 0) lines.Add("Every limit of this account is hidden. Choose in Settings which ones to show.");
         row.Outlook = string.Join("\n", lines);
+        row.ReadWith = row.RawLimits.Count > 0 ? Wording.ReadWith(row.Source, row.Account.ReadFrom) : "";
         row.Age = Age(row);
     }
 
@@ -808,14 +815,16 @@ internal sealed class MainModel : Observable
     private static void Forget(AccountRow row)
     {
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
-        (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.NoShortLimit) = (null, null, null, null, null, false);
-        (row.Plan, row.Outlook, row.Age, row.UsageFailed, row.Restored) = ("", "", "", false, false);
+        (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, false);
+        (row.Plan, row.Outlook, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", false, false);
     }
 
     private void Warn(AccountRow row)
     {
         var known = Settings.Alerted.Count;
-        var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, Key(row.Account), l.Limit, now()))).ToList();
+        // The two sign-ins can be different people, so what was told about one says nothing about the other.
+        var account = Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : "");
+        var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now()))).ToList();
         if (known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
         var app = Providers.Label(row.Account.Provider);
         foreach (var (limit, label, alert) in due)
@@ -918,15 +927,23 @@ internal sealed class MainModel : Observable
     public IReadOnlyList<string> GroupNames =>
         AllRows.Select(r => r.Group).Where(g => g.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).Order().ToList();
 
-    public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused)
+    public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused, string? readFrom)
     {
-        var wasPaused = row.Account.Paused;
-        try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused)); }
+        var (wasPaused, wasFrom) = (row.Account.Paused, row.Account.ReadFrom);
+        try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused, readFrom)); }
         catch (Exception e) { return Problem.Describe(e, "The details couldn’t be saved."); }
         edits++;
         Arrange();
-        if (paused == wasPaused) return null;
-        // It says that checks are off, which is over.
+        var choseAnother = LimitSource.Known(row.Account.ReadFrom) != LimitSource.Known(wasFrom);
+        if (paused == wasPaused && !choseAnother) return null;
+        if (choseAnother)
+        {
+            // The two sign-ins can be different people. When it may be read again stays as it was.
+            Forget(row);
+            row.LastSuccess = null;
+            SaveFigures();
+        }
+        // It says that checks are off, which is over, or is about the other sign-in.
         if (!paused) row.UsageNote = "";
         _ = ReadUsageAsync(row);
         return null;

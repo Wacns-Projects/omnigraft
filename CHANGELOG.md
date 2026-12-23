@@ -13,6 +13,10 @@ Versions follow [Semantic Versioning](https://semver.org).
   as you have renewed it.
 - See until when a ChatGPT plan is paid, if the sign-in saved on your PC says so. An old date
   is marked as old.
+- Choose which sign-in a Claude account's limits are read with: the Claude app's, Claude Code's
+  or automatic. The list, the panel near the clock and `omnigraft usage` say when Claude
+  Code's sign-in or the one you chose was used.
+- `omnigraft usage --json` names the sign-in in `source`.
 
 ## 0.3.1
 

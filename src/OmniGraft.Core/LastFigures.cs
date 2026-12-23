@@ -10,6 +10,8 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     public string? Plan { get; init; }
     public SavedResets? SavedResets { get; init; }
     public Spending? Spending { get; init; }
+    /// The sign-in they were read with, as in UsageReport.
+    public string? Source { get; init; }
     /// When the service was last asked, whether or not it answered.
     public DateTimeOffset? Asked { get; init; }
     /// The service asked to be left alone until then.

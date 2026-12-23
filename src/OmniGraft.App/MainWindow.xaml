@@ -89,6 +89,9 @@
               <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
                          Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
             </StackPanel>
+            <!-- On one line too, as the figures may be another person's. -->
+            <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                       Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
             <DockPanel Visibility="{Binding UsageNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"

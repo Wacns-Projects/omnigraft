@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -15,6 +17,9 @@ public static partial class Usage
     private static readonly HttpClient ClaudeHttp =
         new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
 
+    // When Claude last refused a saved login, by its hash. Kept in memory only.
+    private static readonly ConcurrentDictionary<string, DateTimeOffset> RefusedLogins = new();
+
     /// Not a record, so that nothing prints the value by accident.
     internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage, string? plan)
     {
@@ -22,6 +27,7 @@ public static partial class Usage
         public DateTimeOffset Expires => expires;
         public bool ReadsUsage => readsUsage;
         public string? Plan => plan;
+        public string Hash => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     }
 
     internal static string DefaultClaudeHome =>
@@ -45,10 +51,11 @@ public static partial class Usage
         }.FirstOrDefault(f => File.Exists(Path.Combine(f, "Local State")) && File.Exists(Path.Combine(f, "config.json"))) ?? plain;
     }
 
+    /// Asks once, whatever the answer. A login that was refused is only remembered, so that the next reading can use the other one.
     internal static async Task<UsageReport> ReadClaudeAsync(string dataDir, string homeDir, HttpClient http,
-        DateTimeOffset now, Action take, CancellationToken cancel)
+        DateTimeOffset now, Action take, CancellationToken cancel, string? from, ConcurrentDictionary<string, DateTimeOffset> refused)
     {
-        var token = FindClaudeToken(dataDir, homeDir, now);
+        var (token, source) = FindClaudeToken(dataDir, homeDir, now, from, refused);
         take();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
@@ -59,14 +66,16 @@ public static partial class Usage
             using var response = await http.SendAsync(request, cancel);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new BusyException("Claude is getting too many usage checks. Wait a few minutes, then try again.", WaitAsked(response.Headers.RetryAfter, now));
+            if (response.StatusCode == HttpStatusCode.Unauthorized) refused[token.Hash] = now;
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new GraftException(response.StatusCode switch
                 {
-                    HttpStatusCode.Unauthorized => "Claude didn't accept this account's saved login. Open that Claude once to refresh it, then try again.",
+                    HttpStatusCode.Unauthorized => $"Claude didn't accept {LoginOf(source)}. {Renew(source)}",
                     var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
                 });
+            refused.TryRemove(token.Hash, out _);
             var body = await response.Content.ReadAsStringAsync(cancel);
-            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body) };
+            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body), Source = source };
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
@@ -85,19 +94,39 @@ public static partial class Usage
         return wait > TimeSpan.Zero ? TimeSpan.FromTicks(Math.Min(wait.Value.Ticks, TimeSpan.TicksPerDay)) : null;
     }
 
-    /// An access token that still works: the desktop app's, else the command line's.
+    /// An access token that still works, and whose it is: the desktop app's, else the command line's, unless one of them was chosen.
+    /// One that Claude refused comes after one it didn't. With both refused, the one refused first gets another try.
     /// Refresh tokens are never used. Each works once, so using one would sign Claude out.
-    internal static ClaudeToken FindClaudeToken(string dataDir, string homeDir, DateTimeOffset now)
+    internal static (ClaudeToken Token, string Source) FindClaudeToken(string dataDir, string homeDir, DateTimeOffset now,
+        string? from, ConcurrentDictionary<string, DateTimeOffset> refused)
     {
-        var desktop = DesktopTokens(dataDir, out var unreadable);
-        var commandLine = CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json")));
-        if (Best(desktop, now) is { } token) return token;
-        if (commandLine is not null && Best([commandLine], now) is { } other) return other;
+        from = LimitSource.Known(from);
+        var unreadable = false;
+        var desktop = from == LimitSource.Command ? [] : DesktopTokens(dataDir, out unreadable);
+        var commandLine = from == LimitSource.App ? null : CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json")));
+        var usable = new[] { (Token: Best(desktop, now), Source: LimitSource.App), (Token: Best(commandLine is null ? [] : [commandLine], now), Source: LimitSource.Command) }
+            .Where(t => t.Token is not null).Select(t => (Token: t.Token!, t.Source))
+            .OrderBy(t => refused.GetValueOrDefault(t.Token.Hash)).ToList();
+        if (usable.Count > 0) return usable[0];
+        if (from is not null)
+        {
+            var login = LoginOf(from);
+            throw new GraftException(
+                desktop.Count > 0 || commandLine is not null ? $"{char.ToUpperInvariant(login[0])}{login[1..]} has expired. {Renew(from)}"
+                : unreadable ? $"{char.ToUpperInvariant(login[0])}{login[1..]} can't be read. {Renew(from)}"
+                : from == LimitSource.App ? "The Claude app isn't signed in as this account. Open it and sign in, or choose another sign-in to read its limits with."
+                : "Claude Code isn't signed in as this account. Sign in there, or choose another sign-in to read its limits with.");
+        }
         throw new GraftException(
             desktop.Count > 0 || commandLine is not null ? "This account's saved Claude login has expired. Open that Claude once to refresh it, then try again."
             : unreadable ? "This account's saved Claude login can't be read. Open that Claude once, then try again."
             : "This Claude account isn't signed in. Open it and sign in first.");
     }
+
+    private static string LoginOf(string source) => source == LimitSource.App ? "the Claude app's saved login" : "Claude Code's saved login";
+
+    private static string Renew(string source) => source == LimitSource.App
+        ? "Open that Claude once to refresh it, then try again." : "Use Claude Code once as this account to refresh it, then try again.";
 
     // Two minutes, so that it doesn't run out on the way.
     internal static ClaudeToken? Best(IEnumerable<ClaudeToken> tokens, DateTimeOffset now) =>

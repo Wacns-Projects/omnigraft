@@ -52,22 +52,26 @@ public sealed class AccountStore(string root)
             .SelectMany(p => saved.Where(a => a.Provider == p).Prepend(defaults.GetValueOrDefault(p) ?? Account.Default(p))).ToList();
     }
 
-    /// The group, note and pause of each app's own account. Losing those must not hide the accounts themselves.
+    /// The group, note, pause and chosen sign-in of each app's own account. Losing those must not hide the accounts themselves.
     private Dictionary<Provider, Account> Defaults()
     {
         try
         {
             return (JsonSerializer.Deserialize<List<Account>>(Files.Retry(() => File.ReadAllText(DefaultsFile)), Json) ?? [])
                 .Where(a => a is not null && Enum.IsDefined(a.Provider)).DistinctBy(a => a.Provider)
-                .ToDictionary(a => a.Provider, a => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused });
+                .ToDictionary(a => a.Provider, a => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused, ReadFrom = a.ReadFrom });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }
 
     /// Changes what the person noted about an account. Works for the default ones too.
-    public Account Describe(Provider provider, string name, string? group, string? note, bool paused) => Locked(list =>
+    public Account Describe(Provider provider, string name, string? group, string? note, bool paused, string? readFrom) => Locked(list =>
     {
-        Account With(Account a) => a with { Group = Tidy(group, 40), Note = Tidy(note, 200), Paused = paused };
+        Account With(Account a) => a with
+        {
+            Group = Tidy(group, 40), Note = Tidy(note, 200), Paused = paused,
+            ReadFrom = provider == Provider.Claude ? LimitSource.Known(readFrom) : null,
+        };
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
         {
             var defaults = Defaults();
