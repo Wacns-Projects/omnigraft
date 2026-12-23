@@ -211,9 +211,9 @@ internal class DemoBackend : IBackend
     public void Quit(Account account) => Close(account);
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
-    public ChatResume ResumeOf(Chat chat) => chat.OnlyRead is { } why ? new(why) : chat.Folder.Length > 0 ? new(null, chat.Folder) { Note = ChatResume.NoteOf(chat) } : ChatResume.Of(chat);
+    public ChatResume ResumeOf(Chat chat, string? folder = null) => chat.OnlyRead is { } why ? new(why) : chat.Folder.Length > 0 ? new(null, chat.Folder) { Note = ChatResume.NoteOf(chat) } : ChatResume.Of(chat);
     public string? ResumeCaution(Chat chat) => null;
-    public void Resume(Chat chat) => OpenTerminal(chat.Home);
+    public void Resume(Chat chat, string? folder = null) => OpenTerminal(chat.Home);
     public string ResumeCommand(Chat chat) => throw new GraftException("The demo has no conversation to continue.");
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => _ => null;
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");

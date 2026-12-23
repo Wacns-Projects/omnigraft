@@ -446,6 +446,10 @@ writes to the conversation and uses that account's limits. **Copy command** give
 
 - The terminal opens in the conversation's folder. If an agent worked in its own copy of a project and that copy is gone, a Claude
   chat goes on in the project itself. If there is no folder left, or it is on another PC, the button is off and the window says why.
+- **Resume in another folder…** opens the terminal in a folder you choose, for Claude and ChatGPT. Antigravity's command can't do that.
+  Claude Code finds a conversation by its ID only in the folder it is kept under. For any other folder, the command is
+  `omnigraft resume claude <name> <id>`, which looks up the record and hands its path to Claude Code. The record stays with
+  its old project. To move it, type `/cd` and the folder in Claude Code. Codex may ask which folder to use.
 - It is off too for archived ChatGPT chats, the Claude app's own agents, added folders and accounts that only show limits.
 - **Resume in a terminal** asks first if the conversation may still be open, and **Copy command** warns you, because parts of it can be lost when two programs write to it. Claude Code
   says which conversations are open, in `sessions` in its folder. For ChatGPT and Antigravity, OmniGraft asks while that account's

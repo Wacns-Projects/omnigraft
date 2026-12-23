@@ -44,6 +44,46 @@ public sealed class ChatResumeTests : IDisposable
     }
 
     [Fact]
+    public void AChosenFolderTakesThePlaceOfALostOne()
+    {
+        var gone = Path.Combine(root, "gone");
+        foreach (var folder in new[] { gone, "", @"\server\share" })
+        {
+            Assert.True(ChatResume.Of(Made(Provider.Claude, folder)).NeedsFolder);
+            Assert.False(ChatResume.Of(Made(Provider.Antigravity, folder)).NeedsFolder);
+            Assert.Equal(new ChatResume(null, root), ChatResume.Of(Made(Provider.Claude, folder), root));
+            Assert.Equal(new ChatResume(null, root), ChatResume.Of(Made(Provider.ChatGpt, folder), root));
+        }
+        Assert.Contains("only in its own folder", ChatResume.Of(Made(Provider.Antigravity), root).Refusal);
+        foreach (var bad in new[] { gone, @"\server\share", "" }) Assert.NotNull(ChatResume.Of(Made(Provider.Claude), bad).Refusal);
+        // What else is wrong isn't mended by a folder.
+        var archived = Made(Provider.ChatGpt, gone) with { Archived = true };
+        Assert.False(ChatResume.Of(archived).NeedsFolder);
+        Assert.Contains("archived", ChatResume.Of(archived, root).Refusal);
+    }
+
+    [Fact]
+    public void ClaudeNeedsThePathOfARecordKeptUnderAnotherFolder()
+    {
+        var chat = Made(Provider.Claude);
+        string Under(string folder) => Path.Combine(chat.Home.HomeDir!, "projects", string.Concat(folder.Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')), Id + ".jsonl");
+        var kept = chat with { File = Under(root) };
+        Assert.True(ChatResume.IsKeptUnder(kept, root));
+        Assert.True(ChatResume.IsKeptUnder(kept, root.ToUpperInvariant() + Path.DirectorySeparatorChar));
+        Assert.False(ChatResume.IsKeptUnder(kept, Path.Combine(root, "other")));
+        Assert.True(ChatResume.IsKeptUnder(Made(Provider.ChatGpt), Path.Combine(root, "other")));
+
+        Assert.Contains("no conversation", Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(chat.Home, Id)).Message);
+        var (old, late) = (Under(@"X:\old"), Under(@"X:\late"));
+        foreach (var file in new[] { old, late }) { Directory.CreateDirectory(Path.GetDirectoryName(file)!); File.WriteAllText(file, ""); }
+        File.SetLastWriteTimeUtc(old, Now.AddDays(-3).UtcDateTime);
+        File.SetLastWriteTimeUtc(late, Now.AddDays(-1).UtcDateTime);
+        Assert.Equal(["--resume", late], ChatResume.FromAnywhere(chat.Home, Id));
+        Assert.Equal(["resume", Id], ChatResume.FromAnywhere(Account(Provider.ChatGpt), Id));
+        Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(chat.Home, @"..\" + Id));
+    }
+
+    [Fact]
     public void WhatCannotGoOnSaysWhy()
     {
         var chat = Made(Provider.ChatGpt);

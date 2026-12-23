@@ -251,7 +251,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Delete or restore conversations**: Removes chosen conversations from the PC, or brings deleted ones back.
 - [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
 - [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
-- [ ] **Move conversations**: Moves a conversation to another project, or takes it to another PC.
+- [x] **Resume in another folder**: Continues a Claude or ChatGPT conversation in a folder you choose, also when its own is gone.
+- [ ] **Take conversations to another PC**: Saves chosen conversations in one file, and adds them to an account on another PC.
 - [x] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux while it runs, and counts their tokens too.
 - [x] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
 - [ ] **Open a ChatGPT export**: Reads the file with your chats that chatgpt.com sends when you ask for your data.

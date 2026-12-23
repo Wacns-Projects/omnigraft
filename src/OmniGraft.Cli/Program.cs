@@ -56,6 +56,7 @@ static async Task<int> Dispatch(string[] args)
         case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
+        case "resume": return Resume(Read(rest, "omnigraft resume <app> <name> <id>", 3, 3));
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
@@ -204,6 +205,13 @@ static int Run(string[] args)
     if (args.Length < 2) throw new UsageError("Usage: omnigraft run <app> <name> [--] [args...]");
     var account = Store().Find(App(args[0]), args[1]);
     return Launcher.Run(account, args[2..] is ["--", .. var after] ? after : args[2..]);
+}
+
+static int Resume(Input input)
+{
+    var account = Store().Find(App(input.Words[0]), input.Words[1]);
+    account.RefuseIfOnlyRead();
+    return Launcher.Run(account, ChatResume.FromAnywhere(account, input.Words[2]));
 }
 
 static int Login(Input input)

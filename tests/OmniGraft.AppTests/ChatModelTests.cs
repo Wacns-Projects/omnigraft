@@ -110,6 +110,29 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task It_goes_on_in_another_folder_when_its_own_is_gone()
+    {
+        var (model, backend) = Open(Steps());
+        backend.Resuming = _ => new("Its folder is gone.") { NeedsFolder = true };
+        await model.ReadAsync();
+        while (model.ResumeText.Length == 0) await Task.Delay(5);
+        Assert.Equal((false, true), (model.CanResume, model.CanResumeElsewhere));
+        Assert.Equal("", await model.ResumeAsync(_ => true));
+        backend.Careful = "It is open.";
+        Assert.Equal("", await model.ResumeAsync(_ => false, @"X:\new"));
+        Assert.Empty(backend.Resumed);
+        var said = await model.ResumeAsync(_ => true, @"X:\new");
+        Assert.StartsWith(@"Opened in X:\new.", said);
+        Assert.Contains(@"/cd X:\new", said);
+        Assert.Equal([@"X:\new"], backend.ResumedIn);
+
+        var agy = new ChatModel(backend, Made with { Home = Account.Default(Provider.Antigravity) }) { Pause = TimeSpan.Zero };
+        await agy.ReadAsync();
+        while (agy.ResumeText.Length == 0) await Task.Delay(5);
+        Assert.False(agy.CanResumeElsewhere);
+    }
+
+    [Fact]
     public async Task It_goes_on_in_a_terminal_only_after_a_yes()
     {
         var (model, backend) = Open(Steps());

@@ -96,10 +96,11 @@ internal interface IBackend
     void CreateShortcut(Account account);
     void OpenTerminal(Account account);
     /// Whether the conversation can go on in a terminal, and where.
-    ChatResume ResumeOf(Chat chat);
+    ChatResume ResumeOf(Chat chat, string? folder = null);
     /// What to know before it goes on, or null.
     string? ResumeCaution(Chat chat);
-    void Resume(Chat chat);
+    /// In its own folder, or in the one given.
+    void Resume(Chat chat, string? folder = null);
     /// The same as Resume, for somebody to paste into PowerShell.
     string ResumeCommand(Chat chat);
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
@@ -327,23 +328,25 @@ internal sealed class LiveBackend : IBackend
         return tool;
     }
 
-    public ChatResume ResumeOf(Chat chat) => ChatResume.Of(chat);
+    public ChatResume ResumeOf(Chat chat, string? folder = null) => ChatResume.Of(chat, folder);
     public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now);
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => ChatResume.WhoLists(accounts);
 
     /// Looked at again, because the folder may be gone by now.
-    private static string FolderOf(Chat chat) => ChatResume.Of(chat) is { Refusal: null } can ? can.Folder : throw new GraftException(ChatResume.Of(chat).Refusal ?? "Try again.");
+    private static string FolderOf(Chat chat, string? chosen = null) => ChatResume.Of(chat, chosen) is var can && can.Refusal is { } why ? throw new GraftException(why) : can.Folder;
 
-    public void Resume(Chat chat)
+    public void Resume(Chat chat, string? folder = null)
     {
         var account = ChatResume.Current(chat, store.All());
-        Process.Start(CommandTool.Terminal(Tool(account), account, FolderOf(chat), ChatResume.Arguments(chat)))?.Dispose();
+        var there = FolderOf(chat, folder);
+        Process.Start(CommandTool.Terminal(Tool(account), account, there, ChatResume.Arguments(chat), ChatResume.IsKeptUnder(chat, there) ? null : chat.Id))?.Dispose();
     }
 
     public string ResumeCommand(Chat chat)
     {
         var account = ChatResume.Current(chat, store.All());
-        return CommandTool.ForPowerShell(Tool(account), account, FolderOf(chat), ChatResume.Arguments(chat));
+        var there = FolderOf(chat);
+        return CommandTool.ForPowerShell(Tool(account), account, there, ChatResume.Arguments(chat), ChatResume.IsKeptUnder(chat, there) ? null : chat.Id);
     }
 
     public void ShowFolder(Account account)
@@ -427,18 +430,19 @@ internal static class CommandTool
 
     /// A terminal that runs the tool as the account. The folder can come from a conversation, so it is never part of the command's text.
     /// Windows looks for a program without a path in that folder too, so cmd.exe has its whole one.
-    public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more) =>
+    /// With a conversation, our own command looks up where its record is, so that no path comes into this text.
+    public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null) =>
         // The pause keeps an error readable; without one the window closes with the command.
-        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {Run(account, more)} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
+        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {Run(account, more, conversation)} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
 
     /// Without the folder the whole line stops, or the tool would start wherever the terminal is.
-    public static string ForPowerShell(string tool, Account account, string folder, IReadOnlyList<string> more) =>
-        $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {Run(account, more)}";
+    public static string ForPowerShell(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null) =>
+        $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {Run(account, more, conversation)}";
 
     /// Only plain words, which mean the same to every terminal.
-    private static string Run(Account account, IReadOnlyList<string> more)
+    private static string Run(Account account, IReadOnlyList<string> more, string? conversation)
     {
-        string[] words = ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
+        string[] words = conversation is not null ? ["resume", Providers.Key(account.Provider), account.Name, conversation] : ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
         return words.All(w => w.Length > 0 && w.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) ? string.Join(' ', words)
             : throw new GraftException("The name of this account can’t be used in a command.");
     }

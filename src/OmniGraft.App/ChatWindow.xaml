@@ -189,6 +189,8 @@
       <WrapPanel>
         <Button x:Name="ResumeButton" Content="_Resume in a terminal" Click="Resume" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on with this conversation in a new terminal"
                 AutomationProperties.Name="Resume in a terminal" AutomationProperties.HelpText="{Binding ResumeText}" />
+        <Button x:Name="ElsewhereButton" Content="Resume in another folde_r…" Click="ResumeElsewhere" IsEnabled="{Binding CanResumeElsewhere}" Margin="0,2,8,2" ToolTip="Choose the folder in which it goes on"
+                AutomationProperties.Name="Resume in another folder" />
         <Button x:Name="CommandButton" Content="Copy comman_d" Click="CopyCommand" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="The command that does the same, for PowerShell"
                 AutomationProperties.Name="Copy the command that resumes it, for PowerShell" AutomationProperties.HelpText="{Binding ResumeText}" />
         <Button x:Name="CopyButton" Content="_Copy steps" Click="CopySteps" Margin="0,2,8,2" ToolTip="The selected steps (Ctrl+C)" AutomationProperties.Name="Copy the selected steps" />
