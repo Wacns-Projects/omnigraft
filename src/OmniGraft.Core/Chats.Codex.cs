@@ -354,7 +354,9 @@ internal sealed partial class CodexChats : ChatReader
             case "reasoning": return Thought(sent.Field("summary"), sent.Field("content"));
             case "function_call" or "custom_tool_call":
                 var name = sent.Field("name").Text() ?? "";
-                return [New(name == "apply_patch" ? StepKind.Change : StepKind.Command, name, Asked(sent.Field("arguments") ?? sent.Field("input"))) with { Call = call }];
+                // Which files it changes is only in its text.
+                var changes = name == "apply_patch";
+                return [New(changes ? StepKind.Change : StepKind.Command, changes ? "" : name, Asked(sent.Field("arguments") ?? sent.Field("input"))) with { Call = call }];
             case "local_shell_call": return [New(StepKind.Command, ProgramOf(sent.Field("action").Field("command")), CommandLine(sent.Field("action").Field("command"))) with { Call = call }];
             case "web_search_call" when Searched(sent) is { Length: > 0 } search: return [New(StepKind.Command, "web.search", search)];
             case "function_call_output" or "custom_tool_call_output":

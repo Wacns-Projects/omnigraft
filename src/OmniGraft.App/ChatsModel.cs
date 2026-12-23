@@ -338,8 +338,9 @@ internal sealed class ChatsModel : Observable
                 said = now();
                 Told?.Invoke();
             }
-            missed = await work;
+            var left = await work;
             cancel.ThrowIfCancellationRequested();
+            missed = left;
             foreach (var old in matches.Keys.Except(fresh).ToList()) matches.Remove(old);
             searching = false;
             Take();

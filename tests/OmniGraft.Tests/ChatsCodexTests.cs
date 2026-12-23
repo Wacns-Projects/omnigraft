@@ -443,7 +443,7 @@ public sealed class ChatsCodexTests : IDisposable
             (StepKind.Prompt, "", "Why?"),
             (StepKind.Thinking, "", "Hm."),
             (StepKind.Command, "shell", "ls\nworkdir: /a"), (StepKind.Result, "", "nothing"),
-            (StepKind.Change, "apply_patch", "*** Begin Patch"), (StepKind.Result, "", "Done"),
+            (StepKind.Change, "", "*** Begin Patch"), (StepKind.Result, "", "Done"),
             (StepKind.Reply, "", "Because."),
             (StepKind.Note, "Shortened here", "So far"),
         ], steps.Select(Seen));

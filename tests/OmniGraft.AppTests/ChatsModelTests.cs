@@ -160,7 +160,7 @@ public sealed class ChatsModelTests
         backend.Searching = (chats, words, found, _, _) =>
         {
             // One that doesn't notice that nobody waits for it any more.
-            if (words == "first") { begun = true; goOn.Wait(TimeSpan.FromSeconds(20)); found(Found(chats.Single(c => c.Id == "a"))); }
+            if (words == "first") { begun = true; goOn.Wait(TimeSpan.FromSeconds(20)); found(Found(chats.Single(c => c.Id == "a"))); backend.Unsearched = 5; }
             else found(Found(chats.Single(c => c.Id == "c")));
         };
         var model = Model(backend);
@@ -172,6 +172,7 @@ public sealed class ChatsModelTests
         goOn.Set();
         await Task.Delay(200);
         Assert.Equal(["Middle"], Titles(model));
+        Assert.Equal("1 conversation found.", model.Status);
     }
 
     [Fact]

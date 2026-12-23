@@ -301,7 +301,7 @@ internal sealed class ClaudeChats : ChatReader
                 case "tool_use" or "server_tool_use" or "mcp_tool_use":
                     var (name, input, call) = (part.Field("name").Text() ?? "", part.Field("input"), part.Field("id").Text() ?? "");
                     var step = name is "Edit" or "MultiEdit" or "Write" or "NotebookEdit"
-                        ? New(StepKind.Change, at, (input.Field("file_path") ?? input.Field("notebook_path")).Text() ?? name, Changed(input))
+                        ? New(StepKind.Change, at, (input.Field("file_path") ?? input.Field("notebook_path")).Text() ?? "", Changed(input))
                         : New(StepKind.Command, at, name, Asked(input));
                     yield return (step with { Call = call }, null);
                     break;

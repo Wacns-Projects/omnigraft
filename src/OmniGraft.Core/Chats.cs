@@ -31,7 +31,7 @@ public enum StepKind { Prompt, Reply, Thinking, Command, Result, Change, Picture
 /// <summary>Where a step is saved: the line that begins at Offset, unpacked if the file is packed, and which part of it.</summary>
 public readonly record struct StepPlace(string File, long Offset, int Part);
 
-/// <summary>One part of a conversation. Name is the tool of a command, the file of a change or the title of a note.</summary>
+/// <summary>One part of a conversation. Name is the tool of a command, the file of a change, if it is known, or the title of a note.</summary>
 public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, string Text, StepPlace Place)
 {
     /// Joins a command and its result.
