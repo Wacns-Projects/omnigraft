@@ -42,7 +42,7 @@ internal sealed record Options
         }
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
         if (options.View is not (null or "panel" or "settings" or "details" or "tokens" or "prices" or "folders" or "signins" or "picture" or "news" or "limits" or "limit" or "subscriptions" or "chats" or "chat" or "helpers" or "agents") || options.View is not null && options.Screenshot is null)
-            throw new GraftException("--view needs panel, settings, details, tokens, prices, folders, signins, picture, news, limits, limit, subscriptions, chats, chat or helpers, and --screenshot.");
+            throw new GraftException("--view needs panel, settings, details, tokens, prices, folders, signins, picture, news, limits, limit, subscriptions, chats, chat, helpers or agents, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && options.TextScale is not null)
             throw new GraftException("--screenshot, --theme and --text-scale only work together with --demo.");
         if (options.Open is not null && (options.Demo || options.Background))

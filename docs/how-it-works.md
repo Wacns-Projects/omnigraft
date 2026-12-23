@@ -457,10 +457,17 @@ The **Agents** window lists the sessions of Claude Code and Codex that are open 
 themselves, changes no setting of theirs, sends nothing and saves nothing. It looks again every two seconds while it is open.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
-  or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A version that writes no state is listed as "State unknown".
+  or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A command that still runs in the
+  background counts as working. A version that writes no state is listed as "State unknown".
 - **Codex** has no such file. While a `codex` program runs, the beginning and end of the last turn in each record of the last day tell whether it works. The records
-  don't say when Codex waits for a permission, so it counts as working then. A finished one stays in the list for an hour.
+  don't say when Codex waits for a permission, so it counts as working then. A finished one stays in the list for an hour. One that has written
+  nothing for an hour in the middle of a turn is listed as "State unknown", because it may have been closed.
 - **Antigravity** isn't listed yet. Its list of conversations has a state, but OmniGraft hasn't been tried with one that is at work.
+
+**Keep the PC awake** asks Windows not to go to sleep by itself: for some hours, or while a session works. OmniGraft then looks every 15 seconds, also when the window
+is closed, and stays on after a restart if you chose **While agents work**. A session that waits for you doesn't keep the PC awake, nor does one that has written nothing for
+three hours, because it may be stuck. The screen can still turn off, closing the lid or choosing Sleep still works, and on battery Windows may sleep anyway. No power
+setting is changed, and Windows ends the request when OmniGraft closes. `powercfg /requests`, run as administrator, lists it.
 
 **Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
 a terminal can't be chosen from outside. Codex doesn't record which program a session belongs to, so its window is only found when all `codex` programs are in the same one.

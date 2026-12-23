@@ -372,7 +372,7 @@ public sealed partial class TokensWindowTests
         TextSize.Scale = scale;
         try
         {
-            var model = new AgentsModel(new DemoBackend(), () => new DemoBackend().Accounts(), () => DateTimeOffset.Now, default);
+            var model = new AgentsModel(new DemoBackend(), () => new DemoBackend().Accounts(), () => DateTimeOffset.Now, default) { Awake = new(new DemoBackend(), () => [], () => DateTimeOffset.Now, _ => { }, default) };
             var opened = new List<Chat>();
             var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c), Width = width };
             window.Show();
@@ -391,11 +391,41 @@ public sealed partial class TokensWindowTests
             await Settle(window);
             Assert.False(Inside<ItemsControl>(row).Single().IsVisible);
             ((Button)window.FindName("OpenButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+            await Until(window, () => opened.Count > 0);
             Assert.Equal(model.Rows[0].Agent.Chat, Assert.Single(opened));
+            var box = (ComboBox)window.FindName("AwakeBox");
+            Assert.Equal("No", ((ComboBoxItem)box.SelectedItem).Content);
+            box.SelectedIndex = 3;
+            Assert.Equal(2, model.Awake!.Choice);
+            await Settle(window);
+            Assert.StartsWith("The PC stays awake until", ((TextBlock)window.FindName("AwakeText")).Text);
+            Assert.True(list.ActualHeight > 60);
             window.Close();
         }
         finally { TextSize.Scale = before; }
     }, "en-US");
+
+    /// The window isn't in front in a test, so this looks at which element its focus is on.
+    [Fact]
+    public void A_session_that_moves_keeps_the_keyboard() => OnWindowThread(async () =>
+    {
+        var home = new Account { Provider = Provider.Claude, Name = "work", DataDir = @"C:\a", HomeDir = @"C:\b" };
+        Agent One(string id, AgentState state) => new(home, id, state, null);
+        var backend = new FakeBackend { Sessions = _ => [One("a", AgentState.Working), One("b", AgentState.Idle)] };
+        var model = new AgentsModel(backend, () => [home], () => DateTimeOffset.Now, default);
+        var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        window.Show();
+        await Until(window, () => model.Rows.Count == 2);
+        await Settle(window);
+        var list = (ListBox)window.FindName("List");
+        model.Selected = model.Rows[1];
+        await Settle(window);
+        if (!((ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(model.Rows[1])).Focus() || !list.IsKeyboardFocusWithin) { window.Close(); return; }
+        backend.Sessions = _ => [One("b", AgentState.Waiting), One("a", AgentState.Working)];
+        await model.LookAsync();
+        Assert.Equal("b", ((AgentRow)((ListBoxItem)Keyboard.FocusedElement).Content).Agent.Id);
+        window.Close();
+    });
 
     [Theory]
     [InlineData(1, 560)]
