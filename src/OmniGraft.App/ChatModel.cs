@@ -390,17 +390,61 @@ internal sealed class ChatModel : Observable
         return Task.Run(() => steps.Select(s => s.IsCut ? backend.ReadStep(Chat, s.Place) : s.Text).ToList());
     }
 
-    /// The whole text of these rows, to copy it. A part that is gone keeps its beginning.
+    /// The whole text of these rows, to copy it.
     public async Task<string> CopyAsync(IEnumerable<StepRow> rows)
     {
         var parts = new List<string>();
-        foreach (var row in rows.OrderBy(r => r.Number))
-        {
-            var whole = await WholeAsync(row);
-            var head = string.Join(", ", new[] { row.Who, row.Time, row.Failed ? "Failed" : "" }.Where(t => t.Length > 0));
-            parts.Add(string.Join("\n", whole.Select((t, i) => t ?? row.Texts[i].Step.Text + "…").Prepend(head)));
-        }
+        foreach (var row in rows.OrderBy(r => r.Number)) parts.Add(ChatExport.Text(row, await WholeAsync(row)));
         return string.Join("\n\n", parts).ReplaceLineEndings();
+    }
+
+    private bool saving;
+
+    /// Saves all that is shown, as a web page or as text, and hands back what to say about it. An older file stays as it is until the new one is complete.
+    public async Task<string> SaveAsync(string path, IProgress<double> progress)
+    {
+        if (saving) return "It is still being saved.";
+        if (Rows.Count == 0) return "There is nothing to save.";
+        var (rows, about, unfinished) = (Rows, AboutFile(), $"{path}.{Guid.NewGuid():N}.tmp");
+        saving = true;
+        try
+        {
+            var complete = await Task.Run(() =>
+            {
+                try
+                {
+                    bool all;
+                    using (var file = new StreamWriter(unfinished))
+                        all = ChatExport.Write(file, ChatExport.IsPage(path), Title, about, rows, use => backend.ReadWhole(Chat, use, progress, closed.Token));
+                    File.Move(unfinished, path, true);
+                    return all;
+                }
+                finally { File.Delete(unfinished); }
+            });
+            return $"Saved with the whole text of each step, the account’s name and the folder. {(complete ? "" : "Some of it is missing, because the app changed or deleted the conversation. Press F5 to see what is left. ")}{Secrets}";
+        }
+        catch (OperationCanceledException) when (closed.IsCancellationRequested) { return ""; }
+        catch (Exception e) { return App.Problem.Describe(e, "The conversation couldn’t be saved there."); }
+        finally { saving = false; }
+    }
+
+    /// What a file says about itself. It is read later and by others, so its dates have a year, and it names what isn't in it.
+    private List<string> AboutFile()
+    {
+        var (last, start) = (Wording.Here(Chat.Last, now()), Wording.Here(Chat.Started ?? Chat.Last, now()));
+        var when = start.Date == last.Date ? last.ToString("D") : $"{start:D} to {last:D}";
+        var kinds = new[] { (ShowsMessages, "messages"), (ShowsCommands, "commands"), (ShowsChanges, "file changes"), (ShowsPictures, "pictures"), (ShowsThinking, "thinking") }.Where(k => !k.Item1).Select(k => k.Item2).ToList();
+        return [string.Join(" · ", new[] { ChatsModel.TitleOf(Chat.Home), OneLine(Chat.Folder, 300), when }.Where(p => p.Length > 0)),
+            .. Midway.Length > 0 ? [Midway] : Array.Empty<string>(), .. kinds.Count > 0 ? [$"Left out: {string.Join(", ", kinds)}."] : Array.Empty<string>()];
+    }
+
+    internal const string Secrets = "It can hold passwords or keys from the conversation, so look through it before you share it.";
+
+    /// The small pictures of these rows, for a picture of the steps.
+    public async Task<IReadOnlyList<(StepRow Row, BitmapSource? Picture, int Width)>> WithPicturesAsync(IEnumerable<StepRow> rows)
+    {
+        var all = rows.OrderBy(r => r.Number).ToList();
+        return await Task.Run(() => all.Select(r => r.IsPicture && Load(r, SmallWidth * 2, SmallHeight * 2) is var made ? (r, made.Picture, made.Width) : (r, null, 0)).ToList());
     }
 
     private string words;
@@ -508,12 +552,7 @@ internal sealed class ChatModel : Observable
     private async Task LoadPictureAsync(StepRow row)
     {
         var (width, height) = row.IsOpen ? (LargeWidth, LargeHeight) : (SmallWidth * 2, SmallHeight * 2);
-        var made = await Task.Run<(BitmapSource? Picture, int Width, int Height)>(() =>
-        {
-            // A picture can be broken in many ways, and none of them may stop the reader.
-            try { return backend.ReadPicture(Chat, row.Step.Place) is { } bytes ? Decode(bytes, width, height) : default; }
-            catch (Exception) { return default; }
-        });
+        var made = await Task.Run(() => Load(row, width, height));
         if (closed.IsCancellationRequested) return;
         row.ShowPicture(made.Picture, made.Width, made.Height);
         pictures.Remove(row);
@@ -525,6 +564,13 @@ internal sealed class ChatModel : Observable
             pictures.Remove(old);
             old.ForgetPicture();
         }
+    }
+
+    private (BitmapSource? Picture, int Width, int Height) Load(StepRow row, int width, int height)
+    {
+        // A picture can be broken in many ways, and none of them may stop the reader.
+        try { return backend.ReadPicture(Chat, row.Step.Place) is { } bytes ? Decode(bytes, width, height) : default; }
+        catch (Exception) { return default; }
     }
 
     /// Only from these bytes: no name or address in a conversation is ever opened.

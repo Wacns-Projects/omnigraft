@@ -58,6 +58,10 @@ internal sealed class FakeBackend : IBackend
     }
     public byte[]? ChatPicture { get; set; }
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatPicture;
+    /// The steps that the record still has, when they aren't those that were read.
+    public Func<Chat, IEnumerable<ChatStep>>? StillThere { get; set; }
+    public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) =>
+        _ = (StillThere?.Invoke(chat) ?? ReadChat(chat, progress, cancel).Steps).All(s => use(s with { Text = WholeSteps.GetValueOrDefault(s.Place) ?? s.Text }, s.Kind == StepKind.Picture ? ChatPicture : null));
     /// What a search does. It runs on another thread.
     public Action<IReadOnlyList<Chat>, string, Action<ChatMatch>, IProgress<double>, CancellationToken>? Searching { get; set; }
     public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)

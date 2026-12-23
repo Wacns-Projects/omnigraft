@@ -390,6 +390,10 @@ public sealed class ChatsClaudeTests : IDisposable
         Assert.Equal([longer, longer + "end"], steps.Where(s => s.IsCut).Select(s => ChatFiles.Step(chat, s.Place)));
         Assert.Equal([[1, 2, 3], [4], [5, 6]], steps.Where(s => s.Kind == StepKind.Picture).Select(s => ChatFiles.Picture(chat, s.Place)!));
         Assert.Null(ChatFiles.Picture(chat, steps[0].Place));
+        // All of them on one way through the record, and no further than asked.
+        var pictures = new List<byte[]?>();
+        ChatFiles.EachWhole(chat, (s, picture) => { pictures.Add(picture); return pictures.Count < steps.Count - 1; }, new Progress<double>(), default);
+        Assert.Equal(steps.SkipLast(1).Select(s => s.Kind == StepKind.Picture ? ChatFiles.Picture(chat, s.Place) : null), pictures);
     }
 
     [Theory]

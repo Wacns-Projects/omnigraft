@@ -23,6 +23,15 @@ internal partial class ChatWindow : Window
         DataContext = model;
         InitializeComponent();
         Confirm = text => MessageBox.Show(this, $"{text}\n\nResume it anyway?", "Resume in a terminal", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        ChooseFile = () =>
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = ChatExport.NameFor(model.Title), DefaultExt = ".html",
+                Filter = "Web page of the conversation (*.html)|*.html|Text of the conversation, without pictures (*.txt)|*.txt|Picture of the selected steps (*.png)|*.png",
+            };
+            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        };
         Title = $"{model.Title} - OmniGraft";
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
@@ -264,6 +273,37 @@ internal partial class ChatWindow : Window
         {
             Say(Problem.Describe(problem, "The text couldn’t be copied. Another app may be using the clipboard."));
         }
+    }
+
+    internal Func<string?> ChooseFile { get; set; }
+
+    private async void Save(object sender, RoutedEventArgs e)
+    {
+        if (ChooseFile() is { } path) await SaveAsync(path);
+    }
+
+    internal async Task SaveAsync(string path)
+    {
+        if (ChatExport.IsPicture(path)) { await SavePictureAsync(path); return; }
+        var saved = false;
+        var progress = new Progress<double>(part => { if (!saved) (aboutSteps, Status.Text) = (false, $"Saving: {Math.Floor(part * 100):0}%"); });
+        var answer = await model.SaveAsync(path, progress);
+        saved = true;
+        Say(answer, steps: false);
+    }
+
+    private async Task SavePictureAsync(string path)
+    {
+        var rows = List.SelectedItems.Cast<StepRow>().ToList();
+        if (rows.Count == 0) { Say("Select the steps for the picture first."); return; }
+        // Far more than fits, and each could have a picture to load.
+        if (rows.Count > 200 || ChatExport.Draw(this, await model.WithPicturesAsync(rows)) is not { } picture) { Say("That is too much for one picture. Select fewer steps, or save a web page."); return; }
+        try
+        {
+            Picture.Save(picture, path);
+            Say($"Saved. {ChatModel.Secrets}");
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Say(Problem.Describe(problem, "The picture couldn’t be saved.")); }
     }
 
     /// Whether to go on although there is something to know first.
