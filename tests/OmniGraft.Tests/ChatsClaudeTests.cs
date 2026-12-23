@@ -158,6 +158,22 @@ public sealed class ChatsClaudeTests : IDisposable
     }
 
     [Fact]
+    public void HelpersAreSearchedForTheChatTheyWorkedFor()
+    {
+        Save(1, User("Nothing here"));
+        Save(2, User("The total"));
+        void Helper(int chat, string name, string text) => Save(Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(chat), "subagents", "workflows", "wf_1", $"agent-{name}.jsonl"), User(text));
+        Helper(1, "a", "Add up the total");
+        Helper(1, "b", "Something else");
+        Helper(2, "c", "A TOTAL");
+        var found = new List<(string Of, string Helper)>();
+        // An account that isn't Claude's is passed over.
+        var chats = List().Chats.Append(One(1) with { Home = Account.Default(Provider.ChatGpt), File = "none" }).ToList();
+        Assert.Equal(0, ChatSearch.FindInHelpers(chats, "total", (of, match) => { lock (found) found.Add((of.Id, Path.GetFileName(match.Chat.File))); }, new Progress<double>(), default));
+        Assert.Equal([(Id(1), "agent-a.jsonl"), (Id(2), "agent-c.jsonl")], found.Order());
+    }
+
+    [Fact]
     public void HelpersOfAnEarlierPartAreListedIfThatPartStartedThem()
     {
         Save(1, Named("a", "|c", "d"));

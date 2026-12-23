@@ -233,6 +233,64 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
+    public async Task Helper_agents_are_searched_when_asked()
+    {
+        await Task.Yield();
+        static Chat Helper(Chat of, int i) => of with { Id = $"{of.Id}/{i}", File = $"{of.File}.{i}", Last = of.Last.AddMinutes(-i), Helper = new("call") };
+        var backend = Three();
+        backend.Searching = (chats, _, found, _, _) => found(Found(chats.Single(c => c.Id == "a")));
+        var model = Model(backend);
+        await model.LoadAsync();
+        Assert.False(model.CanSearchHelpers);
+        model.Search = "total";
+        Assert.False(model.CanSearchHelpers);
+        await Until(() => model.CanSearchHelpers);
+        Assert.Equal(["Old"], Titles(model));
+
+        using var goOn = new ManualResetEventSlim();
+        backend.SearchingHelpers = (chats, found, cancel) =>
+        {
+            var one = chats.Single(c => c.Id == "c");
+            found(one, Found(Helper(one, 1)));
+            goOn.Wait(cancel);
+            found(one, Found(Helper(one, 2)));
+        };
+        var searching = model.SearchHelpersAsync();
+        await Until(() => model.Rows.Count == 2);
+        Assert.Equal(("Also in 1 helper agent…", ""), (model.Rows[0].HelperText, model.Rows[1].HelperText));
+        Assert.StartsWith("Searching helper agents: 0%. 2 conversations", model.Status);
+        goOn.Set();
+        await searching;
+        Assert.Equal(("Also in 2 helper agents…", "2 conversations found.", false), (model.Rows[0].HelperText, model.Status, model.CanSearchHelpers));
+        Assert.EndsWith("found in 2 helper agents", model.Rows[0].Spoken);
+        var (list, placeIn) = model.ListHelpers(model.Rows[0]);
+        Assert.Equal(["c/2", "c/1"], list.Rows.Select(r => r.Chat.Id));
+        Assert.Equal(list.Rows[1].Chat.File, placeIn(list.Rows[1].Chat)!.Value.File);
+
+        // Other words begin with the conversations again, and what was found by those before is gone.
+        backend.Searching = null;
+        foreach (var i in new[] { 1, 2 })
+        {
+            model.Search = "word" + i;
+            await Until(() => model.CanSearchHelpers);
+            backend.SearchingHelpers = (chats, found, _) => found(chats.Single(c => c.Id == "c"), Found(Helper(chats.Single(c => c.Id == "c"), i)));
+            await model.SearchHelpersAsync();
+            Assert.Equal($"c/{i}", Assert.Single(Assert.Single(model.Rows).Helpers).Chat.Id);
+        }
+        backend.SearchingHelpers = (_, _, cancel) => { cancel.WaitHandle.WaitOne(TimeSpan.FromSeconds(20)); cancel.ThrowIfCancellationRequested(); };
+        model.Search = "totals";
+        Assert.Empty(model.Rows);
+        await Until(() => model.CanSearchHelpers);
+        _ = model.SearchHelpersAsync();
+        model.Stop();
+        Assert.Equal((true, "Stopped at 0%. No conversations so far."), (model.CanSearchHelpers, model.Status));
+        (backend.SearchingHelpers, backend.Unsearched) = (null, 3);
+        await model.SearchHelpersAsync();
+        Assert.Equal("Nothing found for “totals”. Claude’s helper agents don’t have it either. 3 helper agents couldn’t be searched to the end.", model.EmptyText);
+        model.Close();
+    }
+
+    [Fact]
     public async Task A_search_that_fails_says_so_and_a_closed_window_ends_it()
     {
         await Task.Yield();

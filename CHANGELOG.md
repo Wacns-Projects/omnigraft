@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.3
+
+- **Save as** keeps a conversation as a web page or text, or the chosen steps as a picture.
+- **Helper agents** of a Claude or ChatGPT conversation open from the step that started them, or from a list with
+  the model and tokens of each. After a search, **Search helper agents too** looks through those of Claude.
+- Under its title, a conversation shows how much of the model’s working memory it takes, what fills it and when it
+  was last shortened.
+- A Claude conversation that went on in a new file shows its beginning too. OmniGraft also names other Claude
+  conversations that share a part with it, and marks a prompt that was sent again.
+- **Copy other** gives you a link to a conversation or step, its ID or its file path. The installed OmniGraft opens such links
+  while **Settings > Show conversations** is on, and so does `omnigraft chat <link>`.
+- **Tokens and cost** counts Antigravity. Many of its replies don’t name their model, and there are no prices for Gemini.
+
 ## 0.4.2
 
 - Antigravity accounts show their email address, like ChatGPT accounts. Limit history from before this version

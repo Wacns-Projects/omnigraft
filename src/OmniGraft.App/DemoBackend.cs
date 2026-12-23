@@ -131,6 +131,11 @@ internal class DemoBackend : IBackend
     public byte[]? ReadPicture(Chat chat, StepPlace place) => DemoChats.Picture();
     public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) => DemoChats.EachWhole(chat, use);
     public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => DemoChats.Search(chats, words, found, progress, cancel);
+    public int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+    {
+        foreach (var chat in chats) DemoChats.Search(DemoChats.Helpers(chat), words, match => found(chat, match), new Progress<double>(), cancel);
+        return 0;
+    }
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => DemoChats.Find(chat, words);
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }

@@ -16,6 +16,22 @@ public static class ChatSearch
     public static int Find(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) =>
         Find(chats, words, found, progress, cancel, null);
 
+    /// The same in the helper agents of the chats, with the chat each worked for. Only for Claude, whose helpers are beside their chat. Returns how
+    /// many helpers couldn't be read to the end.
+    public static int FindInHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+    {
+        var (helpers, unlisted) = (new System.Collections.Concurrent.ConcurrentDictionary<string, (Chat Helper, Chat Of)>(), 0);
+        Crew.ForEach(chats.Where(HasHelpers).ToList(), chat =>
+        {
+            try { foreach (var helper in ChatFiles.Helpers(chat, [], cancel)) helpers.TryAdd(helper.Key, (helper, chat)); }
+            catch (Exception e) when (e is not OperationCanceledException) { Interlocked.Increment(ref unlisted); }
+        }, cancel);
+        return unlisted + Find(helpers.Values.Select(h => h.Helper).ToList(), words, match => found(helpers[match.Chat.Key].Of, match), progress, cancel);
+    }
+
+    /// Whether its helpers can be searched.
+    public static bool HasHelpers(Chat chat) => chat.Home.Provider == Provider.Claude;
+
     /// Every place in one chat, in order.
     public static IReadOnlyList<StepPlace> FindIn(Chat chat, string words, CancellationToken cancel) => FindIn(chat, words, cancel, null);
 

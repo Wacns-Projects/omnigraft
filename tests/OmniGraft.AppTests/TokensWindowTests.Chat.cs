@@ -413,6 +413,36 @@ public sealed partial class TokensWindowTests
     }, "en-US");
 
     [Fact]
+    public void A_search_goes_on_in_the_helper_agents() => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend();
+        var model = new ChatsModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
+        var opened = new List<(Chat Chat, string Words, StepPlace? Place)>();
+        var window = new ChatsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, words, place) => opened.Add((c, words, place)) };
+        window.Show();
+        await Until(window, () => model.Rows.Count > 0);
+        var button = (Button)window.FindName("HelpersButton");
+        Assert.False(button.IsVisible);
+        model.Search = "discount";
+        await Until(window, () => button.IsVisible);
+        button.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Until(window, () => model.Rows.Any(r => r.Helpers.Count > 0) && !model.IsSearching);
+        Assert.False(button.IsVisible);
+        var row = model.Rows.First(r => r.Helpers.Count > 0);
+        var list = (ListBox)window.FindName("List");
+        list.ScrollIntoView(row);
+        list.UpdateLayout();
+        Inside<Button>((ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(row)).Single(b => b.Content is "Also in 5 helper agents…").RaiseEvent(new(ButtonBase.ClickEvent));
+        var helpers = Assert.Single(window.OwnedWindows.OfType<HelpersWindow>());
+        await Until(helpers, () => ((HelpersModel)helpers.DataContext).Status.Contains("in all"));
+        ((Button)helpers.FindName("OpenButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+        var (chat, words, place) = Assert.Single(opened);
+        Assert.Equal(("discount", chat.File), (words, place!.Value.File));
+        Assert.NotNull(chat.Helper);
+        window.Close();
+    });
+
+    [Fact]
     public void Other_conversations_and_earlier_versions_open() => OnWindowThread(async () =>
     {
         var backend = new DemoBackend();

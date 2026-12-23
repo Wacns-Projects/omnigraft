@@ -80,7 +80,7 @@ internal partial class ChatsWindow : Window
         var held = FocusManager.GetFocusedElement(this);
         // The list itself takes the keyboard from a row that is made anew.
         var inList = held is ListBoxItem || held == List;
-        if (!inList && held != StopButton && held != ClearButton) return;
+        if (!inList && held != StopButton && held != ClearButton && held != HelpersButton) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
         {
             // A place chosen meanwhile is left alone. Without one, the window still names the old one, the list or itself.
@@ -90,6 +90,7 @@ internal partial class ChatsWindow : Window
             // Taking the keyboard would bring this window in front of the one in use.
             if (!IsActive) lost = true;
             else if (inList) FindPlace();
+            else if (held == HelpersButton && StopButton.IsVisible) StopButton.Focus();
             else SearchBox.Focus();
         });
     }
@@ -130,7 +131,8 @@ internal partial class ChatsWindow : Window
     {
         if (e.Key != Key.Enter) return;
         e.Handled = true;
-        Open(null);
+        if (Keyboard.Modifiers == ModifierKeys.Control && model.Selected is { Helpers.Count: > 0 } row) OpenHelpers(row);
+        else Open(null);
     }
 
     private void Open(object sender, RoutedEventArgs e) => Open(null);
@@ -151,6 +153,21 @@ internal partial class ChatsWindow : Window
         OpenChat(row.Chat, place is null ? "" : model.Search.Trim(), place);
     }
 
+    private HelpersWindow? helpers;
+
+    private void OpenHelpers(object sender, RoutedEventArgs e) => OpenHelpers((ChatRow)((FrameworkElement)sender).DataContext);
+
+    private void OpenHelpers(ChatRow row)
+    {
+        helpers?.Close();
+        var (list, placeIn) = model.ListHelpers(row);
+        var words = model.Search.Trim();
+        helpers = new(list) { Owner = this, OpenChat = (chat, _, _) => OpenChat(chat, words, placeIn(chat)) };
+        helpers.Closed += (sender, _) => { if (helpers == sender) helpers = null; };
+        helpers.Show();
+    }
+
+    private async void SearchHelpers(object sender, RoutedEventArgs e) => await model.SearchHelpersAsync();
     private void Stop(object sender, RoutedEventArgs e) => model.Stop();
     private async void Refresh(object sender, RoutedEventArgs e) => await model.LoadAsync();
 

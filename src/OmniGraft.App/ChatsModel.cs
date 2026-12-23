@@ -27,9 +27,13 @@ internal sealed class ChatRow(Chat chat) : Observable
     public string Spoken => look.Spoken;
     public IReadOnlyList<HitLine> Hits { get; private set; } = [];
     public string More => look.More;
+    /// The helper agents of this conversation that have the words, oldest first.
+    public IReadOnlyList<ChatMatch> Helpers { get; private set; } = [];
+    public string HelperText => Helpers.Count switch { 0 => "", 1 => "Also in 1 helper agent…", var many => $"Also in {many:N0} helper agents…" };
+    public string HelperHelp => Helpers.Count > 0 ? "Ctrl+Enter shows its helper agents" : "";
     public override string ToString() => Spoken;
 
-    public void Show(Chat chat, ChatMatch? match, IReadOnlyList<string> words, string heading, bool namesProject, DateTimeOffset now)
+    public void Show(Chat chat, ChatMatch? match, IReadOnlyList<ChatMatch> helpers, IReadOnlyList<string> words, string heading, bool namesProject, DateTimeOffset now)
     {
         Chat = chat;
         var title = chat.Title.Length > 0 ? chat.Title : "Without a title";
@@ -41,11 +45,14 @@ internal sealed class ChatRow(Chat chat) : Observable
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
             Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived), heading,
-            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" }),
+            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
+                helpers.Count switch { 0 => "", 1 => "found in 1 helper agent", _ => $"found in {helpers.Count:N0} helper agents" }),
             match is { More: > 0 } ? $"and {match.More:N0} more" : "", match);
-        if (next == look) return;
+        // Others can be as many as before.
+        var its = helpers.OrderBy(m => m.Chat.Last).ThenBy(m => m.Chat.Key, StringComparer.Ordinal).ToList();
+        if (next == look && its.SequenceEqual(Helpers)) return;
         if (match != look.Match) Hits = match?.Hits.Select(h => new HitLine(ChatsModel.LabelOf(h, chat), h.Extract, words, h.Place)).ToList() ?? [];
-        look = next;
+        (look, Helpers) = (next, its);
         Changed("");
     }
 }
@@ -96,6 +103,10 @@ internal sealed class ChatsModel : Observable
     private readonly Dictionary<string, ChatRow> rows = [];
     /// Where the words were found, by the key of the chat.
     private readonly Dictionary<string, ChatMatch> matches = [];
+    /// The same for the helper agents of a chat, by the key of that chat.
+    private readonly Dictionary<string, List<ChatMatch>> helping = [];
+    /// The search goes, or went, through the helper agents. That is a step of its own, because they can hold far more than all conversations.
+    private bool amongHelpers;
     /// The search that is going on. One that was replaced must not change anything any more.
     private CancellationTokenSource? asked;
     private string account = Every, search = "", unread = "", unsearched = "", unfound = "";
@@ -109,6 +120,7 @@ internal sealed class ChatsModel : Observable
     private bool stopped;
     /// How many conversations the last search couldn't read to the end.
     private int missed;
+    private int missedHelpers;
     private ChatRow? selected;
     /// What the person chose. It is selected again when it comes back, such as after a search.
     private ChatRow? wished;
@@ -172,6 +184,9 @@ internal sealed class ChatsModel : Observable
     public bool CanOpen => selected is not null;
     public bool IsSearching => searching && !loading;
 
+    /// After the conversations were searched, or when the search in the helpers was stopped.
+    public bool CanSearchHelpers => LooksInside && loaded && !loading && !searching && (stopped ? amongHelpers : !amongHelpers) && Listed().Any(l => l.Chats.Any(ChatSearch.HasHelpers));
+
     /// Titles, folders and ids are matched at once, and the text only from this length on.
     private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
 
@@ -183,7 +198,7 @@ internal sealed class ChatsModel : Observable
         {
             var count = Rows.Count;
             if (loading) return "Looking for conversations…";
-            if (searching) return $"{(part is { } done ? $"Searching: {Percent(done)}." : "Searching…")} {Many(count, "No")} so far.";
+            if (searching) return $"Searching{(amongHelpers ? " helper agents" : "")}{(part is { } done ? $": {Percent(done)}." : "…")} {Many(count, "No")} so far.";
             if (stopped) return $"Stopped{(part is { } at ? $" at {Percent(at)}" : "")}. {Many(count, "No")} so far.";
             if (words.Count > 0) return count > 0 ? $"{Many(count)} found.{Missed}" : "";
             var shown = Listed().ToList();
@@ -199,13 +214,14 @@ internal sealed class ChatsModel : Observable
 
     /// In place of the list, when there is nothing in it.
     public string EmptyText => Rows.Count > 0 || loading || searching || stopped || !loaded ? ""
-        : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”. Helper agents aren’t searched.{Missed}"
+        : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”.{(amongHelpers ? " Claude’s helper agents don’t have it either." : " Helper agents aren’t searched.")}{Missed}"
             : $"No title, folder or ID contains “{search.Trim()}”. Type at least {ShortestSearch} characters to search the text too."
         // They may be in what couldn't be read.
         : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
         : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here.";
-    private string Missed => missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "";
+    private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
+        + (missedHelpers switch { 0 => "", 1 => " 1 helper agent couldn’t be searched to the end.", _ => $" {missedHelpers:N0} helper agents couldn’t be searched to the end." });
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;
 
     /// They can be added, renamed and removed while the window is open.
@@ -304,6 +320,17 @@ internal sealed class ChatsModel : Observable
     /// Without the pause, and once more if it is done already.
     public Task SearchNowAsync() => LooksInside && (!searching || part is null) ? LookInsideAsync(TimeSpan.Zero, keeps: true) : Task.CompletedTask;
 
+    /// Goes on from the conversations to their helper agents.
+    public Task SearchHelpersAsync() => CanSearchHelpers ? LookInsideAsync(TimeSpan.Zero, keeps: true, goesOn: true) : Task.CompletedTask;
+
+    /// The helper agents of a conversation that have the words, and where the first is in each.
+    public (HelpersModel List, Func<Chat, StepPlace?> PlaceIn) ListHelpers(ChatRow row)
+    {
+        var found = row.Helpers.ToDictionary(m => m.Chat.Key, m => m.Hits[0].Place);
+        var its = row.Helpers.Select(m => m.Chat).ToList();
+        return (new(backend, $"“{search.Trim()}” in: {row.Title}", its, its, now), helper => found.TryGetValue(helper.Key, out var place) ? place : null);
+    }
+
     public void Stop()
     {
         if (!searching) return;
@@ -323,10 +350,11 @@ internal sealed class ChatsModel : Observable
     public void LookAgain() { if (loaded) Show(); }
 
     /// Searches the text of the chosen accounts' chats. Earlier answers to the same words can stay until the new ones are there.
-    private async Task LookInsideAsync(TimeSpan pause, bool keeps = false)
+    private async Task LookInsideAsync(TimeSpan pause, bool keeps = false, bool goesOn = false)
     {
         asked?.Cancel();
-        (asked, part, stopped, missed) = (null, null, false, 0);
+        (asked, part, stopped, missed, missedHelpers, amongHelpers) = (null, null, false, goesOn ? missed : 0, 0, goesOn);
+        helping.Clear();
         if (unsearched.Length > 0) { unsearched = ""; Changed(nameof(Problem)); }
         if (!keeps) matches.Clear();
         searching = LooksInside;
@@ -342,10 +370,14 @@ internal sealed class ChatsModel : Observable
             var chats = Listed().SelectMany(l => l.Chats).OrderByDescending(c => c.Last).ToList();
             var (fresh, said) = (new HashSet<string>(), now());
             part = 0;
-            var work = Task.Run(() => backend.SearchChats(chats, text, heard.Found.Enqueue, heard, cancel), cancel);
+            var work = Task.Run(() => goesOn ? backend.SearchHelpers(chats, text, (chat, match) => heard.Helpers.Enqueue((chat, match)), heard, cancel)
+                : backend.SearchChats(chats, text, heard.Found.Enqueue, heard, cancel), cancel);
             void Take()
             {
                 while (heard.Found.TryDequeue(out var match)) { matches[match.Chat.Key] = match; fresh.Add(match.Chat.Key); }
+                while (heard.Helpers.TryDequeue(out var one))
+                    if (helping.TryGetValue(one.Of.Key, out var its)) its.Add(one.Match);
+                    else helping[one.Of.Key] = [one.Match];
                 part = heard.Part;
                 Show();
             }
@@ -361,8 +393,9 @@ internal sealed class ChatsModel : Observable
             }
             var left = await work;
             cancel.ThrowIfCancellationRequested();
-            missed = left;
-            foreach (var old in matches.Keys.Except(fresh).ToList()) matches.Remove(old);
+            if (goesOn) missedHelpers = left;
+            else missed = left;
+            if (!goesOn) foreach (var old in matches.Keys.Except(fresh).ToList()) matches.Remove(old);
             searching = false;
             Take();
         }
@@ -383,6 +416,7 @@ internal sealed class ChatsModel : Observable
     {
         private double part;
         public ConcurrentQueue<ChatMatch> Found { get; } = [];
+        public ConcurrentQueue<(Chat Of, ChatMatch Match)> Helpers { get; } = [];
         public double Part => Volatile.Read(ref part);
         public void Report(double value) => Volatile.Write(ref part, value);
     }
@@ -396,14 +430,14 @@ internal sealed class ChatsModel : Observable
         var chats = new Dictionary<string, Chat>();
         // Two entries can use one folder.
         foreach (var chat in Listed().SelectMany(l => l.Chats)) chats.TryAdd(chat.Key, chat);
-        var fitting = chats.Values.Where(c => words.Count == 0 || matches.ContainsKey(c.Key) || Fits(c)).OrderByDescending(c => c.Last).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+        var fitting = chats.Values.Where(c => words.Count == 0 || matches.ContainsKey(c.Key) || helping.ContainsKey(c.Key) || Fits(c)).OrderByDescending(c => c.Last).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
         var wanted = new List<ChatRow>();
         // The group with the newest chat comes first.
         foreach (var (name, members) in Groups(fitting, time))
             foreach (var chat in members)
             {
                 if (!rows.TryGetValue(chat.Key, out var row)) rows[chat.Key] = row = new(chat);
-                row.Show(chat, words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words, chat == members[0] ? $"{name} ({members.Count:N0})" : "", group != GroupBy.Project, time);
+                row.Show(chat, words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words.Count > 0 && helping.TryGetValue(chat.Key, out var helpers) ? helpers : [], words, chat == members[0] ? $"{name} ({members.Count:N0})" : "", group != GroupBy.Project, time);
                 wanted.Add(row);
             }
         showing = true;
@@ -414,7 +448,7 @@ internal sealed class ChatsModel : Observable
         if (wished is not null && !rows.ContainsKey(wished.Chat.Key)) wished = at >= 0 && wanted.Count > 0 ? wanted[Math.Min(at, wanted.Count - 1)] : null;
         selected = wished is not null && Rows.Contains(wished) ? wished : null;
         showing = false;
-        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear) }) Changed(name);
+        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers) }) Changed(name);
         Shown?.Invoke();
     }
 
