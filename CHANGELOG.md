@@ -81,6 +81,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Counting tokens is faster. It uses the processor cores that other programs leave free, up to
   twelve, and lets go of them when those programs need more. Looking for new chats takes less than half
   the time.
+- OmniGraft has a new address, `github.com/Wacns-Projects/omnigraft`. Links to the old one still work.
 
 ## 0.3.1
 

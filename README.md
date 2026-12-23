@@ -1,7 +1,7 @@
 # OmniGraft
 
-[![CI](https://github.com/wacns/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/wacns/omnigraft/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/wacns/omnigraft)](https://github.com/wacns/omnigraft/releases/latest)
+[![CI](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Wacns-Projects/omnigraft)](https://github.com/Wacns-Projects/omnigraft/releases/latest)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 **Use several Claude, ChatGPT/Codex and Antigravity accounts on one Windows PC, side by
@@ -92,7 +92,7 @@ have not yet confirmed that it always leaves your usual account signed in, so pl
 You need 64-bit Windows 10 or 11, and at least one of Claude, ChatGPT or Antigravity.
 
 1. Download `OmniGraft-<version>-win-x64-Setup.exe` from the
-   [latest release](https://github.com/wacns/omnigraft/releases/latest).
+   [latest release](https://github.com/Wacns-Projects/omnigraft/releases/latest).
 2. Run it. It installs for your Windows account only and needs no administrator rights.
 
 The installer is not code-signed, so Windows SmartScreen warns about it. Before you choose
@@ -107,8 +107,11 @@ From 0.3.1, the [GitHub CLI](https://cli.github.com) can also prove that a file 
 project on GitHub:
 
 ```powershell
-gh attestation verify (Get-Item .\OmniGraft-*-Setup.exe) --repo wacns/omnigraft
+gh attestation verify (Get-Item .\OmniGraft-*-Setup.exe) --repo Wacns-Projects/omnigraft
 ```
+
+For 0.3.1, which was built before the project moved here, write `--owner wacns` instead of
+`--repo Wacns-Projects/omnigraft`.
 
 Prefer not to install? Download the portable zip, unpack the whole folder and run
 `OmniGraft.exe`. The portable copy does not update itself.
@@ -304,7 +307,7 @@ You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 newer.
 
 ```powershell
-git clone https://github.com/wacns/omnigraft.git
+git clone https://github.com/Wacns-Projects/omnigraft.git
 cd omnigraft
 dotnet build OmniGraft.slnx
 dotnet test OmniGraft.slnx
@@ -328,7 +331,7 @@ it does not touch your real accounts.
 ## Help and contributing
 
 - **Something isn't working?** Start with [Troubleshooting](docs/troubleshooting.md), then
-  open an [issue](https://github.com/wacns/omnigraft/issues).
+  open an [issue](https://github.com/Wacns-Projects/omnigraft/issues).
 - **Found a security problem?** Follow [SECURITY.md](SECURITY.md) and don't open a public issue.
 - **Want to help?** Read [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -13,7 +13,7 @@ namespace OmniGraft.App;
 /// <summary>New versions, from the releases of the project on GitHub. Nothing about the person or their accounts is sent.</summary>
 internal sealed class Updates(IVelopackLocator? locator = null)
 {
-    public const string Project = "https://github.com/wacns/omnigraft";
+    public const string Project = "https://github.com/Wacns-Projects/omnigraft";
     private readonly Lazy<UpdateManager> manager = new(() => new(new GithubSource(Project, null, prerelease: false), null, locator));
     private UpdateInfo? found;
 

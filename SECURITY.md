@@ -3,7 +3,7 @@
 ## Reporting a problem
 
 Please do not open a public issue. Use **Report a vulnerability** on the
-[Security page](https://github.com/wacns/omnigraft/security) of the repository. If
+[Security page](https://github.com/Wacns-Projects/omnigraft/security) of the repository. If
 that button is not there, open an issue that only asks for a private way to get in
 touch, with no details.
 

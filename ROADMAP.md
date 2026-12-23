@@ -7,7 +7,7 @@ The items come from comparing OmniGraft with Claude Graft, Codex Account Switche
 [The full comparison](docs/features.md) shows which app each feature comes from. Features that are nearly the same share one line here.
 
 The order can change, and there are no dates. To ask for something or vote for it, open an
-[issue](https://github.com/wacns/omnigraft/issues).
+[issue](https://github.com/Wacns-Projects/omnigraft/issues).
 
 | Version | Theme | Features |
 |---|---|---|

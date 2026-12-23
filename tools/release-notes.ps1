@@ -12,7 +12,7 @@ $changelog = (Get-Content (Join-Path $root 'CHANGELOG.md') -Raw) -replace "`r`n"
 $part = [regex]::Match($changelog, "(?ms)^## $([regex]::Escape($Version))[ \t]*\n(.*?)(?=^## |\z)")
 if (-not $part.Success -or -not $part.Groups[1].Value.Trim()) { throw "CHANGELOG.md says nothing about $Version." }
 
-$blob = "https://github.com/wacns/omnigraft/blob/v$Version"
+$blob = "https://github.com/Wacns-Projects/omnigraft/blob/v$Version"
 $notes = @"
 ## Highlights
 

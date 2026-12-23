@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting this. Please look through [Troubleshooting](https://github.com/wacns/omnigraft/blob/main/docs/troubleshooting.md)
-        and the [open issues](https://github.com/wacns/omnigraft/issues) first.
+        Thanks for reporting this. Please look through [Troubleshooting](https://github.com/Wacns-Projects/omnigraft/blob/main/docs/troubleshooting.md)
+        and the [open issues](https://github.com/Wacns-Projects/omnigraft/issues) first.
 
         > [!CAUTION]
         > **This page is public.** Leave out tokens, emails, account names and your Windows user name, in
