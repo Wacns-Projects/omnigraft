@@ -180,7 +180,7 @@ letters, digits, `-` and `_`.
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
-| `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it |
+| `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. With `--copy`, as a new one |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |

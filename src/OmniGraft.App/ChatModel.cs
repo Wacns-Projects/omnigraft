@@ -788,6 +788,7 @@ internal sealed class ChatModel : Observable
     /// Why it can't go on in a terminal, or as whom and where it does. "" until that is known.
     public string ResumeText { get; private set => Set(ref field, value); } = "";
     public bool CanResume { get; private set => Set(ref field, value); }
+    public bool CanResumeCopy { get; private set => Set(ref field, value); }
     public bool CanResumeElsewhere { get; private set => Set(ref field, value); }
 
     private async Task LookAtResumeAsync()
@@ -797,6 +798,7 @@ internal sealed class ChatModel : Observable
         catch (Exception e) { found = new(App.Problem.Describe(e, "OmniGraft couldn’t find out whether this conversation can be continued.")); }
         if (closed.IsCancellationRequested) return;
         CanResume = found.Refusal is null;
+        CanResumeCopy = CanResume && ChatResume.CanCopy(Chat.Home.Provider);
         CanResumeElsewhere = Chat.Home.Provider != Provider.Antigravity && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal ?? $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {found.Folder}{(found.Note.Length > 0 ? $"\n{found.Note}" : "")}";
     }
@@ -818,6 +820,20 @@ internal sealed class ChatModel : Observable
             await Task.Run(() => backend.Resume(Chat, folder));
             Resumed[Chat.Key] = now();
             return folder is null ? "Opened in a terminal." : $"Opened in {folder}." + (Chat.Home.Provider == Provider.Claude ? $" The conversation stays with its old project. To move it, type /cd {folder} in Claude Code." : " Codex may ask which folder to use.");
+        }
+        catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }
+        finally { resuming = false; }
+    }
+
+    /// The tool begins a new conversation with what was said so far. Nothing writes to this one, so there is nothing to ask.
+    public async Task<string> ResumeCopyAsync()
+    {
+        if (resuming || !CanResumeCopy) return "";
+        resuming = true;
+        try
+        {
+            await Task.Run(() => backend.Resume(Chat, copy: true));
+            return "Opened a copy in a terminal. It has everything up to the last finished reply, and this conversation stays as it is.";
         }
         catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }
         finally { resuming = false; }

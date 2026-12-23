@@ -265,6 +265,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.9: Shared conversations
 
+- [x] **Continue a conversation as a copy**: Begins a new conversation with what was said so far, while the old one stays as it is.
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.

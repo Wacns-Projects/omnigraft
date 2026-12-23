@@ -90,6 +90,9 @@ public sealed class ChatResumeTests : IDisposable
         Assert.Equal(old, new ClaudeChats().List(chat.Home, default).Chats.Single().File);
         Assert.Equal(["resume", Id], ChatResume.FromAnywhere(Account(Provider.ChatGpt), Id));
         Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(chat.Home, @"..\" + Id));
+        Assert.Equal(["--resume", old, "--fork-session"], ChatResume.FromAnywhere(chat.Home, Id, copy: true));
+        Assert.Equal(["fork", Id], ChatResume.FromAnywhere(Account(Provider.ChatGpt), Id, copy: true));
+        Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(Account(Provider.Antigravity), Id, copy: true));
     }
 
     [Fact]

@@ -44,10 +44,16 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     public static bool IsKeptUnder(Chat chat, string folder) => chat.Home.Provider != Provider.Claude
         || string.Concat(Files.Full(folder).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Equals(Path.GetFileName(Path.GetDirectoryName(chat.File)), StringComparison.OrdinalIgnoreCase);
 
-    /// The arguments that continue a chat in whatever folder the tool is started.
-    public static IReadOnlyList<string> FromAnywhere(Account account, string id)
+    /// Antigravity's command can't begin a copy.
+    public static bool CanCopy(Provider provider) => provider != Provider.Antigravity;
+
+    /// The arguments that continue a chat in whatever folder the tool is started. As a copy, the tool begins a new chat with
+    /// what was said so far, and the old one stays as it is.
+    public static IReadOnlyList<string> FromAnywhere(Account account, string id, bool copy = false)
     {
         if (!IsId(id)) throw new GraftException("That isn’t the ID of a conversation.");
+        if (copy && !CanCopy(account.Provider)) throw new GraftException("Antigravity can’t continue a conversation as a copy.");
+        if (copy) return account.Provider == Provider.Claude ? [.. FromAnywhere(account, id), "--fork-session"] : ["fork", id];
         if (account.Provider != Provider.Claude) return Arguments(new Chat(account, id, "", "", "", default));
         return ["--resume", ClaudeChats.FileOf(account, id) ?? throw new GraftException("This account has no conversation with that ID.")];
     }
