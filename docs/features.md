@@ -199,7 +199,7 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 |---|---|---|---|---|---|
 | Pace marker | Marks where usage should be by now, so it is clear if you are ahead, optionally counting only your working days or usual habits. | No | 0.2 | [CC Switch], [Antigravity Manager Lite], [claude-swap], [OpenUsage], [Codenotch], [CodexBar], [Quotio], [TokenTracker], [hamed-elfayome/Claude-Usage-Tracker], [codex-lb] | The plain marker is small; working days can follow. |
 | Run-out forecast | Estimates when a limit will run out, or how many full 5-hour windows the week still allows. | No | 0.2 | [Cockpit Tools], [OpenUsage], [codex-lb], [CodexBar], [CodeBurn], [Antigravity Cockpit] | Needs a few saved readings. |
-| Limit history charts | Charts past limit readings over hours or weeks, with resets marked, and can be exported or cleared. | No | 0.3.2 | [Cockpit Tools], [Token Monitor], [codex-lb], [CodexBar], [Quotio], [Antigravity Cockpit], [hamed-elfayome/Claude-Usage-Tracker] | Percentages only, saved on the PC. |
+| Limit history charts | Charts past limit readings over hours or weeks, with resets marked, and can be exported or cleared. | No | 0.3.2 | [Cockpit Tools], [Token Monitor], [codex-lb], [CodexBar], [Quotio], [Antigravity Cockpit], [hamed-elfayome/Claude-Usage-Tracker] | From 0.3.2 under Limits in detail, for 24 hours or 7, 30 or 90 days. Percentages only, saved on the PC for 90 days. Can be turned off. |
 
 ### Saved resets and starting limit windows
 

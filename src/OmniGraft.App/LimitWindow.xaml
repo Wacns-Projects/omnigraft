@@ -39,6 +39,35 @@
           <Button x:Name="RefreshButton" Content="_Refresh" Click="Refresh" ToolTip="F5" VerticalAlignment="Top" AutomationProperties.Name="Refresh this account’s usage" />
           <TextBlock x:Name="Status" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
+        <StackPanel x:Name="History" Margin="0,8,0,8">
+          <TextBlock Text="History" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level2" />
+          <Label Content="_Period" Target="{Binding ElementName=PeriodBox}" Padding="0,0,0,6" />
+          <ComboBox x:Name="PeriodBox" HorizontalAlignment="Stretch" SelectedValuePath="Key" DisplayMemberPath="Value" SelectionChanged="ChoosePeriod" AutomationProperties.Name="Period of the history" />
+          <StackPanel x:Name="Past" Visibility="Collapsed">
+            <local:LimitChart x:Name="Chart" Height="130" Margin="0,12,0,0" Line="{DynamicResource AccentFillColorDefaultBrush}"
+                              Track="{DynamicResource ControlStrokeColorDefaultBrush}" Mark="{DynamicResource TextFillColorSecondaryBrush}" />
+            <DockPanel Margin="40,0,0,0">
+              <TextBlock DockPanel.Dock="Right" Text="Now" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="ChartStart" Style="{StaticResource Quiet}" />
+            </DockPanel>
+          </StackPanel>
+          <TextBlock x:Name="Summary" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
+          <TextBlock x:Name="Whose" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="Collapsed"
+                     Text="This sign-in doesn’t say whose it is. If somebody else signs in to this account, clear the history, or it may mix two people’s limits." />
+          <DockPanel Margin="0,12,0,0">
+            <Button x:Name="ExportButton" Content="_Export…" Click="Export" VerticalAlignment="Top" AutomationProperties.Name="Export the history"
+                    ToolTip="Saves every reading of all this account’s limits as a file for a spreadsheet" />
+            <Button x:Name="ClearButton" Content="_Clear history…" Click="Clear" VerticalAlignment="Top" Margin="8,0,0,0" />
+            <TextBlock x:Name="HistoryStatus" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+          <ItemsControl x:Name="Spans" Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="From reset to reset, the latest first">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="0,3" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

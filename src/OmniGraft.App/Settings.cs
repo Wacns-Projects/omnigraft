@@ -24,6 +24,8 @@ internal sealed class Settings
     /// Reads open accounts every few minutes, however long the others wait.
     public bool OpenOnesMoreOften { get; set; } = true;
     public bool KeepUsageLog { get; set; }
+    /// Saves each reading of a limit, to draw the past ones.
+    public bool KeepHistory { get; set; } = true;
     public SortBy Sort { get; set; }
     public Layout Layout { get; set; }
     /// Shows limits as rings instead of bars.

@@ -126,6 +126,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool NoShortLimit { get; set; }
     /// A mark of whose figures these are.
     public string? Who { get; set; }
+    /// The same for the history, with the ChatGPT workspace where the service names it.
+    public string? WhosePast { get; set; }
     /// The mark of the person last seen with a free plan. Kept when the figures are not.
     public string? FreeFor { get; set; }
     /// The same for accounts that use up one allowance.

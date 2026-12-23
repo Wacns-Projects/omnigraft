@@ -51,7 +51,10 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
         accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
     public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
-        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation };
+        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand };
+    public bool OutOfCommand { get; set; }
+    /// The workspace, as ChatGPT names it.
+    public string? Allowance { get; set; }
     public PaidUntil? Paid { get; set; }
     public string? Plan { get; set; }
     public bool EveryoneSignedIn { get; set; }
@@ -69,11 +72,22 @@ internal sealed class FakeBackend : IBackend
     {
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
-        return UsageProblem is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan) { Source = Source, Who = Source == LimitSource.App ? Organisation : null };
+        return UsageProblem is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan) { Source = Source, Who = Source == LimitSource.App ? Organisation : null, Allowance = Allowance };
     }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
     public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Figures = new(all);
+    /// By account, as the file would hold them.
+    public Dictionary<string, List<LimitReading>> History { get; } = [];
+    public Exception? HistoryProblem { get; set; }
+    /// Holds up the reading of the history, as a busy disk would.
+    public ManualResetEventSlim HistoryReady { get; } = new(true);
+    public IReadOnlyList<LimitReading> LoadHistory(Account account) { HistoryReady.Wait(TimeSpan.FromSeconds(30)); lock (History) return HistoryProblem is { } e ? throw e : History.GetValueOrDefault(account.Name)?.ToList() ?? []; }
+    public void AddHistory(Account account, IReadOnlyList<LimitReading> readings) { lock (History) History[account.Name] = [.. History.GetValueOrDefault(account.Name) ?? [], .. readings]; }
+    public void ClearHistory(Account account) { lock (History) if (HistoryProblem is { } e) throw e; else History.Remove(account.Name); }
+    public void ClearUnknownHistory(Account account, DateTimeOffset now, string? source) { lock (History) if (HistoryProblem is { } e) throw e; else History.GetValueOrDefault(account.Name)?.RemoveAll(r => r.Who is null && (source is null || r.Source == source)); }
+    public List<DateTimeOffset> Trims { get; } = [];
+    public void TrimHistory(DateTimeOffset now) { lock (History) Trims.Add(now); }
     public List<string> LogLines { get; } = [];
     public void LogUsage(string line) { lock (LogLines) LogLines.Add(line); }
     public void ShowUsageLog() => throw new GraftException("Nothing has been written yet.");
