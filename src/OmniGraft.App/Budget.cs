@@ -1,0 +1,37 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>How far this month's estimated cost has come towards the budget. Share is a percentage for the bar, 100 at most.</summary>
+internal sealed record BudgetState(string Amounts, double Share, bool Reached);
+
+/// <summary>The person's budget for a calendar month, for all accounts, models and projects together.</summary>
+internal static class Budget
+{
+    private static DateTime First(DateTime time) => new(time.Year, time.Month, 1);
+
+    /// This month's replies of one account, and whether some may be missing.
+    public static (List<TokenUse> Uses, bool MayMiss) Month(TokenCount count, DateTime time)
+    {
+        var (first, end) = (First(time), First(time).AddMonths(1));
+        return (count.Uses.Where(u => u.At.LocalDateTime is var at && at >= first && at < end).ToList(), count.Uses.Count > 0 && count.Whole.LocalDateTime > first);
+    }
+
+    /// Null without a budget, or when there is no rate to compare it at.
+    public static BudgetState? Of(TokenSum sum, bool mayMiss, TokenChoices choices)
+    {
+        if (choices.Budget is not { } budget || !Compares(choices)) return null;
+        var inDollars = budget.Currency == TokenChoices.Dollar;
+        // An amount that fits exactly can come out a hair below.
+        var (spent, all) = (Math.Round(inDollars ? sum.Cost : choices.Convert(sum.Cost), 6), (double)budget.Amount);
+        return new($"{(mayMiss || sum.Unpriced > 0 ? "at least " : "")}{Wording.Cost(sum.Cost, inDollars ? new() : choices)} of {Written(budget)}", Math.Min(100, spent / all * 100), spent >= all);
+    }
+
+    public static bool Compares(TokenChoices choices) => choices.Budget is { } budget && (budget.Currency == TokenChoices.Dollar || budget.Currency == choices.Currency);
+
+    /// As costs are written, so that the two amounts look alike.
+    public static string Written(Money budget) => Wording.Cost((double)budget.Amount, new() { Currency = budget.Currency! });
+
+    /// Stands for one warning: once a month, and once more for another amount.
+    public static string Mark(Money budget, DateTime time) => FormattableString.Invariant($"{time:yyyy-MM}|{budget.Amount:0.##} {budget.Currency}");
+}

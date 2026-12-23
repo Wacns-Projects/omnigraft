@@ -270,6 +270,22 @@ public sealed class AccountStore(string root)
             || (n.Length == 4 && (n.StartsWith("com") || n.StartsWith("lpt")) && char.IsAsciiDigit(n[3]));
     }
 
+    /// Writes an account's token counts unless they are nobody's any more. A removal, which deletes them, waits until it is done.
+    internal void WhileCounted(Account account, Action write)
+    {
+        Directory.CreateDirectory(Root);
+        using var gate = Gate();
+        if (IsCounted(account)) write();
+    }
+
+    /// By the folder, which the file with the counts is named after.
+    private bool IsCounted(Account account)
+    {
+        try { return Saved().Append(Account.Default(account.Provider)).Any(a => a.Provider == account.Provider && Files.Same(TokenRecords.Home(a), TokenRecords.Home(account))); }
+        // Chats that are gone can't be counted again.
+        catch (GraftException) { return true; }
+    }
+
     /// Does something unless the account was removed meanwhile, which waits until it is done.
     public void WhileListed(Account account, Action action)
     {

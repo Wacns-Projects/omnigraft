@@ -63,6 +63,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 - A low, used-up or returned limit of a shared ChatGPT account is told once.
 - See in **Tokens and cost** how the estimated API price of the last 30 days compares with what you
   pay for a plan. Type its price in **Subscriptions** and choose its account there.
+- Type a budget for the month in **Tokens and cost**, and OmniGraft tells you once when the estimated
+  cost of all accounts reaches it. For this it counts new chats about once an hour in the background.
+  Without a budget it doesn't.
 
 ## 0.3.1
 

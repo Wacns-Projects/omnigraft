@@ -62,6 +62,9 @@ internal sealed class Settings
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
+    /// The budget warning already shown: its month and amount.
+    public string BudgetTold { get; set; } = "";
+
     public static Settings Load(string root)
     {
         var settings = new Settings();
@@ -85,6 +88,7 @@ internal sealed class Settings
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
+        settings.BudgetTold ??= "";
         settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         // An app that OmniGraft got since then comes last.
         settings.AppOrder = (settings.AppOrder ?? []).Where(Enum.IsDefined).Union(Enum.GetValues<Provider>()).ToList();

@@ -6,8 +6,9 @@ namespace OmniGraft.Core;
 public sealed record TokenCount(IReadOnlyList<TokenUse> Uses, DateTimeOffset Whole);
 
 /// <summary>Counts each account's tokens and remembers them, so that only what is new has to be read. The counts of
-/// a chat stay after the app deletes it. They are kept in the tokens folder: times, models, folder names and numbers.</summary>
-public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
+/// a chat stay after the app deletes it. They are kept in the tokens folder: times, models, folder names and numbers.
+/// With the store, nothing is written for an account that is in no list any more, whoever removed it.</summary>
+public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, AccountStore? store = null)
 {
     // Another number makes everything be counted again.
     private const int Version = 1;
@@ -41,7 +42,12 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
     {
         if (!Supports(account.Provider)) return new([], DateTimeOffset.MinValue);
         turn.Wait(cancel);
-        try { return Count(account, progress, cancel); }
+        try
+        {
+            // The turn is given even after a cancel, when both come together.
+            cancel.ThrowIfCancellationRequested();
+            return Count(account, progress, cancel);
+        }
         finally { turn.Release(); }
     }
 
@@ -93,9 +99,11 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null)
     }
 
     /// Unless the account's files were deleted meanwhile: a new one of that name would begin with these counts.
-    private static void SaveFor(Account account, string path, Index index)
+    private void SaveFor(Account account, string path, Index index)
     {
-        if (account.IsDefault || Directory.Exists(account.HomeDir)) Save(path, index);
+        if (!account.IsDefault && !Directory.Exists(account.HomeDir)) return;
+        if (store is null) Save(path, index);
+        else store.WhileCounted(account, () => Save(path, index));
     }
 
     /// Drops what was counted, so that the next Update counts again. Chats the app has deleted are then gone from the totals.

@@ -1289,6 +1289,61 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
+    [InlineData(304, 1)]
+    [InlineData(720, 1)]
+    [InlineData(580, 2)]
+    [InlineData(1440, 2)]
+    public void A_budget_is_saved_with_Enter_and_answers_beside_its_button(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new DemoBackend();
+            backend.ChangeTokenChoices(c => c with { Budget = null });
+            var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            window.Show();
+            async Task Settled()
+            {
+                while (!model.CanCount) await Task.Delay(20);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            await Settled();
+            T Named<T>(string name) => (T)window.FindName(name);
+            var (card, box, answer, month) = (Named<Border>("BudgetCard"), Named<TextBox>("BudgetBox"), Named<TextBlock>("BudgetAnswer"), Named<TextBlock>("MonthText"));
+            var (bar, bell) = (Named<ProgressBar>("MonthBar"), Named<CheckBox>("BudgetBell"));
+            Assert.Equal((false, false, false, true), (answer.IsVisible, month.IsVisible, bar.IsVisible, bell.IsChecked));
+            void Enter() => box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+            async Task Fits()
+            {
+                await Settled();
+                foreach (var part in Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).Concat<FrameworkElement>([box, bell, Named<Button>("BudgetButton")]))
+                    Assert.InRange(part.TransformToAncestor(card).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, card.ActualWidth);
+                // In sight, as the person's eyes are on the button.
+                var scroller = Named<ScrollViewer>("Scroller");
+                Assert.InRange(answer.TransformToAncestor(scroller).Transform(new(0, answer.ActualHeight)).Y, 0, scroller.ViewportHeight + 1);
+            }
+            box.Text = "a lot";
+            Enter();
+            await Fits();
+            Assert.StartsWith("“a lot” isn’t an amount.", answer.Text);
+            box.Text = "0.01";
+            Enter();
+            while (model.Month is null) await Task.Delay(20);
+            await Fits();
+            Assert.Equal(("Saved.", 100, true), (answer.Text, bar.Value, bar.IsVisible));
+            Assert.EndsWith(" of $0.01. The budget is reached.", month.Text);
+            Assert.Equal(month.Text, AutomationProperties.GetName(bar));
+            Assert.Equal("Budget for a month, in USD", AutomationProperties.GetName(box));
+            bell.IsChecked = false;
+            Assert.False(backend.LoadTokenChoices().TellBudget);
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     public void The_bottom_bar_leaves_most_of_the_smallest_window_to_the_figures(double scale) => OnWindowThread(async () =>

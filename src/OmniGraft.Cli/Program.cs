@@ -290,7 +290,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     // First, because a count takes longer than finding out that these can't be read.
     var choices = TokenChoices.Load(store.Root);
     var prices = new PriceTable(choices);
-    var log = new TokenLog(store.Root);
+    var log = new TokenLog(store.Root, store: store);
     var uses = new List<(Account Account, TokenUse Use)>();
     foreach (var account in accounts)
     {
