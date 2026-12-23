@@ -44,7 +44,7 @@ internal class DemoBackend : IBackend
     public bool Installed(Provider provider) => provider != Provider.Antigravity || antigravity;
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false)).ToList(); }
 
-    public SignIn ReadSignIn(Account a) => Id(a) switch
+    public SignIn ReadSignIn(Account a) => a.LimitsOnly ? new(true, null) : Id(a) switch
     {
         "Claude/default" => new(true, null),
         "Claude/work" => new(true, null),
@@ -129,6 +129,11 @@ internal class DemoBackend : IBackend
     }
 
     public void BringLogin(Account account, Offer offer) { }
+
+    private readonly List<string> signIns = [@"C:\Users\you\.claude-client", @"C:\Users\you\.claude-night-shift"];
+    public IReadOnlyList<string> FindSignIns() { lock (gate) return signIns.Where(f => accounts.All(a => a.DataDir != f)).ToList(); }
+    public Account Watch(string folder) =>
+        Insert(Made(Provider.Claude, Check(Provider.Claude, System.IO.Path.GetFileName(folder).Trim('.'))) with { Imported = true, LimitsOnly = true, DataDir = folder, HomeDir = folder });
 
     public Account Rename(Account account, string name)
     {

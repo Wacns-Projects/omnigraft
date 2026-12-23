@@ -46,6 +46,20 @@ public sealed class LauncherTests : IDisposable
         _temp.Dispose();
     }
 
+    [Fact]
+    public void A_folder_added_for_its_limits_is_left_out_while_the_usual_Claude_uses_it()
+    {
+        Set("CLAUDE_CONFIG_DIR", null);
+        var folder = _temp.Folder(".claude-work");
+        File.WriteAllText(Path.Combine(folder, ".credentials.json"), "{}");
+        var store = new AccountStore(_temp.At("omnigraft"));
+        store.Watch(folder, _ => new HashSet<string>());
+        Assert.Contains(store.All(), a => a.LimitsOnly);
+        Set("CLAUDE_CONFIG_DIR", folder);
+        Assert.DoesNotContain(store.All(), a => a.LimitsOnly);
+        Assert.Single(store.Saved());
+    }
+
     private static Account Extra(Provider provider) =>
         new() { Provider = provider, Name = "work", DataDir = Data, HomeDir = Home };
 

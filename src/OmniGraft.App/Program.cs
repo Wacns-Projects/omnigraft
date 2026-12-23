@@ -253,7 +253,7 @@ internal static class Screenshot
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model),
-            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model),
+            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);

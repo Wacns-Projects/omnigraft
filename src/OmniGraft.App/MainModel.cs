@@ -663,7 +663,8 @@ internal sealed class MainModel : Observable
             if (row.SignIn.SignedIn == false)
             {
                 Forget(row);
-                row.UsageNote = $"Usage shows here once you open this account and sign in. {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
+                row.UsageNote = account.LimitsOnly ? "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
+                    : $"Usage shows here once you open this account and sign in. {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
             // "Sign in first" is no longer true.
@@ -1212,6 +1213,20 @@ internal sealed class MainModel : Observable
         return null;
     }
 
+    public Task<IReadOnlyList<string>> FindSignInsAsync() => Task.Run(backend.FindSignIns);
+
+    /// Lists another tool's folder, to show the limits of the sign-in in it. Gives the account, or why not.
+    public async Task<(Account? Added, string Problem)> WatchAsync(string folder)
+    {
+        Account account;
+        try { account = await Task.Run(() => backend.Watch(folder)); }
+        catch (Exception e) { return (null, Problem.Describe(e, "The folder couldn’t be added.")); }
+        Show(account.Provider, true);
+        await LoadAsync();
+        if (Rows.FirstOrDefault(r => r.Account.DataDir == account.DataDir) is { } row) _ = ReadUsageAsync(row);
+        return (account, "");
+    }
+
     public async Task<string?> RenameAsync(AccountRow row, string name)
     {
         try { row.Account = await Task.Run(() => backend.Rename(row.Account, name)); }
@@ -1219,7 +1234,7 @@ internal sealed class MainModel : Observable
         edits++;
         // Other entries may name it.
         ShowUsage();
-        Say($"Renamed to “{row.Name}”. Desktop shortcuts made before this still use the old name.");
+        Say($"Renamed to “{row.Name}”.{(row.CanOpen ? " Desktop shortcuts made before this still use the old name." : "")}");
         return null;
     }
 
@@ -1264,7 +1279,7 @@ internal sealed class MainModel : Observable
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
-        Say(deleteFiles && !row.Account.Imported ? $"Removed “{row.Name}” and deleted its files." : $"Removed “{row.Name}” from the list. Its files are still there.");
+        Say(row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles && !row.Account.Imported ? $"Removed “{row.Name}” and deleted its files." : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
     }
 

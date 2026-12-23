@@ -72,6 +72,7 @@ public static class CodexSwitcher
     /// Gives an account the login the Switcher saved. The Switcher's own file is left as it is.
     public static void BringLogin(Login login, Account account)
     {
+        account.RefuseIfOnlyRead();
         if (IsRunning())
             throw new GraftException("Codex Account Switcher is running and could renew this login meanwhile. Quit it from its icon near the clock, then try again.");
         if (Running.Find(account) is not null)

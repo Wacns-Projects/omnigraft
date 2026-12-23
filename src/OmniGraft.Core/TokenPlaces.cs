@@ -10,7 +10,7 @@ public sealed record TokenPlace(Provider Provider, string Name, string Folder)
 /// <summary>Finds and checks the folders in TokenChoices.Places. Sign-ins in them are never opened.</summary>
 public static class TokenPlaces
 {
-    private const string NotHere = "Only folders on this PC can be counted, not those on a network or inside Linux.";
+    private const string NotHere = "Only folders on this PC can be used, not those on a network or inside Linux.";
 
     // By the text alone: looking for one of the others could start Linux or wait for another computer.
     internal static bool HasDrive(string path) =>
@@ -19,7 +19,7 @@ public static class TokenPlaces
     private static bool IsLocal(string path) => HasDrive(path) && new DriveInfo(path[..1]).DriveType != DriveType.Network;
 
     /// Such as on a drive that isn't connected. What was counted of it before still holds.
-    public static bool IsGone(Account account) => account.IsPlace && !(IsLocal(account.HomeDir!) && Directory.Exists(account.HomeDir));
+    public static bool IsGone(Account account) => (account.IsPlace || account.LimitsOnly) && !(IsLocal(account.HomeDir!) && Directory.Exists(account.HomeDir));
 
     /// The places to count beside these accounts. One that an account uses by now, or that another place holds, is left out, or its chats would count twice.
     public static IReadOnlyList<Account> Accounts(TokenChoices choices, IEnumerable<Account> accounts)
@@ -38,9 +38,7 @@ public static class TokenPlaces
     /// Which app the folder's chats are of, and its real path.
     public static (Provider Provider, string Folder) Look(string folder)
     {
-        if (!IsLocal(folder)) throw new GraftException(NotHere);
-        folder = Real(folder);
-        if (!IsLocal(folder)) throw new GraftException(NotHere);
+        folder = Local(folder);
         try
         {
             if (HoldsClaude(folder)) return (Provider.Claude, folder);
@@ -48,6 +46,14 @@ public static class TokenPlaces
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{folder} couldn't be read. {e.Message}"); }
         throw new GraftException("No chats of Claude Code or Codex were found there. Choose the .claude or .codex folder itself, and one that isn't kept online only.");
+    }
+
+    /// The real path of a folder on this PC. Refuses any other before looking for it.
+    internal static string Local(string folder)
+    {
+        if (!IsLocal(folder)) throw new GraftException(NotHere);
+        folder = Real(folder);
+        return IsLocal(folder) ? folder : throw new GraftException(NotHere);
     }
 
     /// Any folder can have one called projects, so there have to be chats where Claude Code puts them.
@@ -65,13 +71,21 @@ public static class TokenPlaces
         var places = choices.Places.Select(p => p.ToAccount()).ToList();
         if (Overlapping(folder, Folders([.. accounts, .. places])) is { } other)
             throw new GraftException($"This folder is the same as, inside or around one of {Providers.Label(other.Provider)} ({other.Name}), which is counted already.");
+        return choices with { Places = [.. choices.Places, new(provider, NameFor(folder, provider, accounts.Concat(places)), folder)] };
+    }
+
+    /// A name made from a folder's path that none of these accounts has.
+    internal static string NameFor(string folder, Provider provider, IEnumerable<Account> accounts)
+    {
         var own = Path.GetFileName(folder);
         // "D:\Old PC\.claude" is better known as "Old PC".
         if (own.ToLowerInvariant() is ".claude" or ".codex") own = Path.GetFileName(Path.GetDirectoryName(folder)) ?? "";
         if (!own.Any(char.IsAsciiLetterOrDigit)) own = "folder";
-        var name = ClaudeGraft.AccountName(own, accounts.Concat(places).Where(a => a.Provider == provider).Select(a => a.Name));
-        return choices with { Places = [.. choices.Places, new(provider, name, folder)] };
+        return ClaudeGraft.AccountName(own, accounts.Where(a => a.Provider == provider).Select(a => a.Name));
     }
+
+    /// The account that uses this folder, or one inside or around it. The usual accounts of Claude and ChatGPT are always asked too.
+    internal static Account? UserOf(string folder, IEnumerable<Account> accounts) => Overlapping(folder, Folders(accounts));
 
     public static TokenChoices Without(TokenChoices choices, TokenPlace place) => choices with { Places = choices.Places.Where(p => !IsSame(p, place)).ToList() };
 

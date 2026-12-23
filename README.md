@@ -41,6 +41,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Choose which apps and limits to show and in what order, keep some limits at the top, and choose how
   often they are read.
 - See credits and extra spending, where Claude or ChatGPT reports them.
+- Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
 - Check every limit from a small panel near the clock.
 - Be told when a limit is low, used up or back.
 
@@ -210,7 +211,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - OmniGraft has no server, no analytics and no account of its own.
 - Your account list, settings and extra accounts are kept in
   `%USERPROFILE%\.omnigraft` on your PC. Outside it, OmniGraft adds only a
-  Start menu entry for each extra account, the desktop shortcuts you ask for and, if you
+  Start menu entry for each extra account it can open, the desktop shortcuts you ask for and, if you
   turn it on, an entry to start with Windows.
   Velopack, which installs it, may also keep a log in `%LOCALAPPDATA%\velopack`.
 - It reads the email address in a ChatGPT account's saved sign-in, and until when the
@@ -243,6 +244,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   service asked for that, so that the app and the command together read it at most once a minute.
   Entries signed in to the same ChatGPT account have such a file together. It is named by a code
   made from the account's ID and email address, and says which entry's sign-in was used last.
+  It holds the same for each Claude sign-in for about a day, under a short code made from its access token, never the
+  token itself.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
   refresh token. The name of the plan is read from the same saved login. If the Claude app has
@@ -250,6 +253,11 @@ variables saved for your PC, so Claude Code inside it may use a saved
   `plan-usage-history.json` for the one in use. It never shows or sends which one that is. It
   saves a short code made from it, to notice when you change to another one. An account can
   have two of them, the app's and Claude Code's, and you can choose which one is used.
+- Under **Settings > Other folders** it can also show the limits of Claude sign-ins that other tools keep
+  in folders of their own. It looks for `.claude…` folders in your user folder only when you open that
+  window, and reads the sign-in in a folder only when you add it and to check its usage. The access token is used in the
+  same way, only to ask `api.anthropic.com`. When you add a folder, its token is compared on this PC with those of your
+  other Claude accounts, so that no sign-in is listed twice. Nothing is copied from the folder or changed in it.
 - To read ChatGPT and Antigravity usage, it runs `codex` or `agy` as that account
   and reads the answer. Those programs contact their own services, and may renew
   their own saved sign-in as they do in normal use.

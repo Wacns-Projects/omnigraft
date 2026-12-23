@@ -151,7 +151,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private string App => Providers.Label(account.Provider);
     public string Name => account.IsDefault ? "Default" : account.Name;
     public string FullName => account.IsDefault ? $"{App} default account" : $"{App} account {account.Name}";
-    public string Origin => account.IsDefault ? $"{App}’s own account" : account.Imported ? "From Claude Graft" : "";
+    public string Origin => account.IsDefault ? $"{App}’s own account" : account.LimitsOnly ? "Limits only, from another folder" : account.Imported ? "From Claude Graft" : "";
     public string Identity => signIn switch
     {
         null => "Checking sign-in…",
@@ -161,7 +161,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
         { SignedIn: true } => "Signed in",
         _ => "Can’t tell whether it’s signed in",
     };
-    public string State => isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
+    public string State => account.LimitsOnly ? "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
@@ -169,6 +169,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Note => account.Note ?? "";
     /// The default account is the app's own, so it can't be renamed, moved or removed here.
     public bool IsExtra => !account.IsDefault;
+    /// False for a folder of another tool, of which only the limits are shown.
+    public bool CanOpen => !account.LimitsOnly;
+    public bool OpensApart => IsExtra && CanOpen;
 
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
         new[] { FullName, Origin, Group, Note, PlanText, hidesEmail ? "" : Identity }.Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase)));

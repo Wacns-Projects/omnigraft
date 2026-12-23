@@ -140,6 +140,10 @@
           </ComboBox>
         </DockPanel>
         <CheckBox Content="Refresh o_pen accounts every 3 minutes" IsChecked="{Binding OpenOnesMoreOften}" IsEnabled="{Binding RefreshesByTime}" />
+        <DockPanel Style="{StaticResource Line}">
+          <Button DockPanel.Dock="Right" Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />
+          <TextBlock Text="Show limits of Claude sign-ins in other folders" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+        </DockPanel>
         <CheckBox Content="Keep a history of limits on this PC, for 90 days" IsChecked="{Binding KeepHistory}" />
         <DockPanel LastChildFill="False">
           <Button DockPanel.Dock="Right" Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />

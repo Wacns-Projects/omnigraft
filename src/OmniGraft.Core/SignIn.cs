@@ -31,6 +31,8 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     {
         try
         {
+            // On a drive that isn't connected, nobody has signed out.
+            if (TokenPlaces.IsGone(account)) return Unknown;
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             return account.Provider switch
             {

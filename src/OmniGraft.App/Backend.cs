@@ -40,6 +40,10 @@ internal interface IBackend
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
+    /// Folders of other tools with a Claude sign-in in them that aren't in the list.
+    IReadOnlyList<string> FindSignIns();
+    /// Lists such a folder, only to show its limits.
+    Account Watch(string folder);
     Account Rename(Account account, string name);
     Account Describe(Account account, string group, string note, bool paused, string? readFrom);
     void Move(Account account, bool up);
@@ -119,6 +123,7 @@ internal sealed class LiveBackend : IBackend
 
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)
     {
+        accounts = accounts.Where(a => !a.LimitsOnly).ToList();
         var processes = Running.Snapshot();
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
         var open = accounts.Select(a => (Account: a, Id: Running.Find(a, processes, apps[a.Provider]))).Where(a => a.Id is not null).ToList();
@@ -159,25 +164,28 @@ internal sealed class LiveBackend : IBackend
         ? store.Import(offer.Provider, name, folder)
         : store.Add(offer.Provider, name, offer.Source);
     public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account);
+    public IReadOnlyList<string> FindSignIns() => OtherSignIns.Find(store.Saved());
+    public Account Watch(string folder) => store.Watch(folder);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
     public Account Describe(Account account, string group, string note, bool paused, string? readFrom) => store.Describe(account.Provider, account.Name, group, note, paused, readFrom);
     public void Move(Account account, bool up) => store.Move(account.Provider, account.Name, up);
 
     public void Remove(Account account, bool deleteFiles)
     {
-        if (Running.Find(account) is not null)
+        if (!account.LimitsOnly && Running.Find(account) is not null)
             throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
         store.Remove(account.Provider, account.Name, deleteFiles);
     }
 
     public string? Warning(Account account) => Launcher.Warning(account);
     public void Open(Account account) => Launcher.Open(account);
-    public CloseResult Close(Account account) => Running.Close(account, TimeSpan.FromSeconds(10));
-    public void Quit(Account account) => Running.Quit(account);
+    public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
+    public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
     public void OpenTerminal(Account account)
     {
+        account.RefuseIfOnlyRead();
         var tool = CommandTool.Find(AppContext.BaseDirectory, Environment.GetEnvironmentVariable("PATH") ?? "")
             ?? throw new GraftException("The omnigraft command isn't installed, so a terminal can't be opened as this account. " +
                                         "Put omnigraft.exe in a folder on your PATH and try again.");

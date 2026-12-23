@@ -38,7 +38,7 @@ public static class Shortcuts
             foreach (var file in Directory.GetFiles(folder, "*.lnk"))
             {
                 if (!OpensAny(file, launcherExe)
-                    || accounts.FirstOrDefault(a => !a.IsDefault && Opens(file, launcherExe, ArgumentsFor(a))) is not { } account
+                    || accounts.FirstOrDefault(a => a is { IsDefault: false, LimitsOnly: false } && Opens(file, launcherExe, ArgumentsFor(a))) is not { } account
                     || icon(account) is not { } own || Files.Same(Read(file).Icon, own)) continue;
                 var link = (IShellLink)new ShellLink();
                 ((IPersistFile)link).Load(file, 2); // 2: for reading and writing.
@@ -55,7 +55,7 @@ public static class Shortcuts
 
     internal static void Sync(IEnumerable<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
     {
-        var wanted = accounts.Where(a => !a.IsDefault).ToList();
+        var wanted = accounts.Where(a => a is { IsDefault: false, LimitsOnly: false }).ToList();
         try
         {
             if (Directory.Exists(folder))
@@ -84,6 +84,7 @@ public static class Shortcuts
     /// A shortcut of the same name that opens something else is left alone, and this one gets a number.
     public static string Create(Account account, string launcherExe, string folder, string? icon = null)
     {
+        account.RefuseIfOnlyRead();
         // Windows gives no Desktop inside an Antigravity account, and the current folder would be used instead.
         if (folder.Length == 0)
             throw new GraftException("Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal.");

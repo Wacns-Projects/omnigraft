@@ -74,6 +74,10 @@ Versions follow [Semantic Versioning](https://semver.org).
   `omnigraft tokens` and the budget count them too.
 - **Tokens and cost** also counts the usual Claude Code and Codex chats when the desktop app isn't
   installed.
+- See the limits of Claude sign-ins that other tools keep in folders of their own, such as
+  `.claude-work`, with **Settings > Other folders**. OmniGraft only reads there: it never opens, signs
+  in to or changes such a folder.
+- `omnigraft list --json` has a new field, `limitsOnly`.
 
 ## 0.3.1
 

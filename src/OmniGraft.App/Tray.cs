@@ -77,7 +77,7 @@ internal sealed class Tray : IDisposable
             foreach (var row in group.Rows)
                 items.Add(new Forms.ToolStripMenuItem("    " + row.TrayText, null, async (_, _) => await model.OpenAsync(row))
                 {
-                    Enabled = group.Installed, AccessibleName = $"Open {row.FullName}, {row.TrayText}",
+                    Enabled = group.Installed && row.CanOpen, AccessibleName = $"{(row.CanOpen ? "Open " : "")}{row.FullName}, {row.TrayText}",
                 });
         }
         items.Add(new Forms.ToolStripSeparator());

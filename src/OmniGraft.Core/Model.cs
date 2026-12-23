@@ -31,9 +31,17 @@ public sealed record Account
     /// The sign-in its limits are read with, one of LimitSource. Null, or a word from a newer version, means automatic.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ReadFrom { get; init; }
 
+    /// Another tool's folder that is only read, to show the limits of the sign-in in it. Nothing opens it or writes there.
+    /// DataDir and HomeDir are both that folder.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool LimitsOnly { get; init; }
+
     /// Only a folder whose tokens are counted, from TokenChoices.Places.
     [JsonIgnore] public bool IsPlace { get; init; }
     [JsonIgnore] public bool IsDefault => DataDir is null;
+
+    /// Why nothing but a reading is done with a folder that is LimitsOnly.
+    public const string OnlyRead = "OmniGraft only shows the limits of this account. Its folder belongs to another tool, so OmniGraft doesn't open it, sign in there or change anything in it.";
+    public void RefuseIfOnlyRead() { if (LimitsOnly) throw new GraftException(OnlyRead); }
 
     public static Account Default(Provider provider) => new() { Provider = provider, Name = DefaultName };
 }

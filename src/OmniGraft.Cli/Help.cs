@@ -27,7 +27,8 @@ internal static class Help
 
         Information
           usage [<app> [<name>]] [--json]    Show how much of each limit is left.
-                                             An account is read at most once a minute
+                                             An account is read at most once a minute. Folders of other tools,
+                                             added in the window under Settings, are listed by their name too
           tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API.
                                              Folders added in the window count too, by the name they have there.
                                              One with the same name as an account counts together with it

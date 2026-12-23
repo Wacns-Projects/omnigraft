@@ -49,7 +49,8 @@ public static class Running
     /// The main process holding an account's profile, if it is open.
     public static int? Find(Account account, IEnumerable<Entry> processes, Apps.Desktop? app)
     {
-        if (app is null) return null;
+        // Whether another tool has its folder open is no business of ours, nor is closing it.
+        if (app is null || account.LimitsOnly) return null;
         foreach (var process in processes)
         {
             // claude.exe is also the name of the command line; only the desktop app's own file counts.

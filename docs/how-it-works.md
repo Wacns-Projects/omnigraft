@@ -26,6 +26,9 @@ Renaming an account changes its name in the list, not its folder. An account
 imported from Claude Graft keeps its data where Claude Graft put it, so both tools
 can open it.
 
+A folder added under **Settings > Other folders** stays where it is too, and only its path is in
+`accounts.json`. See [Claude sign-ins in other folders](#claude-sign-ins-in-other-folders).
+
 OmniGraft uses your user folder and not AppData because Windows gives some apps a
 private copy of AppData. If one of those started OmniGraft, the accounts would end
 up in that private copy.
@@ -156,7 +159,9 @@ does. The app and `omnigraft usage` share this rule: if one of them has just rea
 the other leaves it alone and says when to try again. If the service doesn't say how long to
 wait, it is 5 minutes, and then 10, 20, 40 and 60 while it keeps refusing. A small file for
 each account in `checks` holds the time, how long to wait, how often in a row the service
-asked for that, a code for the entry whose sign-in was used and whether it got an answer. When nothing could be asked, for example because the login
+asked for that, a code for the entry whose sign-in was used and whether it got an answer. Claude's access tokens have such a file too, because another tool can copy a
+sign-in from one folder to another, and it must still be read only once a minute. Its name is a short code made from the token, which
+can't be turned back into it, and it is deleted after a day or so. When nothing could be asked, for example because the login
 has expired, the command can try again at once.
 
 Several ChatGPT entries can be signed in to the same account. OmniGraft sees that in the saved
@@ -202,6 +207,28 @@ account's checks turned off.
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.
 
+### Claude sign-ins in other folders
+
+Some tools keep a Claude sign-in in a folder of their own, such as `.claude-work`. **Settings > Other folders**
+finds folders in your user folder whose names begin with `.claude`, and you can choose any other one.
+OmniGraft goes by the files in it: `.credentials.json` of Claude Code, or `config.json` and `Local State` of the Claude app.
+An added folder shows in the list as "Limits only, from another folder", and `omnigraft usage` and `omnigraft list` show it too.
+Its chats count under **Tokens and cost**, like those of any account.
+
+OmniGraft only reads there. It has no Open button, terminal, shortcut or Start menu entry for such an account, doesn't look
+whether it is open, and never signs in there. The `open`, `close`, `run`, `login` and `shortcut` commands refuse
+it, and so does `remove --delete-data`. Removing it takes it off the list, with its past limits and token counts, and leaves the folder as it is.
+If you added the same folder under **Tokens and cost** too, its counts stay. When the sign-in has expired, use the
+tool the folder belongs to once.
+
+Only folders on this PC are taken, as for counting chats. Refused are a folder that is the same as, inside or around one
+in the list or OmniGraft's own, and one with the same access token as a Claude account in the list.
+Two separate sign-ins to one Claude account can't be told apart on this PC, so don't add both: each would be read once a minute.
+If another tool later copies one sign-in into two of the folders, it is still read only once a minute, and a wait Claude asked for holds for both.
+If your usual Claude Code is later set to use the folder, the entry is left out of the list for as long as that lasts.
+If the folder can't be found, such as on a drive that isn't connected, the last limits and counts stay.
+ChatGPT and Antigravity sign-ins can't be added, because their commands would run in the folder and could change it.
+
 ## Subscriptions
 
 **Subscriptions** is a list you type in yourself: a name, a price, whether it is paid each month or
@@ -230,7 +257,7 @@ The usual folders of Claude Code and Codex count as the default accounts, also w
 
 With **More > Other folders** you can add `.claude` and `.codex` folders that belong to no account here, such as
 those of an old PC. They are counted like an account, also by `omnigraft tokens` and for the budget, but
-are in no list of accounts, and nothing opens them or reads their limits. Only their chats, and how long Claude Code keeps those, are read, never a sign-in.
+are in no list of accounts, and nothing opens them or reads their limits. (To show limits, add the folder under **Settings** instead.) Only their chats, and how long Claude Code keeps those, are read, never a sign-in.
 OmniGraft takes only folders on this PC: a path that begins with `\\`, a network drive and a folder inside Linux are
 refused before anything is read. A link is followed to the real folder first. A folder that is the same
 as, inside or around one that is counted already is refused too, and is left out later if an account begins to use it.
@@ -347,5 +374,6 @@ them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_u
   while the account is open. If a file is in use, nothing is deleted.
 - Deleting never follows a link out of the account's folder, and never touches a
   folder that belongs to another tool.
+- A folder added only for its limits is never opened, changed or deleted.
 - If `accounts.json` cannot be read, OmniGraft changes nothing until it is fixed. The same holds
   for `subscriptions.json` and the list in it.

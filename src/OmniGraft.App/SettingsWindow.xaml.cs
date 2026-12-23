@@ -40,6 +40,8 @@ internal partial class SettingsWindow : Window
 
     private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = this }.ShowDialog();
 
+    private void ShowSignIns(object sender, RoutedEventArgs e) => new SignInsDialog(model) { Owner = this }.ShowDialog();
+
     private void Up(object sender, RoutedEventArgs e) => Move(sender, up: true);
     private void Down(object sender, RoutedEventArgs e) => Move(sender, up: false);
 

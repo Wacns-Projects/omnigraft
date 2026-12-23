@@ -23,7 +23,7 @@ internal partial class DetailsDialog : Window
         GroupBox.Text = row.Group;
         NoteBox.Text = row.Note;
         ChecksUsage.IsChecked = !row.Account.Paused;
-        Source.Visibility = row.Account.Provider == Provider.Claude ? Visibility.Visible : Visibility.Collapsed;
+        Source.Visibility = row.Account is { Provider: Provider.Claude, LimitsOnly: false } ? Visibility.Visible : Visibility.Collapsed;
         SourceChoice.SelectedValue = LimitSource.Known(row.Account.ReadFrom) ?? "";
         Loaded += (_, _) => GroupBox.Focus();
     }

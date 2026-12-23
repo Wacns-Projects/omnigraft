@@ -21,7 +21,9 @@ internal partial class RemoveDialog : Window
         {
             Choices.Visibility = Visibility.Collapsed;
             Explanation.Visibility = Visibility.Visible;
-            Explanation.Text = "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
+            Explanation.Text = row.Account.LimitsOnly
+                ? "The folder and the sign-in in it belong to another tool and stay as they are. OmniGraft forgets the limits it has kept, and the token counts unless you also added the folder under Tokens and cost."
+                : "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
         }
         if (row.IsOpen == true)
         {

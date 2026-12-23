@@ -49,8 +49,11 @@ public sealed class AccountStore(string root)
         var saved = Saved();
         var defaults = Defaults();
         return Enum.GetValues<Provider>()
-            .SelectMany(p => saved.Where(a => a.Provider == p).Prepend(defaults.GetValueOrDefault(p) ?? Account.Default(p))).ToList();
+            .SelectMany(p => saved.Where(a => a.Provider == p && !IsUsual(a)).Prepend(defaults.GetValueOrDefault(p) ?? Account.Default(p))).ToList();
     }
+
+    /// The usual Claude uses the folder by now, such as when CLAUDE_CONFIG_DIR was changed. Its sign-in would be read, and its chats counted, twice.
+    private static bool IsUsual(Account account) => account.LimitsOnly && TokenPlaces.UserOf(account.HomeDir!, []) is not null;
 
     /// The group, note, pause and chosen sign-in of each app's own account. Losing those must not hide the accounts themselves.
     private Dictionary<Provider, Account> Defaults()
@@ -147,6 +150,37 @@ public sealed class AccountStore(string root)
         return account;
     });
 
+    /// Lists a folder of another tool only to show the limits of the Claude sign-in in it. Nothing is written there.
+    public Account Watch(string folder) => Watch(folder, Usage.ClaudeLogins);
+
+    internal Account Watch(string folder, Func<Account, IReadOnlySet<string>> logins)
+    {
+        folder = OtherSignIns.Look(folder);
+        var own = Files.Real(Root);
+        if (Files.Same(folder, own) || Files.IsInside(folder, own) || Files.IsInside(own, folder))
+            throw new GraftException("OmniGraft keeps its own files there, so it can't be added.");
+        return Locked(list =>
+        {
+            if (TokenPlaces.UserOf(folder, list) is { } user)
+                throw new GraftException($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), {(user.IsDefault ? AlwaysThere(user) : "which is in the list already.")}");
+            var account = new Account
+            {
+                Provider = Provider.Claude, Name = TokenPlaces.NameFor(folder, Provider.Claude, list), Created = DateTimeOffset.UtcNow,
+                Imported = true, LimitsOnly = true, DataDir = folder, HomeDir = folder,
+            };
+            // Read as two accounts, one sign-in would be asked about more than once a minute.
+            var found = logins(account);
+            if (list.Append(Account.Default(Provider.Claude)).FirstOrDefault(a => a.Provider == Provider.Claude && logins(a).Overlaps(found)) is { } same)
+                throw new GraftException($"This folder has the same sign-in as Claude ({same.Name}), {(same.IsDefault ? AlwaysThere(same) : "whose limits are shown already.")}");
+            new LimitHistory(Root).Forget(account);
+            list.Add(account);
+            return account;
+        });
+    }
+
+    private static string AlwaysThere(Account account) =>
+        $"which needs no adding. The window shows it only while the {Providers.Label(account.Provider)} app is installed, but 'omnigraft usage' works without it.";
+
     public Account Rename(Provider provider, string from, string to) => Locked(list =>
     {
         var index = IndexOf(list, provider, from);
@@ -163,7 +197,9 @@ public sealed class AccountStore(string root)
     {
         var index = IndexOf(list, provider, name);
         var account = list[index];
-        if (IsOpen(account))
+        if (account.LimitsOnly && deleteData) throw new GraftException(Account.OnlyRead);
+        // Not even looked at in another tool's folder, where it could get in the way.
+        if (!account.LimitsOnly && IsOpen(account))
             throw new GraftException($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again.");
         if (deleteData)
         {
@@ -183,11 +219,19 @@ public sealed class AccountStore(string root)
             if (Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
         }
         // Nothing would show them again, not even a new account of this name.
-        new TokenLog(Root).Forget(account);
+        if (!IsCountedAnyway(account)) new TokenLog(Root).Forget(account);
         new LimitHistory(Root).Forget(account);
         list.RemoveAt(index);
         return account;
     });
+
+    /// The person added the same folder to count its chats, and those that are gone from it can't be counted again.
+    private bool IsCountedAnyway(Account account)
+    {
+        if (!account.LimitsOnly) return false;
+        try { return TokenChoices.Load(Root).Places.Any(p => p.Provider == account.Provider && Files.Same(p.Folder, account.HomeDir!)); }
+        catch (GraftException) { return true; }
+    }
 
     // Always the same name, so that removing again finds what an interrupted removal left.
     private static string Aside(string folder) => Files.Full(folder) + ".removing";
