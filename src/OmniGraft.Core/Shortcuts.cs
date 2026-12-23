@@ -20,19 +20,21 @@ public static class Shortcuts
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "OmniGraft accounts");
 
     /// Gives every extra account an entry in the Start menu, and takes away those of accounts that are gone.
-    public static void SyncStartMenu(IReadOnlyList<Account> accounts, string launcherExe)
+    /// True when a shortcut had to be repaired.
+    public static bool SyncStartMenu(IReadOnlyList<Account> accounts, string launcherExe)
     {
         string? Icon(Account account) => AccountIcon.For(account, AccountStore.DefaultRoot);
-        Sync(accounts, launcherExe, StartMenu, Icon);
-        Repair(accounts, launcherExe, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Icon);
-        Repair(accounts, launcherExe, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+        return Sync(accounts, launcherExe, StartMenu, Icon)
+            | Repair(accounts, launcherExe, Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Icon)
+            | Repair(accounts, launcherExe, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"), Icon);
     }
 
     /// Installing an update gives every shortcut to OmniGraft its own icon and app ID, the accounts' too.
-    internal static void Repair(IReadOnlyList<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
+    internal static bool Repair(IReadOnlyList<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
     {
-        if (!Directory.Exists(folder)) return;
+        var repaired = false;
+        if (!Directory.Exists(folder)) return repaired;
         try
         {
             foreach (var file in Directory.GetFiles(folder, "*.lnk"))
@@ -45,23 +47,29 @@ public static class Shortcuts
                 link.SetIconLocation(own, 0);
                 Taskbar.Identify(link, account);
                 ((IPersistFile)link).Save(file, true);
+                repaired = true;
+                SHChangeNotify(0x2000, 0x1005, file, 0); // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH: the taskbar remembers the old ID.
             }
         }
         // The shortcut still works, with a plainer icon.
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException) { }
+        return repaired;
     }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern void SHChangeNotify(int what, uint flags, string file, nint other);
 
     public static void ClearStartMenu(string launcherExe) => Sync([], launcherExe, StartMenu, _ => null);
 
-    internal static void Sync(IEnumerable<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
+    internal static bool Sync(IEnumerable<Account> accounts, string launcherExe, string folder, Func<Account, string?> icon)
     {
+        var repaired = false;
         var wanted = accounts.Where(a => a is { IsDefault: false, LimitsOnly: false }).ToList();
         try
         {
             if (Directory.Exists(folder))
                 foreach (var file in Directory.GetFiles(folder, "*.lnk"))
                     if (OpensAny(file, launcherExe) && !wanted.Any(a => Opens(file, launcherExe, ArgumentsFor(a)))) File.Delete(file);
-            Repair(wanted, launcherExe, folder, icon);
+            repaired = Repair(wanted, launcherExe, folder, icon);
             foreach (var account in wanted)
             {
                 var path = Path.Combine(folder, TitleFor(account) + ".lnk");
@@ -73,6 +81,7 @@ public static class Shortcuts
         }
         // The accounts can still be opened from OmniGraft.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { }
+        return repaired;
     }
 
     private static bool OpensAny(string path, string target)

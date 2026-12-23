@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.5
+
+- Fixed: after an update, OmniGraft could share the taskbar button of an account that was open.
+
 ## 0.3.4
 
 - Updates install without a window of their own, whose **OK** button did nothing. OmniGraft closes

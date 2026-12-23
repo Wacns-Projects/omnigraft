@@ -18,6 +18,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3.2 | History, subscriptions and deeper figures | Done |
 | 0.3.3 | Faster updates | Done |
 | 0.3.4 | Quieter updates | Done |
+| 0.3.5 | Separate taskbar buttons after an update | Done |
 | 0.4 | Find and read conversations | 4 |
 | 0.4.1 | A closer look at conversations | 9 |
 | 0.4.2 | Working agents | 4 |
@@ -164,6 +165,10 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.3.4: Quieter updates
 
 - [x] **Updates without an extra window**: OmniGraft closes, installs the update and opens again, and says so if that failed.
+
+## 0.3.5: Separate taskbar buttons after an update
+
+- [x] **Own button after an update**: OmniGraft no longer joins the taskbar button of an account that was open during the update.
 
 ## 0.4: Find and read conversations
 
