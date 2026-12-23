@@ -710,7 +710,7 @@ public sealed class UsageTests : IDisposable
     }
 
     private Task<UsageReport> ReadClaude(Web web, string? from = null, DateTimeOffset? now = null) =>
-        Usage.ReadClaudeAsync(Account(Provider.Claude) with { ReadFrom = from }, _root, _root, new HttpClient(web), now ?? Now, () => { }, default, _refused);
+        Usage.ReadClaudeAsync(Account(Provider.Claude) with { ReadFrom = from }, _root, _root, new HttpClient(web), now ?? Now, _ => { }, default, _refused);
 
     private void WriteCommandLineLogin(string token, int minutes) => File.WriteAllText(Path.Combine(_root, ".credentials.json"),
         $$$"""{"claudeAiOauth":{"accessToken":"{{{token}}}","refreshToken":"r","expiresAt":{{{Ms(minutes)}}}}}""");

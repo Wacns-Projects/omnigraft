@@ -15,7 +15,8 @@ public sealed class TooSoonException(string message, DateTimeOffset until, bool 
 
 /// <summary>Lets an account's usage be read at most once a minute, whether the app or the omnigraft command asks.
 /// Each account has a small file in the checks folder that says since when and for how long it is left alone.
-/// Entries signed in to one ChatGPT account have a file together too, found by SignIn.Allowance, which is "whose" here.</summary>
+/// Entries signed in to one ChatGPT account have a file together too, found by SignIn.Allowance, which is "whose" here.
+/// So has each sign-in OmniGraft itself reads with, because another tool can copy one from one account's folder to another's.</summary>
 public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
 {
     private static readonly TimeSpan AtMostEvery = TimeSpan.FromMinutes(1), LongestWait = TimeSpan.FromDays(1);
@@ -37,16 +38,19 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     /// Stands for SignIn.Allowance wherever something is saved about it.
     public static string CodeOf(string whose) => $"{TokenRecords.Hash(whose):x16}";
     /// The own file of every entry counts as well, as a sign-in can't always be read.
-    private List<string> Paths(Account account, string? whose, IReadOnlyList<Account>? same) =>
-        [.. whose is null ? [] : new[] { SharedPath(account, whose) }, .. (same ?? []).Prepend(account).Select(PathOf).Distinct()];
+    private List<string> Paths(Account account, string? whose, IReadOnlyList<Account>? same, string? signIn) =>
+        [.. whose is null ? [] : new[] { SharedPath(account, whose) }, .. (same ?? []).Prepend(account).Select(PathOf).Distinct(),
+            .. signIn is null ? [] : new[] { PathOf(signIn) }];
+    internal string PathOf(string signIn) => Path.Combine(root, "checks", $"sign-in-{signIn[..16].ToLowerInvariant()}.txt");
 
     /// Takes this minute's reading, or throws TooSoonException. "Same" are the entries signed in to the same account.
-    public void Take(Account account, string? whose = null, IReadOnlyList<Account>? same = null)
+    /// The sign-in is one OmniGraft itself reads with, given as a hash, never itself.
+    public void Take(Account account, string? whose = null, IReadOnlyList<Account>? same = null, string? signIn = null)
     {
         var files = new List<FileStream>();
         try
         {
-            foreach (var path in Paths(account, whose, same)) files.Add(Open(path));
+            foreach (var path in Paths(account, whose, same, signIn)) files.Add(Open(path));
             var saved = files.Select(Saved).ToList();
             if (saved.Where(s => s?.Until > now()).MaxBy(s => s!.Until) is { } held)
             {
@@ -55,6 +59,7 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
                 throw TooSoon(account, held);
             }
             foreach (var (file, mark) in files.Zip(saved)) Save(file, new(now(), AtMostEvery, false, mark?.Refusals ?? 0) { By = Code(account) });
+            if (signIn is not null) DropOld();
         }
         // Somebody else is taking it at this very moment.
         catch (IOException e) when (Files.IsInUse(e)) { throw TooSoon(account, new(now(), AtMostEvery, false, 0)); }
@@ -79,10 +84,10 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     }
 
     /// The service asked to be left alone. Returns for how long: 5, 10, 20, 40 and then 60 minutes when it doesn't say.
-    public TimeSpan Refused(Account account, TimeSpan? asked, string? whose = null, IReadOnlyList<Account>? same = null)
+    public TimeSpan Refused(Account account, TimeSpan? asked, string? whose = null, IReadOnlyList<Account>? same = null, string? signIn = null)
     {
         var wait = asked ?? Longer(1);
-        foreach (var path in Paths(account, whose, same))
+        foreach (var path in Paths(account, whose, same, signIn))
             try
             {
                 using var file = Files.Retry(() => Open(path));
@@ -102,9 +107,9 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     }
 
     /// The service answered, so its next refusal is a first one again.
-    public void Answered(Account account, string? whose = null, IReadOnlyList<Account>? same = null)
+    public void Answered(Account account, string? whose = null, IReadOnlyList<Account>? same = null, string? signIn = null)
     {
-        foreach (var path in Paths(account, whose, same))
+        foreach (var path in Paths(account, whose, same, signIn))
             try
             {
                 using var file = Files.Retry(() => Open(path));
@@ -118,6 +123,14 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     {
         try { Files.Retry(() => { File.Delete(PathOf(account)); return true; }); }
         catch (DirectoryNotFoundException) { }
+    }
+
+    /// Claude renews a sign-in every few hours, and no wait is longer than a day.
+    private void DropOld()
+    {
+        foreach (var path in Directory.GetFiles(Path.Combine(root, "checks"), "sign-in-*.txt").Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow - LongestWait - AtMostEvery))
+            try { File.Delete(path); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     private static FileStream Open(string path)

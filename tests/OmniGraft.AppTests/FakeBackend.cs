@@ -135,6 +135,10 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
     public Account Add(Provider provider, string name) => throw new NotSupportedException();
     public Account Import(string name, Offer offer) => imported = Made(name);
+    public List<string> SignIns { get; } = [];
+    public IReadOnlyList<string> FindSignIns() => SignIns;
+    public Account Watch(string folder) => !folder.Contains(".claude") ? throw new GraftException("No Claude sign-in was found there.")
+        : imported = new() { Provider = Provider.Claude, Name = "side", DataDir = folder, HomeDir = folder, Imported = true, LimitsOnly = true };
     public Exception? LoginProblem { get; set; }
     public List<string> Brought { get; } = [];
     public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }

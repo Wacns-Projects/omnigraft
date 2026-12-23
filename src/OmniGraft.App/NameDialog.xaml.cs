@@ -37,7 +37,7 @@ internal partial class NameDialog : Window
         var dialog = new NameDialog(owner, $"Rename {row.FullName}", "Rename", name => model.RenameAsync(row, name));
         dialog.AppPart.Visibility = Visibility.Collapsed;
         dialog.NameBox.Text = row.Name;
-        dialog.Hint.Text = "Only the name changes. The account stays signed in.";
+        dialog.Hint.Text = row.CanOpen ? "Only the name changes. The account stays signed in." : "Only the name in OmniGraft changes, not the folder.";
         return dialog;
     }
 

@@ -53,12 +53,16 @@ public static partial class Usage
         }.FirstOrDefault(f => File.Exists(Path.Combine(f, "Local State")) && File.Exists(Path.Combine(f, "config.json"))) ?? plain;
     }
 
-    /// Asks once, whatever the answer. A login that was refused is only remembered, so that the next reading can use the other one.
+    /// Take is given the hash of the token. Asks once, whatever the answer. A login that was refused is only remembered, so that the next reading can use the other one.
     internal static async Task<UsageReport> ReadClaudeAsync(Account account, string dataDir, string homeDir, HttpClient http,
-        DateTimeOffset now, Action take, CancellationToken cancel, ConcurrentDictionary<string, DateTimeOffset> refused)
+        DateTimeOffset now, Action<string> take, CancellationToken cancel, ConcurrentDictionary<string, DateTimeOffset> refused)
     {
-        var (token, source) = FindClaudeToken(dataDir, homeDir, now, account.ReadFrom, refused);
-        take();
+        ClaudeToken token;
+        string source;
+        try { (token, source) = FindClaudeToken(dataDir, homeDir, now, account.ReadFrom, refused); }
+        // The usual words tell the person to open the account, which OmniGraft doesn't do here.
+        catch (GraftException) when (account.LimitsOnly) { throw new GraftException("The Claude sign-in in this folder has expired or can't be used to read limits. " + UseItsTool); }
+        take(token.Hash);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -72,6 +76,7 @@ public static partial class Usage
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new GraftException(response.StatusCode switch
                 {
+                    HttpStatusCode.Unauthorized when account.LimitsOnly => "Claude didn't accept the sign-in in this folder. " + UseItsTool,
                     HttpStatusCode.Unauthorized => $"Claude didn't accept {LoginOf(source)}. {Renew(source)}",
                     var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
                 });
@@ -87,6 +92,16 @@ public static partial class Usage
         {
             throw new GraftException("Claude couldn't be reached. Check your internet connection.");
         }
+    }
+
+    private const string UseItsTool = "Use the tool the folder belongs to once, then try again.";
+
+    /// The access tokens an account has, by their hashes. Only to compare in memory: never shown or sent. Of the one in use, ReadGate saves a part.
+    internal static IReadOnlySet<string> ClaudeLogins(Account account)
+    {
+        var (dataDir, homeDir) = (account.DataDir ?? DefaultClaudeData(), account.HomeDir ?? DefaultClaudeHome);
+        return DesktopTokens(dataDir, out _).Append(CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json"))))
+            .OfType<ClaudeToken>().Select(t => t.Hash).ToHashSet();
     }
 
     /// At most a day, so that a wrong answer can't stop the checks for good. Zero says nothing useful.
@@ -159,7 +174,7 @@ public static partial class Usage
     /// A mark of the organisation whose limits the Claude app's login gives, as in UsageReport.Who. Looks only on this PC,
     /// so that it is known even when the service can't be asked. Null when it can't be told, or that login isn't to be used.
     public static string? OrganisationMark(Account account) =>
-        account.Provider != Provider.Claude || account.Paused || LimitSource.Known(account.ReadFrom) == LimitSource.Command ? null
+        account.Provider != Provider.Claude || account.Paused || TokenPlaces.IsGone(account) || LimitSource.Known(account.ReadFrom) == LimitSource.Command ? null
             : OrganisationMark(account, account.DataDir ?? DefaultClaudeData(), DateTimeOffset.UtcNow);
 
     internal static string? OrganisationMark(Account account, string dataDir, DateTimeOffset now)

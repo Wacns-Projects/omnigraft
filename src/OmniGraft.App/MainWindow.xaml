@@ -111,7 +111,7 @@
                     Visibility="{Binding CanFold, Converter={StaticResource Shown}}">
               <TextBlock x:Name="FoldIcon" Text="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
             </Button>
-            <Button Content="{Binding Action}" MinWidth="76" Click="OpenOrClose" IsEnabled="{Binding Installed}"
+            <Button x:Name="OpenButton" Content="{Binding Action}" MinWidth="76" Click="OpenOrClose" IsEnabled="{Binding Installed}"
                     AutomationProperties.Name="{Binding ActionSpoken}" />
             <Button Margin="6,0,0,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="ShowMenu"
                     AutomationProperties.Name="{Binding MenuSpoken}" ToolTip="More">
@@ -127,8 +127,8 @@
                   <MenuItem Header="Re_name…" Click="Rename" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Move _up" Click="MoveUp" Visibility="{Binding ShowsMove, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Move do_wn" Click="MoveDown" Visibility="{Binding ShowsMove, Converter={StaticResource Shown}}" />
-                  <MenuItem Header="Create _desktop shortcut" Click="CreateShortcut" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
-                  <MenuItem Header="Open _terminal as this account" Click="OpenTerminal" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="Create _desktop shortcut" Click="CreateShortcut" Visibility="{Binding OpensApart, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="Open _terminal as this account" Click="OpenTerminal" Visibility="{Binding OpensApart, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Show _folder" Click="ShowFolder" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <Separator Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <MenuItem Header="_Remove…" Click="Remove" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
@@ -139,6 +139,10 @@
         </Grid>
       </Border>
       <DataTemplate.Triggers>
+        <!-- Its place stays, so that the bars of all rows are as long. -->
+        <DataTrigger Binding="{Binding CanOpen}" Value="False">
+          <Setter TargetName="OpenButton" Property="Visibility" Value="Hidden" />
+        </DataTrigger>
         <DataTrigger Binding="{Binding IsFirst}" Value="True">
           <Setter TargetName="Line" Property="BorderThickness" Value="0" />
         </DataTrigger>

@@ -12,7 +12,7 @@
       <DataTemplate DataType="{x:Type local:AccountRow}">
         <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
           <DockPanel Margin="0,0,0,2">
-            <Button DockPanel.Dock="Right" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" Padding="10,2"
+            <Button DockPanel.Dock="Right" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" Padding="10,2" Visibility="{Binding CanOpen, Converter={StaticResource Shown}}"
                     FontSize="12" AutomationProperties.Name="{Binding PanelActionSpoken}" />
             <WrapPanel VerticalAlignment="Center">
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" />

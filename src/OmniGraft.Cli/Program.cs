@@ -116,20 +116,20 @@ static int List(Input input)
     try { processes = Running.Snapshot(); }
     catch (GraftException e) { Console.Error.WriteLine(e.Message); } // The rest of the list is still worth showing.
     var apps = Enum.GetValues<Provider>().ToDictionary(p => p, Apps.FindDesktop);
-    var rows = Store().All().Select(a => (Account: a, Open: processes is null ? (bool?)null : Running.Find(a, processes, apps[a.Provider]) is not null, Login: SignIn.Read(a))).ToList();
+    var rows = Store().All().Select(a => (Account: a, Open: processes is null ? (bool?)null : a.LimitsOnly ? null : Running.Find(a, processes, apps[a.Provider]) is not null, Login: SignIn.Read(a))).ToList();
     if (input.Has("--json"))
     {
         WriteJson(rows.Select(r => new
         {
             app = Providers.Key(r.Account.Provider), name = r.Account.Name, isDefault = r.Account.IsDefault,
             open = r.Open, signedIn = r.Login.SignedIn, email = r.Login.Email, group = r.Account.Group, note = r.Account.Note,
-            imported = r.Account.Imported, dataFolder = r.Account.DataDir, homeFolder = r.Account.HomeDir,
+            imported = r.Account.Imported, limitsOnly = r.Account.LimitsOnly, dataFolder = r.Account.DataDir, homeFolder = r.Account.HomeDir,
         }));
         return 0;
     }
     WriteTable(["APP", "NAME", "OPEN", "SIGNED IN"], rows.Select(r => new[]
     {
-        Providers.Label(r.Account.Provider), r.Account.Name, r.Open switch { true => "yes", false => "no", null => "unknown" },
+        Providers.Label(r.Account.Provider), r.Account.Name, r.Account.LimitsOnly ? "-" : r.Open switch { true => "yes", false => "no", null => "unknown" },
         r.Login.SignedIn switch { true => r.Login.Email ?? "yes", false => "no", null => "unknown" },
     }));
     return 0;
@@ -149,6 +149,7 @@ static int Add(Input input)
 static int Open(Input input)
 {
     var account = Chosen(input);
+    account.RefuseIfOnlyRead();
     if (Launcher.Warning(account) is { } warning) Console.Error.WriteLine(warning);
     Launcher.Open(account);
     Console.WriteLine($"Opening {Title(account)}.");
@@ -160,6 +161,7 @@ static int Open(Input input)
 static int Close(Input input)
 {
     var account = Chosen(input);
+    account.RefuseIfOnlyRead();
     if (Running.Find(account) is null)
     {
         Console.WriteLine($"{Title(account)} isn't open.");
@@ -196,6 +198,7 @@ static int Login(Input input)
     if (account.IsDefault)
         throw new GraftException("The default account is the one you already use, and signing in again here could sign you out of it. "
             + $"Sign in from {Providers.Label(account.Provider)} itself, or add another account with 'omnigraft add'.");
+    account.RefuseIfOnlyRead();
     switch (account.Provider)
     {
         case Provider.ChatGpt: return Launcher.Run(account, ["login"]);
@@ -366,7 +369,7 @@ static int Rename(Input input)
 {
     var renamed = Store().Rename(App(input.Words[0]), input.Words[1], input.Words[2]);
     Console.WriteLine($"Renamed '{input.Words[1]}' to {Title(renamed)}.");
-    Console.WriteLine($"A desktop shortcut with the old name no longer works. To make a new one, run '{Command("shortcut", renamed)}'.");
+    if (!renamed.LimitsOnly) Console.WriteLine($"A desktop shortcut with the old name no longer works. To make a new one, run '{Command("shortcut", renamed)}'.");
     return 0;
 }
 
@@ -374,9 +377,16 @@ static int Remove(Input input)
 {
     var account = Chosen(input);
     if (account.IsDefault) throw new GraftException("The default account belongs to the app itself and can't be removed.");
+    var delete = input.Has("--delete-data");
+    if (account.LimitsOnly)
+    {
+        if (delete) account.RefuseIfOnlyRead();
+        Store().Remove(account.Provider, account.Name, deleteData: false);
+        Console.WriteLine($"Removed {Title(account)} from the list. Its folder belongs to another tool and stays as it is: {account.HomeDir}");
+        return 0;
+    }
     RefuseIfOpen(account);
 
-    var delete = input.Has("--delete-data");
     // An imported account's data folder still belongs to the tool that made it.
     string[] own = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
     if (delete)
@@ -487,6 +497,7 @@ static int ImportSwitcher(bool withLogins)
 static int Shortcut(Input input)
 {
     var account = Chosen(input);
+    account.RefuseIfOnlyRead();
     var launcher = FindLauncher() ?? throw new GraftException(
         "OmniGraft.exe, which the shortcut would open, isn't in the folder above this command or beside it. Install OmniGraft again to put it back.");
     Console.WriteLine($"Created {Shortcuts.Create(account, launcher)}.");

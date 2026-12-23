@@ -15,11 +15,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 4 |
+| 0.3.2 | History, subscriptions and deeper figures | 3 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
-| 0.7 | Account care and moving to another PC | 50 |
+| 0.7 | Account care and moving to another PC | 51 |
 | 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -145,7 +145,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Pin limits**: Keeps chosen limits at the top of each account.
 - [x] **Team accounts**: Marks accounts on a Team, Business or Enterprise plan.
 - [x] **Organisation in use**: Reads the limits of the Claude organisation in use.
-- [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
+- [x] **Limits of Claude sign-ins in other folders**: Finds Claude sign-ins in other folders on the PC and shows their limits too, without changing the folders.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
 - [x] **List a shared ChatGPT account once**: Entries signed in to the same ChatGPT account are read once and show their limits once. Settings can show them at each entry instead.
@@ -232,6 +232,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.7: Account care and moving to another PC
 
+- [ ] **Limits of ChatGPT sign-ins in other folders**: Shows the limits of Codex sign-ins kept in other folders. First it must be clear that asking `codex` there can't change the folder or sign another copy out.
 - [ ] **Drag accounts into order**
 - [ ] **Several tags for one account**
 - [ ] **Hide account names too**: For sharing your screen.

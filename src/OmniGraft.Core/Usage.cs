@@ -27,10 +27,16 @@ public static partial class Usage
     internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default,
         IReadOnlyList<Account>? all = null, Func<Account, Action, CancellationToken, Task<UsageReport>>? codex = null)
     {
-        var signIn = SignIn.Read(account);
-        if (signIn.SignedIn == false)
-            throw new GraftException("Not signed in yet. Open this account and sign in once.");
-        var whose = signIn.Allowance;
+        if (account.LimitsOnly)
+        {
+            // The other apps' commands could write in the folder.
+            if (account.Provider != Provider.Claude) throw new GraftException("Only Claude sign-ins can be shown from other folders.");
+            if (TokenPlaces.IsGone(account)) throw new GraftException($"{account.HomeDir} can't be found now.");
+        }
+        var saved = SignIn.Read(account);
+        if (saved.SignedIn == false)
+            throw account.LimitsOnly ? new GraftException("There is no Claude sign-in in this folder now. Sign in with the tool it belongs to.") : new GraftException("Not signed in yet. Open this account and sign in once.");
+        var whose = saved.Allowance;
         List<Account> same = [];
         if (whose is not null && all is not null)
         {
@@ -39,22 +45,23 @@ public static partial class Usage
             account = gate.Choose(whose, account, same.Where(a => !a.Paused).ToList());
         }
         // Called last, so that a login or a command that can't be used doesn't cost the minute.
-        void Take() => gate.Take(account, whose, same);
+        string? signIn = null;
+        void Take(string? hash) => gate.Take(account, whose, same, signIn = hash);
         try
         {
             var report = account.Provider switch
             {
-                Provider.ChatGpt => await (codex ?? ReadCodexAsync)(account, Take, cancel),
+                Provider.ChatGpt => await (codex ?? ReadCodexAsync)(account, () => Take(null), cancel),
                 Provider.Claude => await ReadClaudeAsync(account, account.DataDir ?? DefaultClaudeData(),
                     account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, RefusedLogins),
-                _ => new(await ReadAntigravityAsync(account, Take, cancel)),
+                _ => new(await ReadAntigravityAsync(account, () => Take(null), cancel)),
             };
-            gate.Answered(account, whose, same);
+            gate.Answered(account, whose, same, signIn);
             return report;
         }
         catch (BusyException e)
         {
-            throw new BusyException(e.Message, gate.Refused(account, e.Wait, whose, same));
+            throw new BusyException(e.Message, gate.Refused(account, e.Wait, whose, same, signIn));
         }
     }
 

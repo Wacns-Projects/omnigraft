@@ -120,6 +120,7 @@ public static class Launcher
     internal static void Prepare(Account account, string realHome, IReadOnlyDictionary<string, string> moved)
     {
         if (account.IsDefault) return;
+        account.RefuseIfOnlyRead();
         if (account.Imported && !Directory.Exists(account.DataDir))
             throw new GraftException($"{account.DataDir} is missing. It belongs to the tool it was imported from.");
         Directory.CreateDirectory(account.DataDir!);
@@ -141,6 +142,7 @@ public static class Launcher
     /// Opens the desktop app, or brings it forward if it is already open.
     public static void Open(Account account)
     {
+        account.RefuseIfOnlyRead();
         var app = Apps.RequireDesktop(account.Provider);
         Prepare(account);
         var plan = DesktopPlan(account, app);
@@ -219,6 +221,7 @@ public static class Launcher
     /// Runs the vendor's command in this console and returns its exit code.
     public static int Run(Account account, IReadOnlyList<string> args)
     {
+        account.RefuseIfOnlyRead();
         var exe = Apps.Cli(account.Provider);
         Prepare(account);
         var start = StartInfo(CliPlan(account, exe, args));
