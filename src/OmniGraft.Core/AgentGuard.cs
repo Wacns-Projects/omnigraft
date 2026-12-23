@@ -25,7 +25,8 @@ public sealed partial class AgentGuard
         public DateTimeOffset Open;
         public int Failures;
         public DateTimeOffset Counted = DateTimeOffset.MinValue, CostTold = DateTimeOffset.MinValue;
-        public DateTime CountedAt;
+        /// Windows gives two changes right after each other the same time, so the size is compared too.
+        public (DateTime Time, long Size) CountedAt;
         public readonly Queue<(DateTimeOffset At, long Length)> Sizes = [];
         /// So that each is told once.
         public readonly HashSet<string> Told = new(StringComparer.OrdinalIgnoreCase);
@@ -99,9 +100,9 @@ public sealed partial class AgentGuard
             while (time - its.Sizes.Peek().At > Hour) its.Sizes.Dequeue();
             if (about.Length - its.Sizes.Peek().Length > FastGrowth && its.Told.Add("size")) found("its record grew by more than 500 MB within an hour");
         }
-        if (rules.Cost > 0 && now() - its.Counted > CountsAgain && its.CountedAt != about.LastWriteTimeUtc && now() - its.CostTold > Hour)
+        if (rules.Cost > 0 && now() - its.Counted > CountsAgain && its.CountedAt != (about.LastWriteTimeUtc, about.Length) && now() - its.CostTold > Hour)
         {
-            (its.Counted, its.CountedAt) = (now(), about.LastWriteTimeUtc);
+            (its.Counted, its.CountedAt) = (now(), (about.LastWriteTimeUtc, about.Length));
             if (SpentInAnHour(agent, file, rules.Prices, cancel) >= rules.Cost) { its.CostTold = now(); found($"used tokens worth more than ${rules.Cost} within an hour, at API prices"); }
         }
 
