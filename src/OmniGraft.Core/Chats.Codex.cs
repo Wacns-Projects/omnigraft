@@ -294,6 +294,52 @@ internal sealed partial class CodexChats : ChatReader
         return found.OrderBy(h => h.Started ?? h.Last).ToList();
     }
 
+    /// Its files and those of every helper agent under it, its own first: all that Codex removes with it.
+    internal static IReadOnlyList<string> Belonging(Chat chat, CancellationToken cancel)
+    {
+        var (records, heads) = (Records(chat.Home).ToList(), new Dictionary<Record, Head>());
+        Crew.ForEachFile(records, r => r.File.FullName, record =>
+        {
+            try { if (HeadOf(record.File.FullName) is { } head) lock (heads) heads[record] = head; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        }, cancel);
+        var under = heads.Select(h => (Parent: ParentOf(h.Value.Meta), Child: h.Key.Id)).Concat(Edges(TokenRecords.Home(chat.Home))).Where(e => e.Parent is not null).ToLookup(e => e.Parent!, e => e.Child, StringComparer.OrdinalIgnoreCase);
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { chat.Id };
+        for (var next = new Queue<string>(ids); next.TryDequeue(out var id);)
+            foreach (var child in under[id]) if (ids.Add(child)) next.Enqueue(child);
+        var its = records.Where(r => ids.Contains(r.Id)).OrderBy(r => !Files.Same(r.File.FullName, chat.File)).ThenBy(r => !r.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (heads.Any(h => !ids.Contains(h.Key.Id) && h.Value.Base is { } from && its.Any(r => r.Id.Equals(from.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(from.Id, StringComparison.OrdinalIgnoreCase))))
+            throw new GraftException("Another conversation goes on from this one and couldn't be read without it, so it wasn't deleted. Delete that one first.");
+        foreach (var record in its)
+        {
+            // Codex can keep pictures beside a record, and would delete them with it.
+            using var stream = ChatFiles.Open(record.File.FullName, out _);
+            var apart = false;
+            TokenRecords.EachLine(stream, (line, _) => !(apart = line.Span.IndexOf("@codex-rollout-image:"u8) >= 0), cancel);
+            if (apart) throw new GraftException("Codex keeps pictures of this conversation in a way that OmniGraft can't restore, so it wasn't deleted. You can delete it in ChatGPT.");
+        }
+        return its.Select(r => Files.Full(r.File.FullName)).ToList();
+    }
+
+    private static string? ParentOf(JsonElement meta) => (meta.Field("source").Field("subagent").Field("thread_spawn").Field("parent_thread_id") ?? meta.Field("parent_thread_id")).Text();
+
+    private static IReadOnlyList<(string? Parent, string Child)> Edges(string home)
+    {
+        var file = Path.Combine(home, "state_5.sqlite");
+        if (!File.Exists(file)) return [];
+        try
+        {
+            using var database = Sqlite.Open(file);
+            return database.HasColumn("thread_spawn_edges", "child_thread_id") ? database.Read("SELECT parent_thread_id, child_thread_id FROM thread_spawn_edges", row => (row.Text(0), row.Text(1) ?? "")) : [];
+        }
+        catch (IOException) { throw new GraftException("Codex's list of conversations couldn't be read, so nothing was deleted. Try again in a moment."); }
+    }
+
+    /// The name a person gave it, or null.
+    internal static string? NameOf(Chat chat) => Names(TokenRecords.Home(chat.Home)).GetValueOrDefault(chat.Id) is { } name && !string.IsNullOrWhiteSpace(name) ? name : null;
+
+    internal static string? IdOf(string file) => FileName().Match(Path.GetFileName(file) is var name && name.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name) is { Success: true } ids ? ids.Groups[1].Value : null;
+
     /// The other records of the chat, from before it was taken back, and the chats that begin with a part of this one or that this one begins with.
     public override IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
     {

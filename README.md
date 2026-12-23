@@ -81,7 +81,8 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See which sessions of Claude Code and Codex are working, have finished or wait for you, with their last steps, and go to their window.
 - Keep the PC from going to sleep while they work, or for some hours.
 - Be told when one waits for you, has finished or does something risky.
-- Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text. OmniGraft itself never changes a conversation.
+- Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text.
+- Delete conversations of Claude and ChatGPT from this PC, and bring them back. Apart from that, OmniGraft never changes a conversation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">

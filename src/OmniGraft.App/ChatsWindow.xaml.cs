@@ -28,7 +28,7 @@ internal partial class ChatsWindow : Window
     {
         DataContext = this.model = model;
         asked = Asked;
-        (ChooseExport, Confirm) = (AskForExport, text => MessageBox.Show(this, text, "Remove export", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
+        (ChooseExport, Confirm) = (AskForExport, (title, text) => MessageBox.Show(this, text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
@@ -168,7 +168,7 @@ internal partial class ChatsWindow : Window
 
     private void Open(StepPlace? place)
     {
-        if (model.Selected is not { } row) return;
+        if (model.Selected is not { Chat.Deleted: null } row) return;
         place ??= row.Hits.Count > 0 ? row.Hits[0].Place : null;
         OpenChat(row.Chat, place is null ? "" : model.Search.Trim(), place);
     }
@@ -198,6 +198,7 @@ internal partial class ChatsWindow : Window
     {
         var menu = new ContextMenu();
         void Add(string text, Action act) { var item = new MenuItem { Header = text }; item.Click += (_, _) => act(); menu.Items.Add(item); }
+        if (its.Any(r => r.Chat.Deleted is not null)) { AddForDeleted(its.Select(r => r.Chat).Where(c => c.Deleted is not null).ToList(), Add); return menu; }
         var (pin, hide, many) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1 ? $" {its.Count:N0} conversations" : "");
         Add((pin ? "_Pin" : "Un_pin") + many, () => model.Sort(its, n => n with { Pinned = pin }));
         // Of several, one name would say nothing.
@@ -212,12 +213,33 @@ internal partial class ChatsWindow : Window
                 var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{copies.Count:N0} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{last:N0} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
                 if (MessageBox.Show(this, text, "Delete copy", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.ForgetKeptAsync(copies);
             });
+        if (its.Select(r => r.Chat).Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(chats.Count > 1 ? $"_Delete {chats.Count:N0} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
         return menu;
     }
 
+    private async Task DeleteAsync(IReadOnlyList<Chat> chats)
+    {
+        if (await model.NotesOnDeletingAsync(chats) is not { } notes) return;
+        var (one, they) = (chats.Count == 1, chats.Count == 1 ? "It goes" : "They go");
+        var text = $"Delete {(one ? $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(chats[0].Title, 80) : "Without a title")}”" : $"{chats.Count:N0} conversations")}?\n\n{they} from Claude Code and the Claude app’s list, with {(one ? "its" : "their")} helper agents and the earlier versions of files that Claude Code saved. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nThe prompts you typed stay in Claude Code’s own history.";
+        if (Confirm(one ? "Delete conversation" : "Delete conversations", string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
+    }
+
+    private void AddForDeleted(IReadOnlyList<Chat> chats, Action<string, Action> add)
+    {
+        var many = chats.Count > 1 ? $" {chats.Count:N0} conversations" : "";
+        add("_Restore" + many, async () => await model.RestoreAsync(chats));
+        if (chats.Any(c => c.Deleted is { IsWhole: false })) add("_Finish deleting", async () => await model.FinishDeletingAsync(chats));
+        if (chats.All(c => c.Deleted is { IsWhole: true })) add(many.Length > 0 ? $"_Delete{many} for good…" : "_Delete for good…", async () =>
+        {
+            if (Confirm("Delete for good", $"Move {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nOmniGraft can’t restore {(many.Length > 0 ? "them" : "it")} after that.")) await model.ForgetDeletedAsync(chats);
+        });
+    }
+
+
     /// Replaced by tests, which can't answer a dialog.
     internal Func<IReadOnlyList<string>> ChooseExport { get; set; }
-    internal Func<string, bool> Confirm { get; set; }
+    internal Func<string, string, bool> Confirm { get; set; }
 
     private IReadOnlyList<string> AskForExport()
     {
@@ -246,7 +268,7 @@ internal partial class ChatsWindow : Window
             var remove = new MenuItem { Header = $"Remove “{export.Name}”…" };
             remove.Click += async (_, _) =>
             {
-                if (Confirm($"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
+                if (Confirm("Remove export", $"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
             };
             menu.Items.Add(remove);
         }

@@ -175,6 +175,55 @@ public sealed class ChatsModelTests
         Assert.Equal((0, 3), (model.Exports.Count, model.Rows.Count));
     }
 
+    [Fact]
+    public async Task Deleted_ones_have_a_view_of_their_own_and_come_back()
+    {
+        await Task.Yield();
+        var home = Path.Combine(Path.GetTempPath(), "og-none");
+        var work = Work with { HomeDir = home };
+        Chat In(string id, string title, double ago) => Made(work, id, title, ago) with { File = Path.Combine(home, "projects", "p", id + ".jsonl") };
+        const string one = "00000000-0000-4000-8000-000000000001", two = "00000000-0000-4000-8000-000000000002";
+        var backend = new FakeBackend { Conversations = { ["work"] = new([In(one, "One", 1), In(two, "Two", 2)]) } };
+        var model = Model(backend);
+        await model.LoadAsync();
+        Assert.DoesNotContain(model.ViewChoices, c => c.Key == ChatsModel.Deleted);
+        backend.DeleteProblem = new GraftException("This conversation is open in Claude Code.");
+        await model.DeleteAsync([model.Rows[0].Chat]);
+        Assert.Contains("is open in Claude Code", model.Kept);
+        Assert.Equal(["One", "Two"], Titles(model));
+
+        backend.DeleteProblem = null;
+        await model.DeleteAsync([model.Rows[0].Chat]);
+        Assert.StartsWith("1 conversation is deleted.", model.Kept);
+        Assert.Equal(["Two"], Titles(model));
+        model.View = ChatsModel.Deleted;
+        Assert.Equal(["One"], Titles(model));
+        Assert.Contains("deleted today", model.Rows[0].Detail);
+        Assert.Contains("room", model.Status);
+        model.Selected = model.Rows[0];
+        Assert.Equal((false, true), (model.CanOpen, model.CanSort));
+        model.Search = "tw";
+        Assert.Empty(model.Rows);
+        model.Search = "";
+        model.Account = $"Claude/{Usual.DataDir}";
+        Assert.Empty(model.Rows);
+        model.Account = "";
+
+        await model.RestoreAsync([model.Rows[0].Chat]);
+        Assert.Equal("1 conversation is back.", model.Kept);
+        // Nothing is left there, so all are shown again.
+        Assert.Equal((ChatsModel.Current, 2), (model.View, model.Rows.Count));
+
+        backend.Deleted.Add(In(one, "One", 1) with { Deleted = new("x", AppTests.Now, false) });
+        await model.LoadAsync();
+        model.View = ChatsModel.Deleted;
+        Assert.Contains("interrupted", model.Rows[0].Detail);
+        await model.ForgetDeletedAsync([model.Rows[0].Chat]);
+        Assert.Single(backend.Deleted);
+        await model.FinishDeletingAsync([model.Rows[0].Chat]);
+        Assert.Single(backend.Finished);
+    }
+
     private static string TokenHome(Account account) => account.HomeDir!;
 
     [Theory]

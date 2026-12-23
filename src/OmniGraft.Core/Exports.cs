@@ -30,8 +30,9 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         foreach (var folder in Directory.EnumerateDirectories(Place).Where(f => !f.EndsWith(Unfinished)))
             try { if (JsonSerializer.Deserialize<About>(File.ReadAllText(Path.Combine(folder, Index))) is { Name.Length: > 0 } about) found.Add((about, folder)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
-        return found.OrderBy(f => f.About.Opened).Select(f => new Account { Provider = Provider.Claude, Name = f.About.Name, DataDir = f.Folder, HomeDir = f.Folder, IsExport = true }).ToList();
+        return found.OrderBy(f => f.About.Opened).Select(f => Of(f.About.Name, f.Folder)).ToList();
     }
+    private static Account Of(string name, string folder) => new() { Provider = Provider.Claude, Name = name, DataDir = folder, HomeDir = folder, IsExport = true };
 
     /// Several files can be parts of one export. Says how many conversations there are.
     public (Account Export, int Count) Open(IReadOnlyList<string> files, CancellationToken cancel)
@@ -41,6 +42,8 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
             var folder = Path.Combine(Place, Guid.NewGuid().ToString("N")[..12]);
             var made = folder + Unfinished;
             var last = new Dictionary<string, DateTimeOffset>();
+            // Left behind when the PC stopped in the middle.
+            foreach (var old in Files.Abandoned(Place, Unfinished)) try { Files.DeleteTree(old); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             try
             {
                 Directory.CreateDirectory(Path.Combine(made, Chats));
@@ -51,11 +54,11 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
                 var name = NameOf(files.Max(File.GetLastWriteTime));
                 File.WriteAllText(Path.Combine(made, Index), JsonSerializer.Serialize(new About(name, DateTimeOffset.Now)));
                 Directory.Move(made, folder);
-                return (All().First(a => a.DataDir == folder), last.Count);
+                return (Of(name, folder), last.Count);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or InvalidOperationException)
             {
-                throw new GraftException(e is JsonException or InvalidDataException or NotSupportedException ? last.Count > 0 ? Damaged : NoChats : $"The export couldn't be opened. {e.Message}");
+                throw new GraftException(e is JsonException or InvalidDataException or NotSupportedException or InvalidOperationException ? last.Count > 0 ? Damaged : NoChats : $"The export couldn't be opened. {e.Message}");
             }
             finally { try { Files.DeleteTree(made); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
         }
@@ -67,7 +70,7 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         lock (gate)
         {
             if (!export.IsExport || !Files.IsInside(export.HomeDir!, Place)) throw new GraftException("This is no export.");
-            try { if (Directory.Exists(export.HomeDir)) if (recycle is not null) recycle(export.HomeDir); else KeptChats.ToRecycleBin(export.HomeDir); }
+            try { if (Directory.Exists(export.HomeDir)) if (recycle is not null) recycle(export.HomeDir); else RecycleBin.Put(export.HomeDir); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { throw new GraftException($"The export couldn't be removed. {e.Message}"); }
         }
     }
@@ -150,7 +153,7 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         if (saved.TryGetValue(id, out var before) && before >= last) return;
         var title = chat.Field("name").Text() is { } named && !string.IsNullOrWhiteSpace(named) ? named
             : messages.SelectMany(m => ExportedChats.StepsOf(m.Message)).FirstOrDefault(s => s.Kind == StepKind.Prompt)?.Text ?? "";
-        if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder))!).AvailableFreeSpace < LeaveFree) throw new GraftException("There is too little room on the disk to open this export.");
+        if (!Files.HasRoom(folder, LeaveFree)) throw new GraftException("There is too little room on the disk to open this export.");
         using var file = new FileStream(Path.Combine(folder, id + ".jsonl"), FileMode.Create);
         // Without line breaks, because each has a line of its own.
         using var writer = new Utf8JsonWriter(file, new() { MaxDepth = 256, SkipValidation = true });
@@ -188,9 +191,10 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         int ParentOf(int i) => messages[i].Field("parent_message_uuid").Text() is { } parent && ids.TryGetValue(parent, out var at) && at != i ? at : -1;
         var parents = Enumerable.Range(0, messages.Count).Select(ParentOf).ToArray();
         var newest = messages.Select(m => m.Field("created_at").Date() ?? DateTimeOffset.MinValue).ToArray();
-        // How lately each branch was used. No branch is longer than the whole.
-        for (var i = 0; i < messages.Count; i++)
-            for (var (at, steps, time) = (parents[i], 0, newest[i]); at >= 0 && newest[at] < time && steps < messages.Count; at = parents[at], steps++) newest[at] = time;
+        // How lately each branch was used. The latest goes first, so that each is passed once.
+        var passed = new bool[messages.Count];
+        foreach (var i in Enumerable.Range(0, messages.Count).OrderByDescending(i => newest[i]).ToList())
+            for (var (at, time) = (i, newest[i]); at >= 0 && !passed[at]; at = parents[at]) (newest[at], passed[at]) = (time, true);
         var children = Enumerable.Range(0, messages.Count).ToLookup(i => parents[i]);
         var (found, seen) = (new List<(JsonElement, string, bool)>(), new bool[messages.Count]);
         Walk(-1);

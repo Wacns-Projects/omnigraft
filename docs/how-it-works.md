@@ -477,6 +477,16 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - **Organise > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
 - No copy is made when less than 1 GB would be left on the disk.
 
+**Organise > Delete** removes conversations of Claude and ChatGPT from the PC, and **Show > Deleted** can restore them. OmniGraft can't do this for Antigravity yet; delete those in its app.
+
+- First everything is copied to `deleted` in OmniGraft's folder and compared: the record, its helper agents, long results, the earlier versions of files Claude Code saved, and the entry in the Claude app's list. Then all of it is held so that no program can change it, compared again, and removed. If one file can't be removed, the others are put back.
+- A conversation that is open in Claude Code, or listed by a Claude app that is open, is refused. So is one where that can't be told, and one with a link to another folder in it.
+- Codex has a list of its conversations in a database, so its own program (`codex app-server`) deletes them there, with their helper agents, after OmniGraft copied and compared them. It starts with the account's sign-in, as it does for the limits, and may connect to its service. To restore one, OmniGraft puts the files back and has Codex read them and take the name again. Close ChatGPT for that account first. A conversation that is open in Codex is refused, and so is one that another conversation goes on from.
+- This was tried with made-up conversations and Codex 0.163 and 0.179.
+- Restoring never writes over another file. Restored files of Claude get the present time, so that Claude Code doesn't delete them as old. When the PC stops in the middle, **Show > Deleted** says so, and you can restore the conversation or finish deleting it. One that you continued since keeps what is new, and gets back only what is missing.
+- This is no secure erase. The prompts you typed stay in Claude Code's `history.jsonl`, what it noted in a project's memory stays, and deleted conversations take up room until you choose **Delete for good**, which moves them to the Recycle Bin. When the bin can't take one, it stays.
+- Removing an account with its files moves its deleted conversations to the Recycle Bin.
+
 **Exports** in the conversation list opens the file claude.ai sends when you ask for your data (**Settings > Privacy** there): the ZIP, or the `conversations.json` in it. Several parts can be opened at once.
 
 - Only `conversations.json` and `conversations-000.json` and so on are read, never the files with your name, email and sign-ins. Nothing is sent, and your file isn't changed.
