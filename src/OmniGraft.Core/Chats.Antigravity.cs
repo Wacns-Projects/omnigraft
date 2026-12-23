@@ -13,7 +13,11 @@ internal sealed partial class AntigravityChats : ChatReader
     // The second is the same with long texts shortened, and says so where it was.
     private static readonly string[] Transcripts = ["transcript_full.jsonl", "transcript.jsonl"];
 
-    private sealed record Listed(string Id, string Title, string Preview, string Folder, DateTimeOffset? Last, string Place, bool IsHelper);
+    private sealed record Listed(string Id, string Title, string Preview, string Folder, DateTimeOffset? Last, string Place, bool IsHelper)
+    {
+        public string Parent { get; init; } = "";
+        public string Agent { get; init; } = "";
+    }
 
     public override ChatList List(Account account, CancellationToken cancel) =>
         List(account, account.HomeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), cancel);
@@ -65,6 +69,29 @@ internal sealed partial class AntigravityChats : ChatReader
         return new(chats.OrderByDescending(c => c.Last).ToList(), unreadable);
     }
 
+    /// Those of the conversation and of its helpers, as far as the lists name them. Nothing says which step started one.
+    public override IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel)
+    {
+        var data = TokenRecords.Home(chat.Home);
+        bool MayRead(string path) => chat.Home.IsDefault || !IsLink(path);
+        if (!MayRead(Path.GetDirectoryName(data)!) || !MayRead(data)) return [];
+        var all = FromDatabases(data, MayRead).Where(l => l.Parent.Length > 0).OrderByDescending(l => l.Last ?? DateTimeOffset.MinValue).DistinctBy(l => l.Id, StringComparer.OrdinalIgnoreCase)
+            .ToLookup(l => l.Parent, StringComparer.OrdinalIgnoreCase);
+        var (found, seen, left) = (new List<Chat>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { chat.Id }, new Queue<string>([chat.Id]));
+        while (left.TryDequeue(out var parent))
+            foreach (var its in all[parent].Where(l => seen.Add(l.Id)))
+            {
+                cancel.ThrowIfCancellationRequested();
+                left.Enqueue(its.Id);
+                var (file, exists) = Find(data, its, MayRead);
+                if (!exists) continue;
+                var about = new FileInfo(file);
+                found.Add(new(chat.Home, its.Id, file, its.Title.Length > 0 ? its.Title : its.Preview, its.Folder.Length > 0 ? its.Folder : chat.Folder, its.Last ?? about.LastWriteTimeUtc)
+                    { Size = about.Exists ? about.Length : 0, OnlyRead = OnlyWithItsChat, Helper = new("", its.Agent) });
+            }
+        return found.OrderBy(h => h.Last).ThenBy(h => h.Id, StringComparer.Ordinal).ToList();
+    }
+
     /// The record of every chat, also of helpers, by the id of the chat. The app and its command can have the same one, which counts once.
     internal static IEnumerable<(string Id, FileInfo File)> Records(Account account)
     {
@@ -103,9 +130,9 @@ internal sealed partial class AntigravityChats : ChatReader
         using var database = Sqlite.Open(file);
         // Older and newer versions may lack some of these.
         string Column(string name) => database.HasColumn(table, name) ? name : "NULL";
-        var columns = new[] { "title", "preview", "workspace_uris", "last_modified_time", "app_data_dir", "nesting_depth" }.Select(Column);
+        var columns = new[] { "title", "preview", "workspace_uris", "last_modified_time", "app_data_dir", "nesting_depth", "parent_conversation_id", "agent_name" }.Select(Column);
         return database.Read($"SELECT conversation_id, {string.Join(", ", columns)} FROM {table}", row => new Listed(row.Text(0) ?? "", OneLine(row.Text(1) ?? ""), OneLine(row.Text(2) ?? ""),
-            FolderOf(row.Text(3) ?? ""), When(row.Text(4)), PlaceOf(row.Text(5)) ?? place, row.Number(6) > 0)).Where(l => l.Id.Length > 0).ToList();
+            FolderOf(row.Text(3) ?? ""), When(row.Text(4)), PlaceOf(row.Text(5)) ?? place, row.Number(6) > 0) { Parent = row.Text(7) ?? "", Agent = OneLine(row.Text(8) ?? "") }).Where(l => l.Id.Length > 0).ToList();
     }
 
     private static List<Listed> FromFolders(string brain, string place, Func<string, bool> mayRead)

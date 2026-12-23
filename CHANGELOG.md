@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.4
+
+- **Agents** lists the open sessions of Claude Code and Codex, shows whether each works, has finished or waits for you,
+  and its last steps. **Go to its window** brings forward the terminal or app it runs in. `omnigraft agents` prints the
+  same list. Codex doesn’t record when it waits for you, and Antigravity isn’t listed yet.
+- **Keep the PC awake** stops the PC from going to sleep while those sessions work, or for some hours.
+- Helper agents of Antigravity show in a conversation too.
+
 ## 0.4.3
 
 - **Save as** keeps a conversation as a web page or text, or the chosen steps as a picture.

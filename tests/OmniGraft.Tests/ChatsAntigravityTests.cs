@@ -273,6 +273,27 @@ public sealed class ChatsAntigravityTests : IDisposable
     }
 
     [Fact]
+    public void HelpersAreFoundByTheirParent()
+    {
+        string Helper(int id, string parent, string title, string agent = "") => $"INSERT INTO conversation_summaries VALUES ('{Id(id)}', '{title}', 'What it was asked', '2030-05-14 12:0{id}:00', '', '{Command}', 1, '{parent}', '{agent}')";
+        Database(Command, Columns + ", parent_conversation_id text, agent_name text",
+            [Row(1, "Main").Replace(", 0)", ", 0, '', '')"), Helper(3, Id(2), ""), Helper(2, Id(1).ToUpperInvariant(), "Look around", "research"), Helper(4, Id(1), "Without a record"), Helper(5, Id(9), "Of another"),
+                // One that names itself must not go round for ever.
+                Helper(6, Id(6), "Loop")]);
+        foreach (var id in new[] { 1, 2, 3, 5, 6 }) Save(id, Asked(0, "Go") + Sent(1, 100, 0, id));
+        var chat = Assert.Single(Chats());
+        var helpers = ChatFiles.Helpers(chat, [], default);
+        Assert.Equal([(Id(2), "Look around", "research"), (Id(3), "What it was asked", "")], helpers.Select(h => (h.Id, h.Title, h.Helper!.Kind)));
+        Assert.All(helpers, h => Assert.NotNull(h.OnlyRead));
+        Assert.Equal(Id(3), Assert.Single(ChatFiles.Helpers(helpers[0], [], default)).Id);
+        Assert.Empty(ChatFiles.Helpers(helpers[1], [], default));
+        Assert.Equal(2, Read(helpers[0]).Count);
+        long? tokens = null;
+        ChatFiles.CountHelpers([helpers[0]], (_, use) => tokens = use?.Tokens, default);
+        Assert.Equal(102, tokens);
+    }
+
+    [Fact]
     public void AFolderThatIsKnownOnlyLaterIsFilledInAndNeverLost()
     {
         var log = new TokenLog(root);

@@ -404,7 +404,8 @@ anything or run. Pictures are shown only if they are saved in the conversation. 
 Claude Code and Codex can start **helper agents**, and keep a record of each one’s work. The step that started one has a button to read it, and
 **Helper agents** at the top lists all of a conversation, with the model and tokens of each. Claude’s are in the folder `subagents` beside the conversation,
 also those of a workflow. Codex’s are among its other records, and are found by the step that started them. Codex saves the task it gave a helper agent encrypted, so only its work can be shown.
-The tokens are counted while the list is open and aren’t saved. A helper agent can’t be continued or linked to by itself. Those of Antigravity aren’t shown.
+The tokens are counted while the list is open and aren’t saved. A helper agent can’t be continued or linked to by itself. Those of Antigravity
+are the conversations that its list names as part of another one. The list doesn’t say which step started them, so they only show under **Helper agents**.
 
 When Claude Code shortens a conversation it can go on in a **new file**. The reader finds the file before it by the line both have, in the same project, and shows its part first.
 If that file is gone, it says so. A search over all conversations finds such a part under its own conversation. Workflow agents of an earlier part are only listed there too. Under **Shares a part with** are other

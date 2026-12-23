@@ -24,7 +24,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.1 | Limits without extra commands | Done |
 | 0.4.2 | Antigravity’s email | Done |
 | 0.4.3 | A closer look at conversations | Done |
-| 0.4.4 | Working agents | 1 |
+| 0.4.4 | Working agents | Done |
 | 0.4.5 | Alerts from agents | 5 |
 | 0.4.6 | Order in conversations | 4 |
 | 0.4.7 | Moving and restoring conversations | 6 |
@@ -229,7 +229,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Live agent activity in a panel**: A window shows the last steps of each session while it works.
 - [x] **Go to a session's window**: One click brings forward the terminal or app where a session runs. A tab inside a terminal can't be chosen.
 - [x] **Keep the PC awake while agents work**: Stops the PC from sleeping until running agents have finished, or for a time you set.
-- [ ] **Helper agents of Antigravity**: Shows them like those of Claude and ChatGPT.
+- [x] **Helper agents of Antigravity**: Lists them like those of Claude and ChatGPT. Its records don't say which step started one.
 
 ## 0.4.5: Alerts from agents
 
