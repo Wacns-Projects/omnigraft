@@ -108,9 +108,10 @@ public static class ChatFiles
     public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home.Provider).Picture(line, place.Part));
 
     /// Hands over the steps of a chat with their whole text, until one is refused. MayMatch spares parsing the lines it turns down.
-    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null)
+    /// Tests bring a reader of their own.
+    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null)
     {
-        var reader = ChatReader.For(chat.Home.Provider);
+        reader ??= ChatReader.For(chat.Home.Provider);
         var parts = reader.Parts(chat);
         for (var i = 0; i < parts.Count; i++)
         {
