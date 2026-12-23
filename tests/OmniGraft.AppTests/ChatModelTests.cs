@@ -282,6 +282,33 @@ public sealed class ChatModelTests
         Assert.StartsWith("Shop 1 (", model.Others[1].Text);
     }
 
+    /// Codex can save the pictures of a prompt in the line before it. The picture a command gave stands there too, and isn't part of the prompt.
+    [Fact]
+    public async Task Pictures_in_a_line_of_their_own_go_with_their_prompt()
+    {
+        var offset = 0;
+        ChatStep Step(StepKind kind, string text = "", bool sent = false, int back = 0) => new(kind, AppTests.Now, "", text, new(@"C:\new.jsonl", offset++, 0)) { IsSent = sent, TakesBack = back };
+        var steps = new List<ChatStep>
+        {
+            Step(StepKind.Prompt, "One"), Step(StepKind.Picture, "of a command"), Step(StepKind.Picture, "sent", sent: true), Step(StepKind.Prompt, "Two"),
+            Step(StepKind.Note, back: 1), Step(StepKind.Prompt, "Three"),
+        };
+        var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false) }, Made, now: () => AppTests.Now);
+        await model.ReadAsync();
+        model.Version = model.Versions[1];
+        Assert.Equal(["One", "of a command", "", "Three"], model.Rows.Select(r => r.Step.Text));
+
+        // The step the person looks at is taken back, and the latest version stays chosen.
+        model.Selected = model.Rows[^1];
+        StepRow? went = null;
+        model.Moved += (row, _) => went = row;
+        steps.AddRange([Step(StepKind.Note, back: 1), Step(StepKind.Prompt, "Four")]);
+        await model.ReadAsync();
+        Assert.Equal("Latest version", model.Version!.Text);
+        Assert.Equal(["One", "of a command", "", "", "Four"], model.Rows.Select(r => r.Step.Text));
+        Assert.Contains(went, model.Rows);
+    }
+
     [Fact]
     public async Task One_version_can_be_shown_alone()
     {
@@ -336,6 +363,9 @@ public sealed class ChatModelTests
         // More than there were.
         steps = [Step(StepKind.Prompt, "One"), Step(StepKind.Note, "", back: 9), Step(StepKind.Prompt, "Two")];
         await model.ReadAsync();
+        // One that is gone gives all of them.
+        Assert.Null(model.Version!.Shows);
+        model.Version = model.Versions[1];
         Assert.Equal(["", "Two"], Texts());
         steps = [Step(StepKind.Note, "", back: 1), Step(StepKind.Prompt, "One")];
         await model.ReadAsync();

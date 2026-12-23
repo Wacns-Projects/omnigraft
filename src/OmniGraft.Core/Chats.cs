@@ -54,6 +54,9 @@ public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, st
     /// Only of what the person sent: names the line it was sent after. Two with the same are versions of one prompt.
     public string After { get; init; } = "";
 
+    /// A picture the person sent with the next prompt, which can be in a line of its own.
+    public bool IsSent { get; init; }
+
     /// How many of the last prompts, with all that followed them, the person took back here.
     public int TakesBack { get; init; }
 

@@ -521,6 +521,7 @@ public sealed class ChatsCodexTests : IDisposable
         Save(1, mode == "legacy" ? text : text + User("Look"));
         var chat = Only();
         var steps = Read(chat).Steps.Where(s => s.Kind == StepKind.Picture).ToList();
+        Assert.Equal([true, true, false], steps.Select(s => s.IsSent));
         Assert.Equal(["010203", "0405", "06"], steps.Select(s => Convert.ToHexString(ChatFiles.Picture(chat, s.Place)!)));
         Assert.Equal("Look", chat.Title);
     }

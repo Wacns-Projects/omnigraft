@@ -378,7 +378,7 @@ internal sealed partial class CodexChats : ChatReader
             ("event_msg", "thread_rolled_back") when payload.Field("num_turns").Number() is >= 1 and <= 10_000 and var turns => [New(StepKind.Note, "Taken back", "") with { TakesBack = (int)turns }],
             // Such as that a limit was reached.
             ("event_msg", "task_complete") when payload.Field("error") is { } error => [New(StepKind.Note, "Error", Whole(error.Field("message"))) with { Failed = true }],
-            ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "")).Concat(sent ? Sent(payload) : []),
+            ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "") with { IsSent = payload.Field("role").Text() == "user" }).Concat(sent ? Sent(payload) : []),
             ("compacted", _) when sent => [New(StepKind.Note, ChatStep.Shortened, Whole(payload.Field("message")))],
             _ => [],
         };

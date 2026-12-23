@@ -198,7 +198,8 @@ internal sealed record VersionChoice(IReadOnlySet<StepRow>? Shows, string Text)
             if (from >= 0)
             {
                 // Pictures stand before the prompt they were sent with, and go with it.
-                static bool IsOneMessage(StepRow a, StepRow b) => a.IsPicture && a.Step.Place.File == b.Step.Place.File && a.Step.Place.Offset == b.Step.Place.Offset;
+                static bool IsOneMessage(StepRow a, StepRow b) => a.IsPicture
+                    && (a.Step.IsSent && (b.IsPrompt || b.Step.IsSent) || a.Step.Place.File == b.Step.Place.File && a.Step.Place.Offset == b.Step.Place.Offset);
                 var prompt = path[from].Step.Text;
                 while (from > 0 && IsOneMessage(path[from - 1], path[from])) from--;
                 var own = path.Count;
@@ -352,7 +353,8 @@ internal sealed class ChatModel : Observable
             _ = LookAtOthersAsync(rows, text.LineIds);
             finding = FindAsync(TimeSpan.Zero, place);
             if (rows.Count == 0) Problem = $"OmniGraft can’t read this conversation. It may be from a newer version of {AppName}.";
-            else if (place is { } at && rowOf.ContainsKey(at)) await GoAsync(at, found);
+            // One that was replaced meanwhile would bring back an older version, which only a step that was asked for may do.
+            else if (place is { } at && rowOf.TryGetValue(at, out var its) && (found || Rows.Contains(its))) await GoAsync(at, found);
             // The record was written anew, so the nearest step has to do.
             else if (Rows.Count > 0) Moved?.Invoke(Rows.FirstOrDefault(r => r.Number >= number) ?? Rows[^1], null);
             await finding;
