@@ -32,19 +32,19 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.9 | Answers from outside the app | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
-| 0.7 | Account care and moving to another PC | 51 |
-| 0.8 | The app itself | 43 |
+| 0.7 | Account care and moving to another PC | 50 |
+| 0.8 | The app itself | 42 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
-| 0.12 | Sharing usage between accounts | 20 |
+| 0.12 | Sharing usage between accounts | 19 |
 | 0.13 | Subscriptions in other tools | 9 |
-| 0.14 | More services and deeper figures | 16 |
+| 0.14 | More services and deeper figures | 15 |
 | 0.15 | Chatting and working with agents | 12 |
 | 0.16 | Files, Git and safe places to work | 9 |
 | 0.17 | A gateway for other models and tools | 16 |
-| 0.18 | Phone, browser and servers | 16 |
-| 0.19 | Desktop extras | 13 |
+| 0.18 | Phone, browser and servers | 15 |
+| 0.19 | Desktop extras | 12 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
 
@@ -56,8 +56,13 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Several accounts open side by side**: Runs separate copies of the same desktop app at once, each signed in to a different account.
 - [x] **Shortcut that opens one account**: Puts a desktop and Start menu shortcut for each account that works without opening OmniGraft first.
 - [x] **Own taskbar button for each account**: Each account's windows get their own taskbar button, which can be pinned to reopen that account.
+- [x] **Own icon near the clock for each ChatGPT account**: Every open extra ChatGPT account gets one, to show or quit it.
+- [x] **See which accounts are open, and close or quit them**: Closes an account completely after asking, also when it runs without a window. Quit also ends commands ChatGPT's agent was still running.
 - [x] **Find the apps and commands by itself**: Finds the installed desktop apps and commands, whichever kind of installer was used.
 - [x] **Terminal that uses one account**: Opens a terminal where claude, codex or agy runs as the account you chose, with any options you add.
+- [x] **Saved API keys don't replace an account**: Extra accounts start without them, and OmniGraft warns where Windows passes one to Claude anyway.
+- [x] **One ChatGPT sandbox for all accounts**: Accounts share one setup, so Windows should ask for permission only once, and saved logins are kept from it.
+- [x] **Import from Claude Graft and Codex Account Switcher**: Adds the profiles and accounts you already have there, with the Switcher's logins if you ask for them.
 - [x] **Usage bars with reset times**: Shows how much of each account's 5-hour and weekly limits is left and when each one resets.
 - [x] **Separate limits per model or model group**: Adds own bars when a service limits models separately, such as Fable in Claude or Gemini and Claude in Antigravity.
 - [x] **All accounts on one page**: Lists every account of every app together, each with its limits.
@@ -67,8 +72,15 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Keep running near the clock, one copy only**: Closing the window leaves the app running until you quit, and opening it again brings back the same window, also after sleep.
 - [x] **Right-click menu on the tray icon**: A menu near the clock opens accounts, refreshes, checks for updates and quits.
 - [x] **Clean uninstall**: Uninstalling removes what the app added to Windows and keeps your accounts.
+- [x] **Installer and portable copy**: Installs without administrator rights, or runs from an unpacked folder. Each release lists checksums to compare a download with.
+- [x] **Check for and install new versions**: Finds a new version, and downloads and installs it when you ask.
+- [x] **Start with Windows**: OmniGraft can open near the clock when you sign in to the PC.
+- [x] **Screen reader, keyboard and text size**: Controls have spoken names, the window works from the keyboard, and text follows the size set in Windows.
+- [x] **Demo mode**: A start option shows made-up accounts without touching real ones.
 - [x] **Everything stays on the PC**: The app has no server or account of its own and says plainly what it reads and contacts.
 - [x] **Commands to manage accounts**: Add, list, open, rename and remove accounts by typing commands.
+- [x] **Limits from the command line**: `omnigraft usage` shows them in a terminal, and `usage` and `list` can also write JSON for other programs.
+- [x] **Check from the command line**: `omnigraft doctor` shows which apps and commands it finds, with their versions.
 
 ## 0.2: See everything at a glance
 
@@ -84,7 +96,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Plan beside each account**: For Claude and ChatGPT. Antigravity doesn't report one.
 - [x] **Alerts when a limit is used up or back**
 - [x] **Tray panel with bars**: Click the icon near the clock to see every account's limits.
-- [x] **Percentage on the tray icon**: The lowest limit of all accounts, or of one you choose.
+- [x] **Percentage on the tray icon**: The lowest limit of all accounts, or of one you choose. Pointing at the icon names the lowest limits.
 - [x] **Settings window**: All choices in one place.
 - [x] **Light, dark or Windows look**
 
@@ -168,6 +180,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.3.4: Quieter updates
 
 - [x] **Updates without an extra window**: OmniGraft closes, installs the update and opens again, and says so if that failed.
+- [x] **Finished versions publish themselves**: GitHub builds, tests and tries each new version, and publishes it only if everything works.
 
 ## 0.3.5: Separate taskbar buttons after an update
 
@@ -182,6 +195,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **List of all local conversations**: Shows past coding conversations of every account in one list, grouped by project, date or app.
 - [x] **Search all conversations**: Finds a past conversation by its words, title, folder or ID across all accounts.
 - [x] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with a list of your prompts, filters and find.
+- [x] **Copy steps as text**: Copies one or more steps of a conversation.
+- [x] **Where a conversation was shortened**: Marks the place where the app shortened it to make room.
+- [x] **Continued Codex conversations**: One that was split off or taken back to an earlier point shows its earlier part too.
 - [x] **Turn conversations off**: A setting removes the button and closes the windows.
 - [x] **Conversations from other folders**: Includes the Claude and Codex folders added under **Tokens and cost**.
 - [x] **Resume a conversation in a terminal**: Continues an old conversation in a terminal as the account whose folder holds it, and asks first when it may still be open. Or copies the command that does it.
@@ -199,9 +215,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.3: A closer look at conversations
 
-- [ ] **Follow conversation branches**: Shows the different versions of a conversation after an edit or split, and joins continued parts.
+- [ ] **Follow conversation branches** *(partly there)*: Shows the different versions of a conversation after an edit or split, and joins continued parts of Claude conversations too.
 - [ ] **See helper agents inside a conversation**: Shows the smaller agents a conversation started, what each did and what it used. Search looks inside them too.
-- [ ] **How full a conversation is**: Shows how much of the model's working memory a conversation uses, what fills it and when it was shortened.
+- [ ] **How full a conversation is**: Shows how much of the model's working memory a conversation uses and what fills it.
 - [ ] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux, and counts their tokens too.
 - [x] **Export conversations**: Saves a conversation as a web page or text, or chosen steps as a picture.
 - [ ] **Links to a conversation**: Opens a chosen conversation or message from a link or command, and copies its ID or file path.
@@ -258,7 +274,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked, or uses an emailed code to avoid the problem.
 - [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
 - [ ] **Own web browser profile for each account**: Gives each account separate browser cookies, history and extensions.
-- [ ] **Check for and install Claude Desktop updates**: Shows the installed Claude version and installs a newer one with one button.
+- [ ] **Check for and install Claude Desktop updates** *(partly there)*: Shows the installed Claude version in the window and installs a newer one with one button. `omnigraft doctor` already shows the version.
 - [ ] **Restart open accounts on the new version**: After an update, says which open accounts still run the old version and restarts them after asking.
 - [ ] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task.
 - [ ] **Reopen the right account after an update**: If Claude restarts as your main account after updating, reopens the extra one and offers to close the stray window.
@@ -281,16 +297,16 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Several alert levels, per account** *(partly there)*: Sets own warning levels for each account and for the 5-hour and weekly limits.
 - [ ] **Alerts for using too fast or too little**: Warns when the current pace will use up a limit early, or when much is left shortly before a reset.
 - [ ] **Alert before a saved reset or sign-in expires**: Warns ahead of a saved limit reset or an account's sign-in running out.
-- [ ] **Alerts by message service or own command**: Sends limit alerts through a messaging service or runs a command the person wrote.
+- [ ] **Alerts by message service**: Sends limit alerts through a messaging service.
 - [ ] **Alert sounds, mute and quiet times**: Chooses and tests sounds, mutes them, and holds alerts for the window in front or during quiet hours.
-- [ ] **Tray icon styles and contents**: Chooses bars, rings, numbers, a plain icon or none, and which accounts and limits get one.
+- [ ] **Tray icon styles and contents** *(partly there)*: Adds bars and rings to the logo and the percentage, and lets you choose the limit or show an icon for several accounts.
 - [ ] **Usage of the app in front on the taskbar**: Shows the account you are using, its limits and its chat title beside the clock, or in the tray icon.
 - [ ] **Small floating usage window**: Keeps a small always-visible window with chosen limits, which can be pinned and resized.
 - [ ] **Edge panel with usage rings**: Shows a slim panel at a chosen screen edge with a ring per account, details on hover, and its own size and look.
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
 - [ ] **Shortcut key to show usage**: A key combination opens or refreshes the usage view from anywhere.
 - [ ] **Limits in Claude Code's status line**: Shows limits, pace and cost at the bottom of the Claude Code or agy terminal.
-- [ ] **Usage in a terminal** *(partly there)*: Prints limits as a table or data, keeps a refreshing view open, or stops a script when a limit is low.
+- [ ] **Limits that refresh in a terminal**: Keeps a view of the limits open in a terminal and refreshes it.
 - [ ] **Ask an assistant about your usage**: Lets Claude or Codex look up your usage figures.
 - [ ] **Service status**: Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages.
 - [ ] **Stop scripts when quota is low**: A command that tells your scripts to stop when an account has too little left.
@@ -308,9 +324,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Recycle bin for deleted accounts**: Bring back an account you deleted by mistake.
 - [ ] **Notice the same account added twice** *(partly there)*: Says so when a login is added a second time, and for Claude too. ChatGPT entries already say when they share one allowance.
 - [ ] **Tell workspaces of one login apart** *(partly there)*: Keeps personal and team workspaces under one email as separate, clearly marked accounts and warns if the login lands in the wrong one.
-- [ ] **Settings of its own for each account**: Give each account its own refresh interval, alerts and other choices.
+- [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks and choosing its Claude sign-in are already there.
 - [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
-- [ ] **List, card and compact views** *(partly there)*: Choose how the accounts are laid out, grouped by app, in cards or in a shorter list.
 - [ ] **Act on several accounts at once**: Select many accounts to refresh, tag, turn off or delete them, or clear out those in a certain state.
 - [ ] **Icon, colour and initials for each account** *(partly there)*: Pick a colour, picture or initials so accounts are easy to tell apart.
 - [ ] **Add an account with an API key or setup token**: Adds an account that uses a paid key or a long-lived token instead of a normal sign-in.
@@ -322,83 +337,82 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Protect saved logins on the PC** *(partly there)*: Encrypts saved logins, or lets only your Windows user read them.
 - [ ] **Lock the manager with a password or fingerprint**: Asks for a password or fingerprint before the account list opens.
 - [ ] **View and edit the login file**: Shows the ChatGPT login file and lets you change it by hand.
-- [ ] **See, stop and restart open accounts** *(partly there)*: Shows which accounts are open or used twice, warns about a wrong login, and closes or restarts one or all.
+- [ ] **Restart open accounts, or close them all**: Restarts one account or all of them, closes all at once, and warns when an account is used twice or has the wrong login.
 - [ ] **Account name and icon on the app's own window**: Adds the account name to the window title, so copies differ when you switch with Alt+Tab.
 - [ ] **Show which account is in front**: The taskbar area names the account whose window you are using now.
 - [ ] **Show the account's folder** *(partly there)*: Opens the account's data folder in File Explorer.
 - [ ] **Choose which installed program is used**: Point to a program yourself, or pick between several copies or between Antigravity's app, editor and command.
 - [ ] **Choose the settings folder of your usual account** *(partly there)*: Tells the manager that your usual Claude or Codex settings are in another folder.
 - [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
-- [ ] **Repair ChatGPT's Windows sandbox** *(partly there)*: Fixes the protected area Codex uses to run commands on Windows.
+- [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
 - [ ] **Storage use and cleanup**: Shows how much space accounts take and removes caches, leftover folders and forgotten logins.
 - [ ] **Short command for each account**: Lets you type something like claude-work to start that account from any terminal.
 - [ ] **Choose the terminal and the folder**: Pick Windows Terminal, PowerShell or another terminal, and the project folder it starts in.
 - [ ] **Extra start options for an account**: Save options, variables and a permission level for each account, and see the command before it runs.
 - [ ] **Tie a project folder to an account**: Always uses the right account when you work in a certain folder.
-- [ ] **Make sure the chosen account is really used** *(partly there)*: Finds saved keys and settings in Windows that would override the account, and removes them or refuses to start.
-- [ ] **Use an account in Linux on Windows or on a server**: Copies the chosen login into WSL or to another computer over SSH.
-- [ ] **Manage accounts from the command line** *(partly there)*: Lists, adds, renames, opens and removes accounts by typing commands.
+- [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.
+- [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
+- [ ] **Groups, notes and order from the command line**: Sets the group, note and place of an account by typing a command.
 - [ ] **Default account** *(partly there)*: Shows the login each app uses by itself, and lets you choose which account opens when you name none.
 - [ ] **Show which saved account the usual app uses** *(partly there)*: Marks the account your normal app or command is signed in to and notices when it changes.
 - [ ] **Add logins already on this PC**: Finds or saves the accounts already signed in to the apps, so you need not sign in again.
-- [ ] **Bring accounts from other account managers** *(partly there)*: Adds accounts you already saved in another tool.
+- [ ] **Bring accounts from more account managers**: Adds accounts saved in tools other than Claude Graft and Codex Account Switcher.
 - [ ] **Export accounts to a file**: Saves chosen accounts, with their logins, to a file or the clipboard.
 - [ ] **Import accounts from a file or pasted token**: Adds accounts from an exported file, a login file or pasted login text.
 - [ ] **Back up accounts and move to another PC**: Makes regular copies of the account list and logins, and restores them here or on a new computer.
 - [ ] **Back up accounts to the cloud**: Uploads account backups to online storage.
-- [ ] **Connection and proxy checks**: Shows your public address, country and connection speed, and tests a proxy.
+- [ ] **Connection and proxy checks**: Shows your public address, country, trust score and connection speed, and tests a proxy.
 - [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
-- [ ] **Suggest the best account to use next**: Shows which account has the most room, or a quota that resets soon, and lets you pick it.
+- [ ] **Suggest the best account to use next** *(partly there)*: Names one account by what is left and when it resets, and opens it with one click. Labels already mark the one with most left and those that reset soon.
 
 ## 0.8: The app itself
 
 - [ ] **Size and grouping of the tray panel**
 - [ ] **Search the settings**
-- [ ] **Sidebar and choice of visible pages**: Move between pages from a side menu, and hide or reorder the pages, apps and tray items you do not use.
-- [ ] **Remember the last view and window position**: The app reopens as you left it, and its window can float on top, be placed on a chosen screen or stay out of the taskbar.
+- [ ] **Sidebar and choice of visible pages** *(partly there)*: Move between pages from a side menu, and hide or reorder the pages and tray items you do not use.
+- [ ] **Remember the last view and window position** *(partly there)*: The window reopens where you left it, with the same filter, and can float on top, be placed on a chosen screen or stay out of the taskbar.
 - [ ] **Keyboard shortcuts and command palette** *(partly there)*: Do things inside the app from the keyboard, or press a shortcut and type what you want to do.
 - [ ] **Shortcut that opens the app from anywhere**: One key combination shows or hides OmniGraft while you work in another program.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
-- [ ] **Choose when notifications appear, and see past ones** *(partly there)*: Pick which events notify you, set quiet hours, mute an app, hide details, and look back at a list of earlier alerts.
+- [ ] **Choose when notifications appear, and see past ones** *(partly there)*: Mute the alerts of one app, hide details in them, and look back at a list of earlier alerts.
 - [ ] **Colour themes**: Choose accent colours or a ready-made colour scheme, sometimes with your own colours or a theme file.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
 - [ ] **Interface zoom and fonts** *(partly there)*: Make the whole window larger or smaller, or change its font and spacing.
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
 - [ ] **Clock and number format** *(partly there)*: Choose a 12 or 24 hour clock and how numbers and currency are written.
-- [ ] **Accessibility: screen reader, contrast and motion** *(partly there)*: Works with a screen reader and the keyboard, offers high contrast and colour-blind colours, and stops animations when asked.
-- [ ] **Start with Windows** *(partly there)*: The app opens when you sign in to the PC, and says so if Windows has blocked that.
+- [ ] **High contrast and colour-blind colours**: Offers colours that are easier to tell apart.
+- [ ] **Say when Windows blocks the start**: Tells you if Windows has turned off starting with the PC.
 - [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
 - [ ] **Choose to start hidden or with the window** *(partly there)*: Decide whether signing in to Windows opens the window or only the icon near the clock.
 - [ ] **Choose what closing and a tray click do**: Decide whether the X hides or quits the app, and what a left click on its icon opens.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
-- [ ] **Check for and install app updates** *(partly there)*: The app finds a new version, downloads it with progress, installs it and restarts, with choices such as cancel, skip, how often and test versions.
+- [ ] **More choices for updates**: Cancel a download, skip a version, choose how often to check, or try test versions.
 - [ ] **Install updates without asking**: New versions install quietly when no window is open. Off by default.
 - [ ] **Update notification with buttons and icon mark** *(partly there)*: A Windows notification offers Install and shows progress, and a small dot on the icon says an update is waiting.
-- [ ] **Installer, portable copy and ARM version** *(partly there)*: Install without administrator rights, run from an unpacked folder, or use a version made for ARM PCs.
+- [ ] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **First-run setup guide** *(partly there)*: On first start the app finds what is installed and signed in, and walks you through the missing steps.
 - [ ] **Help inside the app**: Short how-to pages with steps, small info buttons beside settings, and warnings about risky actions.
-- [ ] **About page with links** *(partly there)*: Shows the version, website, release notes, source code and credits.
+- [ ] **About page with links** *(partly there)*: Shows the website, source code and credits beside the version and release notes.
 - [ ] **Report a problem**: Opens a problem report or email already filled in with the app and Windows versions, without private details.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Demo mode and test window** *(partly there)*: Shows made-up accounts and rare situations without touching real ones.
+- [ ] **Demo from inside the app, with rare situations**: Opens the demo without a start option, and lets you choose situations to see, such as an update or an error.
 - [ ] **Clear messages you can copy** *(partly there)*: The app says when something worked, failed or is loading, and the error text can be copied.
-- [ ] **Log file for problems**: Keeps a local record of what the app did and what failed, with a level of detail and a button to open it.
+- [ ] **Log file for problems** *(partly there)*: Records what the app did and what failed, not only usage checks, with a level of detail.
 - [ ] **Report for support** *(partly there)*: Collects the versions and state needed for a problem report in one copy or file.
 - [ ] **Health check with suggested fixes** *(partly there)*: Checks installed apps, settings, conflicting saved keys and the internet connection, and suggests how to repair them.
 - [ ] **Internet proxy for the app** *(partly there)*: Send the app's own internet traffic through a proxy, for example at work, with exceptions and a test.
 - [ ] **Offline switch** *(partly there)*: One switch stops all internet connections the app makes itself.
 - [ ] **Back up, restore and export settings**: Saves the app's settings and account list, by hand or automatically, and restores them later or from a file.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
-- [ ] **Commands to show usage** *(partly there)*: See limits, and in some apps tokens and cost, in a terminal, once or continuously.
-- [ ] **Commands for settings, checks and updates** *(partly there)*: Change settings, check for problems and update the app from a terminal, also in older consoles.
-- [ ] **Help for scripts and typing** *(partly there)*: Output other programs can read, Tab to complete commands and names, and the command ready to type after installing.
+- [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
+- [ ] **Help with typing commands**: Tab completes commands and names, and the command is ready to type after installing.
 - [ ] **Full-screen terminal view**: Manage everything with the keyboard on a screen inside the terminal.
 
 ## 0.9: Tools, providers and remote access
 
-- [ ] **Let other programs control accounts**: Other programs or AI agents on the PC can ask for the account list and change accounts.
+- [ ] **Let other programs control accounts** *(partly there)*: Other programs or AI agents on the PC can ask for the account list and change accounts through a local connection, not only by running the command.
 - [ ] **Use a saved reset by hand**: Spends one saved reset after a clear confirmation.
 - [ ] **Start agents from other programs** *(partly there)*: Lets scripts and other programs start an agent and read its result.
 - [ ] **Permission presets and rules**: Chooses how much an agent may do without asking, and which tools are allowed or blocked.
@@ -406,7 +420,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Open a project in Explorer, editor or terminal**: Opens a project folder in the program you prefer.
 - [ ] **Manage connected tools (MCP servers)**: Adds, tests and switches on the extra tools an assistant can use, in one list for all apps and accounts.
 - [ ] **Copy missing MCP servers to another account**: Copies the connected tools one account has and another lacks, without changing those already there.
-- [ ] **Let an assistant use the tool itself**: Lets Claude or another assistant ask the tool about accounts, usage or sessions, or control it.
+- [ ] **Let an assistant use the tool itself**: Lets Claude or another assistant ask the tool about accounts or sessions, or control it.
 - [ ] **Manage skills**: Finds, installs, updates and removes skills, and chooses which app or account uses each.
 - [ ] **View installed plugins, hooks and skills**: Shows which add-ons and automatic commands each app has, and can update its official plugins.
 - [ ] **Prompt and command library**: Saves prompts and slash commands to reuse, combine and place in each app.
@@ -434,7 +448,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **See usage on your phone**: Shows account limits on a phone or in a phone widget, without control over the PC.
 - [ ] **Pair and remove devices**: Links a phone or browser with a QR code, lists linked devices and lets you remove them.
 - [ ] **Claude's own Remote Control for a chosen account** *(partly there)*: Starts Claude Code's official remote feature on the account you pick.
-- [ ] **See sessions and usage from remote computers**: Reads AI sessions or limits on other machines over a secure connection.
+- [ ] **See usage from remote computers**: Reads limits on other machines over a secure connection.
 - [ ] **Combine usage from several computers**: Adds up usage from your computers by a hub, a cloud service, direct pairing or a file.
 - [ ] **Send events to a web address or n8n**: Tells another service when something happens, such as an agent finishing.
 
@@ -460,7 +474,7 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Safe switching with confirmation and undo**: Asks first, keeps a copy of the old login, and puts it back if the switch fails.
 - [ ] **Restart the app after a switch**: Closes and reopens the app, its background service or another chosen program so the new login is used.
 - [ ] **Switch without restarting the app**: Open sessions move to the new account while they keep running. In the Codex app this uses a separate build of the open-source Codex tool.
-- [ ] **Suggest the best account to use**: Points out the account with the most left, or the one that resets soonest, and offers to switch to it.
+- [ ] **Offer to switch to the best account**: Offers to move the usual login to the account with the most left, or the one that resets soonest.
 - [ ] **Switch automatically when a limit is near**: Moves to another account by itself at a chosen level, with rules, order, exceptions, notices and a history.
 - [ ] **Rules, trial run and history for automatic switching**: Sets levels, waiting times and accounts for switching, tries it without changes, and records or announces each switch.
 - [ ] **Import accounts in bulk**: Loads many accounts or ready-made login packs at once.
@@ -468,7 +482,7 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 
 ## 0.12: Sharing usage between accounts
 
-- [ ] **Account that has no app window**: Signs in an account only for reading usage or lending it to others, with a login that lasts a year.
+- [ ] **Account that has no app window** *(partly there)*: Signs in an account only for reading usage or lending it to others, with a login that lasts a year.
 - [ ] **Other accounts answer in the Claude app**: When one account nears its limit, other accounts you listed answer in the same Claude Code conversation.
 - [ ] **Shared accounts for the Claude command and Pi**: Extends the same sharing to Claude Code in a terminal or editor and to the Pi coding agent.
 - [ ] **Reinstall the Pi add-on**: Puts the add-on back in Pi's folder if something else has changed it.
@@ -486,7 +500,6 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Conversations list in the tray**: A second tray icon lists recent conversations and the account answering each.
 - [ ] **See which account answers each conversation**: Lists the last day's conversations with the account answering each, filtered by where they run.
 - [ ] **Choose the account for the next conversation**: Picks once which account will answer the next new conversation in an open app.
-- [ ] **Choose the account for a conversation**: Moves a running conversation to another account, or picks the account for the next new one.
 - [ ] **Continue a conversation on another account**: Hands a running or old conversation to a different account, by hand or when a limit is reached.
 
 ## 0.13: Subscriptions in other tools
@@ -515,11 +528,10 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
 - [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Grok, Qoder, GitLab and similar services, including their sign-ins and regions.
 - [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Grok, Gemini, local models and many others.
-- [ ] **Balances and custom usage queries**: Shows prepaid balances of API services, figures from account-sharing servers, or results of own scripts.
+- [ ] **Figures from your own scripts**: Shows numbers that a script of yours returns beside the limits.
 - [ ] **Company, team and API spending**: Shows company spend against its cap, API costs read with an administrator key, and past lists of team members.
 - [ ] **Team seat history**: Keeps a record of who holds the seats in a ChatGPT Team.
 - [ ] **Guessed limits and predicted resets**: Uses a limit the person guesses, or another website's guess about when Codex limits will be reset early.
-- [ ] **Continue on paid Antigravity credits**: Lets work go on with paid credits when the limits end.
 - [ ] **Daily check-ins and rewards**: Claims daily rewards from other AI services.
 - [ ] **Cost by helper agent, branch, task or tool**: Splits cost by sub-agent, Git branch, pull request, kind of work or tool.
 - [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
@@ -535,7 +547,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Let one agent hand work to another**: One agent gives part of its work to another, for example from Claude to Codex.
 - [ ] **Personal assistants that act on their own**: Long-lived helpers with a personality and memory that suggest, plan and check work.
 - [ ] **Task board for agents**: Turns work into cards that agents carry out, with scheduling, review and separate copies of the code.
-- [ ] **Scheduled prompts and agents**: Runs prompts or ready-made agents at set times or after an event, such as a morning summary.
+- [ ] **Agents that start after an event**: Runs prompts or ready-made agents when something happens.
 - [ ] **Built-in terminal**: Shows terminals inside the tool, side by side, with saved commands.
 - [ ] **Tabs, split views and quick commands**: Shows several conversations or pages at once, restores them later and offers a keyboard command box.
 - [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
@@ -575,7 +587,6 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 ## 0.18: Phone, browser and servers
 
 - [ ] **Phone companion**: See usage or running work on a phone, answer questions and approve actions, after pairing with a code.
-- [ ] **Usage in a browser or on a phone**: Serves the figures at a web address, or shows them on a paired phone and in phone widgets.
 - [ ] **View the app in a web browser**: Shows the dashboard as a local web page instead of a window.
 - [ ] **Use the app from a browser or from away**: Open the interface in a browser on another device, at home or through a relay or private network.
 - [ ] **Reach your PC away from home**: Connects your phone or browser through a relay server or a private network such as Tailscale.
@@ -589,21 +600,20 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Members, roles and shared credit**: Gives several people their own sign-in, rights and spending on one shared server.
 - [ ] **Agents in Telegram, WhatsApp and similar**: Sends results and permission questions to a chat app, where you can reply.
 - [ ] **Send work results to a team dashboard**: Shares what you did with an organisation's dashboard.
-- [ ] **Share usage between computers or with others**: Adds up figures from several PCs, or publishes them on a leaderboard, badge, chat status or team page.
+- [ ] **Share usage with others**: Publishes figures on a leaderboard, badge, chat status or team page.
 
 ## 0.19: Desktop extras
 
 - [ ] **Usage in the Mac notch or Linux bars**: Shows usage around a Mac camera notch, in Linux bars or in home automation.
 - [ ] **Animated desktop pet**: A small character lives on the desktop, changes clothes and reacts to work or the state of the PC.
 - [ ] **Focus timer and to-dos in the panel**: Adds a work timer and tasks from to-do apps beside the limits.
-- [ ] **Mail, messages, music, money and focus timer**: Small panels for mail, WhatsApp, music, crypto balances, online services, to-dos and a work timer.
+- [ ] **Mail, messages, music and money**: Small panels for mail, WhatsApp, music, crypto balances and online services.
 - [ ] **Voice assistant, call notes and reading aloud**: Answers spoken requests, reads replies aloud, and records calls to write a summary.
-- [ ] **Dictation with another speech service**: Speech becomes text through an offline model or a chosen service, with a dictionary, snippets, translation and statistics.
+- [ ] **Dictation with another speech service**: Speech becomes text through a service you choose.
 - [ ] **Clipboard and screenshot history**: Keeps recent copied text and screenshots to use again.
 - [ ] **Password and two-step code vault**: Stores passwords, two-step codes and recovery details beside each account.
 - [ ] **Small games and translator**: Built-in games and a tool that translates or explains selected text.
 - [ ] **News and announcements**: Shows messages from the maker, AI news, model comparisons, model retirement dates or links to other apps' changes.
-- [ ] **Show the PC's internet address and region**: Shows the address and country other services see, sometimes with a trust score.
 - [ ] **Change the look, language or defaults of the official apps**: Alters the Codex or Antigravity app itself, such as its interface language, skin or permission defaults.
 - [ ] **Usage statistics sent to the maker, with a switch**: Sends anonymous statistics only if you turn it on. Off by default.
 
