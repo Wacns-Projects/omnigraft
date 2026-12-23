@@ -34,6 +34,24 @@ public sealed class ListingTests
         Assert.Equal("none a b c", Names(Listing.Sort(rows, SortBy.OpenFirst)));
     }
 
+    [Theory]
+    [InlineData("Team", "Team plan, team account")]
+    [InlineData("Business", "Business plan, team account")]
+    [InlineData("Enterprise", "Enterprise plan, team account")]
+    [InlineData("Edu", "Edu plan")]
+    [InlineData("Max 5x", "Max 5x plan")]
+    [InlineData("", "")]
+    public void Team_accounts_are_marked_by_their_plan(string plan, string text)
+    {
+        var row = Row("a");
+        row.Plan = plan;
+        var team = text.EndsWith("team account");
+        Assert.Equal((text, team, team), (row.PlanText, row.Spoken.Contains("team account"), row.Matches("team")));
+        Assert.Equal(plan.Length == 0 ? null : team, new UsageReport([], plan.Length == 0 ? null : plan).IsTeam);
+        row.SignIn = new(false, null);
+        Assert.Equal("", row.PlanText);
+    }
+
     [Fact]
     public void What_stands_out_is_the_most_urgent_thing()
     {

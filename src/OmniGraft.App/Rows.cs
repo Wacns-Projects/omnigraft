@@ -146,7 +146,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     };
     public string State => isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
     public bool ShowsOpen => isOpen == true;
-    public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + " plan" : "";
+    public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
     public string Group => account.Group ?? "";
     public string Note => account.Note ?? "";

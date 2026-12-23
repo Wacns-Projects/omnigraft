@@ -25,6 +25,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Pin a limit in **Settings > Choose limits** to keep it at the top of each account. Where an
   account takes one line, the pinned limit is the one shown, unless old figures say that
   another one is low.
+- Team, Business and Enterprise accounts are marked as team accounts in the list and the panel
+  near the clock, and you can search for them. `omnigraft usage --json` says so in `team`.
 
 ## 0.3.1
 

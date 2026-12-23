@@ -79,6 +79,10 @@ public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = nul
     public string? Source { get; init; }
     /// The same for two entries that use up one allowance. Never saved or shown.
     public string? Allowance { get; init; }
+    public bool? IsTeam => Plan is null ? null : TeamPlan(Plan);
+
+    /// By the names Usage gives. Edu isn't one: the name doesn't say whose account it is.
+    public static bool TeamPlan(string plan) => plan is "Team" or "Business" or "Enterprise";
 }
 
 /// <summary>Resets the person can still use by hand in ChatGPT, and when the first of them expires.</summary>

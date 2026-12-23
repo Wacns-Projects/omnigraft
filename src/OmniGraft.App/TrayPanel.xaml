@@ -14,10 +14,10 @@
           <DockPanel Margin="0,0,0,2">
             <Button DockPanel.Dock="Right" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" Padding="10,2"
                     FontSize="12" AutomationProperties.Name="{Binding PanelActionSpoken}" />
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding PlanText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="8,0,0,0" />
-            </StackPanel>
+            <WrapPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" />
+              <TextBlock Text="{Binding PlanText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+            </WrapPanel>
           </DockPanel>
           <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
           <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
