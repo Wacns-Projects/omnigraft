@@ -46,6 +46,7 @@ internal sealed class FakeBackend : IBackend
         : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
+            .Concat(ChatGpts.Keys.Select(n => Made(n) with { Provider = Provider.ChatGpt, Paused = n == PausedChatGpt }))
             .Where(a => a.Name != Hidden).ToList();
     public bool SignedOut { get; set; }
     public string? Email { get; set; }
@@ -54,8 +55,20 @@ internal sealed class FakeBackend : IBackend
     public HashSet<string> Windowless { get; } = [];
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
         accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
-    public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
+    /// Extra ChatGPT accounts, with what their sign-in says of whose they are.
+    public Dictionary<string, string?> ChatGpts { get; } = [];
+    public string? PausedChatGpt { get; set; }
+    public SignIn ReadSignIn(Account account) => ChatGpts.TryGetValue(account.Name, out var whose) ? Look(account, whose) : account.Provider == Provider.Antigravity ? new(null, null)
         : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand };
+    private SignIn Look(Account account, string? whose)
+    {
+        Looking?.Invoke(account);
+        return new(true, account.Name == WithKey ? null : "you@example.com") { Allowance = whose };
+    }
+    /// Called before the sign-in of an extra ChatGPT account is read.
+    public Action<Account>? Looking { get; set; }
+    /// The ChatGPT account that is signed in with an API key, which names nobody.
+    public string? WithKey { get; set; }
     public bool OutOfCommand { get; set; }
     /// The workspace, as ChatGPT names it.
     public string? Allowance { get; set; }
@@ -119,7 +132,7 @@ internal sealed class FakeBackend : IBackend
     public Exception? LoginProblem { get; set; }
     public List<string> Brought { get; } = [];
     public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
-    public Account Rename(Account account, string name) => throw new NotSupportedException();
+    public Account Rename(Account account, string name) => account with { Name = name };
     public Account Describe(Account account, string group, string note, bool paused, string? readFrom)
     {
         if (account.Name == "work") WorkReadFrom = readFrom;

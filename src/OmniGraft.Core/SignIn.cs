@@ -18,6 +18,10 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     /// Usage.OrganisationMark, where it was asked for.
     public string? Organisation { get; init; }
 
+    /// The ChatGPT account and the person, as they share out one allowance: a workspace gives one to each person in it,
+    /// and an email address can be in several workspaces. Only to compare entries with. Never shown, and saved only as ReadGate.CodeOf.
+    public string? Allowance { get; init; }
+
     /// Which of a Claude account's two sign-ins is missing, while the other one is there.
     public bool OutOfApp { get; init; }
     public bool OutOfCommand { get; init; }
@@ -70,8 +74,13 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         var signedIn = tokens.Field("refresh_token").Text() is not null || auth.Field("OPENAI_API_KEY").Text() is not null;
         if (!signedIn) return new(false, null);
         var claims = Claims(tokens.Field("id_token").Text());
-        return new(true, claims.Field("email").Text()) { Paid = PaidIn(claims) };
+        var email = claims.Field("email").Text();
+        return new(true, email) { Paid = PaidIn(claims), Allowance = AllowanceOf(tokens.Field("account_id").Text(), email) };
     }
+
+    /// Null unless both are known, as it takes both to tell.
+    public static string? AllowanceOf(string? accountId, string? email) =>
+        accountId is { Length: > 0 } && email is { Length: > 0 } ? $"{accountId}|{email.ToUpperInvariant()}" : null;
 
     // Seen in other projects' code, not in OpenAI's documents, so it may be missing or change.
     private static PaidUntil? PaidIn(JsonElement? claims)

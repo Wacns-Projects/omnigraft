@@ -14,7 +14,8 @@ public sealed class TooSoonException(string message, DateTimeOffset until, bool 
 }
 
 /// <summary>Lets an account's usage be read at most once a minute, whether the app or the omnigraft command asks.
-/// Each account has a small file in the checks folder that says since when and for how long it is left alone.</summary>
+/// Each account has a small file in the checks folder that says since when and for how long it is left alone.
+/// Entries signed in to one ChatGPT account have a file together too, found by SignIn.Allowance, which is "whose" here.</summary>
 public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
 {
     private static readonly TimeSpan AtMostEvery = TimeSpan.FromMinutes(1), LongestWait = TimeSpan.FromDays(1);
@@ -24,25 +25,36 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     private sealed record Mark(DateTimeOffset Since, TimeSpan For, bool ServiceAsked, int Refusals)
     {
         [JsonIgnore] public DateTimeOffset Until => Since + For;
+        /// The entry whose sign-in was used last, and whether the service answered it.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? By { get; init; }
+        public bool Answered { get; init; }
     }
 
-    internal string PathOf(Account account) => Path.Combine(root, "checks",
-        $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(account.DataDir is { } folder ? Files.Full(folder).ToLowerInvariant() : Account.DefaultName):x16}.txt");
+    private static string Code(Account account) => $"{TokenRecords.Hash(account.DataDir is { } folder ? Files.Full(folder).ToLowerInvariant() : Account.DefaultName):x16}";
+    internal string PathOf(Account account) => PathOf(account, Code(account));
+    private string PathOf(Account account, string code) => Path.Combine(root, "checks", $"{Providers.Key(account.Provider)}-{code}.txt");
+    private string SharedPath(Account account, string whose) => PathOf(account, CodeOf(whose));
+    /// Stands for SignIn.Allowance wherever something is saved about it.
+    public static string CodeOf(string whose) => $"{TokenRecords.Hash(whose):x16}";
+    /// The own file of every entry counts as well, as a sign-in can't always be read.
+    private List<string> Paths(Account account, string? whose, IReadOnlyList<Account>? same) =>
+        [.. whose is null ? [] : new[] { SharedPath(account, whose) }, .. (same ?? []).Prepend(account).Select(PathOf).Distinct()];
 
-    /// Takes this minute's reading, or throws TooSoonException.
-    public void Take(Account account)
+    /// Takes this minute's reading, or throws TooSoonException. "Same" are the entries signed in to the same account.
+    public void Take(Account account, string? whose = null, IReadOnlyList<Account>? same = null)
     {
+        var files = new List<FileStream>();
         try
         {
-            using var file = Open(account);
-            var saved = Saved(file);
-            if (saved?.Until > now())
+            foreach (var path in Paths(account, whose, same)) files.Add(Open(path));
+            var saved = files.Select(Saved).ToList();
+            if (saved.Where(s => s?.Until > now()).MaxBy(s => s!.Until) is { } held)
             {
                 // The same as before, or asking often would mean never being allowed. Only a clock that was set back changes it.
-                Save(file, saved);
-                throw TooSoon(account, saved);
+                foreach (var (file, mark) in files.Zip(saved)) if (mark is not null) Save(file, mark);
+                throw TooSoon(account, held);
             }
-            Save(file, new(now(), AtMostEvery, false, saved?.Refusals ?? 0));
+            foreach (var (file, mark) in files.Zip(saved)) Save(file, new(now(), AtMostEvery, false, mark?.Refusals ?? 0) { By = Code(account) });
         }
         // Somebody else is taking it at this very moment.
         catch (IOException e) when (Files.IsInUse(e)) { throw TooSoon(account, new(now(), AtMostEvery, false, 0)); }
@@ -51,37 +63,54 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
         {
             throw new GraftException($"Usage wasn't read, because the time of the check couldn't be saved in {Path.Combine(root, "checks")}.");
         }
+        finally { foreach (var file in files) file.Dispose(); }
+    }
+
+    /// Which of the entries signed in to one account to read it with: the one that worked last, or the next one if that didn't.
+    /// Otherwise a sign-in that has stopped working would keep the others from being used.
+    public Account Choose(string whose, Account account, IReadOnlyList<Account> same)
+    {
+        Mark? last = null;
+        try { using var file = Files.Retry(() => Open(SharedPath(account, whose))); last = Saved(file); }
+        // Taking the minute says what is wrong.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        var at = last?.By is { } by ? same.ToList().FindIndex(a => Code(a) == by) : -1;
+        return at < 0 ? account : same[last!.Answered ? at : (at + 1) % same.Count];
     }
 
     /// The service asked to be left alone. Returns for how long: 5, 10, 20, 40 and then 60 minutes when it doesn't say.
-    public TimeSpan Refused(Account account, TimeSpan? asked)
+    public TimeSpan Refused(Account account, TimeSpan? asked, string? whose = null, IReadOnlyList<Account>? same = null)
     {
         var wait = asked ?? Longer(1);
-        try
-        {
-            using var file = Files.Retry(() => Open(account));
-            var saved = Saved(file);
-            var refusals = Math.Min(saved?.Refusals ?? 0, 9) + 1;
-            wait = asked ?? Longer(refusals);
-            var mark = new Mark(now(), wait, true, refusals);
-            Save(file, saved?.Until > mark.Until ? saved with { Refusals = refusals } : mark);
-        }
-        // The minute already taken still holds.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        foreach (var path in Paths(account, whose, same))
+            try
+            {
+                using var file = Files.Retry(() => Open(path));
+                var saved = Saved(file);
+                var refusals = Math.Min(saved?.Refusals ?? 0, 9) + 1;
+                var longer = asked ?? Longer(refusals);
+                if (longer > wait) wait = longer;
+                // It is the account that has to wait, so nothing is wrong with the sign-in.
+                var mark = new Mark(now(), wait, true, refusals) { By = Code(account), Answered = true };
+                Save(file, saved?.Until > mark.Until ? saved with { Refusals = refusals } : mark);
+            }
+            // The minute already taken still holds.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         return wait;
 
         static TimeSpan Longer(int refusals) => TimeSpan.FromMinutes(Math.Min(60, 5 * Math.Pow(2, refusals - 1)));
     }
 
     /// The service answered, so its next refusal is a first one again.
-    public void Answered(Account account)
+    public void Answered(Account account, string? whose = null, IReadOnlyList<Account>? same = null)
     {
-        try
-        {
-            using var file = Files.Retry(() => Open(account));
-            if (Saved(file) is { Refusals: > 0 } saved) Save(file, saved with { Refusals = 0 });
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        foreach (var path in Paths(account, whose, same))
+            try
+            {
+                using var file = Files.Retry(() => Open(path));
+                if (Saved(file) is { } saved) Save(file, saved with { Refusals = 0, Answered = true });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// For a new account in a folder that a removed one had.
@@ -91,9 +120,8 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
         catch (DirectoryNotFoundException) { }
     }
 
-    private FileStream Open(Account account)
+    private static FileStream Open(string path)
     {
-        var path = PathOf(account);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         return new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }

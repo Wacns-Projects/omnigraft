@@ -107,8 +107,11 @@ public sealed partial class TokensWindowTests
                 await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 var list = (FrameworkElement)window.FindName("List");
                 var shown = Inside<Button>(list).Where(b => b.IsVisible).ToList();
-                Assert.True(shown.Count >= 14, $"{layout}: {shown.Count} buttons");
-                Assert.Equal(layout == Layout.Lines ? 7 : layout == Layout.FoldPlenty ? 4 : 0, shown.Count - 14);
+                Assert.True(shown.Count >= 16, $"{layout}: {shown.Count} buttons");
+                Assert.Equal(layout == Layout.Lines ? 8 : layout == Layout.FoldPlenty ? 5 : 0, shown.Count - 16);
+                // In every layout, also where the account takes one line.
+                var shared = Assert.Single(Inside<TextBlock>(list), t => t.IsVisible && t.Text == "Same account as “Default”.");
+                Assert.InRange(shared.TransformToAncestor(list).TransformBounds(new(0, 0, shared.ActualWidth, 1)).Right, 1, list.ActualWidth + 0.5);
                 Assert.All(shown, b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 0, list.ActualWidth + 0.5));
                 // Nothing in a card is cut off at its edge.
                 if (layout == Layout.Cards)
@@ -118,6 +121,35 @@ public sealed partial class TokensWindowTests
                 // A bar has a name for screen readers, and a ring too.
                 Assert.Equal(rings && layout is not Layout.Lines, Inside<Ring>(list).Any(r => r.IsVisible));
             }
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Listing_a_shared_account_once_is_a_choice_that_fits_the_settings(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend());
+            await model.LoadAsync();
+            await model.RefreshAsync();
+            var window = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+            window.Show();
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var content = (FrameworkElement)((ScrollViewer)window.FindName("Scroller")).Content;
+            var box = Assert.Single(Inside<CheckBox>(content), b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Show limits once"));
+            var text = Assert.Single(Inside<AccessText>(box));
+            Assert.InRange(text.TransformToAncestor(content).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
+            Assert.True(text.ActualHeight > text.FontSize * 2);
+            var laptop = model.Rows.Single(r => r.Name == "laptop");
+            Assert.True(box.IsChecked == true && laptop.Limits.Count == 0);
+            box.IsChecked = false;
+            Assert.Equal(2, laptop.Limits.Count);
             window.Close();
         }
         finally { TextSize.Scale = before; }
@@ -233,6 +265,7 @@ public sealed partial class TokensWindowTests
                 // Once: the other accounts are read the usual way.
                 var text = Assert.Single(Inside<TextBlock>(root), t => t.IsVisible && t.Text.StartsWith("Read with"));
                 Assert.Equal("Read with Claude Code’s sign-in.", text.Text);
+                Assert.Single(Inside<TextBlock>(root), t => t.IsVisible && t.Text == "Same account as “Default”.");
                 Assert.InRange(text.TransformToAncestor(root).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, root.ActualWidth + 0.5);
                 window.Close();
             }

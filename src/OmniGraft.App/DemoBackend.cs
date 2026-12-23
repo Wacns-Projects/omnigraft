@@ -23,7 +23,7 @@ internal class DemoBackend : IBackend
         accounts =
         [
             Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client" }, Made(Provider.Claude, "studio") with { Imported = true, Note = "Shared by the design team", ReadFrom = LimitSource.Command },
-            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = "Billed to the client" }, Made(Provider.ChatGpt, "research"),
+            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = "Billed to the client" }, Made(Provider.ChatGpt, "research"), Made(Provider.ChatGpt, "laptop"),
             Account.Default(Provider.Antigravity),
         ];
     }
@@ -49,7 +49,7 @@ internal class DemoBackend : IBackend
         "Claude/default" => new(true, null),
         "Claude/work" => new(true, null),
         "Claude/studio" => new(true, null),
-        "ChatGpt/default" => new(true, "you@example.com") { Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
+        "ChatGpt/default" or "ChatGpt/laptop" => new(true, "you@example.com") { Allowance = "demo|YOU@EXAMPLE.COM", Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
         "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
         "Antigravity/default" => new(true, null),
         _ => new(false, null),
@@ -68,7 +68,7 @@ internal class DemoBackend : IBackend
                 with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
             "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
-            "ChatGpt/default" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
+            "ChatGpt/default" or "ChatGpt/laptop" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
             "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself."),
             _ => Both(88, 4.1, 91, 6),
         };

@@ -57,6 +57,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Make a picture of your usage to share with **More > Make a picture** in **Tokens and cost**, for
   the period on screen or a whole year, with badges. It holds no account names, emails, projects
   or folders, and leaves the price out unless you tick it.
+- ChatGPT entries signed in to the same account are read once and show their limits once. The
+  others say which one shows them. You can turn this off in **Settings**. Two workspaces of one
+  email address stay separate accounts.
+- A low, used-up or returned limit of a shared ChatGPT account is told once.
 
 ## 0.3.1
 
