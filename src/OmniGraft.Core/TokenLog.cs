@@ -34,26 +34,22 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
 
     public const string IsOff = "Counting is off, and no counts are kept. Turn it on in OmniGraft, under Tokens and cost.";
 
-    /// Antigravity keeps no counts that can be read.
-    public static bool Supports(Provider provider) => TokenRecords.Supports(provider);
-
     private string PathOf(Account account) => Path.Combine(root, "tokens",
         $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(Files.Full(TokenRecords.Home(account)).ToLowerInvariant()):x16}.bin");
 
     /// Whether the app kept any records for the account on this PC.
     public static bool HasChats(Account account)
     {
-        try { return Supports(account.Provider) && TokenRecords.Files(account).Any(); }
+        try { return TokenRecords.Files(account).Any(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// What was counted before, without looking for more.
-    public TokenCount Saved(Account account) => Supports(account.Provider) ? Result(Load(PathOf(account))) : new([], DateTimeOffset.MinValue);
+    public TokenCount Saved(Account account) => Result(Load(PathOf(account)));
 
     /// Counts what is new and returns everything. Progress goes from 0 to 1. Waits for another count to end.
     public TokenCount Update(Account account, IProgress<double>? progress = null, CancellationToken cancel = default)
     {
-        if (!Supports(account.Provider)) return new([], DateTimeOffset.MinValue);
         turn.Wait(cancel);
         try
         {
@@ -75,13 +71,22 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         var path = PathOf(account);
         // With tens of megabytes of counts and thousands of chats, each of these takes a while.
         var listing = Task.Run(() => List(account));
+        var folders = account.Provider == Provider.Antigravity ? Task.Run(() => AntigravityChats.Folders(account)) : null;
         var index = Load(path);
         var files = listing.GetAwaiter().GetResult();
         var known = index.Files;
+        var projects = folders?.GetAwaiter().GetResult() ?? [];
         var started = now();
         // Whatever the app deleted since the last count, or before the first one, was missed.
         var kept = TokenRecords.KeptFor(account) is { } days ? started.AddDays(-days) : DateTimeOffset.MinValue;
         if (index.Counted is not { } last || last < kept) index.Whole = kept;
+        // The list of folders can be busy, or name a chat only later.
+        var unnamed = known.Where(k => k.Value.Project.Length == 0 && projects.ContainsKey(k.Key)).Select(k => k.Key).ToList();
+        foreach (var key in unnamed)
+        {
+            var project = TokenRecords.ProjectOf(projects[key]);
+            known[key] = known[key] with { Project = project, Uses = known[key].Uses.Select(u => u with { Use = u.Use with { Project = project } }).ToList() };
+        }
         var changed = files.Where(f => f.Size is not null && !(known.GetValueOrDefault(f.Key) is { } old && old.Size == f.Size && old.Changed == f.File.LastWriteTimeUtc.Ticks && old.Packed == f.Packed))
             // The longest first, or one of them could be left to a single core at the end.
             .OrderByDescending(f => f.Size).ToList();
@@ -94,7 +99,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                 {
                     Entry? old;
                     lock (known) old = known.GetValueOrDefault(f.Key);
-                    var entry = Read(account.Provider, f.Key, f.File, f.Packed, f.Size!.Value, old, cancel);
+                    var entry = Read(account.Provider, f.Key, f.File, f.Packed, f.Size!.Value, old, projects.GetValueOrDefault(f.Key), cancel);
                     lock (known)
                     {
                         if (entry is not null) known[f.Key] = entry;
@@ -109,7 +114,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             finally { lock (known) SaveFor(account, path, index); }
         }
         // Finding nothing new is a count too, but not worth a write each time.
-        else if (known.Count > 0 && (index.Counted is not { } saved || started - saved > TimeSpan.FromDays(1)))
+        else if (known.Count > 0 && (unnamed.Count > 0 || index.Counted is not { } saved || started - saved > TimeSpan.FromDays(1)))
         {
             index.Counted = started;
             SaveFor(account, path, index);
@@ -131,7 +136,6 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     /// Drops what was counted, so that the next Update counts again. Chats the app has deleted are then gone from the totals.
     public void Forget(Account account)
     {
-        if (!Supports(account.Provider)) return;
         turn.Wait();
         try
         {
@@ -194,7 +198,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         catch (IOException) { return null; }
     }
 
-    private static Entry? Read(Provider provider, string key, FileInfo file, bool packed, long size, Entry? old, CancellationToken cancel)
+    private static Entry? Read(Provider provider, string key, FileInfo file, bool packed, long size, Entry? old, string? folder, CancellationToken cancel)
     {
         try
         {
@@ -204,7 +208,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             // Claude only adds to a file, and each line there stands by itself.
             // It can also take the end back, and what follows is then not where it was.
             var from = provider == Provider.Claude && old is not null && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
-            var got = TokenRecords.Read(provider, key, stream, from, from > 0 ? old!.Project : "", cancel);
+            var got = TokenRecords.Read(provider, key, stream, from, folder is not null ? TokenRecords.ProjectOf(folder) : from > 0 || provider == Provider.Antigravity ? old?.Project ?? "" : "", cancel);
             return new(size, changed, packed, got.Offset, provider == Provider.Claude ? Tail(stream, got.Offset) : 0, got.Project, from > 0 ? [.. old!.Uses, .. got.Uses] : got.Uses);
         }
         // What was counted of it before still holds.

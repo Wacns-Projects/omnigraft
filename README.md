@@ -220,7 +220,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
   its app doesn't include ([get it from Google](https://antigravity.google/download)). ChatGPT needs `codex`,
   which comes with its app. A service can also change how it reports usage.
 - **The cost is an estimate.** It uses the API list prices known when your version was
-  made, unless you typed your own, and is not what your plan charges. Antigravity saves no token counts.
+  made, unless you typed your own, and is not what your plan charges. It knows no prices for Gemini, and Antigravity often doesn't record which model answered.
 - **Only conversations on this PC.** Chats on claude.ai and chatgpt.com aren't stored here, so they aren't listed.
   Helper agents of Claude and ChatGPT open from the conversation that started them. The list and the search leave them out.
 - **App updates can break this.** OmniGraft depends on how each app stores its data.

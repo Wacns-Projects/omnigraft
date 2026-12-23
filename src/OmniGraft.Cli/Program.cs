@@ -273,14 +273,12 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     if (from > to) throw new UsageError("The day in --from must not be after the day in --to.");
     if (file is not null && form != "--csv") throw new UsageError("--out works only with --csv.");
     if (form == "--csv" && by is not null) throw new UsageError("--csv lists every reply, so it can't be combined with --by-model, --by-project or --by-day.");
-    if (input.Words.Length > 0 && !TokenLog.Supports(App(input.Words[0])))
-        throw new GraftException("Antigravity doesn't save how many tokens it used, so there is nothing to count.");
     var store = Store();
     // First, because a count takes longer than finding out that these can't be read.
     var choices = TokenChoices.Load(store.Root);
     if (choices.Off) throw new GraftException(TokenLog.IsOff);
     var all = store.All();
-    var accounts = all.Concat(TokenPlaces.Accounts(choices, all)).Where(a => TokenLog.Supports(a.Provider) && (input.Words.Length == 0 || a.Provider == App(input.Words[0]))).ToList();
+    var accounts = all.Concat(TokenPlaces.Accounts(choices, all)).Where(a => input.Words.Length == 0 || a.Provider == App(input.Words[0])).ToList();
     // An account and an added folder can have the same name. Both count then, each on a line of its own.
     if (input.Words.Length == 2) accounts = accounts.Where(a => a.Name.Equals(input.Words[1], StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } named ? named : [Chosen(input)];
 

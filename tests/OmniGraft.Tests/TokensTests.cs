@@ -661,13 +661,6 @@ public sealed class TokensTests : IDisposable
     }
 
     [Fact]
-    public void AntigravityHasNothingToCount()
-    {
-        Assert.False(TokenLog.Supports(Provider.Antigravity));
-        Assert.Empty(log.Update(Account.Default(Provider.Antigravity)).Uses);
-    }
-
-    [Fact]
     public void LongLinesAreReadWhole()
     {
         Claude("a.jsonl", Reply("1", 50, extra: $",\"x\":\"{new string('y', 3 << 20)}\"") + Reply("2", 7));

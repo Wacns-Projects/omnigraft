@@ -65,6 +65,32 @@ internal sealed partial class AntigravityChats : ChatReader
         return new(chats.OrderByDescending(c => c.Last).ToList(), unreadable);
     }
 
+    /// The record of every chat, also of helpers, by the id of the chat. The app and its command can have the same one, which counts once.
+    internal static IEnumerable<(string Id, FileInfo File)> Records(Account account)
+    {
+        var data = TokenRecords.Home(account);
+        bool MayRead(string path) => account.IsDefault || !IsLink(path);
+        if (!MayRead(Path.GetDirectoryName(data)!) || !MayRead(data)) return [];
+        return Places.Where(p => MayRead(Path.Combine(data, p))).SelectMany(p => FromFolders(Path.Combine(data, p, "brain"), p, MayRead))
+            .DistinctBy(l => l.Id, StringComparer.OrdinalIgnoreCase).Select(l => (l.Id.ToLowerInvariant(), Record: Find(data, l, MayRead)))
+            .Where(r => r.Record.Found).Select(r => (r.Item1, new FileInfo(r.Record.File)));
+    }
+
+    /// The folder each chat was opened with, by its id. Without the lists, or for a chat that isn't in one yet, there is none.
+    internal static Dictionary<string, string> Folders(Account account)
+    {
+        var data = TokenRecords.Home(account);
+        bool MayRead(string path) => account.IsDefault || !IsLink(path);
+        var folders = new Dictionary<string, string>();
+        if (!MayRead(Path.GetDirectoryName(data)!) || !MayRead(data)) return folders;
+        var listed = new List<Listed>();
+        foreach (var place in Places.Where(p => MayRead(Path.Combine(data, p)) && MayRead(Path.Combine(data, p, "conversation_summaries.db"))))
+            try { listed.AddRange(FromDatabase(Path.Combine(data, place, "conversation_summaries.db"), place)); }
+            catch (IOException) { }
+        foreach (var chat in listed.Where(l => l.Folder.Length > 0).OrderByDescending(l => l.Last ?? DateTimeOffset.MinValue)) folders.TryAdd(chat.Id.ToLowerInvariant(), chat.Folder);
+        return folders;
+    }
+
     private static List<Listed> FromDatabase(string file, string place)
     {
         const string table = "conversation_summaries";
