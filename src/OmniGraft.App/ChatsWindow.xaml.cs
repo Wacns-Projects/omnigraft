@@ -36,7 +36,11 @@ internal partial class ChatsWindow : Window
         // Lower than this, no row would fit between the boxes and the buttons.
         MinHeight = Math.Min(Math.Max(380, 376 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 480;
+        SizeChanged += (_, _) =>
+        {
+            IsNarrow = ActualWidth / TextSize.Scale < 480;
+            Tighten(ActualHeight / TextSize.Scale < 370);
+        };
         Loaded += async (_, _) => { SearchBox.Focus(); await model.LoadAsync(); };
         Activated += (_, _) => model.LookAgain();
         model.Shown += KeepPlace;
@@ -59,6 +63,18 @@ internal partial class ChatsWindow : Window
     public Task<Chat?> FindAsync(ChatLink link) => model.FindAsync(link);
 
     /// The time of a chat goes under its title when there isn't room beside it.
+    /// Large text on a small screen would leave no room for a row, so the space around the rest goes to the list.
+    private void Tighten(bool isShort)
+    {
+        if (isShort == this.isShort) return;
+        this.isShort = isShort;
+        (Header.Margin, Boxes.Margin, Footer.Padding) = isShort
+            ? (new Thickness(24, 6, 24, 2), new Thickness(0, 4, 0, 0), new Thickness(24, 4, 24, 4)) : (new Thickness(24, 16, 24, 8), new Thickness(0, 8, 0, 0), new Thickness(24, 10, 24, 10));
+        foreach (FrameworkElement box in Boxes.Children) box.Margin = box.Margin with { Bottom = isShort ? 2 : 8 };
+        foreach (var button in Buttons.Children.OfType<Button>()) button.Margin = button.Margin with { Top = isShort ? 1 : 2, Bottom = isShort ? 1 : 2 };
+    }
+    private bool isShort;
+
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
 
     /// It has to be on screen before it can be read out.

@@ -125,7 +125,10 @@ public sealed partial class TokensWindowTests
     [InlineData(720, 1)]
     [InlineData(540, 2.25)]
     [InlineData(1500, 2.25)]
-    public void The_list_of_conversations_fits_and_opens_at_the_place_found(double width, double scale) => OnWindowThread(async () =>
+    // The height of a screen with 768 lines.
+    [InlineData(540, 2.25, 768)]
+    [InlineData(540, 2.25, 740)]
+    public void The_list_of_conversations_fits_and_opens_at_the_place_found(double width, double scale, double height = 0) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;
         TextSize.Scale = scale;
@@ -137,6 +140,8 @@ public sealed partial class TokensWindowTests
             var model = main.Chats();
             (Chat Chat, string Words, StepPlace? Place)? opened = null;
             var window = Shown(model, width, 380 * scale, (chat, words, place) => opened = (chat, words, place));
+            // A larger screen would let it have more.
+            if (height > 0) (window.MinHeight, window.Height) = (0, height);
             T Find<T>(string name) => (T)window.FindName(name);
             var (root, list, box, open) = (Find<FrameworkElement>("Root"), Find<ListBox>("List"), Find<TextBox>("SearchBox"), Find<Button>("OpenButton"));
             await Until(window, () => model.Rows.Count == 40 && model.Status.StartsWith("40 "));
