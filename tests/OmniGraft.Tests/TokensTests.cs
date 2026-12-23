@@ -287,6 +287,39 @@ public sealed class TokensTests : IDisposable
     }
 
     [Fact]
+    public async Task WhatIsForgottenDuringACountStaysForgotten()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        using var forgotten = new ManualResetEventSlim();
+        var forgetting = Task.CompletedTask;
+        log.Update(claude, new Then(() =>
+        {
+            forgetting = Task.Run(() => { log.Forget(claude); forgotten.Set(); });
+            // It has to wait for the count, which writes its file at the end.
+            Assert.False(forgotten.Wait(TimeSpan.FromMilliseconds(200)));
+        }));
+        await forgetting;
+        Assert.Empty(log.Saved(claude).Uses);
+    }
+
+    [Fact]
+    public async Task ACountThatWaitsForAnotherCanBeCancelledAndTheNextOneRuns()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        using var closed = new CancellationTokenSource();
+        using var reading = new ManualResetEventSlim();
+        var second = Task.CompletedTask;
+        log.Update(claude, new Then(() =>
+        {
+            second = Task.Run(() => log.Update(claude, new Then(reading.Set), closed.Token));
+            Assert.False(reading.Wait(TimeSpan.FromMilliseconds(200)));
+            closed.Cancel();
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        Assert.Single(log.Update(claude).Uses);
+    }
+
+    [Fact]
     public void NothingOfAChatButNumbersAndNamesIsKept()
     {
         Claude("a.jsonl", """{"type":"user","message":{"content":"my secret words"}}""" + "\n" + Reply("1", 50, extra: ""","note":"my secret words" """));

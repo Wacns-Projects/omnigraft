@@ -73,6 +73,31 @@ internal interface IBackend
     void InstallUpdateAfterExit();
 }
 
+internal static class TokenCounting
+{
+    /// Counts an account's tokens. Null when it was removed meanwhile, and then its counts, which this wrote again, are forgotten.
+    /// IsListed is asked where this was called from.
+    public static async Task<TokenCount?> CountWhileListedAsync(this IBackend backend, Account account, Func<bool> isListed, bool again, IProgress<double> progress, CancellationToken cancel)
+    {
+        try
+        {
+            var count = await Task.Run(() =>
+            {
+                if (again) backend.ForgetTokens(account);
+                return backend.CountTokens(account, progress, cancel);
+            }, cancel);
+            if (isListed()) return count;
+        }
+        // Nobody needs to know that the records of an account that is gone couldn't be read.
+        catch (Exception e) when (IsUnreadable(e) && !isListed()) { }
+        try { await Task.Run(() => backend.ForgetTokens(account), CancellationToken.None); }
+        catch (Exception e) when (IsUnreadable(e)) { }
+        return null;
+    }
+
+    public static bool IsUnreadable(Exception e) => e is IOException or UnauthorizedAccessException or GraftException or AggregateException;
+}
+
 internal sealed class LiveBackend : IBackend
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -114,7 +139,8 @@ internal sealed class LiveBackend : IBackend
         ];
     }
 
-    private TokenLog Tokens => new(store.Root);
+    /// One for all, so that only one count runs at a time.
+    private TokenLog Tokens { get; } = new(AccountStore.DefaultRoot);
     public TokenCount SavedTokens(Account account) => Tokens.Saved(account);
     public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
     public void ForgetTokens(Account account) => Tokens.Forget(account);
