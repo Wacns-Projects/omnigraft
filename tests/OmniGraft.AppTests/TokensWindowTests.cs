@@ -24,6 +24,15 @@ public sealed partial class TokensWindowTests
             .SelectMany(c => c is T found ? Inside<T>(c).Prepend(found) : Inside<T>(c));
 
     /// On a thread with windows, which xUnit doesn't have.
+    /// A key by itself: WPF also looks at the PC's own keyboard, where somebody may be holding Shift.
+    private static KeyEventArgs Pressed(System.Windows.Media.Visual on, Key key, RoutedEvent half)
+    {
+        SetKeyboardState(new byte[256]);
+        return new(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on)!, 0, key) { RoutedEvent = half };
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetKeyboardState(byte[] keys);
+
     private static void OnWindowThread(Func<Task> action, string? culture = null)
     {
         Exception? problem = null;
@@ -737,7 +746,7 @@ public sealed partial class TokensWindowTests
 
             var chosen = model.Lines[2].Chat;
             links[2].Focus();
-            links[2].RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+            links[2].RaiseEvent(Pressed(window, Key.Enter, Keyboard.KeyDownEvent));
             await Until(() => model.InChat);
             Assert.Equal((back, true, false), (Focused(), back.IsVisible, split.IsVisible));
             Assert.Equal(12, model.Lines.Count);
@@ -975,7 +984,7 @@ public sealed partial class TokensWindowTests
                 var box = Inside<DatePickerTextBox>(into).Single();
                 Assert.Equal(System.Windows.Automation.AutomationProperties.GetName(into), System.Windows.Automation.AutomationProperties.GetName(box));
                 box.Text = text;
-                box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+                box.RaiseEvent(Pressed(box, Key.Enter, Keyboard.KeyDownEvent));
                 await Settle();
             }
             var answer = (TextBlock)window.FindName("DateText");
@@ -1002,7 +1011,7 @@ public sealed partial class TokensWindowTests
             var day = Inside<CalendarDayButton>(calendar).First();
             foreach (var pressed in new[] { Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent })
             {
-                var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(day), 0, Key.Escape) { RoutedEvent = pressed };
+                var escape = Pressed(day, Key.Escape, pressed);
                 day.RaiseEvent(escape);
                 if (escape.Handled) break;
             }
@@ -1055,7 +1064,7 @@ public sealed partial class TokensWindowTests
             void Is(int day) => Assert.Equal((model.Year[day], model.Year[day].ToString()), (calendar.Chosen, text.Text));
             async Task Press(Key key, int day)
             {
-                var pressed = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(calendar), 0, key) { RoutedEvent = Keyboard.KeyDownEvent };
+                var pressed = Pressed(calendar, key, Keyboard.KeyDownEvent);
                 calendar.RaiseEvent(pressed);
                 await Settle();
                 Assert.True(pressed.Handled);
@@ -1127,7 +1136,7 @@ public sealed partial class TokensWindowTests
             async Task Press(Key key)
             {
                 var on = (UIElement)Focused();
-                foreach (var half in new[] { Keyboard.KeyDownEvent, Keyboard.KeyUpEvent }) on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on), 0, key) { RoutedEvent = half });
+                foreach (var half in new[] { Keyboard.KeyDownEvent, Keyboard.KeyUpEvent }) on.RaiseEvent(Pressed(on, key, half));
                 await Settle();
             }
             Assert.Equal((false, "Filter"), (panel.IsVisible, Name(button)));
@@ -1145,7 +1154,7 @@ public sealed partial class TokensWindowTests
             for (var i = 1; i < boxes.Count; i++)
             {
                 // The list around it may answer the key first.
-                var down = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(boxes[i]), 0, Key.Down) { RoutedEvent = Keyboard.KeyDownEvent };
+                var down = Pressed(boxes[i], Key.Down, Keyboard.KeyDownEvent);
                 ((UIElement)Focused()).RaiseEvent(down);
                 if (!down.Handled) await Move(FocusNavigationDirection.Down);
                 await Settle();
@@ -1315,7 +1324,7 @@ public sealed partial class TokensWindowTests
             var (card, box, answer, month) = (Named<Border>("BudgetCard"), Named<TextBox>("BudgetBox"), Named<TextBlock>("BudgetAnswer"), Named<TextBlock>("MonthText"));
             var (bar, bell) = (Named<ProgressBar>("MonthBar"), Named<CheckBox>("BudgetBell"));
             Assert.Equal((false, false, false, true), (answer.IsVisible, month.IsVisible, bar.IsVisible, bell.IsChecked));
-            void Enter() => box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+            void Enter() => box.RaiseEvent(Pressed(window, Key.Enter, Keyboard.KeyDownEvent));
             async Task Fits()
             {
                 await Settled();
@@ -1774,7 +1783,7 @@ public sealed partial class TokensWindowTests
         async Task Type(string text)
         {
             box.Text = text;
-            box.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(box), 0, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
+            box.RaiseEvent(Pressed(box, Key.Enter, Keyboard.KeyDownEvent));
             await Settle();
         }
         void IsToday(string problem) => Assert.Equal((shown, today, today, problem), (box.Text, last.SelectedDate, model.OwnTo, model.DateProblem));
