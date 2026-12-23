@@ -30,12 +30,16 @@ internal sealed class ChatRow(Chat chat) : Observable
     /// The helper agents of this conversation that have the words, oldest first.
     public IReadOnlyList<ChatMatch> Helpers { get; private set; } = [];
     public string HelperText => Helpers.Count switch { 0 => "", 1 => "Also in 1 helper agent…", var many => $"Also in {many:N0} helper agents…" };
+    public ChatNote Note { get; private set; } = new();
     public string HelperHelp => Helpers.Count > 0 ? "Ctrl+Enter shows its helper agents" : "";
     public override string ToString() => Spoken;
 
-    public void Show(Chat chat, ChatMatch? match, IReadOnlyList<ChatMatch> helpers, IReadOnlyList<string> words, string heading, bool namesProject, DateTimeOffset now)
+    public void Show(Chat chat, ChatNote note, ChatMatch? match, IReadOnlyList<ChatMatch> helpers, IReadOnlyList<string> words, string heading, bool namesProject, DateTimeOffset now)
     {
-        Chat = chat;
+        // Whatever opens it shows the person's own name for it.
+        if (note.Name.Length > 0) chat = chat with { Title = note.Name };
+        (Chat, Note) = (chat, note);
+        var tags = string.Join(" ", note.Tags.Select(t => "#" + t));
         var title = chat.Title.Length > 0 ? chat.Title : "Without a title";
         var time = ChatsModel.TimeOf(chat.Last, now);
         var project = ChatsModel.NameOf(chat.Project);
@@ -44,8 +48,8 @@ internal sealed class ChatRow(Chat chat) : Observable
         var places = match is null ? 0 : match.Hits.Count + match.More;
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
-            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived), heading,
-            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
+            Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived, note.Hidden ? "hidden" : "", tags), heading,
+            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", note.Tags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
                 helpers.Count switch { 0 => "", 1 => "found in 1 helper agent", _ => $"found in {helpers.Count:N0} helper agents" }),
             match is { More: > 0 } ? $"and {match.More:N0} more" : "", match);
         // Others can be as many as before.
@@ -109,7 +113,10 @@ internal sealed class ChatsModel : Observable
     private bool amongHelpers;
     /// The search that is going on. One that was replaced must not change anything any more.
     private CancellationTokenSource? asked;
-    private string account = Every, search = "", unread = "", unsearched = "", unfound = "";
+    private string account = Every, view = Current, search = "", unread = "", unsearched = "", unfound = "", unsorted = "";
+    /// The choices of which conversations show, besides a tag, which begins with #.
+    internal const string Current = "", Pinned = "pinned", Hidden = "hidden";
+    private IReadOnlyDictionary<string, ChatNote> notes = new Dictionary<string, ChatNote>();
     /// Ends when the lists were read.
     private TaskCompletionSource listing = new();
     private IReadOnlyList<string> words = [];
@@ -155,6 +162,50 @@ internal sealed class ChatsModel : Observable
         }
     }
 
+    public IReadOnlyList<KeyValuePair<string, string>> ViewChoices { get; private set; } = [new(Current, "All")];
+    /// Which conversations show. A list that is being filled hands back null.
+    public string? View
+    {
+        get => relisting ? null : view;
+        set { if (value is null || value == view) return; view = value; Changed(); Show(); }
+    }
+
+    private ChatNote NoteOf(Chat chat) => notes.GetValueOrDefault(ChatNotes.KeyOf(chat)) ?? new();
+    private bool IsInView(ChatNote note) => view switch { Hidden => note.Hidden, Pinned => note is { Pinned: true, Hidden: false }, Current => !note.Hidden, _ => !note.Hidden && note.Tags.Contains(view[1..], StringComparer.CurrentCultureIgnoreCase) };
+    public IReadOnlyList<string> AllTags => notes.Values.SelectMany(n => n.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    private void LookAtNotes(Func<IReadOnlyDictionary<string, ChatNote>> read)
+    {
+        try { (notes, unsorted) = (read(), ""); }
+        catch (Exception e) when (e is GraftException or System.IO.IOException or UnauthorizedAccessException) { unsorted = App.Problem.Describe(e, "Names and tags couldn’t be read."); }
+        List<KeyValuePair<string, string>> choices = [new(Current, "All")];
+        if (notes.Values.Any(n => n.Pinned)) choices.Add(new(Pinned, "Pinned"));
+        choices.AddRange(AllTags.Select(t => new KeyValuePair<string, string>("#" + t, "#" + t)));
+        if (notes.Values.Any(n => n.Hidden)) choices.Add(new(Hidden, "Hidden"));
+        // The last one of its kind can be gone.
+        if (choices.All(c => c.Key != view)) view = Current;
+        if (!choices.SequenceEqual(ViewChoices))
+        {
+            relisting = true;
+            Changed(nameof(View));
+            ViewChoices = choices;
+            Changed(nameof(ViewChoices));
+            relisting = false;
+        }
+        Changed(nameof(View));
+        Changed(nameof(Problem));
+    }
+
+    /// Null when the last change was saved.
+    public string? SortProblem => unsorted.Length > 0 ? unsorted : null;
+    /// Changes how some conversations are sorted. What went wrong is told as a problem.
+    public void Sort(IReadOnlyList<ChatRow> its, Func<ChatNote, ChatNote> change)
+    {
+        if (its.Count == 0) return;
+        LookAtNotes(() => backend.ChangeChatNotes(its.Select(r => r.Chat).ToList(), change));
+        Show();
+    }
+
     public GroupBy Group { get => group; set { if (value == group) return; group = value; Changed(); Show(); Grouped?.Invoke(value); } }
     /// The person chose another grouping.
     internal Action<GroupBy>? Grouped { get; init; }
@@ -190,7 +241,7 @@ internal sealed class ChatsModel : Observable
     /// Titles, folders and ids are matched at once, and the text only from this length on.
     private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
 
-    public string Problem => string.Join(" ", new[] { unfound, unread, unsearched }.Where(t => t.Length > 0));
+    public string Problem => string.Join(" ", new[] { unfound, unsorted, unread, unsearched }.Where(t => t.Length > 0));
 
     public string Status
     {
@@ -200,13 +251,14 @@ internal sealed class ChatsModel : Observable
             if (loading) return "Looking for conversations…";
             if (searching) return $"Searching{(amongHelpers ? " helper agents" : "")}{(part is { } done ? $": {Percent(done)}." : "…")} {Many(count, "No")} so far.";
             if (stopped) return $"Stopped{(part is { } at ? $" at {Percent(at)}" : "")}. {Many(count, "No")} so far.";
-            if (words.Count > 0) return count > 0 ? $"{Many(count)} found.{Missed}" : "";
+            if (words.Count > 0) return count > 0 ? $"{Many(count)} found.{(view != Hidden && hidden > 0 ? $" {hidden:N0} more hidden." : "")}{Missed}" : "";
             var shown = Listed().ToList();
             var (copies, broken) = (shown.Sum(l => l.Copies), shown.Sum(l => l.Unreadable));
             return string.Join(" ", new[]
             {
                 count > 0 ? Many(count) + "." : "",
                 copies switch { 0 => "", 1 => "1 copy of a Claude chat in ChatGPT is left out.", _ => $"{copies:N0} copies of Claude chats in ChatGPT are left out." },
+                view != Hidden && hidden > 0 ? $"{Many(hidden)} hidden." : "",
                 broken > 0 ? $"{Many(broken)} couldn’t be read." : "",
             }.Where(t => t.Length > 0));
         }
@@ -214,6 +266,8 @@ internal sealed class ChatsModel : Observable
 
     /// In place of the list, when there is nothing in it.
     public string EmptyText => Rows.Count > 0 || loading || searching || stopped || !loaded ? ""
+        : view != Hidden && hidden > 0 ? $"Only hidden conversations {(words.Count > 0 ? "have these words" : "are here")}. Choose Hidden under Show to see them."
+        : view != Current && words.Count == 0 ? "None of the conversations shown under this choice are in this account."
         : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”.{(amongHelpers ? " Claude’s helper agents don’t have it either." : " Helper agents aren’t searched.")}{Missed}"
             : $"No title, folder or ID contains “{search.Trim()}”. Type at least {ShortestSearch} characters to search the text too."
         // They may be in what couldn't be read.
@@ -258,6 +312,7 @@ internal sealed class ChatsModel : Observable
         asked?.Cancel();
         (asked, searching, stopped, unsearched) = (null, false, false, "");
         LookAtAccounts();
+        LookAtNotes(backend.LoadChatNotes);
         Show();
         // What is still wrong is said once, at the end.
         if (Problem.Length == 0) Changed(nameof(Problem));
@@ -431,13 +486,14 @@ internal sealed class ChatsModel : Observable
         // Two entries can use one folder.
         foreach (var chat in Listed().SelectMany(l => l.Chats)) chats.TryAdd(chat.Key, chat);
         var fitting = chats.Values.Where(c => words.Count == 0 || matches.ContainsKey(c.Key) || helping.ContainsKey(c.Key) || Fits(c)).OrderByDescending(c => c.Last).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
+        (hidden, fitting) = (fitting.Count(c => NoteOf(c).Hidden), fitting.Where(c => IsInView(NoteOf(c))).ToList());
         var wanted = new List<ChatRow>();
         // The group with the newest chat comes first.
-        foreach (var (name, members) in Groups(fitting, time))
+        foreach (var (name, members) in Pins(fitting).Concat(Groups(fitting.Where(c => !IsApart(c)).ToList(), time)))
             foreach (var chat in members)
             {
                 if (!rows.TryGetValue(chat.Key, out var row)) rows[chat.Key] = row = new(chat);
-                row.Show(chat, words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words.Count > 0 && helping.TryGetValue(chat.Key, out var helpers) ? helpers : [], words, chat == members[0] ? $"{name} ({members.Count:N0})" : "", group != GroupBy.Project, time);
+                row.Show(chat, NoteOf(chat), words.Count > 0 ? matches.GetValueOrDefault(chat.Key) : null, words.Count > 0 && helping.TryGetValue(chat.Key, out var helpers) ? helpers : [], words, chat == members[0] ? $"{name} ({members.Count:N0})" : "", group != GroupBy.Project || IsApart(chat), time);
                 wanted.Add(row);
             }
         showing = true;
@@ -452,6 +508,11 @@ internal sealed class ChatsModel : Observable
         Shown?.Invoke();
     }
 
+    /// Pinned ones stand above the groups, but among themselves they need no heading of that name.
+    private bool IsApart(Chat chat) => view != Pinned && NoteOf(chat).Pinned;
+    private IEnumerable<(string Name, List<Chat> Chats)> Pins(List<Chat> chats) => chats.Where(IsApart).ToList() is { Count: > 0 } pins ? [("Pinned", pins)] : [];
+    private int hidden;
+
     private IEnumerable<(string Name, List<Chat> Chats)> Groups(List<Chat> chats, DateTimeOffset time)
     {
         if (group == GroupBy.App) return chats.GroupBy(c => c.Home.Provider).OrderBy(g => g.Key).Select(g => (Providers.Label(g.Key), g.ToList()));
@@ -462,7 +523,7 @@ internal sealed class ChatsModel : Observable
         return projects.Select(p => (NameOf(p.Key) is { Length: > 0 } name ? twice.Contains(name) ? p.Key : name : "Folder not recorded", p.ToList()));
     }
 
-    private bool Fits(Chat chat) => words.All(w => new[] { chat.Title, chat.Folder, chat.Branch, chat.Id }.Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
+    private bool Fits(Chat chat) => words.All(w => ((string[])[chat.Title, chat.Folder, chat.Branch, chat.Id, NoteOf(chat).Name, .. NoteOf(chat).Tags.Select(t => "#" + t)]).Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
     internal static string TitleOf(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";

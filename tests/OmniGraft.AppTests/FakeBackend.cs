@@ -181,6 +181,14 @@ internal sealed class FakeBackend : IBackend
     public void TrimHistory(DateTimeOffset now) { lock (History) Trims.Add(now); }
     public IReadOnlyList<Subscription> Subscriptions { get; set; } = [];
     public Exception? SubscriptionsProblem { get; set; }
+    private readonly Dictionary<string, ChatNote> notes = [];
+    public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => NotesProblem is { } e ? throw e : new Dictionary<string, ChatNote>(notes);
+    public Exception? NotesProblem { get; set; }
+    public IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change)
+    {
+        foreach (var key in chats.Select(ChatNotes.KeyOf)) notes[key] = change(notes.GetValueOrDefault(key) ?? new());
+        return LoadChatNotes();
+    }
     public IReadOnlyList<Subscription> LoadSubscriptions() => SubscriptionsProblem is { } e ? throw e : Subscriptions;
     public void SaveSubscriptions(IReadOnlyList<Subscription> list) { if (SubscriptionsProblem is { } e) throw e; Subscriptions = list; }
     public List<string> LogLines { get; } = [];

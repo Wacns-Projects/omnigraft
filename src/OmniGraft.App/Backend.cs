@@ -116,6 +116,9 @@ internal interface IBackend
     void ClearUnknownHistory(Account account, DateTimeOffset now, string? source);
     /// Drops what every account has kept for too long.
     void TrimHistory(DateTimeOffset now);
+    /// How the person sorted the conversations, by ChatNotes.KeyOf.
+    IReadOnlyDictionary<string, ChatNote> LoadChatNotes();
+    IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change);
     IReadOnlyList<Subscription> LoadSubscriptions();
     void SaveSubscriptions(IReadOnlyList<Subscription> list);
     void LogUsage(string line);
@@ -354,6 +357,9 @@ internal sealed class LiveBackend : IBackend
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
     private Subscriptions Subscribed { get; } = new(AccountStore.DefaultRoot);
+    private ChatNotes Notes => field ??= new(store.Root);
+    public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => Notes.Load();
+    public IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change) => Notes.Change(chats.Select(ChatNotes.KeyOf), change);
     public IReadOnlyList<Subscription> LoadSubscriptions() => Subscribed.Load();
     public void SaveSubscriptions(IReadOnlyList<Subscription> list) => Subscribed.Save(list);
     public void LogUsage(string line) => Log.Write(line);

@@ -57,6 +57,70 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
+    public async Task Conversations_can_be_pinned_named_tagged_and_hidden()
+    {
+        await Task.Yield();
+        var model = Model(Three());
+        await model.LoadAsync();
+        ChatRow Row(string id) => model.Rows.Single(r => r.Chat.Id == id);
+        Assert.Equal(["All"], model.ViewChoices.Select(c => c.Value));
+
+        var old = Row("a");
+        model.Selected = old;
+        model.Sort([old], n => n with { Pinned = true, Name = "Mine", Tags = ["bug"] });
+        // The same row, now at the top and with its project beside it.
+        Assert.Same(old, model.Rows[0]);
+        Assert.Same(old, model.Selected);
+        Assert.Equal(["Mine", "New", "Middle"], Titles(model));
+        Assert.Equal(["Pinned (1)", "site (1)", "shop (1)"], model.Rows.Select(r => r.Heading));
+        Assert.Equal("Claude: Default · shop · #bug", old.Detail);
+        Assert.Contains(", pinned, tags: bug", old.Spoken);
+        Assert.Equal(["All", "Pinned", "#bug"], model.ViewChoices.Select(c => c.Value));
+
+        model.Sort([Row("b"), Row("c")], n => n with { Hidden = true });
+        Assert.Equal(["Mine"], Titles(model));
+        Assert.Contains("2 conversations hidden.", model.Status);
+        model.Search = "new";
+        await Until(() => !model.IsSearching);
+        Assert.StartsWith("Only hidden conversations have these words", model.EmptyText);
+        // By its tag, by its new name and by its own title.
+        foreach (var words in new[] { "#bug", "mine", "old" })
+        {
+            model.Search = words;
+            await Until(() => !model.IsSearching);
+            Assert.Equal(["Mine"], Titles(model));
+        }
+        model.Search = "";
+
+        model.View = ChatsModel.Hidden;
+        Assert.Equal(["New", "Middle"], Titles(model));
+        model.Sort(model.Rows.ToList(), n => n with { Hidden = false });
+        // None is left, so all show again.
+        Assert.Equal(ChatsModel.Current, model.View);
+        Assert.Equal(3, model.Rows.Count);
+        model.View = "#bug";
+        Assert.Equal(["Mine"], Titles(model));
+        model.Sort([old], _ => new());
+        Assert.Equal(["New", "Middle", "Old"], Titles(model));
+    }
+
+    [Fact]
+    public async Task Notes_that_cannot_be_read_hide_nothing_and_are_told()
+    {
+        await Task.Yield();
+        var backend = Three();
+        backend.NotesProblem = new GraftException("conversations.json can't be read.");
+        var model = Model(backend);
+        await model.LoadAsync();
+        Assert.Equal(3, model.Rows.Count);
+        Assert.Contains("can't be read", model.Problem);
+        Assert.NotNull(model.SortProblem);
+        backend.NotesProblem = null;
+        await model.LoadAsync();
+        Assert.Equal(("", null), (model.Problem, model.SortProblem));
+    }
+
+    [Fact]
     public async Task A_link_finds_its_conversation_whatever_is_shown_and_looks_again_for_a_new_one()
     {
         await Task.Yield();

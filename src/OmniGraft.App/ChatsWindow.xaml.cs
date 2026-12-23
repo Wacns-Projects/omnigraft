@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -151,6 +152,40 @@ internal partial class ChatsWindow : Window
         if (model.Selected is not { } row) return;
         place ??= row.Hits.Count > 0 ? row.Hits[0].Place : null;
         OpenChat(row.Chat, place is null ? "" : model.Search.Trim(), place);
+    }
+
+    /// Those selected, or the one the model names.
+    private List<ChatRow> Chosen => List.SelectedItems.Count > 0 ? List.SelectedItems.Cast<ChatRow>().ToList() : model.Selected is { } row ? [row] : [];
+
+    private void ShowSorting(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        ShowSorting(sender, (RoutedEventArgs)e);
+    }
+
+    private void ShowSorting(object sender, RoutedEventArgs e)
+    {
+        var its = Chosen;
+        if (its.Count == 0) return;
+        var menu = SortMenu(its);
+        // The keyboard asks for it without a place, and then it belongs under the row.
+        var byMouse = e is ContextMenuEventArgs { CursorLeft: >= 0 };
+        menu.PlacementTarget = byMouse ? List : sender == SortButton ? SortButton : List.ItemContainerGenerator.ContainerFromItem(its[0]) as UIElement ?? List;
+        menu.Placement = byMouse ? PlacementMode.MousePoint : sender == SortButton ? PlacementMode.Top : PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu SortMenu(IReadOnlyList<ChatRow> its)
+    {
+        var menu = new ContextMenu();
+        void Add(string text, Action act) { var item = new MenuItem { Header = text }; item.Click += (_, _) => act(); menu.Items.Add(item); }
+        var (pin, hide, many) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1 ? $" {its.Count:N0} conversations" : "");
+        Add((pin ? "_Pin" : "Un_pin") + many, () => model.Sort(its, n => n with { Pinned = pin }));
+        // Of several, one name would say nothing.
+        if (its.Count == 1) Add("_Rename…", () => NameDialog.RenameChat(this, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog());
+        Add($"_Tags{(many.Length > 0 ? " of" + many : "")}…", () => NameDialog.TagChats(this, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog());
+        Add((hide ? "_Hide" : "S_how again") + many, () => model.Sort(its, n => n with { Hidden = hide }));
+        return menu;
     }
 
     private HelpersWindow? helpers;

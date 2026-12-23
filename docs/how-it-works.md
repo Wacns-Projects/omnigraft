@@ -452,6 +452,10 @@ writes to the conversation and uses that account's limits. **Copy command** give
 These windows save nothing from a conversation, except a file you ask for with **Save as**. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
 When it is off, the button is gone and open windows close.
 
+**Organise** pins, renames, tags or hides the chosen conversations. This is kept in `conversations.json` in OmniGraft's folder, by app and ID, so copies of a conversation in two
+accounts share it. The apps' own records aren't changed, so the apps still show their own titles. Hidden conversations are still in the search, which says how many it left out; choose **Hidden**
+under **Show** to see them. A file that can't be read is never written over.
+
 ## Agents
 
 The **Agents** window lists the sessions of Claude Code and Codex that are open now, those that wait for you first. It only reads files the tools write by

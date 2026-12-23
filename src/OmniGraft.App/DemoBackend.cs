@@ -246,6 +246,13 @@ internal class DemoBackend : IBackend
     }
 
     private IReadOnlyList<Subscription> subscriptions = MadeUp(DateOnly.FromDateTime(DateTime.Now));
+    private readonly Dictionary<string, ChatNote> notes = [];
+    public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => new Dictionary<string, ChatNote>(notes);
+    public IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change)
+    {
+        foreach (var key in chats.Select(ChatNotes.KeyOf)) notes[key] = change(notes.GetValueOrDefault(key) ?? new());
+        return LoadChatNotes();
+    }
     public IReadOnlyList<Subscription> LoadSubscriptions() { lock (gate) return subscriptions; }
     public void SaveSubscriptions(IReadOnlyList<Subscription> list) { lock (gate) subscriptions = list; }
 

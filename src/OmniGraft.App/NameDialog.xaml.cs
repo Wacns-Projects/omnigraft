@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -38,6 +39,34 @@ internal partial class NameDialog : Window
         dialog.AppPart.Visibility = Visibility.Collapsed;
         dialog.NameBox.Text = row.Name;
         dialog.Hint.Text = row.CanOpen ? "Only the name changes. The account stays signed in." : "Only the name in OmniGraft changes, not the folder.";
+        return dialog;
+    }
+
+    /// Save hands back what went wrong, or null.
+    public static NameDialog RenameChat(Window owner, ChatRow row, Func<string, string?> save)
+    {
+        var dialog = new NameDialog(owner, "Rename conversation", "Rename", name => Task.FromResult(save(ChatNote.Tidy(name, ChatNote.LongestName))));
+        dialog.AppPart.Visibility = Visibility.Collapsed;
+        (dialog.NameBox.MaxLength, dialog.NameBox.Text) = (ChatNote.LongestName, row.Chat.Title);
+        AutomationProperties.SetHelpText(dialog.NameBox, "");
+        dialog.Hint.Text = "Only the name in OmniGraft changes, not in the app. Leave it empty for the app’s own title.";
+        return dialog;
+    }
+
+    /// Shows the tags all of them have. Those that are taken out go from each, and the others of one stay.
+    public static NameDialog TagChats(Window owner, IReadOnlyList<ChatRow> rows, IReadOnlyList<string> known, Func<IReadOnlyList<string>, IReadOnlyList<string>, string?> save)
+    {
+        var shared = rows.Select(r => r.Note.Tags.AsEnumerable()).Aggregate((a, b) => a.Intersect(b, StringComparer.CurrentCultureIgnoreCase)).ToList();
+        var dialog = new NameDialog(owner, rows.Count == 1 ? "Tags" : $"Tags of {rows.Count:N0} conversations", "Save", text =>
+        {
+            var tags = ChatNote.TagsIn(text);
+            return Task.FromResult(save(tags, shared.Except(tags, StringComparer.CurrentCultureIgnoreCase).ToList()));
+        });
+        dialog.AppPart.Visibility = Visibility.Collapsed;
+        (dialog.NameLabel.Content, dialog.NameBox.MaxLength, dialog.NameBox.Text) = ("_Tags, with commas between them", 500, string.Join(", ", shared));
+        AutomationProperties.SetName(dialog.NameBox, "Tags, with commas between them");
+        dialog.Hint.Text = string.Join(" ", new[] { rows.Count > 1 ? "Only the tags that all of them have are shown, and others stay." : "", known.Count > 0 ? $"Used before: {string.Join(", ", known.Take(20))}." : "", "They are only in OmniGraft." }.Where(t => t.Length > 0));
+        AutomationProperties.SetHelpText(dialog.NameBox, dialog.Hint.Text);
         return dialog;
     }
 

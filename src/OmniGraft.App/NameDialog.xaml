@@ -7,7 +7,7 @@
       <Label Content="A_pp" Target="{Binding ElementName=AppChoice}" Padding="0,0,0,6" />
       <ComboBox x:Name="AppChoice" HorizontalAlignment="Stretch" SelectionChanged="AppChanged" AutomationProperties.Name="App" />
     </StackPanel>
-    <Label Content="_Name" Target="{Binding ElementName=NameBox}" Padding="0,0,0,6" />
+    <Label x:Name="NameLabel" Content="_Name" Target="{Binding ElementName=NameBox}" Padding="0,0,0,6" />
     <TextBox x:Name="NameBox" MaxLength="40" AutomationProperties.Name="Name"
              AutomationProperties.HelpText="Letters, digits, hyphens and underscores" />
     <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" FontWeight="SemiBold"

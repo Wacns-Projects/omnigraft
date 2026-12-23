@@ -23,6 +23,37 @@ public sealed partial class TokensWindowTests
         return window;
     }
 
+    [Fact]
+    public void Several_conversations_are_organised_at_once() => OnWindowThread(async () =>
+    {
+        var main = new MainModel(new DemoBackend());
+        await main.LoadAsync();
+        var model = main.Chats();
+        var window = Shown(model, 700, 700);
+        await Until(window, () => model.Rows.Count > 5);
+        var list = (ListBox)window.FindName("List");
+        var its = model.Rows.Skip(2).Take(2).ToList();
+        list.SelectedItems.Clear();
+        foreach (var row in its) list.SelectedItems.Add(row);
+        await Settle(window);
+        MenuItem Item(string text) => window.SortMenu(list.SelectedItems.Cast<ChatRow>().ToList()).Items.Cast<MenuItem>().Single(i => ((string)i.Header).Contains(text));
+        Assert.Equal(["_Pin 2 conversations", "_Tags of 2 conversations…", "_Hide 2 conversations"], window.SortMenu(its).Items.Cast<MenuItem>().Select(i => i.Header));
+        Item("_Pin").RaiseEvent(new(MenuItem.ClickEvent));
+        await Settle(window);
+        Assert.Equal(its.Select(r => r.Chat.Key).Order(), model.Rows.Take(2).Select(r => r.Chat.Key).Order());
+        Assert.StartsWith("Pinned (2)", model.Rows[0].Heading);
+        var before = model.Rows.Count;
+        window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == "_Hide").RaiseEvent(new(MenuItem.ClickEvent));
+        await Settle(window);
+        Assert.Equal(before - 1, model.Rows.Count);
+        var box = (ComboBox)window.FindName("ViewBox");
+        Assert.Equal(["All", "Pinned", "Hidden"], box.Items.Cast<KeyValuePair<string, string>>().Select(c => c.Value));
+        box.SelectedIndex = 2;
+        await Settle(window);
+        Assert.Single(model.Rows);
+        window.Close();
+    });
+
     private static async Task Until(Window window, Func<bool> done)
     {
         for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); }
