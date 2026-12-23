@@ -183,4 +183,4 @@ Used only to test OmniGraft, and not included in it:
 |---|---|---|---|
 | Microsoft.NET.Test.Sdk | 18.13.0 | MIT | Microsoft Corporation |
 | xunit | 2.9.3 | Apache-2.0 | .NET Foundation |
-| xunit.runner.visualstudio | 3.1.5 | Apache-2.0 | .NET Foundation |
+| xunit.runner.visualstudio | 4.0.2 | Apache-2.0 | .NET Foundation |
