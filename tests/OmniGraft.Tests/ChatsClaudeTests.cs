@@ -1,0 +1,435 @@
+using System.Text;
+using System.Text.Json;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+public sealed class ChatsClaudeTests : IDisposable
+{
+    private const string Shop = @"C:\work\shop";
+    private readonly string root = Path.Combine(Path.GetTempPath(), "og-claude-chats-" + Guid.NewGuid().ToString("N"));
+    private readonly Account account;
+
+    // With both folders set, nothing of this PC is read.
+    public ChatsClaudeTests() => account = new() { Provider = Provider.Claude, Name = "work", DataDir = Path.Combine(root, "data"), HomeDir = Path.Combine(root, "home") };
+    public void Dispose() { if (Directory.Exists(root)) Directory.Delete(root, true); }
+
+    private static string Id(int number) => $"00000000-0000-4000-8000-{number:000000000000}";
+    private static string Json(object value) => JsonSerializer.Serialize(value) + "\n";
+
+    private static Dictionary<string, object?> Line(string type, int minute, string cwd) =>
+        // The type comes after the message, as in real records.
+        new() { ["parentUuid"] = null, ["isSidechain"] = false, ["message"] = null, ["type"] = type, ["uuid"] = Guid.NewGuid().ToString(), ["timestamp"] = $"2030-05-14T10:{minute:00}:00Z", ["cwd"] = cwd, ["gitBranch"] = "main" };
+
+    private static string User(object content, int minute = 0, string cwd = Shop, params (string Name, object? Value)[] more)
+    {
+        var line = Line("user", minute, cwd);
+        line["message"] = new { role = "user", content };
+        foreach (var (name, value) in more) line[name] = value;
+        return Json(line);
+    }
+
+    private static string Claude(object content, int minute = 1, string cwd = Shop, params (string Name, object? Value)[] more)
+    {
+        var line = Line("assistant", minute, cwd);
+        line["message"] = new { role = "assistant", model = "claude-opus-5-6", content };
+        foreach (var (name, value) in more) line[name] = value;
+        return Json(line);
+    }
+
+    private static string Queued(object prompt, object? origin, bool meta = false)
+    {
+        var line = Line("attachment", 2, Shop);
+        line.Remove("message");
+        var sent = new Dictionary<string, object?> { ["type"] = "queued_command", ["prompt"] = prompt, ["origin"] = origin };
+        if (meta) sent["isMeta"] = true;
+        line["attachment"] = sent;
+        return Json(line);
+    }
+
+    private static object Text(string text) => new { type = "text", text };
+    private static object Image(params byte[] bytes) => new { type = "image", source = new { type = "base64", media_type = "image/png", data = Convert.ToBase64String(bytes) } };
+    private static string Filler(int bytes) => string.Concat(Enumerable.Repeat(Json(new { type = "data-flow-records", text = new string('x', 1000) }), bytes / 1000));
+
+    private string Save(int id, string text, string project = "C--work-shop") => Save(Path.Combine(account.HomeDir!, "projects", project, Id(id) + ".jsonl"), text);
+    private static string Save(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private ChatList List() => ChatFiles.List(account, default);
+    private Chat Only() => Assert.Single(List().Chats);
+    private IReadOnlyList<ChatStep> Steps(string text)
+    {
+        Save(1, text);
+        return ChatFiles.Read(Only(), new Progress<double>(), default).Steps;
+    }
+
+    [Fact]
+    public void AChatIsListedWithWhatItsRecordSays()
+    {
+        var file = Save(1, User("Why is the total wrong?") + Claude(new[] { Text("Because.") }, 7) + Json(new { type = "mode", mode = "normal" }));
+        File.SetLastWriteTimeUtc(file, new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        var chat = Only();
+        Assert.Equal((Id(1), file, "Why is the total wrong?", Shop, "main"), (chat.Id, chat.File, chat.Title, chat.Folder, chat.Branch));
+        // The time of the last message and not of the file, which can be written to much later.
+        Assert.Equal((new DateTimeOffset(2030, 5, 14, 10, 0, 0, default), new DateTimeOffset(2030, 5, 14, 10, 7, 0, default)), (chat.Started, chat.Last));
+        Assert.Equal((new FileInfo(file).Length, false, null, null), (chat.Size, chat.Archived, chat.OnlyRead, chat.ListedBy));
+    }
+
+    [Fact]
+    public void HelpersAndFilesThatWereSetAsideAreNoChats()
+    {
+        var text = User("Hello");
+        Save(1, text);
+        var folder = Path.Combine(account.HomeDir!, "projects", "C--work-shop");
+        Save(Path.Combine(folder, Id(1), "subagents", "agent-1.jsonl"), text);
+        Save(Path.Combine(folder, Id(1), "subagents", Id(2) + ".jsonl"), text);
+        Save(Path.Combine(folder, Id(3) + ".orphaned-1.jsonl"), text);
+        Save(Path.Combine(folder, "notes.jsonl"), text);
+        Save(Path.Combine(account.HomeDir!, "projects", Id(4) + ".jsonl"), text);
+        Assert.Equal(Id(1), Only().Id);
+    }
+
+    [Fact]
+    public void TheNewestTitleOfTheBestKindIsShown()
+    {
+        string Custom(string t) => Json(new { type = "custom-title", customTitle = t });
+        string Ai(string t) => Json(new { type = "ai-title", aiTitle = t });
+        string Last(string t) => Json(new { type = "last-prompt", lastPrompt = t });
+        var text = User("First prompt");
+        string Title(string more) { text += more; Save(1, text); return Only().Title; }
+        Assert.Equal("First prompt", Title(""));
+        Assert.Equal("Last prompt", Title(Last("Last\n  prompt")));
+        Assert.Equal("Last prompt", Title(Last("<task-notification>done</task-notification>")));
+        Assert.Equal("New", Title(Ai("Old") + Ai("New")));
+        Assert.Equal("Mine", Title(Custom("Other") + Custom("Mine") + Ai("Newer")));
+        Save(Path.Combine(account.DataDir!, "claude-code-sessions", "a", "b", "local_1.json"), Json(new { cliSessionId = Id(1), title = "In the app", isArchived = true }));
+        Assert.Equal("In the app", Title(""));
+        Assert.True(Only().Archived);
+    }
+
+    [Fact]
+    public void AnUnreadableListOfTheAppLeavesTheTitlesOfTheRecords()
+    {
+        Save(1, User("First prompt"));
+        Save(Path.Combine(account.DataDir!, "claude-code-sessions", "a", "b", "local_1.json"), "{");
+        Assert.Equal("First prompt", Only().Title);
+    }
+
+    [Fact]
+    public void WhatTheAppAddedIsNoTitle()
+    {
+        Save(1, User("<system-reminder>be brief</system-reminder>") + User("Not typed", more: ("isMeta", true)) + User("From a task", more: ("origin", new { kind = "task-notification" }))
+            + User("<command-name>/clear</command-name>\n<command-args></command-args>") + User("Typed") + User("Later"));
+        Assert.Equal("Typed", Only().Title);
+    }
+
+    [Fact]
+    public void ACommandIsTheTitleWhenNothingElseIs()
+    {
+        Save(1, User("<command-message>review</command-message>\n<command-name>/review</command-name>\n<command-args>12</command-args>"));
+        Assert.Equal("/review 12", Only().Title);
+    }
+
+    [Theory]
+    [InlineData(200, 200)]
+    [InlineData(201, 200)]
+    [InlineData(100_000, 200)]
+    public void ALongTitleIsCut(int length, int shown)
+    {
+        Save(1, User(new string('a', length)));
+        Assert.Equal((shown, length > 200), (Only().Title.Length, Only().Title.EndsWith('…')));
+    }
+
+    [Fact]
+    public void ATitleIsNotCutWithinACharacter() => Assert.Equal(new string('a', 198) + "…", ClaudeChats.OneLine(new string('a', 198) + "😀 and more"));
+
+    [Fact]
+    public void ABigChatIsKnownByItsEnds()
+    {
+        Save(1, User("First prompt") + Filler(3 << 20) + Claude(new[] { Text("Done.") }, 9) + Json(new { type = "ai-title", aiTitle = "Named" }) + Filler(100_000));
+        var chat = Only();
+        Assert.Equal(("Named", Shop, 0, 9), (chat.Title, chat.Folder, chat.Started!.Value.Minute, chat.Last.Minute));
+    }
+
+    [Fact]
+    public void MoreIsReadWhenSomethingIsMissing()
+    {
+        Save(1, Filler(600_000) + User("First prompt") + Filler(3 << 20) + User("Last one", 9) + Filler(600_000));
+        var chat = Only();
+        Assert.Equal(("First prompt", Shop, 0, 9), (chat.Title, chat.Folder, chat.Started!.Value.Minute, chat.Last.Minute));
+    }
+
+    [Fact]
+    public void WithoutAMessageNearTheEndsAllOfItIsRead()
+    {
+        var file = Save(1, Filler(1_300_000) + User("Too far in", 7) + Filler(1_300_000) + Json(new { type = "ai-title", aiTitle = "Named" }));
+        File.SetLastWriteTimeUtc(file, new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(("Named", Shop, 2030, 7), (Only().Title, Only().Folder, Only().Last.Year, Only().Last.Minute));
+    }
+
+    [Fact]
+    public void TheLastMessageIsNotTakenFromTheBeginning()
+    {
+        Save(1, User("First prompt") + Filler(3 << 20) + User("Last one", 9) + Filler(600_000));
+        Assert.Equal((0, 9), (Only().Started!.Value.Minute, Only().Last.Minute));
+        // Too far from the end to be found, so only the time of the file is left.
+        File.SetLastWriteTimeUtc(Save(1, User("First prompt") + User("Last one", 9) + Filler(3 << 20)), new(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal((2030, 2031), (Only().Started!.Value.Year, Only().Last.Year));
+    }
+
+    [Fact]
+    public void AFileWithoutAMessageIsNoChat()
+    {
+        // Hooks at the start write the folder before anything is said.
+        var hook = Line("attachment", 0, Shop);
+        hook["attachment"] = new { type = "hook_success" };
+        Save(1, Json(hook));
+        Save(2, Json(new { type = "ai-title", aiTitle = "Named" }));
+        Save(3, Json(new { type = "user", message = new { content = "Without a time" } }));
+        var list = List();
+        Assert.Equal((Id(3), 0), (Assert.Single(list.Chats).Id, list.Unreadable));
+    }
+
+    /// Such as one with a picture. It is also more than the list reads of a file at first.
+    [Fact]
+    public void AMessageBiggerThanWhatIsReadOfEachEndIsStillAChat()
+    {
+        var picture = new object[] { Image(new byte[1_800_000]), Text("What is this?") };
+        Save(1, User(picture));
+        Save(2, Filler(1_100_000) + User(picture, 5) + Claude(new[] { Text("A cat") }, 6) + Filler(1_100_000));
+        var chats = List().Chats;
+        Assert.Equal([(Id(2), "What is this?", Shop), (Id(1), "What is this?", Shop)], chats.Select(c => (c.Id, c.Title, c.Folder)));
+        Assert.Equal(chats[1].Last.AddMinutes(6), chats[0].Last);
+    }
+
+    [Theory]
+    [InlineData("C--work-shop", Shop)]
+    [InlineData("C--work-shop--claude-worktrees-one-two", @"C:\work\shop\.claude\worktrees\one two")]
+    [InlineData("D--moved", @"D:\moved")]
+    [InlineData("other", @"D:\moved")]
+    public void TheFolderIsTheOneTheChatIsKeptUnder(string directory, string folder)
+    {
+        Save(1, User("Hello", cwd: @"C:\elsewhere") + Claude(new[] { Text("Hi") }, cwd: Shop) + User("Go on", cwd: @"C:\work\shop\.claude\worktrees\one two")
+            + Json(new { type = "relocated", relocatedCwd = @"D:\before" }) + Json(new { type = "relocated", relocatedCwd = @"D:\moved" }), directory);
+        Assert.Equal(folder, Only().Folder);
+    }
+
+    [Fact]
+    public void WithoutAMatchTheFolderIsTheFirst()
+    {
+        Save(1, User("Hello", cwd: @"C:\elsewhere") + User("Hello", cwd: @"C:\later"), "other");
+        Assert.Equal(@"C:\elsewhere", Only().Folder);
+    }
+
+    [Fact]
+    public void ALongFolderIsKnownByItsBeginning()
+    {
+        var folder = @"C:\" + new string('a', 250);
+        Assert.True(ClaudeChats.IsKeptIn(folder, "C--" + new string('a', 197) + "-1x2y3z"));
+        Assert.False(ClaudeChats.IsKeptIn(folder, "C--" + new string('a', 196)));
+    }
+
+    [Fact]
+    public void ABadFileIsCountedAndTheOthersStay()
+    {
+        Save(1, User("Hello"));
+        Save(2, "no record\n");
+        Save(3, "");
+        Save(4, User("Half")[..40]);
+        using var locked = new FileStream(Save(5, User("Locked")), FileMode.Open, FileAccess.Read, FileShare.None);
+        var list = List();
+        Assert.Equal((Id(1), 2), (Assert.Single(list.Chats).Id, list.Unreadable));
+    }
+
+    [Fact]
+    public void AFileTheAppIsWritingIsReadUpToItsLastFinishedLine()
+    {
+        using var open = new FileStream(Save(1, User("Hello") + "not json\n" + Claude(new[] { Text("Half") }, 5)[..^9]), FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
+        var chat = Only();
+        Assert.Equal(0, chat.Last.Minute);
+        Assert.Equal("Hello", Assert.Single(ChatFiles.Read(chat, new Progress<double>(), default).Steps).Text);
+    }
+
+    [Fact]
+    public void ManyChatsComeNewestFirstAndOneIdOnce()
+    {
+        for (var i = 0; i < 40; i++) Save(i, User("Chat " + i, i));
+        Save(3, User("The copy", 59), "copied");
+        var chats = List().Chats;
+        Assert.Equal((40, "The copy", "Chat 39"), (chats.Count, chats[0].Title, chats[1].Title));
+        Assert.Equal(chats.OrderByDescending(c => c.Last), chats);
+    }
+
+    [Fact]
+    public void AStoppedListThrows()
+    {
+        Save(1, User("Hello"));
+        Assert.ThrowsAny<OperationCanceledException>(() => ChatFiles.List(account, new(true)));
+    }
+
+    [Fact]
+    public void ChatsOfTheAppsOwnAgentsCanOnlyBeRead()
+    {
+        var place = Path.Combine(account.DataDir!, "local-agent-mode-sessions", "a", "b");
+        var file = Save(Path.Combine(place, "local_1", ".claude", "projects", "C--work-shop", Id(1) + ".jsonl"), User("Hello"));
+        Save(Path.Combine(place, "local_1", "audit.jsonl"), User("Hello"));
+        Save(Path.Combine(place, "local_1.json"), Json(new { cliSessionId = Id(1), title = "Tidy up", isArchived = false }));
+        var chat = Only();
+        Assert.Equal((file, "Tidy up", ClaudeChats.OnlyInTheApp), (chat.File, chat.Title, chat.OnlyRead));
+    }
+
+    [Fact]
+    public void AReplyGivesItsPartsInOrder()
+    {
+        var steps = Steps(User("Fix it") + Claude(new object[]
+        {
+            new { type = "thinking", thinking = "", signature = "s" }, new { type = "thinking", thinking = "Hm", signature = "s" }, Text("I will."),
+            new { type = "tool_use", id = "t1", name = "Bash", input = new { description = "Run the tests", command = "npm test", timeout = 5 } }, new { type = "unknown", text = "?" },
+        }) + User(new object[] { new { type = "tool_result", tool_use_id = "t1", is_error = true, content = "2 failed" } }));
+        Assert.Equal([(StepKind.Prompt, "", "Fix it"), (StepKind.Thinking, "", "Hm"), (StepKind.Reply, "", "I will."),
+            (StepKind.Command, "Bash", "npm test\ndescription: Run the tests\ntimeout: 5"), (StepKind.Result, "", "2 failed")], steps.Select(s => (s.Kind, s.Name, s.Text)));
+        Assert.Equal(("t1", "t1", true, false), (steps[3].Call, steps[4].Call, steps[4].Failed, steps[3].Failed));
+        Assert.Equal([0, 1, 1, 1, 0], steps.Select(s => s.At!.Value.Minute));
+        Assert.Equal([0, 0, 1, 2, 0], steps.Select(s => s.Place.Part));
+    }
+
+    [Fact]
+    public void ChangesShowTheOldAndTheNewLines()
+    {
+        object Tool(string name, object input) => new { type = "tool_use", id = name, name, input };
+        var steps = Steps(Claude(new[]
+        {
+            Tool("Edit", new { file_path = "a.ts", old_string = "one\ntwo\n", new_string = "three\n", replace_all = false }), Tool("Write", new { file_path = "b.ts", content = "all" }),
+            Tool("NotebookEdit", new { notebook_path = "c.ipynb", new_source = "cell" }),
+            Tool("MultiEdit", new { file_path = "d.ts", edits = new[] { new { old_string = "1", new_string = "2" }, new { old_string = "3", new_string = "" } } }),
+        }));
+        Assert.All(steps, s => Assert.Equal(StepKind.Change, s.Kind));
+        Assert.Equal([("a.ts", "- one\n- two\n+ three"), ("b.ts", "+ all"), ("c.ipynb", "+ cell"), ("d.ts", "- 1\n+ 2\n- 3")], steps.Select(s => (s.Name, s.Text)));
+    }
+
+    public static TheoryData<string, StepKind, string> Texts => new()
+    {
+        { "Hello", StepKind.Prompt, "Hello" },
+        { "<div> is not closed", StepKind.Prompt, "<div> is not closed" },
+        { "<pasted_content id=\"1\">log</pasted_content> Why?", StepKind.Prompt, "<pasted_content id=\"1\">log</pasted_content> Why?" },
+        { "<command-names> are what?", StepKind.Prompt, "<command-names> are what?" },
+        { "\n<system-reminder>x</system-reminder>", StepKind.Note, "\n<system-reminder>x</system-reminder>" },
+        { "<ci-monitor-event kind=\"a\">x</ci-monitor-event>", StepKind.Note, "<ci-monitor-event kind=\"a\">x</ci-monitor-event>" },
+        { "<bash-input>dir</bash-input>", StepKind.Note, "<bash-input>dir</bash-input>" },
+        { "[Request interrupted by user]", StepKind.Note, "[Request interrupted by user]" },
+        { "<command-name>/clear</command-name>\n <command-message>clear</command-message>\n <command-args></command-args>", StepKind.Note, "/clear" },
+        { "<command-message>x</command-message>", StepKind.Note, "<command-message>x</command-message>" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Texts))]
+    public void OnlyWhatWasTypedIsAPrompt(string text, StepKind kind, string shown)
+    {
+        foreach (var origin in new object?[] { null, new { kind = "human" } })
+        {
+            var step = Assert.Single(Steps(User(text, more: ("origin", origin))));
+            Assert.Equal((kind, shown), (step.Kind, step.Text));
+        }
+        Assert.Equal(StepKind.Note, Assert.Single(Steps(User(text, more: ("origin", new { kind = "peer" })))).Kind);
+        Assert.Equal(StepKind.Note, Assert.Single(Steps(User(text, more: ("isMeta", true)))).Kind);
+    }
+
+    [Fact]
+    public void OfWhatWasSentMeanwhileOnlyThePersonsIsAPrompt()
+    {
+        var human = new { kind = "human" };
+        var steps = Steps(Queued("Wait", human) + Queued(new[] { Text("Look"), Image(1, 2) }, human) + Queued("Done", new { kind = "task-notification" })
+            + Queued("Hi", new { kind = "peer" }, true) + Queued("Hidden", human, true) + Queued("Who?", null));
+        Assert.Equal([(StepKind.Prompt, "Wait"), (StepKind.Prompt, "Look"), (StepKind.Picture, ""), (StepKind.Note, "Done"), (StepKind.Note, "Hi"), (StepKind.Note, "Hidden"), (StepKind.Note, "Who?")],
+            steps.Select(s => (s.Kind, s.Text)));
+        Assert.Equal(["Background task", "Message from another agent"], steps.Skip(3).Take(2).Select(s => s.Name));
+    }
+
+    [Fact]
+    public void ASummaryAndWordsOfTheAppAreNotes()
+    {
+        var byApp = Line("assistant", 3, Shop);
+        byApp["message"] = new { model = "<synthetic>", content = new[] { Text("The limit is reached") } };
+        var steps = Steps(User("So far...", more: ("isCompactSummary", true)) + Json(byApp));
+        Assert.Equal([(StepKind.Note, "Shortened here", "So far..."), (StepKind.Note, "Added by the app", "The limit is reached")], steps.Select(s => (s.Kind, s.Name, s.Text)));
+    }
+
+    [Fact]
+    public void ARepeatedLineAndThoseOfHelpersAreLeftOut()
+    {
+        var line = User("Once");
+        Assert.Equal("Once", Assert.Single(Steps(line + line + User("Helper", more: ("isSidechain", true)))).Text);
+    }
+
+    [Fact]
+    public void ResultsOfAllShapesAreRead()
+    {
+        object Result(object? content) => new { type = "tool_result", tool_use_id = "t", content };
+        var steps = Steps(User(new[] { Result(new[] { Text("one"), Image(1), Text("two") }), Result(new[] { new { type = "tool_reference", tool_name = "Search" } }), Result(null) })
+            + Claude(new object[] { new { type = "advisor_tool_result", tool_use_id = "a", content = new { type = "advisor_tool_result_error", error_code = "busy" } } }));
+        Assert.Equal([(StepKind.Result, "one\ntwo", false), (StepKind.Picture, "", false), (StepKind.Result, "Search", false), (StepKind.Result, "", false), (StepKind.Result, "busy", true)],
+            steps.Select(s => (s.Kind, s.Text, s.Failed)));
+    }
+
+    [Fact]
+    public void EveryStepIsFoundAgainByItsPlace()
+    {
+        var longer = new string('ü', 5000);
+        Save(1, User(new[] { Text("Look"), Image(1, 2, 3), Text(longer) }) + Json(new { type = "mode" }) + "\n"
+            + User(new object[] { new { type = "tool_result", tool_use_id = "t", content = new[] { Image(4), Text(longer + "end"), Image(5, 6) } } }) + Claude("As a text"));
+        var chat = Only();
+        var steps = ChatFiles.Read(chat, new Progress<double>(), default).Steps;
+        var whole = new List<ChatStep>();
+        ChatFiles.EachStep(chat, null, s => { whole.Add(s); return true; }, null, default);
+        Assert.Equal(whole.Select(s => s.Text), steps.Select(s => ChatFiles.Step(chat, s.Place)));
+        Assert.Equal([longer, longer + "end"], steps.Where(s => s.IsCut).Select(s => ChatFiles.Step(chat, s.Place)));
+        Assert.Equal([[1, 2, 3], [4], [5, 6]], steps.Where(s => s.Kind == StepKind.Picture).Select(s => ChatFiles.Picture(chat, s.Place)!));
+        Assert.Null(ChatFiles.Picture(chat, steps[0].Place));
+    }
+
+    [Theory]
+    [InlineData("""{"type":"data-flow-records","x":{"role":"user"}}""", false)]
+    [InlineData("""{"type":"api-request-blob","type2":"assistant"}""", false)]
+    [InlineData("""{"type":"attachment","attachment":{"type":"date"}}""", false)]
+    [InlineData("""{"parentUuid":null,"type":"system"}""", false)]
+    [InlineData("""{"type":"attachment","attachment":{"type":"queued_command"}}""", true)]
+    [InlineData("""{"type":"user"}""", true)]
+    [InlineData("""{ "type": "user" }""", true)]
+    [InlineData("""{"message":{"content":"long"},"type":"assistant"}""", true)]
+    public void BookkeepingIsNotParsed(string line, bool may) => Assert.Equal(may, ChatReader.For(Provider.Claude).MayHoldSteps(Encoding.UTF8.GetBytes(line)));
+
+    [Fact]
+    public void OddRecordsGiveNothingAndDoNotStopTheRest()
+    {
+        var half = """{"type":"user","timestamp":5,"message":{"content":"half \ud83d"}}""" + "\n";
+        var steps = Steps("[]\n\"user\"\n{\"type\":\"user\"}\n{\"type\":\"user\",\"message\":\"x\"}\n{\"type\":\"assistant\",\"message\":{\"content\":[1,null,{\"type\":\"tool_use\"}]}}\n" + half + User("Hello"));
+        Assert.Equal([StepKind.Command, StepKind.Prompt, StepKind.Prompt], steps.Select(s => s.Kind));
+        Assert.StartsWith("half", steps[1].Text);
+    }
+
+    [Fact]
+    public void ANameWithHalfACharacterDoesNotStopTheRest()
+    {
+        var odd = """{"type":"assistant","message":{"content":[{"type":"tool_use","name":"X","input":{"\ud83d":"x"}}]}}""" + "\n";
+        Assert.Equal("Hello", Steps(User("Hello") + odd + User("Go on"))[0].Text);
+        Assert.Equal("Go on", Steps(User("Hello") + odd + User("Go on"))[^1].Text);
+    }
+
+    [Fact]
+    public void NothingIsWritten()
+    {
+        Save(1, User("Hello") + Claude(new[] { Text("Hi") }));
+        Save(2, "no record\n");
+        // Asked of each by itself, because Windows is late with the times in a list.
+        List<(string, long, DateTime)> Now() => Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories)
+            .Select(f => (f, File.Exists(f) ? new FileInfo(f).Length : 0, File.GetLastWriteTimeUtc(f))).ToList();
+        var before = Now();
+        ChatFiles.Read(Only(), new Progress<double>(), default);
+        Assert.Equal(before, Now());
+    }
+}
