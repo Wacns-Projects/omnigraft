@@ -1,0 +1,175 @@
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+public sealed class AgentAlertsTests
+{
+    private static readonly Account Home = new() { Provider = Provider.Claude, Name = "work", DataDir = @"C:\a", HomeDir = @"C:\b" };
+    private readonly FakeBackend backend = new();
+    private readonly List<(string Title, string Text, int Count)> told = [];
+    private readonly AgentAlerts alerts;
+    private AgentWishes wanted = new(true, true, true, true);
+
+    public AgentAlertsTests()
+    {
+        alerts = new(backend, () => [Home], () => wanted, default);
+        alerts.Told += (title, text, agents) => told.Add((title, text, agents.Count));
+    }
+
+    private static Agent One(string id, AgentState state, string waitingFor = "") => new(Home, id, state, null) { Folder = @"C:\work\shop", WaitingFor = waitingFor };
+
+    private async Task Look(params Agent[] agents)
+    {
+        backend.Sessions = _ => agents;
+        await alerts.LookAsync();
+    }
+
+    [Fact]
+    public async Task ChangesAreToldOnce()
+    {
+        // How things are at the start isn't news.
+        await Look(One("a", AgentState.Waiting), One("b", AgentState.Idle), One("c", AgentState.Working));
+        Assert.Empty(told);
+        await Look(One("a", AgentState.Working), One("b", AgentState.Idle), One("c", AgentState.Waiting, "permission"));
+        Assert.Equal([("Claude waits for you", "shop: permission", 1)], told);
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Idle), One("c", AgentState.Waiting, "permission"));
+        Assert.Equal(("Claude has finished", "shop", 1), told[^1]);
+        Assert.Equal(2, told.Count);
+    }
+
+    [Fact]
+    public async Task SeveralAreToldTogether()
+    {
+        await Look(One("a", AgentState.Working), One("b", AgentState.Working));
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Waiting));
+        Assert.Equal([("2 agents wait for you or have finished", "shop\nshop", 2)], told);
+    }
+
+    [Fact]
+    public async Task OneThatIsLookedAtIsNotTold()
+    {
+        (backend.Windows["a"], backend.Windows["b"], backend.InFront) = (7, 8, (7, true));
+        await Look(One("a", AgentState.Working), One("b", AgentState.Working));
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Idle));
+        Assert.Equal(1, Assert.Single(told).Count);
+        // In front, but nobody is at the PC.
+        backend.InFront = (7, false);
+        await Look(One("a", AgentState.Working));
+        await Look(One("a", AgentState.Idle));
+        Assert.Equal(2, told.Count);
+    }
+
+    [Fact]
+    public async Task ItsButtonIsMarkedUntilItIsLookedAt()
+    {
+        (backend.Windows["a"], backend.Windows["b"], backend.Windows["c"]) = (7, 7, 8);
+        await Look(One("a", AgentState.Working), One("b", AgentState.Waiting), One("c", AgentState.Working), One("d", AgentState.Waiting));
+        // One waits already. The window of d isn't known.
+        Assert.Equal([(7, AgentState.Waiting)], backend.Marks.Select(m => ((int)m.Key, m.Value)));
+        // Waiting matters more than having finished.
+        await Look(One("b", AgentState.Waiting), One("a", AgentState.Idle), One("c", AgentState.Idle));
+        Assert.Equal((AgentState.Waiting, AgentState.Idle), (backend.Marks[7], backend.Marks[8]));
+        await Look(One("b", AgentState.Working), One("a", AgentState.Idle), One("c", AgentState.Idle));
+        Assert.Equal((AgentState.Idle, AgentState.Idle), (backend.Marks[7], backend.Marks[8]));
+        backend.InFront = (8, true);
+        await alerts.LookAsync();
+        backend.InFront = (0, true);
+        await alerts.LookAsync();
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+        wanted = wanted with { Badges = false };
+        await alerts.LookAsync();
+        Assert.Empty(backend.Marks);
+    }
+
+    [Fact]
+    public async Task AWindowOfCodexIsFoundAgainWhenItsProcessesChange()
+    {
+        // Two are open, so nothing tells in which one it is.
+        backend.Codex.AddRange([1, 2]);
+        await Look(One("a", AgentState.Waiting));
+        Assert.Empty(backend.Marks);
+        backend.Windows["a"] = 7;
+        await alerts.LookAsync();
+        Assert.Empty(backend.Marks);
+        backend.Codex.Remove(2);
+        await alerts.LookAsync();
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+        // Another one is opened, and it is unclear once more.
+        backend.Codex.Add(3);
+        backend.Windows.Remove("a");
+        await alerts.LookAsync();
+        Assert.Empty(backend.Marks);
+    }
+
+    [Fact]
+    public async Task NoMarkIsLeftBehind()
+    {
+        backend.Windows["a"] = 7;
+        await Look(One("a", AgentState.Waiting));
+        Assert.Single(backend.Marks);
+        alerts.Close();
+        Assert.Empty(backend.Marks);
+    }
+
+    [Fact]
+    public async Task TheConversationUsedLastInTheWindowInFrontIsNamed()
+    {
+        var at = DateTimeOffset.UnixEpoch;
+        Agent Named(string id, int minutes) => One(id, AgentState.Idle) with { Folder = @"C:\work\" + id, Written = at.AddMinutes(minutes) };
+        (backend.Windows["a"], backend.Windows["b"], backend.Windows["c"], backend.InFront) = (7, 7, 8, (7, false));
+        await Look(Named("a", 1), Named("b", 2), Named("c", 3));
+        Assert.Equal("b", alerts.OnScreen);
+        // OmniGraft's own window, such as the panel that shows it.
+        backend.InFront = (0, true);
+        await alerts.LookAsync();
+        Assert.Equal("b", alerts.OnScreen);
+        backend.InFront = (9, true);
+        await alerts.LookAsync();
+        Assert.Equal("", alerts.OnScreen);
+    }
+
+    [Fact]
+    public async Task ATurnIsOverWhenOnlyACommandInTheBackgroundRuns()
+    {
+        await Look(One("a", AgentState.Working));
+        await Look(One("a", AgentState.Working) with { IsBackground = true });
+        Assert.Equal("Claude has finished", Assert.Single(told).Title);
+    }
+
+    [Fact]
+    public async Task OnlyWhatIsWantedIsToldAndNothingIsReadWithoutIt()
+    {
+        wanted = new(true, false, false, false);
+        await Look(One("a", AgentState.Working));
+        await Look(One("a", AgentState.Idle));
+        Assert.Empty(told);
+        wanted = default;
+        backend.Sessions = _ => throw new InvalidOperationException("read");
+        await alerts.LookAsync();
+        // Turned on again, the first look only says how things are.
+        wanted = new(true, true, true, true);
+        await Look(One("a", AgentState.Waiting));
+        Assert.Empty(told);
+    }
+
+    [Fact]
+    public async Task ALookThatFailsLosesNothing()
+    {
+        await Look(One("a", AgentState.Working));
+        backend.Sessions = _ => throw new System.IO.IOException();
+        await alerts.LookAsync();
+        await Look(One("a", AgentState.Idle));
+        Assert.Single(told);
+    }
+
+    /// Windows Forms keeps these for itself, and another version could name them otherwise.
+    [Fact]
+    public void TheIconIsKnownToWindows()
+    {
+        // Windows only knows one that is shown.
+        using var icon = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Visible = true };
+        Assert.NotNull(Tray.Own(icon));
+    }
+}

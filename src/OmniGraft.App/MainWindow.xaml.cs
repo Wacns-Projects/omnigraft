@@ -184,7 +184,8 @@ internal partial class MainWindow : Window
     }
 
     private AgentsWindow? agents;
-    private void ShowAgents(object sender, RoutedEventArgs e)
+    private void ShowAgents(object sender, RoutedEventArgs e) => ShowAgents();
+    public void ShowAgents()
     {
         if (!model.ShowConversations) return;
         if (agents is null)

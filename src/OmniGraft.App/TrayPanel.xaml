@@ -46,6 +46,7 @@
       </DockPanel>
       <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="16,12,16,0">
+          <TextBlock Text="{Binding OnScreen, StringFormat=On screen: {0}}" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" Visibility="{Binding OnScreen, Converter={StaticResource HasText}}" ToolTip="{Binding OnScreen}" />
           <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Visibility="{Binding LoadError, Converter={StaticResource HasText}}" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
         </StackPanel>
