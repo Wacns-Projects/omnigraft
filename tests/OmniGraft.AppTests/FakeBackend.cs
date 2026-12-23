@@ -204,6 +204,10 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.ToList();
     public List<string> Copied { get; } = [];
     public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) { Copied.AddRange(chats.Select(c => $"{c.Id} to {target.Name}")); return chats.Count; }
+    public IReadOnlyList<PackedChat> Packed { get; set; } = [];
+    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) { Copied.Add($"{chats.Count} in {file}"); return chats.Count; }
+    public IReadOnlyList<PackedChat> LookAtChats(string file) => Packed;
+    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) { Copied.Add($"{file} to {target.Name}"); return (Packed.Count(c => c.App == target.Provider), 1); }
     public int ShowChats(IReadOnlyList<Chat> chats) { Copied.AddRange(chats.Select(c => c.Id + " shown")); return chats.Count; }
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel)
     {
@@ -216,9 +220,9 @@ internal sealed class FakeBackend : IBackend
     }
     public void FinishDeleting(IReadOnlyList<Chat> chats) => Finished.AddRange(chats);
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => Deleted.RemoveAll(chats.Contains);
-    public Func<IReadOnlyList<string>, (Account Export, int Count)> Opening { get; set; } = _ => throw new GraftException("No conversations of claude.ai were found in this file.");
+    public Func<IReadOnlyList<string>, (Account Export, int Count, int Unread)> Opening { get; set; } = _ => throw new GraftException("No conversations of claude.ai were found in this file.");
     public IReadOnlyList<Account> Exports() => Opened.ToList();
-    public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) { var its = Opening(files); Opened.Add(its.Export); return its; }
+    public (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) { var its = Opening(files); Opened.Add(its.Export); return its; }
     public void CloseExport(Account export) => Opened.Remove(export);
     public void ForgetKept(IReadOnlyList<Chat> chats) => KeptChats.RemoveAll(chats.Contains);
     private readonly Dictionary<string, ChatNote> notes = [];

@@ -34,8 +34,8 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
     }
     private static Account Of(Provider app, string name, string folder) => new() { Provider = app, Name = name, DataDir = folder, HomeDir = folder, IsExport = true };
 
-    /// Several files can be parts of one export. Says how many conversations there are.
-    public (Account Export, int Count) Open(IReadOnlyList<string> files, CancellationToken cancel)
+    /// Several files can be parts of one export. Says how many conversations there are, and how many couldn't be read.
+    public (Account Export, int Count, int Unread) Open(IReadOnlyList<string> files, CancellationToken cancel)
     {
         lock (gate)
         {
@@ -49,19 +49,24 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
                 Directory.CreateDirectory(Path.Combine(made, Chats));
                 Files.Compress(made);
                 Files.Compress(Path.Combine(made, Chats));
-                Provider? app = null;
+                var (app, unread) = ((Provider?)null, 0);
                 foreach (var file in files)
                     EachChat(file, (chat, its) =>
                     {
                         if ((app ??= its) != its) throw new GraftException("These are exports of two services. Open those of claude.ai and of ChatGPT one after the other.");
-                        var (one, current) = its == Provider.ChatGpt ? FromChatGpt(chat) : (chat, null);
-                        Save(one, current, Path.Combine(made, Chats), last);
+                        try
+                        {
+                            var (one, current) = its == Provider.ChatGpt ? FromChatGpt(chat) : (chat, null);
+                            Save(one, current, Path.Combine(made, Chats), last);
+                        }
+                        // One of them is no reason to lose the others.
+                        catch (Exception e) when (e is InvalidOperationException or JsonException) { unread++; }
                     }, cancel);
                 if (last.Count == 0) throw new GraftException(NoChats);
                 var name = NameOf(app!.Value, files.Max(File.GetLastWriteTime));
                 File.WriteAllText(Path.Combine(made, Index), JsonSerializer.Serialize(new About(name, DateTimeOffset.Now, app!.Value)));
                 Directory.Move(made, folder);
-                return (Of(app!.Value, name, folder), last.Count);
+                return (Of(app!.Value, name, folder), last.Count, unread);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or InvalidOperationException)
             {
@@ -153,7 +158,8 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
     private static void Save(JsonElement chat, string? current, string folder, Dictionary<string, DateTimeOffset> saved)
     {
         var messages = InOrder(chat.Field("chat_messages").Items().ToList(), current);
-        if (messages.Count == 0 || chat.Field("uuid").Text() is not { } name) return;
+        if (messages.Count == 0) return;
+        var name = chat.Field("uuid").Text() ?? chat.GetRawText();
         // It becomes the name of a file, and could be any text.
         var id = (Guid.TryParse(name, out var its) ? its : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(name)).AsSpan(0, 16))).ToString();
         var last = chat.Field("updated_at").Date() ?? messages.Max(m => m.Message.Field("created_at").Date()) ?? DateTimeOffset.UnixEpoch;

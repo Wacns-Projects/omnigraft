@@ -46,6 +46,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
             var isCodex = chat.Home.Provider == Provider.ChatGpt;
             // The record comes first in it.
             var files = isCodex ? CodexChats.Together(chat, cancel) : DeletedChats.Together(chat);
+            if (isCodex) CodexChats.RefuseIfOfAnother(chat.File, target);
             DeletedChats.RefuseIfInUse(chat, files);
             if (isCodex ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id)) throw new GraftException("That account already has this conversation, so nothing was copied.");
             var items = files.Select(f => (From: f, To: Path.Combine(to, Path.GetRelativePath(from, f)), Written: File.GetLastWriteTimeUtc(f))).ToList();

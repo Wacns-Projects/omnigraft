@@ -492,17 +492,28 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - The original is only read. The copy is compared with it, and nothing that is there already is written over. From then on they are two conversations.
 - Whoever goes on with the copy sends its text to that account. **Tokens and cost** counts it for both accounts.
 - An open conversation is refused, and so is one of ChatGPT that begins in another conversation.
+- Newer versions of Codex can mark a conversation with the ChatGPT account that made it, and then list it only there. Such a one isn't copied to an account with another sign-in, on this PC or from a file.
+- What a Claude conversation began with, before Claude Code shortened it, is copied too.
 - Claude Code finds the copy with `claude --resume`. The Claude app doesn't list it.
 - Codex's own program puts the copy in ChatGPT's list.
 
+**Organise > Save for another PC** puts conversations of Claude or ChatGPT into one file, and **Import > Add conversations from another PC** there adds them to an account you choose.
+
+- The file ends in `.omnigraft-chats` and is a ZIP. It has everything that was said and done, which can include passwords or keys, and it isn't encrypted.
+- What the agent was allowed to do without asking is left out when the file is made and again when it is added, and so are notes the tools keep for themselves and, for Claude, the sign-in's owner. A ChatGPT conversation made by a newer Codex keeps the IDs of the ChatGPT user and account that made it, because Codex lists it only for them. A conversation of Codex starts again with read-only access and asks before anything else, whatever it could do before. Earlier versions of files aren't in it, so Claude Code can't rewind files there.
+- OmniGraft takes no path from the file. Each name has to look exactly like one Claude Code or Codex uses, each file has to match its checksum, and nothing that is there already is written over. A file that would grow far more than conversations do is refused.
+- A conversation that is in several of the accounts you save from is taken from where it was used last.
+- Only add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it.
+- The folder of the project may not be on that PC. **Resume in another folder** lets you choose one.
+
 **Organise > Show in ChatGPT again** is there for conversations that are archived or that say **not in ChatGPT's list**. Codex's own program puts them back in it.
 
-**Exports** in the conversation list opens the file claude.ai or chatgpt.com sends when you ask for your data (in their settings): the ZIP, or the `conversations.json` in it. Several parts of one export can be opened at once.
+**Import > Open an export** in the conversation list opens the file claude.ai or chatgpt.com sends when you ask for your data (in their settings): the ZIP, or the `conversations.json` in it. Several parts of one export can be opened at once.
 
 - Only `conversations.json` and `conversations-000.json` and so on are read, never the files with your name, email and sign-ins. Nothing is sent, and your file isn't changed.
 - OmniGraft writes each conversation as plain text to `exports` in its own folder, so your file isn't needed any more. The conversations can be read and searched, but not continued.
-- When a prompt was edited or an answer asked for again, all versions are there, and the one used last comes last. Uploaded files and pictures are only named.
-- A newer export doesn't replace an older one. **Exports > Remove** moves OmniGraft's copy of one to the Recycle Bin.
+- When a prompt was edited or an answer asked for again, all versions are there, and the one used last comes last. Conversations that can't be read are counted, and the others are opened. Uploaded files and pictures are only named.
+- A newer export doesn't replace an older one. **Import > Remove** moves OmniGraft's copy of one to the Recycle Bin.
 - Neither service describes the format. OmniGraft was tested with made-up files that follow public descriptions of it, and names parts it doesn't know.
 - Of a ChatGPT export, what the app tells the model about you and the day is left out.
 

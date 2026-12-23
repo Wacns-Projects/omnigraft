@@ -28,6 +28,7 @@ internal partial class ChatsWindow : Window
     {
         DataContext = this.model = model;
         asked = Asked;
+        (ChoosePackage, ChooseNewPackage) = (AskForPackage, AskForNewPackage);
         (ChooseExport, Confirm) = (AskForExport, (title, text) => MessageBox.Show(this, text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
@@ -227,12 +228,39 @@ internal partial class ChatsWindow : Window
             }
             menu.Items.Add(copy);
         }
+        if (all.All(ChatPackages.CanPack)) Add(many.Length > 0 ? $"Sa_ve{many} for another PC…" : "Sa_ve for another PC…", async () => await SaveForAnotherPcAsync(all));
         if (its.Select(r => r.Chat).Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(chats.Count > 1 ? $"_Delete {chats.Count:N0} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
         return menu;
     }
 
     private static string Many(int count) => count == 1 ? "1 conversation" : $"{count:N0} conversations";
     private static string NameOf(IReadOnlyList<Chat> chats) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(chats[0].Title, 80) : "Without a title")}”";
+
+    /// Replaced by tests too.
+    internal Func<string?> ChoosePackage { get; set; }
+    internal Func<string?> ChooseNewPackage { get; set; }
+    private const string PackageFilter = "Conversations from OmniGraft|*" + ChatPackages.Ending;
+
+    private string? AskForPackage() => new Microsoft.Win32.OpenFileDialog { Title = "Choose the file from the other PC", Filter = PackageFilter } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    private string? AskForNewPackage() => new Microsoft.Win32.SaveFileDialog { Title = "Save for another PC", Filter = PackageFilter, FileName = $"Conversations {DateTime.Now:yyyy-MM-dd}{ChatPackages.Ending}" } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
+
+    private async Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats)
+    {
+        if (Confirm("Save for another PC", $"Save {NameOf(chats)} in a file for another PC?\n\nThe file has everything that was said and done in {(chats.Count == 1 ? "it" : "them")}, which can include passwords or keys. It isn’t encrypted, so keep it safe and delete it when it isn’t needed any more. Uploaded pictures and earlier versions of files may be missing from it.") && ChooseNewPackage() is { } file)
+            await model.SaveForAnotherPcAsync(chats, file);
+    }
+
+    private async Task AddFromAnotherPcAsync(Account target)
+    {
+        if (ChoosePackage() is not { } file || await model.LookAtAsync(file) is not { } all) return;
+        var its = all.Where(c => c.App == target.Provider).ToList();
+        var app = Providers.Label(target.Provider);
+        if (its.Count == 0) { model.TellOfImport($"This file has no conversations of {app}. Choose an account of {Providers.Label(all[0].App)} for it."); return; }
+        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(c.Title, 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {its.Count - 5:N0} more" : "");
+        var others = all.Count - its.Count;
+        if (Confirm("Add conversations", $"Add {Many(its.Count)} to {ChatsModel.TitleOf(target)}?\n\n{names}\n\nOnly add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it. What it was allowed to do without asking isn’t taken over.\n\nTokens and cost counts {(its.Count == 1 ? "it" : "them")} on this PC too." + (others > 0 ? $"\n\n{Many(others)} of another app {(others == 1 ? "isn’t" : "aren’t")} added to this account." : "")))
+            await model.AddFromAnotherPcAsync(file, target);
+    }
 
     private async Task CopyAsync(IReadOnlyList<Chat> chats, Account target)
     {
@@ -275,9 +303,8 @@ internal partial class ChatsWindow : Window
 
     private async Task OpenExportAsync() { if (ChooseExport() is { Count: > 0 } files) await model.OpenExportAsync(files); }
 
-    private async void ShowExports(object sender, RoutedEventArgs e)
+    private void ShowExports(object sender, RoutedEventArgs e)
     {
-        if (model.Exports.Count == 0) { await OpenExportAsync(); return; }
         var menu = ExportsMenu();
         (menu.PlacementTarget, menu.Placement) = (ExportsButton, PlacementMode.Top);
         menu.IsOpen = true;
@@ -286,9 +313,17 @@ internal partial class ChatsWindow : Window
     internal ContextMenu ExportsMenu()
     {
         var menu = new ContextMenu();
-        var open = new MenuItem { Header = "_Open an export…" };
+        var open = new MenuItem { Header = "_Open an export of claude.ai or ChatGPT…" };
         open.Click += async (_, _) => await OpenExportAsync();
         menu.Items.Add(open);
+        var add = new MenuItem { Header = "_Add conversations from another PC to" };
+        foreach (var target in model.Receivers)
+        {
+            var item = new MenuItem { Header = ChatsModel.TitleOf(target).Replace("_", "__") + "…" };
+            item.Click += async (_, _) => await AddFromAnotherPcAsync(target);
+            add.Items.Add(item);
+        }
+        if (add.Items.Count > 0) menu.Items.Add(add);
         foreach (var export in model.Exports)
         {
             var remove = new MenuItem { Header = $"Remove “{export.Name}”…" };

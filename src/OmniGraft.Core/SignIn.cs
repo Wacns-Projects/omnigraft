@@ -81,6 +81,14 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         return new(true, email) { Paid = PaidIn(claims), Allowance = AllowanceOf(tokens.Field("account_id").Text(), email) };
     }
 
+    /// The IDs of the person and the account signed in there, to compare them with others on this PC. Null when unknown.
+    internal static (string? Person, string? Account) WhoOfCodex(Account account)
+    {
+        var tokens = JsonFields.ReadFile(Path.Combine(TokenRecords.Home(account), "auth.json")).Field("tokens");
+        var its = Claims(tokens.Field("id_token").Text()).Field("https://api.openai.com/auth");
+        return ((its.Field("chatgpt_user_id") ?? its.Field("user_id")).Text(), tokens.Field("account_id").Text());
+    }
+
     /// Null unless both are known, as it takes both to tell.
     public static string? AllowanceOf(string? accountId, string? email) =>
         accountId is { Length: > 0 } && email is { Length: > 0 } ? $"{accountId}|{email.ToUpperInvariant()}" : null;

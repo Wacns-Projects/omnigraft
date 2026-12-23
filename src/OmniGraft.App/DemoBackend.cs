@@ -256,10 +256,13 @@ internal class DemoBackend : IBackend
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => deleted.ToList();
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => deleted.RemoveAll(chats.Contains);
     public void FinishDeleting(IReadOnlyList<Chat> chats) { }
+    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => throw new GraftException("The demo saves nothing.");
+    public IReadOnlyList<PackedChat> LookAtChats(string file) => throw new GraftException("The demo opens no files.");
+    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
     public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => throw new GraftException("The demo copies nothing.");
     public int ShowChats(IReadOnlyList<Chat> chats) => throw new GraftException("The demo shows nothing in ChatGPT.");
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => deleted.RemoveAll(chats.Contains);
-    public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
+    public (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
     public void CloseExport(Account export) { }
     private readonly Dictionary<string, ChatNote> notes = [];
     public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => new Dictionary<string, ChatNote>(notes);
