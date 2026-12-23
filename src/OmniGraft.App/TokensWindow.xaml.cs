@@ -25,6 +25,9 @@ internal partial class TokensWindow : Window
     /// The button that had the keyboard when a count turned it off.
     private Button? waiting;
 
+    /// The main window has the list, and opens it only once.
+    public Action OpenSubscriptions { get; init; } = () => { };
+
     public TokensWindow(TokensModel model)
     {
         DataContext = this.model = model;
@@ -198,6 +201,7 @@ internal partial class TokensWindow : Window
     private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
 
     private void MakePicture(object sender, RoutedEventArgs e) => new SharePictureDialog(model) { Owner = this }.ShowDialog();
+    private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = this }.ShowDialog();
 
     private async void CountAgain(object sender, RoutedEventArgs e)

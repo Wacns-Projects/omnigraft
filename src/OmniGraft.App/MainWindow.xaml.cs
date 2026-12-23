@@ -123,7 +123,7 @@ internal partial class MainWindow : Window
     {
         if (tokens is null)
         {
-            tokens = new(model.Tokens()) { Owner = this };
+            tokens = new(model.Tokens()) { Owner = this, OpenSubscriptions = () => ShowSubscriptions(this, new()) };
             tokens.Closed += (_, _) => tokens = null;
             tokens.Show();
         }

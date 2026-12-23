@@ -80,6 +80,7 @@ internal sealed class TokensModel : Observable
     private IReadOnlyList<Account> accounts = [];
     private readonly Func<DateTimeOffset> now;
     private readonly Func<IReadOnlyList<WindowStart>> windows;
+    private readonly Func<(IReadOnlyList<Subscription> List, string Problem)> plans;
     private readonly CancellationTokenSource closed;
     private readonly Dictionary<string, TokenCount> counted = [];
     private DateTimeOffset? done;
@@ -94,6 +95,8 @@ internal sealed class TokensModel : Observable
     private (IReadOnlyList<TokenUse> Uses, DateTimeOffset Whole, string Note) fitting = ([], default, "");
     /// What the lines about limits were made from.
     private IReadOnlyList<WindowStart> shownWindows = [];
+    /// What the lines about plans were made from.
+    private (IReadOnlyList<Subscription> List, string Problem) shownPlans = ([], "");
     private Period period = Period.Month;
     private SplitBy split;
     private string account = Every, state = "", unread = "";
@@ -108,9 +111,11 @@ internal sealed class TokensModel : Observable
     private bool filterOpen;
     private int asked;
 
-    public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting, Func<IReadOnlyList<WindowStart>>? windows = null)
+    public TokensModel(IBackend backend, Func<IReadOnlyList<Account>> listed, Func<DateTimeOffset> now, CancellationToken quitting, Func<IReadOnlyList<WindowStart>>? windows = null,
+        Func<(IReadOnlyList<Subscription> List, string Problem)>? plans = null)
     {
         (this.backend, this.listed, this.now, this.windows) = (backend, listed, now, windows ?? (() => []));
+        this.plans = plans ?? (() => ([], ""));
         var today = now().LocalDateTime.Date;
         own = (ownFrom, ownTo) = (today.AddDays(-29), today);
         LookAtAccounts();
@@ -243,6 +248,12 @@ internal sealed class TokensModel : Observable
     /// The tokens since each limit last reset. They follow the account and the filter, but not the period, because each window begins at a time of its own.
     public IReadOnlyList<TokenLine> SinceReset { get; private set; } = [];
     public bool HasReset => SinceReset.Count > 0;
+
+    /// The last 30 days of each account beside the price of its plans. They follow the account, but neither the period nor the filter, because a plan is paid by the month and for every model.
+    public IReadOnlyList<PlanLine> Plans { get; private set; } = [];
+    /// Which accounts were used without a price to compare with, or why the list of subscriptions can't be read.
+    public string PlansNote { get; private set; } = "";
+    public bool HasPlans => Plans.Count > 0 || PlansNote.Length > 0;
 
     /// Every model that was counted, whatever is chosen here, and every one with a price of its own. Those without a price come first.
     public IReadOnlyList<string> PricedModels() =>
@@ -383,8 +394,11 @@ internal sealed class TokensModel : Observable
         // The last count knows nothing of a window that began after it, and would say that nothing was used. With nothing used that is true,
         // and some services then move the start on with each reading. The clock may also have been ahead, and hidden such a window.
         if (running.Any(w => w.Used && begun.TryGetValue(Key(w.Account), out var from) && (w.Start > from || from > now()))) return CountAsync();
-        return view.Made.Date != now().LocalDateTime.Date || !running.SequenceEqual(shownWindows) ? ShowAsync() : Task.CompletedTask;
+        return view.Made.Date != now().LocalDateTime.Date || !running.SequenceEqual(shownWindows) || !Same(plans(), shownPlans) ? ShowAsync() : Task.CompletedTask;
     }
+
+    private static bool Same((IReadOnlyList<Subscription> List, string Problem) one, (IReadOnlyList<Subscription> List, string Problem) other) =>
+        one.Problem == other.Problem && one.List.SequenceEqual(other.List);
 
     /// The replies on screen, for a file.
     public Task<string> ExportAsync()
@@ -439,14 +453,15 @@ internal sealed class TokensModel : Observable
     private async Task ShowAsync()
     {
         var turn = ++asked;
-        var (uses, moment, running, choice) = (Chosen(), now(), windows(), (split, byPrice, openChat, prices));
+        var (uses, moment, running, paid, choice) = (Chosen(), now(), windows(), plans(), (split, byPrice, openChat, prices));
         var time = moment.LocalDateTime;
         var (first, end, days) = Start(time);
         var (onlyModels, onlyProjects) = (models.ToHashSet(models.Comparer), projects.ToHashSet(projects.Comparer));
         var (weekStart, oneAccount) = (WeekStart, account != Every && accounts.Count > 1);
         var unreadable = accounts.Any(a => (account == Every || Key(a) == account) && missing.Contains(Key(a)));
+        var incomplete = missing.ToHashSet();
         // Hundreds of thousands of replies take a moment to add up.
-        var (made, madeYear, fits, sinceReset, allModels, allProjects) = await Task.Run(() =>
+        var (made, madeYear, fits, sinceReset, compared, allModels, allProjects) = await Task.Run(() =>
         {
             var all = uses.SelectMany(a => a.Count.Uses);
             var (inModels, inProjects) = (all.Select(u => u.Model).ToHashSet(models.Comparer), all.Select(u => u.Project).ToHashSet(projects.Comparer));
@@ -462,6 +477,7 @@ internal sealed class TokensModel : Observable
                 ActivityYear.Of(fitted, whole, DateOnly.FromDateTime(time), choice.byPrice, weekStart, prices: choice.prices),
                 (fitted, whole, $"{(parts.Count > 0 ? $"Counts only {string.Join(" and ", parts)}." : "")} {(unreadable ? "Some records couldn’t be read, so tokens may be missing." : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
+                uses.Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
         });
         if (turn != asked) return; // Something else was chosen meanwhile.
@@ -470,6 +486,9 @@ internal sealed class TokensModel : Observable
         Fill(Models, allModels, models);
         Fill(Projects, allProjects, projects);
         (view, year, fitting, SinceReset, shownWindows) = (made with { Made = time }, madeYear, fits, sinceReset, running);
+        (Plans, shownPlans) = (compared.Select(c => c.Line).OfType<PlanLine>().ToList(), paid);
+        var unpaid = compared.Where(c => c is { Line: null, Used: true }).Select(c => c.Name).ToList();
+        PlansNote = paid.Problem.Length > 0 ? paid.Problem : unpaid.Count > 0 ? $"No price in your list for {string.Join(", ", unpaid)}. Add what you pay under Subscriptions and choose the account there." : "";
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
@@ -485,6 +504,16 @@ internal sealed class TokensModel : Observable
         return new($"{Title(window.Account)}, {Wording.Capital(window.Label)}",
             $"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}{(count.Whole > window.Start ? ". Some chats may be missing" : "")}",
             Wording.Tokens(sum.Total), sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0) { Compares = false };
+    }
+
+    private static (string Name, bool Used, PlanLine? Line) Compared(Account account, TokenCount count, IReadOnlyList<Subscription> plans, DateTime time, bool incomplete, PriceTable prices)
+    {
+        // The same days as "Last 30 days".
+        var end = time.Date.AddDays(1);
+        var first = end.AddDays(-30);
+        var sum = TokenSum.Of(count.Uses.Where(u => u.At.LocalDateTime is var at && at >= first && at < end), prices);
+        var own = plans.Where(p => p.Account == MainModel.LinkTo(account) && !p.HasEnded(DateOnly.FromDateTime(time))).ToList();
+        return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices));
     }
 
     private static View Make(List<(Account Account, TokenCount Count)> accounts, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat, PriceTable prices)

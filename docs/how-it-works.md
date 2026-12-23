@@ -258,6 +258,14 @@ say who was signed in, so everyone who used the account on this PC since then is
 limit can be read with the app's sign-in, while most of the tokens are Claude Code's, which may be
 signed in as somebody else.
 
+**Compared with your plans** sets the estimated API price of each account's last 30 days beside what its
+plan costs a month. The price is the one you typed under **Subscriptions**, for a plan with that account
+chosen and that has not ended. A yearly price is divided by 12, and several plans of one account
+are added up. The card follows the chosen account, but not the period or the filter, because a plan is paid by the month and
+for every model. Different currencies are never added up: a plan is compared only if its price is in US dollars or
+in the currency you show costs in, at the rate you typed. It says "at least" when a model has no known
+price or chats may be missing. Use on other devices and in the apps' own chats is not counted.
+
 The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
 account and filter. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
 as going on until a day has passed without any. The four strengths of colour are quarters of the

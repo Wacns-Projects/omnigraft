@@ -53,6 +53,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - See the tokens used since each limit last reset.
+- Compare the estimated cost of the last 30 days with the plan prices you typed in.
 - See a year of activity at a glance, with your streaks of days in a row.
 - Look at today, the last 7 or 30 days, all time or your own dates, and at only some
   models or projects.
