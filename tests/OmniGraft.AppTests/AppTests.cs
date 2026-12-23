@@ -9,7 +9,7 @@ public class AppTests
 {
     public AppTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
 
-    private static readonly DateTimeOffset Now = new(2030, 5, 14, 10, 0, 0, TimeSpan.FromHours(2)); // a Tuesday
+    internal static readonly DateTimeOffset Now = new(2030, 5, 14, 10, 0, 0, TimeSpan.FromHours(2)); // a Tuesday
     private static readonly CultureInfo British = CultureInfo.GetCultureInfo("en-GB");
 
     [Theory]
@@ -362,7 +362,6 @@ public class AppTests
         finally { Directory.Delete(folder, true); }
     }
 
-    private sealed class Clock { public DateTimeOffset Now = AppTests.Now; }
 
     private static async Task<(MainModel Model, FakeBackend Backend, Clock Clock)> Loaded()
     {
@@ -1454,91 +1453,4 @@ public class AppTests
 
     private static string AppSource([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
         Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src", "OmniGraft.App");
-
-    /// One signed-in and one new Claude account; the other apps aren't installed.
-    private sealed class FakeBackend : IBackend
-    {
-        private readonly Settings settings = new() { NewsSeen = MainModel.VersionNumber };
-        public List<string> Reads { get; } = [];
-        public HashSet<string> Open { get; } = [];
-        public Exception? UsageProblem { get; set; }
-        public Exception? ListProblem { get; set; }
-        /// Holds up every usage read until it is finished.
-        public TaskCompletionSource? Slow { get; set; }
-        public Offer? Offer { get; set; }
-        public Dictionary<string, List<TokenUse>> Tokens { get; } = [];
-        public Exception? TokenProblem { get; set; }
-        public List<string> Forgotten { get; } = [];
-        public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);
-        public DateTimeOffset Whole { get; set; }
-        public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) =>
-            TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name) ?? [], Whole);
-        public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
-        public bool Antigravity { get; set; }
-        public string? Caution { get; set; }
-        private Account? imported;
-
-        private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
-
-        public IReadOnlyList<Account> Accounts() => ListProblem is { } e ? throw e
-            : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork }, Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
-                .Concat(imported is null ? [] : [imported])
-                .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
-                .Where(a => a.Name != Hidden).ToList();
-        public bool SignedOut { get; set; }
-        public string? Email { get; set; }
-        public string? Hidden { get; set; }
-        public bool Installed(Provider provider) => provider == Provider.Claude || Antigravity && provider == Provider.Antigravity;
-        public HashSet<string> Windowless { get; } = [];
-        public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
-            accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
-        public SignIn ReadSignIn(Account account) => account.Provider == Provider.Antigravity ? new(null, null)
-            : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email);
-        public bool EveryoneSignedIn { get; set; }
-        public bool PausedWork { get; set; }
-        public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
-        {
-            lock (Reads) Reads.Add(account.Name);
-            if (Slow is { } slow) await slow.Task;
-            return UsageProblem is { } e ? throw e : new([new("5-hour", 6, Now.AddHours(3)), new("weekly", 60, Now.AddDays(3))]);
-        }
-        public Dictionary<string, Figures> Figures { get; set; } = [];
-        public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
-        public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Figures = new(all);
-        public List<string> LogLines { get; } = [];
-        public void LogUsage(string line) { lock (LogLines) LogLines.Add(line); }
-        public void ShowUsageLog() => throw new GraftException("Nothing has been written yet.");
-        public Settings LoadSettings() => settings;
-        public void SaveSettings(Settings changed) { }
-        public bool StartsWithWindows { get; set; }
-        public string? NewVersion { get; set; }
-        public Exception? UpdateProblem { get; set; }
-        public Exception? InstallProblem { get; set; }
-        public bool Metered { get; set; }
-        public int Downloads { get; private set; }
-        public int UpdateChecks { get; private set; }
-        public bool Installing { get; private set; }
-        public Task<string?> FindUpdate() { UpdateChecks++; return CheckAnswer?.Task ?? Task.FromResult(NewVersion); }
-        public TaskCompletionSource<string?>? CheckAnswer { get; set; }
-        public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => ++Downloads > 0 && UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
-        public void InstallUpdateAfterExit() { if (InstallProblem is { } e) throw e; Installing = true; }
-        public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
-        public Account Add(Provider provider, string name) => throw new NotSupportedException();
-        public Account Import(string name, Offer offer) => imported = Made(name);
-        public Exception? LoginProblem { get; set; }
-        public List<string> Brought { get; } = [];
-        public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
-        public Account Rename(Account account, string name) => throw new NotSupportedException();
-        public Account Describe(Account account, string group, string note, bool paused) => account with { Group = group, Note = note, Paused = paused };
-        public void Move(Account account, bool up) => throw new NotSupportedException();
-        public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
-        public string? Warning(Account account) => Caution;
-        void IBackend.Open(Account account) { }
-        public CloseResult Close(Account account) { if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
-        public bool Stubborn { get; set; }
-        public void Quit(Account account) => Open.Remove(account.Name);
-        public void CreateShortcut(Account account) => throw new NotSupportedException();
-        public void OpenTerminal(Account account) => throw new NotSupportedException();
-        public void ShowFolder(Account account) => throw new NotSupportedException();
-    }
 }
