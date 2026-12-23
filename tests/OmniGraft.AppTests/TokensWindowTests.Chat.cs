@@ -174,6 +174,27 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    /// What the file says about dots per inch is often wrong, and would make a picture tiny or huge.
+    [Theory]
+    [InlineData(300)]
+    [InlineData(96)]
+    [InlineData(10)]
+    public void A_picture_is_as_wide_as_its_pixels(double dots) => OnWindowThread(async () =>
+    {
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(600, 200, dots, dots, System.Windows.Media.PixelFormats.Bgr32, null, new byte[600 * 4 * 200], 600 * 4)));
+        using var file = new System.IO.MemoryStream();
+        encoder.Save(file);
+        var model = new ChatModel(new FakeBackend { Reading = _ => new([ChatModelTests.Step(0, StepKind.Picture, "", "a.png")], false), ChatPicture = file.ToArray() }, ChatModelTests.Made);
+        var window = new ChatWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, Width = 1000, Height = 700 };
+        window.Show();
+        for (var i = 0; i < 500 && (model.Rows.Count == 0 || model.Rows[0].Picture is null); i++) await Task.Delay(20);
+        await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        var picture = Inside<Image>(window).Single(i => i.Name == "PictureBox");
+        Assert.Equal((600, 200), (Math.Round(picture.ActualWidth), Math.Round(picture.ActualHeight)));
+        window.Close();
+    });
+
     [Fact]
     public void Only_pictures_on_screen_are_loaded() => OnWindowThread(async () =>
     {
