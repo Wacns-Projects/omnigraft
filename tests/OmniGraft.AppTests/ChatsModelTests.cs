@@ -164,7 +164,7 @@ public sealed class ChatsModelTests
         Assert.Equal((true, 3), (model.CanChangeExports, model.Rows.Count));
 
         backend.Conversations[export.Name] = new([Made(export, "e", "Trip", 3, "claude.ai")]);
-        backend.Opening = files => (export, files.Count);
+        backend.Opening = files => (export, files.Count, 2);
         await model.OpenExportAsync([@"X:\data.zip"]);
         Assert.StartsWith("Opened 1 conversation.", model.ExportAnswer);
         Assert.Equal(["Trip"], Titles(model));

@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.7
+
+- **Organise > Delete** removes conversations of Claude and ChatGPT from the PC, and **Show > Deleted** brings them back.
+- **Organise > Copy to another account** copies conversations of Claude or ChatGPT to another account of the same app.
+  **Show in ChatGPT again** puts archived or missing ones back in ChatGPT’s list.
+- **Organise > Save for another PC** puts conversations in a file, and **Import** adds them on the other PC. What the
+  agent was allowed to do without asking isn’t taken along.
+- **Import** also opens the file that claude.ai or ChatGPT sends when you ask for your data, so you can read and search
+  those chats.
+- **Resume in another folder** continues a conversation in a folder you choose, also when its own is gone.
+- Claude and Codex folders inside Linux can be added while Linux runs. Once you add one, an older OmniGraft can’t read
+  your token settings any more.
+
 ## 0.4.6
 
 - **Organise** pins, renames, tags or hides conversations, one or many at a time. The apps’ own records aren’t changed.

@@ -342,6 +342,15 @@ internal sealed partial class CodexChats : ChatReader
         catch (IOException) { throw new GraftException("Codex's list of conversations couldn't be read, so nothing was done. Try again in a moment."); }
     }
 
+    /// Newer versions of Codex note who made a conversation, and don't list it for anybody else.
+    internal static void RefuseIfOfAnother(string file, Account target) { if (HeadOf(file) is { } head) RefuseIfOfAnother(head.Meta, target); }
+    internal static void RefuseIfOfAnother(JsonElement meta, Account target)
+    {
+        var (person, account) = SignIn.WhoOfCodex(target);
+        if (Differs("creator_user_id", person) || Differs("creator_account_id", account)) throw new GraftException("ChatGPT marked it as made by another ChatGPT account and wouldn't show it in this one.");
+        bool Differs(string name, string? its) => its is not null && meta.Field(name).Text() is { } maker && maker != its;
+    }
+
     /// The name a person gave it, or null.
     internal static string? NameOf(Chat chat) => Names(TokenRecords.Home(chat.Home)).GetValueOrDefault(chat.Id) is { } name && !string.IsNullOrWhiteSpace(name) ? name : null;
 

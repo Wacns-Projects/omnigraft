@@ -88,6 +88,45 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void Conversations_go_to_another_PC_and_come_from_one() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var main = new MainModel(backend);
+        await main.LoadAsync();
+        var account = backend.Accounts().First(a => a is { Provider: Provider.Claude }) with { HomeDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "og-none") };
+        const string id = "00000000-0000-4000-8000-000000000001";
+        backend.Conversations[account.Name] = new([ChatsModelTests.Made(account, id, "Trip", 3) with { File = System.IO.Path.Combine(account.HomeDir!, "projects", "p", id + ".jsonl") }]);
+        var model = main.Chats();
+        var window = Shown(model, 700, 700);
+        await Until(window, () => model.Rows.Count == 1);
+        var asked = "";
+        window.Confirm = (_, text) => { asked = text; return true; };
+        window.ChooseNewPackage = () => @"X:\trip.omnigraft-chats";
+        window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == "Sa_ve for another PC…").RaiseEvent(new(MenuItem.ClickEvent));
+        await Until(window, () => model.Kept.Contains("trip.omnigraft-chats"));
+        Assert.Contains("isn’t encrypted", asked);
+        Assert.Equal(@"1 in X:\trip.omnigraft-chats", Assert.Single(backend.Copied));
+        await Settle(window);
+
+        void Add() => ((MenuItem)window.ExportsMenu().Items[1]!).Items.Cast<MenuItem>().First(i => ((string)i.Header).StartsWith("Claude")).RaiseEvent(new(MenuItem.ClickEvent));
+        window.ChoosePackage = () => @"X:\trip.omnigraft-chats";
+        backend.Packed = [new(Provider.ChatGpt, id, "Other", "", default, null, [])];
+        Add();
+        await Until(window, () => model.ExportAnswer.Length > 0);
+        Assert.StartsWith("This file has no conversations of Claude", model.ExportAnswer);
+        Assert.Single(backend.Copied);
+        backend.Packed = [.. backend.Packed, new(Provider.Claude, id, "Trip", "", default, null, [])];
+        Add();
+        await Until(window, () => model.ExportAnswer.StartsWith("Added"));
+        Assert.Contains("• Trip", asked);
+        Assert.DoesNotContain("Other", asked);
+        Assert.Contains("people you trust", asked);
+        Assert.Contains("1 conversation of another app isn’t added", asked);
+        Assert.Equal("Added 1 conversation. 1 conversation was there already.", model.ExportAnswer);
+        window.Close();
+    });
+
+    [Fact]
     public void Conversations_are_deleted_and_restored_from_the_menu() => OnWindowThread(async () =>
     {
         var backend = new FakeBackend { DeletingNotes = ["Another conversation goes on from this one."] };
@@ -135,20 +174,20 @@ public sealed partial class TokensWindowTests
         var backend = new FakeBackend();
         var export = new Account { Provider = Provider.Claude, Name = "claude.ai export of 2030-05-14", DataDir = @"X:\export", HomeDir = @"X:\export", IsExport = true };
         backend.Conversations[export.Name] = new([ChatsModelTests.Made(export, "e", "Trip", 3, "claude.ai")]);
-        backend.Opening = _ => (export, 1);
+        backend.Opening = _ => (export, 1, 0);
         var main = new MainModel(backend);
         await main.LoadAsync();
         var model = main.Chats();
         var window = Shown(model, 400, 700);
         await Until(window, () => model.EmptyText.Length > 0);
-        var button = (Button)window.FindName("ExportsButton");
+        void Open() => window.ExportsMenu().Items.Cast<MenuItem>().First().RaiseEvent(new(MenuItem.ClickEvent));
         // Nothing chosen changes nothing.
         window.ChooseExport = () => [];
-        button.RaiseEvent(new(ButtonBase.ClickEvent));
+        Open();
         await Settle(window);
         Assert.Equal("", model.ExportAnswer);
         window.ChooseExport = () => [@"X:\data.zip"];
-        button.RaiseEvent(new(ButtonBase.ClickEvent));
+        Open();
         await Until(window, () => model.Rows.Count == 1);
         var answer = (TextBlock)window.FindName("ExportText");
         Assert.True(answer.IsVisible);

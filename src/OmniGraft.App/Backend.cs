@@ -131,12 +131,16 @@ internal interface IBackend
     int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel);
     /// Puts them in the list of ChatGPT again.
     int ShowChats(IReadOnlyList<Chat> chats);
+    /// Packs them into a file for another PC, and says how many it was.
+    int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel);
+    IReadOnlyList<PackedChat> LookAtChats(string file);
+    (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel);
     /// For those that were interrupted.
     void FinishDeleting(IReadOnlyList<Chat> chats);
     void ForgetDeleted(IReadOnlyList<Chat> chats);
     /// The exports of claude.ai and ChatGPT that were opened, each as an account.
     IReadOnlyList<Account> Exports();
-    (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel);
+    (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel);
     void CloseExport(Account export);
     /// How the person sorted the conversations, by ChatNotes.KeyOf.
     IReadOnlyDictionary<string, ChatNote> LoadChatNotes();
@@ -258,11 +262,14 @@ internal sealed class LiveBackend : IBackend
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.RestoreAll(chats, cancel);
     public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => new ChatCopies().CopyAll(chats, target, cancel);
     public int ShowChats(IReadOnlyList<Chat> chats) => new ChatCopies().ShowAll(chats);
+    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => ChatPackages.Save(chats, file, cancel);
+    public IReadOnlyList<PackedChat> LookAtChats(string file) => ChatPackages.Look(file);
+    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => new ChatPackages().Add(file, target, cancel);
     public void FinishDeleting(IReadOnlyList<Chat> chats) => Deleted.CompleteAll(chats, Accounts());
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => Deleted.Forget(chats);
     private Exports Opened { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyList<Account> Exports() => Opened.All();
-    public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => Opened.Open(files, cancel);
+    public (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => Opened.Open(files, cancel);
     public void CloseExport(Account export) => Opened.Close(export);
     public void ForgetKept(IReadOnlyList<Chat> chats) => Core.DeletedChats.Each(chats, Kept.Forget, "deleted");
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);

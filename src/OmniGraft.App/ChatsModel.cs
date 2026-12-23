@@ -247,6 +247,25 @@ internal sealed class ChatsModel : Observable
     public IReadOnlyList<Account> TargetsFor(IReadOnlyList<Chat> chats) => chats.Count == 0 || !chats.All(ChatCopies.CanCopy) ? [] : accounts.Where(a => chats.All(c => ChatCopies.CanTake(a, c))).ToList();
     public Task CopyAsync(IReadOnlyList<Chat> chats, Account target) => ChangeKeptAsync(chats, "Copying…", its =>
         (backend.CopyChats(its, target, closed.Token) is var count && count == 1 ? "1 conversation is copied." : $"{count:N0} conversations are copied.") + (target.Provider == Provider.ChatGpt ? " If ChatGPT is open, it may show this only after its next start." : ""));
+    public Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats, string file) => ChangeKeptAsync(chats.Where(ChatPackages.CanPack).ToList(), "Packing…", its =>
+        (backend.SaveChats(its, file, closed.Token) is var count && count == 1 ? "1 conversation is" : $"{count:N0} conversations are") + $" in {System.IO.Path.GetFileName(file)}. On the other PC, use Import in this window.");
+
+    /// The accounts that can get conversations from another PC.
+    public IReadOnlyList<Account> Receivers => accounts.Where(a => a is { Provider: Provider.Claude or Provider.ChatGpt, IsPlace: false, LimitsOnly: false, IsExport: false }).ToList();
+    /// What a file from another PC has, or null when it can't be opened now.
+    public async Task<IReadOnlyList<PackedChat>?> LookAtAsync(string file)
+    {
+        if (exporting) return null;
+        try { return await Task.Run(() => backend.LookAtChats(file), closed.Token); }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception e) { ExportAnswer = App.Problem.Describe(e, "That didn’t work."); return null; }
+    }
+    public Task AddFromAnotherPcAsync(string file, Account target) => ChangeExportsAsync("Adding conversations…", () =>
+    {
+        var (added, known) = backend.AddChats(file, target, closed.Token);
+        return (added > 0 ? target : null, (added == 0 ? "Nothing was added." : $"Added {Many(added)}.") + (known > 0 ? $" {Many(known)} {(known == 1 ? "was" : "were")} there already." : "") + (added > 0 && target.Provider == Provider.ChatGpt ? " If ChatGPT is open, it may show this only after its next start." : ""));
+    });
+    internal void TellOfImport(string text) => ExportAnswer = text;
     public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), "Asking Codex…", its =>
         (backend.ShowChats(its) is var count && count == 1 ? "1 conversation is" : $"{count:N0} conversations are") + " in ChatGPT’s list again. If ChatGPT is open, it may show this only after its next start.");
     public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is not null).ToList(), "Restoring…", its =>
@@ -285,8 +304,8 @@ internal sealed class ChatsModel : Observable
     /// Shows the conversations of the export afterwards.
     public Task OpenExportAsync(IReadOnlyList<string> files) => ChangeExportsAsync("Looking for conversations…", () =>
     {
-        var (export, count) = backend.OpenExport(files, closed.Token);
-        return (export, $"Opened {Many(count)}. OmniGraft has its own copy now, so you can move or delete the file.");
+        var (export, count, unread) = backend.OpenExport(files, closed.Token);
+        return (export, $"Opened {Many(count)}.{(unread > 0 ? $" {Many(unread)} in the file couldn’t be read." : "")} OmniGraft has its own copy now, so you can move or delete the file.");
     });
 
     public Task CloseExportAsync(Account export) => ChangeExportsAsync("Removing…", () => { backend.CloseExport(export); return (null, "Removed. OmniGraft’s copy is in the Recycle Bin."); });
@@ -389,7 +408,7 @@ internal sealed class ChatsModel : Observable
         // They may be in what couldn't be read.
         : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
-        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Exports below opens the file they send when you ask for your data.";
+        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Import below opens the file they send when you ask for your data.";
     private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
         + (missedHelpers switch { 0 => "", 1 => " 1 helper agent couldn’t be searched to the end.", _ => $" {missedHelpers:N0} helper agents couldn’t be searched to the end." });
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;

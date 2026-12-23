@@ -57,7 +57,7 @@ public sealed class ExportsTests : IDisposable
             ("conversations-000.json", JsonSerializer.Serialize(new[] { Chat(First, "Trip", 5, Said("a", "human", "Where to?", 1), Said("b", "assistant", "Rome.", 2)) })),
             ("in/conversations-001.json", JsonSerializer.Serialize(new[] { Chat(Second, "", 9, Said("c", "human", "Cook\nsoup", 1)), Chat("odd/..\\name", "Odd", 3, Said("d", "human", "Hi", 1)) })));
         var before = File.ReadAllBytes(file);
-        var (export, count) = exports.Open([file], default);
+        var (export, count, _) = exports.Open([file], default);
         Assert.Equal((3, true, Provider.Claude), (count, export.IsExport, export.Provider));
         var list = ChatFiles.List(export, default);
         Assert.Equal(0, list.Unreadable);
@@ -91,7 +91,7 @@ public sealed class ExportsTests : IDisposable
               "end":{"id":"end","parent":"new","message":{"author":{"role":"assistant"},"recipient":"all","content":{"content_type":"reasoning_recap","content":"Thought for 3s"},"metadata":{}}}
             }}]
             """));
-        var (export, count) = exports.Open([file], default);
+        var (export, count, _) = exports.Open([file], default);
         Assert.Equal((1, Provider.ChatGpt, true), (count, export.Provider, export.IsExport));
         Assert.StartsWith("chatgpt.com export of", export.Name);
         var chat = Assert.Single(ChatFiles.List(export, default).Chats);
@@ -224,6 +224,16 @@ public sealed class ExportsTests : IDisposable
         Assert.Contains("couldn't be opened", Refused(Path.Combine(root, "missing.zip")));
         var whole = JsonSerializer.Serialize(new[] { Chat(First, "Trip", 5, Said("a", "human", "Where to?", 1)), Chat(Second, "Cut", 5, Said("b", "human", new string('x', 200_000), 1)) });
         Assert.Contains("damaged", Refused(Text("cut.json", whole[..^1000])));
+    }
+
+    [Fact]
+    public void OneThatCannotBeReadIsNoReasonToLoseTheOthers()
+    {
+        const string said = """{"message":{"author":{"role":"user"},"content":{"content_type":"text","parts":["Hi"]}}}""";
+        // The second has no ID, and the third a name with half a character.
+        var (export, count, unread) = exports.Open([Text("gpt.json", """[{"id":"1","title":"One","mapping":{"a":SAID}},{"title":"Two","mapping":{"a":SAID}},{"id":"3","title":"Three","mapping":{"\ud800":SAID}}]""".Replace("SAID", said))], default);
+        Assert.Equal((2, 1), (count, unread));
+        Assert.Equal(["One", "Two"], ChatFiles.List(export, default).Chats.Select(c => c.Title).Order());
     }
 
     [Fact]

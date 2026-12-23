@@ -112,6 +112,20 @@ public sealed class ChatCopiesTests : IDisposable, ICodexThreads
     }
 
     [Fact]
+    public void OneThatChatGptShowsOnlyToItsMakerIsNotCopied()
+    {
+        var (from, to) = (Home(Provider.ChatGpt, "a"), Home(Provider.ChatGpt, "b"));
+        Write(from, $@"sessions\2026\12\20\rollout-2026-12-20T10-00-00-{Second}.jsonl", new { timestamp = "2026-12-20T10:00:00Z", type = "session_meta", payload = new { id = Second, cwd = @"C:\work", source = "cli", account_scoped = true, creator_account_id = "mine" } },
+            new { timestamp = "2026-12-20T10:00:00Z", type = "event_msg", payload = new { type = "user_message", message = "Fix it" } });
+        var chat = ChatFiles.List(from, default).Chats.Single();
+        Write(to, "auth.json", new { tokens = new { account_id = "other" } });
+        Assert.Contains("another ChatGPT account", Refused(chat, to));
+        Write(to, "auth.json", new { tokens = new { account_id = "mine" } });
+        copies.Copy(chat, to, default);
+        Assert.Equal(2, All(to).Count);
+    }
+
+    [Fact]
     public void WhatAConversationOfClaudeBeganWithComesAlong()
     {
         var (from, to) = (Home(Provider.Claude, "a"), Home(Provider.Claude, "b"));
