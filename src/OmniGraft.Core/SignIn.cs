@@ -15,6 +15,9 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     /// Null when the saved sign-in doesn't say.
     public PaidUntil? Paid { get; init; }
 
+    /// Usage.OrganisationMark, where it was asked for.
+    public string? Organisation { get; init; }
+
     /// Reads local files only. Never throws.
     public static SignIn Read(Account account)
     {

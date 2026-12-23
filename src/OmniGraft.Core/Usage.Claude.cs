@@ -21,12 +21,14 @@ public static partial class Usage
     private static readonly ConcurrentDictionary<string, DateTimeOffset> RefusedLogins = new();
 
     /// Not a record, so that nothing prints the value by accident.
-    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage, string? plan)
+    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage, string? plan, string? organisation = null)
     {
         public string Value => value;
         public DateTimeOffset Expires => expires;
         public bool ReadsUsage => readsUsage;
         public string? Plan => plan;
+        /// Only to compare. Never shown, saved or sent; only a mark of it is saved.
+        public string? Organisation => organisation;
         public string Hash => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     }
 
@@ -52,10 +54,10 @@ public static partial class Usage
     }
 
     /// Asks once, whatever the answer. A login that was refused is only remembered, so that the next reading can use the other one.
-    internal static async Task<UsageReport> ReadClaudeAsync(string dataDir, string homeDir, HttpClient http,
-        DateTimeOffset now, Action take, CancellationToken cancel, string? from, ConcurrentDictionary<string, DateTimeOffset> refused)
+    internal static async Task<UsageReport> ReadClaudeAsync(Account account, string dataDir, string homeDir, HttpClient http,
+        DateTimeOffset now, Action take, CancellationToken cancel, ConcurrentDictionary<string, DateTimeOffset> refused)
     {
-        var (token, source) = FindClaudeToken(dataDir, homeDir, now, from, refused);
+        var (token, source) = FindClaudeToken(dataDir, homeDir, now, account.ReadFrom, refused);
         take();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
@@ -75,7 +77,7 @@ public static partial class Usage
                 });
             refused.TryRemove(token.Hash, out _);
             var body = await response.Content.ReadAsStringAsync(cancel);
-            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body), Source = source };
+            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body), Source = source, Who = Figures.Mark(account, token.Organisation) };
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
@@ -102,12 +104,17 @@ public static partial class Usage
     {
         from = LimitSource.Known(from);
         var unreadable = false;
-        var desktop = from == LimitSource.Command ? [] : DesktopTokens(dataDir, out unreadable);
+        var desktop = from == LimitSource.Command ? [] : InUse(DesktopTokens(dataDir, out unreadable), () => NewestOrganisation(dataDir));
         var commandLine = from == LimitSource.App ? null : CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json")));
         var usable = new[] { (Token: Best(desktop, now), Source: LimitSource.App), (Token: Best(commandLine is null ? [] : [commandLine], now), Source: LimitSource.Command) }
             .Where(t => t.Token is not null).Select(t => (Token: t.Token!, t.Source))
             .OrderBy(t => refused.GetValueOrDefault(t.Token.Hash)).ToList();
         if (usable.Count > 0) return usable[0];
+        // Opening that Claude again would give it the same rights.
+        if (desktop.Count > 0 && !desktop.Any(t => t.ReadsUsage))
+            throw new GraftException("The Claude app's saved login can't be used to read limits. " + (from is null
+                ? "Use Claude Code once as this account, so that its sign-in can be used instead."
+                : "Choose another sign-in to read this account's limits with."));
         if (from is not null)
         {
             var login = LoginOf(from);
@@ -131,6 +138,35 @@ public static partial class Usage
     // Two minutes, so that it doesn't run out on the way.
     internal static ClaudeToken? Best(IEnumerable<ClaudeToken> tokens, DateTimeOffset now) =>
         tokens.Where(t => t.ReadsUsage && t.Expires > now.AddMinutes(2)).MaxBy(t => t.Expires);
+
+    // Seen in Claude Graft's code, not in Anthropic's documents. So the logins are narrowed down only when one of them is
+    // for the organisation in use. One that has expired or can't read limits still counts, or another organisation's would be shown instead.
+    internal static List<ClaudeToken> InUse(List<ClaudeToken> tokens, Func<string?> newest)
+    {
+        // One that names no organisation may be for another.
+        if (Organisations(tokens).Count < 2 || newest() is not { } organisation) return tokens;
+        var matching = tokens.Where(t => string.Equals(t.Organisation, organisation, StringComparison.OrdinalIgnoreCase)).ToList();
+        return matching.Count > 0 ? matching : tokens;
+    }
+
+    private static List<string?> Organisations(List<ClaudeToken> tokens) =>
+        tokens.Select(t => t.Organisation).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private static string? NewestOrganisation(string dataDir) =>
+        JsonFields.ReadFile(Path.Combine(dataDir, "plan-usage-history.json")).Field("samples").Items()
+            .Where(s => s.Field("t").Number() is not null).OrderByDescending(s => s.Field("t").Number()).Select(s => s.Field("org").Text()).FirstOrDefault();
+
+    /// A mark of the organisation whose limits the Claude app's login gives, as in UsageReport.Who. Looks only on this PC,
+    /// so that it is known even when the service can't be asked. Null when it can't be told, or that login isn't to be used.
+    public static string? OrganisationMark(Account account) =>
+        account.Provider != Provider.Claude || account.Paused || LimitSource.Known(account.ReadFrom) == LimitSource.Command ? null
+            : OrganisationMark(account, account.DataDir ?? DefaultClaudeData(), DateTimeOffset.UtcNow);
+
+    internal static string? OrganisationMark(Account account, string dataDir, DateTimeOffset now)
+    {
+        var tokens = InUse(DesktopTokens(dataDir, out _), () => NewestOrganisation(dataDir));
+        return Figures.Mark(account, Organisations(tokens) is [var only] ? only : Best(tokens, now)?.Organisation);
+    }
 
     private static List<ClaudeToken> DesktopTokens(string dataDir, out bool unreadable)
     {
@@ -179,7 +215,7 @@ public static partial class Usage
         var tokens = new List<ClaudeToken>();
         if (root.ValueKind != JsonValueKind.Object) return tokens;
         foreach (var entry in root.EnumerateObject())
-            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name), ClaudePlan(entry.Value)) is { } token)
+            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name), ClaudePlan(entry.Value), OrganisationIn(entry.Name)) is { } token)
                 tokens.Add(token);
         return tokens;
     }
@@ -200,11 +236,15 @@ public static partial class Usage
         return plan == "Max" && size.Success ? $"Max {size.Groups[1].Value}" : plan;
     }
 
-    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage, string? plan) =>
+    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage, string? plan, string? organisation = null) =>
         // Anything else can't go in a header, and the error for trying could quote it.
         value.Text() is { } text && text.All(c => c is > ' ' and < '\x7f')
             && expires.Number() is >= 0 and <= 253402300799999 and var milliseconds
-            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage, plan) : null;
+            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage, plan, organisation) : null;
+
+    // "client:organisation:https://host", with "acct:account|" before it in some versions.
+    private static string? OrganisationIn(string name) =>
+        Regex.Match(name, @"^(?:acct:[^|]*\|)?[^:|]+:([^:|]+):https://") is { Success: true } match ? match.Groups[1].Value : null;
 
     // An entry's name ends in "https://host:scope scope". One that names no host gets the benefit of the doubt,
     // but a token from another host must never be sent to this one.
