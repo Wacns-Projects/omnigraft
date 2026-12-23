@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 using OmniGraft.Core;
 using Velopack;
 using Velopack.Locators;
@@ -25,6 +26,27 @@ internal sealed class Updates(IVelopackLocator? locator = null)
         try { found = await manager.Value.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromMinutes(1)); }
         catch (Exception e) when (IsConnection(e)) { throw new GraftException("GitHub couldn't be reached to check for updates. Try again later."); }
         return found?.TargetFullRelease.Version.ToString();
+    }
+
+    private static readonly HttpClient web = new() { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 1 << 20, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
+
+    /// The newest published version, from the small file that every release has. Unlike FindAsync this doesn't count towards
+    /// the few questions GitHub answers in an hour, so it can be asked often. Null when there is no answer to go by.
+    public static async Task<string?> NewestAsync()
+    {
+        try { return Newest(await web.GetStringAsync($"{Project}/releases/latest/download/releases.win.json")); }
+        catch (Exception e) when (IsConnection(e) || e is TaskCanceledException) { return null; }
+    }
+
+    internal static string? Newest(string file)
+    {
+        try
+        {
+            using var read = JsonDocument.Parse(file);
+            return read.RootElement.GetProperty("Assets").EnumerateArray().Select(a => a.GetProperty("Version").GetString())
+                .Where(v => Version.TryParse(v, out _)).MaxBy(v => Version.Parse(v!));
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
     }
 
     /// Velopack checks the download against the checksum in the release before keeping it.

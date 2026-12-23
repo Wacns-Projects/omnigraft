@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.3
+
+- OmniGraft notices a new version within about 15 minutes of its release. Before, it could take half a day.
+
 ## 0.3.2
 
 - Fixed: the app and `omnigraft usage` now share the rule that an account is read at most
