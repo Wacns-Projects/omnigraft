@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 3 |
+| 0.3.2 | History, subscriptions and deeper figures | Done |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -26,7 +26,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 20 |
 | 0.13 | Subscriptions in other tools | 9 |
-| 0.14 | More services and deeper figures | 15 |
+| 0.14 | More services and deeper figures | 18 |
 | 0.15 | Chatting and working with agents | 12 |
 | 0.16 | Files, Git and safe places to work | 9 |
 | 0.17 | A gateway for other models and tools | 16 |
@@ -126,7 +126,6 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Limit history charts**: Charts past limit readings over hours, days or weeks, with resets marked, and can be exported or cleared.
 - [x] **Subscription end date**: Shows until when a ChatGPT plan is paid, as saved at sign-in, and marks old information.
 - [x] **Own subscription list**: Keeps typed-in plans, prices and renewal dates, with a list by month of what renews or ends in the next 12 months.
-- [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
 - [x] **Own prices**: Lets the person correct prices and match model names.
 - [x] **Costs in another currency**: Shows costs in a currency the person chooses, at a rate they type.
 - [x] **Share picture and yearly review**: Makes a picture of a period or a year to save or copy, with badges and without names, emails or projects.
@@ -137,7 +136,6 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Token filters**: Shows only some models or folders, and lets `omnigraft tokens` take own dates and the same filters.
 - [x] **Value of the plan**: Compares the estimated cost of the last 30 days with the plan prices the person typed in.
 - [x] **Monthly budget**: Tells when the estimated cost of the month reaches an amount the person sets.
-- [ ] **Reply speed**: Shows how fast replies came.
 - [x] **Erase the counts**: Erases all token counts and stops counting, and shows from when chats may be missing.
 - [x] **More places to count from**: Adds other Claude or Codex folders on the PC.
 - [x] **A limit in detail**: Opens a limit to show more about it, such as when it resets, how long it runs, the pace and the model or group of models it covers.
@@ -147,7 +145,6 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Organisation in use**: Reads the limits of the Claude organisation in use.
 - [x] **Limits of Claude sign-ins in other folders**: Finds Claude sign-ins in other folders on the PC and shows their limits too, without changing the folders.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
-- [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
 - [x] **Faster counting**: Counts tokens on as many processor cores as other programs leave free.
 - [x] **List a shared ChatGPT account once**: Entries signed in to the same ChatGPT account are read once and show their limits once. Settings can show them at each entry instead.
 
@@ -444,6 +441,9 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 
 ## 0.14: More services and deeper figures
 
+- [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
+- [ ] **Reply speed**: Shows how fast replies came.
+- [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
 - [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
 - [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Grok, Qoder, GitLab and similar services, including their sign-ins and regions.
 - [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Grok, Gemini, local models and many others.

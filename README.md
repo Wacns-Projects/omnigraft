@@ -69,7 +69,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
-  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account, the tokens since each limit last reset and a calendar of the last year">
+  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account, the cost beside the plan prices, a budget, the tokens since each limit last reset and a calendar of the last year">
 </picture>
 
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
