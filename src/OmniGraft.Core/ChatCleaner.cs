@@ -22,9 +22,12 @@ internal abstract class ChatCleaner
     {
         JsonElement? about = null;
         var (isFirst, now) = (true, 0L);
-        var end = TokenRecords.EachLine(source, (line, at) =>
+        var whole = new Ended(source);
+        var end = TokenRecords.EachLine(whole, (line, at) =>
         {
             using var parsed = line.IsEmpty ? null : TokenRecords.Parse(line);
+            // The tool was stopped, or is still writing it. Nobody can read half a line.
+            if (parsed is null && !line.IsEmpty && whole.WasOpen) { seen?.Invoke(at, now, null); return true; }
             if (parsed is not { RootElement: { ValueKind: JsonValueKind.Object } root }) return NeedsEachLine || line.IsEmpty ? throw new GraftException(Damaged) : true;
             if (isFirst && root.Field("type").Text() == "session_meta") about = root.Field("payload")?.Clone();
             isFirst = false;
@@ -56,6 +59,24 @@ internal abstract class ChatCleaner
         to.WritePropertyName(name);
         to.WriteRawValue(value.GetRawText(), skipInputValidation: true);
     }
+}
+
+/// <summary>Ends the last line of a record where the tool didn't, so that it is read like the others.</summary>
+internal sealed class Ended(Stream inner) : ChatPackages.Through(inner)
+{
+    private byte last = (byte)'\n';
+    /// Only once the last line is handed over, because all before it were read by then.
+    public bool WasOpen { get; private set; }
+    public override bool CanRead => true;
+    public override int Read(Span<byte> part)
+    {
+        if (part.IsEmpty) return 0;
+        if (Inner.Read(part) is > 0 and var read) { last = part[read - 1]; return read; }
+        if (last == '\n') return 0;
+        (part[0], last, WasOpen) = ((byte)'\n', (byte)'\n', true);
+        return 1;
+    }
+    public override int Read(byte[] part, int start, int count) => Read(part.AsSpan(start, count));
 }
 
 internal sealed class ClaudeCleaner : ChatCleaner
@@ -184,7 +205,7 @@ internal sealed class Positions
         {
             var found = false;
             using var stream = open();
-            TokenRecords.EachLine(stream, (line, _) => { using var parsed = TokenRecords.Parse(line); found = parsed?.RootElement.Field("payload").Field("history_base") is not null; return false; }, cancel);
+            TokenRecords.EachLine(new Ended(stream), (line, _) => { using var parsed = TokenRecords.Parse(line); found = parsed?.RootElement.Field("payload").Field("history_base") is not null; return false; }, cancel);
             return found;
         }
     }

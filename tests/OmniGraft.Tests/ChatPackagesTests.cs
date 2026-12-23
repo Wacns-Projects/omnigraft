@@ -327,6 +327,25 @@ public sealed class ChatPackagesTests : IDisposable, ICodexThreads
         Assert.DoesNotContain("danger", text);
     }
 
+    [Theory]
+    [InlineData(Provider.Claude, true)]
+    [InlineData(Provider.Claude, false)]
+    [InlineData(Provider.ChatGpt, true)]
+    [InlineData(Provider.ChatGpt, false)]
+    public void ALastLineWithoutAnEndComesAlongUnlessItIsHalf(Provider app, bool isWhole)
+    {
+        var (first, last) = app == Provider.Claude
+            ? ("""{"type":"user","uuid":"a","message":{"role":"user","content":"One"}}""", """{"type":"user","uuid":"b","parentUuid":"a","message":{"role":"user","content":"Two"}}""")
+            : (Meta(First), """{"ordinal":1,"type":"event_msg","payload":{"type":"user_message","message":"Two"}}""");
+        using var source = new MemoryStream(System.Text.Encoding.UTF8.GetBytes($"{first}\n{(isWhole ? last : last[..^5])}"));
+        using var target = new MemoryStream();
+        var places = new List<(long At, long Now, long? Ordinal)>();
+        ChatCleaner.For(app).Clean(source, target, null, default, (at, now, ordinal) => places.Add((at, now, ordinal)));
+        Assert.Equal(isWhole ? $"{first}\n{last}\n" : $"{first}\n", System.Text.Encoding.UTF8.GetString(target.ToArray()));
+        // Another record can go on from where the finished lines end.
+        Assert.Contains(places, p => p.At == first.Length + 1 && p.Now == first.Length + 1);
+    }
+
     [Fact]
     public void NothingHalfIsLeft()
     {

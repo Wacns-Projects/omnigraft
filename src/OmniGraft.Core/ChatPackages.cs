@@ -304,7 +304,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
         protected override void Dispose(bool disposing) { hash.Dispose(); Inner.Dispose(); base.Dispose(disposing); }
     }
 
-    private abstract class Through(Stream inner) : Stream
+    internal abstract class Through(Stream inner) : Stream
     {
         protected Stream Inner { get; } = inner;
         public override bool CanRead => false;
