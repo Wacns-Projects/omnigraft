@@ -331,9 +331,13 @@ internal sealed class ChatModel : Observable
                 foreach (var row in rows) if (row.Step.Call.Length > 0) calls.TryAdd(row.Step.Call, row);
                 var found = backend.HelpersOf(Chat, calls.Keys, closed.Token);
                 var workflows = rows.Where(r => r.Step is { Kind: StepKind.Command, Name: "Workflow" } && r.Result is not null).ToList();
+                // A long result is only read in part, and what it names can be further on.
+                var results = new Dictionary<StepRow, string>();
+                string ResultOf(StepRow row) => results.TryGetValue(row, out var whole) ? whole
+                    : results[row] = row.Result!.IsCut ? backend.ReadStep(Chat, row.Result.Place) ?? row.Result.Text : row.Result.Text;
                 // A workflow that was run on after a stop is named by several commands. The first one started it.
                 return (found, found.Where(h => h.Helper!.Call.Length > 0).GroupBy(h => h.Helper!.Call)
-                    .Select(g => (Row: calls.GetValueOrDefault(g.Key) ?? workflows.FirstOrDefault(w => w.Result!.Text.Contains(g.Key)), Its: g.ToList())).Where(s => s.Row is not null).ToList());
+                    .Select(g => (Row: calls.GetValueOrDefault(g.Key) ?? workflows.FirstOrDefault(w => ResultOf(w).Contains(g.Key)), Its: g.ToList())).Where(s => s.Row is not null).ToList());
             });
             // Read again meanwhile.
             if (all != rows || closed.IsCancellationRequested) return;

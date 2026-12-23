@@ -115,9 +115,12 @@ public static class ChatFiles
         HelperUse? use = null;
         try
         {
-            using var stream = Open(helper.File, out _);
-            // A reply is saved several times, and the fullest count is the right one.
-            var replies = TokenRecords.Read(helper.Home.Provider, helper.File, stream, 0, "", cancel).Uses.GroupBy(u => u.Id).Select(g => g.MaxBy(u => u.Use.Total).Use).ToList();
+            // A reply is saved several times, also in a file the helper went on in, and the fullest count is the right one.
+            var replies = ChatReader.For(helper.Home.Provider).Parts(helper).SelectMany(part =>
+            {
+                using var stream = Open(part.File, out _);
+                return TokenRecords.Read(helper.Home.Provider, part.File, stream, 0, "", cancel).Uses;
+            }).GroupBy(u => u.Id).Select(g => g.MaxBy(u => u.Use.Total).Use).ToList();
             if (replies.Count > 0) use = new(replies.GroupBy(r => r.Model).MaxBy(g => g.Sum(r => r.Total))!.Key, replies.Sum(r => r.Total));
         }
         // One that is damaged or gone never ends the count.

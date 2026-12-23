@@ -35,6 +35,18 @@ public sealed class HelpersModelTests
     }
 
     [Fact]
+    public async Task A_workflow_is_found_in_the_rest_of_a_long_result()
+    {
+        await Task.Yield();
+        var read = 0;
+        var backend = new FakeBackend { Helping = (_, _) => All, ReadingStep = _ => read++ };
+        var cut = ChatModelTests.Step(1, StepKind.Result, "Started", "", "1") with { IsCut = true };
+        backend.WholeSteps[cut.Place] = "Started wf_1";
+        var model = await Open(backend, ChatModelTests.Step(0, StepKind.Command, "review", "Workflow", "1"), cut);
+        Assert.Equal(("Helper agents (2)…", 1), (model.Rows[0].HelperText, read));
+    }
+
+    [Fact]
     public async Task A_conversation_can_be_read_when_its_helpers_cant()
     {
         await Task.Yield();

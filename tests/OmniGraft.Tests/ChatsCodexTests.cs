@@ -424,6 +424,13 @@ public sealed class ChatsCodexTests : IDisposable
         HelperUse? use = null;
         ChatFiles.CountHelpers([helper], (_, its) => use = its, default);
         Assert.Equal(new("gpt-own", 40), use);
+        // It went on in another file, which begins with the total so far.
+        Save($"rollout-2030-05-14T13-00-00-{Id(2)}_{Id(7)}.jsonl", Meta(2, ("thread_source", "subagent"), ("history_base", new { thread_id = Id(2), end_ordinal_exclusive = ordinal }), ("subagent_history_start_ordinal", 4))
+            + Reply("And more") + Used(1045));
+        helper = Assert.Single(ChatFiles.Helpers(chat, calls, default));
+        Assert.Equal(["My own work", "And more"], Texts(Read(helper)));
+        ChatFiles.CountHelpers([helper], (_, its) => use = its, default);
+        Assert.Equal(45, use!.Tokens);
         Assert.Empty(ChatFiles.Helpers(chat, [Id(1), Id(9), "x"], default));
     }
 
