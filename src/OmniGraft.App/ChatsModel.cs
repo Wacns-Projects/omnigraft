@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Text.RegularExpressions;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -81,7 +80,7 @@ internal sealed class ChatRows : ObservableCollection<ChatRow>
 }
 
 /// <summary>The list of conversations and the search in them. Nothing of it is saved. Used from the UI thread only.</summary>
-internal sealed partial class ChatsModel : Observable
+internal sealed class ChatsModel : Observable
 {
     /// Shorter words are in nearly every conversation.
     private const int ShortestSearch = 2;
@@ -106,6 +105,8 @@ internal sealed partial class ChatsModel : Observable
     /// How much was searched, from 0 to 1. Null before it begins.
     private double? part;
     private bool stopped;
+    /// How many conversations the last search couldn't read to the end.
+    private int missed;
     private ChatRow? selected;
     /// What the person chose. It is selected again when it comes back, such as after a search.
     private ChatRow? wished;
@@ -152,7 +153,7 @@ internal sealed partial class ChatsModel : Observable
             if (value == search) return;
             var before = words;
             search = value;
-            words = Words(value);
+            words = ChatSearch.Words(value);
             Changed();
             // Only a space, or a quote that is still open.
             if (words.SequenceEqual(before)) { if (words.Count > 0) Show(); return; }
@@ -182,7 +183,7 @@ internal sealed partial class ChatsModel : Observable
             if (loading) return "Looking for conversations…";
             if (searching) return $"{(part is { } done ? $"Searching: {Percent(done)}." : "Searching…")} {Many(count, "No")} so far.";
             if (stopped) return $"Stopped{(part is { } at ? $" at {Percent(at)}" : "")}. {Many(count, "No")} so far.";
-            if (words.Count > 0) return count > 0 ? $"{Many(count)} found." : "";
+            if (words.Count > 0) return count > 0 ? $"{Many(count)} found.{Missed}" : "";
             var shown = Listed().ToList();
             var (copies, broken) = (shown.Sum(l => l.Copies), shown.Sum(l => l.Unreadable));
             return string.Join(" ", new[]
@@ -196,12 +197,13 @@ internal sealed partial class ChatsModel : Observable
 
     /// In place of the list, when there is nothing in it.
     public string EmptyText => Rows.Count > 0 || loading || searching || stopped || !loaded ? ""
-        : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”. Helper agents aren’t searched."
+        : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”. Helper agents aren’t searched.{Missed}"
             : $"No title, folder or ID contains “{search.Trim()}”. Type at least {ShortestSearch} characters to search the text too."
         // They may be in what couldn't be read.
         : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
         : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here.";
+    private string Missed => missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "";
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;
 
     /// They can be added, renamed and removed while the window is open.
@@ -303,7 +305,7 @@ internal sealed partial class ChatsModel : Observable
     private async Task LookInsideAsync(TimeSpan pause, bool keeps = false)
     {
         asked?.Cancel();
-        (asked, part, stopped) = (null, null, false);
+        (asked, part, stopped, missed) = (null, null, false, 0);
         if (unsearched.Length > 0) { unsearched = ""; Changed(nameof(Problem)); }
         if (!keeps) matches.Clear();
         searching = LooksInside;
@@ -336,8 +338,9 @@ internal sealed partial class ChatsModel : Observable
                 said = now();
                 Told?.Invoke();
             }
-            await work;
+            var left = await work;
             cancel.ThrowIfCancellationRequested();
+            missed = left;
             foreach (var old in matches.Keys.Except(fresh).ToList()) matches.Remove(old);
             searching = false;
             Take();
@@ -405,11 +408,6 @@ internal sealed partial class ChatsModel : Observable
     }
 
     private bool Fits(Chat chat) => words.All(w => new[] { chat.Title, chat.Folder, chat.Branch, chat.Id }.Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
-
-    /// Words in quotes stay together.
-    internal static IReadOnlyList<string> Words(string text) =>
-        Parts().Matches(text).Select(m => m.Groups[1].Success ? m.Groups[1].Value.Trim() : m.Value).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-    [GeneratedRegex("\"([^\"]*)\"?|[^\\s\"]+")] private static partial Regex Parts();
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
     internal static string TitleOf(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";

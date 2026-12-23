@@ -50,7 +50,7 @@ internal static class DemoChats
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false);
     public static string? Step(Chat chat, StepPlace place) => Steps(chat).FirstOrDefault(s => s.Place == place)?.Text;
 
-    public static void Search(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+    public static int Search(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
     {
         for (var i = 0; i < chats.Count; i++)
         {
@@ -60,17 +60,20 @@ internal static class DemoChats
             if (hits.Count > 0) found(new(chats[i], hits.Take(3).ToList(), Math.Max(0, hits.Count - 3)));
             progress.Report((i + 1.0) / chats.Count);
         }
+        return 0;
     }
 
     public static IReadOnlyList<StepPlace> Find(Chat chat, string words) => Hits(chat, words).Select(h => h.Place).ToList();
 
     private static IEnumerable<ChatHit> Hits(Chat chat, string words)
     {
-        foreach (var step in Steps(chat))
-            if (words.Trim() is { Length: > 0 } wanted && step.Text.IndexOf(wanted, StringComparison.OrdinalIgnoreCase) is >= 0 and var at)
+        var wanted = ChatSearch.Words(words);
+        foreach (var step in wanted.Count > 0 ? Steps(chat) : [])
+            if (wanted.All(w => step.Text.Contains(w, StringComparison.OrdinalIgnoreCase)))
             {
+                var at = step.Text.IndexOf(wanted[0], StringComparison.OrdinalIgnoreCase);
                 var from = Math.Max(0, at - 30);
-                yield return new(step.Kind, step.Name, step.Text[from..Math.Min(step.Text.Length, at + wanted.Length + 60)].ReplaceLineEndings(" "), step.Place);
+                yield return new(step.Kind, step.Name, step.Text[from..Math.Min(step.Text.Length, at + wanted[0].Length + 60)].ReplaceLineEndings(" "), step.Place);
             }
     }
 

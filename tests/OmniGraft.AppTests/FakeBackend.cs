@@ -54,7 +54,12 @@ internal sealed class FakeBackend : IBackend
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatPicture;
     /// What a search does. It runs on another thread.
     public Action<IReadOnlyList<Chat>, string, Action<ChatMatch>, IProgress<double>, CancellationToken>? Searching { get; set; }
-    public void SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => Searching?.Invoke(chats, words, found, progress, cancel);
+    public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+    {
+        Searching?.Invoke(chats, words, found, progress, cancel);
+        return Unsearched;
+    }
+    public int Unsearched { get; set; }
     public Func<string, IReadOnlyList<StepPlace>>? Finding { get; set; }
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => Finding?.Invoke(words) ?? [];
     public bool Antigravity { get; set; }

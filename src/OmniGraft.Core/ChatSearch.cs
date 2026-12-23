@@ -11,14 +11,16 @@ public static class ChatSearch
     /// More places than this are only counted.
     private const int MostHits = 3;
 
-    /// Hands over each chat that has the words as soon as it is read, on several threads. A chat that can't be read is passed over.
-    public static void Find(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) =>
+    /// Hands over each chat that has the words as soon as it is read, on several threads. Returns how many chats couldn't be read
+    /// to the end. What was found in those counts all the same.
+    public static int Find(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) =>
         Find(chats, words, found, progress, cancel, null);
 
     /// Every place in one chat, in order.
     public static IReadOnlyList<StepPlace> FindIn(Chat chat, string words, CancellationToken cancel) => FindIn(chat, words, cancel, null);
 
-    /// What has to be in the text: each word, and what is in quotes as one. A quote that begins a word and isn't closed yet reaches to the end.
+    /// What has to be in the text: each word, and what is in quotes as one. A quote that begins a word and isn't closed yet reaches to the end, and
+    /// one with nothing after it is only the start of something.
     public static IReadOnlyList<string> Words(string typed)
     {
         var words = new List<string>();
@@ -37,19 +39,21 @@ public static class ChatSearch
                 }
             }
             var from = i;
+            if (typed[i..].Trim() == "\"") break;
             while (i < typed.Length && !char.IsWhiteSpace(typed[i])) i++;
             words.Add(typed[from..i]);
         }
-        return words;
+        return words.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    internal static void Find(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel, ChatReader? reader)
+    internal static int Find(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel, ChatReader? reader)
     {
         var wanted = Words(words);
-        if (wanted.Count == 0) return;
+        if (wanted.Count == 0) return 0;
         var look = new QuickLook(wanted);
         // The word that tells most is the one to show.
         var shown = wanted.MaxBy(w => w.Length)!;
+        var unread = 0;
         var (gate, all, done, told) = (new object(), chats.Sum(Weight), 0.0, 0.0);
 
         Crew.ForEach(chats.OrderByDescending(c => c.Last).ToList(), chat =>
@@ -59,12 +63,13 @@ public static class ChatSearch
             {
                 EachMatch(chat, wanted, look, step =>
                 {
-                    if (hits.Count < MostHits) hits.Add(new(step.Kind, step.Name, Extract(step.Text, shown), step.Place));
+                    if (hits.Count < MostHits) hits.Add(new(step.Kind, step.Name, Extract(Holds(step.Text, shown) || !Holds(PathOf(step), shown) ? step.Text : step.Name, shown), step.Place));
                     else more++;
                 }, new Told(Tell), cancel, reader);
             }
             // What was found before that still counts. The app may be deleting or packing the file, and a record can be damaged. One chat never ends the search.
-            catch (Exception e) when (e is not OperationCanceledException) { }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { }
+            catch (Exception e) when (e is not OperationCanceledException) { Interlocked.Increment(ref unread); }
             cancel.ThrowIfCancellationRequested();
             if (hits.Count > 0) found(new(chat, hits, more));
             Tell(1);
@@ -81,6 +86,7 @@ public static class ChatSearch
             }
         }, cancel);
         progress.Report(1);
+        return unread;
 
         static double Weight(Chat chat) => Math.Max(1, chat.Size);
     }
@@ -102,10 +108,15 @@ public static class ChatSearch
         }, step =>
         {
             foreach (var word in wanted)
-                if (!step.Text.Contains(word, StringComparison.OrdinalIgnoreCase)) return true;
+                if (!Holds(step.Text, word) && !Holds(PathOf(step), word)) return true;
             use(step);
             return true;
         }, progress, cancel, reader: reader);
+
+    private static bool Holds(string text, string word) => text.Contains(word, StringComparison.OrdinalIgnoreCase);
+
+    /// The file a step changed, which is only in its name. The names of tools would be found in nearly every chat.
+    private static string PathOf(ChatStep step) => step.Kind == StepKind.Change ? step.Name : "";
 
     private sealed class Told(Action<double> tell) : IProgress<double>
     {

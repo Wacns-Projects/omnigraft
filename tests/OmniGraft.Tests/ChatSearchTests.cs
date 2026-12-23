@@ -28,6 +28,7 @@ public sealed class ChatSearchTests : IDisposable
             if (line.Field("run").Text() is not { } run) yield break;
             using var inside = JsonDocument.Parse(run);
             yield return new(StepKind.Command, null, "Shell", inside.RootElement.Field("command").Text() ?? "", default);
+            if (inside.RootElement.Field("file").Text() is { } file) yield return new(StepKind.Change, null, file, inside.RootElement.Field("text").Text() ?? "", default);
         }
     }
 
@@ -81,7 +82,9 @@ public sealed class ChatSearchTests : IDisposable
     [InlineData("  \"npm test\"  cart ", "npm test|cart")]
     [InlineData("\"npm te", "npm te")]
     [InlineData("5\" say\"so\"", "5\"|say\"so\"")]
-    [InlineData("\"", "\"")]
+    [InlineData("\"", "")]
+    [InlineData("total \"", "total")]
+    [InlineData("a b A", "a|b")]
     [InlineData("\"\" a", "\"\"|a")]
     [InlineData("  ", "")]
     public void WordsInQuotesStayTogether(string typed, string expected) => Assert.Equal(expected, string.Join('|', ChatSearch.Words(typed)));
@@ -261,17 +264,29 @@ public sealed class ChatSearchTests : IDisposable
         File.WriteAllText(packed.File, "this isn't packed, whatever its name says: word");
         using var hold = new FileStream(locked.File, FileMode.Open, FileAccess.Read, FileShare.None);
         // Reading a number as text fails in the made-up reader, once a line with one gets that far.
-        var found = Find([gone, locked, damaged, packed, good], "word");
+        var found = new List<ChatMatch>();
+        var unread = ChatSearch.Find([gone, locked, damaged, packed, good], "word", m => { lock (found) found.Add(m); }, new Reports(), default, new MadeUp());
+        // The locked and the packed one. The app deleted the first, so nothing is missing there, and the damaged line has no "word" to look for.
+        Assert.Equal(2, unread);
         Assert.Equal([damaged.Id, good.Id], found.Select(m => m.Chat.Id).Order());
         Assert.Throws<FileNotFoundException>(() => ChatSearch.FindIn(gone, "word", default, new MadeUp()));
     }
+
+    /// The path of a changed file is only in the step's name. The names of tools would be found nearly everywhere.
+    [Theory]
+    [InlineData("cart", @"src\cart.ts")]
+    [InlineData("new cart", @"src\cart.ts")]
+    [InlineData("shell", null)]
+    public void AChangedFileIsFoundByItsPath(string words, string? shown) =>
+        Assert.Equal(shown, Find([ChatOf($"{{\"run\":{Quoted("""{"file":"src\\cart.ts","text":"+ new"}""")}}}")], words).SingleOrDefault()?.Hits[0].Extract);
 
     [Fact]
     public void WhatWasFoundBeforeADamagedRecordStillCounts()
     {
         // The number is read as text, which the made-up reader doesn't expect.
-        var match = Assert.Single(Find([ChatOf(Say("word 1"), "{\"say\":[\"word 2\",7]}", Say("word 3"))], "word"));
-        Assert.Equal(["word 1", "word 2"], match.Hits.Select(h => h.Extract));
+        ChatMatch? match = null;
+        Assert.Equal(1, ChatSearch.Find([ChatOf(Say("word 1"), "{\"say\":[\"word 2\",7]}", Say("word 3"))], "word", m => match = m, new Reports(), default, new MadeUp()));
+        Assert.Equal(["word 1", "word 2"], match!.Hits.Select(h => h.Extract));
     }
 
     /// Such as JSON saved as text that isn't JSON after all, or half a file.

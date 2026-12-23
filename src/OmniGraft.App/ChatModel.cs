@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using System.Windows.Media.Imaging;
 using OmniGraft.Core;
 
@@ -166,7 +165,7 @@ internal sealed record PromptChoice(StepRow Row, string Text)
 }
 
 /// <summary>One conversation, read when the window opens and kept only while it is open. Used from the UI thread only.</summary>
-internal sealed partial class ChatModel : Observable
+internal sealed class ChatModel : Observable
 {
     internal const int MostPictures = 20, SmallWidth = 640, SmallHeight = 320, LargeWidth = 1600, LargeHeight = 3000, LongestShown = 200_000;
     private const string Gone = "This conversation isn’t on the PC any more. The app may have deleted it.";
@@ -468,12 +467,10 @@ internal sealed partial class ChatModel : Observable
     /// Where to mark a text that has the words, which needn't be beside each other.
     internal static (int Start, int Length)? Mark(string text, string words)
     {
-        foreach (var term in Terms().Matches(words).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Value).Prepend(words.Trim()))
+        foreach (var term in ChatSearch.Words(words).Prepend(words.Trim()))
             if (term.Length > 0 && text.IndexOf(term, StringComparison.OrdinalIgnoreCase) is >= 0 and var start) return (start, term.Length);
         return null;
     }
-
-    [GeneratedRegex("\"([^\"]+)\"|[^\\s\"]+")] private static partial Regex Terms();
 
     private IReadOnlyList<StepRow> visible = [];
     private bool isLoading;

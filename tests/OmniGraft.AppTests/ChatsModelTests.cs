@@ -160,7 +160,7 @@ public sealed class ChatsModelTests
         backend.Searching = (chats, words, found, _, _) =>
         {
             // One that doesn't notice that nobody waits for it any more.
-            if (words == "first") { begun = true; goOn.Wait(TimeSpan.FromSeconds(20)); found(Found(chats.Single(c => c.Id == "a"))); }
+            if (words == "first") { begun = true; goOn.Wait(TimeSpan.FromSeconds(20)); found(Found(chats.Single(c => c.Id == "a"))); backend.Unsearched = 5; }
             else found(Found(chats.Single(c => c.Id == "c")));
         };
         var model = Model(backend);
@@ -172,6 +172,7 @@ public sealed class ChatsModelTests
         goOn.Set();
         await Task.Delay(200);
         Assert.Equal(["Middle"], Titles(model));
+        Assert.Equal("1 conversation found.", model.Status);
     }
 
     [Fact]
@@ -235,6 +236,26 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
+    public async Task It_says_how_many_could_not_be_searched()
+    {
+        await Task.Yield();
+        var backend = Three();
+        backend.Searching = (chats, _, found, _, _) => found(Found(chats[0]));
+        backend.Unsearched = 2;
+        var model = Model(backend);
+        await model.LoadAsync();
+        model.Search = "total";
+        await Until(() => !model.IsSearching);
+        Assert.Equal("1 conversation found. 2 conversations couldn’t be searched to the end.", model.Status);
+        backend.Searching = null;
+        await model.SearchNowAsync();
+        Assert.Equal("Nothing found for “total”. Helper agents aren’t searched. 2 conversations couldn’t be searched to the end.", model.EmptyText);
+        backend.Unsearched = 0;
+        await model.SearchNowAsync();
+        Assert.Equal("Nothing found for “total”. Helper agents aren’t searched.", model.EmptyText);
+    }
+
+    [Fact]
     public async Task The_chosen_chat_stays_chosen()
     {
         await Task.Yield();
@@ -282,11 +303,8 @@ public sealed class ChatsModelTests
     }
 
     [Fact]
-    public void Words_in_quotes_stay_together_and_are_marked()
+    public void Words_are_marked()
     {
-        Assert.Equal(["a b", "c"], ChatsModel.Words("\"a b\" c C"));
-        Assert.Equal(["a b"], ChatsModel.Words("\"a b"));
-        Assert.Empty(ChatsModel.Words(" \" "));
         Assert.Equal([("a ", false), ("Total", true), (" of ", false), ("total", true)], Marked.Split("a Total of total", ["tot", "total"]));
         Assert.Equal([("plain", false)], Marked.Split("plain", ["x"]));
     }
