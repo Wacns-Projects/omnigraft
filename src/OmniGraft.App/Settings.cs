@@ -50,6 +50,8 @@ internal sealed class Settings
     public bool ToldAboutTray { get; set; }
     /// The version whose changes the person has seen.
     public string NewsSeen { get; set; } = "";
+    /// The version that OmniGraft closed for to install. The next start says so if that failed.
+    public string Installing { get; set; } = "";
     public Theme Theme { get; set; }
     /// Shows how much of a limit is used instead of how much is left.
     public bool ShowUsed { get; set; }
@@ -89,6 +91,7 @@ internal sealed class Settings
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
         settings.BudgetTold ??= "";
+        settings.Installing ??= "";
         settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         // An app that OmniGraft got since then comes last.
         settings.AppOrder = (settings.AppOrder ?? []).Where(Enum.IsDefined).Union(Enum.GetValues<Provider>()).ToList();

@@ -1339,6 +1339,38 @@ public class AppTests
     }
 
     [Fact]
+    public async Task The_start_after_an_update_that_failed_says_so()
+    {
+        var backend = new FakeBackend { NewVersion = "9.0.0" };
+        var time = Now;
+        MainModel Start() { var started = new MainModel(backend, () => time); started.SayIfUpdateFailed(); return started; }
+        var model = Start();
+        Assert.Equal(MainModel.Version, model.UpdateStatus);
+
+        // A refusal before closing is told at once, and not again later.
+        await model.CheckForUpdateAsync();
+        backend.InstallProblem = new GraftException("Finish there.");
+        await model.UpdateAsync();
+        Assert.Equal("", backend.LoadSettings().Installing);
+        backend.InstallProblem = null;
+        await model.UpdateAsync();
+        Assert.Equal("9.0.0", backend.LoadSettings().Installing);
+
+        // Still the old version. The check at the start offers the update again beside that.
+        model = Start();
+        await model.CheckForUpdateAsync();
+        Assert.Equal((true, true, true), (model.UpdateFailed, model.OffersUpdate, model.CanUpdate));
+        Assert.StartsWith("OmniGraft 9.0.0 couldn’t be installed", model.UpdateStatus);
+        time = time.AddMinutes(6);
+        model.ShowUsage();
+        Assert.Equal((false, model.UpdateOffer), (model.UpdateFailed, model.UpdateStatus));
+        Assert.False(Start().UpdateFailed);
+
+        backend.LoadSettings().Installing = MainModel.VersionNumber;
+        Assert.Equal((false, MainModel.Version, ""), (Start() is var m ? m.UpdateFailed : true, m.UpdateStatus, backend.LoadSettings().Installing));
+    }
+
+    [Fact]
     public async Task A_new_version_is_noticed_within_minutes_by_a_quick_look()
     {
         var backend = new FakeBackend();

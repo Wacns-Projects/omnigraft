@@ -36,7 +36,7 @@ internal sealed class MainModel : Observable
     private Filter filter;
     private int edits, loads, merged;
     private string updateMessage = "";
-    private bool checking, updating, checkAsked, updateFailed;
+    private bool checking, updating, checkAsked, updateFailed, installFailed;
     private DateTimeOffset answered;
     private DateTimeOffset? lastChecked, lastLooked;
     private static readonly TimeSpan ChecksEvery = TimeSpan.FromHours(12);
@@ -334,7 +334,8 @@ internal sealed class MainModel : Observable
         }
         checking = true;
         UpdateStateChanged();
-        ClearUpdateMessage();
+        // The check at the start must not take away that an update failed before anybody could read it.
+        if (checkAsked || !installFailed) ClearUpdateMessage();
         try
         {
             var found = await Task.Run(backend.FindUpdate);
@@ -406,7 +407,7 @@ internal sealed class MainModel : Observable
 
     public void SayUpdate(string text, bool isError = false)
     {
-        (updateMessage, updateFailed, answered) = (text, isError, now());
+        (updateMessage, updateFailed, answered, installFailed) = (text, isError, now(), false);
         Changed(nameof(UpdateStatus));
         Changed(nameof(UpdateFailed));
         if (text.Length > 0) UpdateAnswered?.Invoke();
@@ -421,6 +422,23 @@ internal sealed class MainModel : Observable
         if (updateMessage.Length > 0 && now() - answered >= AnswerStaysFor) ClearUpdateMessage();
     }
 
+    private void RememberInstalling(string version)
+    {
+        if (Settings.Installing == version) return;
+        Settings.Installing = version;
+        SaveSettings();
+    }
+
+    /// At the start after an update, which is installed while OmniGraft is closed. HasNews tells of one that worked.
+    public void SayIfUpdateFailed()
+    {
+        if (Settings.Installing is not { Length: > 0 } version) return;
+        RememberInstalling("");
+        if (!System.Version.TryParse(version, out var wanted) || System.Version.Parse(VersionNumber) >= wanted) return;
+        SayUpdate($"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Try again, or restart the PC first.", true);
+        installFailed = true;
+    }
+
     public async Task UpdateAsync()
     {
         if (updating || checking || newVersion is not { } version) return;
@@ -430,12 +448,14 @@ internal sealed class MainModel : Observable
         try
         {
             if (!UpdateIsReady) await DownloadAsync(version);
+            RememberInstalling(version);
             await Task.Run(backend.InstallUpdateAfterExit);
             ReadyToUpdate?.Invoke();
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
+            RememberInstalling("");
             UpdateOffer = Offered(version);
             SayUpdate(Problem.Describe(e, "The update couldn’t be installed."), true);
         }

@@ -57,11 +57,12 @@ internal sealed class Updates(IVelopackLocator? locator = null)
         catch (Exception e) when (IsConnection(e)) { throw new GraftException("The update couldn't be downloaded. Check your connection, then try again."); }
     }
 
-    /// Waits for this program to end, installs the update and opens it again.
+    /// Waits for this program to end, installs the update and opens it again, or the old version if that fails. Without the
+    /// updater's window, whose only button did nothing. Its messages are gone too, so MainModel.SayIfUpdateFailed has our own.
     public void InstallAfterExit()
     {
         StopIfInUse();
-        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: false, restart: true);
+        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true);
     }
 
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.

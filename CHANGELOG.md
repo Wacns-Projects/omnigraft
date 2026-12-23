@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.0
+
+- Updates install without a window of their own, whose **OK** button did nothing. OmniGraft closes
+  and opens again as the new version, and says so if that didn't work.
+
 ## 0.3.3
 
 - OmniGraft notices a new version within about 15 minutes of its release. Before, it could take half a day.
