@@ -687,6 +687,17 @@ public sealed class UsageTests : IDisposable
         Assert.Equal(plan, Usage.Best(tokens, Now)!.Plan);
     }
 
+    [Fact]
+    public async Task CodexHasEndedWhenAnAnswerAboutAConversationIsMissing()
+    {
+        var file = Path.Combine(_root, "late.txt");
+        // It goes on with what it was asked after nobody waits any more.
+        var server = $"while ($null -ne [Console]::In.ReadLine()) {{ }}; Start-Sleep 1; [IO.File]::WriteAllText('{file}', $PID)";
+        var problem = await Assert.ThrowsAsync<GraftException>(() => Usage.WithCodexAsync(_ => Script(server), TimeSpan.FromSeconds(1), "refused", ask => ask("thread/delete", new { })));
+        Assert.Contains("too long", problem.Message);
+        Assert.True(HasEnded(int.Parse(File.ReadAllText(file))));
+    }
+
     // Helpers
 
     private static readonly TimeSpan FiveHours = TimeSpan.FromHours(5), Week = TimeSpan.FromDays(7);

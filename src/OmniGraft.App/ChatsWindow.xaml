@@ -82,7 +82,7 @@
     <Border x:Name="Footer" DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <WrapPanel x:Name="Buttons">
         <Button x:Name="OpenButton" Content="_Open" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,2,8,2" ToolTip="Read the selected conversation (Enter)" AutomationProperties.Name="Open the selected conversation" />
-        <Button x:Name="SortButton" Content="Organi_se" Click="ShowSorting" IsEnabled="{Binding CanOpen}" Margin="0,2,8,2" ToolTip="Pin, rename, tag or hide the selected conversations. Hold Ctrl or Shift to select several" AutomationProperties.Name="Organise the selected conversations" />
+        <Button x:Name="SortButton" Content="Organi_se" Click="ShowSorting" IsEnabled="{Binding CanSort}" Margin="0,2,8,2" ToolTip="Pin, rename, tag, hide or delete the selected conversations. Hold Ctrl or Shift to select several" AutomationProperties.Name="Organise the selected conversations" />
         <Button x:Name="RefreshButton" Content="_Refresh" Command="NavigationCommands.Refresh" Margin="0,2,8,2" ToolTip="Look for new conversations (F5)" AutomationProperties.Name="Refresh the list" />
         <Button x:Name="ExportsButton" Content="E_xports…" Click="ShowExports" IsEnabled="{Binding CanChangeExports}" Margin="0,2,12,2" ToolTip="Read your chats on claude.ai from the file it sends when you ask for your data, under Settings &gt; Privacy there" AutomationProperties.Name="Exports of claude.ai" />
         <TextBlock x:Name="ExportText" Text="{Binding ExportAnswer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Visibility="{Binding ExportAnswer, Converter={StaticResource HasText}}" />

@@ -84,6 +84,21 @@ public static class Files
         if (!handle.IsInvalid) DeviceIoControl(handle, 0x0009C040, [1, 0], 2, 0, 0, out _, 0);
     }
 
+    /// Folders that nothing has been put into for a day, so that no one is still at work on them.
+    internal static IReadOnlyList<string> Abandoned(string place, string ending) => !Directory.Exists(place) ? [] :
+        Directory.EnumerateDirectories(place, "*" + ending).Where(f => DateTime.UtcNow - Directory.GetLastWriteTimeUtc(f) > TimeSpan.FromDays(1)).ToList();
+
+    /// Whether the disk of a folder, which can be on another PC, still has this much room. Yes when Windows doesn't say.
+    public static bool HasRoom(string folder, long needed)
+    {
+        for (var at = Path.GetFullPath(folder); at is not null; at = Path.GetDirectoryName(at))
+            if (GetDiskFreeSpaceEx(Path.EndsInDirectorySeparator(at) ? at : at + Path.DirectorySeparatorChar, out var free, 0, 0)) return free >= (ulong)Math.Max(0, needed);
+        return true;
+    }
+    [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetDiskFreeSpaceEx(string folder, out ulong free, nint total, nint allFree);
+
     /// Deletes a folder, dropping links inside it without touching their targets.
     public static void DeleteTree(string path)
     {

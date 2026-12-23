@@ -90,7 +90,7 @@ public static partial class Usage
 
     /// Starts a command with no window, hands it to the caller, and always ends it, if need be after returning.
     private static async Task<T> WithCommandAsync<T>(ProcessStartInfo start, TimeSpan timeout, string app,
-        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null)
+        Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null, string aim = "report usage", Action<Task<string>>? errors = null, bool untilItEnds = false)
     {
         start.CreateNoWindow = true;
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
@@ -105,14 +105,15 @@ public static partial class Usage
         {
             process = Process.Start(start) ?? throw new GraftException($"The {app} command didn't start.");
             // Left unread, a full error pipe would stop the command. What it says may name the account, so it is dropped.
-            _ = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
+            if (errors is null) _ = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
+            else errors(process.StandardError.ReadToEndAsync(CancellationToken.None));
             var answer = await use(process, limit.Token);
             answered = true;
             return answer;
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
-            throw new GraftException($"{app} took too long to report usage. Try again in a moment.");
+            throw new GraftException($"{app} took too long to {aim}. Try again in a moment.");
         }
         catch (Exception e) when (e is Win32Exception or IOException)
         {
@@ -126,6 +127,7 @@ public static partial class Usage
                 var ending = EndAsync(process, answered ? TimeSpan.FromSeconds(2) : timeToFinish ?? TimeToFinish);
                 Endings[ending] = true;
                 _ = ending.ContinueWith(e => Endings.TryRemove(e, out _), TaskScheduler.Default);
+                if (!answered && untilItEnds) await ending;
             }
         }
     }
@@ -140,8 +142,13 @@ public static partial class Usage
         using var grace = new CancellationTokenSource(timeToFinish);
         try { await process.WaitForExitAsync(grace.Token); } catch (OperationCanceledException) { }
         // Even when it has exited by itself, something it started may not have.
-        try { process.Kill(entireProcessTree: true); }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException or AggregateException) { }
+        try
+        {
+            process.Kill(entireProcessTree: true);
+            using var gone = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await process.WaitForExitAsync(gone.Token);
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or AggregateException or OperationCanceledException) { }
     }
 
     private static Limit LimitFromUsed(string name, double used, DateTimeOffset? resets, TimeSpan? window) =>

@@ -35,8 +35,11 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// It is that copy, because the original is gone.
     public bool IsKeptCopy { get; init; }
 
+    /// Set for one that was deleted here and can be put back. Its File isn't there then.
+    public Deletion? Deleted { get; init; }
+
     /// The same chat after another look. The id alone isn't enough, because another folder can hold a copy.
-    public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}{(Version.Length > 0 ? "|" + Version : "")}".ToUpperInvariant();
+    public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}{(Version.Length > 0 ? "|" + Version : "")}{(Deleted is { } gone ? "|" + gone.Place : "")}".ToUpperInvariant();
 }
 
 /// <summary>An agent that worked for a conversation. Call is what its step has, or the id of a workflow, which is in the result of its command.

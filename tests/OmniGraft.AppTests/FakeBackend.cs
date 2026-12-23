@@ -186,6 +186,33 @@ internal sealed class FakeBackend : IBackend
     public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) { if (KeepProblem is { } e) throw e; KeptChats.AddRange(chats); return chats.Count; }
     public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => KeepProblem is { } e ? throw e : 2;
     public List<Account> Opened { get; } = [];
+    public List<Chat> Deleted { get; } = [];
+    public List<Chat> Finished { get; } = [];
+    public IReadOnlyList<string> DeletingNotes { get; set; } = [];
+    public Exception? DeleteProblem { get; set; }
+    public IReadOnlyList<string> NotesOnDeleting(IReadOnlyList<Chat> chats, CancellationToken cancel) => DeletingNotes;
+    public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel)
+    {
+        if (DeleteProblem is { } e) throw e;
+        foreach (var chat in chats)
+        {
+            Deleted.Add(chat with { Deleted = new(chat.Id, AppTests.Now, true) });
+            Conversations[chat.Home.Name] = Conversations[chat.Home.Name] with { Chats = Conversations[chat.Home.Name].Chats.Where(c => c.Id != chat.Id).ToList() };
+        }
+        return chats.Count;
+    }
+    public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.ToList();
+    public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel)
+    {
+        foreach (var chat in chats)
+        {
+            Deleted.Remove(chat);
+            Conversations[chat.Home.Name] = Conversations[chat.Home.Name] with { Chats = [.. Conversations[chat.Home.Name].Chats, chat with { Deleted = null }] };
+        }
+        return chats.Count;
+    }
+    public void FinishDeleting(IReadOnlyList<Chat> chats) => Finished.AddRange(chats);
+    public void ForgetDeleted(IReadOnlyList<Chat> chats) => Deleted.RemoveAll(chats.Contains);
     public Func<IReadOnlyList<string>, (Account Export, int Count)> Opening { get; set; } = _ => throw new GraftException("No conversations of claude.ai were found in this file.");
     public IReadOnlyList<Account> Exports() => Opened.ToList();
     public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) { var its = Opening(files); Opened.Add(its.Export); return its; }

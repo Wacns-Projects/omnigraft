@@ -27,7 +27,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.4 | Working agents | Done |
 | 0.4.5 | Alerts from agents | Done |
 | 0.4.6 | Order in conversations | Done |
-| 0.4.7 | Moving and restoring conversations | 5 |
+| 0.4.7 | Moving and restoring conversations | 4 |
 | 0.4.8 | Shared conversations | 4 |
 | 0.4.9 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
@@ -248,7 +248,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.7: Moving and restoring conversations
 
-- [ ] **Delete or restore conversations**: Removes chosen conversations from the PC, or brings deleted ones back.
+- [x] **Delete or restore conversations**: Removes chosen conversations of Claude and ChatGPT from the PC, and brings deleted ones back.
 - [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
 - [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
 - [x] **Resume in another folder**: Continues a Claude or ChatGPT conversation in a folder you choose, also when its own is gone.

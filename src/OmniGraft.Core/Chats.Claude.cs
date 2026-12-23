@@ -91,20 +91,34 @@ internal sealed partial class ClaudeChats : ChatReader
     internal static Dictionary<string, (string? Title, bool Archived)> InApp(Account account)
     {
         var found = new Dictionary<string, (string?, bool)>(StringComparer.OrdinalIgnoreCase);
-        var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-        try
-        {
-            foreach (var name in new[] { "claude-code-sessions", "local-agent-mode-sessions" })
-            {
-                var folder = Path.Combine(account.DataDir ?? Usage.DefaultClaudeData(), name);
-                if (!Directory.Exists(folder)) continue;
-                foreach (var file in Directory.EnumerateFiles(folder, "local_*.json", options))
-                    if (JsonFields.ReadFile(file) is { } entry && entry.Field("cliSessionId").Text() is { } id)
-                        found[id] = (entry.Field("title").Text(), entry.Field("isArchived") is { ValueKind: JsonValueKind.True });
-            }
-        }
+        try { foreach (var (_, id, entry) in Entries(account)) found[id] = (entry.Field("title").Text(), entry.Field("isArchived") is { ValueKind: JsonValueKind.True }); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the records have titles too
         return found;
+    }
+
+    /// The folders where the app has it.
+    internal static readonly string[] Lists = ["claude-code-sessions", "local-agent-mode-sessions"];
+
+    /// The files of that list, each with the id of its chat.
+    internal static IEnumerable<(string File, string Id, JsonElement Entry)> Entries(Account account)
+    {
+        var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var name in Lists)
+        {
+            var folder = Path.Combine(account.DataDir ?? Usage.DefaultClaudeData(), name);
+            if (!Directory.Exists(folder)) continue;
+            foreach (var file in Directory.EnumerateFiles(folder, "local_*.json", options))
+                if (JsonFields.ReadFile(file) is { } entry && entry.Field("cliSessionId").Text() is { } id) yield return (file, id, entry);
+        }
+    }
+
+    /// The ids of the chats in the project that begin where this one was shortened, so that they need its record.
+    internal IReadOnlyList<string> GoesOnIn(Chat chat)
+    {
+        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        return new DirectoryInfo(Path.GetDirectoryName(chat.File)!).EnumerateFiles("*.jsonl", options).Where(f => IsChat(f) && !Files.Same(f.FullName, chat.File)).ToList()
+            .Where(f => Beginning(f.FullName) is { IsShortening: true } begin && Before(begin, f.FullName, new(StringComparer.OrdinalIgnoreCase) { f.FullName }) is { } before && Files.Same(before.File, chat.File))
+            .Select(f => Path.GetFileNameWithoutExtension(f.Name)).ToList();
     }
 
     /// The record of a conversation, the same one that the list shows when several folders have it. Its messages say which goes on longest, because

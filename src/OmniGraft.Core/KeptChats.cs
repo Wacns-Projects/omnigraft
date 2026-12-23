@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.VisualBasic.FileIO;
 
 namespace OmniGraft.Core;
 
@@ -27,7 +26,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     internal string FolderOf(Chat chat) => chat.IsKeptCopy ? chat.Home.HomeDir! : Path.Combine(FolderOf(chat.Home), Hash(chat.Id));
 
     /// Whether a copy can be made. Antigravity has all conversations in databases it goes on writing to.
-    public static bool CanKeep(Chat chat) => chat.Home is { IsExport: false, Provider: not Provider.Antigravity } && chat is { IsKeptCopy: false, Helper: null, Version: "" } && Files.IsInside(chat.File, TokenRecords.Home(chat.Home));
+    public static bool CanKeep(Chat chat) => chat.Home is { IsExport: false, Provider: not Provider.Antigravity } && chat is { IsKeptCopy: false, Helper: null, Version: "", Deleted: null } && Files.IsInside(chat.File, TokenRecords.Home(chat.Home));
 
     /// Says which chats of an account have a copy, and adds those whose original is gone.
     public ChatList Merge(Account account, ChatList list, CancellationToken cancel)
@@ -142,7 +141,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
                 var size = new FileInfo(chat.File).Length;
                 var files = Belonging(chat, cancel).Where(f => Files.IsInside(f, home)).Distinct(StringComparer.OrdinalIgnoreCase).Select(f => new FileInfo(f)).Where(f => f.Exists).ToList();
                 // The PC needs some room more than an old conversation does.
-                if (new DriveInfo(Path.GetPathRoot(Path.GetFullPath(root))!).AvailableFreeSpace - files.Sum(f => f.Length) < LeaveFree) throw new GraftException("There is too little room on the disk to keep a copy.");
+                if (!Files.HasRoom(root, files.Sum(f => f.Length) + LeaveFree)) throw new GraftException("There is too little room on the disk to keep a copy.");
                 var place = Path.GetDirectoryName(folder)!;
                 if (!Directory.Exists(place))
                 {
@@ -212,10 +211,33 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     private void Recycle(string folder)
     {
         if (recycle is not null) recycle(folder);
-        else ToRecycleBin(folder);
+        else RecycleBin.Put(folder);
     }
 
-    internal static void ToRecycleBin(string folder) => FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+    /// The copy of a chat goes with it when that is deleted, and comes back with it.
+    internal void HandOver(Chat chat, string to)
+    {
+        lock (gate) if (FolderOf(chat) is var folder && Directory.Exists(folder) && !Directory.Exists(to)) Directory.Move(folder, to);
+    }
+
+    /// False when it stays where it is.
+    internal bool TakeBack(Chat chat, string from)
+    {
+        if (!Directory.Exists(from)) return true;
+        lock (gate)
+        {
+            // There is a newer one, but this can have an earlier part that the other hasn't.
+            if (Directory.Exists(FolderOf(chat)))
+            {
+                try { Recycle(from); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { return false; }
+                return true;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(FolderOf(chat))!);
+            Directory.Move(from, FolderOf(chat));
+            return true;
+        }
+    }
 
     /// For good, with the account they belong to.
     public void ForgetAll(Account account)

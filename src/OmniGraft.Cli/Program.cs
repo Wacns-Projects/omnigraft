@@ -411,7 +411,8 @@ static int Remove(Input input)
     string[] own = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
     if (delete)
     {
-        Console.WriteLine($"This deletes the saved sign-in, settings, local history and kept copies of conversations of {Title(account)}, and can't be undone:");
+        Console.WriteLine($"This deletes the saved sign-in, settings, local history and kept copies of conversations of {Title(account)}, and can't be undone.");
+        Console.WriteLine("Conversations you deleted in OmniGraft before go to the Recycle Bin.");
         foreach (var folder in own) Console.WriteLine("  " + folder);
         if (!input.Has("--yes") && !Confirm())
         {
@@ -422,7 +423,7 @@ static int Remove(Input input)
         RefuseIfOpen(account);
     }
     Store().Remove(account.Provider, account.Name, delete);
-    if (delete) new KeptChats(Store().Root).ForgetAll(account);
+    if (delete) new DeletedChats(Store().Root, new KeptChats(Store().Root)).ForgetAll(account);
 
     Console.WriteLine($"Removed {Title(account)} from the list.");
     if (!delete)

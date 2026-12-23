@@ -118,7 +118,7 @@ internal class DemoBackend : IBackend
     }
 
     public void OfferLinks(bool on) { }
-    public ChatList LoadChats(Account account, CancellationToken cancel) => DemoChats.List(account);
+    public ChatList LoadChats(Account account, CancellationToken cancel) => DemoChats.List(account) is var list && deleted.Count == 0 ? list : list with { Chats = list.Chats.Where(c => deleted.All(d => d.Deleted!.Place != c.Key)).ToList() };
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => DemoChats.Read(chat);
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => DemoChats.Helpers(chat);
     public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) =>
@@ -250,6 +250,13 @@ internal class DemoBackend : IBackend
     public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => 0;
     public void ForgetKept(IReadOnlyList<Chat> chats) { }
     public IReadOnlyList<Account> Exports() => [];
+    private readonly List<Chat> deleted = [];
+    public IReadOnlyList<string> NotesOnDeleting(IReadOnlyList<Chat> chats, CancellationToken cancel) => [];
+    public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) { deleted.AddRange(chats.Select(c => c with { Deleted = new(c.Key, DateTimeOffset.Now, true) })); return chats.Count; }
+    public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => deleted.ToList();
+    public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => deleted.RemoveAll(chats.Contains);
+    public void FinishDeleting(IReadOnlyList<Chat> chats) { }
+    public void ForgetDeleted(IReadOnlyList<Chat> chats) => deleted.RemoveAll(chats.Contains);
     public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
     public void CloseExport(Account export) { }
     private readonly Dictionary<string, ChatNote> notes = [];

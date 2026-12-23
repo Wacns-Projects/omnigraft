@@ -45,7 +45,7 @@ internal sealed class ChatRow(Chat chat) : Observable
         var project = ChatsModel.NameOf(chat.Project);
         var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
         var archived = chat.Archived ? "archived" : "";
-        var kept = chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
+        var kept = chat.Deleted is { } deleted ? deleted.IsWhole ? "deleted " + ChatsModel.LowerTimeOf(deleted.At, now) : "deleting it was interrupted" : chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
         var places = match is null ? 0 : match.Hits.Count + match.More;
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
@@ -116,7 +116,9 @@ internal sealed class ChatsModel : Observable
     private CancellationTokenSource? asked;
     private string account = Every, view = Current, search = "", unread = "", unsearched = "", unfound = "", unsorted = "";
     /// The choices of which conversations show, besides a tag, which begins with #.
-    internal const string Current = "", Pinned = "pinned", Hidden = "hidden", Copies = "copies";
+    internal const string Current = "", Pinned = "pinned", Hidden = "hidden", Copies = "copies", Deleted = "deleted";
+    /// Those that were deleted here and can be restored.
+    private IReadOnlyList<Chat> deleted = [];
     private IReadOnlyDictionary<string, ChatNote> notes = new Dictionary<string, ChatNote>();
     /// Ends when the lists were read.
     private TaskCompletionSource listing = new();
@@ -175,7 +177,7 @@ internal sealed class ChatsModel : Observable
     /// Not one the person sorted, or it would be gone from where they put it.
     /// Nor when the other one is hidden, or neither would be seen.
     private bool IsCopy(Chat chat) => chat.CopyOf is { } of && NoteOf(chat).IsEmpty && !NoteOf(chat with { Id = of }).Hidden;
-    private bool IsInView(Chat chat) => view == Copies ? IsCopy(chat) : !IsCopy(chat) && IsInView(NoteOf(chat));
+    private bool IsInView(Chat chat) => view == Deleted || (view == Copies ? IsCopy(chat) : !IsCopy(chat) && IsInView(NoteOf(chat)));
     private bool IsInView(ChatNote note) => view switch { Hidden => note.Hidden, Pinned => note is { Pinned: true, Hidden: false }, Current => !note.Hidden, _ => !note.Hidden && note.Tags.Contains(view[1..], StringComparer.CurrentCultureIgnoreCase) };
     public IReadOnlyList<string> AllTags => notes.Values.SelectMany(n => n.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
 
@@ -194,6 +196,7 @@ internal sealed class ChatsModel : Observable
         choices.AddRange(AllTags.Select(t => new KeyValuePair<string, string>("#" + t, "#" + t)));
         if (notes.Values.Any(n => n.Hidden)) choices.Add(new(Hidden, "Hidden"));
         if (lists.Values.Any(l => l.Chats.Any(IsCopy))) choices.Add(new(Copies, "Copies"));
+        if (deleted.Count > 0) choices.Add(new(Deleted, "Deleted"));
         // The last one of its kind can be gone.
         if (choices.All(c => c.Key != view)) view = Current;
         if (!choices.SequenceEqual(ViewChoices))
@@ -227,6 +230,26 @@ internal sealed class ChatsModel : Observable
     {
         backend.ForgetKept(its);
         return its.Count == 1 ? "The copy is in the Recycle Bin." : $"{its.Count:N0} copies are in the Recycle Bin.";
+    });
+
+    /// What to know before these are deleted, or null when that can't be found out or they can't be deleted now.
+    public async Task<IReadOnlyList<string>?> NotesOnDeletingAsync(IReadOnlyList<Chat> chats)
+    {
+        if (keeping) return null;
+        try { return await Task.Run(() => backend.NotesOnDeleting(chats, closed.Token), closed.Token); }
+        catch (OperationCanceledException) { return null; }
+        catch (Exception e) { Kept = App.Problem.Describe(e, "That didn’t work."); return null; }
+    }
+
+    public Task DeleteAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(DeletedChats.CanDelete).ToList(), "Deleting…", its =>
+        backend.DeleteChats(its, accounts, closed.Token) is var count && count == 1 ? "1 conversation is deleted. Show > Deleted can bring it back." : $"{count:N0} conversations are deleted. Show > Deleted can bring them back.");
+    public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is not null).ToList(), "Restoring…", its =>
+        backend.RestoreChats(its, closed.Token) is var count && count == 1 ? "1 conversation is back." : $"{count:N0} conversations are back.");
+    public Task FinishDeletingAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: false }).ToList(), "Deleting…", its => { backend.FinishDeleting(its); return "Done."; });
+    public Task ForgetDeletedAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: true }).ToList(), "Deleting…", its =>
+    {
+        backend.ForgetDeleted(its);
+        return its.Count == 1 ? "1 conversation is in the Recycle Bin." : $"{its.Count:N0} conversations are in the Recycle Bin.";
     });
 
     private async Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, string> change)
@@ -313,9 +336,11 @@ internal sealed class ChatsModel : Observable
     {
         get => selected;
         // The list lets go of a row that moves.
-        set { if (showing || value == selected) return; selected = wished = value; Changed(); Changed(nameof(CanOpen)); }
+        set { if (showing || value == selected) return; selected = wished = value; Changed(); Changed(nameof(CanOpen)); Changed(nameof(CanSort)); }
     }
-    public bool CanOpen => selected is not null;
+    /// One that is deleted has to be restored first.
+    public bool CanOpen => selected is { Chat.Deleted: null };
+    public bool CanSort => selected is not null;
     public bool IsSearching => searching && !loading;
 
     /// After the conversations were searched, or when the search in the helpers was stopped.
@@ -335,6 +360,7 @@ internal sealed class ChatsModel : Observable
             if (searching) return $"Searching{(amongHelpers ? " helper agents" : "")}{(part is { } done ? $": {Percent(done)}." : "…")} {Many(count, "No")} so far.";
             if (stopped) return $"Stopped{(part is { } at ? $" at {Percent(at)}" : "")}. {Many(count, "No")} so far.";
             if (words.Count > 0) return count > 0 ? $"{Many(count)} found.{(view != Hidden && hidden > 0 ? $" {hidden:N0} more hidden." : "")}{Missed}" : "";
+            if (view == Deleted) return count == 0 ? "" : $"{Many(count)}. {(count == 1 ? "It takes" : "They take")} up room until you delete {(count == 1 ? "it" : "them")} for good.";
             var shown = Listed().ToList();
             var (copies, broken) = (shown.Sum(l => l.Copies), shown.Sum(l => l.Unreadable));
             return string.Join(" ", new[]
@@ -439,6 +465,10 @@ internal sealed class ChatsModel : Observable
         }
         catch (OperationCanceledException) { return; }
         finally { loading = false; listing.TrySetResult(); }
+        try { deleted = await Task.Run(() => backend.DeletedChats(accounts), cancel); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { } // what was read before stays
+        LookAtViews();
         loaded = true;
         if (failed.Count > 0) unread += $" The conversations of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment.";
         if (gone.Count > 0) unread += $" {(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone)} can’t be found now.";
@@ -578,9 +608,9 @@ internal sealed class ChatsModel : Observable
         var (at, time) = (selected is null ? -1 : Rows.IndexOf(selected), now());
         var chats = new Dictionary<string, Chat>();
         // Two entries can use one folder.
-        foreach (var chat in Listed().SelectMany(l => l.Chats)) chats.TryAdd(chat.Key, chat);
+        foreach (var chat in view == Deleted ? deleted.Where(c => account == Every || Key(c.Home) == account) : Listed().SelectMany(l => l.Chats)) chats.TryAdd(chat.Key, chat);
         var fitting = chats.Values.Where(c => words.Count == 0 || matches.ContainsKey(c.Key) || helping.ContainsKey(c.Key) || Fits(c)).OrderByDescending(c => c.Last).ThenBy(c => c.Key, StringComparer.Ordinal).ToList();
-        (hidden, copied, fitting) = (fitting.Count(c => NoteOf(c).Hidden), fitting.Count(IsCopy), fitting.Where(IsInView).ToList());
+        (hidden, copied, fitting) = (view == Deleted ? 0 : fitting.Count(c => NoteOf(c).Hidden), view == Deleted ? 0 : fitting.Count(IsCopy), fitting.Where(IsInView).ToList());
         var wanted = new List<ChatRow>();
         // The group with the newest chat comes first.
         foreach (var (name, members) in Pins(fitting).Concat(Groups(fitting.Where(c => !IsApart(c)).ToList(), time)))
@@ -592,13 +622,13 @@ internal sealed class ChatsModel : Observable
             }
         showing = true;
         Rows.Show(wanted);
-        var there = lists.Values.SelectMany(l => l.Chats).Select(c => c.Key).ToHashSet();
+        var there = lists.Values.SelectMany(l => l.Chats).Concat(deleted).Select(c => c.Key).ToHashSet();
         foreach (var gone in rows.Keys.Where(k => !there.Contains(k)).ToList()) rows.Remove(gone);
         // One that is only hidden comes back. In place of one that is gone, its neighbour is chosen.
         if (wished is not null && !rows.ContainsKey(wished.Chat.Key)) wished = at >= 0 && wanted.Count > 0 ? wanted[Math.Min(at, wanted.Count - 1)] : null;
         selected = wished is not null && Rows.Contains(wished) ? wished : null;
         showing = false;
-        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers), nameof(KeepText) }) Changed(name);
+        foreach (var name in new[] { nameof(Selected), nameof(CanOpen), nameof(CanSort), nameof(IsSearching), nameof(Status), nameof(EmptyText), nameof(CanClear), nameof(CanSearchHelpers), nameof(KeepText) }) Changed(name);
         Shown?.Invoke();
     }
 
@@ -626,6 +656,7 @@ internal sealed class ChatsModel : Observable
     /// Never 100% before the end.
     private static string Percent(double part) => $"{Math.Floor(Math.Clamp(part, 0, 0.99) * 100):0}%";
 
+    internal static string LowerTimeOf(DateTimeOffset at, DateTimeOffset now) => TimeOf(at, now) is var time && (time.StartsWith("Today") || time.StartsWith("Yesterday")) ? char.ToLower(time[0]) + time[1..] : time;
     internal static string TimeOf(DateTimeOffset at, DateTimeOffset now)
     {
         var here = Wording.Here(at, now);

@@ -11,7 +11,7 @@ public static partial class Usage
         ["app-server", "-c", "cli_auth_credentials_store=\"file\"", "-c", "features.plugins=false",
          "-c", "features.remote_plugin=false", "-c", "features.apps=false", "-c", "features.shell_snapshot=false"];
 
-    internal static ProcessStartInfo CodexStart(Account account, string exe) => CommandStart(account, exe, CodexArguments);
+    internal static ProcessStartInfo CodexStart(Account account, string exe, params string[] more) => CommandStart(account, exe, [.. CodexArguments, .. more]);
 
     private static async Task<UsageReport> ReadCodexAsync(Account account, Action take, CancellationToken cancel)
     {
@@ -25,35 +25,73 @@ public static partial class Usage
         TimeSpan? timeToFinish = null) =>
         WithCommandAsync(start, timeout, "ChatGPT", async (process, stop) =>
         {
-            await SendAsync("""{"method":"initialize","id":0,"params":{"clientInfo":{"name":"omnigraft","title":"OmniGraft","version":"0.1.0"}}}""");
-            await AnswerAsync(0);
-            await SendAsync("""{"method":"initialized","params":{}}""");
-            await SendAsync("""{"method":"account/rateLimits/read","id":1,"params":{}}""");
-            return ParseCodex(await AnswerAsync(1));
-
-            async Task SendAsync(string message)
-            {
-                await process.StandardInput.WriteAsync((message + "\n").AsMemory(), stop);
-                await process.StandardInput.FlushAsync(stop);
-            }
-
-            async Task<JsonElement> AnswerAsync(int id)
-            {
-                // A read already waiting on a pipe can't always be cancelled, so the wait is.
-                while (await process.StandardOutput.ReadLineAsync(CancellationToken.None).AsTask().WaitAsync(stop) is { } line)
-                    if (CodexAnswer(line, id) is { } answer) return answer;
-                throw new GraftException("The ChatGPT command stopped before it reported usage. Update it, then try again.");
-            }
+            var ask = await GreetAsync(process, null, "The ChatGPT command stopped before it reported usage. Update it, then try again.", stop);
+            return ParseCodex(await ask("account/rateLimits/read", new { }));
         }, cancel, timeToFinish);
 
+    /// Sends one request to Codex's app server and hands back its result.
+    internal delegate Task<JsonElement> Ask(string method, object parameters);
+
+    private static async Task<Ask> GreetAsync(Process process, string? refused, string stopped, CancellationToken stop)
+    {
+        var next = 0;
+        await AskAsync("initialize", new { clientInfo = new { name = "omnigraft", title = "OmniGraft", version = "0.1.0" } });
+        await SendAsync(new { method = "initialized", @params = new { } });
+        return AskAsync;
+
+        async Task<JsonElement> AskAsync(string method, object parameters)
+        {
+            var id = next++;
+            await SendAsync(new { method, id, @params = parameters });
+            // A read already waiting on a pipe can't always be cancelled, so the wait is.
+            while (await process.StandardOutput.ReadLineAsync(CancellationToken.None).AsTask().WaitAsync(stop) is { } line)
+                if (CodexAnswer(line, id, refused) is { } answer) return answer;
+            throw new GraftException(stopped);
+        }
+
+        async Task SendAsync(object message)
+        {
+            await process.StandardInput.WriteAsync((JsonSerializer.Serialize(message) + "\n").AsMemory(), stop);
+            await process.StandardInput.FlushAsync(stop);
+        }
+    }
+
+    // A version of Codex that would delete a conversation from the account too, which can't be taken back, is told not to.
+    private const string OnlyHere = "features.backend_first_thread_delete";
+
+    /// Uses Codex's app server for something about its conversations. When it fails, Codex has ended by then, because until then
+    /// it can still do what it was asked, such as delete.
+    internal static async Task<T> WithCodexAsync<T>(Func<string[], ProcessStartInfo> start, TimeSpan timeout, string refused, Func<Ask, Task<T>> use)
+    {
+        Task<string>? errors = null;
+        var greeted = false;
+        try { return await RunAsync(["-c", $"{OnlyHere}=false"]); }
+        // Some versions stop at a setting they don't have, and those can't do that either.
+        catch (GraftException) when (!greeted && errors is not null)
+        {
+            var said = "";
+            try { said = await errors.WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (Exception e) when (e is TimeoutException or IOException or InvalidOperationException) { }
+            if (!said.Contains("unknown configuration field", StringComparison.OrdinalIgnoreCase) || !said.Contains(OnlyHere)) throw;
+        }
+        return await RunAsync([]);
+
+        Task<T> RunAsync(string[] more) => WithCommandAsync(start(more), timeout, "Codex", async (process, stop) =>
+        {
+            var ask = await GreetAsync(process, refused, "The Codex command stopped early. Update it, then try again.", stop);
+            greeted = true;
+            return await use(ask);
+        }, default, TimeSpan.FromSeconds(15), "answer", e => errors = e, untilItEnds: true);
+    }
+
     /// The result, if this line answers that request. Log lines, notifications and other answers give null.
-    internal static JsonElement? CodexAnswer(string line, int id)
+    internal static JsonElement? CodexAnswer(string line, int id, string? refused = null)
     {
         if (JsonFields.Parse(line) is not { } message || message.Field("method") is not null
             || message.Field("id").Number() != id) return null;
         return message.Field("result")
             // The server's own words may name the account.
-            ?? throw new GraftException("ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key.");
+            ?? throw new GraftException(refused ?? "ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key.");
     }
 
     internal static UsageReport ParseCodex(JsonElement result)

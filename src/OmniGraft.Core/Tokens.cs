@@ -227,7 +227,7 @@ internal static class TokenRecords
 
     internal static JsonDocument? Parse(ReadOnlyMemory<byte> line)
     {
-        try { return JsonDocument.Parse(line); }
+        try { return JsonDocument.Parse(line, new() { MaxDepth = 256 }); }
         catch (JsonException) { return null; }
     }
 

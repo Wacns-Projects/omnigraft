@@ -55,6 +55,48 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void Conversations_are_deleted_and_restored_from_the_menu() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { DeletingNotes = ["Another conversation goes on from this one."] };
+        var main = new MainModel(backend);
+        await main.LoadAsync();
+        var account = backend.Accounts().First(a => a is { Provider: Provider.Claude });
+        account = account with { HomeDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "og-none") };
+        const string id = "00000000-0000-4000-8000-000000000001";
+        backend.Conversations[account.Name] = new([ChatsModelTests.Made(account, id, "Trip", 3) with { File = System.IO.Path.Combine(account.HomeDir!, "projects", "p", id + ".jsonl") }]);
+        var model = main.Chats();
+        var window = Shown(model, 700, 700);
+        await Until(window, () => model.Rows.Count == 1);
+        void Choose(string text) => window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == text).RaiseEvent(new(MenuItem.ClickEvent));
+        var asked = "";
+        window.Confirm = (_, text) => { asked = text; return false; };
+        Choose("_Delete…");
+        await Until(window, () => asked.Length > 0);
+        Assert.Contains("“Trip”", asked);
+        Assert.EndsWith("goes on from this one.", asked);
+        Assert.Empty(backend.Deleted);
+        window.Confirm = (_, _) => true;
+        Choose("_Delete…");
+        await Until(window, () => model.Kept.StartsWith("1 conversation is deleted"));
+        await Settle(window);
+        model.View = ChatsModel.Deleted;
+        await Settle(window);
+        Assert.Equal(["_Restore", "_Delete for good…"], window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Select(i => i.Header));
+        Choose("_Restore");
+        await Until(window, () => model.Kept == "1 conversation is back.");
+        Assert.Empty(backend.Deleted);
+        await Settle(window);
+        Choose("_Delete…");
+        await Until(window, () => backend.Deleted.Count == 1 && model.ViewChoices.Any(c => c.Key == ChatsModel.Deleted));
+        model.View = ChatsModel.Deleted;
+        await Settle(window);
+        Choose("_Delete for good…");
+        await Until(window, () => model.Kept.Contains("Recycle Bin"));
+        Assert.Empty(backend.Deleted);
+        window.Close();
+    });
+
+    [Fact]
     public void Exports_are_opened_and_removed_from_their_button() => OnWindowThread(async () =>
     {
         var backend = new FakeBackend();
@@ -80,12 +122,12 @@ public sealed partial class TokensWindowTests
         Assert.StartsWith("Opened 1 conversation", answer.Text);
 
         MenuItem Remove() => window.ExportsMenu().Items.Cast<MenuItem>().Single(i => ((string)i.Header).StartsWith("Remove"));
-        window.Confirm = _ => false;
+        window.Confirm = (_, _) => false;
         Remove().RaiseEvent(new(MenuItem.ClickEvent));
         await Settle(window);
         Assert.Single(backend.Opened);
         var asked = "";
-        window.Confirm = text => { asked = text; return true; };
+        window.Confirm = (_, text) => { asked = text; return true; };
         Remove().RaiseEvent(new(MenuItem.ClickEvent));
         await Until(window, () => model.Exports.Count == 0);
         Assert.Contains(export.Name, asked);

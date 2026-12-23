@@ -122,6 +122,15 @@ internal interface IBackend
     /// The same for all that a tool deletes soon.
     int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel);
     void ForgetKept(IReadOnlyList<Chat> chats);
+    /// What to know before these are deleted.
+    IReadOnlyList<string> NotesOnDeleting(IReadOnlyList<Chat> chats, CancellationToken cancel);
+    /// Deletes each so that it can be restored, and says how many it was.
+    int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel);
+    IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts);
+    int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel);
+    /// For those that were interrupted.
+    void FinishDeleting(IReadOnlyList<Chat> chats);
+    void ForgetDeleted(IReadOnlyList<Chat> chats);
     /// The exports of claude.ai that were opened, each as an account.
     IReadOnlyList<Account> Exports();
     (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel);
@@ -239,11 +248,18 @@ internal sealed class LiveBackend : IBackend
     private KeptChats Kept { get; } = new(AccountStore.DefaultRoot);
     public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Kept.KeepAll(chats, cancel);
     public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => Kept.KeepOld(accounts, DateTimeOffset.Now, cancel);
+    private DeletedChats Deleted => field ??= new(AccountStore.DefaultRoot, Kept);
+    public IReadOnlyList<string> NotesOnDeleting(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.Notes(chats, cancel);
+    public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Deleted.DeleteAll(chats, accounts, cancel);
+    public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.List(accounts);
+    public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.RestoreAll(chats, cancel);
+    public void FinishDeleting(IReadOnlyList<Chat> chats) => Deleted.CompleteAll(chats, Accounts());
+    public void ForgetDeleted(IReadOnlyList<Chat> chats) => Deleted.Forget(chats);
     private Exports Opened { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyList<Account> Exports() => Opened.All();
     public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => Opened.Open(files, cancel);
     public void CloseExport(Account export) => Opened.Close(export);
-    public void ForgetKept(IReadOnlyList<Chat> chats) { foreach (var chat in chats) Kept.Forget(chat); }
+    public void ForgetKept(IReadOnlyList<Chat> chats) => Core.DeletedChats.Each(chats, Kept.Forget, "deleted");
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => ChatFiles.Helpers(chat, calls, cancel);
     public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
@@ -306,7 +322,8 @@ internal sealed class LiveBackend : IBackend
             throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
         store.Remove(account.Provider, account.Name, deleteFiles);
         // They are a part of its history too.
-        if (deleteFiles) Kept.ForgetAll(account);
+        if (!deleteFiles) return;
+        Deleted.ForgetAll(account);
     }
 
     public string? Warning(Account account) => Launcher.Warning(account);

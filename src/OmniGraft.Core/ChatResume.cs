@@ -20,6 +20,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     public static ChatResume Of(Chat chat, string? chosen = null)
     {
         var app = Providers.Label(chat.Home.Provider);
+        if (chat.Deleted is not null) return new("This conversation is deleted. Restore it first.");
         if (chat.OnlyRead is { } why) return new(why);
         if (chat.Home.IsPlace) return new("This conversation is in an added folder, which belongs to no account here, so OmniGraft can’t continue it.");
         if (chat.Home.LimitsOnly) return new("OmniGraft only shows the limits of this account, so it can’t continue its conversations.");
@@ -95,7 +96,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     {
         const string harm = "If it goes on in two places at once, parts of it can be lost.";
         var app = Providers.Label(chat.Home.Provider);
-        if (chat.Home.Provider == Provider.Claude) return IsOpenInClaude(chat) ? $"This conversation is open in Claude Code now. {harm}" : null;
+        if (chat.Home.Provider == Provider.Claude) return IsOpenInClaude(chat) == true ? $"This conversation is open in Claude Code now. {harm}" : null;
         if (Changed(chat) is { } at && now - at < Recent) return $"This conversation was changed a moment ago and may still be open. {harm}";
         // These two don't say which conversations they have open.
         return isOpen(chat.Home) ? $"{app} is open and may have this conversation open too. {harm}" : null;
@@ -110,21 +111,30 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     }
 
     /// Claude Code keeps a small file for each session that runs, named by its process. The files beside them that end in .key are never opened.
-    private static bool IsOpenInClaude(Chat chat)
+    /// Null when that can't be told.
+    internal static bool? IsOpenInClaude(Chat chat)
     {
         var folder = Path.Combine(TokenRecords.Home(chat.Home), "sessions");
+        var unknown = false;
         try
         {
-            if (!Directory.Exists(folder)) return false;
+            // Older versions, and those that never ran here, have none. Then only its age tells.
+            if (!Directory.Exists(folder)) return Changed(chat) is { } at && DateTimeOffset.UtcNow - at < Recent ? null : false;
             foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
             {
-                if (!Path.GetFileNameWithoutExtension(file).All(char.IsAsciiDigit) || JsonFields.ReadFile(file) is not { } session) continue;
+                if (!Path.GetFileNameWithoutExtension(file).All(char.IsAsciiDigit)) continue;
+                if (JsonFields.ReadFile(file) is not { } session)
+                {
+                    if (File.Exists(file) && (!int.TryParse(Path.GetFileNameWithoutExtension(file), out var its) || Runs(its, null))) unknown = true;
+                    continue;
+                }
                 if (!chat.Id.Equals(session.Field("sessionId").Text(), StringComparison.OrdinalIgnoreCase)) continue;
+                if (session.Field("pid") is not { ValueKind: JsonValueKind.Number }) unknown = true;
                 if (session.Field("pid") is { ValueKind: JsonValueKind.Number } pid && pid.TryGetInt32(out var id) && Runs(id, session.Field("procStart").Text())) return true;
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return false;
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        return unknown ? null : false;
     }
 
     /// Windows gives the number of a program that ended to another one, so its start has to be the same too.
