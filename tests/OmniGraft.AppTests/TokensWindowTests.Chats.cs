@@ -1,0 +1,175 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+public sealed partial class TokensWindowTests
+{
+    private static ChatsWindow Shown(ChatsModel model, double width, double height, Action<Chat, string, StepPlace?>? open = null)
+    {
+        var window = new ChatsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = open ?? ((_, _, _) => { }) };
+        window.Show();
+        (window.Width, window.Height) = (width, height);
+        SetActiveWindow(new WindowInteropHelper(window).Handle);
+        return window;
+    }
+
+    private static async Task Until(Window window, Func<bool> done)
+    {
+        for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); }
+        await Settle(window);
+    }
+
+    private static void Press(Window window, UIElement on, Key key)
+    {
+        var source = PresentationSource.FromVisual(window)!;
+        var e = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        on.RaiseEvent(e);
+        if (!e.Handled) on.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+    }
+
+    [Theory]
+    [InlineData(360, 1)]
+    [InlineData(720, 1)]
+    [InlineData(540, 2.25)]
+    [InlineData(1500, 2.25)]
+    public void The_list_of_conversations_fits_and_opens_at_the_place_found(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var main = new MainModel(new DemoBackend());
+            await main.LoadAsync();
+            var model = main.Chats();
+            (Chat Chat, string Words, StepPlace? Place)? opened = null;
+            var window = Shown(model, width, 360 * scale, (chat, words, place) => opened = (chat, words, place));
+            T Find<T>(string name) => (T)window.FindName(name);
+            var (root, list, box, open) = (Find<FrameworkElement>("Root"), Find<ListBox>("List"), Find<TextBox>("SearchBox"), Find<Button>("OpenButton"));
+            await Until(window, () => model.Rows.Count == 40 && model.Status.StartsWith("40 "));
+            void Fits()
+            {
+                foreach (var part in Inside<FrameworkElement>(root).Where(p => p is ButtonBase or ComboBox or TextBox or TextBlock { Text.Length: > 0 } && p.IsVisible && p.ActualWidth > 0))
+                    Assert.InRange(part.TransformToAncestor(root).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, root.ActualWidth + 0.5);
+                foreach (var button in Inside<Button>(root).Where(b => b.IsVisible && b.Name.Length > 0))
+                    Assert.InRange(button.TransformToAncestor(root).Transform(new(0, button.ActualHeight)).Y, 1, root.ActualHeight + 0.5);
+                // What doesn't fit beside its label is cut off by the panel around both.
+                foreach (var choice in new[] { Find<ComboBox>("AccountBox"), Find<ComboBox>("GroupBox") })
+                    Assert.InRange(choice.TransformToAncestor((Visual)choice.Parent).Transform(new(choice.ActualWidth, 0)).X, 1, ((FrameworkElement)choice.Parent).ActualWidth + 0.5);
+                Assert.True(list.ActualHeight > 60, $"{list.ActualHeight}");
+            }
+            Fits();
+            Assert.False(open.IsEnabled);
+            Assert.All(Inside<Control>(root).Where(c => c is TextBox { Name: "SearchBox" } or ComboBox or Button { Name.Length: > 0 }), c => Assert.NotEqual("", UIElementAutomationPeer.CreatePeerForElement(c).GetName()));
+
+            // Down goes into the list, and Enter opens.
+            box.Focus();
+            Press(window, box, Key.Down);
+            Assert.Same(model.Rows[0], model.Selected);
+            Assert.True(open.IsEnabled);
+            var item = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(0);
+            Assert.Same(item, FocusManager.GetFocusedElement(window));
+            Assert.Equal(model.Rows[0].Spoken, AutomationProperties.GetName(item));
+            // A screen reader can go from group to group.
+            var heading = Inside<TextBlock>(item).First(t => t.Text == model.Rows[0].Heading);
+            var peer = UIElementAutomationPeer.CreatePeerForElement(heading);
+            Assert.Equal((AutomationHeadingLevel.Level2, true), (peer.GetHeadingLevel(), peer.IsControlElement()));
+            Press(window, item, Key.Enter);
+            Assert.Equal((model.Rows[0].Chat, "", null), opened);
+
+            model.Search = "discount";
+            await Until(window, () => model.IsSearching && model.Status.Contains('%'));
+            Fits();
+            await Until(window, () => !model.IsSearching);
+            Fits();
+            Assert.Contains(Inside<TextBlock>(list), t => t.Inlines.OfType<System.Windows.Documents.Run>().Any(r => r.Text == "discount" && r.FontWeight == FontWeights.SemiBold));
+            open.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal((model.Selected!.Chat, "discount", model.Selected.Hits[0].Place), opened);
+
+            model.Search = "no such words";
+            await Until(window, () => model.CanClear);
+            Fits();
+            ApplicationCommands.Close.Execute(null, box);
+            await Settle(window);
+            Assert.Equal(("", 40, true), (model.Search, model.Rows.Count, window.IsVisible));
+            ApplicationCommands.Close.Execute(null, box);
+            Assert.False(window.IsVisible);
+        }
+        finally { TextSize.Scale = before; }
+    }, "en-GB");
+
+    [Fact]
+    public void A_long_list_makes_few_rows_and_keeps_the_keyboard() => OnWindowThread(async () =>
+    {
+        var work = new Account { Provider = Provider.Claude, Name = "work", DataDir = @"X:\work", HomeDir = @"X:\hwork" };
+        var chats = Enumerable.Range(0, 5000).Select(i => ChatsModelTests.Made(work, $"id{i}", $"Chat {i}", i, $@"C:\code\p{i % 7}")).ToList();
+        var backend = new FakeBackend { Conversations = { ["work"] = new(chats) } };
+        var model = new ChatsModel(backend, () => [work], () => AppTests.Now, CancellationToken.None);
+        var window = Shown(model, 720, 700);
+        var list = (ListBox)window.FindName("List");
+        await Until(window, () => model.Rows.Count == 5000);
+        Assert.InRange(Inside<ListBoxItem>(list).Count(), 5, 99);
+
+        // Far down, where no row is made yet.
+        model.Selected = model.Rows[4000];
+        await Settle(window);
+        var chosen = model.Rows[4000];
+        list.ScrollIntoView(chosen);
+        await Settle(window);
+        ((ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(chosen)).Focus();
+        bool Has(ChatRow row) => FocusManager.GetFocusedElement(window) is ListBoxItem { IsVisible: true } held && held.DataContext == row;
+        Assert.True(Has(chosen));
+        Assert.InRange(Inside<ListBoxItem>(list).Count(), 5, 99);
+        // A few new ones, then the whole list anew.
+        backend.Conversations["work"] = new([.. chats, ChatsModelTests.Made(work, "new", "New", 0)]);
+        await model.LoadAsync();
+        await Settle(window);
+        Assert.Same(chosen, list.SelectedItem);
+        if (window.IsActive) Assert.True(Has(chosen));
+        model.Group = GroupBy.Date;
+        await Settle(window);
+        Assert.Same(chosen, list.SelectedItem);
+        if (window.IsActive) Assert.True(Has(chosen));
+        backend.Conversations["work"] = new([]);
+        await model.LoadAsync();
+        await Settle(window);
+        if (window.IsActive) Assert.Same(window.FindName("SearchBox"), FocusManager.GetFocusedElement(window));
+        window.Close();
+    });
+
+    [Fact]
+    public void Another_search_shows_its_first_rows_and_a_refresh_stays_there() => OnWindowThread(async () =>
+    {
+        var work = new Account { Provider = Provider.Claude, Name = "work", DataDir = @"X:\work", HomeDir = @"X:\hwork" };
+        var backend = new FakeBackend { Conversations = { ["work"] = new(Enumerable.Range(0, 1000).Select(i => ChatsModelTests.Made(work, $"id{i}", $"Chat {i}", i)).ToList()) } };
+        var model = new ChatsModel(backend, () => [work], () => AppTests.Now, CancellationToken.None);
+        var window = Shown(model, 720, 700);
+        var list = (ListBox)window.FindName("List");
+        await Until(window, () => model.Rows.Count == 1000);
+        var scroller = Inside<ScrollViewer>(list).First();
+        async Task Down() { scroller.ScrollToVerticalOffset(9000); await Settle(window); Assert.InRange(scroller.VerticalOffset, 8000, 10_000); }
+        await Down();
+        await model.LoadAsync();
+        await Settle(window);
+        Assert.InRange(scroller.VerticalOffset, 8000, 10_000);
+        model.Search = "1";
+        await Settle(window);
+        Assert.Equal(0, scroller.VerticalOffset);
+        // What was chosen is in sight again without the search.
+        model.Selected = model.Rows.Single(r => r.Title == "Chat 710");
+        await Down();
+        model.Search = "";
+        await Settle(window);
+        Assert.True(list.ItemContainerGenerator.ContainerFromItem(model.Selected) is ListBoxItem item && item.TranslatePoint(default, scroller).Y is var top && top > -1 && top < scroller.ViewportHeight);
+        window.Close();
+    });
+}

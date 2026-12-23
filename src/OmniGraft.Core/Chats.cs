@@ -15,6 +15,9 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// Why it can only be read, such as a chat of the Claude app's own agents. Null when it can be continued.
     public string? OnlyRead { get; init; }
 
+    /// The folder of the project. Agents work in copies of it, which belong to it.
+    public string Project => TokenRecords.ProjectOf(Folder);
+
     /// The same chat after another look. The id alone isn't enough, because another folder can hold a copy.
     public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}".ToUpperInvariant();
 }
