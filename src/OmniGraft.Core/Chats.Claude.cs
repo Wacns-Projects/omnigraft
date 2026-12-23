@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace OmniGraft.Core;
 
 /// <summary>The conversations of Claude Code. Its records are internal to it and change between versions, so anything unknown is passed over.</summary>
-internal sealed class ClaudeChats : ChatReader
+internal sealed partial class ClaudeChats : ChatReader
 {
     internal const string OnlyInTheApp = "An agent of the Claude app made this conversation, so it can only be continued there.";
 
@@ -262,6 +262,33 @@ internal sealed class ClaudeChats : ChatReader
         static string IdOf(string file) => Path.GetFileNameWithoutExtension(file)[HelperName.Length..];
     }
 
+    public override bool MayHoldSize(ReadOnlySpan<byte> line) => line.IndexOf("\"usage\""u8) >= 0 && line.IndexOf("\"assistant\""u8) >= 0;
+
+    public override ReplySize? SizeOf(JsonElement line, ChatPart part)
+    {
+        var message = line.Field("message");
+        if (line.Field("type").Text() != "assistant" || IsTrue(line, "isSidechain") && !IsHelper(part.File)
+            || message.Field("usage") is not { } usage || message.Field("model").Text() is not { } model || model.StartsWith('<')) return null;
+        // When it asked several times for one reply, the counts beside them are the sum of all.
+        var last = usage.Field("iterations").Items().Select(i => (JsonElement?)i).LastOrDefault(i => i.Field("type").Text() == "message") ?? usage;
+        var sent = TokenRecords.Count(last, "input_tokens") + TokenRecords.Count(last, "cache_read_input_tokens") + TokenRecords.Count(last, "cache_creation_input_tokens");
+        return sent == 0 ? null : new(message.Field("id").Text() ?? line.Field("uuid").Text() ?? "", sent, TokenRecords.Count(last, "output_tokens"), WindowOf(model));
+    }
+
+    /// How much fits in Claude Code by default. The record doesn't say it, nor that a person made it smaller. From code.claude.com/docs/en/model-config and
+    /// platform.claude.com/docs/en/models/overview, read on 23 December 2026. Opus 4.6 and Sonnet 4.6 come in two sizes that look the same here.
+    internal static long? WindowOf(string model) => WithoutDate().Replace(model, "") switch
+    {
+        "claude-fable-5" or "claude-fable-5-1" or "claude-fable-5-2" or "claude-mythos-5" or "claude-mythos-5-1" or "claude-mythos-5-2"
+            or "claude-opus-4-7" or "claude-opus-4-8" or "claude-opus-5" or "claude-opus-5-5" or "claude-opus-5-6"
+            or "claude-sonnet-5" or "claude-sonnet-5-5" or "claude-sonnet-5-6" or "claude-haiku-5-5" => 1_000_000,
+        "claude-opus-4" or "claude-opus-4-1" or "claude-opus-4-5" or "claude-sonnet-4" or "claude-sonnet-4-5" or "claude-haiku-4-5" => 200_000,
+        _ => null,
+    };
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"-20\d{6}\z")]
+    private static partial System.Text.RegularExpressions.Regex WithoutDate();
+
     public override byte[]? Picture(JsonElement line, int part) =>
         // Only asked for a step that is shown.
         StepsOf(line, true).Skip(part).Select(s => s.Image).FirstOrDefault() is { ValueKind: JsonValueKind.Object } source
@@ -303,7 +330,7 @@ internal sealed class ClaudeChats : ChatReader
                 case "text":
                     var text = Whole(part.ValueKind == JsonValueKind.String ? part : part.Field("text"));
                     if (string.IsNullOrWhiteSpace(text)) break;
-                    if (summary) yield return (New(StepKind.Note, at, "Shortened here", text), null);
+                    if (summary) yield return (New(StepKind.Note, at, ChatStep.Shortened, text), null);
                     else if (AppText.Command(text) is { } command) yield return (New(StepKind.Note, at, TypedCommand, command), null);
                     else if (byPerson && !AppText.IsFromApp(text)) yield return (New(StepKind.Prompt, at, "", text), null);
                     else yield return (New(StepKind.Note, at, NameOf(text, sender), text), null);

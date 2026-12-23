@@ -132,6 +132,36 @@ public sealed class ChatsClaudeTests : IDisposable
     }
 
     [Fact]
+    public void TheSizeOfAChatIsWhatItsLastReplyWasSent()
+    {
+        string Reply(string id, object usage, string model = "claude-opus-5-6", bool aside = false) =>
+            Json(new { type = "assistant", isSidechain = aside, uuid = Guid.NewGuid(), timestamp = "2030-05-14T10:00:00Z", message = new { id, role = "assistant", model, content = new[] { Text("Yes") }, usage } });
+        ChatMemory? Memory(string text)
+        {
+            Save(1, text);
+            return ChatFiles.Read(Only(), new Progress<double>(), default).Memory;
+        }
+        object Used(int input, int read, int written, int output) => new { input_tokens = input, cache_read_input_tokens = read, cache_creation_input_tokens = written, output_tokens = output };
+        Assert.Null(Memory(User("Hello")));
+        var first = User("Hello") + Reply("1", Used(1, 100, 20, 9));
+        Assert.Equal((130, 1_000_000), (Memory(first)!.Tokens, Memory(first)!.Window));
+        // Neither a helper's nor the app's own.
+        Assert.Equal(130, Memory(first + Reply("2", Used(1, 1, 1, 1), aside: true) + Reply("3", Used(1, 1, 1, 1), "<synthetic>"))!.Tokens);
+        // Asked twice for one reply, with advice in between.
+        var several = new { input_tokens = 900, output_tokens = 90, iterations = new object[] { new { type = "message", input_tokens = 300, output_tokens = 5 }, new { type = "message", input_tokens = 400, output_tokens = 6 }, new { type = "advisor_message", input_tokens = 200, output_tokens = 7 } } };
+        Assert.Equal(406, Memory(first + Reply("2", several))!.Tokens);
+        Assert.Equal((null, 130, 1), (Memory(first + User("So far", more: ("isCompactSummary", true))) is var m ? (m!.Tokens, m.Before, m.Shortened) : default));
+    }
+
+    [Theory]
+    [InlineData("claude-opus-5-6", 1_000_000L)]
+    [InlineData("claude-haiku-5-5-20260901", 1_000_000L)]
+    [InlineData("claude-haiku-4-5-20251001", 200_000L)]
+    [InlineData("claude-opus-4-6", null)]
+    [InlineData("claude-opus-9", null)]
+    public void OnlyKnownModelsSayHowMuchFits(string model, long? window) => Assert.Equal(window, ClaudeChats.WindowOf(model));
+
+    [Fact]
     public void TheTokensOfAHelperCountEachReplyOnce()
     {
         string Reply(string id, string model, int output) => Json(new { type = "assistant", isSidechain = true, timestamp = "2030-05-14T10:00:00Z", requestId = "r", message = new { id, model, usage = new { input_tokens = 10, output_tokens = output } } });

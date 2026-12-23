@@ -32,6 +32,26 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public void How_full_it_is_is_told_in_words()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new("en-US");
+        try
+        {
+            string Of(ChatMemory? its, Provider provider = Provider.Claude) => ChatModel.MemoryOf(its, provider, AppTests.Now);
+            Assert.Equal("", Of(null));
+            Assert.Equal("Working memory: about 356 K of 1 M tokens. About 160 K was there at the start, 64 K was written by the model and 132 K came from results, messages and the app.", Of(new(356_000, 1_000_000, true, 160_000, 64_000, 132_000, 0, null, null)));
+            Assert.Equal("Working memory: about 50 K of 200 K tokens (25%).", Of(new(50_000, 200_000, false, 0, 0, 0, 0, null, null), Provider.ChatGpt));
+            Assert.Equal("Working memory: about 470 K tokens.", Of(new(470_000, null, false, 0, 0, 0, 0, null, null), Provider.Antigravity));
+            Assert.StartsWith("Working memory: not known until the next reply. Shortened once on ", Of(new(null, 1_000_000, false, 0, 0, 0, 1, AppTests.Now, 367_000)));
+            Assert.EndsWith(", at about 367 K.", Of(new(null, 1_000_000, false, 0, 0, 0, 1, AppTests.Now, 367_000)));
+            Assert.Contains("Shortened 4 times, last on ", Of(new(1000, null, false, 0, 0, 0, 4, AppTests.Now, null)));
+            Assert.Contains("right after it was shortened", Of(new(1000, null, true, 1000, 0, 0, 4, null, null)));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
+    [Fact]
     public async Task A_command_and_its_result_are_one_row()
     {
         var (model, _) = Open(Steps());

@@ -221,7 +221,7 @@ internal static class TokenRecords
             (Count(e, "input_tokens"), Count(e, "cached_input_tokens"), Count(e, "cache_write_input_tokens"), Count(e, "output_tokens"));
     }
 
-    private static long Count(JsonElement? parent, string name) => parent.Field(name).Number() is >= 0 and < 1e12 and var n ? (long)n : 0;
+    internal static long Count(JsonElement? parent, string name) => parent.Field(name).Number() is >= 0 and < 1e12 and var n ? (long)n : 0;
 
     internal static JsonDocument? Parse(ReadOnlyMemory<byte> line)
     {

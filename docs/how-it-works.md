@@ -405,6 +405,11 @@ Claude Code and Codex can start **helper agents**, and keep a record of each one
 also those of a workflow. Codex’s are among its other records, and are found by the step that started them. Codex saves the task it gave a helper agent encrypted, so only its work can be shown.
 The tokens are counted while the list is open and aren’t saved. A helper agent can’t be continued or linked to by itself. Those of Antigravity aren’t shown.
 
+Under the title stands how much of the model’s **working memory** the conversation takes, about how much of it was there at the start or right after the last shortening,
+how much the model wrote and how much came in since, and when it was last shortened. This comes from the token counts of each reply, not from the length of the
+texts. If a conversation shrank without its record saying why, only the size is shown. Codex records how much fits. Claude Code doesn’t, so OmniGraft uses the usual sizes of its models,
+and can’t see if you made it smaller. For models it doesn’t know, and for Antigravity, it doesn’t say how much fits.
+
 **Save as** writes a file where you choose: a web page or text of the conversation, or a picture of the chosen steps. Untick
 a kind of step under **Show** to leave it out. Page and text hold the whole text of all other steps, also what is folded in the window. They start
 with the title, account name, folder and dates, and say what was left out. The web page is one file that loads nothing and runs nothing. Text has no pictures. A conversation can hold passwords or keys, so look through a file before you share it.

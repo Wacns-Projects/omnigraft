@@ -308,6 +308,23 @@ internal sealed partial class CodexChats : ChatReader
         line.IndexOf("\"item_completed\""u8) >= 0 || line.IndexOf("\"input_image\""u8) >= 0 || line.IndexOf("\"turn_aborted\""u8) >= 0 || line.IndexOf("\"task_complete\""u8) >= 0
         || older && (line.IndexOf("\"response_item\""u8) >= 0 || line.IndexOf("\"compacted\""u8) >= 0);
 
+    public override bool MayHoldSize(ReadOnlySpan<byte> line) => line.IndexOf("\"token_count\""u8) >= 0 || line.IndexOf("\"token_usage_record\""u8) >= 0;
+
+    public override ReplySize? SizeOf(JsonElement line, ChatPart part)
+    {
+        var payload = line.Field("payload");
+        // Codex saves one in this form, in the older one or in both. Its counts name it, so that it is the same in each.
+        if (line.Field("type").Text() == "token_usage_record") return payload.Field("usage") is { } usage ? Of(usage, null) : null;
+        if (payload.Field("type").Text() != "token_count" || payload.Field("info") is not { } info || info.Field("last_token_usage") is not { } last) return null;
+        var window = TokenRecords.Count(info, "model_context_window") is > 0 and var fits ? fits : (long?)null;
+        if (Of(last, window) is { } its) return its;
+        return TokenRecords.Count(last, "total_tokens") is > 0 and var guess ? new("", guess, 0, window, IsEstimate: true) : null;
+
+        // What the cache read is part of the input.
+        static ReplySize? Of(JsonElement counts, long? window) => (TokenRecords.Count(counts, "input_tokens"), TokenRecords.Count(counts, "output_tokens")) is var (sent, written) && sent + written > 0
+            ? new($"{sent}/{written}", sent, written, window) : null;
+    }
+
     public override byte[]? Picture(JsonElement line, int part)
     {
         var data = Pictures(line.Field("payload")).ElementAtOrDefault(part);
@@ -331,13 +348,12 @@ internal sealed partial class CodexChats : ChatReader
             // Such as that a limit was reached.
             ("event_msg", "task_complete") when payload.Field("error") is { } error => [New(StepKind.Note, "Error", Whole(error.Field("message"))) with { Failed = true }],
             ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "")).Concat(sent ? Sent(payload) : []),
-            ("compacted", _) when sent => [New(StepKind.Note, Shortened, Whole(payload.Field("message")))],
+            ("compacted", _) when sent => [New(StepKind.Note, ChatStep.Shortened, Whole(payload.Field("message")))],
             _ => [],
         };
         return steps.Select(s => s with { At = at });
     }
 
-    private const string Shortened = "Shortened here";
 
     private static IEnumerable<ChatStep> Item(JsonElement? item)
     {
@@ -369,7 +385,7 @@ internal sealed partial class CodexChats : ChatReader
             case "Extension" or "WebSearch" when Searched(item) is { Length: > 0 } search:
                 return Called(item.Field("kind").Text() ?? "web.search", search, string.Join("\n\n", item.Field("results").Items()
                     .Select(r => string.Join("\n", new[] { "title", "url", "snippet" }.Select(n => Whole(r.Field(n))).Where(t => t.Length > 0)))), failed);
-            case "ContextCompaction": return [New(StepKind.Note, Shortened, "")];
+            case "ContextCompaction": return [New(StepKind.Note, ChatStep.Shortened, "")];
             default: return [];
         }
 

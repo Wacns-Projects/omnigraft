@@ -111,6 +111,7 @@
         <StackPanel Margin="24,14,24,10">
           <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
           <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
+          <TextBlock x:Name="MemoryText" Text="{Binding Memory}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,-6,0,10" Visibility="{Binding Memory, Converter={StaticResource HasText}}" />
           <DockPanel Margin="0,0,0,8" Visibility="{Binding HasPrompts, Converter={StaticResource Shown}}">
             <Label Content="_Go to" Target="{Binding ElementName=GoToBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
             <ComboBox x:Name="GoToBox" ItemsSource="{Binding Prompts}" HorizontalAlignment="Stretch" MaxDropDownHeight="360" SelectionChanged="GoToPrompt" PreviewMouseLeftButtonUp="GoToSamePrompt" ScrollViewer.CanContentScroll="True" AutomationProperties.Name="Go to a prompt">
