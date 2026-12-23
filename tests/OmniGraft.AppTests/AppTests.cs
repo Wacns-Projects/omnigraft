@@ -1514,6 +1514,24 @@ public class AppTests
     }
 
     [Fact]
+    public async Task Limits_that_could_be_read_tell_that_Antigravity_is_signed_in()
+    {
+        var backend = new FakeBackend { Antigravity = true };
+        var model = new MainModel(backend, () => Now);
+        await model.LoadAsync();
+        var row = model.Rows.First(r => r.Account is { Provider: Provider.Antigravity, IsDefault: true });
+        row.SignIn = new(null, null);
+        Assert.Equal("Can’t tell whether it’s signed in", row.Identity);
+        var told = false;
+        row.PropertyChanged += (_, _) => told |= row.Identity == "Signed in";
+        await model.RefreshAsync();
+        Assert.Equal(("Signed in", true), (row.Identity, told));
+        // Once that fails, it may have been signed out.
+        row.UsageFailed = true;
+        Assert.Equal("Can’t tell whether it’s signed in", row.Identity);
+    }
+
+    [Fact]
     public async Task Antigravity_is_not_asked_by_itself_before_a_sign_in_is_found()
     {
         var clock = new Clock();

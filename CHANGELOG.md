@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.3.6
+
+- Fixed: Antigravity’s own account says **Signed in** once its limits have been read. Before, it said it couldn’t tell.
+
 ## 0.3.5
 
 - Fixed: after an update, OmniGraft could share the taskbar button of an account that was open.

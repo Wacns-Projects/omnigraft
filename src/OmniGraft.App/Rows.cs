@@ -121,7 +121,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public DateTimeOffset? LastRead { get; set; }
     /// The last reading was refused because the omnigraft command had just read it.
     public bool HeldBack { get; set; }
-    public DateTimeOffset? LastSuccess { get; set; }
+    public DateTimeOffset? LastSuccess { get => lastSuccess; set { if (lastSuccess != value) { lastSuccess = value; Changed(""); } } }
+    private DateTimeOffset? lastSuccess;
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
     public SavedResets? SavedResets { get; set; }
     public Spending? Spending { get; set; }
@@ -159,6 +160,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
         { Email.Length: > 0 } when hidesEmail => "Signed in, email hidden",
         { Email: { Length: > 0 } email } => email,
         { SignedIn: true } => "Signed in",
+        // Antigravity's own sign-in is in Credential Manager, which is left alone. But its limits could be read.
+        _ when IsCurrent && lastSuccess is not null => "Signed in",
         _ => "Can’t tell whether it’s signed in",
     };
     public string State => account.LimitsOnly ? "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
