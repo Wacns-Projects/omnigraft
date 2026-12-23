@@ -44,7 +44,7 @@ internal sealed class ChatRow(Chat chat) : Observable
         var time = ChatsModel.TimeOf(chat.Last, now);
         var project = ChatsModel.NameOf(chat.Project);
         var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
-        var archived = chat.Archived ? "archived" : "";
+        var archived = chat.Archived ? "archived" : chat.IsUnlisted && chat.Deleted is null ? "not in ChatGPT’s list" : "";
         var kept = chat.Deleted is { } deleted ? deleted.IsWhole ? "deleted " + ChatsModel.LowerTimeOf(deleted.At, now) : "deleting it was interrupted" : chat.IsKeptCopy ? "only a copy is left" : chat.HasCopy ? "copy kept" : KeptChats.IsEnding(chat, now, ChatsModel.EndsSoon) ? ChatsModel.EndOf(chat.EndsOn!.Value - now, chat.Home.Provider) : "";
         var places = match is null ? 0 : match.Hits.Count + match.More;
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
@@ -243,6 +243,12 @@ internal sealed class ChatsModel : Observable
 
     public Task DeleteAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(DeletedChats.CanDelete).ToList(), "Deleting…", its =>
         backend.DeleteChats(its, accounts, closed.Token) is var count && count == 1 ? "1 conversation is deleted. Show > Deleted can bring it back." : $"{count:N0} conversations are deleted. Show > Deleted can bring them back.");
+    /// The accounts that all of these can be copied to.
+    public IReadOnlyList<Account> TargetsFor(IReadOnlyList<Chat> chats) => chats.Count == 0 || !chats.All(ChatCopies.CanCopy) ? [] : accounts.Where(a => chats.All(c => ChatCopies.CanTake(a, c))).ToList();
+    public Task CopyAsync(IReadOnlyList<Chat> chats, Account target) => ChangeKeptAsync(chats, "Copying…", its =>
+        (backend.CopyChats(its, target, closed.Token) is var count && count == 1 ? "1 conversation is copied." : $"{count:N0} conversations are copied.") + (target.Provider == Provider.ChatGpt ? " If ChatGPT is open, it may show this only after its next start." : ""));
+    public Task ShowInAppAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(ChatCopies.CanShow).ToList(), "Asking Codex…", its =>
+        (backend.ShowChats(its) is var count && count == 1 ? "1 conversation is" : $"{count:N0} conversations are") + " in ChatGPT’s list again. If ChatGPT is open, it may show this only after its next start.");
     public Task RestoreAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is not null).ToList(), "Restoring…", its =>
         backend.RestoreChats(its, closed.Token) is var count && count == 1 ? "1 conversation is back." : $"{count:N0} conversations are back.");
     public Task FinishDeletingAsync(IReadOnlyList<Chat> chats) => ChangeKeptAsync(chats.Where(c => c.Deleted is { IsWhole: false }).ToList(), "Deleting…", its => { backend.FinishDeleting(its); return "Done."; });

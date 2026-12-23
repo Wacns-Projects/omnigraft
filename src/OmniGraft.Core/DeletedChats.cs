@@ -320,7 +320,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         && Path.GetFullPath(file).Split(Path.DirectorySeparatorChar).Any(ClaudeChats.Lists.Contains);
 
     /// The record first. Only names with exactly this ID, never what several conversations share, such as the project's memory.
-    private static (List<string> Files, List<string> Folders) Belonging(Chat chat)
+    internal static (List<string> Files, List<string> Folders) Belonging(Chat chat, bool forCopy = false)
     {
         var home = Files.Full(TokenRecords.Home(chat.Home));
         var project = Path.GetDirectoryName(Files.Full(chat.File))!;
@@ -329,7 +329,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         files.AddRange(Directory.EnumerateFiles(project, chat.Id + ".*").Where(f => Path.GetFileName(f).StartsWith(chat.Id + ".", StringComparison.OrdinalIgnoreCase) && !Files.Same(f, chat.File)));
         Add(Path.Combine(project, chat.Id));
         // One that was copied to another project by hand uses the same ones.
-        if (!HasOther(chat, home)) foreach (var name in Beside) Add(Path.Combine(home, name, chat.Id));
+        if (forCopy || !HasOther(chat, home)) foreach (var name in Beside) Add(Path.Combine(home, name, chat.Id));
         foreach (var file in files) if (File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint)) throw Linked();
         return (files, folders);
 
@@ -343,10 +343,18 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         }
     }
 
-    private static GraftException Linked() => new("A folder of this conversation is a link to another place, so OmniGraft doesn't delete it.");
+    /// All that a copy of a conversation of Claude needs, its record first. When Claude Code shortened it, it can begin in the record of another ID.
+    internal static IReadOnlyList<string> Together(Chat chat)
+    {
+        var parts = ChatReader.For(chat.Home).Parts(chat);
+        return Belonging(chat, forCopy: true).Files.Concat(parts.Select(p => Files.Full(p.File)).Where(f => !Files.Same(f, chat.File))
+            .SelectMany(f => Belonging(chat with { Id = Path.GetFileNameWithoutExtension(f), File = f }, forCopy: true).Files)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static GraftException Linked() => new("A folder of this conversation is a link to another place, so OmniGraft leaves it alone.");
 
     /// Whether the folder, or one between it and the home, leads elsewhere.
-    private static bool HasLink(string folder, string home)
+    internal static bool HasLink(string folder, string home)
     {
         for (var at = folder; at is not null && Files.IsInside(at, home) && !Files.Same(at, home); at = Path.GetDirectoryName(at))
             if (Directory.Exists(at) && Files.IsLink(at)) return true;
@@ -372,6 +380,8 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
 
     private static GraftException CodexIsOpen(Chat chat) => new($"ChatGPT is open for “{(chat.Home.IsDefault ? "Default" : chat.Home.Name)}”. Close it first.");
 
+    internal static void RefuseIfInUse(Chat chat, IEnumerable<string> files) { if (chat.Home.Provider == Provider.ChatGpt) RefuseIfWritten(files); else RefuseIfOpen(chat); }
+
     /// Codex holds the record of an open conversation for writing.
     private static void RefuseIfWritten(IEnumerable<string> files)
     {
@@ -382,7 +392,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
 
     private static void RefuseIfOpen(Chat chat)
     {
-        if (ChatResume.IsOpenInClaude(chat) is not { } open) throw new GraftException("OmniGraft can't tell whether this conversation is open in Claude Code, so it wasn't deleted. Try again some minutes after it was last used.");
+        if (ChatResume.IsOpenInClaude(chat) is not { } open) throw new GraftException("OmniGraft can't tell whether this conversation is open in Claude Code, so nothing was done. Try again some minutes after it was last used.");
         if (open) throw new GraftException("This conversation is open in Claude Code. Close it there first.");
     }
 
@@ -411,7 +421,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         return (size, Convert.ToHexString(hash.GetHashAndReset()));
     }
 
-    private static string HashOf(string file) { using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return Convert.ToHexString(SHA256.HashData(stream)); }
+    internal static string HashOf(string file) { using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return Convert.ToHexString(SHA256.HashData(stream)); }
 
     private static bool IsSame(Item item)
     {
@@ -485,6 +495,23 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         foreach (var folder in journal.Folders.OrderByDescending(f => f.Length))
             try { Directory.Delete(folder); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// The hash of what was copied, or null when the same file is there already. Another one there is never written over. Check comes before it gets its name, with that hash.
+    internal static string? CopyWhole(string from, string to, DateTime written, Action<string>? check)
+    {
+        if (Path.Exists(to)) return File.Exists(to) && new FileInfo(to).Length == new FileInfo(from).Length && HashOf(to) == HashOf(from) ? null : throw new GraftException("That account has other files of a conversation with this ID, so nothing was copied.");
+        var made = Path.Combine(Path.GetDirectoryName(to)!, Begun + Guid.NewGuid().ToString("N")[..8] + Unfinished);
+        try
+        {
+            var hash = Copy(from, made).Hash;
+            if (HashOf(made) != hash) throw new IOException("The copy differs from the file.");
+            File.SetLastWriteTimeUtc(made, written);
+            check?.Invoke(hash);
+            File.Move(made, to);
+            return hash;
+        }
+        finally { if (File.Exists(made)) File.Delete(made); }
     }
 
     /// Never over another file. It has its name only when it is whole.

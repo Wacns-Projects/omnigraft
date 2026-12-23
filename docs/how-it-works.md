@@ -487,6 +487,16 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - This is no secure erase. The prompts you typed stay in Claude Code's `history.jsonl`, what it noted in a project's memory stays, and deleted conversations take up room until you choose **Delete for good**, which moves them to the Recycle Bin. When the bin can't take one, it stays.
 - Removing an account with its files moves its deleted conversations to the Recycle Bin.
 
+**Organise > Copy to another account** copies conversations of Claude or ChatGPT into another account of the same app.
+
+- The original is only read. The copy is compared with it, and nothing that is there already is written over. From then on they are two conversations.
+- Whoever goes on with the copy sends its text to that account. **Tokens and cost** counts it for both accounts.
+- An open conversation is refused, and so is one of ChatGPT that begins in another conversation.
+- Claude Code finds the copy with `claude --resume`. The Claude app doesn't list it.
+- Codex's own program puts the copy in ChatGPT's list.
+
+**Organise > Show in ChatGPT again** is there for conversations that are archived or that say **not in ChatGPT's list**. Codex's own program puts them back in it.
+
 **Exports** in the conversation list opens the file claude.ai or chatgpt.com sends when you ask for your data (in their settings): the ZIP, or the `conversations.json` in it. Several parts of one export can be opened at once.
 
 - Only `conversations.json` and `conversations-000.json` and so on are read, never the files with your name, email and sign-ins. Nothing is sent, and your file isn't changed.

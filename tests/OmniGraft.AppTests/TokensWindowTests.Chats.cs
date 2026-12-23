@@ -55,6 +55,39 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void A_conversation_is_copied_to_another_account_and_shown_in_ChatGPT_again() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { ChatGpts = { ["second"] = null } };
+        var main = new MainModel(backend);
+        await main.LoadAsync();
+        var home = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "og-none");
+        var account = backend.Accounts().First(a => a is { Provider: Provider.ChatGpt }) with { HomeDir = home };
+        const string id = "00000000-0000-4000-8000-000000000001";
+        backend.Conversations[account.Name] = new([ChatsModelTests.Made(account, id, "Trip", 3) with { File = System.IO.Path.Combine(home, "sessions", id + ".jsonl"), IsUnlisted = true }]);
+        var model = main.Chats();
+        var window = Shown(model, 700, 700);
+        await Until(window, () => model.Rows.Count == 1);
+        MenuItem Item(string text) => window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == text);
+        Assert.Contains("not in ChatGPT’s list", model.Rows[0].Detail);
+        var target = Item("_Copy to another account").Items.Cast<MenuItem>().First();
+        var asked = "";
+        window.Confirm = (_, text) => { asked = text; return false; };
+        target.RaiseEvent(new(MenuItem.ClickEvent));
+        Assert.StartsWith("Copy “Trip” to ChatGPT: ", asked);
+        Assert.Contains("sends its text to that account", asked);
+        Assert.Empty(backend.Copied);
+        window.Confirm = (_, _) => true;
+        target.RaiseEvent(new(MenuItem.ClickEvent));
+        await Until(window, () => model.Kept.StartsWith("1 conversation is copied"));
+        Assert.StartsWith(id + " to ", Assert.Single(backend.Copied));
+        await Settle(window);
+        Item("Show in Chat_GPT again").RaiseEvent(new(MenuItem.ClickEvent));
+        await Until(window, () => model.Kept.Contains("list again"));
+        Assert.Equal(id + " shown", backend.Copied[^1]);
+        window.Close();
+    });
+
+    [Fact]
     public void Conversations_are_deleted_and_restored_from_the_menu() => OnWindowThread(async () =>
     {
         var backend = new FakeBackend { DeletingNotes = ["Another conversation goes on from this one."] };

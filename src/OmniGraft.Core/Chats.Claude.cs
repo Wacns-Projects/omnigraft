@@ -100,6 +100,8 @@ internal sealed partial class ClaudeChats : ChatReader
     internal static readonly string[] Lists = ["claude-code-sessions", "local-agent-mode-sessions"];
 
     /// The files of that list, each with the id of its chat.
+    internal static bool Has(Account account, string id) => Path.Combine(TokenRecords.Home(account), "projects") is var projects && Directory.Exists(projects) && Directory.EnumerateDirectories(projects).Any(p => File.Exists(Path.Combine(p, id + ".jsonl")));
+
     internal static IEnumerable<(string File, string Id, JsonElement Entry)> Entries(Account account)
     {
         var options = new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };

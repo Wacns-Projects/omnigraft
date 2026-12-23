@@ -43,7 +43,7 @@ internal sealed partial class CodexChats : ChatReader
                 }
                 var chat = new Chat(account, thread.Key, record.File.FullName, "", Plain(about.Folder), about.Last)
                 {
-                    Started = about.Started, Branch = about.Branch, Archived = about.Archived, Size = record.File.Length,
+                    Started = about.Started, Branch = about.Branch, Archived = about.Archived, Size = record.File.Length, IsUnlisted = row is null && rows.Count > 0,
                 };
                 var title = new[] { about.Name, names.GetValueOrDefault(thread.Key), about.Title, about.Preview }
                     .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t) && !AppText.IsFromCodex(t)) ?? FirstPrompt(chat, row is not null, cancel);
@@ -295,7 +295,12 @@ internal sealed partial class CodexChats : ChatReader
     }
 
     /// Its files and those of every helper agent under it, its own first: all that Codex removes with it.
-    internal static IReadOnlyList<string> Belonging(Chat chat, CancellationToken cancel)
+    internal static IReadOnlyList<string> Belonging(Chat chat, CancellationToken cancel) => FilesOf(chat, forCopy: false, cancel);
+    /// The same files, all that a copy needs.
+    internal static IReadOnlyList<string> Together(Chat chat, CancellationToken cancel) => FilesOf(chat, forCopy: true, cancel);
+    internal static bool Has(Account account, string id) => Records(account).Any(r => r.Id.Equals(id, StringComparison.OrdinalIgnoreCase));
+
+    private static IReadOnlyList<string> FilesOf(Chat chat, bool forCopy, CancellationToken cancel)
     {
         var (records, heads) = (Records(chat.Home).ToList(), new Dictionary<Record, Head>());
         Crew.ForEachFile(records, r => r.File.FullName, record =>
@@ -308,7 +313,9 @@ internal sealed partial class CodexChats : ChatReader
         for (var next = new Queue<string>(ids); next.TryDequeue(out var id);)
             foreach (var child in under[id]) if (ids.Add(child)) next.Enqueue(child);
         var its = records.Where(r => ids.Contains(r.Id)).OrderBy(r => !Files.Same(r.File.FullName, chat.File)).ThenBy(r => !r.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (heads.Any(h => !ids.Contains(h.Key.Id) && h.Value.Base is { } from && its.Any(r => r.Id.Equals(from.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(from.Id, StringComparison.OrdinalIgnoreCase))))
+        if (forCopy && heads.Any(h => ids.Contains(h.Key.Id) && h.Value.Base is { } start && !its.Any(r => r.Id.Equals(start.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(start.Id, StringComparison.OrdinalIgnoreCase))))
+            throw new GraftException("This conversation begins in another one and couldn't be read without it, so it wasn't copied.");
+        if (!forCopy && heads.Any(h => !ids.Contains(h.Key.Id) && h.Value.Base is { } from && its.Any(r => r.Id.Equals(from.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(from.Id, StringComparison.OrdinalIgnoreCase))))
             throw new GraftException("Another conversation goes on from this one and couldn't be read without it, so it wasn't deleted. Delete that one first.");
         foreach (var record in its)
         {
@@ -316,7 +323,7 @@ internal sealed partial class CodexChats : ChatReader
             using var stream = ChatFiles.Open(record.File.FullName, out _);
             var apart = false;
             TokenRecords.EachLine(stream, (line, _) => !(apart = line.Span.IndexOf("@codex-rollout-image:"u8) >= 0), cancel);
-            if (apart) throw new GraftException("Codex keeps pictures of this conversation in a way that OmniGraft can't restore, so it wasn't deleted. You can delete it in ChatGPT.");
+            if (apart) throw new GraftException(forCopy ? "Codex keeps pictures of this conversation in a way that OmniGraft can't copy, so it wasn't copied." : "Codex keeps pictures of this conversation in a way that OmniGraft can't restore, so it wasn't deleted. You can delete it in ChatGPT.");
         }
         return its.Select(r => Files.Full(r.File.FullName)).ToList();
     }
@@ -332,7 +339,7 @@ internal sealed partial class CodexChats : ChatReader
             using var database = Sqlite.Open(file);
             return database.HasColumn("thread_spawn_edges", "child_thread_id") ? database.Read("SELECT parent_thread_id, child_thread_id FROM thread_spawn_edges", row => (row.Text(0), row.Text(1) ?? "")) : [];
         }
-        catch (IOException) { throw new GraftException("Codex's list of conversations couldn't be read, so nothing was deleted. Try again in a moment."); }
+        catch (IOException) { throw new GraftException("Codex's list of conversations couldn't be read, so nothing was done. Try again in a moment."); }
     }
 
     /// The name a person gave it, or null.

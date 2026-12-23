@@ -27,8 +27,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.4 | Working agents | Done |
 | 0.4.5 | Alerts from agents | Done |
 | 0.4.6 | Order in conversations | Done |
-| 0.4.7 | Moving and restoring conversations | 3 |
-| 0.4.8 | Shared conversations | 4 |
+| 0.4.7 | Moving and restoring conversations | 1 |
+| 0.4.8 | Shared conversations | 5 |
 | 0.4.9 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -249,8 +249,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.4.7: Moving and restoring conversations
 
 - [x] **Delete or restore conversations**: Removes chosen conversations of Claude and ChatGPT from the PC, and brings deleted ones back.
-- [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
-- [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
+- [x] **Copy chats from another account**: Copies conversations of Claude or ChatGPT into another account of the same app.
+- [x] **Bring back missing conversations**: Marks ChatGPT conversations that still exist on the PC but are missing from the app's list, and shows them again, also out of the archive.
 - [x] **Resume in another folder**: Continues a Claude or ChatGPT conversation in a folder you choose, also when its own is gone.
 - [ ] **Take conversations to another PC**: Saves chosen conversations in one file, and adds them to an account on another PC.
 - [x] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux while it runs, and counts their tokens too.
@@ -262,6 +262,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
+- [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
 - [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 
 ## 0.4.9: Answers from outside the app

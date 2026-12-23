@@ -213,15 +213,41 @@ internal partial class ChatsWindow : Window
                 var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{copies.Count:N0} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{last:N0} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
                 if (MessageBox.Show(this, text, "Delete copy", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.ForgetKeptAsync(copies);
             });
+        var all = its.Select(r => r.Chat).ToList();
+        if (all.Count(ChatCopies.CanShow) is > 0 and var lost) Add(its.Count > 1 ? $"Show {Many(lost)} in Chat_GPT again" : "Show in Chat_GPT again", async () => await model.ShowInAppAsync(all));
+        if (model.TargetsFor(all) is { Count: > 0 } targets)
+        {
+            var copy = new MenuItem { Header = many.Length > 0 ? $"_Copy{many} to another account" : "_Copy to another account" };
+            foreach (var target in targets)
+            {
+                // An underscore in a name would be taken for a key.
+                var item = new MenuItem { Header = ChatsModel.TitleOf(target).Replace("_", "__") + "…" };
+                item.Click += async (_, _) => await CopyAsync(all, target);
+                copy.Items.Add(item);
+            }
+            menu.Items.Add(copy);
+        }
         if (its.Select(r => r.Chat).Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(chats.Count > 1 ? $"_Delete {chats.Count:N0} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
         return menu;
+    }
+
+    private static string Many(int count) => count == 1 ? "1 conversation" : $"{count:N0} conversations";
+    private static string NameOf(IReadOnlyList<Chat> chats) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(chats[0].Title, 80) : "Without a title")}”";
+
+    private async Task CopyAsync(IReadOnlyList<Chat> chats, Account target)
+    {
+        var (it, its) = chats.Count == 1 ? ("it", "its") : ("them", "their");
+        if (Confirm(chats.Count == 1 ? "Copy conversation" : "Copy conversations", $"Copy {NameOf(chats)} to {ChatsModel.TitleOf(target)}?\n\nWhoever goes on with {it} there sends {its} text to that account. The originals stay as they are, and what is added to one isn’t added to the other.\n\nTokens and cost counts {(chats.Count == 1 ? "it" : "them")} for both accounts."))
+            await model.CopyAsync(chats, target);
     }
 
     private async Task DeleteAsync(IReadOnlyList<Chat> chats)
     {
         if (await model.NotesOnDeletingAsync(chats) is not { } notes) return;
-        var (one, they) = (chats.Count == 1, chats.Count == 1 ? "It goes" : "They go");
-        var text = $"Delete {(one ? $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(chats[0].Title, 80) : "Without a title")}”" : $"{chats.Count:N0} conversations")}?\n\n{they} from Claude Code and the Claude app’s list, with {(one ? "its" : "their")} helper agents and the earlier versions of files that Claude Code saved. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nThe prompts you typed stay in Claude Code’s own history.";
+        var one = chats.Count == 1;
+        var (claude, codex) = (chats.Any(c => c.Home.Provider == Provider.Claude), chats.Any(c => c.Home.Provider == Provider.ChatGpt));
+        var place = claude && codex ? "Claude Code, Codex and the lists of their apps" : codex ? "Codex and ChatGPT’s list" : "Claude Code and the Claude app’s list";
+        var text = $"Delete {NameOf(chats)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {(claude && codex ? "Claude Code and Codex" : codex ? "Codex" : "Claude Code")}.";
         if (Confirm(one ? "Delete conversation" : "Delete conversations", string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
     }
 
