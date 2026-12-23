@@ -150,7 +150,10 @@ public sealed class AgentGuardTests : IDisposable
         Add("assistant", "Done", new { input_tokens = 0, output_tokens = 1_000_000 });
         now += TimeSpan.FromHours(2);
         Assert.Empty(Look());
+        var changed = File.GetLastWriteTimeUtc(file);
         Add("assistant", "Done", new { input_tokens = 0, output_tokens = 1_000_000 });
+        // As when both are written at almost the same moment.
+        File.SetLastWriteTimeUtc(file, changed);
         // Not counted at every look.
         Assert.Empty(Look());
         now += TimeSpan.FromMinutes(6);
