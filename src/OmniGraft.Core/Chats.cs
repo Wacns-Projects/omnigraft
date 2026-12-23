@@ -64,6 +64,9 @@ internal abstract class ChatReader
         _ => new AntigravityChats(),
     };
 
+    /// Stops what is looked up in a file before its steps are read.
+    public CancellationToken Cancel { get; set; }
+
     /// A file that can't be read is counted and never stops the rest. A missing folder means no chats.
     public abstract ChatList List(Account account, CancellationToken cancel);
 
@@ -112,6 +115,7 @@ public static class ChatFiles
     internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null)
     {
         reader ??= ChatReader.For(chat.Home.Provider);
+        reader.Cancel = cancel;
         var parts = reader.Parts(chat);
         for (var i = 0; i < parts.Count; i++)
         {

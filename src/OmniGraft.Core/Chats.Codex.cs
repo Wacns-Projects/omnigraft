@@ -15,6 +15,8 @@ internal sealed partial class CodexChats : ChatReader
 
     /// Until something else is known, every line may hold a step.
     private bool older = true;
+    /// How far in a file its kind is looked for. A title needs only the beginning.
+    private long far = long.MaxValue;
 
     public override ChatList List(Account account, CancellationToken cancel)
     {
@@ -179,7 +181,7 @@ internal sealed partial class CodexChats : ChatReader
                 if (step.Kind == StepKind.Prompt) prompt = step.Text;
                 else if (command.Length == 0 && step is { Kind: StepKind.Note, Name: TypedCommand }) command = step.Text;
                 return prompt.Length == 0 && step.Place.Offset < FarForATitle;
-            }, null, cancel);
+            }, null, cancel, reader: new CodexChats { far = FarForATitle });
         }
         catch (Exception e) when (isKnown && e is not OperationCanceledException) { }
         return prompt.Length > 0 ? prompt : command;
@@ -218,7 +220,7 @@ internal sealed partial class CodexChats : ChatReader
     }
 
     /// The file that has the lines before the ordinal. When several do, it is the one with a line that ends just there.
-    private static (string File, Head Head)? BaseOf(IEnumerable<Record> files, long end, long offset)
+    private (string File, Head Head)? BaseOf(IEnumerable<Record> files, long end, long offset)
     {
         var fit = new List<(string File, Head Head)>();
         foreach (var record in files.OrderByDescending(r => r.Name, StringComparer.Ordinal))
@@ -242,10 +244,10 @@ internal sealed partial class CodexChats : ChatReader
                     if (at < offset) return true;
                     if (at == offset && TokenRecords.Parse(line) is { } parsed) using (parsed) found = parsed.RootElement.Field("ordinal").Number() == end;
                     return false;
-                }, default);
+                }, Cancel);
                 return found || read == offset;
             }
-            catch (Exception) { return false; }
+            catch (Exception e) when (e is not OperationCanceledException) { return false; }
         }
     }
 
@@ -257,14 +259,14 @@ internal sealed partial class CodexChats : ChatReader
         return line => StepsOf(line, sent);
     }
 
-    private static bool HasItems(string file)
+    private bool HasItems(string file)
     {
         if (HeadOf(file)?.Meta.Field("history_mode").Text() == "paginated") return true;
         var found = false;
         using var stream = ChatFiles.Open(file, out _);
         // Some older files have a plan as their only item, so it takes something that was said.
-        TokenRecords.EachLine(stream, (line, _) => !(found = line.Span.IndexOf("\"item_completed\""u8) >= 0
-            && (line.Span.IndexOf("\"UserMessage\""u8) >= 0 || line.Span.IndexOf("\"AgentMessage\""u8) >= 0)), default);
+        TokenRecords.EachLine(stream, (line, at) => at < far && !(found = line.Span.IndexOf("\"item_completed\""u8) >= 0
+            && (line.Span.IndexOf("\"UserMessage\""u8) >= 0 || line.Span.IndexOf("\"AgentMessage\""u8) >= 0)), Cancel);
         return found;
     }
 

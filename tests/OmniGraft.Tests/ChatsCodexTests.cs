@@ -494,6 +494,30 @@ public sealed class ChatsCodexTests : IDisposable
         Assert.True(reader.MayHoldSteps(sent));
     }
 
+    /// The first look at an older file goes through all of it.
+    [Fact]
+    public void TheFirstLookAtAFileCanBeStopped()
+    {
+        Save(1, Meta(1, ("history_mode", "legacy")) + Sent("message", ("role", "user"), ("content", new[] { new { type = "input_text", text = "Why?" } })));
+        var chat = Only();
+        using var stop = new CancellationTokenSource();
+        var reader = new CodexChats();
+        ChatFiles.EachStep(chat, null, _ => true, null, stop.Token, reader: reader);
+        stop.Cancel();
+        Assert.Throws<OperationCanceledException>(() => reader.Steps(new(chat.File)));
+    }
+
+    /// Seen by a packed file whose end is missing: it can only be listed when that isn't read.
+    [Fact]
+    public void ATitleNeedsOnlyTheBeginningOfAnOlderFile()
+    {
+        var packed = Save(Name(1) + ".zst", Meta(1, ("history_mode", "legacy")) + Sent("message", ("role", "user"), ("content", new[] { new { type = "input_text", text = "Why?" } }))
+            + string.Concat(Enumerable.Range(0, 40_000).Select(_ => Sent("message", ("role", "assistant"), ("content", new[] { new { type = "output_text", text = Guid.NewGuid().ToString() } })))));
+        File.WriteAllBytes(packed, File.ReadAllBytes(packed)[..^1000]);
+        Assert.Equal("Why?", Only().Title);
+        Assert.ThrowsAny<Exception>(() => Read(Only()));
+    }
+
     [Fact]
     public void ListingCanBeStopped() => Assert.Throws<OperationCanceledException>(() => ChatFiles.List(account, new(true)));
 
