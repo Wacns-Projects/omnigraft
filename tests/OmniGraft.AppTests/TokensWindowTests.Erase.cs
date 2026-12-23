@@ -45,6 +45,13 @@ public sealed partial class TokensWindowTests
                 erase.RaiseEvent(new(MenuItem.ClickEvent));
                 await Settled();
             }
+            async Task PressOn()
+            {
+                on.RaiseEvent(new(ButtonBase.ClickEvent));
+                // It loses the keyboard until there is an answer, which takes as long as the erasing.
+                for (var i = 0; i < 1000 && model.IsOff && !on.IsKeyboardFocused; i++) await Task.Delay(10);
+                await Settled();
+            }
             budget.Focus();
             await Erase(sure: false);
             Assert.Equal((model.EraseQuestion, false, false, true), (asked, model.IsOff, card.IsVisible, model.HasUse));
@@ -60,21 +67,18 @@ public sealed partial class TokensWindowTests
             }
             Fits();
 
-            on.RaiseEvent(new(ButtonBase.ClickEvent));
-            await Settled();
+            await PressOn();
             Assert.Equal((true, true, true), (model.IsOff, answer.IsVisible, on.IsKeyboardFocused));
             Assert.StartsWith("Counting is off, but 12 files", answer.Text);
             Fits();
             backend.EraseProblem = null;
 
             backend.ChoicesProblem = new GraftException("The file can't be read.");
-            on.RaiseEvent(new(ButtonBase.ClickEvent));
-            await Settled();
+            await PressOn();
             Assert.Equal(("The file can't be read.", true, true), (answer.Text, answer.IsVisible, on.IsKeyboardFocused));
             Fits();
             backend.ChoicesProblem = null;
-            on.RaiseEvent(new(ButtonBase.ClickEvent));
-            await Settled();
+            await PressOn();
             Assert.Equal((false, false, true), (model.IsOff, card.IsVisible, budget.IsVisible));
             window.Close();
         }

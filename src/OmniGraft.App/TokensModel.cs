@@ -567,7 +567,11 @@ internal sealed class TokensModel : Observable
         return (first, end, (end - first).Days);
     }
 
-    private async Task ShowAsync()
+    /// What is being added up now. A box that is ticked can't wait for it, but a test can.
+    internal Task Showing { get; private set; } = Task.CompletedTask;
+    private Task ShowAsync() => Showing = AddUpAsync();
+
+    private async Task AddUpAsync()
     {
         var turn = ++asked;
         var (uses, moment, running, paid, choice) = (Chosen(), now(), windows(), plans(), (split, byPrice, openChat, prices));
