@@ -97,14 +97,24 @@ internal partial class TokensWindow : Window
                 nameof(TokensModel.DateProblem) when model.DateProblem.Length > 0 => DateText,
                 _ => null,
             };
-            if (text is not null)
-                (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            if (text is not null) Tell(text);
+        };
+        Calendar.Moved += () =>
+        {
+            // With large text the two can be far apart. The square matters most, so it comes last.
+            DayText.BringIntoView();
+            Scroller.UpdateLayout();
+            Calendar.ShowChosen();
+            Tell(DayText);
         };
         Closed += (_, _) => model.Close();
     }
 
     /// The figures of a line go under its name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    private static void Tell(UIElement text) =>
+        (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
     private static UIElement? Holder(IInputElement held) => held as UIElement ?? (held as Hyperlink)?.Parent as UIElement;
 

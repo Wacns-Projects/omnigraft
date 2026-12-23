@@ -647,6 +647,80 @@ public sealed class TokensWindowTests
     });
 
     [Theory]
+    [InlineData(304, 1)]
+    [InlineData(460, 1)]
+    [InlineData(580, 2)]
+    [InlineData(920, 2)]
+    public void Every_day_of_the_calendar_is_in_sight_and_in_reach_of_the_keyboard(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var (backend, time) = (new DemoBackend(), DateTimeOffset.Now);
+            var model = new TokensModel(backend, backend.Accounts, () => time, default);
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            window.Show();
+            async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            while (!model.CanCount) await Task.Delay(20);
+            await Settle();
+            var (calendar, text, scroller) = ((ActivityGrid)window.FindName("Calendar"), (TextBlock)window.FindName("DayText"), (ScrollViewer)window.FindName("Scroller"));
+            Assert.True(calendar.IsVisible);
+            var places = ActivityGrid.Places.In(calendar.ActualWidth, model.Year!.Count);
+            Assert.All(Enumerable.Range(0, model.Year.Count).Select(places.Of), r => Assert.True(r.Right <= calendar.ActualWidth + 0.5 && r.Bottom <= calendar.ActualHeight + 0.5));
+            var card = Inside<Border>(window).Last(b => b.IsAncestorOf(calendar));
+            Assert.InRange(calendar.TransformToAncestor(card).TransformBounds(new(calendar.RenderSize)).Right, 0, card.ActualWidth);
+
+            // One stop for Tab, whose name is the summary.
+            var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(calendar);
+            Assert.Equal((model.YearText, true), (peer.GetName(), peer.IsKeyboardFocusable()));
+            Assert.Empty(Inside<UIElement>(calendar));
+            ((UIElement)window.FindName("SplitChoice")).Focus();
+            for (var i = 0; i < 200 && FocusManager.GetFocusedElement(window) != calendar; i++) ((UIElement)FocusManager.GetFocusedElement(window)).MoveFocus(new(FocusNavigationDirection.Next));
+            Assert.Same(calendar, FocusManager.GetFocusedElement(window));
+
+            var last = model.Year.Count - 1;
+            void Is(int day) => Assert.Equal((model.Year[day], model.Year[day].ToString()), (calendar.Chosen, text.Text));
+            async Task Press(Key key, int day)
+            {
+                var pressed = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(calendar), 0, key) { RoutedEvent = Keyboard.KeyDownEvent };
+                calendar.RaiseEvent(pressed);
+                await Settle();
+                Assert.True(pressed.Handled);
+                Is(day);
+                var square = calendar.TransformToAncestor(scroller).TransformBounds(places.Of(day));
+                Assert.True(square.Top >= -0.5 && square.Bottom <= scroller.ViewportHeight + 0.5, $"{key}: {square} in {scroller.ViewportHeight}");
+            }
+            Is(last);
+            await Press(Key.Down, last);
+            await Press(Key.Up, last - 1);
+            await Press(Key.Left, last - 8);
+            await Press(Key.Right, last - 1);
+            await Press(Key.Home, 0);
+            await Press(Key.Left, 0);
+            await Press(Key.Right, 7);
+
+            // The same day stays chosen after a count, and the mouse chooses too, also from a gap.
+            var date = calendar.Chosen!.Date;
+            await model.CountAsync();
+            await Settle();
+            Assert.Equal((date, calendar), (calendar.Chosen.Date, FocusManager.GetFocusedElement(window)));
+            var place = places.Of(10);
+            calendar.Point(new(place.Right + 0.5, place.Top + 3));
+            Is(10);
+
+            // Today moves on at midnight, unless another day was chosen.
+            await Press(Key.End, last);
+            time = time.AddDays(1);
+            await model.LookAgainAsync();
+            await Settle();
+            Is(model.Year.Count - 1);
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
     [InlineData("en-GB")]
     [InlineData("th-TH")]
     [InlineData("ar-SA")]

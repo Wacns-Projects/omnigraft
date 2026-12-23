@@ -55,6 +55,7 @@ internal sealed class TokensModel : Observable
     private readonly Dictionary<string, TokenCount> counted = [];
     private DateTimeOffset? done;
     private View view = Nothing;
+    private ActivityYear? year;
     private Period period = Period.Month;
     private SplitBy split;
     private string account = Every, state = "", problem = "";
@@ -158,6 +159,12 @@ internal sealed class TokensModel : Observable
     /// Lists the replies of a chat in place of the chats, until something else is chosen.
     public Task OpenChatAsync(string chat) { openChat = chat; return ShowAsync(); }
     public Task CloseChatAsync() { openChat = null; return ShowAsync(); }
+
+    /// The calendar follows the account and the measure, but not the period.
+    public IReadOnlyList<ActivityDay>? Year => year?.Days;
+    public bool HasYear => year is { ActiveDays: > 0 };
+    public string YearText => year?.Summary ?? "";
+    public string YearNote => $"A stronger colour means {(byPrice ? "a higher price" : "more tokens")}. {year?.Note}".TrimEnd();
 
     public string ChartName => byPrice ? "Estimated API price over time" : "Tokens over time";
     public bool HasUse => view.Lines.Count > 0;
@@ -274,10 +281,12 @@ internal sealed class TokensModel : Observable
         var turn = ++asked;
         var (uses, time, choice) = (Chosen(), now().LocalDateTime, (split, byPrice, openChat));
         var (first, end, days) = Start(time);
+        var weekStart = System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.FirstDayOfWeek;
         // Hundreds of thousands of replies take a moment to add up.
-        var made = await Task.Run(() => Make(uses, time, first, end, days, choice.split, choice.byPrice, choice.openChat));
+        var (made, madeYear) = await Task.Run(() => (Make(uses, time, first, end, days, choice.split, choice.byPrice, choice.openChat),
+            ActivityYear.Of(uses.SelectMany(a => a.Count.Uses), uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max(), DateOnly.FromDateTime(time), choice.byPrice, weekStart)));
         if (turn != asked) return; // Something else was chosen meanwhile.
-        view = made with { Made = time };
+        (view, year) = (made with { Made = time }, madeYear);
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
@@ -383,7 +392,7 @@ internal sealed class TokensModel : Observable
         $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}";
 
     /// "+" where part of the tokens has no known price, and nothing where none has.
-    private static string PriceOf(TokenSum sum) => sum.Unpriced == sum.Total ? "" : Wording.Dollars(sum.Cost) + (sum.Unpriced > 0 ? "+" : "");
+    internal static string PriceOf(TokenSum sum) => sum.Unpriced == sum.Total ? "" : Wording.Dollars(sum.Cost) + (sum.Unpriced > 0 ? "+" : "");
 
     private static string Folder(string path) => path.Length == 0 ? "Project not recorded"
         : path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;

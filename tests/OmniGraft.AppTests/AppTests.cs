@@ -1847,6 +1847,32 @@ public class AppTests
     }
 
     [Fact]
+    public async Task The_calendar_follows_the_account_and_the_measure_but_not_the_period()
+    {
+        var (time, backend) = (Now, new FakeBackend { Whole = Now.AddDays(-30) });
+        backend.Tokens["work"] = [Used(Now.AddDays(-40), 1000), Used(Now.AddDays(-39), 9000, "someone-else")];
+        backend.Tokens["default"] = [Used(Now.AddDays(-1), 5000)];
+        var all = backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList();
+        var model = new TokensModel(backend, () => all, () => time, default) { Period = Period.Today };
+        Assert.False(model.HasYear);
+        await model.CountAsync();
+        Assert.True(model.IsEmpty && model.HasYear);
+        ActivityDay Day(int ago) => model.Year![^(ago + 1)];
+        Assert.Equal((3, 1, 4, 0), (Day(40).Level, Day(39).Level, Day(1).Level, Day(0).Level));
+        Assert.StartsWith("Used on at least 3 days. Streak now: 1 day.", model.YearText);
+        Assert.StartsWith("A stronger colour means a higher price. Complete since ", model.YearNote);
+        model.ByPrice = false;
+        await Until(() => Day(39).Level == 4);
+        Assert.StartsWith("A stronger colour means more tokens.", model.YearNote);
+        model.Account = model.AccountChoices.First(a => a.Value == "Claude: work").Key;
+        await Until(() => model.YearText.StartsWith("Used on at least 2 days. No streak now."));
+        var today = model.Year![^1].Date;
+        time = time.AddDays(1);
+        await model.LookAgainAsync();
+        Assert.Equal(today.AddDays(1), model.Year[^1].Date);
+    }
+
+    [Fact]
     public async Task An_account_removed_while_tokens_are_counted_is_left_out()
     {
         var backend = new FakeBackend();

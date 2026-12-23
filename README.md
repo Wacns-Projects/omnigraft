@@ -48,6 +48,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 **Tokens and cost**
 - Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
+- See a year of activity at a glance, with your streaks of days in a row.
 - Look at today, the last 7 or 30 days, all time or your own dates.
 - See what they would cost through the API, how much came from the cache and how that
   compares with the period before.
@@ -55,7 +56,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
-  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day and a list by account">
+  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account and a calendar of the last year">
 </picture>
 
 The account you already use in each app is listed as `default`. OmniGraft can open it, but

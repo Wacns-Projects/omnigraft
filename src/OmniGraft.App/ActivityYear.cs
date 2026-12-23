@@ -1,0 +1,64 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>One day of the calendar. Level is 0 without use, and otherwise 1 to 4 compared with the other days of the year.</summary>
+internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
+{
+    public override string ToString()
+    {
+        var day = Date.ToDateTime(default).ToString("ddd d MMM yyyy", Wording.Dates);
+        if (Sum.Replies == 0) return $"{day}: nothing";
+        var price = TokensModel.PriceOf(Sum);
+        return $"{day}: {Wording.Tokens(Sum.Total)} tokens, {(price.Length > 0 ? price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Sum.Replies:N0} replies")}";
+    }
+}
+
+/// <summary>The 53 weeks up to today, from the first day of a week. A streak is days in a row with a reply.
+/// CountedFrom is the first full day, and before it some replies may be missing.</summary>
+internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveDays, int Current, int Longest, DateOnly? CountedFrom)
+{
+    private const int Weeks = 53;
+
+    public static ActivityYear Of(IEnumerable<TokenUse> uses, DateTimeOffset whole, DateOnly today, bool byPrice, DayOfWeek weekStart, TimeZoneInfo? zone = null)
+    {
+        DateTime Here(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, zone ?? TimeZoneInfo.Local).DateTime;
+        var first = today.AddDays(-((today.DayOfWeek - weekStart + 7) % 7) - 7 * (Weeks - 1));
+        var sums = uses.GroupBy(u => DateOnly.FromDateTime(Here(u.At))).Where(g => g.Key >= first && g.Key <= today).ToDictionary(g => g.Key, g => TokenSum.Of(g));
+        double Measure(TokenSum sum) => byPrice ? sum.Cost : sum.Total;
+        var measures = sums.Values.Select(Measure).ToList();
+        // Quarters of the days with use, so that one very busy day doesn't make all others look the same.
+        int Level(TokenSum sum) => Measure(sum) is > 0 and var much ? (int)Math.Ceiling(4.0 * measures.Count(m => m <= much) / measures.Count) : 1;
+
+        var none = TokenSum.Of([]);
+        var days = new List<ActivityDay>();
+        int running = 0, longest = 0, current = 0;
+        for (var day = first; day <= today; day = day.AddDays(1))
+        {
+            var used = sums.TryGetValue(day, out var sum);
+            days.Add(new(day, sum ?? none, used ? Level(sum!) : 0));
+            running = used ? running + 1 : 0;
+            longest = Math.Max(longest, running);
+            // Today has only begun, so a day without use yet doesn't end it.
+            if (used || day < today) current = running;
+        }
+        var from = Here(whole);
+        // A day that was counted only from some hour on isn't complete.
+        return new(days, sums.Count, current, longest, from > first.ToDateTime(default) ? DateOnly.FromDateTime(from.AddDays(1).AddTicks(-1)) : null);
+    }
+
+    public string Summary
+    {
+        get
+        {
+            static string Count(int days) => days == 1 ? "1 day" : $"{days:N0} days";
+            var least = CountedFrom is null ? "" : "at least ";
+            // One that began later is known in full.
+            var now = Days.Reverse().SkipWhile(d => d.Sum.Replies == 0).Take(Current).LastOrDefault()?.Date <= CountedFrom ? least : "";
+            return $"Used on {least}{Count(ActiveDays)}. {(Current > 0 ? $"Streak now: {now}{Count(Current)}" : "No streak now")}. Longest streak: {least}{Count(Longest)}.";
+        }
+    }
+
+    public string Note => CountedFrom is { } day
+        ? $"{(day <= Days[^1].Date ? $"Complete since {day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates)}. " : "")}Older chats may be missing, because Claude Code deletes them after a while." : "";
+}
