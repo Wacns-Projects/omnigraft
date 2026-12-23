@@ -170,9 +170,10 @@ Included in OmniGraft:
 
 | Package | Version | Licence | Copyright |
 |---|---|---|---|
-| System.Management | 10.0.0 | MIT | Microsoft Corporation |
-| System.CodeDom (needed by System.Management) | 10.0.0 | MIT | Microsoft Corporation |
-| System.Security.Cryptography.ProtectedData | 10.0.0 | MIT | Microsoft Corporation |
+| System.Drawing.Common | 10.0.16 | MIT | Microsoft Corporation |
+| System.Management | 10.0.16 | MIT | Microsoft Corporation |
+| System.CodeDom (needed by System.Management) | 10.0.16 | MIT | Microsoft Corporation |
+| System.Security.Cryptography.ProtectedData | 10.0.16 | MIT | Microsoft Corporation |
 | Velopack | 1.2.161 | MIT | Velopack Ltd. |
 | ZstdSharp.Port | 0.9.1 | MIT | Oleg Stepanischev |
 
@@ -180,6 +181,6 @@ Used only to test OmniGraft, and not included in it:
 
 | Package | Version | Licence | Copyright |
 |---|---|---|---|
-| Microsoft.NET.Test.Sdk | 17.14.1 | MIT | Microsoft Corporation |
+| Microsoft.NET.Test.Sdk | 18.13.0 | MIT | Microsoft Corporation |
 | xunit | 2.9.3 | Apache-2.0 | .NET Foundation |
-| xunit.runner.visualstudio | 3.1.4 | Apache-2.0 | .NET Foundation |
+| xunit.runner.visualstudio | 3.1.5 | Apache-2.0 | .NET Foundation |

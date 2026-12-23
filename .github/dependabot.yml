@@ -8,6 +8,10 @@ updates:
     labels: [dependencies]
     groups:
       packages: { patterns: ['*'], update-types: [minor, patch] }
+    # These follow the .NET version that the app targets. Remove this when moving to a new one.
+    ignore:
+      - dependency-name: 'System.*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
