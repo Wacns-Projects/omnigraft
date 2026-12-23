@@ -133,6 +133,27 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task A_copy_goes_on_without_a_question_and_not_for_Antigravity()
+    {
+        var (model, backend) = Open(Steps());
+        backend.Careful = "It is open.";
+        Assert.Equal("", await model.ResumeCopyAsync());
+        await model.ReadAsync();
+        while (!model.CanResumeCopy) await Task.Delay(5);
+        Assert.StartsWith("Opened a copy", await model.ResumeCopyAsync());
+        Assert.Equal((1, 0), (backend.Copies.Count, backend.Resumed.Count));
+        // The conversation itself wasn't opened, so resuming it asks only what it asked before.
+        Assert.Empty(model.Resumed);
+        backend.NoTerminal = "Nothing to run.";
+        Assert.Equal("Nothing to run.", await model.ResumeCopyAsync());
+
+        var agy = new ChatModel(backend, Made with { Home = Account.Default(Provider.Antigravity) }) { Pause = TimeSpan.Zero };
+        await agy.ReadAsync();
+        while (!agy.CanResume) await Task.Delay(5);
+        Assert.False(agy.CanResumeCopy);
+    }
+
+    [Fact]
     public async Task It_goes_on_in_a_terminal_only_after_a_yes()
     {
         var (model, backend) = Open(Steps());

@@ -304,7 +304,8 @@ internal sealed class FakeBackend : IBackend
     public string? ResumeCaution(Chat chat) { LookingAtCaution?.Invoke(); return Careful; }
     public List<Chat> Resumed { get; } = [];
     public string? NoTerminal { get; set; }
-    public void Resume(Chat chat, string? folder = null) { if (NoTerminal is { } why) throw new GraftException(why); Resumed.Add(chat); ResumedIn.Add(folder); }
+    public List<Chat> Copies { get; } = [];
+    public void Resume(Chat chat, string? folder = null, bool copy = false) { if (NoTerminal is { } why) throw new GraftException(why); if (copy) { Copies.Add(chat); return; } Resumed.Add(chat); ResumedIn.Add(folder); }
     public string ResumeCommand(Chat chat) => NoTerminal is { } why ? throw new GraftException(why) : $"continue {chat.Id}";
     public Func<Chat, Account?> Lister { get; set; } = _ => null;
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => Lister;

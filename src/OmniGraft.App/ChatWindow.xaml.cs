@@ -22,7 +22,7 @@ internal partial class ChatWindow : Window
         (this.model, this.copy) = (model, copy ?? Clipboard.SetText);
         DataContext = model;
         InitializeComponent();
-        Confirm = text => MessageBox.Show(this, $"{text}\n\nResume it anyway?", "Resume in a terminal", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => MessageBox.Show(this, $"{text}{(this.model.CanResumeCopy ? " “Resume as a copy” is safe." : "")}\n\nResume it anyway?", "Resume in a terminal", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         ChooseFolder = () =>
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which it goes on" };
@@ -374,6 +374,7 @@ internal partial class ChatWindow : Window
     internal Func<string, bool> Confirm { get; set; }
 
     private async void Resume(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm), steps: false);
+    private async void ResumeCopy(object sender, RoutedEventArgs e) => Say(await model.ResumeCopyAsync(), steps: false);
     private async void ResumeElsewhere(object sender, RoutedEventArgs e) { if (ChooseFolder() is { } folder) Say(await model.ResumeAsync(Confirm, folder), steps: false); }
     private async void CopyCommand(object sender, RoutedEventArgs e) => Say(await model.CopyResumeAsync(copy), steps: false);
 

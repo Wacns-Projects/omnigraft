@@ -123,7 +123,7 @@ public sealed partial class TokensWindowTests
             while (!model.CanResume) await Task.Delay(5);
             await SettleReader(window);
             // The bar at the bottom scrolls when there is little room, and the keyboard brings each button into sight.
-            foreach (var name in new[] { "ResumeButton", "ElsewhereButton", "CommandButton", "CopyButton", "SaveButton" })
+            foreach (var name in new[] { "ResumeButton", "ResumeCopyButton", "ElsewhereButton", "CommandButton", "CopyButton", "SaveButton" })
             {
                 var button = (Button)window.FindName(name);
                 button.BringIntoView();
