@@ -59,6 +59,10 @@ internal sealed class Settings
     public bool ShowCountdown { get; set; }
     public bool ShowPace { get; set; } = true;
     public bool HideEmails { get; set; }
+    /// Without this, there is no button for conversations, and none is opened.
+    public bool ShowConversations { get; set; } = true;
+    /// How the list of conversations is grouped. Nothing else about it is saved.
+    public GroupBy GroupChats { get; set; }
     /// What the icon by the clock shows: "" for the logo, LowestLimit, or one account's key.
     public string TrayShows { get; set; } = "";
     /// Alerts already shown: account and limit, with the reset time of that window.
@@ -98,6 +102,7 @@ internal sealed class Settings
         settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
         if (!Enum.IsDefined(settings.Sort)) settings.Sort = SortBy.MyOrder;
         if (!Enum.IsDefined(settings.Layout)) settings.Layout = Layout.Full;
+        if (!Enum.IsDefined(settings.GroupChats)) settings.GroupChats = GroupBy.Project;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
         return settings;
     }

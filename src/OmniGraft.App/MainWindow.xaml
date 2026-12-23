@@ -245,6 +245,7 @@
           <Button Content="_Settings" Click="ShowSettings" Margin="0,2,8,2" />
           <Button Content="T_okens and cost" Click="ShowTokens" IsEnabled="{Binding ShowsList}" Margin="0,2,8,2" AutomationProperties.Name="Tokens and cost" />
           <Button Content="S_ubscriptions" Click="ShowSubscriptions" IsEnabled="{Binding ShowsList}" Margin="0,2,8,2" AutomationProperties.Name="Subscriptions" />
+          <Button Content="_Conversations" Click="ShowChats" IsEnabled="{Binding ShowsList}" Visibility="{Binding ShowConversations, Converter={StaticResource Shown}}" Margin="0,2,8,2" AutomationProperties.Name="Conversations" />
         </WrapPanel>
         <!-- Everything about updates is told here, beside the button. It gets a line of its own when there isn't room. -->
         <DockPanel VerticalAlignment="Center">

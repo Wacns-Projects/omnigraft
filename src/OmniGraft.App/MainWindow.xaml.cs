@@ -34,11 +34,12 @@ internal partial class MainWindow : Window
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         SizeChanged += (_, _) =>
         {
-            (IsNarrow, IsFooterNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, ActualWidth / TextSize.Scale < 800, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 350)));
+            (IsNarrow, IsFooterNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, ActualWidth / TextSize.Scale < 860, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 350)));
             // The buttons can then wrap in the room the text leaves.
             var (all, own) = (new GridLength(1, GridUnitType.Star), GridLength.Auto);
             (FooterButtons.Width, FooterText.Width) = IsFooterNarrow ? (all, own) : (own, all);
         };
+        model.PropertyChanged += (_, _) => { if (!model.ShowConversations) CloseChats(); };
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
         model.RefreshAnswered += () => Announce(RefreshText);
@@ -127,8 +128,13 @@ internal partial class MainWindow : Window
             tokens.Closed += (_, _) => tokens = null;
             tokens.Show();
         }
-        if (tokens.WindowState == WindowState.Minimized) tokens.WindowState = WindowState.Normal;
-        tokens.Activate();
+        BringForward(tokens);
+    }
+
+    private static void BringForward(Window window)
+    {
+        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+        window.Activate();
     }
 
     private SubscriptionsWindow? subscriptions;
@@ -140,8 +146,50 @@ internal partial class MainWindow : Window
             subscriptions.Closed += (_, _) => subscriptions = null;
             subscriptions.Show();
         }
-        if (subscriptions.WindowState == WindowState.Minimized) subscriptions.WindowState = WindowState.Normal;
-        subscriptions.Activate();
+        BringForward(subscriptions);
+    }
+
+    private ChatsWindow? chats;
+    /// The open conversations, by their key. They belong to this window, so that the list can come in front of them.
+    private readonly Dictionary<string, ChatWindow> readers = [];
+
+    private void ShowChats(object sender, RoutedEventArgs e)
+    {
+        if (!model.ShowConversations) return;
+        if (chats is null)
+        {
+            chats = new(model.Chats()) { Owner = this, OpenChat = OpenChat };
+            chats.Closed += (_, _) => chats = null;
+            chats.Show();
+        }
+        BringForward(chats);
+    }
+
+    private async void OpenChat(Chat chat, string words, StepPlace? place)
+    {
+        if (readers.TryGetValue(chat.Key, out var open))
+        {
+            if (Files.Same(open.Chat.File, chat.File))
+            {
+                BringForward(open);
+                await open.ShowAsync(words, place);
+                return;
+            }
+            // Its record was moved, such as when Codex archives it, and the window would look for it in the old place.
+            open.Close();
+        }
+        var reader = new ChatWindow(model.Conversation(chat, words, place)) { Owner = this };
+        readers[chat.Key] = reader;
+        reader.Closed += (_, _) => readers.Remove(chat.Key);
+        reader.Show();
+        BringForward(reader);
+    }
+
+    /// Turned off in Settings, so nothing of a conversation stays on screen.
+    private void CloseChats()
+    {
+        chats?.Close();
+        foreach (var reader in readers.Values.ToList()) reader.Close();
     }
 
     private void Find(object sender, RoutedEventArgs e) { if (model.CanSearch) { SearchBox.Focus(); SearchBox.SelectAll(); } }

@@ -99,11 +99,14 @@ public class AppTests
             var old = Settings.Load(folder);
             Assert.Equal((20, false, true, Theme.System, true, ""), (old.AlertBelow, old.CheckForUpdates, old.ToldAboutTray, old.Theme, old.ShowPace, old.TrayShows));
             Assert.True(old.Alerted.ContainsKey("a|Weekly"));
-            Write("""{ "AlertBelow": 5, "Theme": "Purple", "ShowUsed": "yes", "HideEmails": true, "TrayShows": null }""");
+            Write("""{ "AlertBelow": 5, "Theme": "Purple", "ShowUsed": "yes", "HideEmails": true, "TrayShows": null, "GroupChats": 7, "ShowConversations": 1 }""");
             var bad = Settings.Load(folder);
             Assert.Equal((5, Theme.System, false, true, ""), (bad.AlertBelow, bad.Theme, bad.ShowUsed, bad.HideEmails, bad.TrayShows));
+            Assert.Equal((GroupBy.Project, true), (bad.GroupChats, bad.ShowConversations));
             new Settings { Theme = Theme.Dark, TrayShows = Settings.LowestLimit }.Save(folder);
             Assert.Equal((Theme.Dark, Settings.LowestLimit), (Settings.Load(folder).Theme, Settings.Load(folder).TrayShows));
+            new Settings { GroupChats = GroupBy.App, ShowConversations = false }.Save(folder);
+            Assert.Equal((GroupBy.App, false), (Settings.Load(folder).GroupChats, Settings.Load(folder).ShowConversations));
         }
         finally { Directory.Delete(folder, true); }
     }

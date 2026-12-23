@@ -49,7 +49,13 @@ internal sealed class FakeBackend : IBackend
     public Func<Chat, ChatText>? Reading { get; set; }
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => Reading?.Invoke(chat) ?? new([], false);
     public Dictionary<StepPlace, string> WholeSteps { get; } = [];
-    public string? ReadStep(Chat chat, StepPlace place) => WholeSteps.GetValueOrDefault(place);
+    /// Before the rest of a step is handed over. It runs on another thread.
+    public Action<StepPlace>? ReadingStep { get; set; }
+    public string? ReadStep(Chat chat, StepPlace place)
+    {
+        ReadingStep?.Invoke(place);
+        return WholeSteps.GetValueOrDefault(place);
+    }
     public byte[]? ChatPicture { get; set; }
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatPicture;
     /// What a search does. It runs on another thread.

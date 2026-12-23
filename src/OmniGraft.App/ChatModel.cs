@@ -258,11 +258,11 @@ internal sealed class ChatModel : Observable
             Midway = text.StartsMidway ? "The beginning is in another conversation that isn’t on this PC." : "";
             IsReading = false;
             ShowRows();
+            finding = FindAsync(TimeSpan.Zero, place);
             if (rows.Count == 0) Problem = $"OmniGraft can’t read this conversation. It may be from a newer version of {AppName}.";
             else if (place is { } at && rowOf.ContainsKey(at)) await GoAsync(at, found);
             // The record was written anew, so the nearest step has to do.
             else if (Rows.Count > 0) Moved?.Invoke(Rows.FirstOrDefault(r => r.Number >= number) ?? Rows[^1], null);
-            finding = FindAsync(TimeSpan.Zero, place);
             await finding;
         }
         catch (OperationCanceledException) when (closed.IsCancellationRequested) { }
@@ -325,6 +325,22 @@ internal sealed class ChatModel : Observable
         }
         Selected = row;
         Moved?.Invoke(row, open ? place : null);
+    }
+
+    /// For a conversation that is open already: goes to where other words were found. Without a place, the reader stays where it is.
+    public async Task ShowAsync(string words, StepPlace? place)
+    {
+        if (place is not { } at) return;
+        this.words = words;
+        Changed(nameof(Words));
+        // The reading goes there when it is done.
+        if (IsReading) { wanted = at; return; }
+        // Not read yet, or written since then.
+        if (!rowOf.ContainsKey(at)) { wanted = at; await ReadAsync(); return; }
+        // Before going there, which can take a while. Another place asked for meanwhile then ends this search, not the other way round.
+        finding = FindAsync(TimeSpan.Zero, at);
+        await GoAsync(at, open: true);
+        await finding;
     }
 
     /// The prompt before or after the row the person is at.

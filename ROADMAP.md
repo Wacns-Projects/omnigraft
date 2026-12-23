@@ -20,7 +20,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3.4 | Quieter updates | Done |
 | 0.3.5 | Separate taskbar buttons after an update | Done |
 | 0.3.6 | Antigravity’s sign-in | Done |
-| 0.4 | Find and read conversations | 4 |
+| 0.4 | Find and read conversations | 1 |
 | 0.4.1 | A closer look at conversations | 9 |
 | 0.4.2 | Working agents | 4 |
 | 0.4.3 | Alerts from agents | 5 |
@@ -177,9 +177,11 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4: Find and read conversations
 
-- [ ] **List of all local conversations**: Shows past coding conversations of every account in one list, grouped by project, date or app.
-- [ ] **Search all conversations**: Finds a past conversation by its words, title, folder or ID across all accounts.
-- [ ] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with an outline, filters and find.
+- [x] **List of all local conversations**: Shows past coding conversations of every account in one list, grouped by project, date or app.
+- [x] **Search all conversations**: Finds a past conversation by its words, title, folder or ID across all accounts.
+- [x] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with a list of your prompts, filters and find.
+- [x] **Turn conversations off**: A setting removes the button and closes the windows.
+- [x] **Conversations from other folders**: Includes the Claude and Codex folders added under **Tokens and cost**.
 - [ ] **Resume a conversation in a terminal** *(partly there)*: Continues an old conversation in a terminal as the right account, or copies the command that does it.
 
 ## 0.4.1: A closer look at conversations
@@ -187,7 +189,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Follow conversation branches**: Shows the different versions of a conversation after an edit or split, and joins continued parts.
 - [ ] **See helper agents inside a conversation**: Shows the smaller agents a conversation started, what each did and what it used. Search looks inside them too.
 - [ ] **How full a conversation is**: Shows how much of the model's working memory a conversation uses, what fills it and when it was shortened.
-- [ ] **Choose where conversations are read from**: Adds other Claude or Codex folders, including those inside Linux on Windows, and counts the tokens of those inside Linux too.
+- [ ] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux, and counts their tokens too.
 - [ ] **Export conversations**: Saves or copies a conversation as text, a web page or a picture.
 - [ ] **Links to a conversation**: Opens a chosen conversation or message from a link or command, and copies its ID or file path.
 - [ ] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.

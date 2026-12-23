@@ -72,6 +72,17 @@ change account. OmniGraft also shows how much of each account's limits is left.
   <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account, the cost beside the plan prices, a budget, the tokens since each limit last reset and a calendar of the last year">
 </picture>
 
+**Conversations**
+- List the past conversations of Claude Code, Codex and Antigravity on this PC in one window, by project, date or app.
+- Search their titles, folders and text across all accounts, and open one at the place that was found.
+- Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
+- Copy a step as text. The conversations themselves are never changed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">
+  <img src="docs/images/conversations-light.png" width="600" alt="The Conversations window, listing example conversations by project, each with its account and time">
+</picture>
+
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
 does not move, change or remove it.
 
@@ -207,6 +218,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   needs the `agy` command. A service can also change how it reports usage.
 - **The cost is an estimate.** It uses the API list prices known when your version was
   made, unless you typed your own, and is not what your plan charges. Antigravity saves no token counts.
+- **Only conversations on this PC.** Chats on claude.ai and chatgpt.com aren't stored here, so they aren't listed.
+  Helper agents' own conversations are left out of the list and the search.
 - **App updates can break this.** OmniGraft depends on how each app stores its data.
 - **Windows only.** There is no macOS or Linux version.
 
@@ -234,6 +247,11 @@ variables saved for your PC, so Claude Code inside it may use a saved
   the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. **More > Erase and stop counting** deletes
   the counts, and OmniGraft then counts nothing until you turn it on again.
   Prices, the exchange rate, the budget you type and the folders you add are kept in `.omnigraft\tokens.json`.
+- **Conversations** reads the titles, folders and text of the conversations that Claude Code, Codex and Antigravity keep on this PC.
+  It does so only while its windows are open, only on this PC, and changes nothing. No list, search or text of them is saved or
+  written in a log; only how the list is grouped is remembered. What you copy goes to the Windows clipboard, whose
+  history may keep it. Turn off **Settings > Show conversations** to remove the button and close these windows.
+  **Tokens and cost** still reads the same files for its counts, as described above.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only

@@ -48,6 +48,48 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task Another_place_can_be_asked_for_while_the_first_search_goes_on()
+    {
+        var steps = Steps();
+        var (model, backend) = Open(steps, "total", steps[0].Place);
+        using var goOn = new ManualResetEventSlim();
+        backend.Finding = words =>
+        {
+            if (words == "total") goOn.Wait(TimeSpan.FromSeconds(20));
+            return words == "total" ? [steps[0].Place] : [steps[6].Place, steps[8].Place];
+        };
+        var reading = model.ReadAsync();
+        while (model.FoundText != "Searching…") await Task.Delay(5);
+        var showing = model.ShowAsync("it", steps[8].Place);
+        await showing.WaitAsync(TimeSpan.FromSeconds(10));
+        goOn.Set();
+        await reading;
+        Assert.Equal((steps[8].Place, "it", "2 of 2"), (model.Selected!.Step.Place, model.Words, model.FoundText));
+        // Nothing is left for the next reading to go to.
+        model.Selected = model.Rows[0];
+        await model.ReadAsync();
+        Assert.Equal(0, model.Selected!.Number);
+    }
+
+    [Fact]
+    public async Task The_place_asked_for_last_wins()
+    {
+        var steps = Steps();
+        steps[0] = steps[0] with { IsCut = true };
+        var (model, backend) = Open(steps);
+        await model.ReadAsync();
+        using var goOn = new ManualResetEventSlim();
+        backend.WholeSteps[steps[0].Place] = "Why is the total wrong? It is odd.";
+        backend.ReadingStep = _ => goOn.Wait(TimeSpan.FromSeconds(20));
+        backend.Finding = _ => [steps[0].Place, steps[6].Place];
+        var slow = model.ShowAsync("it", steps[0].Place);
+        await model.ShowAsync("it", steps[6].Place);
+        goOn.Set();
+        await slow;
+        Assert.Equal((steps[6].Place, "2 of 2"), (model.Selected!.Step.Place, model.FoundText));
+    }
+
+    [Fact]
     public async Task A_result_without_its_command_and_two_with_one_name_stay()
     {
         var (model, _) = Open([Step(0, StepKind.Result, "alone", "", "x"), Step(1, StepKind.Command, "c", "Bash", "y"), Step(2, StepKind.Result, "one", "", "y"), Step(3, StepKind.Result, "two", "", "y")]);

@@ -79,7 +79,7 @@ internal sealed class ChatRows : ObservableCollection<ChatRow>
     }
 }
 
-/// <summary>The list of conversations and the search in them. Nothing of it is saved. Used from the UI thread only.</summary>
+/// <summary>The list of conversations and the search in them. Only the grouping is saved. Used from the UI thread only.</summary>
 internal sealed class ChatsModel : Observable
 {
     /// Shorter words are in nearly every conversation.
@@ -143,7 +143,9 @@ internal sealed class ChatsModel : Observable
         }
     }
 
-    public GroupBy Group { get => group; set { if (value == group) return; group = value; Changed(); Show(); } }
+    public GroupBy Group { get => group; set { if (value == group) return; group = value; Changed(); Show(); Grouped?.Invoke(value); } }
+    /// The person chose another grouping.
+    internal Action<GroupBy>? Grouped { get; init; }
 
     public string Search
     {
