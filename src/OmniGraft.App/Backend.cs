@@ -77,6 +77,12 @@ internal interface IBackend
     /// Windows doesn't go to sleep by itself until this is disposed.
     IDisposable KeepAwake();
 
+    /// What is in a file with accounts, changing nothing. Throws PasswordNeeded when it has a password and none was given.
+    IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password);
+    /// All or none. OnlyHere: the logins aren't used anywhere else, so their limits can be checked.
+    IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere);
+    /// With a password, logins of ChatGPT go along, and those accounts are paused.
+    SavedAccounts ExportAccounts(string file, IReadOnlyList<Account> accounts, string? password);
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
@@ -317,11 +323,14 @@ internal sealed class LiveBackend : IBackend
     }
     public IDisposable KeepAwake() => new PowerRequest("OmniGraft keeps the PC awake, as chosen in its Agents window");
 
+    public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => AccountFile.Look(store, file, password);
+    public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere) => AccountFile.Add(store, offers, onlyHere);
+    public SavedAccounts ExportAccounts(string file, IReadOnlyList<Account> accounts, string? password) => AccountFile.Save(store, file, accounts, password, replace: true);
     public Account Add(Provider provider, string name) => store.Add(provider, name);
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder
         ? store.Import(offer.Provider, name, folder)
         : store.Add(offer.Provider, name, offer.Source);
-    public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account);
+    public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account, store);
     public IReadOnlyList<string> FindSignIns() => OtherSignIns.Find(store.Saved());
     public Account Watch(string folder) => store.Watch(folder);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);

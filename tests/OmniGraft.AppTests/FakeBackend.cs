@@ -255,6 +255,22 @@ internal sealed class FakeBackend : IBackend
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => ++Downloads > 0 && UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
     public void InstallUpdateAfterExit() { if (InstallProblem is { } e) throw e; Installing = true; }
     public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
+    public Func<string, string?, IReadOnlyList<AccountOffer>> LookingAtFile { get; set; } = (_, _) => [];
+    public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => LookingAtFile(file, password);
+    public List<(string Names, bool OnlyHere)> ImportedOffers { get; } = [];
+    public Exception? ImportProblem { get; set; }
+    public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere)
+    {
+        if (ImportProblem is { } e) throw e;
+        ImportedOffers.Add((string.Join(",", offers.Select(o => o.Name)), onlyHere));
+        return [imported = Made(offers[0].Name)];
+    }
+    public List<(string File, string Names, string? Password)> Exported { get; } = [];
+    public SavedAccounts ExportAccounts(string file, IReadOnlyList<Account> accounts, string? password)
+    {
+        Exported.Add((file, string.Join(",", accounts.Select(a => a.Name)), password));
+        return new(accounts.Count, password is null ? [] : ["work"]);
+    }
     public Account Add(Provider provider, string name) => throw new NotSupportedException();
     public Account Import(string name, Offer offer) => imported = Made(name);
     public List<string> SignIns { get; } = [];

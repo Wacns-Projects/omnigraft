@@ -232,6 +232,37 @@ If your usual Claude Code is later set to use the folder, the entry is left out 
 If the folder can't be found, such as on a drive that isn't connected, the last limits and counts stay.
 ChatGPT and Antigravity sign-ins can't be added, because their commands would run in the folder and could change it.
 
+## Moving accounts in a file
+
+**Settings > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
+
+- It is a text file (JSON) with the app, name, group, note, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
+  of other tools aren't either.
+- **ChatGPT logins** go along only if you ask, and then the whole file is encrypted, names too: AES-256-GCM, with a key
+  made from the password by PBKDF2-SHA256 in 600,000 rounds. The password can't be recovered.
+- **Claude and Antigravity logins** never do. Windows ties the sign-in of the Claude app to your Windows user, and Anthropic
+  says to sign in to Claude Code on each PC.
+- **It is a move and no backup.** OpenAI replaces a login each time it is renewed, so of two copies one stops working.
+  Codex renews it by itself, even when only limits are read. OmniGraft therefore stops checking such an account when it is
+  exported, and waits up to 95 seconds for a check that is running to end. An account that is open, or used by `omnigraft run`, can't be exported
+  with its login. OmniGraft can't notice a `codex` you started in another way, or whether another PC still uses the login.
+  An account whose login another one here uses too goes without it. Signing out in one place can end it in the other.
+
+**Import** and `omnigraft import <file>` take such a file, or the `auth.json` in which Codex keeps a ChatGPT login.
+
+- Everything in the file is checked first, and you see it before anything is added. All chosen accounts are added or none.
+- Nothing in the file is taken for a folder, program or server. A login is written anew from only the parts Codex needs, and
+  one made for another service than OpenAI's own sign-in is refused. So are API keys and access tokens.
+- A login that another account here uses already isn't added again. OmniGraft never opens sign-ins in folders added under **Other folders**, so
+  it can't tell when one there is the same. An account that is in the list without its login gets it
+  back, and one that comes back after it was moved away gets the newer login in place of the old copy that stopped working.
+  Older logins don't say whether they are the same one. Then it isn't ticked, and the window says that the login here would be lost. For Claude and Antigravity, OmniGraft can't tell whether two entries are the same account.
+- The email address is what the file says; OmniGraft can't check it. Import only files you made.
+- An imported login's limits are checked only once you say that you don't use it anywhere else, by the tick in the window or later
+  under **Details > Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
+- Delete the file afterwards. The Recycle Bin, backups and cloud folders can keep copies of it.
+- If the PC loses power during an import, an account can be listed without its login. Import the file again to add it.
+
 ## Subscriptions
 
 **Subscriptions** is a list you type in yourself: a name, a price, whether it is paid each month or

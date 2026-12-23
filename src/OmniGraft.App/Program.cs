@@ -297,12 +297,14 @@ internal static class Screenshot
 {
     private const double Sharpness = 1.5;
 
+    private static async Task<Window> Looked(ImportAccountsDialog dialog) { await dialog.LookAsync(null); return dialog; }
+
     public static async Task Take(MainModel model, string path, string? view)
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), "agent-settings" => SettingsWindow.AtAgents(model),
-            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()),
+            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);

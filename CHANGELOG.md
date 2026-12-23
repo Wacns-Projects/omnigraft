@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.8
+
+- **Settings > Export** saves your accounts, with their groups and notes, in a file for another PC. ChatGPT logins go
+  along if you want, behind a password. Those accounts then belong to the other PC: don’t use them here any more.
+- **Import** beside it adds them there. It also takes the `auth.json` in which Codex keeps a ChatGPT login. You see
+  what is in a file before anything is added.
+- `omnigraft export` and `omnigraft import` do the same in a terminal.
+- A login from Codex Account Switcher is no longer brought when another account here uses it already.
+
 ## 0.4.7
 
 - **Organise > Delete** removes conversations of Claude and ChatGPT from the PC, and **Show > Deleted** brings them back.

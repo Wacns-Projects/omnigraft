@@ -150,6 +150,14 @@ internal class DemoBackend : IBackend
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }
 
+    public SavedAccounts ExportAccounts(string file, IReadOnlyList<Account> all, string? password) => new(all.Count, []);
+    public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) =>
+    [
+        new() { App = Provider.ChatGpt, Name = "office", HasLogin = true, Email = "you@office.example", Group = "Client" },
+        new() { App = Provider.Claude, Name = "travel", Note = "For the train" },
+        new() { App = Provider.ChatGpt, Name = "work", Kind = OfferKind.Known, Remark = "Already here as “work”", Suggested = false },
+    ];
+    public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere) => offers.Select(o => Add(o.App, o.Name)).ToList();
     public Account Add(Provider provider, string name) => Insert(Made(provider, Check(provider, name)));
 
     public Account Import(string name, Offer offer)

@@ -108,6 +108,8 @@ public static class Launcher
             CodexSandbox.Prepare(account.HomeDir!, DefaultCodexHome, AccountStore.DefaultRoot);
     }
 
+    /// Every folder the usual ChatGPT may use. With CODEX_HOME set, the app and the command can use different ones.
+    internal static IReadOnlyList<string> UsualCodexHomes => new[] { DefaultCodexHome, Path.Combine(RealHome, ".codex") }.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     internal static string DefaultCodexHome => ChosenHome("CODEX_HOME") ?? Path.Combine(RealHome, ".codex");
 
     /// OneDrive's folder backup moves these two out of the home folder. Windows may give no
@@ -145,6 +147,8 @@ public static class Launcher
         account.RefuseIfOnlyRead();
         var app = Apps.RequireDesktop(account.Provider);
         Prepare(account);
+        // Refused while its login is being moved. Once the app runs, that is seen by itself.
+        using var login = LoginUse.Share(account);
         var plan = DesktopPlan(account, app);
         if (plan.AppUserModelId is { } id)
         {
@@ -231,6 +235,7 @@ public static class Launcher
         account.RefuseIfOnlyRead();
         var exe = Apps.Cli(account.Provider);
         Prepare(account);
+        using var login = LoginUse.Share(account);
         var start = StartInfo(CliPlan(account, exe, args));
         start.WorkingDirectory = Environment.CurrentDirectory;
         ConsoleCancelEventHandler leaveToChild = (_, e) => e.Cancel = true;

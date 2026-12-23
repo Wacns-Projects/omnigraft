@@ -33,6 +33,7 @@ data, so all of them stay signed in and can be open together.
 
 1. **Separate profiles (chosen).** Each account has its own data folder and
    signs in once. Nothing is shared, so nothing can be overwritten.
+   A login that is exported to a file is moved, not shared: its checks stop here, and it is written over another only where that is an older copy of it, or the person chose so.
 2. **Swap the saved login.** One app, with credentials copied in and out. Needs a
    restart for every change, and OpenAI rotates refresh tokens, so two copies of a
    login eventually sign one of them out. Left out.

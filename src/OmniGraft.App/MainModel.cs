@@ -1321,6 +1321,54 @@ internal sealed class MainModel : Observable
         return null;
     }
 
+    /// Accounts that can be saved in a file, in their order.
+    public IReadOnlyList<AccountRow> Exportable => AllRows.Where(r => AccountFile.CanSave(r.Account)).ToList();
+
+    /// Saves accounts in a file. Says what came of it.
+    public async Task<string> ExportAccountsAsync(string file, IReadOnlyList<AccountRow> rows, string? password)
+    {
+        SavedAccounts saved;
+        try
+        {
+            saved = await Task.Run(() => backend.ExportAccounts(file, rows.Select(r => r.Account).ToList(), password));
+        }
+        catch (Exception e) { return Problem.Describe(e, "The accounts couldn’t be exported."); }
+        await LoadAsync();
+        // Says beside each that its checks are off now.
+        foreach (var row in rows.Where(r => r.Account.Paused)) _ = ReadUsageAsync(row);
+        return $"Saved {(saved.Count == 1 ? "1 account" : $"{saved.Count} accounts")} in {Path.GetFileName(file)}."
+            + string.Concat(saved.Without.Select(w => $" “{w.Name}” went without its login: {w.Why}"))
+            + (password is null ? "" : saved.Logins.Count == 0 ? saved.Without.Count > 0 ? "" : " None of them has a login of ChatGPT to take along."
+                : $" The login of {Listed(saved.Logins)} is in it. Import it on the other PC, and don’t use {(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more.");
+    }
+
+    private static string Listed(IReadOnlyList<string> names) => string.Join(" and ", new[] { string.Join(", ", names.SkipLast(1).Select(n => $"“{n}”")), $"“{names[^1]}”" }.Where(t => t.Length > 0));
+
+    /// What is in a file with accounts, or why it can't be read.
+    public async Task<(IReadOnlyList<AccountOffer> Offers, string Problem, bool NeedsPassword)> LookAtAccountsAsync(string file, string? password)
+    {
+        try { return (await Task.Run(() => backend.LookAtAccounts(file, password)), "", false); }
+        catch (PasswordNeeded) { return ([], "", true); }
+        catch (Exception e) { return ([], Problem.Describe(e, "The file couldn’t be read."), false); }
+    }
+
+    /// Imports accounts of a file, all or none. Says what came of it. Left are those not chosen whose login is in the file too.
+    public async Task<(bool Done, string Answer)> ImportAccountsAsync(IReadOnlyList<AccountOffer> offers, bool onlyHere, IReadOnlyList<string>? left = null)
+    {
+        IReadOnlyList<Account> added;
+        try { added = await Task.Run(() => backend.ImportAccounts(offers, onlyHere)); }
+        catch (Exception e) { return (false, Problem.Describe(e, "The accounts couldn’t be imported.")); }
+        // They would seem lost in a hidden app.
+        foreach (var app in added.Select(a => a.Provider).Distinct()) Show(app, true);
+        await LoadAsync();
+        foreach (var row in Rows.Where(r => added.Any(a => a.DataDir == r.Account.DataDir)).ToList()) _ = ReadUsageAsync(row);
+        var toSignIn = offers.Where(o => !o.HasLogin).Select(o => o.Name).ToList();
+        return (true, $"Imported {Listed(offers.Select(o => o.Name).ToList())}."
+            + (toSignIn.Count == 0 ? "" : $" Open {Listed(toSignIn)} and sign in once.")
+            + (left is { Count: > 0 } ? $" Keep the file: it still has the login of {Listed(left)}, which you didn’t import."
+                : offers.All(o => !o.HasLogin) ? "" : " Now delete the file: it still holds the login, also in the Recycle Bin and in backups."));
+    }
+
     public Task<IReadOnlyList<string>> FindSignInsAsync() => Task.Run(backend.FindSignIns);
 
     /// Lists another tool's folder, to show the limits of the sign-in in it. Gives the account, or why not.

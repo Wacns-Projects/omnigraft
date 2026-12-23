@@ -15,6 +15,12 @@ internal static class Help
           import claude-graft                Add the profiles you made in Claude Graft
           import codex-switcher              Add the accounts in Codex Account Switcher, by name
               --with-logins                  Bring their logins too. Stop using the Switcher for them
+          import <file>                      Add accounts from a file that 'export' made, or a ChatGPT login from
+                                             the auth.json of Codex, after showing what is in it
+              --yes                          Don't ask
+          export <file> [<app> [<name>]]     Save accounts in a file, for another PC. Not the default ones
+              --with-logins                  Take the logins of ChatGPT along, behind a password that is shown once.
+                                             Stop using those accounts here
 
         Desktop apps
           open <app> <name>                  Open the app as an account
