@@ -22,13 +22,14 @@ internal partial class ChatWindow : Window
         (this.model, this.copy) = (model, copy ?? Clipboard.SetText);
         DataContext = model;
         InitializeComponent();
+        Confirm = text => MessageBox.Show(this, $"{text}\n\nResume it anyway?", "Resume in a terminal", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         Title = $"{model.Title} - OmniGraft";
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
         Width = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MinHeight = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        Root.SizeChanged += (_, _) => (Head.MaxHeight, FindBox.Width) = (Math.Max(80, Root.ActualHeight * 0.45), Math.Clamp(Root.ActualWidth - 110, 100, 200));
+        Root.SizeChanged += (_, _) => (Head.MaxHeight, Foot.MaxHeight, FindBox.Width) = (Math.Max(80, Root.ActualHeight * 0.4), Math.Max(50, Root.ActualHeight * 0.25), Math.Clamp(Root.ActualWidth - 110, 100, 200));
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is "") ShowRows();
@@ -116,8 +117,8 @@ internal partial class ChatWindow : Window
     private void ChooseStep(object sender, SelectionChangedEventArgs e)
     {
         if (choosing || e.OriginalSource != List) return;
-        // It was about the steps chosen before.
-        Status.Text = "";
+        // It was about the steps chosen before. An answer about the terminal stays.
+        if (aboutSteps) Status.Text = "";
         // The one chosen last, when there are several.
         model.Selected = e.AddedItems.Count > 0 ? (StepRow)e.AddedItems[^1]! : List.SelectedItem as StepRow ?? model.Selected;
         choosing = true;
@@ -265,8 +266,17 @@ internal partial class ChatWindow : Window
         }
     }
 
-    private void Say(string text)
+    /// Whether to go on although there is something to know first.
+    internal Func<string, bool> Confirm { get; set; }
+
+    private async void Resume(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm), steps: false);
+    private async void CopyCommand(object sender, RoutedEventArgs e) => Say(await model.CopyResumeAsync(copy), steps: false);
+
+    private bool aboutSteps;
+
+    private void Say(string text, bool steps = true)
     {
+        aboutSteps = steps;
         Status.Text = text;
         MainWindow.Announce(Status);
     }

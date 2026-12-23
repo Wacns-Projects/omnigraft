@@ -143,10 +143,19 @@
       </ScrollViewer>
     </Border>
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+      <ScrollViewer x:Name="Foot" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel>
       <WrapPanel>
-        <Button x:Name="CopyButton" Content="_Copy" Click="CopySteps" Margin="0,2,12,2" ToolTip="The selected steps (Ctrl+C)" AutomationProperties.Name="Copy the selected steps" />
-        <TextBlock x:Name="Status" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        <Button x:Name="ResumeButton" Content="_Resume in a terminal" Click="Resume" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on with this conversation in a new terminal"
+                AutomationProperties.Name="Resume in a terminal" AutomationProperties.HelpText="{Binding ResumeText}" />
+        <Button x:Name="CommandButton" Content="Copy comman_d" Click="CopyCommand" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="The command that does the same, for PowerShell"
+                AutomationProperties.Name="Copy the command that resumes it, for PowerShell" AutomationProperties.HelpText="{Binding ResumeText}" />
+        <Button x:Name="CopyButton" Content="_Copy steps" Click="CopySteps" Margin="0,2,12,2" ToolTip="The selected steps (Ctrl+C)" AutomationProperties.Name="Copy the selected steps" />
+        <TextBlock x:Name="Status" Style="{StaticResource Quiet}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </WrapPanel>
+      <TextBlock x:Name="ResumeText" Text="{Binding ResumeText}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ResumeText, Converter={StaticResource HasText}}" />
+      </StackPanel>
+      </ScrollViewer>
     </Border>
     <StackPanel DockPanel.Dock="Top" Margin="24,0">
       <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,12,0,4" Visibility="{Binding Problem, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />

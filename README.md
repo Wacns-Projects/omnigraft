@@ -76,7 +76,8 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - List the past conversations of Claude Code, Codex and Antigravity on this PC in one window, by project, date or app.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
 - Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
-- Copy a step as text. The conversations themselves are never changed.
+- Resume a conversation in a terminal as the account whose folder holds it, or copy the command that does it.
+- Copy a step as text. OmniGraft itself never changes a conversation.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">
@@ -252,6 +253,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
   written in a log; only how the list is grouped is remembered. What you copy goes to the Windows clipboard, whose
   history may keep it. Turn off **Settings > Show conversations** to remove the button and close these windows.
   **Tokens and cost** still reads the same files for its counts, as described above.
+  **Resume in a terminal** starts the tool's own command, which works with its service as usual and adds to the conversation.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only

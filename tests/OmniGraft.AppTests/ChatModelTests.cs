@@ -90,6 +90,86 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task It_goes_on_in_a_terminal_only_after_a_yes()
+    {
+        var (model, backend) = Open(Steps());
+        Assert.False(model.CanResume);
+        await model.ReadAsync();
+        while (model.ResumeText.Length == 0) await Task.Delay(5);
+        Assert.Equal((true, @"Goes on as Claude: Default in X:\shop"), (model.CanResume, model.ResumeText));
+        Assert.Equal("Opened in a terminal.", await model.ResumeAsync(_ => throw new InvalidOperationException("There was nothing to ask.")));
+        backend.Careful = "It is open.";
+        var asked = new List<string>();
+        Assert.Equal("", await model.ResumeAsync(text => { asked.Add(text); return false; }));
+        Assert.Single(backend.Resumed);
+        Assert.Equal("Opened in a terminal.", await model.ResumeAsync(text => { asked.Add(text); return true; }));
+        Assert.Equal((2, 2, "It is open."), (backend.Resumed.Count, asked.Count, asked[0]));
+        // The tool may not have said yet that it opened it.
+        backend.Careful = null;
+        Assert.Equal("", await model.ResumeAsync(text => { asked.Add(text); return false; }));
+        Assert.Contains("already opened this conversation in a terminal", asked[^1]);
+        // Also in another window for it.
+        var again = new ChatModel(backend, Made) { Pause = TimeSpan.Zero, Resumed = model.Resumed };
+        await again.ReadAsync();
+        while (!again.CanResume) await Task.Delay(5);
+        Assert.Equal("", await again.ResumeAsync(text => { asked.Add(text); return false; }));
+        Assert.Equal((2, 4), (backend.Resumed.Count, asked.Count));
+        // By now Claude Code itself says whether it is open. Codex never does.
+        var late = new ChatModel(backend, Made, now: () => AppTests.Now.AddMinutes(2)) { Pause = TimeSpan.Zero, Resumed = model.Resumed };
+        var codex = Made with { Home = Account.Default(Provider.ChatGpt) };
+        model.Resumed[codex.Key] = AppTests.Now;
+        var other = new ChatModel(backend, codex, now: () => AppTests.Now.AddHours(2)) { Pause = TimeSpan.Zero, Resumed = model.Resumed };
+        await Task.WhenAll(late.ReadAsync(), other.ReadAsync());
+        while (!late.CanResume || !other.CanResume) await Task.Delay(5);
+        Assert.DoesNotContain("already", await late.CopyResumeAsync(_ => { }));
+        Assert.Contains("already", await other.CopyResumeAsync(_ => { }));
+        backend.Careful = "It is open.";
+        var copied = "";
+        Assert.Equal("Copied. Paste it into PowerShell. It is open.", await model.CopyResumeAsync(text => copied = text));
+        Assert.Equal("continue 1", copied);
+        backend.NoTerminal = "Nothing to run.";
+        Assert.Equal("Nothing to run.", await model.ResumeAsync(_ => true));
+        Assert.Equal("Nothing to run.", await model.CopyResumeAsync(_ => { }));
+    }
+
+    [Fact]
+    public async Task A_command_can_be_copied_meanwhile_and_a_closed_window_asks_nothing()
+    {
+        var (model, backend) = Open(Steps());
+        await model.ReadAsync();
+        while (!model.CanResume) await Task.Delay(5);
+        using var goOn = new ManualResetEventSlim();
+        var looking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        backend.LookingAtCaution = () => { if (looking.TrySetResult()) goOn.Wait(TimeSpan.FromSeconds(20)); };
+        backend.Careful = "It is open.";
+        var resuming = model.ResumeAsync(_ => throw new InvalidOperationException("The window is closed."));
+        await looking.Task;
+        var copied = "";
+        Assert.StartsWith("Copied.", await model.CopyResumeAsync(text => copied = text));
+        Assert.Equal("continue 1", copied);
+        model.Close();
+        goOn.Set();
+        Assert.Equal("", await resuming);
+        Assert.Empty(backend.Resumed);
+    }
+
+    [Fact]
+    public async Task What_cannot_go_on_says_why()
+    {
+        var (model, backend) = Open(Steps());
+        backend.Resuming = _ => new("Its folder is gone.");
+        await model.ReadAsync();
+        while (model.ResumeText.Length == 0) await Task.Delay(5);
+        Assert.Equal((false, "Its folder is gone.", ""), (model.CanResume, model.ResumeText, await model.ResumeAsync(_ => true)));
+        Assert.Empty(backend.Resumed);
+        // The folder came back.
+        backend.Resuming = c => new(null, c.Folder) { Note = "Whose limits." };
+        await model.ReadAsync();
+        while (!model.CanResume) await Task.Delay(5);
+        Assert.Equal("Goes on as Claude: Default in X:\\shop\nWhose limits.", model.ResumeText);
+    }
+
+    [Fact]
     public async Task A_result_without_its_command_and_two_with_one_name_stay()
     {
         var (model, _) = Open([Step(0, StepKind.Result, "alone", "", "x"), Step(1, StepKind.Command, "c", "Bash", "y"), Step(2, StepKind.Result, "one", "", "y"), Step(3, StepKind.Result, "two", "", "y")]);

@@ -393,7 +393,24 @@ keeps no index. All words must be in the same step, in any order. Words in quote
 </picture>
 
 Each conversation opens in a window of its own. All of its text is shown as plain text: nothing in it can become a link, load
-anything or run. Pictures are shown only if they are saved in the conversation. **Copy** puts the chosen steps on the Windows clipboard.
+anything or run. Pictures are shown only if they are saved in the conversation. **Copy steps** puts the chosen steps on the Windows clipboard.
+
+**Resume in a terminal** starts the tool's own command as the account whose folder holds the conversation. From then on, the tool
+writes to the conversation and uses that account's limits. **Copy command** gives you the same for PowerShell:
+
+| Tool | Command |
+|---|---|
+| Claude | `omnigraft run claude <name> -- --resume <id>` |
+| ChatGPT | `omnigraft run chatgpt <name> -- resume <id>` |
+| Antigravity | `omnigraft run antigravity <name> -- --conversation <id>` |
+
+- The terminal opens in the conversation's folder. If an agent worked in its own copy of a project and that copy is gone, a Claude
+  chat goes on in the project itself. If there is no folder left, or it is on another PC, the button is off and the window says why.
+- It is off too for archived ChatGPT chats, the Claude app's own agents, added folders and accounts that only show limits.
+- **Resume in a terminal** asks first if the conversation may still be open, and **Copy command** warns you, because parts of it can be lost when two programs write to it. Claude Code
+  says which conversations are open, in `sessions` in its folder. For ChatGPT and Antigravity, OmniGraft asks while that account's
+  app is open, for five minutes after a change, and after you resumed the conversation from here.
+- If another account's Claude app lists the conversation, the window says so, because the limits of the account that holds it are used.
 
 These windows save nothing from a conversation. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
 When it is off, the button is gone and open windows close.

@@ -591,6 +591,62 @@ public class AppTests
     }
 
 
+    private const string AnId = "0b7f8a52-3c1d-4f7e-9a55-1c2d3e4f5a6b";
+
+    /// Both commands go through the real terminals, with a tool that only says where it was started and with what.
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("it's & 100% (new) ^ !a! %PATH%")]
+    [InlineData("‘curly’ ‚and‛ $HOME `n")]
+    public void A_conversation_goes_on_in_its_folder_whatever_that_is_called(string name)
+    {
+        var root = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            var folder = Directory.CreateDirectory(Path.Combine(root, name)).FullName;
+            // Windows would look here first if the terminal were only named.
+            File.Copy(Path.Combine(Environment.SystemDirectory, "where.exe"), Path.Combine(folder, "cmd.exe"));
+            var tool = Path.Combine(Directory.CreateDirectory(Path.Combine(root, "the tool's")).FullName, "omnigraft.cmd");
+            File.WriteAllText(tool, "@echo %*\r\n@if exist cmd.exe if exist here.txt echo in the folder\r\n");
+            File.WriteAllText(Path.Combine(folder, "here.txt"), "");
+            var work = new Account { Provider = Provider.Claude, Name = "work", DataDir = root, HomeDir = root };
+            string[] more = ["--resume", AnId];
+
+            var start = CommandTool.Terminal(tool, work, folder, more);
+            Assert.Equal((Path.Combine(Environment.SystemDirectory, "cmd.exe"), true, folder), (start.FileName, start.UseShellExecute, start.WorkingDirectory));
+            Assert.DoesNotContain(name, start.Arguments);
+            System.Diagnostics.ProcessStartInfo Shell(string exe) => new(exe)
+                { ArgumentList = { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(CommandTool.ForPowerShell(tool, work, folder, more))) } };
+            var windows = Shell(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"));
+            var newer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7", "pwsh.exe");
+            foreach (var one in File.Exists(newer) ? new[] { start, windows, Shell(newer) } : [start, windows])
+            {
+                (one.UseShellExecute, one.RedirectStandardOutput, one.RedirectStandardInput, one.CreateNoWindow) = (false, true, true, true);
+                using var process = System.Diagnostics.Process.Start(one)!;
+                process.StandardInput.Close();
+                var said = process.StandardOutput.ReadToEnd();
+                process.WaitForExit();
+                Assert.Equal(["run claude work -- --resume " + AnId, "in the folder"], said.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+            }
+            // The folder was deleted after the command was copied, and nothing may start in another one.
+            windows.ArgumentList[^1] = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(CommandTool.ForPowerShell(tool, work, Path.Combine(root, "gone"), more)));
+            using var late = System.Diagnostics.Process.Start(windows)!;
+            late.StandardInput.Close();
+            Assert.Equal("", late.StandardOutput.ReadToEnd().Trim());
+            late.WaitForExit();
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void Only_plain_words_get_into_a_command()
+    {
+        var made = new Account { Provider = Provider.Claude, Name = "a&calc", DataDir = @"X:\a", HomeDir = @"X:\a" };
+        Assert.Throws<GraftException>(() => CommandTool.Terminal(@"X:\omnigraft.exe", made, @"X:\", []));
+        Assert.Throws<GraftException>(() => CommandTool.ForPowerShell(@"X:\omnigraft.exe", made with { Name = "a" }, @"X:\", ["--resume", "1; calc"]));
+        Assert.Equal("/d /c \"\"X:\\omnigraft.exe\" run claude default || pause\"", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", []).Arguments);
+    }
+
     private static async Task<(MainModel Model, FakeBackend Backend, Clock Clock)> Loaded()
     {
         var (backend, clock) = (new FakeBackend(), new Clock());

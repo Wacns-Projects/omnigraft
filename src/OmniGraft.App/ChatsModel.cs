@@ -118,8 +118,6 @@ internal sealed class ChatsModel : Observable
         LookAtAccounts();
     }
 
-    /// Which account's app lists a chat, when that isn't the one whose folder holds it. Asked on another thread. Without it, nothing is said about that.
-    internal Func<Chat, Account?>? ListedBy { get; init; }
     /// How long nothing is typed before the text is searched.
     internal TimeSpan Pause { get; init; } = TimeSpan.FromMilliseconds(500);
 
@@ -247,6 +245,7 @@ internal sealed class ChatsModel : Observable
         if (Problem.Length == 0) Changed(nameof(Problem));
         var cancel = closed.Token;
         var (failed, gone) = (new List<string>(), new List<string>());
+        var find = backend.WhoLists(accounts);
         try
         {
             async Task<(Account Account, ChatList? List, bool Gone)> Read(Account one)
@@ -257,7 +256,7 @@ internal sealed class ChatsModel : Observable
                     {
                         if (TokenPlaces.IsGone(one)) return (one, null, true);
                         var list = backend.LoadChats(one, cancel);
-                        return (one, ListedBy is not { } find ? list : list with { Chats = list.Chats.Select(c => c with { ListedBy = find(c) ?? c.ListedBy }).ToList() }, false);
+                        return (one, list with { Chats = list.Chats.Select(c => c with { ListedBy = find(c) ?? c.ListedBy }).ToList() }, false);
                     }, cancel);
                 }
                 // A record can be damaged in many ways, and one account never ends the others.

@@ -61,8 +61,18 @@ public sealed partial class TokensWindowTests
             Assert.True(list.ActualHeight > root.ActualHeight * 0.25, $"{list.ActualHeight} of {root.ActualHeight}");
             foreach (var part in Inside<FrameworkElement>(root).Where(e => e is TextBlock or ButtonBase or TextBox && e.IsVisible && e.ActualWidth > 0))
                 Assert.InRange(part.TransformToAncestor(root).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 0, root.ActualWidth + 0.5);
-            var copy = (Button)window.FindName("CopyButton");
-            Assert.InRange(copy.TransformToAncestor(root).TransformBounds(new(0, 0, copy.ActualWidth, copy.ActualHeight)).Bottom, 1, root.ActualHeight);
+            while (!model.CanResume) await Task.Delay(5);
+            await SettleReader(window);
+            // The bar at the bottom scrolls when there is little room, and the keyboard brings each button into sight.
+            foreach (var name in new[] { "ResumeButton", "CommandButton", "CopyButton" })
+            {
+                var button = (Button)window.FindName(name);
+                button.BringIntoView();
+                await SettleReader(window);
+                Assert.True(button.IsEnabled);
+                Assert.InRange(button.TransformToAncestor(root).TransformBounds(new(0, 0, button.ActualWidth, button.ActualHeight)).Bottom, 1, root.ActualHeight);
+            }
+            Assert.Contains("Goes on as Claude: Default in", ((TextBlock)window.FindName("ResumeText")).Text);
             window.Close();
         }
         finally { TextSize.Scale = before; }
@@ -97,6 +107,32 @@ public sealed partial class TokensWindowTests
         await SettleReader(window);
         Assert.Equal(4000, ((StepRow)Steps(window).SelectedItem).Number);
         Assert.InRange(Inside<ListBoxItem>(Steps(window)).Count(), 1, 99);
+        window.Close();
+    });
+
+    [Fact]
+    public void Resuming_answers_beside_its_button() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { Reading = _ => new([ChatModelTests.Step(0, StepKind.Prompt, "a")], false), Careful = "It is open." };
+        var model = new ChatModel(backend, ChatModelTests.Made);
+        var window = await OpenReader(model);
+        var (button, status, yes) = ((Button)window.FindName("ResumeButton"), (TextBlock)window.FindName("Status"), false);
+        window.Confirm = _ => yes;
+        while (!button.IsEnabled) await Task.Delay(5);
+        async Task Click() { button.RaiseEvent(new(ButtonBase.ClickEvent)); await SettleReader(window); }
+        await Click();
+        Assert.Equal((0, ""), (backend.Resumed.Count, status.Text));
+        yes = true;
+        await Click();
+        for (var i = 0; i < 400 && status.Text.Length == 0; i++) await Task.Delay(5);
+        Assert.Equal((1, "Opened in a terminal."), (backend.Resumed.Count, status.Text));
+        // Reading it again chooses a step anew, which has nothing to do with the answer.
+        await window.ShowAsync("", null);
+        await model.ReadAsync();
+        await SettleReader(window);
+        Steps(window).SelectedIndex = -1;
+        Steps(window).SelectedIndex = 0;
+        Assert.Equal("Opened in a terminal.", status.Text);
         window.Close();
     });
 

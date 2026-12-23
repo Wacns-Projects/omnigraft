@@ -185,5 +185,17 @@ internal sealed class FakeBackend : IBackend
     public void Quit(Account account) => Open.Remove(account.Name);
     public void CreateShortcut(Account account) => throw new NotSupportedException();
     public void OpenTerminal(Account account) => throw new NotSupportedException();
+    public Func<Chat, ChatResume> Resuming { get; set; } = c => new(null, c.Folder);
+    public ChatResume ResumeOf(Chat chat) => Resuming(chat);
+    public string? Careful { get; set; }
+    /// Before the caution is handed over. It runs on another thread.
+    public Action? LookingAtCaution { get; set; }
+    public string? ResumeCaution(Chat chat) { LookingAtCaution?.Invoke(); return Careful; }
+    public List<Chat> Resumed { get; } = [];
+    public string? NoTerminal { get; set; }
+    public void Resume(Chat chat) { if (NoTerminal is { } why) throw new GraftException(why); Resumed.Add(chat); }
+    public string ResumeCommand(Chat chat) => NoTerminal is { } why ? throw new GraftException(why) : $"continue {chat.Id}";
+    public Func<Chat, Account?> Lister { get; set; } = _ => null;
+    public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => Lister;
     public void ShowFolder(Account account) => throw new NotSupportedException();
 }

@@ -15,8 +15,8 @@ public sealed class ChatsModelTests
         new(home, id, $@"X:\{home.Name}\{id}.jsonl", title, folder, AppTests.Now.AddHours(-hoursAgo));
     private static ChatMatch Found(Chat chat, int more = 0) => new(chat, [new(StepKind.Prompt, "", "why is the Total wrong", new(chat.File, 40, 1))], more);
 
-    private static ChatsModel Model(FakeBackend backend, Clock? clock = null, Func<Chat, Account?>? listedBy = null, int pause = 20) =>
-        new(backend, () => [Usual, Work], () => (clock ?? new()).Now, CancellationToken.None) { Pause = TimeSpan.FromMilliseconds(pause), ListedBy = listedBy };
+    private static ChatsModel Model(FakeBackend backend, Clock? clock = null, int pause = 20) =>
+        new(backend, () => [Usual, Work], () => (clock ?? new()).Now, CancellationToken.None) { Pause = TimeSpan.FromMilliseconds(pause) };
 
     private static async Task Until(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); } }
     private static IEnumerable<string> Titles(ChatsModel model) => model.Rows.Select(r => r.Title);
@@ -61,7 +61,8 @@ public sealed class ChatsModelTests
     {
         await Task.Yield();
         var backend = new FakeBackend { Conversations = { ["work"] = new([Made(Work, "a", "", 1), Made(Work, "b", "Two", 2, @"C:\code\shop\.claude\worktrees\x"), Made(Work, "c", "Three", 3, @"D:\old\shop"), Made(Work, "d", "Four", 9, "")]) } };
-        var model = Model(backend, listedBy: c => c.Id == "c" ? Usual : null);
+        var model = Model(backend);
+        backend.Lister = c => c.Id == "c" ? Usual : null;
         await model.LoadAsync();
         Assert.Equal([@"C:\code\shop (2)", "", @"D:\old\shop (1)", "Folder not recorded (1)"], model.Rows.Select(r => r.Heading));
         Assert.Equal("Without a title", model.Rows[0].Title);
