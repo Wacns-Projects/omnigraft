@@ -28,6 +28,11 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     private readonly SemaphoreSlim turn = new(1);
     private readonly Func<DateTimeOffset> now = now ?? (() => DateTimeOffset.UtcNow);
 
+    /// Cancelled when the counts are erased, or the person would wait for a count that is of no use any more.
+    private CancellationTokenSource erased = new();
+
+    public const string IsOff = "Counting is off, and no counts are kept. Turn it on in OmniGraft, under Tokens and cost.";
+
     /// Antigravity keeps no counts that can be read.
     public static bool Supports(Provider provider) => TokenRecords.Supports(provider);
 
@@ -46,7 +51,12 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         {
             // The turn is given even after a cancel, when both come together.
             cancel.ThrowIfCancellationRequested();
-            return Count(account, progress, cancel);
+            // Before asking whether it is off, or an erasing that begins in between would be missed.
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, Volatile.Read(ref erased).Token);
+            // Here, because it may have been turned off while this waited.
+            if (TokenChoices.Load(root).Off) throw new GraftException(IsOff);
+            try { return Count(account, progress, stop.Token); }
+            catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw new GraftException(IsOff); }
         }
         finally { turn.Release(); }
     }
@@ -104,6 +114,9 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         if (!account.IsDefault && !Directory.Exists(account.HomeDir)) return;
         if (store is null) Save(path, index);
         else store.WhileCounted(account, () => Save(path, index));
+        // Another OmniGraft, such as the command, may be counting while the person erases. Asked after the write: before it, the erasing could come in between.
+        try { if (TokenChoices.Load(root).Off) Delete(path); }
+        catch (GraftException) { }
     }
 
     /// Drops what was counted, so that the next Update counts again. Chats the app has deleted are then gone from the totals.
@@ -113,11 +126,47 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         turn.Wait();
         try
         {
-            foreach (var path in new[] { PathOf(account), PathOf(account) + Damaged })
-                try { Files.Retry(() => { File.Delete(path); return true; }); }
-                catch (DirectoryNotFoundException) { }
+            foreach (var path in new[] { PathOf(account), PathOf(account) + Damaged }) Delete(path);
         }
         finally { turn.Release(); }
+    }
+
+    /// Stops counting and deletes every count, also those of accounts that are gone. The chats themselves are never touched.
+    public void EraseAll()
+    {
+        // First, or a failure below would let everything be counted again.
+        TokenChoices.Change(root, now => now with { Off = true });
+        Interlocked.Exchange(ref erased, new()).Cancel();
+        DeleteAll();
+    }
+
+    /// Deletes what an erasing left that was interrupted or couldn't delete a file. Does nothing while counting is on.
+    public void FinishErasing()
+    {
+        if (TokenChoices.Load(root).Off) DeleteAll();
+    }
+
+    private void DeleteAll()
+    {
+        turn.Wait();
+        try
+        {
+            var folder = Path.Combine(root, "tokens");
+            // With those put aside as damaged, and what an interrupted write left.
+            var left = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.bin*").Count(path =>
+            {
+                try { Delete(path); return false; }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
+            }) : 0;
+            if (left > 0) throw new GraftException($"Counting is off, but {(left == 1 ? "1 file" : $"{left} files")} couldn't be erased. Try again.");
+        }
+        finally { turn.Release(); }
+    }
+
+    private static void Delete(string path)
+    {
+        try { Files.Retry(() => { File.Delete(path); return true; }); }
+        catch (DirectoryNotFoundException) { }
     }
 
     private static long? SizeOf(FileInfo file)

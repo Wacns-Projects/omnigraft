@@ -28,8 +28,12 @@ internal partial class TokensWindow : Window
     /// The main window has the list, and opens it only once.
     public Action OpenSubscriptions { get; init; } = () => { };
 
+    /// Replaced by tests, which can't answer a dialog.
+    internal Func<string, bool> Confirm { get; set; }
+
     public TokensWindow(TokensModel model)
     {
+        Confirm = text => MessageBox.Show(this, text, "Erase counts", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         DataContext = this.model = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
@@ -121,6 +125,7 @@ internal partial class TokensWindow : Window
             {
                 nameof(TokensModel.Problem) when model.Problem.Length > 0 => ProblemText,
                 nameof(TokensModel.BudgetAnswer) when model.BudgetAnswer.Length > 0 => BudgetAnswer,
+                nameof(TokensModel.OnAnswer) when model.OnAnswer.Length > 0 => OnAnswer,
                 nameof(TokensModel.DateProblem) when model.DateProblem.Length > 0 => DateText,
                 _ => null,
             };
@@ -219,6 +224,24 @@ internal partial class TokensWindow : Window
         if (MessageBox.Show(this, "Forget the counts and make them again from the chats still on this PC?\n\n"
             + "Claude Code deletes old chats after a while. Chats that are gone can’t be counted again, so older totals may drop.",
             "Start over", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.CountAsync(again: true);
+    }
+
+    private async void Erase(object sender, RoutedEventArgs e)
+    {
+        if (!Confirm(model.EraseQuestion)) return;
+        await model.EraseAsync();
+        // What had the keyboard may be gone.
+        if (model.IsOff && IsActive && FocusManager.GetFocusedElement(this) != MoreButton) OnButton.Focus();
+        Tell(StateText);
+    }
+
+    private async void TurnOn(object sender, RoutedEventArgs e)
+    {
+        // The button goes away, and would take the keyboard's place with it.
+        MoreButton.Focus();
+        await model.TurnOnAsync();
+        if (model.IsOff) OnButton.Focus();
+        else Tell(StateText);
     }
 
     private async void Export(object sender, RoutedEventArgs e)

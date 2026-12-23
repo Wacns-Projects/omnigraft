@@ -76,6 +76,8 @@ internal class DemoBackend : IBackend
 
     public TokenCount SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
     public void ForgetTokens(Account account) { }
+    public void EraseTokens() => choices = choices with { Off = true };
+    public void FinishErasingTokens() { }
     private TokenChoices choices = new() { Budget = new(500, "USD") };
     public TokenChoices LoadTokenChoices() => choices;
     public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => choices = change(choices);

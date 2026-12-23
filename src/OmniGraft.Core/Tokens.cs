@@ -30,7 +30,7 @@ internal static class TokenRecords
     internal static string Home(Account account) =>
         account.HomeDir ?? (account.Provider == Provider.ChatGpt ? Launcher.DefaultCodexHome : Usage.DefaultClaudeHome);
 
-    /// After how many days without use the tool deletes a chat, or null when it never does.
+    /// After how many days without use the tool deletes a chat, or null when it never does. Some type a huge number to keep them all.
     internal static int? KeptFor(Account account)
     {
         if (account.Provider != Provider.Claude) return null;
@@ -38,7 +38,7 @@ internal static class TokenRecords
         try
         {
             using var settings = JsonDocument.Parse(OmniGraft.Core.Files.Retry(() => File.ReadAllText(Path.Combine(Home(account), "settings.json"))));
-            return settings.RootElement.Field("cleanupPeriodDays").Number() is >= 0 and <= 36_500 and var days ? (int)days : usual;
+            return settings.RootElement.Field("cleanupPeriodDays").Number() is >= 0 and var days ? days <= 36_500 ? (int)days : null : usual;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return usual; }
     }

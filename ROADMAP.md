@@ -138,7 +138,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Value of the plan**: Compares the estimated cost of the last 30 days with the plan prices the person typed in.
 - [x] **Monthly budget**: Tells when the estimated cost of the month reaches an amount the person sets.
 - [ ] **Reply speed**: Shows how fast replies came.
-- [ ] **More places to count from**: Adds other folders or WSL, shows what is missing, and erases the record.
+- [x] **Erase the counts**: Erases all token counts and stops counting, and shows from when chats may be missing.
+- [ ] **More places to count from**: Adds other Claude or Codex folders on the PC.
 - [x] **A limit in detail**: Opens a limit to show more about it, such as when it resets, how long it runs, the pace and the model or group of models it covers.
 - [x] **Order the apps**: Puts the apps in any order.
 - [x] **Pin limits**: Keeps chosen limits at the top of each account.

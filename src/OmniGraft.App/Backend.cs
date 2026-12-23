@@ -26,7 +26,11 @@ internal interface IBackend
     TokenCount SavedTokens(Account account);
     TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel);
     void ForgetTokens(Account account);
-    /// The person's own prices.
+    /// Deletes every count and stops counting.
+    void EraseTokens();
+    /// Deletes what an erasing left, if counting is off.
+    void FinishErasingTokens();
+    /// What the person chose about tokens.
     TokenChoices LoadTokenChoices();
     /// Hands back what was saved.
     TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change);
@@ -141,6 +145,8 @@ internal sealed class LiveBackend : IBackend
     public TokenCount SavedTokens(Account account) => Tokens.Saved(account);
     public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
     public void ForgetTokens(Account account) => Tokens.Forget(account);
+    public void EraseTokens() => Tokens.EraseAll();
+    public void FinishErasingTokens() => Tokens.FinishErasing();
     public TokenChoices LoadTokenChoices() => TokenChoices.Load(store.Root);
     public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => TokenChoices.Change(store.Root, change);
 

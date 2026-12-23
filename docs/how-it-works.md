@@ -14,7 +14,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
-      tokens.json                         your own prices, currency and budget
+      tokens.json                         your own prices, currency and budget, and whether tokens are counted
       tokens\                             token counts, without any text
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
@@ -236,7 +236,15 @@ account removes its counts.
 
 Claude Code deletes chats that were not used for 30 days, or for as long as
 `cleanupPeriodDays` in its settings says. Chats deleted before OmniGraft counted them are
-missing, so the window compares two periods only when it knows that both are complete.
+missing, so the window compares two periods only when it knows that both are complete. When the
+chosen period begins earlier than that, the window says from which day chats may be missing.
+
+**More > Erase and stop counting** asks first, then deletes all counts in `tokens`, also those of
+accounts you removed. A count that is running stops. If a file can't be deleted, or OmniGraft is closed before
+it is done, the window deletes the rest when you next open it, or says what is left. Nothing is counted after that, by the window, in the background or by
+`omnigraft tokens`, until you choose **Turn on counting** in the window. Then the chats that are still on this PC
+are counted again. Those that Claude Code deleted meanwhile are gone from the totals for good. The chats of
+Claude Code and Codex are never touched, and your prices, currency and budget stay.
 
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
@@ -312,7 +320,7 @@ same as a model in the list. OmniGraft never guesses this from a similar name. A
 before the list, and the rules for long prompts and fast mode stay those of the list. A date or
 `[1m]` at the end of a model's name makes no difference. Changes are kept in `tokens.json`, and
 the window, the exported file and `omnigraft tokens` all use them. If that file can't be read, it is never
-replaced: the window says so and uses list prices in US dollars, and the command stops.
+replaced: the window says so, uses list prices in US dollars and counts nothing new, and the command stops.
 
 Costs can be shown in another currency, in the window and in the table of `omnigraft tokens`. You type
 what 1 US dollar is in it, and OmniGraft never looks up a rate. The same rate is used for all

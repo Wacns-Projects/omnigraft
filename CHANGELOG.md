@@ -66,6 +66,10 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Type a budget for the month in **Tokens and cost**, and OmniGraft tells you once when the estimated
   cost of all accounts reaches it. For this it counts new chats about once an hour in the background.
   Without a budget it doesn't.
+- Erase all token counts and stop counting with **More > Erase and stop counting** in **Tokens and
+  cost**. The chats of Claude Code and Codex are never touched.
+- **Tokens and cost** says from which day Claude chats may be missing, because Claude Code deletes
+  old ones.
 
 ## 0.3.1
 
