@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Troubleshooting
-    url: https://github.com/wacns/omnigraft/blob/main/docs/troubleshooting.md
+    url: https://github.com/Wacns-Projects/omnigraft/blob/main/docs/troubleshooting.md
     about: Common problems and how to fix them.
   - name: Report a security problem
-    url: https://github.com/wacns/omnigraft/security
+    url: https://github.com/Wacns-Projects/omnigraft/security
     about: Please report these privately.
