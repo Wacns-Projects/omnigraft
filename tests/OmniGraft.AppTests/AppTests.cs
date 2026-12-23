@@ -1607,6 +1607,73 @@ public class AppTests
     }
 
     [Fact]
+    public async Task An_opened_chat_lists_its_own_replies_in_order_until_something_else_is_chosen()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = [Used(Now.AddHours(-1), 3000), new(Now.AddHours(-3), "", @"C:\work\shop", "a", 1000, 0, 0, 0, 1000), Used(Now.AddDays(-9), 9000), Used(Now, 500, chat: "b")];
+        // Another account can have a chat of the same name.
+        backend.Tokens["default"] = [Used(Now, 7000)];
+        var all = backend.Accounts().Where(a => a.Provider == Provider.Claude).ToList();
+        var model = new TokensModel(backend, () => all, () => Now, default) { Period = Period.Week, ByPrice = false };
+        await model.CountAsync();
+        Assert.False(model.Lines[0].Opens);
+        async Task Open()
+        {
+            model.Split = SplitBy.Chat;
+            await Until(() => model.IsSplit && model.Lines.Count == 3 && model.Lines[1].Opens);
+            await model.OpenChatAsync(model.Lines[1].Chat);
+            Assert.True(model.InChat);
+        }
+        await Open();
+        Assert.StartsWith("shop, ", model.ChatName);
+        Assert.StartsWith("2 replies in this period, 5 K tokens, $0.06+. ", model.ChatNote);
+        Assert.Equal([Now.AddHours(-3).LocalDateTime.ToString("G"), Now.AddHours(-1).LocalDateTime.ToString("G")], model.Lines.Select(l => l.Name));
+        Assert.Equal([("2 K", "", 67), ("3 K", "$0.06", 100)], model.Lines.Select(l => (l.Tokens, l.Price, Math.Round(l.Share))));
+        Assert.Equal("Model not recorded. Input 1 K, read from cache 0, written to cache 0, output 1 K", model.Lines[0].Detail);
+        Assert.DoesNotContain(model.Lines, l => l.Opens);
+        // The totals and the file stay those of the period.
+        Assert.Equal("12.5 K", model.Total);
+        Assert.Equal(5, (await model.ExportAsync()).TrimEnd().Split('\n').Length);
+
+        // A new count and another measure leave it open.
+        backend.Tokens["work"].Add(Used(Now, 1000));
+        await model.CountAsync();
+        model.ByPrice = true;
+        await Until(() => model.Lines.Count == 3 && model.Lines[0].Share == 0);
+        model.ByPrice = false;
+        await model.CloseChatAsync();
+        Assert.True(model.IsSplit && model.Lines.All(l => l.Opens));
+
+        foreach (var other in new Action[] { () => model.Period = Period.All, () => model.Account = model.AccountChoices.First(a => a.Value == "Claude: work").Key, () => model.Split = SplitBy.Model, () => model.OwnTo = Now.LocalDateTime.Date.AddDays(1) })
+        {
+            (model.Period, model.Account) = (Period.Week, "");
+            await Open();
+            other();
+            await Until(() => model.IsSplit);
+        }
+
+        (model.Period, model.Account) = (Period.Week, "");
+        await Open();
+        all = all.Where(a => a.Name != "work").ToList();
+        await model.CountAsync();
+        Assert.True(model.IsSplit);
+        Assert.Equal("7 K", Assert.Single(model.Lines).Tokens);
+    }
+
+    [Fact]
+    public async Task A_long_chat_shows_its_latest_replies()
+    {
+        var backend = new FakeBackend();
+        backend.Tokens["work"] = Enumerable.Range(0, 201).Select(i => Used(Now.AddSeconds(-i), i == 200 ? 90_000 : 1000)).ToList();
+        var model = await Counted(backend, Now);
+        model.Split = SplitBy.Chat;
+        await Until(() => model.Lines[0].Opens);
+        await model.OpenChatAsync(model.Lines[0].Chat);
+        Assert.Equal((200, Now.LocalDateTime.ToString("G"), 100), (model.Lines.Count, model.Lines[^1].Name, model.Lines[0].Share));
+        Assert.Equal("The latest 200 of 201 are shown. Export has all of them.", model.More);
+    }
+
+    [Fact]
     public async Task Periods_are_only_compared_when_all_of_both_is_known()
     {
         var backend = new FakeBackend { Whole = Now.AddDays(-30) };

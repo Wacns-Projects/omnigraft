@@ -36,7 +36,7 @@
         </Grid>
       </DataTemplate>
 
-      <DataTemplate DataType="{x:Type local:TokenLine}">
+      <DataTemplate x:Key="Line" DataType="{x:Type local:TokenLine}">
         <Grid Margin="0,6">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
@@ -49,15 +49,20 @@
             <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
           <StackPanel x:Name="Names" Margin="0,0,16,0">
-            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-            <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"
-                       Visibility="{Binding Detail, Converter={StaticResource HasText}}" />
+            <TextBlock x:Name="Plain" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+            <TextBlock x:Name="Linked" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" Visibility="{Binding Opens, Converter={StaticResource Shown}}">
+              <Hyperlink x:Name="OpenLink" Focusable="{Binding Opens}" Click="OpenChat" GotFocus="Remember" AutomationProperties.Name="{Binding OpenText}"><Run Text="{Binding Name, Mode=OneWay}" /></Hyperlink>
+            </TextBlock>
+            <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" Visibility="{Binding Detail, Converter={StaticResource HasText}}" />
           </StackPanel>
           <ProgressBar x:Name="Bar" Grid.Column="1" Width="90" Style="{StaticResource PlainBar}" Value="{Binding Share, Mode=OneWay}" AutomationProperties.Name="{Binding}" />
           <TextBlock x:Name="Count" Grid.Column="2" Text="{Binding Tokens}" TextAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
           <TextBlock x:Name="Cost" Grid.Column="3" Text="{Binding PriceText}" TextAlignment="Right" VerticalAlignment="Center" Margin="20,0,0,0" MinWidth="56" />
         </Grid>
         <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding Opens}" Value="True">
+            <Setter TargetName="Plain" Property="Visibility" Value="Collapsed" />
+          </DataTrigger>
           <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
             <Setter TargetName="Names" Property="Grid.ColumnSpan" Value="4" />
             <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
@@ -82,7 +87,7 @@
       <!-- Wraps, so that every button stays in reach with large text. -->
       <WrapPanel>
         <Button Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
-        <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply on screen as a file for a spreadsheet" />
+        <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period and account as a file for a spreadsheet" />
         <Button Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="0,2,12,2" ToolTip="Forgets the counts and makes them again" />
         <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
       </WrapPanel>
@@ -168,7 +173,7 @@
 
           <Border Style="{StaticResource Card}" Margin="0,0,0,12">
             <StackPanel>
-              <DockPanel LastChildFill="False" Margin="0,0,0,6">
+              <DockPanel LastChildFill="False" Margin="0,0,0,6" Visibility="{Binding IsSplit, Converter={StaticResource Shown}}">
                 <Label Content="_Split by" Target="{Binding ElementName=SplitChoice}" Padding="0" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <ComboBox x:Name="SplitChoice" Margin="12,0,0,0" MinWidth="130" SelectedValuePath="Tag" SelectedValue="{Binding Split}" AutomationProperties.Name="Split by">
                   <ComboBoxItem Content="Account" Tag="{x:Static local:SplitBy.Account}" />
@@ -177,7 +182,12 @@
                   <ComboBoxItem Content="Chat" Tag="{x:Static local:SplitBy.Chat}" />
                 </ComboBox>
               </DockPanel>
-              <ItemsControl ItemsSource="{Binding Lines}" Focusable="False" AutomationProperties.Name="Tokens and price" />
+              <StackPanel Margin="0,0,0,6" Visibility="{Binding InChat, Converter={StaticResource Shown}}">
+                <Button x:Name="BackButton" Content="_Back to chats" Click="CloseChat" HorizontalAlignment="Left" />
+                <TextBlock Text="{Binding ChatName}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,2" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Text="{Binding ChatNote}" Style="{StaticResource Quiet}" />
+              </StackPanel>
+              <ItemsControl x:Name="List" ItemsSource="{Binding Lines}" ItemTemplate="{StaticResource Line}" Focusable="False" AutomationProperties.Name="Tokens and price" />
               <TextBlock Text="{Binding More}" Style="{StaticResource Quiet}" Margin="0,8,0,0" Visibility="{Binding More, Converter={StaticResource HasText}}" />
             </StackPanel>
           </Border>

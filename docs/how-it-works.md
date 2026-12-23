@@ -175,6 +175,12 @@ missing, so the window compares two periods only when it knows that both are com
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
 
+Split by chat, the window can open a chat and list its replies with the time, model and
+tokens of each. A chat is named by its project and time, because its text is never kept.
+Its agents' replies are included, and what an advisor model used has a line of its own.
+Older versions of Codex saved only a running total, so one line there can stand for several
+replies.
+
 A Git worktree in `.claude\worktrees` counts towards its project.
 
 The cost uses the public API list prices, which are part of OmniGraft and carry their
