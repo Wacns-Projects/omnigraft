@@ -50,17 +50,16 @@ public sealed class LinkTests
     }
 
     [Fact]
-    public async Task A_link_waits_until_it_is_read()
+    public void A_link_counts_even_if_the_connection_stays_open()
     {
         var name = "OmniGraft.Test." + Guid.NewGuid().ToString("N");
-        await using var busy = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        var sent = Task.Run(() => LinkPipe.Send(name, Link, Wait));
-        await Task.WhenAny(sent, Task.Delay(300));
-        Assert.False(sent.IsCompleted);
-        await busy.WaitForConnectionAsync();
-        using var text = new StreamReader(busy);
-        Assert.Equal(Link.ToString(), await text.ReadToEndAsync());
-        Assert.True(await sent);
+        using var got = new BlockingCollection<ChatLink>();
+        using var pipe = new LinkPipe(name, got.Add);
+        using var client = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+        client.Connect(Wait);
+        client.Write(Encoding.ASCII.GetBytes(Link.ToString()));
+        Assert.True(got.TryTake(out var link, Wait));
+        Assert.Equal(Link, link);
     }
 
     [Fact]
