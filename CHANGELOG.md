@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.0
+
+- **Conversations** lists the past conversations of Claude Code, Codex and Antigravity on this PC, of every
+  account, by project, date or app.
+- Search them by title, folder, ID or any words in them. Put words in quotes to find them together.
+- Open one to read its replies, commands, file changes and pictures. Jump between your prompts, choose
+  what is shown, find words in it and copy steps as text.
+- **Resume in a terminal** goes on with a conversation in its folder, as the account that holds it. It asks first
+  if the conversation may still be open. **Copy command** gives you the command for PowerShell, and warns you in that case.
+- Conversations in the Claude and Codex folders you added under **Tokens and cost** are included.
+- These windows only read conversations, only while they are open, and keep no copy.
+  To remove the button, turn off **Settings > Show conversations**.
+
 ## 0.3.6
 
 - Fixed: Antigravity’s own account says **Signed in** once its limits have been read. Before, it said it couldn’t tell.

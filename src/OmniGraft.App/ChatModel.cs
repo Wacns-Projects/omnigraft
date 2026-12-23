@@ -239,6 +239,7 @@ internal sealed class ChatModel : Observable
     {
         if (IsReading || closed.IsCancellationRequested) return;
         (IsReading, Problem, State) = (true, "", "Reading the conversation…");
+        _ = LookAtResumeAsync();
         var progress = new Progress<double>(part => { if (IsReading) State = $"Reading the conversation: {Math.Floor(part * 100):0}%"; });
         try
         {
@@ -543,6 +544,59 @@ internal sealed class ChatModel : Observable
         picture.Freeze();
         return (picture, width, height);
     }
+
+    /// Why it can't go on in a terminal, or as whom and where it does. "" until that is known.
+    public string ResumeText { get; private set => Set(ref field, value); } = "";
+    public bool CanResume { get; private set => Set(ref field, value); }
+
+    private async Task LookAtResumeAsync()
+    {
+        ChatResume found;
+        try { found = await Task.Run(() => backend.ResumeOf(Chat)); }
+        catch (Exception e) { found = new(App.Problem.Describe(e, "OmniGraft couldn’t find out whether this conversation can be continued.")); }
+        if (closed.IsCancellationRequested) return;
+        CanResume = found.Refusal is null;
+        ResumeText = found.Refusal ?? $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {found.Folder}{(found.Note.Length > 0 ? $"\n{found.Note}" : "")}";
+    }
+
+    private bool resuming;
+    /// When conversations were opened in a terminal, by key. All windows share it.
+    internal Dictionary<string, DateTimeOffset> Resumed { get; init; } = [];
+
+    /// Goes on in a terminal and hands back what to say about it. What there is to know first is asked, and nothing happens without a yes.
+    public async Task<string> ResumeAsync(Func<string, bool> confirm)
+    {
+        // A second click while the first is still at work would open a second terminal.
+        if (resuming || !CanResume) return "";
+        resuming = true;
+        try
+        {
+            // A window that was closed meanwhile has nobody to ask.
+            if (await CautionAsync() is { } caution && (closed.IsCancellationRequested || !confirm(caution))) return "";
+            await Task.Run(() => backend.Resume(Chat));
+            Resumed[Chat.Key] = now();
+            return "Opened in a terminal.";
+        }
+        catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }
+        finally { resuming = false; }
+    }
+
+    public async Task<string> CopyResumeAsync(Action<string> copy)
+    {
+        if (!CanResume) return "";
+        try
+        {
+            var command = await Task.Run(() => backend.ResumeCommand(Chat));
+            var caution = await CautionAsync();
+            copy(command);
+            return "Copied. Paste it into PowerShell." + (caution is null ? "" : $" {caution}");
+        }
+        catch (Exception e) { return App.Problem.Describe(e, "The command couldn’t be copied. Another app may be using the clipboard."); }
+    }
+
+    /// Claude Code takes a moment to say that it opened a conversation, and the others never do.
+    private async Task<string?> CautionAsync() => await Task.Run(() => backend.ResumeCaution(Chat))
+        ?? (Resumed.TryGetValue(Chat.Key, out var at) && (Chat.Home.Provider != Provider.Claude || now() - at < TimeSpan.FromMinutes(1)) ? "OmniGraft already opened this conversation in a terminal. If it goes on in two places at once, parts of it can be lost." : null);
 
     public void Close()
     {

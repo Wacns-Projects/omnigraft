@@ -66,6 +66,15 @@ internal interface IBackend
     void Quit(Account account);
     void CreateShortcut(Account account);
     void OpenTerminal(Account account);
+    /// Whether the conversation can go on in a terminal, and where.
+    ChatResume ResumeOf(Chat chat);
+    /// What to know before it goes on, or null.
+    string? ResumeCaution(Chat chat);
+    void Resume(Chat chat);
+    /// The same as Resume, for somebody to paste into PowerShell.
+    string ResumeCommand(Chat chat);
+    /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
+    Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts);
     void ShowFolder(Account account);
 
     IReadOnlyDictionary<string, Figures> LoadFigures();
@@ -212,18 +221,36 @@ internal sealed class LiveBackend : IBackend
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
-    public void OpenTerminal(Account account)
+    public void OpenTerminal(Account account) =>
+        Process.Start(CommandTool.Terminal(Tool(account), account, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), []))?.Dispose();
+
+    private static string Tool(Account account)
     {
         account.RefuseIfOnlyRead();
         var tool = CommandTool.Find(AppContext.BaseDirectory, Environment.GetEnvironmentVariable("PATH") ?? "")
             ?? throw new GraftException("The omnigraft command isn't installed, so a terminal can't be opened as this account. " +
                                         "Put omnigraft.exe in a folder on your PATH and try again.");
         Apps.Cli(account.Provider);
-        // The pause keeps an error readable; without one the window closes with the command.
-        using var process = Process.Start(new ProcessStartInfo("cmd.exe", CommandTool.Arguments(tool, account))
-        {
-            UseShellExecute = true, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        });
+        return tool;
+    }
+
+    public ChatResume ResumeOf(Chat chat) => ChatResume.Of(chat);
+    public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now);
+    public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => ChatResume.WhoLists(accounts);
+
+    /// Looked at again, because the folder may be gone by now.
+    private static string FolderOf(Chat chat) => ChatResume.Of(chat) is { Refusal: null } can ? can.Folder : throw new GraftException(ChatResume.Of(chat).Refusal ?? "Try again.");
+
+    public void Resume(Chat chat)
+    {
+        var account = ChatResume.Current(chat, store.All());
+        Process.Start(CommandTool.Terminal(Tool(account), account, FolderOf(chat), ChatResume.Arguments(chat)))?.Dispose();
+    }
+
+    public string ResumeCommand(Chat chat)
+    {
+        var account = ChatResume.Current(chat, store.All());
+        return CommandTool.ForPowerShell(Tool(account), account, FolderOf(chat), ChatResume.Arguments(chat));
     }
 
     public void ShowFolder(Account account)
@@ -296,8 +323,26 @@ internal static class CommandTool
             .Select(folder => Path.Combine(folder, "omnigraft.exe"))
             .FirstOrDefault(IsConsoleProgram);
 
-    public static string Arguments(string tool, Account account) =>
-        $"/d /c \"\"{tool}\" run {Providers.Key(account.Provider)} {account.Name} || pause\"";
+    /// A terminal that runs the tool as the account. The folder can come from a conversation, so it is never part of the command's text.
+    /// Windows looks for a program without a path in that folder too, so cmd.exe has its whole one.
+    public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more) =>
+        // The pause keeps an error readable; without one the window closes with the command.
+        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {Run(account, more)} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
+
+    /// Without the folder the whole line stops, or the tool would start wherever the terminal is.
+    public static string ForPowerShell(string tool, Account account, string folder, IReadOnlyList<string> more) =>
+        $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {Run(account, more)}";
+
+    /// Only plain words, which mean the same to every terminal.
+    private static string Run(Account account, IReadOnlyList<string> more)
+    {
+        string[] words = ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
+        return words.All(w => w.Length > 0 && w.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) ? string.Join(' ', words)
+            : throw new GraftException("The name of this account can’t be used in a command.");
+    }
+
+    /// PowerShell takes the curly ones for quotes too.
+    private static string Quoted(string text) => $"'{string.Concat(text.Select(c => c is '\'' or '‘' or '’' or '‚' or '‛' ? $"{c}{c}" : $"{c}"))}'";
 
     public static bool IsConsoleProgram(string exe)
     {

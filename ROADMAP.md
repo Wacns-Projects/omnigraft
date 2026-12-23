@@ -20,7 +20,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3.4 | Quieter updates | Done |
 | 0.3.5 | Separate taskbar buttons after an update | Done |
 | 0.3.6 | Antigravity’s sign-in | Done |
-| 0.4 | Find and read conversations | 1 |
+| 0.4 | Find and read conversations | Done |
 | 0.4.1 | A closer look at conversations | 9 |
 | 0.4.2 | Working agents | 4 |
 | 0.4.3 | Alerts from agents | 5 |
@@ -182,7 +182,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with a list of your prompts, filters and find.
 - [x] **Turn conversations off**: A setting removes the button and closes the windows.
 - [x] **Conversations from other folders**: Includes the Claude and Codex folders added under **Tokens and cost**.
-- [ ] **Resume a conversation in a terminal** *(partly there)*: Continues an old conversation in a terminal as the right account, or copies the command that does it.
+- [x] **Resume a conversation in a terminal**: Continues an old conversation in a terminal as the account whose folder holds it, and asks first when it may still be open. Or copies the command that does it.
 
 ## 0.4.1: A closer look at conversations
 

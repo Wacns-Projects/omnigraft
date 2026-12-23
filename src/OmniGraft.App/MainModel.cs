@@ -70,7 +70,8 @@ internal sealed class MainModel : Observable
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
     /// One conversation. With a place, it opens where these words were found.
-    public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now);
+    public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now) { Resumed = resumed };
+    private readonly Dictionary<string, DateTimeOffset> resumed = [];
 
     /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
     private IReadOnlyList<WindowStart> Windows() =>
