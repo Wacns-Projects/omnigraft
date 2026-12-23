@@ -202,6 +202,9 @@ internal sealed class FakeBackend : IBackend
         return chats.Count;
     }
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.ToList();
+    public List<string> Copied { get; } = [];
+    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) { Copied.AddRange(chats.Select(c => $"{c.Id} to {target.Name}")); return chats.Count; }
+    public int ShowChats(IReadOnlyList<Chat> chats) { Copied.AddRange(chats.Select(c => c.Id + " shown")); return chats.Count; }
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel)
     {
         foreach (var chat in chats)

@@ -27,6 +27,7 @@ public sealed class DeletedCodexChatsTests : IDisposable, ICodexThreads
     public void Dispose() => Files.DeleteTree(root);
 
     void ICodexThreads.Delete(Account of, string id) { Assert.Equal(account, of); asked.Add("delete " + id); onDelete(id); }
+    void ICodexThreads.Show(Account of, string id, bool isArchived) => asked.Add($"show {id} {isArchived}");
     void ICodexThreads.TakeBack(Account of, IReadOnlyList<string> ids, string? name)
     {
         asked.Add($"take back {string.Join(' ', ids)} {name}");

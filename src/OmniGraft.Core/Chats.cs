@@ -28,6 +28,9 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// The id of the chat that has all of its messages, when there is one.
     public string? CopyOf { get; init; }
 
+    /// The app has a list, and this isn't in it. Only for Codex.
+    public bool IsUnlisted { get; init; }
+
     /// When the tool deletes it, unless it is used until then. Null when it never does.
     public DateTimeOffset? EndsOn { get; init; }
     /// OmniGraft has a copy of it as it is now.

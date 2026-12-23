@@ -159,7 +159,14 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         {
             if (chat.Home.Provider != Provider.Claude || chat.Home.IsPlace || chat.Home.IsExport) return null;
             var by = lists.Value.Where(l => l.Chats.ContainsKey(chat.Id)).Select(l => l.Account).ToList();
-            return by.Any(a => a.Name == chat.Home.Name) ? null : by.FirstOrDefault();
+            // One with a record of its own lists that, such as one it was copied from.
+            return by.Any(a => a.Name == chat.Home.Name) ? null : by.FirstOrDefault(a => !HasOwn(a, chat.Id));
         };
+
+        static bool HasOwn(Account account, string id)
+        {
+            try { return ClaudeChats.Has(account, id); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        }
     }
 }

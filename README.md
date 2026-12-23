@@ -82,7 +82,9 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Keep the PC from going to sleep while they work, or for some hours.
 - Be told when one waits for you, has finished or does something risky.
 - Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text.
-- Delete conversations of Claude and ChatGPT from this PC, and bring them back. Apart from that, OmniGraft never changes a conversation.
+- Delete conversations of Claude and ChatGPT from this PC, and bring them back.
+  Apart from that, OmniGraft never changes a conversation.
+- Copy a conversation to another account of the same app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">

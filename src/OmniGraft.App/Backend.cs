@@ -128,6 +128,9 @@ internal interface IBackend
     int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel);
     IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts);
     int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel);
+    int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel);
+    /// Puts them in the list of ChatGPT again.
+    int ShowChats(IReadOnlyList<Chat> chats);
     /// For those that were interrupted.
     void FinishDeleting(IReadOnlyList<Chat> chats);
     void ForgetDeleted(IReadOnlyList<Chat> chats);
@@ -253,6 +256,8 @@ internal sealed class LiveBackend : IBackend
     public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Deleted.DeleteAll(chats, accounts, cancel);
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.List(accounts);
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.RestoreAll(chats, cancel);
+    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => new ChatCopies().CopyAll(chats, target, cancel);
+    public int ShowChats(IReadOnlyList<Chat> chats) => new ChatCopies().ShowAll(chats);
     public void FinishDeleting(IReadOnlyList<Chat> chats) => Deleted.CompleteAll(chats, Accounts());
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => Deleted.Forget(chats);
     private Exports Opened { get; } = new(AccountStore.DefaultRoot);
