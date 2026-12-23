@@ -46,7 +46,7 @@ internal partial class LimitWindow : Window
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
         PeriodBox.ItemsSource = LimitPast.Periods;
-        chosen = limit ?? row.Chosen.ElementAtOrDefault(row.Limits.ToList().IndexOf(row.Tightest!)).Limit?.Name;
+        chosen = limit ?? row.Chosen.ElementAtOrDefault(row.Limits.ToList().IndexOf(row.Tightest!)).Limit?.Name ?? row.Chosen.FirstOrDefault().Limit?.Name;
         ShowLimit();
         LookUp();
         asked = row.Asked;

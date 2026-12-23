@@ -21,30 +21,50 @@ public static partial class Usage
     public static Task FinishAsync() => Task.WhenAll(Endings.Keys);
 
     /// Throws GraftException with a message for the person when it can't be read, and TooSoonException when it mustn't be yet.
-    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, CancellationToken cancel = default) => ReadAsync(account, gate, ClaudeHttp, cancel);
+    /// Of all the entries, those signed in to the same ChatGPT account share its minute, and any of them can be used to read it.
+    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => ReadAsync(account, gate, ClaudeHttp, cancel, all);
 
-    internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default)
+    internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default,
+        IReadOnlyList<Account>? all = null, Func<Account, Action, CancellationToken, Task<UsageReport>>? codex = null)
     {
-        if (SignIn.Read(account).SignedIn == false)
+        var signIn = SignIn.Read(account);
+        if (signIn.SignedIn == false)
             throw new GraftException("Not signed in yet. Open this account and sign in once.");
+        var whose = signIn.Allowance;
+        List<Account> same = [];
+        if (whose is not null && all is not null)
+        {
+            same = all.Where(a => a.Provider == account.Provider && SignIn.Read(a).Allowance == whose).ToList();
+            // One whose checks are off isn't used for another, but the minute is its own too.
+            account = gate.Choose(whose, account, same.Where(a => !a.Paused).ToList());
+        }
         // Called last, so that a login or a command that can't be used doesn't cost the minute.
-        void Take() => gate.Take(account);
+        void Take() => gate.Take(account, whose, same);
         try
         {
             var report = account.Provider switch
             {
-                Provider.ChatGpt => await ReadCodexAsync(account, Take, cancel),
+                Provider.ChatGpt => await (codex ?? ReadCodexAsync)(account, Take, cancel),
                 Provider.Claude => await ReadClaudeAsync(account, account.DataDir ?? DefaultClaudeData(),
                     account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, RefusedLogins),
                 _ => new(await ReadAntigravityAsync(account, Take, cancel)),
             };
-            gate.Answered(account);
+            gate.Answered(account, whose, same);
             return report;
         }
         catch (BusyException e)
         {
-            throw new BusyException(e.Message, gate.Refused(account, e.Wait));
+            throw new BusyException(e.Message, gate.Refused(account, e.Wait, whose, same));
         }
+    }
+
+    /// Reads each account once, and gives the answer to every entry signed in to it.
+    public static async Task<IReadOnlyList<(Account Account, T Answer)>> OnceEachAsync<T>(IReadOnlyList<Account> accounts, Func<Account, Task<T>> read)
+    {
+        var shared = new Dictionary<string, Task<T>>();
+        var answers = await Task.WhenAll(accounts.Select(a =>
+            SignIn.Read(a).Allowance is not { } whose ? read(a) : shared.TryGetValue(whose, out var same) ? same : shared[whose] = read(a)).ToList());
+        return accounts.Zip(answers).ToList();
     }
 
     private static ProcessStartInfo CommandStart(Account account, string exe, string[] args)

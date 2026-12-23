@@ -28,6 +28,8 @@ internal sealed class Settings
     public bool KeepHistory { get; set; } = true;
     public SortBy Sort { get; set; }
     public Layout Layout { get; set; }
+    /// Shows the limits of an account that several entries are signed in to at one of them only.
+    public bool ListOnce { get; set; } = true;
     /// Shows limits as rings instead of bars.
     public bool Rings { get; set; }
     /// Apps left out of the list and the checks.

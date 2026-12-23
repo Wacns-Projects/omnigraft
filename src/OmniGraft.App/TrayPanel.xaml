@@ -20,6 +20,7 @@
             </WrapPanel>
           </DockPanel>
           <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
+          <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding ShortNote}" Style="{StaticResource Quiet}" Visibility="{Binding ShortNote, Converter={StaticResource HasText}}" />
         </StackPanel>

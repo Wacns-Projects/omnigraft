@@ -234,6 +234,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   turn this off in **Settings**, or remove that folder to erase them all. A log of usage checks is kept only if you turn it on. `.omnigraft\checks` holds
   when each account was last asked for, how long it is left alone and how often in a row the
   service asked for that, so that the app and the command together read it at most once a minute.
+  Entries signed in to the same ChatGPT account have such a file together. It is named by a code
+  made from the account's ID and email address, and says which entry's sign-in was used last.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the
   refresh token. The name of the plan is read from the same saved login. If the Claude app has

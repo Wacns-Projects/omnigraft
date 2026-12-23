@@ -188,6 +188,7 @@ public sealed class ListingTests
         AccountRow[] rows = [Weekly("a", 40), Weekly("b", 40), Weekly("c", 80)];
         rows[0].Allowance = rows[1].Allowance = "same";
         Listing.Rank(rows, new(), Now);
+        Listing.Pair(rows, new());
         Assert.Equal((rows[1], rows[0], null), (rows[0].SharesWith, rows[1].SharesWith, rows[2].SharesWith));
         Assert.StartsWith("On average over 2 accounts: Weekly 60% left.", Listing.Together(rows, new()));
     }

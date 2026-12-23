@@ -15,9 +15,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 7 |
+| 0.3.2 | History, subscriptions and deeper figures | 6 |
 | 0.4 | Chats and working agents | 30 |
-| 0.5 | Claude extras | 23 |
+| 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 50 |
 | 0.8 | The app itself | 43 |
@@ -146,7 +146,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Limits of accounts kept in other folders** *(partly there)*: Finds sign-ins in other settings folders on the PC and shows their limits too.
 - [x] **Where limits are read from**: Reads limits through the official commands or a saved sign-in. For Claude, uses the other sign-in when one doesn't work, or lets the person pick.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
-- [ ] **List usage by account or by Claude**: Shows every account once, or each Claude with all the accounts it uses.
+- [x] **List a shared ChatGPT account once**: Entries signed in to the same ChatGPT account are read once and show their limits once. Settings can show them at each entry instead.
 
 ## 0.4: Chats and working agents
 
@@ -183,6 +183,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.5: Claude extras
 
+- [ ] **List usage by account or by Claude** *(partly there)*: Shows every Claude account once, or each Claude with all the accounts it uses. ChatGPT accounts are already listed once.
 - [ ] **Add an account by signing in through the browser** *(partly there)*: One button opens the browser, waits for you to sign in, and saves the account; you can cancel while it waits.
 - [ ] **Other ways to finish a sign-in**: Copy the sign-in link, choose the browser, use a short code, or paste the answer back when the browser does not return.
 - [ ] **Sign in again on the same account** *(partly there)*: Renews an expired login, or changes the login on an entry, while keeping its name and files.

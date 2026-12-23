@@ -120,6 +120,9 @@
           <Button DockPanel.Dock="Right" Content="Choose l_imits…" Click="ChooseLimits" AutomationProperties.Name="Choose, pin, rename and order limits" />
           <CheckBox Content="Show the limit with the least left first" IsChecked="{Binding TightestFirst}" />
         </DockPanel>
+        <CheckBox IsChecked="{Binding ListOnce}" AutomationProperties.Name="Show limits once when several ChatGPT entries use the same account. For Claude and Antigravity, OmniGraft can’t tell.">
+          <AccessText Text="Show limits once when several ChatGPT entries use the same account. For Claude and Antigravity, OmniGraft can’t tell." TextWrapping="Wrap" />
+        </CheckBox>
         <CheckBox IsChecked="{Binding ShowPace}" AutomationProperties.Name="Show the pace: a mark on each bar for even use, and when a limit would run out">
           <AccessText Text="Sho_w the pace: a mark on each bar for even use, and when a limit would run out" TextWrapping="Wrap" />
         </CheckBox>

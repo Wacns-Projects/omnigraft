@@ -113,6 +113,7 @@ internal sealed class MainModel : Observable
     public bool ShowsCards => Settings.Layout == Layout.Cards;
     public bool Rings { get => Settings.Rings; set => Choose(() => Settings.Rings = value); }
     public bool TightestFirst { get => Settings.TightestFirst; set => Choose(() => Settings.TightestFirst = value); }
+    public bool ListOnce { get => Settings.ListOnce; set => Choose(() => Settings.ListOnce = value); }
     public int RedBelow { get => Settings.RedBelow; set => Choose(() => Settings.RedBelow = value); }
     public int AmberBelow { get => Settings.AmberBelow; set => Choose(() => Settings.AmberBelow = value); }
     public bool HidesEverything => ShowsList && Groups.All(g => g.IsHidden);
@@ -200,14 +201,14 @@ internal sealed class MainModel : Observable
 
     /// Accounts whose figures are current, the one with the least left first.
     public IReadOnlyList<AccountRow> Lowest =>
-        Rows.Where(r => r.IsCurrent && r.Usable is not null).OrderBy(r => r.Usable).ToList();
+        Rows.Where(r => r.IsCurrent && r.Usable is not null && r.ListedAt is null).OrderBy(r => r.Usable).ToList();
 
     /// The percentage for the icon by the clock, or null for the logo.
     public double? TrayLeft => Settings.TrayShows switch
     {
         "" => null,
         Settings.LowestLimit => Lowest.FirstOrDefault()?.Usable,
-        var key => Lowest.FirstOrDefault(r => Key(r.Account) == key)?.Usable,
+        var key => Rows.FirstOrDefault(r => r.IsCurrent && Key(r.Account) == key)?.Usable,
     };
 
     internal static string Key(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
@@ -227,8 +228,11 @@ internal sealed class MainModel : Observable
     {
         foreach (var group in Groups)
         {
+            var before = group.Rows.Select(r => (r.SharesWith, r.ListedAt)).ToList();
             Listing.Rank(group.Rows, Settings, now());
-            foreach (var row in group.Rows.Where(r => r.SharesWith is not null != r.Outlook.Contains("the same allowance as"))) ShowLimits(row);
+            group.Match(search.Trim(), filter);
+            Listing.Pair(group.Rows, Settings);
+            foreach (var (row, was) in group.Rows.Zip(before).Where(r => (r.First.SharesWith, r.First.ListedAt) != r.Second)) ShowLimits(row);
             group.Together = Listing.Together(group.Rows, Settings);
             group.Arrange(search.Trim(), filter, Settings.Sort);
         }
@@ -617,7 +621,9 @@ internal sealed class MainModel : Observable
     {
         if (row.Reading) return null;
         row.Reading = true;
-        var (tried, lastRead, note) = (row.LastTried, row.LastRead, "");
+        var (tried, lastRead, note, before) = (row.LastTried, row.LastRead, "", row.LastSuccess);
+        TaskCompletionSource<bool?>? asking = null;
+        bool? outcome = null;
         row.LastTried = now();
         var cancel = quitting.Token;
         var held = false;
@@ -655,26 +661,42 @@ internal sealed class MainModel : Observable
                 if (!row.UsageFailed) row.UsageNote = "Once you have signed in to this account, choose Refresh to see its usage.";
                 return null;
             }
-            if (WhoIs(row) is { } who && row.Who is { } before && who != before)
+            // A ChatGPT sign-in that names nobody is an API key, which has no plan and shares nothing.
+            var namesNobody = account.Provider == Provider.ChatGpt && row.SignIn is { SignedIn: true, Email: null };
+            if (namesNobody ? (row.Who ?? row.Allowance) is not null : WhoIs(row) is not null && row.Who is { } known && !IsStill(row, known))
             {
                 // Somebody else has signed in since, or another organisation is in use, so the old figures aren't theirs.
                 Forget(row);
                 (row.LastSuccess, row.UsageNote) = (null, "");
             }
+            Follow(row);
             if (!service)
             {
-                if (row.Limits.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = "Choose Refresh to see this account’s usage.";
+                if (row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = "Choose Refresh to see this account’s usage.";
                 return null;
             }
+            // One answer is enough for every entry signed in to the account.
+            while (Same(row).Select(r => r.Asking).FirstOrDefault(a => a is not null) is { } underWay)
+            {
+                var answer = await underWay;
+                // Its checks were turned off meanwhile.
+                if (row.Account.Paused) { Pause(row); return null; }
+                if (answer is not null) return answer;
+            }
+            Follow(row);
             if (now() - row.LastRead < ReadAtMostEvery || row.WaitUntil > now())
             {
+                // Another entry brought the figures just now.
+                if (row.LastSuccess is { } given && given != before && row.IsCurrent) return true;
                 LeaveOut(row);
                 return null;
             }
+            asking = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            row.Asking = asking.Task;
             (row.LastRead, row.HeldBack, note) = (now(), false, row.UsageNote);
             // Now, so that a restart doesn't ask again too soon.
             SaveFigures();
-            if (row.Limits.Count == 0) row.UsageNote = "Reading usage…";
+            if (row.Chosen.Count == 0) row.UsageNote = "Reading usage…";
             using var giveUp = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             giveUp.CancelAfter(ReadGivesUpAfter);
             var report = await Task.Run(() => backend.ReadUsage(account, giveUp.Token), giveUp.Token);
@@ -683,8 +705,7 @@ internal sealed class MainModel : Observable
             if (ChoseAnother()) { LeaveOut(row); return null; }
             (row.RawLimits, row.SavedResets, row.Plan) = (report.Limits, report.SavedResets, report.Plan ?? "");
             (row.Spending, row.Stopped, row.Source) = (report.Spending, report.Stopped, report.Source);
-            // A workspace is one allowance for each person in it, so it takes both to tell.
-            row.Allowance = report.Allowance is { } allowance && row.SignIn.Email is { Length: > 0 } email ? $"{allowance}|{email.ToUpperInvariant()}" : null;
+            row.Allowance = SignIn.AllowanceOf(report.Allowance, row.SignIn.Email);
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
             // Claude Code's sign-in doesn't say whose it is, and the app's may be for another organisation than a moment ago.
             row.Who = report.Source is null ? WhoIs(row) : report.Who;
@@ -696,15 +717,14 @@ internal sealed class MainModel : Observable
             (row.UsageFailed, row.Restored, row.Failures, row.WaitUntil) = (false, false, 0, null);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
             ShowLimits(row);
+            Record(row);
+            await ShareAsync(row);
+            // Or while the other entries were looked at.
+            if (row.Account.Paused) { Pause(row); SaveFigures(); return null; }
             Warn(row);
             Log(row, "read");
-            if (Settings.KeepHistory)
-            {
-                var readings = report.Limits.Select(l => new LimitReading(row.LastSuccess.Value, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast)).ToList();
-                Save(() => backend.AddHistory(account, readings));
-            }
             SaveFigures();
-            return true;
+            return outcome = true;
         }
         catch (Exception) when (cancel.IsCancellationRequested) { return null; }
         catch (Exception) when (row.Account.Paused) { Pause(row); return null; }
@@ -735,13 +755,18 @@ internal sealed class MainModel : Observable
             // A limit that has reset since says nothing about now.
             row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
             ShowLimits(row);
-            row.UsageNote = row.Limits.Count > 0 && row.LastSuccess is { } last ? $"Shown as of {Wording.At(last, now())}. {problem}" : problem;
+            row.UsageNote = row.Chosen.Count > 0 && row.LastSuccess is { } last ? $"Shown as of {Wording.At(last, now())}. {problem}" : problem;
+            await ShareAsync(row);
+            var paused = row.Account.Paused;
+            if (paused) Pause(row);
             SaveFigures();
-            return false;
+            return paused ? null : outcome = false;
         }
         finally
         {
             row.Reading = false;
+            row.Asking = null;
+            asking?.SetResult(outcome);
             if (held) readers.Release();
             // It may only now be known whose account it is.
             Arrange();
@@ -749,21 +774,80 @@ internal sealed class MainModel : Observable
         }
     }
 
+    /// The other entries signed in to the same account.
+    private IEnumerable<AccountRow> Same(AccountRow row) => row.Shares is { } whose ? AllRows.Where(r => r != row && r.Shares == whose) : [];
+
+    /// Takes over what another entry for the same account has learned since, and the minute or the wait it started.
+    private void Follow(AccountRow row)
+    {
+        var same = Same(row).ToList();
+        // Not figures from before somebody else signed in there.
+        if (same.Where(r => r.Who == WhoIs(r) && r.LastSuccess > (row.LastSuccess ?? DateTimeOffset.MinValue)).MaxBy(r => r.LastSuccess) is { } newer) Give(newer, row);
+        foreach (var other in same)
+        {
+            if (other.LastRead > (row.LastRead ?? DateTimeOffset.MinValue)) row.LastRead = other.LastRead;
+            if (other.WaitUntil > (row.WaitUntil ?? DateTimeOffset.MinValue)) row.WaitUntil = other.WaitUntil;
+        }
+    }
+
+    /// Gives what came of a reading to the other entries signed in to the same account.
+    private async Task ShareAsync(AccountRow row)
+    {
+        foreach (var other in Same(row).ToList())
+        {
+            var account = other.Account;
+            var signIn = await Task.Run(() => backend.ReadSignIn(account));
+            // Somebody else may have signed in there. Its own look, at the next chance, finds that out.
+            if ((signIn.SignedIn, signIn.Allowance, signIn.Email) != (other.SignIn?.SignedIn, other.SignIn?.Allowance, other.SignIn?.Email)) { other.LastTried = null; continue; }
+            // Removed, or its checks turned off meanwhile.
+            if (!Same(row).Contains(other)) continue;
+            other.SignIn = signIn;
+            Give(row, other);
+        }
+    }
+
+    private void Give(AccountRow from, AccountRow to)
+    {
+        var isNew = !from.Restored && from.LastSuccess > (to.LastSuccess ?? DateTimeOffset.MinValue);
+        (to.RawLimits, to.SavedResets, to.Plan, to.Spending, to.Stopped) = (from.RawLimits, from.SavedResets, from.Plan, from.Spending, from.Stopped);
+        (to.Source, to.Allowance, to.NoShortLimit) = (from.Source, from.Allowance, from.NoShortLimit);
+        (to.LastTried, to.LastRead, to.LastSuccess, to.WaitUntil) = (from.LastTried, from.LastRead, from.LastSuccess, from.WaitUntil);
+        (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.UsageNote) = (from.UsageFailed, from.Failures, from.Restored, false, from.UsageNote);
+        // Each entry has marks of its own.
+        to.Who = WhoIs(to);
+        to.WhosePast = Figures.Mark(to.Account, to.Allowance) ?? to.Who;
+        to.FreeFor = to.Plan == "Free" ? to.Who ?? "" : null;
+        ShowPaid(to);
+        ShowLimits(to);
+        if (isNew) Record(to);
+    }
+
+    /// Adds the figures just read to the account's history.
+    private void Record(AccountRow row)
+    {
+        if (!Settings.KeepHistory || row.LastSuccess is not { } read) return;
+        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast)).ToList());
+        Save(() => backend.AddHistory(account, readings));
+    }
+
     /// It is too soon to read this account again.
     private void LeaveOut(AccountRow row)
     {
-        if (row.Limits.Count > 0) return;
+        if (row.Chosen.Count > 0) return;
         // A wait outlasts what was said before it, except why the last reading failed.
         if (row.UsageNote.Length == 0 || row.WaitUntil > now() && !row.UsageFailed) row.UsageNote = Refusal(row);
         // Nothing to show yet, so the next look in a minute reads it.
         if (!(row.WaitUntil > now())) row.LastTried = null;
     }
 
-    private string? WhoIs(AccountRow row) => row.SignIn?.Organisation ?? Figures.Mark(row.Account, row.SignIn?.Email);
+    private string? WhoIs(AccountRow row) => row.SignIn?.Organisation ?? Figures.Mark(row.Account, row.SignIn?.Allowance ?? row.SignIn?.Email);
+
+    /// Up to 0.3.1, the mark was of the email address alone.
+    private bool IsStill(AccountRow row, string who) => who == WhoIs(row) || who == Figures.Mark(row.Account, row.SignIn?.Email);
 
     /// A free plan isn't paid, whatever an old sign-in says, and it still is one while its checks are off.
     private void ShowPaid(AccountRow row) =>
-        row.Paid = row.FreeFor is { } who && who == (WhoIs(row) ?? "") ? "" : Wording.Paid(row.SignIn?.Paid, now());
+        row.Paid = row.FreeFor is { } who && (IsStill(row, who) || who == "" && WhoIs(row) is null) ? "" : Wording.Paid(row.SignIn?.Paid, now());
 
     private readonly SemaphoreSlim subscriptionsTurn = new(1);
     /// The person's own list. Nothing in it comes from a service.
@@ -912,6 +996,11 @@ internal sealed class MainModel : Observable
             if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
         }
         row.Chosen = Listing.Choose(row.RawLimits, row.Account.Provider, Settings);
+        if (row.ListedAt is not null)
+        {
+            (row.Limits, row.Outlook, row.ReadWith, row.Age) = ([], "", "", "");
+            return;
+        }
         row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.LastSuccess, l.Label) with { IsPinned = l.Pinned }).ToList();
         // An old figure says nothing about the pace now.
         var lines = row.UsageFailed || row.Restored ? [] : row.Chosen.Where(_ => Settings.ShowPace)
@@ -923,7 +1012,7 @@ internal sealed class MainModel : Observable
                 + (saved.FirstExpires is { } end ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
         lines.AddRange(Wording.Spending(row.Spending));
         if (row.IsCurrent && row.Stopped is { } stopped) lines.Insert(0, stopped);
-        if (row.SharesWith is { } other) lines.Add($"Uses the same allowance as “{other.Name}”.");
+        if (row.SharesWith is { } other && !Settings.ListOnce) lines.Add($"Uses the same allowance as “{other.Name}”.");
         // Claude and ChatGPT normally have one, so that its absence could look like a fault.
         if (row.IsCurrent && row.Account.Provider != Provider.Antigravity && row.RawLimits.Count > 0 && row.NoShortLimit)
             lines.Add("This account has no 5-hour limit.");
@@ -951,15 +1040,26 @@ internal sealed class MainModel : Observable
 
     private void Warn(AccountRow row)
     {
-        var known = Settings.Alerted.Count;
+        var (known, moved) = (Settings.Alerted.Count, false);
+        // One account runs low once, however many entries it has, so they remember together what was told.
+        var shared = row.Shares is { } whose ? $"{Providers.Key(row.Account.Provider)}|{ReadGate.CodeOf(whose)}" : null;
         // The two sign-ins can be different people, and the app's can change its organisation, so what was told about one says nothing about another.
-        var account = Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : row.Source == LimitSource.App && row.Who is { } who ? "|" + who : "");
+        var account = shared ?? Key(row.Account) + (row.Source == LimitSource.Command ? "|" + row.Source : row.Source == LimitSource.App && row.Who is { } who ? "|" + who : "");
+        // Each entry used to have marks of its own. All move at once, or a later one would bring back what is over.
+        var entries = shared is null ? [] : Same(row).Prepend(row).Select(r => Key(r.Account)).ToList();
+        foreach (var mark in entries.SelectMany(e => Settings.Alerted.Keys.Where(k => k.StartsWith(e + "|", StringComparison.Ordinal)).Select(k => k[e.Length..])).Distinct().ToList())
+        {
+            var had = entries.Select(e => (Told: Settings.Alerted.Remove(e + mark, out var resets), Resets: resets)).ToList();
+            moved = true;
+            // After its reset, one that some entry lacks may be over: that one can have told so while the other's checks were off.
+            if (had.All(h => h.Told) || had.Any(h => h.Told && !(h.Resets <= now()))) Settings.Alerted.TryAdd(shared + mark, had.Max(h => h.Resets));
+        }
         var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now()))).ToList();
-        if (known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
+        if (moved || known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
         var app = Providers.Label(row.Account.Provider);
         foreach (var (limit, label, alert) in due)
         {
-            var name = $"{row.Name}: {Wording.Capital(label)} limit";
+            var name = $"{(row.ListedAt ?? row).Name}: {Wording.Capital(label)} limit";
             var resets = Wording.Resets(limit.Resets, now());
             if (alert == UsageAlert.Low) Alert?.Invoke($"{app} usage is low", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}. {resets}".TrimEnd());
             if (alert == UsageAlert.UsedUp) Alert?.Invoke($"{app} limit used up", $"{name}. {resets}".TrimEnd());
@@ -1050,6 +1150,8 @@ internal sealed class MainModel : Observable
         try { row.Account = await Task.Run(() => backend.Rename(row.Account, name)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be renamed."); }
         edits++;
+        // Other entries may name it.
+        ShowUsage();
         Say($"Renamed to “{row.Name}”. Desktop shortcuts made before this still use the old name.");
         return null;
     }

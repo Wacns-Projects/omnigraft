@@ -98,7 +98,7 @@ internal sealed class LiveBackend : IBackend
     }
 
     public SignIn ReadSignIn(Account account) => SignIn.Read(account) with { Organisation = Usage.OrganisationMark(account) };
-    public Task<UsageReport> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, new(store.Root), cancel);
+    public Task<UsageReport> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, new(store.Root), store.All(), cancel);
 
     public IReadOnlyList<Offer> ToImport()
     {

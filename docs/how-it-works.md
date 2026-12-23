@@ -155,9 +155,22 @@ account is never read more than once a minute, and when a service asks OmniGraft
 does. The app and `omnigraft usage` share this rule: if one of them has just read an account,
 the other leaves it alone and says when to try again. If the service doesn't say how long to
 wait, it is 5 minutes, and then 10, 20, 40 and 60 while it keeps refusing. A small file for
-each account in `checks` holds the time, how long to wait and how often in a row the service
-asked for that, and nothing else. When nothing could be asked, for example because the login
+each account in `checks` holds the time, how long to wait, how often in a row the service
+asked for that, a code for the entry whose sign-in was used and whether it got an answer. When nothing could be asked, for example because the login
 has expired, the command can try again at once.
+
+Several ChatGPT entries can be signed in to the same account. OmniGraft sees that in the saved
+sign-ins, before anything is read: the account's ID and the email address must both be the same.
+Two workspaces of one email address are therefore two accounts. An account is read once, and the
+answer is used for every entry signed in to it. They share the minute and any wait, in the app and in
+`omnigraft usage`, also after a restart, by a file in `checks` that is named by a code made from
+the ID and the address. If one entry's sign-in brings no answer, the next reading uses another
+one's. A limit that runs low is told once. What was told is remembered in `settings.json` under the
+same code. The list shows the limits at one of the entries, one that fits the search and filter if there
+is one, and the others say which one that is. **Settings** can show them at each entry instead. Tokens are
+still counted for each entry. An entry with its checks off isn't read, used or compared, but the minute
+and a wait hold for it too. For Claude and Antigravity, OmniGraft
+can't tell that two entries are the same account, so it reads and lists each.
 
 Under **…**, **Limits in detail** shows everything known about one limit. What it covers is the name
 the service gives: a model for Claude, a model or kind of work for ChatGPT, and a group of models for
@@ -176,7 +189,7 @@ when it came early.
 
 Only the past of the person, workspace or organisation signed in now is shown and exported, and the two
 sign-ins of a Claude account are kept apart. If ChatGPT doesn't name the workspace, OmniGraft goes by the
-email address alone. Claude Code, Antigravity and some older sign-ins don't say whose they are. Their past
+saved sign-in, and by the email address alone if that doesn't name one either. Claude Code, Antigravity and some older sign-ins don't say whose they are. Their past
 is erased when OmniGraft looks and finds the account signed out. Of Claude's two sign-ins, each has its own
 past erased when it is missing, even if the other one is still there. OmniGraft can't see a sign-out of Antigravity, or one that is followed by another sign-in before
 it looks again. If somebody else signs in then, their limits are mixed with the earlier ones, so the

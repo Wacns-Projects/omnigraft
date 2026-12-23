@@ -67,6 +67,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private Standing standing = Standing.None;
     private Layout layout;
     private bool unfolded, canMove = true;
+    private AccountRow? listedAt;
+    private string sharedText = "";
     private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", asked = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
@@ -76,9 +78,11 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
     public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(HasLimits)); } }
-    public bool HasLimits => limits.Count > 0;
+    public bool HasLimits => Chosen.Count > 0;
     /// Stands in for the bars, or explains why they are old.
     public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
+    /// The entry that shows the limits says it for both.
+    public string ShownNote => listedAt is null ? usageNote : "";
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
@@ -132,9 +136,17 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string? WhosePast { get; set; }
     /// The mark of the person last seen with a free plan. Kept when the figures are not.
     public string? FreeFor { get; set; }
-    /// The same for accounts that use up one allowance.
+    /// The same for accounts that use up one allowance, by the last answer.
     public string? Allowance { get; set; }
+    /// What the sign-in itself says goes first, as that is known before anything is read.
+    public string? Shares => account.Paused ? null : signIn?.Allowance ?? Allowance;
     public AccountRow? SharesWith { get; set; }
+    /// The entry for the same account that shows the limits in place of this one.
+    public AccountRow? ListedAt { get => listedAt; set { if (listedAt != value) { listedAt = value; Changed(""); } } }
+    /// Which other entries are signed in to the same account, when its limits are listed once.
+    public string SharedText { get => sharedText; set { if (sharedText != value) { sharedText = value; Changed(""); } } }
+    /// Set while the service is asked. Ends with what came of it, as ReadUsageAsync returns it.
+    public Task<bool?>? Asking { get; set; }
 
     private string App => Providers.Label(account.Provider);
     public string Name => account.IsDefault ? "Default" : account.Name;
@@ -168,7 +180,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Subscribed, Note, ReadWith }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
@@ -186,7 +198,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool HasPlenty => IsCurrent && LowestLeft is not null && Standing is not (Standing.Low or Standing.UsedUp);
 
     public Standing Standing { get => standing; set { if (standing != value) { standing = value; Changed(""); } } }
-    public string Badge => standing switch
+    public string Badge => listedAt is not null ? "" : standing switch
     {
         Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Resets soon", Standing.MostLeft => "Most left", _ => "",
     };
@@ -212,13 +224,13 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;
     /// In a small space, "sign in first" says it all.
-    public string ShortNote => signIn is { SignedIn: false } ? "Not signed in" : usageNote;
+    public string ShortNote => signIn is { SignedIn: false } ? "Not signed in" : ShownNote;
     public bool ShowsInPanel => !account.Paused;
     public bool ChecksUsage => !account.Paused;
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";
-    public string TrayText => Usable is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
+    public string TrayText => listedAt is null && Usable is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
 }
 
 internal sealed class AppGroup(Provider provider) : Observable
@@ -243,10 +255,14 @@ internal sealed class AppGroup(Provider provider) : Observable
     public bool HasMatch { get; private set; }
     public bool ShowsGroup { get; private set; } = true;
 
+    public void Match(string search, Filter filter)
+    {
+        foreach (var row in Rows) row.IsMatch = !IsHidden && row.Matches(search) && Listing.Fits(row, filter);
+    }
+
     /// Lists the rows that fit, and the app itself when nothing is searched for.
     public void Arrange(string search, Filter filter, SortBy sort)
     {
-        foreach (var row in Rows) row.IsMatch = !IsHidden && row.Matches(search) && Listing.Fits(row, filter);
         var wanted = Listing.Sort(Rows.Where(r => r.IsMatch), sort).ToList();
         foreach (var gone in Listed.Except(wanted).ToList()) Listed.Remove(gone);
         // Moved one by one, so that the keyboard stays on the row it is on.

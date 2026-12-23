@@ -91,14 +91,16 @@
               <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
                          Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
             </StackPanel>
+            <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                       Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
             <!-- On one line too, as the figures may be another person's. -->
             <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
                        Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
-            <DockPanel Visibility="{Binding UsageNote, Converter={StaticResource HasText}}">
+            <DockPanel Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
-              <TextBlock Text="{Binding UsageNote}" Style="{StaticResource Quiet}" />
+              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" />
             </DockPanel>
             <TextBlock Text="{Binding ReadNote, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="NoteChanged" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
                        Visibility="{Binding ReadNote, Converter={StaticResource HasText}}" />

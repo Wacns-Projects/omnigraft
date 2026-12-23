@@ -224,7 +224,8 @@ static async Task<int> ShowUsage(Input input)
         return 0;
     }
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-    var readings = await Task.WhenAll(accounts.Select(a => Task.Run(() => ReadUsage(a, timeout.Token))));
+    var all = Store().All();
+    var readings = (await Usage.OnceEachAsync(accounts, a => Task.Run(() => ReadUsage(a, all, timeout.Token)))).Select(r => r.Answer with { Account = r.Account }).ToList();
 
     if (input.Has("--json"))
         WriteJson(readings.Select(r => new
@@ -250,6 +251,8 @@ static async Task<int> ShowUsage(Input input)
         if (rows.Count > 0) WriteTable(["APP", "NAME", "PLAN", "LIMIT", "LEFT", "RESETS"], rows);
         foreach (var r in readings)
             if (LimitSource.ToName(r.Usage.Source, r.Account.ReadFrom) is { } name) Console.WriteLine($"{Title(r.Account)}: read with {name}'s sign-in.");
+        foreach (var r in readings.Where(r => r.Error is null))
+            if (readings.First(o => o.Usage == r.Usage) is var first && first.Account != r.Account) Console.WriteLine($"{Title(r.Account)}: the same account as '{first.Account.Name}', so it was read once.");
         foreach (var r in readings.Where(r => r.Error is not null)) Console.Error.WriteLine($"{Title(r.Account)}: {r.Error}");
     }
     // One that took too long may still be saving a sign-in.
@@ -347,9 +350,9 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     return 0;
 }
 
-static async Task<Reading> ReadUsage(Account account, CancellationToken cancel)
+static async Task<Reading> ReadUsage(Account account, IReadOnlyList<Account> all, CancellationToken cancel)
 {
-    try { return new(account, await Usage.ReadAsync(account, new(AccountStore.DefaultRoot), cancel), null); }
+    try { return new(account, await Usage.ReadAsync(account, new(AccountStore.DefaultRoot), all, cancel), null); }
     catch (GraftException e) { return new(account, new([]), e.Message); }
     catch (OperationCanceledException) { return new(account, new([]), "The service took too long to answer. Try again later."); }
     catch (Exception e) { return new(account, new([]), $"Its usage couldn't be read ({e.GetType().Name})."); }
