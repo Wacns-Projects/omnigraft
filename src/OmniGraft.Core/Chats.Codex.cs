@@ -24,10 +24,11 @@ internal sealed partial class CodexChats : ChatReader
         var home = TokenRecords.Home(account);
         var threads = Records(account).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ToList();
         if (threads.Count == 0) return new([]);
-        var (rows, names, imports) = (Rows(home), Names(home), Imports(home));
+        // Codex's database can't be shared with Linux from here, but the records say nearly the same.
+        var (rows, names, imports) = (Wsl.IsPath(home) ? [] : Rows(home), Names(home), Imports(home));
         var chats = new List<Chat>();
         var (unreadable, copies) = (0, 0);
-        Crew.ForEach(threads, thread =>
+        Crew.ForEachFile(threads, t => t.First().File.FullName, thread =>
         {
             try
             {
@@ -35,7 +36,7 @@ internal sealed partial class CodexChats : ChatReader
                 // A chat that was taken back to an earlier point has a file for each time, and goes on in the one the database names.
                 var record = thread.FirstOrDefault(r => r.Name.Equals(row?.File, StringComparison.OrdinalIgnoreCase)) ?? thread.MaxBy(r => r.Name, StringComparer.Ordinal)!;
                 if ((row ?? FromFile(record)) is not { IsHelper: false } about) return;
-                if (imports.TryGetValue(thread.Key, out var import) && about.Last <= import.At + Copying && File.Exists(import.Source))
+                if (imports.TryGetValue(thread.Key, out var import) && about.Last <= import.At + Copying && File.Exists(Wsl.Seen(home, import.Source)))
                 {
                     Interlocked.Increment(ref copies);
                     return;
@@ -298,7 +299,7 @@ internal sealed partial class CodexChats : ChatReader
     {
         if (chat.Helper is not null) return [];
         var (heads, chats) = (new List<(Record Record, Head Head)>(), new List<Chat>());
-        Crew.ForEach(Records(chat.Home).ToList(), record =>
+        Crew.ForEachFile(Records(chat.Home), r => r.File.FullName, record =>
         {
             try { if (HeadOf(record.File.FullName) is { } head && !IsHelper(head.Meta)) lock (heads) heads.Add((record, head)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }

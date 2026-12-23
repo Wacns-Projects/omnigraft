@@ -72,6 +72,8 @@ public sealed class AgentWatch
         foreach (var account in accounts)
         {
             cancel.ThrowIfCancellationRequested();
+            // The numbers of programs in Linux say nothing here.
+            if (Wsl.IsPath(account.HomeDir)) continue;
             // Two entries can use one folder.
             var key = $"{account.Provider}/{Files.Full(TokenRecords.Home(account))}";
             if (account.Provider == Provider.Antigravity || !seen.Add(key)) continue;

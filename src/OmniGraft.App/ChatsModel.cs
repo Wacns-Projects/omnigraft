@@ -379,6 +379,8 @@ internal sealed class ChatsModel : Observable
                     {
                         if (TokenPlaces.IsGone(one)) return (one, null, true);
                         var list = backend.LoadChats(one, cancel);
+                        // Linux may have stopped meanwhile, and then the list is empty or cut short.
+                        if (TokenPlaces.LinuxOf(one.HomeDir ?? "") is not null && TokenPlaces.IsGone(one)) return (one, null, true);
                         return (one, list with { Chats = list.Chats.Select(c => c with { ListedBy = find(c) ?? c.ListedBy }).ToList() }, false);
                     }, cancel);
                 }

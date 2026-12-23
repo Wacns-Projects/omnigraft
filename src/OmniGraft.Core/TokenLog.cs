@@ -95,7 +95,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             var (all, done, saved) = (Math.Max(1, changed.Sum(f => f.Size!.Value)), 0L, System.Diagnostics.Stopwatch.StartNew());
             try
             {
-                Crew.ForEach(changed, f =>
+                Crew.ForEachFile(changed, f => f.File.FullName, f =>
                 {
                     Entry? old;
                     lock (known) old = known.GetValueOrDefault(f.Key);
@@ -125,7 +125,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     /// Unless the account's files were deleted meanwhile: a new one of that name would begin with these counts.
     private void SaveFor(Account account, string path, Index index)
     {
-        if (!account.IsDefault && !Directory.Exists(account.HomeDir)) return;
+        // One inside Linux may have stopped, and what was read of it still counts.
+        if (!account.IsDefault && !Wsl.IsPath(account.HomeDir) && !Directory.Exists(account.HomeDir)) return;
         if (store is null) Save(path, index);
         else store.WhileCounted(account, () => Save(path, index));
         // Another OmniGraft, such as the command, may be counting while the person erases. Asked after the write: before it, the erasing could come in between.
@@ -186,7 +187,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     {
         var places = TokenRecords.Places(account).Select(p => Task.Run(p.ToList)).ToList();
         var files = places.SelectMany(p => p.GetAwaiter().GetResult()).ToList();
-        try { return files.AsParallel().Select(f => (f.Key, f.File, Packed: f.File.Name.EndsWith(".zst"), Size: SizeOf(f.File))).ToList(); }
+        var most = Wsl.IsPath(account.HomeDir) ? Crew.MostInLinux : Math.Clamp(Environment.ProcessorCount, 1, 512);
+        try { return files.AsParallel().WithDegreeOfParallelism(most).Select(f => (f.Key, f.File, Packed: f.File.Name.EndsWith(".zst"), Size: SizeOf(f.File))).ToList(); }
         // Callers know the one that is inside.
         catch (AggregateException e) { ExceptionDispatchInfo.Throw(e.InnerExceptions[0]); throw; }
     }

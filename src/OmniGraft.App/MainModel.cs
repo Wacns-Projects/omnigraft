@@ -1216,7 +1216,7 @@ internal sealed class MainModel : Observable
             foreach (var account in accounts)
             {
                 if (!IsListed(account)) continue;
-                missing |= TokenPlaces.IsGone(account);
+                missing |= await Task.Run(() => TokenPlaces.IsGone(account), cancel);
                 try { if (await backend.CountWhileListedAsync(account, () => IsListed(account), again: false, new Progress<double>(), cancel) is { } count) counts.Add(count); }
                 catch (Exception e) when (TokenCounting.IsUnreadable(e)) { missing = true; }
             }

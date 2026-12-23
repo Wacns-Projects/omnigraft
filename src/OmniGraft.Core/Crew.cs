@@ -8,6 +8,19 @@ internal static class Crew
 {
     private static readonly TimeSpan LooksEvery = TimeSpan.FromMilliseconds(200);
 
+    /// The same for files. Those inside Linux on Windows come last and few at a time, because all go through one slow connection.
+    public static void ForEachFile<T>(IEnumerable<T> items, Func<T, string> pathOf, Action<T> work, CancellationToken cancel)
+    {
+        foreach (var group in items.GroupBy(i => Wsl.IsPath(pathOf(i))).OrderBy(g => g.Key))
+        {
+            var cores = new FreeCores();
+            ForEach(group.ToList(), work, cancel, group.Key ? () => Math.Min(MostInLinux, cores.Count()) : cores.Count);
+        }
+        cancel.ThrowIfCancellationRequested();
+    }
+
+    internal const int MostInLinux = 4;
+
     /// Blocks until all is done. What an item throws stops the rest and is thrown here. Tests say how many may work at once.
     public static void ForEach<T>(IReadOnlyList<T> items, Action<T> work, CancellationToken cancel, Func<int>? allowed = null)
     {

@@ -13,12 +13,14 @@ namespace OmniGraft.App;
 /// <summary>A folder the person added. A new name is saved when they leave the box.</summary>
 internal sealed class PlaceLine(TokenPlace place, TokensModel model) : Observable
 {
-    private string answer = "";
+    private string answer = "", state = "";
 
     public TokenPlace Place { get; private set; } = place;
     public string Heading => $"{Providers.Label(Place.Provider)}: {Place.Name}";
     public string Folder => Place.Folder;
-    public string State => model.PlaceState(Place);
+    /// Looked up, because it can take a moment.
+    public string State { get => state; private set => Set(ref state, value); }
+    public async Task LookAsync() => State = await model.PlaceStateAsync(Place);
     public string NameSpoken => $"Name of {Heading}";
     public string RemoveSpoken => $"Remove {Heading}";
     /// What came of the last change, beside the box and the button.
@@ -59,7 +61,7 @@ internal partial class PlacesDialog : Window
         MaxHeight = SystemParameters.WorkArea.Height;
         Choose = () =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a .claude or .codex folder" };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a .claude or .codex folder", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
         Confirm = text => MessageBox.Show(this, text, "Remove folder", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
@@ -68,7 +70,11 @@ internal partial class PlacesDialog : Window
         lines = new(model.ChoicesProblem.Length > 0 ? [] : model.Choices.Places.Select(p => new PlaceLine(p, model)));
         List.ItemsSource = lines;
         if (model.ChoicesProblem.Length > 0) (Problem.Text, Problem.Visibility) = (model.ChoicesProblem, Visibility.Visible);
-        Loaded += (_, _) => AddButton.Focus();
+        Loaded += async (_, _) =>
+        {
+            AddButton.Focus();
+            await Task.WhenAll(lines.ToList().Select(l => l.LookAsync()));
+        };
     }
 
     private async void Add(object sender, RoutedEventArgs e)
@@ -76,10 +82,19 @@ internal partial class PlacesDialog : Window
         if (busy || Choose() is not { } folder) return;
         busy = true;
         Say("Looking for chats…");
-        var (added, problem) = await model.AddPlaceAsync(folder);
-        busy = false;
-        if (added is not null) lines.Add(new(added, model));
-        Say(added is null ? problem : $"Added {lines[^1].Heading}.{(model.IsOff ? " It is counted once you turn counting on." : "")}");
+        PlaceLine? line = null;
+        var problem = "";
+        try
+        {
+            (var added, problem) = await model.AddPlaceAsync(folder);
+            if (added is not null)
+            {
+                lines.Add(line = new(added, model));
+                await line.LookAsync();
+            }
+        }
+        finally { busy = false; }
+        Say(line is null ? problem : $"Added {line.Heading}.{(model.IsOff ? " It is counted once you turn counting on." : "")}");
     }
 
     private async void Remove(object sender, RoutedEventArgs e)

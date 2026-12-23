@@ -136,6 +136,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
             var made = folder + Unfinished;
             try
             {
+                Wsl.Require(chat.File);
                 if (!File.Exists(chat.File)) return false;
                 // Before it is copied, so that one that grows meanwhile counts as changed.
                 var size = new FileInfo(chat.File).Length;

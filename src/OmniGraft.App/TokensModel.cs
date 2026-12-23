@@ -422,7 +422,7 @@ internal sealed class TokensModel : Observable
                     if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) counted[Key(a)] = count;
                     else counted.Remove(Key(a));
                     missing.Remove(Key(a));
-                    if (IsListed(a) && TokenPlaces.IsGone(a)) { gone.Add(Title(a)); missing.Add(Key(a)); }
+                    if (IsListed(a) && await Task.Run(() => TokenPlaces.IsGone(a))) { gone.Add(Title(a)); missing.Add(Key(a)); }
                 }
                 catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); missing.Add(Key(a)); }
                 await ShowAsync();
@@ -543,8 +543,9 @@ internal sealed class TokensModel : Observable
     }
 
     /// Why a folder's chats aren't counted now, or "".
-    public string PlaceState(TokenPlace place) =>
-        TokenPlaces.IsGone(place.ToAccount()) ? "The folder can’t be found now. Its last counts are still shown."
+    public async Task<string> PlaceStateAsync(TokenPlace place) =>
+        await Task.Run(() => TokenPlaces.IsGone(place.ToAccount()))
+            ? (TokenPlaces.LinuxOf(place.Folder) is { } linux ? $"Linux ({linux}) isn’t running, or the folder can’t be found in it." : "The folder can’t be found now.") + " Its last counts are still shown."
         : accounts.All(a => Key(a) != Key(place.ToAccount())) ? "Not counted, because it is the same as, inside or around a folder that is counted already." : "";
 
     private bool IsListed(Account a) => a.IsPlace ? Choices.Places.Any(p => Key(p.ToAccount()) == Key(a)) : listed().Any(b => Key(a) == Key(b));
