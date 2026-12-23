@@ -311,15 +311,22 @@ public sealed class DeletedChatsTests : IDisposable
         Assert.Contains(All().Keys, k => k.Contains("file-history") && k.Contains(First));
     }
 
-    [Fact]
-    public void AKeptCopyGoesAndComesWithIt()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AKeptCopyGoesAndComesWithIt(bool isCurrent)
     {
         SaveAll();
+        // What is put back has the time of now.
+        var helper = Path.Combine(account.HomeDir!, "projects", "C--work", First, "subagents", "agent-1.jsonl");
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(account.HomeDir!, "projects"), "*", SearchOption.AllDirectories)) File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddDays(-3));
         Assert.True(kept.Keep(One(), default));
+        // As long as before, but another one.
+        if (!isCurrent) File.WriteAllText(helper, "[]\n");
         Delete(One());
         Assert.DoesNotContain(kept.Merge(account, ChatFiles.List(account, default), default).Chats, c => c.Id == First);
         deleted.Restore(Gone(), default);
-        Assert.True(kept.Merge(account, ChatFiles.List(account, default), default).Chats.Single(c => c.Id == First).HasCopy);
+        Assert.Equal(isCurrent, kept.Merge(account, ChatFiles.List(account, default), default).Chats.Single(c => c.Id == First).HasCopy);
         Assert.Empty(deleted.List([account]));
     }
 

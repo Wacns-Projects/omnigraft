@@ -9,6 +9,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - **Resume as** continues a conversation of Claude Code as the account whose Claude app lists it, with that account’s limits.
 - OmniGraft asks before it opens a second Claude app that lists the same conversations as one that is open.
 - It also asks before resuming a conversation of Claude Code when it can’t tell whether it is open.
+- Fixed: the copy OmniGraft kept of a conversation counted as an old one after the conversation was deleted and restored.
 
 ## 0.4.8
 

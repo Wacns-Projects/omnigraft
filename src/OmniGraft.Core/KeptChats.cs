@@ -220,8 +220,8 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
         lock (gate) if (FolderOf(chat) is var folder && Directory.Exists(folder) && !Directory.Exists(to)) Directory.Move(folder, to);
     }
 
-    /// False when it stays where it is.
-    internal bool TakeBack(Chat chat, string from)
+    /// False when it stays where it is. What was put back has a new time, which the copy gets too where it was one of just that file. Else it would count as an old one.
+    internal bool TakeBack(Chat chat, string from, IEnumerable<(string File, long Size, DateTime Was)> back)
     {
         if (!Directory.Exists(from)) return true;
         lock (gate)
@@ -235,6 +235,14 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
             }
             Directory.CreateDirectory(Path.GetDirectoryName(FolderOf(chat))!);
             Directory.Move(from, FolderOf(chat));
+            foreach (var (file, size, was) in back)
+                try
+                {
+                    var copy = new FileInfo(Path.Combine(FolderOf(chat), Path.GetRelativePath(TokenRecords.Home(chat.Home), file)));
+                    if (Files.IsInside(copy.FullName, FolderOf(chat)) && copy.Exists && copy.Length == size && (copy.LastWriteTimeUtc - was).Duration() <= TimeSpan.FromSeconds(2)) copy.LastWriteTimeUtc = File.GetLastWriteTimeUtc(file);
+                }
+                // The copy is made once more then.
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return true;
         }
     }
