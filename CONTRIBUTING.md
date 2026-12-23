@@ -53,7 +53,8 @@ app, contact a provider, or read a real sign-in.
 - Check that nothing contains a token, email, account name or your user folder.
 
 `main` is protected. A pull request can be merged when GitHub has built and tested it, checked its
-title, and looked for security problems in the code and in new packages.
+title, and looked for security problems in the code and in new packages. It then joins the merge
+queue, where GitHub tests it together with those ahead of it and merges it if that works.
 
 ## Making a release
 
