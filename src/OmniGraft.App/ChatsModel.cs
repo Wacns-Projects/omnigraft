@@ -383,7 +383,7 @@ internal sealed class ChatsModel : Observable
         // They may be in what couldn't be read.
         : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
-        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Exports below opens the file claude.ai sends when you ask for your data.";
+        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Exports below opens the file they send when you ask for your data.";
     private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
         + (missedHelpers switch { 0 => "", 1 => " 1 helper agent couldn’t be searched to the end.", _ => $" {missedHelpers:N0} helper agents couldn’t be searched to the end." });
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;

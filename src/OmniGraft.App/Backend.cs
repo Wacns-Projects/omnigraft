@@ -131,7 +131,7 @@ internal interface IBackend
     /// For those that were interrupted.
     void FinishDeleting(IReadOnlyList<Chat> chats);
     void ForgetDeleted(IReadOnlyList<Chat> chats);
-    /// The exports of claude.ai that were opened, each as an account.
+    /// The exports of claude.ai and ChatGPT that were opened, each as an account.
     IReadOnlyList<Account> Exports();
     (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel);
     void CloseExport(Account export);

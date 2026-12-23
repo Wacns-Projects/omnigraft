@@ -6,18 +6,18 @@ using System.Text.RegularExpressions;
 
 namespace OmniGraft.Core;
 
-/// <summary>Conversations from the file claude.ai sends to those who ask for their data. The file is one long line, or a ZIP with it, so each conversation is
+/// <summary>Conversations from the file claude.ai or chatgpt.com sends to those who ask for their data. The file is one long line, or a ZIP with it, so each conversation is
 /// written to a record of its own in OmniGraft's folder, one message to a line. The file itself is only read.</summary>
 public sealed partial class Exports(string root, Action<string>? recycle = null)
 {
     private const long LeaveFree = 1L << 30, Largest = 512L << 20;
-    private const string NoChats = "No conversations of claude.ai were found in this file. Choose the ZIP that claude.ai sent, or the conversations.json in it.";
-    private const string Damaged = "This file is damaged or wasn't downloaded completely, so nothing of it was opened. Download it again from claude.ai.";
+    private const string NoChats = "No conversations of claude.ai or ChatGPT were found in this file. Choose the ZIP they sent, or the conversations.json in it.";
+    private const string Damaged = "This file is damaged or wasn't downloaded completely, so nothing of it was opened. Download it again.";
     private readonly Lock gate = new();
     private string Place => Path.Combine(root, "exports");
     private const string Unfinished = ".tmp", Index = "export.json", Chats = "chats";
 
-    private sealed record About(string Name, DateTimeOffset Opened);
+    private sealed record About(string Name, DateTimeOffset Opened, Provider App = Provider.Claude);
 
     /// The first line of a record. The app has no part of it.
     internal sealed record Head(string Id, string Title, DateTimeOffset? Started, DateTimeOffset Last);
@@ -30,9 +30,9 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         foreach (var folder in Directory.EnumerateDirectories(Place).Where(f => !f.EndsWith(Unfinished)))
             try { if (JsonSerializer.Deserialize<About>(File.ReadAllText(Path.Combine(folder, Index))) is { Name.Length: > 0 } about) found.Add((about, folder)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
-        return found.OrderBy(f => f.About.Opened).Select(f => Of(f.About.Name, f.Folder)).ToList();
+        return found.OrderBy(f => f.About.Opened).Select(f => Of(f.About.App, f.About.Name, f.Folder)).ToList();
     }
-    private static Account Of(string name, string folder) => new() { Provider = Provider.Claude, Name = name, DataDir = folder, HomeDir = folder, IsExport = true };
+    private static Account Of(Provider app, string name, string folder) => new() { Provider = app, Name = name, DataDir = folder, HomeDir = folder, IsExport = true };
 
     /// Several files can be parts of one export. Says how many conversations there are.
     public (Account Export, int Count) Open(IReadOnlyList<string> files, CancellationToken cancel)
@@ -49,12 +49,19 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
                 Directory.CreateDirectory(Path.Combine(made, Chats));
                 Files.Compress(made);
                 Files.Compress(Path.Combine(made, Chats));
-                foreach (var file in files) EachChat(file, chat => Save(chat, Path.Combine(made, Chats), last), cancel);
+                Provider? app = null;
+                foreach (var file in files)
+                    EachChat(file, (chat, its) =>
+                    {
+                        if ((app ??= its) != its) throw new GraftException("These are exports of two services. Open those of claude.ai and of ChatGPT one after the other.");
+                        var (one, current) = its == Provider.ChatGpt ? FromChatGpt(chat) : (chat, null);
+                        Save(one, current, Path.Combine(made, Chats), last);
+                    }, cancel);
                 if (last.Count == 0) throw new GraftException(NoChats);
-                var name = NameOf(files.Max(File.GetLastWriteTime));
-                File.WriteAllText(Path.Combine(made, Index), JsonSerializer.Serialize(new About(name, DateTimeOffset.Now)));
+                var name = NameOf(app!.Value, files.Max(File.GetLastWriteTime));
+                File.WriteAllText(Path.Combine(made, Index), JsonSerializer.Serialize(new About(name, DateTimeOffset.Now, app!.Value)));
                 Directory.Move(made, folder);
-                return (Of(name, folder), last.Count);
+                return (Of(app!.Value, name, folder), last.Count);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or NotSupportedException or InvalidOperationException)
             {
@@ -75,17 +82,18 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         }
     }
 
-    private string NameOf(DateTime written)
+    private string NameOf(Provider app, DateTime written)
     {
-        var (name, used) = ($"claude.ai export of {written:yyyy-MM-dd}", All().Select(a => a.Name).ToHashSet());
-        for (var i = 2; used.Contains(name); i++) name = $"claude.ai export of {written:yyyy-MM-dd} ({i})";
+        var first = $"{ExportedChats.Site(app)} export of {written:yyyy-MM-dd}";
+        var (name, used) = (first, All().Select(a => a.Name).ToHashSet());
+        for (var i = 2; used.Contains(name); i++) name = $"{first} ({i})";
         return name;
     }
 
     /// Only these are opened. Others hold addresses and sign-ins.
     [GeneratedRegex(@"^conversations(-\d+)?\.json$", RegexOptions.IgnoreCase)] private static partial Regex Wanted();
 
-    private static void EachChat(string file, Action<JsonElement> use, CancellationToken cancel)
+    private static void EachChat(string file, Action<JsonElement, Provider> use, CancellationToken cancel)
     {
         using var raw = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         if (raw.ReadByte() == 'P' && raw.ReadByte() == 'K')
@@ -107,7 +115,7 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         }
     }
 
-    private static void EachIn(Stream stream, Action<JsonElement> use, CancellationToken cancel)
+    private static void EachIn(Stream stream, Action<JsonElement, Provider> use, CancellationToken cancel)
     {
         using var limited = new Limited(stream);
         // One at a time, because a file can have gigabytes.
@@ -117,8 +125,8 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
             while (all.MoveNextAsync().AsTask().GetAwaiter().GetResult())
             {
                 limited.Left = Largest;
-                if (all.Current.Field("mapping") is not null) throw new GraftException("This is an export of ChatGPT, which OmniGraft can't open yet. It opens those of claude.ai.");
-                if (all.Current.Field("chat_messages") is { ValueKind: JsonValueKind.Array }) use(all.Current);
+                if (all.Current.Field("mapping") is { ValueKind: JsonValueKind.Object }) use(all.Current, Provider.ChatGpt);
+                else if (all.Current.Field("chat_messages") is { ValueKind: JsonValueKind.Array }) use(all.Current, Provider.Claude);
             }
         }
         finally { all.DisposeAsync().AsTask().GetAwaiter().GetResult(); }
@@ -142,9 +150,9 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private static void Save(JsonElement chat, string folder, Dictionary<string, DateTimeOffset> saved)
+    private static void Save(JsonElement chat, string? current, string folder, Dictionary<string, DateTimeOffset> saved)
     {
-        var messages = InOrder(chat.Field("chat_messages").Items().ToList());
+        var messages = InOrder(chat.Field("chat_messages").Items().ToList(), current);
         if (messages.Count == 0 || chat.Field("uuid").Text() is not { } name) return;
         // It becomes the name of a file, and could be any text.
         var id = (Guid.TryParse(name, out var its) ? its : new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(name)).AsSpan(0, 16))).ToString();
@@ -182,7 +190,7 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
 
     /// Messages with what each was sent after. One that was edited or asked again has the same place as the one before it. The version that was used last
     /// comes last, each with all that followed it. Again says that another one stood in its place.
-    internal static List<(JsonElement Message, string After, bool Again)> InOrder(IReadOnlyList<JsonElement> messages)
+    internal static List<(JsonElement Message, string After, bool Again)> InOrder(IReadOnlyList<JsonElement> messages, string? current = null)
     {
         var ids = new Dictionary<string, int>();
         for (var i = 0; i < messages.Count; i++) if (messages[i].Field("uuid").Text() is { } id) ids.TryAdd(id, i);
@@ -191,6 +199,8 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
         int ParentOf(int i) => messages[i].Field("parent_message_uuid").Text() is { } parent && ids.TryGetValue(parent, out var at) && at != i ? at : -1;
         var parents = Enumerable.Range(0, messages.Count).Select(ParentOf).ToArray();
         var newest = messages.Select(m => m.Field("created_at").Date() ?? DateTimeOffset.MinValue).ToArray();
+        // The version on screen, where the export says which.
+        if (current is not null && ids.TryGetValue(current, out var shown)) newest[shown] = DateTimeOffset.MaxValue;
         // How lately each branch was used. The latest goes first, so that each is passed once.
         var passed = new bool[messages.Count];
         foreach (var i in Enumerable.Range(0, messages.Count).OrderByDescending(i => newest[i]).ToList())
@@ -227,7 +237,9 @@ public sealed partial class Exports(string root, Action<string>? recycle = null)
 /// <summary>Reads the records that Exports wrote.</summary>
 internal sealed class ExportedChats : ChatReader
 {
-    internal const string OnlyInTheExport = "This conversation is from an export of claude.ai, so it can be read here, but not continued.";
+    internal const string OnlyInTheExport = "This conversation is from an export, so it can be read here, but not continued.";
+
+    internal static string Site(Provider app) => app == Provider.ChatGpt ? "chatgpt.com" : "claude.ai";
 
     public override ChatList List(Account account, CancellationToken cancel)
     {
@@ -240,7 +252,7 @@ internal sealed class ExportedChats : ChatReader
                 using var stream = ChatFiles.Open(f.FullName, out _);
                 TokenRecords.EachLine(stream, (line, _) => { head = JsonSerializer.Deserialize<Exports.Head>(line.Span); return false; }, cancel);
                 if (head is not { Id: not null, Title: not null }) throw new InvalidDataException();
-                lock (chats) chats.Add(new(account, head.Id, f.FullName, head.Title, "claude.ai", head.Last) { Started = head.Started, Size = f.Length, OnlyRead = OnlyInTheExport });
+                lock (chats) chats.Add(new(account, head.Id, f.FullName, head.Title, Site(account.Provider), head.Last) { Started = head.Started, Size = f.Length, OnlyRead = OnlyInTheExport });
             }
             catch (Exception e) when (e is not OperationCanceledException) { Interlocked.Increment(ref unreadable); }
         }, cancel);

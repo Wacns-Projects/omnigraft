@@ -487,13 +487,14 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - This is no secure erase. The prompts you typed stay in Claude Code's `history.jsonl`, what it noted in a project's memory stays, and deleted conversations take up room until you choose **Delete for good**, which moves them to the Recycle Bin. When the bin can't take one, it stays.
 - Removing an account with its files moves its deleted conversations to the Recycle Bin.
 
-**Exports** in the conversation list opens the file claude.ai sends when you ask for your data (**Settings > Privacy** there): the ZIP, or the `conversations.json` in it. Several parts can be opened at once.
+**Exports** in the conversation list opens the file claude.ai or chatgpt.com sends when you ask for your data (in their settings): the ZIP, or the `conversations.json` in it. Several parts of one export can be opened at once.
 
 - Only `conversations.json` and `conversations-000.json` and so on are read, never the files with your name, email and sign-ins. Nothing is sent, and your file isn't changed.
 - OmniGraft writes each conversation as plain text to `exports` in its own folder, so your file isn't needed any more. The conversations can be read and searched, but not continued.
-- When a prompt was edited or an answer asked for again, all versions are there, and the one used last comes last. Uploaded files and pictures aren't in an export, so only their names are shown.
+- When a prompt was edited or an answer asked for again, all versions are there, and the one used last comes last. Uploaded files and pictures are only named.
 - A newer export doesn't replace an older one. **Exports > Remove** moves OmniGraft's copy of one to the Recycle Bin.
-- Anthropic doesn't describe the format. OmniGraft was tested with made-up files that follow public descriptions of it, and names parts it doesn't know. Exports of ChatGPT can't be opened yet.
+- Neither service describes the format. OmniGraft was tested with made-up files that follow public descriptions of it, and names parts it doesn't know.
+- Of a ChatGPT export, what the app tells the model about you and the day is left out.
 
 ## Agents
 
