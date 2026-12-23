@@ -1,7 +1,7 @@
 name: Release
 
-# Merging "chore(release): 0.4.0" builds that version, tries it and publishes it. If anything fails, nothing is
-# published. A pull request that changes the version or how it is packaged gets the same, without the publishing.
+# Merging a change that raises the version builds that version, tries it and publishes it. If anything fails, nothing is
+# published. The pull request that does it, or changes how it is packaged, gets the same without the publishing.
 on:
   push:
     branches: [main]
@@ -12,9 +12,9 @@ on:
 permissions:
   contents: read
 
-# Each commit on main has a group of its own. In a shared one, the next merge would replace a release that waits.
+# One after the other, so that nothing is published twice. When a merge replaces one that waits, it has that one's changes too.
 concurrency:
-  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
