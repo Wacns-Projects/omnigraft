@@ -74,7 +74,7 @@ internal class DemoBackend : IBackend
         };
     }
 
-    public bool HasChats(Account account) => TokenLog.Supports(account.Provider);
+    public bool HasChats(Account account) => true;
     public TokenCount SavedTokens(Account account) => CountTokens(account, new Progress<double>(), default);
     public void ForgetTokens(Account account) { }
     public void EraseTokens() => choices = choices with { Off = true };

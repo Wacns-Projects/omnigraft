@@ -132,9 +132,7 @@ internal sealed class TokensModel : Observable
     private void LookAtAccounts()
     {
         var all = listed();
-        accounts = all.Where(a => TokenLog.Supports(a.Provider)).ToList();
-        LeavesOutAntigravity = all.Count > accounts.Count;
-        accounts = [.. accounts, .. TokenPlaces.Accounts(Choices, all)];
+        accounts = [.. all, .. TokenPlaces.Accounts(Choices, all)];
         foreach (var gone in counted.Keys.Except(accounts.Select(Key)).ToList()) counted.Remove(gone);
         foreach (var gone in begun.Keys.Except(accounts.Select(Key)).ToList()) begun.Remove(gone);
         missing.IntersectWith(accounts.Select(Key));
@@ -368,11 +366,10 @@ internal sealed class TokensModel : Observable
     public bool CanRefresh => CanCount && IsOn;
     /// Why counting couldn't be turned on, beside its button.
     public string OnAnswer { get; private set; } = "";
-    private bool LeavesOutAntigravity { get; set; }
 
     public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}{Changes}. It is not what your plan costs. " + InCurrency
         + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. " + MayBeDefault
-        + (LeavesOutAntigravity ? " Antigravity doesn’t save counts, so it isn’t here." : "");
+        + (accounts.Any(a => a.Provider == Provider.Antigravity) ? " Many replies of Antigravity don’t name their model, and OmniGraft knows no prices for Gemini." : "");
 
     private string InCurrency => Choices.IsInDollars ? "" : $"It is shown in {Choices.Currency} at the rate you typed{(Choices.RateSet is { } day ? $" on {Date(day)}" : "")}: 1 US dollar is {Choices.Rate.ToString("0.##########")} {Choices.Currency}. ";
     internal static string Date(DateOnly day) => day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates);

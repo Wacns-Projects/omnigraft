@@ -254,7 +254,9 @@ OmniGraft counts tokens from the records the tools already keep:
   used by an advisor model are added, because the total beside them leaves them out.
 - **ChatGPT:** `sessions` and `archived_sessions` in each account's Codex folder,
   compressed ones too.
-- **Antigravity:** saves no counts that can be read, so it is left out.
+- **Antigravity:** the texts under `brain`, in `.gemini` of each account's home folder, where they name the tokens. The
+  folder of a chat comes from `conversation_summaries.db`. Many replies don't name their model and are listed as unknown, and OmniGraft has no
+  prices for Gemini, so these tokens have no cost unless you type a price.
 
 The usual folders of Claude Code and Codex count as the default accounts, also when the desktop app isn't installed.
 

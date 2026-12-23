@@ -2225,8 +2225,9 @@ public class AppTests
             await model.LookAgainAsync();
             Assert.Equal(counts, backend.Counts.Count);
         }
-        // Antigravity has no counts, and with nothing used there is nothing to count.
-        await Look("agy", 50, again: false);
+        // With nothing used there is nothing to count.
+        await Look("agy", 100, again: false);
+        await Look("agy", 50, again: true);
         await Look("work", 100, again: false);
         await Look("work", 99, again: true);
     }

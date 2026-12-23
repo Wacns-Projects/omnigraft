@@ -1155,7 +1155,7 @@ internal sealed class MainModel : Observable
             var accounts = Counted.ToList();
             accounts.AddRange(await Task.Run(() => TokenPlaces.Accounts(before, accounts), cancel));
             var (counts, missing) = (new List<TokenCount>(), false);
-            foreach (var account in accounts.Where(a => TokenLog.Supports(a.Provider)))
+            foreach (var account in accounts)
             {
                 if (!IsListed(account)) continue;
                 missing |= TokenPlaces.IsGone(account);

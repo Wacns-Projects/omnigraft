@@ -232,6 +232,62 @@ public sealed class ChatsAntigravityTests : IDisposable
         Assert.Empty(Read(Assert.Single(Chats())));
     }
 
+    private static string Sent(int number, int input, int cache, int output, string? model = null, string type = "PLANNER_RESPONSE") =>
+        Line(number, type, "Text", [("input_tokens", input), ("cache_read_tokens", cache), ("output_tokens", output), .. model is null ? Array.Empty<(string, object?)>() : [("model", model)]]);
+
+    [Fact]
+    public void TokensAreCountedOnceForEveryRequest()
+    {
+        Assert.False(TokenLog.HasChats(account));
+        var text = Asked(0, "Go") + Sent(1, 100, 0, 10) + Done(2, "one") + Sent(3, 20, 100, 5, "gemini-3-pro") + Sent(4, 7, 200, 3, type: "CHECKPOINT") + "{broken \"input_tokens\"\n" + Sent(5, 0, 0, 0);
+        Save(1, text);
+        Save(1, text, name: "transcript.jsonl");
+        Save(1, text, App);
+        // A helper's tokens were used too, and so were those of a chat without the longer record.
+        Save(2, Sent(1, 1000, 0, 0), name: "transcript.jsonl");
+        Database(Command, Row(1), Row(2, depth: 1));
+        Assert.True(TokenLog.HasChats(account));
+        var uses = new TokenLog(root).Update(account).Uses;
+        Assert.Equal([(100L, 0L, 10L, "", Id(1)), (1000, 0, 0, "", Id(2)), (20, 100, 5, "gemini-3-pro", Id(1)), (7, 200, 3, "", Id(1))],
+            uses.OrderBy(u => u.At).ThenBy(u => u.Input).Select(u => (u.Input, u.CacheRead, u.Output, u.Model, u.Session)));
+        Assert.All(uses, u => Assert.Equal(@"C:\work\web shop", u.Project));
+    }
+
+    [Fact]
+    public void TokensInAFolderThatOnlyTheDatabaseNamesAreCounted()
+    {
+        Save(1, Sent(1, 100, 0, 10), "antigravity-ide");
+        Database(App, Row(1, place: "antigravity-ide"));
+        Assert.True(TokenLog.HasChats(account));
+        Assert.Equal(100, Assert.Single(new TokenLog(root).Update(account).Uses).Input);
+    }
+
+    [Fact]
+    public void AFolderThatIsKnownOnlyLaterIsFilledInAndNeverLost()
+    {
+        var log = new TokenLog(root);
+        string Project() => log.Update(account).Uses.Select(u => u.Project).Distinct().Single();
+        Save(1, Sent(1, 100, 0, 10));
+        Assert.Equal("", Project());
+        var list = Database(Command, Row(1));
+        Assert.Equal(@"C:\work\web shop", Project());
+        File.WriteAllText(list, "not a database");
+        Assert.Equal(@"C:\work\web shop", Project());
+        Save(1, Sent(1, 100, 0, 10) + Sent(2, 5, 100, 10));
+        Assert.Equal(@"C:\work\web shop", Project());
+        Assert.Equal(2, new TokenLog(root).Saved(account).Uses.Count);
+    }
+
+    [Fact]
+    public void AnAntigravityAccountDoesNotKeepOtherFoldersFromBeingAdded()
+    {
+        var folder = Path.Combine(account.HomeDir!, "old", ".claude");
+        Directory.CreateDirectory(Path.Combine(folder, "projects"));
+        Assert.Null(TokenPlaces.UserOf(folder, [account]));
+        Assert.False(TokenPlaces.IsUsable(new(Provider.Antigravity, "typed", folder)));
+        Assert.EndsWith(".gemini", TokenRecords.Home(Account.Default(Provider.Antigravity)));
+    }
+
     [Fact]
     public void ALinkToAnotherAccountIsNotFollowed()
     {

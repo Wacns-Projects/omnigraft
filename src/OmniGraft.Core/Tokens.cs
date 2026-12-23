@@ -13,7 +13,7 @@ public sealed record TokenUse(DateTimeOffset At, string Model, string Project, s
     public long Total => Prompt + Output;
 }
 
-/// <summary>Finds token counts in the chat records Claude Code and Codex keep on this PC. Nothing else in them is kept.</summary>
+/// <summary>Finds token counts in the chat records Claude Code, Codex and Antigravity keep on this PC. Nothing else in them is kept.</summary>
 internal static class TokenRecords
 {
     // Longer than any reply; a line like this holds a pasted file.
@@ -24,11 +24,11 @@ internal static class TokenRecords
     /// <summary>What reading a file gave. Offset is where the first unread line begins.</summary>
     internal sealed record Reading(List<Found> Uses, long Offset, string Project);
 
-    public static bool Supports(Provider provider) => provider != Provider.Antigravity;
-
     /// The folder the account's tool keeps its records in.
-    internal static string Home(Account account) =>
-        account.HomeDir ?? (account.Provider == Provider.ChatGpt ? Launcher.DefaultCodexHome : Usage.DefaultClaudeHome);
+    internal static string Home(Account account) => account.Provider == Provider.Antigravity
+        // Never the whole home folder, which has those of the others in it.
+        ? Path.Combine(account.HomeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini")
+        : account.HomeDir ?? (account.Provider == Provider.ChatGpt ? Launcher.DefaultCodexHome : Usage.DefaultClaudeHome);
 
     /// After how many days without use the tool deletes a chat, or null when it never does. Some type a huge number to keep them all.
     internal static int? KeptFor(Account account)
@@ -61,7 +61,7 @@ internal static class TokenRecords
                 // While one is being compressed, both are there.
                 .GroupBy(f => f.Name.Replace(".zst", "")).Select(g => (g.Key, g.MinBy(f => f.Name.Length)!))];
         }
-        if (account.Provider != Provider.Claude) return [];
+        if (account.Provider == Provider.Antigravity) return [AntigravityChats.Records(account)];
         var projects = Path.Combine(Home(account), "projects");
         // The Claude app's own agents. Beside each is an audit file with the same replies again.
         var agents = Path.Combine(account.DataDir ?? Usage.DefaultClaudeData(), "local-agent-mode-sessions");
@@ -87,7 +87,31 @@ internal static class TokenRecords
     }
 
     public static Reading Read(Provider provider, string key, Stream stream, long from, string project, CancellationToken cancel) =>
-        provider == Provider.Claude ? ReadClaude(key, stream, from, project, cancel) : ReadCodex(key, stream, cancel);
+        provider switch
+        {
+            Provider.Claude => ReadClaude(key, stream, from, project, cancel),
+            Provider.ChatGpt => ReadCodex(key, stream, cancel),
+            _ => ReadAntigravity(key, stream, project, cancel),
+        };
+
+    /// Also the request with which it shortens a chat. The folder isn't in the record, so it has to be given.
+    private static Reading ReadAntigravity(string key, Stream stream, string project, CancellationToken cancel)
+    {
+        var found = new List<Found>();
+        var read = EachLine(stream, line =>
+        {
+            if (line.Span.IndexOf("\"input_tokens\""u8) < 0 || Parse(line) is not { } parsed) return;
+            using (parsed)
+            {
+                JsonElement? entry = parsed.RootElement;
+                if (entry.Field("created_at").Date() is not { } at || entry.Field("step_index").Number() is not { } step) return;
+                // Many replies don't name their model, and one that does says nothing about those before it.
+                var use = new TokenUse(at, entry.Field("model").Text() ?? "", project, key, Count(entry, "input_tokens"), Count(entry, "cache_read_tokens"), 0, 0, Count(entry, "output_tokens"));
+                if (use.Total > 0) found.Add(new(Hash($"{key}/{step}/{at.ToUnixTimeMilliseconds()}"), use));
+            }
+        }, cancel);
+        return new(found, read, project);
+    }
 
     private static Reading ReadClaude(string key, Stream stream, long from, string project, CancellationToken cancel)
     {
