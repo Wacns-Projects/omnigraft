@@ -222,8 +222,124 @@ internal sealed partial class ClaudeChats : ChatReader
 
     public override Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part)
     {
-        var (seen, helper) = (new HashSet<string>(), IsHelper(part.File));
-        return line => line.Field("uuid").Text() is { } id && !seen.Add(id) ? [] : StepsOf(line, helper).Select(s => s.Step);
+        var helper = IsHelper(part.File);
+        return line =>
+        {
+            if (line.Field("uuid").Text() is { } id && (part.Skip?.Contains(id) == true || !seen.Add(id))) return [];
+            var steps = StepsOf(line, helper).Select(s => s.Step).ToList();
+            // Pictures can come before the text they were sent with.
+            var first = steps.FindIndex(s => s.Kind != StepKind.Picture);
+            if (first >= 0 && steps[first] is { Kind: StepKind.Prompt } or { Kind: StepKind.Note, Name: TypedCommand } && line.Field("type").Text() == "user" && line.Field("parentUuid").Text() is { } after)
+                steps[first] = steps[first] with { After = after };
+            return steps;
+        };
+    }
+
+    /// Of all parts of a chat, so that no line comes twice.
+    private readonly HashSet<string> seen = [];
+    public override IReadOnlySet<string> LineIds => seen;
+
+    /// When Claude Code shortens a chat it can go on in a new file, which begins with the line that says so. The one before has that line too.
+    public override IReadOnlyList<ChatPart> Parts(Chat chat)
+    {
+        const int most = 20;
+        seen.Clear();
+        var parts = new List<ChatPart> { new(chat.File) };
+        if (!Joins || IsHelper(chat.File)) return parts;
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { chat.File };
+        while (Beginning(parts[0].File) is { IsShortening: true } begin)
+        {
+            if (parts.Count == most || Before(begin, parts[0].File, used) is not { } before) { parts[0] = parts[0] with { StartsMidway = true }; break; }
+            used.Add(before.File);
+            parts.Insert(0, new(before.File, End: before.Offset, Skip: begin.Lines));
+        }
+        return parts;
+    }
+
+    private sealed record Start(string Id, bool IsShortening, DateTimeOffset? At, IReadOnlySet<string> Lines);
+
+    /// The first line that has a name, and the names of those after it, among which are the few lines that were copied from the file before.
+    private Start? Beginning(string file)
+    {
+        const int near = 100;
+        (string Id, bool IsShortening, DateTimeOffset? At)? first = null;
+        var lines = new HashSet<string>();
+        Stream stream;
+        // Reading it says so again, and a link only asks where it was.
+        try { stream = ChatFiles.Open(file, out FileStream _); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        using var open = stream;
+        TokenRecords.EachLine(stream, (line, offset) =>
+        {
+            if (line.IsEmpty || line.Span.IndexOf("\"uuid\""u8) < 0 || TokenRecords.Parse(line) is not { } parsed) return offset < Most;
+            using (parsed)
+            {
+                if (parsed.RootElement.Field("uuid").Text() is not { } id) return offset < Most;
+                first ??= (id, parsed.RootElement.Field("subtype").Text() == "compact_boundary", parsed.RootElement.Field("timestamp").Date());
+                lines.Add(id);
+            }
+            return first.Value.IsShortening && lines.Count < near;
+        }, Cancel);
+        return first is { } begin ? new(begin.Id, begin.IsShortening, begin.At, lines) : null;
+    }
+
+    /// The file in the same project that holds the line further on, and where.
+    private (string File, long Offset)? Before(Start begin, string file, HashSet<string> used)
+    {
+        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        var name = System.Text.Encoding.UTF8.GetBytes($"\"{begin.Id}\"");
+        foreach (var other in new DirectoryInfo(Path.GetDirectoryName(file)!).EnumerateFiles("*.jsonl", options).Where(f => IsChat(f) && !used.Contains(f.FullName) && !(f.LastWriteTimeUtc < begin.At?.UtcDateTime.AddMinutes(-1)))
+            .OrderBy(f => f.LastWriteTimeUtc).ToList())
+        {
+            long? found = null;
+            var named = false;
+            try
+            {
+                using var stream = ChatFiles.Open(other.FullName, out _);
+                TokenRecords.EachLine(stream, (line, offset) =>
+                {
+                    if (!line.IsEmpty && line.Span.IndexOf(name) >= 0 && TokenRecords.Parse(line) is { } parsed)
+                        using (parsed) if (parsed.RootElement.Field("uuid").Text() == begin.Id) { found = offset; return false; }
+                    named |= line.Span.IndexOf("\"uuid\""u8) >= 0;
+                    return true;
+                }, Cancel);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            // One that begins with the same line is another one that went on from there.
+            if (found is { } at && named) return (other.FullName, at);
+        }
+        return null;
+    }
+
+    public override IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
+    {
+        if (lines.Count == 0 || IsHelper(chat.File)) return [];
+        var same = new List<(string Key, FileInfo File)>();
+        Crew.ForEach(TokenRecords.Files(chat.Home).Where(f => IsChat(f.File) && !Files.Same(f.File.FullName, chat.File)).ToList(), f =>
+        {
+            try { if (FirstMessage(f.File.FullName, cancel) is { } id && lines.Contains(id)) lock (same) same.Add(f); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }, cancel);
+        if (same.Count == 0) return [];
+        var (listed, chats) = (InApp(chat.Home), new List<Chat>());
+        foreach (var f in same)
+            try { if (Read(chat.Home, f.File, f.Key.StartsWith("agents:"), listed) is { } other) chats.Add(other); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        return chats.OrderByDescending(c => c.Last).ToList();
+    }
+
+    /// The name of the first message, if it is near the beginning.
+    private static string? FirstMessage(string file, CancellationToken cancel)
+    {
+        string? found = null;
+        using var stream = ChatFiles.Open(file, out _);
+        TokenRecords.EachLine(stream, (line, offset) =>
+        {
+            if (!line.IsEmpty && Holds(line.Span) && TokenRecords.Parse(line) is { } parsed)
+                using (parsed) if (parsed.RootElement.Field("type").Text() is "user" or "assistant" && !IsTrue(parsed.RootElement, "isSidechain")) found = parsed.RootElement.Field("uuid").Text();
+            return found is null && offset < 2 * Most;
+        }, cancel);
+        return found;
     }
 
     /// Beside a chat is a folder with its id, and in that one the helpers: the ones it started by themselves, and those of each workflow together.
@@ -233,6 +349,17 @@ internal sealed partial class ClaudeChats : ChatReader
         && file.Contains($"{Path.DirectorySeparatorChar}{Helping}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
 
     public override IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel)
+    {
+        // Those of an earlier part are beside that one, which can also have some of its own that this chat knows nothing of.
+        var found = new List<Chat>();
+        Cancel = cancel;
+        // Looking for the earlier parts can take reading many files.
+        if (calls.Count > 0) foreach (var part in Parts(chat).SkipLast(1)) found.AddRange(HelpersOf(chat with { File = part.File }, cancel).Where(h => calls.Contains(h.Helper!.Call)));
+        found.AddRange(HelpersOf(chat, cancel));
+        return found.OrderBy(h => h.Last).ThenBy(h => h.File, StringComparer.Ordinal).ToList();
+    }
+
+    private static List<Chat> HelpersOf(Chat chat, CancellationToken cancel)
     {
         // All of a conversation are together, also those a helper started.
         var folder = IsHelper(chat.File) ? chat.File[..chat.File.LastIndexOf($"{Path.DirectorySeparatorChar}{Helping}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)]
@@ -255,7 +382,7 @@ internal sealed partial class ClaudeChats : ChatReader
                 Helper = new(run.Length > 0 ? run : about.Field("toolUseId").Text() ?? "", about.Field("agentType").Text() is { } kind and not "workflow-subagent" ? OneLine(kind) : "", run.Length > 0 ? workflows[run] : ""),
             });
         }
-        return found.OrderBy(h => h.Last).ThenBy(h => h.File, StringComparer.Ordinal).ToList();
+        return found;
 
         // Never through a link, as with the folders.
         static JsonElement? About(string file) => new FileInfo(file) is { Exists: true } info && !info.Attributes.HasFlag(FileAttributes.ReparsePoint) ? JsonFields.ReadFile(file) : null;

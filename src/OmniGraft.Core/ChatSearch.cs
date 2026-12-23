@@ -58,6 +58,9 @@ public static class ChatSearch
 
         Crew.ForEach(chats.OrderByDescending(c => c.Last).ToList(), chat =>
         {
+            // One for each chat, because it remembers what it read.
+            var its = reader ?? ChatReader.For(chat.Home.Provider);
+            its.Joins = false;
             var (hits, more, part) = (new List<ChatHit>(), 0, 0.0);
             try
             {
@@ -65,7 +68,7 @@ public static class ChatSearch
                 {
                     if (hits.Count < MostHits) hits.Add(new(step.Kind, step.Name, Extract(Holds(step.Text, shown) || !Holds(PathOf(step), shown) ? step.Text : step.Name, shown), step.Place));
                     else more++;
-                }, new Told(Tell), cancel, reader);
+                }, new Told(Tell), cancel, its);
             }
             // What was found before that still counts. The app may be deleting or packing the file, and a record can be damaged. One chat never ends the search.
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { }

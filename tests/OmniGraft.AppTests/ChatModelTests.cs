@@ -260,6 +260,29 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task A_prompt_that_was_sent_again_leads_to_the_one_before()
+    {
+        var chat = new Chat(new() { Provider = Provider.Claude, Name = "" }, "1", @"C:\new.jsonl", "Shop", "", AppTests.Now);
+        ChatStep Prompt(string text, string after, long offset, string file = @"C:\new.jsonl") => new(StepKind.Prompt, AppTests.Now, "", text, new(file, offset, 0)) { After = after };
+        var backend = new FakeBackend
+        {
+            Reading = _ => new([Prompt("One", "", 0, @"C:\old.jsonl"), Prompt("Two", "x", 1), Prompt("Two!", "x", 2), Prompt("Two?", "x", 3), Prompt("Three", "", 4), Prompt("Four", "y", 5)], false),
+            Others = _ => Enumerable.Range(0, 7).Select(i => chat with { Id = $"{i}", Title = i == 0 ? "" : $"Shop {i}" }).ToList(),
+        };
+        var model = new ChatModel(backend, chat, now: () => AppTests.Now);
+        await model.ReadAsync();
+        Assert.Equal([null, null, "Two", "Two!", null, null], model.Rows.Select(s => s.Earlier?.Step.Text));
+        Assert.Contains("sent again from the same point", model.Rows[2].Spoken);
+        Assert.StartsWith("The beginning comes from an earlier record, from ", model.Midway);
+        await model.GoAsync(model.Rows[3].Earlier!.Step.Place);
+        Assert.Same(model.Rows[2], model.Selected);
+        for (var i = 0; i < 500 && model.OthersText.Length == 0; i++) await Task.Delay(10);
+        Assert.Equal((5, "Shares a part with 7 conversations. The newest are:"), (model.Others.Count, model.OthersText));
+        Assert.StartsWith("Conversation without a title (", model.Others[0].Text);
+        Assert.StartsWith("Shop 1 (", model.Others[1].Text);
+    }
+
+    [Fact]
     public async Task Kinds_can_be_hidden()
     {
         var (model, _) = Open(Steps());
@@ -379,7 +402,7 @@ public sealed class ChatModelTests
         var (model, _) = Open([], midway: true);
         await model.ReadAsync();
         Assert.Equal("OmniGraft can’t read this conversation. It may be from a newer version of Claude Code.", model.Problem);
-        Assert.StartsWith("The beginning is in another", model.Midway);
+        Assert.Equal("An earlier part of this conversation wasn’t found on this PC.", model.Midway);
         (model, var backend) = Open([Step(0, StepKind.Reply, "cut") with { IsCut = true }]);
         await model.ReadAsync();
         await model.ToggleAsync(model.Rows[0]);

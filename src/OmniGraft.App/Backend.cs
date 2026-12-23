@@ -42,6 +42,8 @@ internal interface IBackend
     ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel);
     /// Calls are those the steps of the chat have.
     IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel);
+    /// Other conversations that hold some of these lines, the newest first.
+    IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel);
     /// Hands over each from another thread, with null when nothing is recorded.
     void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel);
     /// The whole text of a step that was cut, or null when it is gone.
@@ -201,6 +203,14 @@ internal sealed class LiveBackend : IBackend
     public ChatList LoadChats(Account account, CancellationToken cancel) => ChatFiles.List(account, cancel);
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => ChatFiles.Helpers(chat, calls, cancel);
+    public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
+    {
+        var chats = ChatFiles.Sharing(chat, lines, cancel);
+        if (chats.Count == 0) return chats;
+        // As in the list, or the window wouldn't say whose limits are used.
+        var find = WhoLists(Accounts());
+        return chats.Select(c => c with { ListedBy = find(c) ?? c.ListedBy }).ToList();
+    }
     public void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => ChatFiles.CountHelpers(helpers, counted, cancel);
     public string? ReadStep(Chat chat, StepPlace place) => ChatFiles.Step(chat, place);
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatFiles.Picture(chat, place);

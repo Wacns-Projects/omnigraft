@@ -47,7 +47,11 @@
                  AutomationProperties.Name="{Binding Who, Mode=OneTime}" />
           <TextBlock Text="{Binding PartText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding PartText, Converter={StaticResource HasText}}" />
           <TextBlock x:Name="AnswerText" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
-          <!-- The keyboard has Ctrl+Enter on the step for this. -->
+          <!-- The keyboard has Ctrl+Enter on the step for these two. -->
+          <WrapPanel Visibility="{Binding EarlierText, Converter={StaticResource HasText}}">
+            <TextBlock Text="{Binding EarlierText, Mode=OneTime}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,6,10,0" />
+            <Button Content="Earlier version" Click="GoToEarlier" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter" AutomationProperties.Name="{Binding EarlierSpoken, Mode=OneTime}" />
+          </WrapPanel>
           <Button x:Name="HelperButton" Content="{Binding HelperText}" Click="OpenHelpers" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter"
                   AutomationProperties.Name="{Binding HelperSpoken}" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
           <!-- The keyboard has Enter on the step for this. -->
@@ -112,6 +116,23 @@
           <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
           <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
           <TextBlock x:Name="MemoryText" Text="{Binding Memory}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,-6,0,10" Visibility="{Binding Memory, Converter={StaticResource HasText}}" />
+          <WrapPanel x:Name="OthersPanel" Margin="0,-4,0,8" Visibility="{Binding OthersText, Converter={StaticResource HasText}}">
+            <TextBlock Text="{Binding OthersText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <ItemsControl x:Name="OthersList" ItemsSource="{Binding Others}" Focusable="False">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <WrapPanel />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:OtherChat}">
+                  <Button Click="OpenOther" FontSize="12" Padding="8,3" Margin="0,2,8,2" AutomationProperties.Name="{Binding Spoken, Mode=OneTime}">
+                    <TextBlock Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap" />
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </WrapPanel>
           <DockPanel Margin="0,0,0,8" Visibility="{Binding HasPrompts, Converter={StaticResource Shown}}">
             <Label Content="_Go to" Target="{Binding ElementName=GoToBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
             <ComboBox x:Name="GoToBox" ItemsSource="{Binding Prompts}" HorizontalAlignment="Stretch" MaxDropDownHeight="360" SelectionChanged="GoToPrompt" PreviewMouseLeftButtonUp="GoToSamePrompt" ScrollViewer.CanContentScroll="True" AutomationProperties.Name="Go to a prompt">

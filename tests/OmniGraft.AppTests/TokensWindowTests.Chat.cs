@@ -413,6 +413,30 @@ public sealed partial class TokensWindowTests
     }, "en-US");
 
     [Fact]
+    public void Other_conversations_and_earlier_versions_open() => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend();
+        var chats = backend.LoadChats(backend.Accounts().First(a => a is { Provider: Provider.Claude, IsDefault: true }), default).Chats;
+        var model = new ChatModel(backend, chats[1]);
+        var opened = new List<Chat>();
+        var window = new ChatWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c) };
+        window.Show();
+        await Until(window, () => model.OthersText.Length > 0);
+        await SettleReader(window);
+        var others = Inside<Button>((ItemsControl)window.FindName("OthersList")).ToList();
+        Assert.Equal(2, others.Count);
+        others[1].RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal(chats[3].Id, Assert.Single(opened).Id);
+
+        var again = model.Rows.Single(r => r.Earlier is not null);
+        await model.GoAsync(again.Step.Place);
+        await SettleReader(window);
+        Inside<Button>(RowOf(window, again)).Single(b => b.Content is "Earlier version").RaiseEvent(new(ButtonBase.ClickEvent));
+        await Until(window, () => model.Selected == again.Earlier);
+        window.Close();
+    });
+
+    [Fact]
     public void A_link_the_id_and_the_path_can_be_copied() => OnWindowThread(async () =>
     {
         var copied = "";

@@ -405,6 +405,12 @@ Claude Code and Codex can start **helper agents**, and keep a record of each one
 also those of a workflow. Codex’s are among its other records, and are found by the step that started them. Codex saves the task it gave a helper agent encrypted, so only its work can be shown.
 The tokens are counted while the list is open and aren’t saved. A helper agent can’t be continued or linked to by itself. Those of Antigravity aren’t shown.
 
+When Claude Code shortens a conversation it can go on in a **new file**. The reader finds the file before it by the line both have, in the same project, and shows its part first.
+If that file is gone, it says so. A search over all conversations finds such a part under its own conversation. Workflow agents of an earlier part are only listed there too. Under **Shares a part with** are other
+conversations of the account that hold the same first message, such as after a split. The records don’t say which came first, and all of them stay in the list. A prompt that was edited or repeated is shown
+where it was sent, with a button to the earlier version. OmniGraft can’t yet show one version alone, or what was taken back in ChatGPT. The records of Antigravity don’t tell versions apart, and
+other conversations are only named for Claude.
+
 Under the title stands how much of the model’s **working memory** the conversation takes, about how much of it was there at the start or right after the last shortening,
 how much the model wrote and how much came in since, and when it was last shortened. This comes from the token counts of each reply, not from the length of the
 texts. If a conversation shrank without its record saying why, only the size is shown. Codex records how much fits. Claude Code doesn’t, so OmniGraft uses the usual sizes of its models,

@@ -23,7 +23,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4 | Find and read conversations | Done |
 | 0.4.1 | Limits without extra commands | Done |
 | 0.4.2 | Antigravity’s email | Done |
-| 0.4.3 | A closer look at conversations | 6 |
+| 0.4.3 | A closer look at conversations | 7 |
 | 0.4.4 | Working agents | 4 |
 | 0.4.5 | Alerts from agents | 5 |
 | 0.4.6 | Order in conversations | 2 |
@@ -215,7 +215,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.3: A closer look at conversations
 
-- [ ] **Follow conversation branches** *(partly there)*: Shows the different versions of a conversation after an edit or split, and joins continued parts of Claude conversations too.
+- [x] **Follow conversation branches**: Joins the parts of a conversation, names other conversations that share a part with it, and marks a Claude prompt that was sent again from the same point.
+- [ ] **Switch between versions of a prompt**: Shows only one version of a conversation at a time after an edit, and what was taken back in ChatGPT.
+- [ ] **Hide copies of a conversation**: Leaves out records that hold nothing another one doesn't have.
 - [x] **See helper agents inside a conversation**: Shows the smaller agents a Claude or ChatGPT conversation started, what each did and what it used.
 - [ ] **Search inside helper agents**: The search looks at what helper agents did too, and says which conversation they worked for.
 - [ ] **Helper agents of Antigravity**: Shows them like those of Claude and ChatGPT.
