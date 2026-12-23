@@ -788,6 +788,7 @@ internal sealed class ChatModel : Observable
     /// Why it can't go on in a terminal, or as whom and where it does. "" until that is known.
     public string ResumeText { get; private set => Set(ref field, value); } = "";
     public bool CanResume { get; private set => Set(ref field, value); }
+    public bool CanResumeElsewhere { get; private set => Set(ref field, value); }
 
     private async Task LookAtResumeAsync()
     {
@@ -796,6 +797,7 @@ internal sealed class ChatModel : Observable
         catch (Exception e) { found = new(App.Problem.Describe(e, "OmniGraft couldn’t find out whether this conversation can be continued.")); }
         if (closed.IsCancellationRequested) return;
         CanResume = found.Refusal is null;
+        CanResumeElsewhere = Chat.Home.Provider != Provider.Antigravity && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal ?? $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {found.Folder}{(found.Note.Length > 0 ? $"\n{found.Note}" : "")}";
     }
 
@@ -804,18 +806,18 @@ internal sealed class ChatModel : Observable
     internal Dictionary<string, DateTimeOffset> Resumed { get; init; } = [];
 
     /// Goes on in a terminal and hands back what to say about it. What there is to know first is asked, and nothing happens without a yes.
-    public async Task<string> ResumeAsync(Func<string, bool> confirm)
+    public async Task<string> ResumeAsync(Func<string, bool> confirm, string? folder = null)
     {
         // A second click while the first is still at work would open a second terminal.
-        if (resuming || !CanResume) return "";
+        if (resuming || !(folder is null ? CanResume : CanResumeElsewhere)) return "";
         resuming = true;
         try
         {
             // A window that was closed meanwhile has nobody to ask.
             if (await CautionAsync() is { } caution && (closed.IsCancellationRequested || !confirm(caution))) return "";
-            await Task.Run(() => backend.Resume(Chat));
+            await Task.Run(() => backend.Resume(Chat, folder));
             Resumed[Chat.Key] = now();
-            return "Opened in a terminal.";
+            return folder is null ? "Opened in a terminal." : $"Opened in {folder}." + (Chat.Home.Provider == Provider.Claude ? $" The conversation stays with its old project. To move it, type /cd {folder} in Claude Code." : " Codex may ask which folder to use.");
         }
         catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }
         finally { resuming = false; }

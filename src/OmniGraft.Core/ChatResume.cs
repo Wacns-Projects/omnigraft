@@ -10,11 +10,14 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
 {
     /// Whose limits it uses, when that may surprise. Otherwise "". Always shown and never asked, because it can be so for most chats.
     public string Note { get; init; } = "";
+    /// Only its folder is the trouble, so it can go on in another one.
+    public bool NeedsFolder { get; init; }
 
     /// After a change this recent, a tool that says nothing about its open chats may still be writing.
     private static readonly TimeSpan Recent = TimeSpan.FromMinutes(5);
 
-    public static ChatResume Of(Chat chat)
+    /// With a chosen folder, that one takes the place of its own.
+    public static ChatResume Of(Chat chat, string? chosen = null)
     {
         var app = Providers.Label(chat.Home.Provider);
         if (chat.OnlyRead is { } why) return new(why);
@@ -22,13 +25,30 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         if (chat.Home.LimitsOnly) return new("OmniGraft only shows the limits of this account, so it can’t continue its conversations.");
         if (!IsId(chat.Id)) return new($"{app} gave this conversation an ID that OmniGraft doesn’t know, so it can’t be continued here.");
         if (chat.Archived && chat.Home.Provider == Provider.ChatGpt) return new("This conversation is archived. Take it out of the archive in ChatGPT first.");
-        if (chat.Folder.Length == 0) return new("The folder of this conversation isn’t recorded, so it can’t be continued here.");
-        // Claude Code finds a chat by its ID from any folder. The others were only made for the folder they began in.
+        // Antigravity's command has no way to say it.
+        var can = chat.Home.Provider != Provider.Antigravity;
+        if (chosen is not null)
+            return !can ? new("Antigravity continues a conversation only in its own folder.")
+                : IsHere(chosen) ? new(null, chosen) { Note = NoteOf(chat) } : new($"{chosen} isn’t a folder on a drive of this PC.") { NeedsFolder = true };
+        if (chat.Folder.Length == 0) return new("The folder of this conversation isn’t recorded, so it can’t be continued here.") { NeedsFolder = can };
+        // An agent's own copy of a project may be gone, and the project still there.
         var folders = chat.Home.Provider == Provider.Claude ? new[] { chat.Folder, chat.Project } : [chat.Folder];
         if (folders.FirstOrDefault(IsHere) is { } folder) return new(null, folder)
         { Note = NoteOf(chat) };
-        return new(folders.All(IsElsewhere) ? $"{chat.Folder} isn’t on a drive of this PC, so the conversation can’t be continued here."
-            : $"{chat.Folder} isn’t there any more, so the conversation can’t be continued.");
+        return new ChatResume(folders.All(IsElsewhere) ? $"{chat.Folder} isn’t on a drive of this PC, so the conversation can’t be continued here."
+            : $"{chat.Folder} isn’t there any more, so the conversation can’t be continued.") { NeedsFolder = can };
+    }
+
+    /// Claude Code finds a chat by its ID only in the folder it is kept under, and else needs the path of its record. The other tools find it anywhere.
+    public static bool IsKeptUnder(Chat chat, string folder) => chat.Home.Provider != Provider.Claude
+        || string.Concat(Files.Full(folder).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Equals(Path.GetFileName(Path.GetDirectoryName(chat.File)), StringComparison.OrdinalIgnoreCase);
+
+    /// The arguments that continue a chat in whatever folder the tool is started.
+    public static IReadOnlyList<string> FromAnywhere(Account account, string id)
+    {
+        if (!IsId(id)) throw new GraftException("That isn’t the ID of a conversation.");
+        if (account.Provider != Provider.Claude) return Arguments(new Chat(account, id, "", "", "", default));
+        return ["--resume", ClaudeChats.FileOf(account, id) ?? throw new GraftException("This account has no conversation with that ID.")];
     }
 
     public static string NoteOf(Chat chat) => chat.ListedBy is not { } other ? ""

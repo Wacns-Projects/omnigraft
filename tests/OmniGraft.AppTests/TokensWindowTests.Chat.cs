@@ -123,7 +123,7 @@ public sealed partial class TokensWindowTests
             while (!model.CanResume) await Task.Delay(5);
             await SettleReader(window);
             // The bar at the bottom scrolls when there is little room, and the keyboard brings each button into sight.
-            foreach (var name in new[] { "ResumeButton", "CommandButton", "CopyButton", "SaveButton" })
+            foreach (var name in new[] { "ResumeButton", "ElsewhereButton", "CommandButton", "CopyButton", "SaveButton" })
             {
                 var button = (Button)window.FindName(name);
                 button.BringIntoView();
@@ -185,6 +185,15 @@ public sealed partial class TokensWindowTests
         await Click();
         for (var i = 0; i < 400 && status.Text.Length == 0; i++) await Task.Delay(5);
         Assert.Equal((1, "Opened in a terminal."), (backend.Resumed.Count, status.Text));
+        var elsewhere = (Button)window.FindName("ElsewhereButton");
+        async Task Choose(string? folder) { window.ChooseFolder = () => folder; elsewhere.RaiseEvent(new(ButtonBase.ClickEvent)); await SettleReader(window); }
+        await Choose(null);
+        Assert.Single(backend.Resumed);
+        await Choose(@"X:\new");
+        for (var i = 0; i < 400 && backend.Resumed.Count < 2; i++) await Task.Delay(5);
+        Assert.Equal([null, @"X:\new"], backend.ResumedIn);
+        await Click();
+        for (var i = 0; i < 400 && status.Text != "Opened in a terminal."; i++) await Task.Delay(5);
         // Reading it again chooses a step anew, which has nothing to do with the answer.
         await window.ShowAsync("", null);
         await model.ReadAsync();

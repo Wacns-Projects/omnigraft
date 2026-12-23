@@ -26,6 +26,7 @@ internal static class Help
                                              working, has finished or waits for you
           chat <app> <id>                    Show a conversation in OmniGraft's window, by its ID
           chat <link>                        The same with a link copied there
+          resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it
 
         Command line
           run <app> <name> [--] [args...]    Run claude, codex or agy as an account

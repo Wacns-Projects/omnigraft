@@ -23,6 +23,11 @@ internal partial class ChatWindow : Window
         DataContext = model;
         InitializeComponent();
         Confirm = text => MessageBox.Show(this, $"{text}\n\nResume it anyway?", "Resume in a terminal", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        ChooseFolder = () =>
+        {
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which it goes on" };
+            return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+        };
         ChooseFile = () =>
         {
             var dialog = new Microsoft.Win32.SaveFileDialog
@@ -334,6 +339,7 @@ internal partial class ChatWindow : Window
     }
 
     internal Func<string?> ChooseFile { get; set; }
+    internal Func<string?> ChooseFolder { get; set; }
 
     private async void Save(object sender, RoutedEventArgs e)
     {
@@ -368,6 +374,7 @@ internal partial class ChatWindow : Window
     internal Func<string, bool> Confirm { get; set; }
 
     private async void Resume(object sender, RoutedEventArgs e) => Say(await model.ResumeAsync(Confirm), steps: false);
+    private async void ResumeElsewhere(object sender, RoutedEventArgs e) { if (ChooseFolder() is { } folder) Say(await model.ResumeAsync(Confirm, folder), steps: false); }
     private async void CopyCommand(object sender, RoutedEventArgs e) => Say(await model.CopyResumeAsync(copy), steps: false);
 
     private bool aboutSteps;
