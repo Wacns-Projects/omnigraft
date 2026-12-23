@@ -1114,6 +1114,7 @@ public sealed partial class TokensWindowTests
             async Task Settle()
             {
                 while (!model.CanCount) await Task.Delay(20);
+                await model.Showing;
                 await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             }
             await Settle();
