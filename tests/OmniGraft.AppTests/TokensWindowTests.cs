@@ -1254,6 +1254,41 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
+    [InlineData(304, 1)]
+    [InlineData(720, 1)]
+    [InlineData(580, 2)]
+    [InlineData(1440, 2)]
+    public void The_comparison_with_the_plans_fits_and_opens_the_list(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var main = new MainModel(new DemoBackend());
+            await main.LoadAsync();
+            var model = main.Tokens();
+            var opened = 0;
+            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale, OpenSubscriptions = () => opened++ };
+            window.Show();
+            while (!model.CanCount) await Task.Delay(20);
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var (card, button) = ((Border)window.FindName("PlanCard"), (Button)window.FindName("PlansButton"));
+            Assert.Equal(3, model.Plans.Count);
+            Assert.All(model.Plans, p => Assert.EndsWith(" the plan price", p.Result));
+            Assert.Contains("ChatGPT: work", model.PlansNote);
+            var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
+            Assert.All(model.Plans.SelectMany(p => new[] { p.Name, p.Result, p.Detail }).Append(model.PlansNote), t => Assert.Contains(texts, shown => shown.Text == t));
+            foreach (var part in texts.Append<FrameworkElement>(button))
+                Assert.InRange(part.TransformToAncestor(card).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, card.ActualWidth);
+            Assert.All(texts.Where(t => !button.IsAncestorOf(t)), t => Assert.Equal(TextWrapping.Wrap, t.TextWrapping));
+            button.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal(1, opened);
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Theory]
     [InlineData(1)]
     [InlineData(2)]
     public void The_bottom_bar_leaves_most_of_the_smallest_window_to_the_figures(double scale) => OnWindowThread(async () =>

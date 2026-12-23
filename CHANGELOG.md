@@ -61,6 +61,8 @@ Versions follow [Semantic Versioning](https://semver.org).
   others say which one shows them. You can turn this off in **Settings**. Two workspaces of one
   email address stay separate accounts.
 - A low, used-up or returned limit of a shared ChatGPT account is told once.
+- See in **Tokens and cost** how the estimated API price of the last 30 days compares with what you
+  pay for a plan. Type its price in **Subscriptions** and choose its account there.
 
 ## 0.3.1
 

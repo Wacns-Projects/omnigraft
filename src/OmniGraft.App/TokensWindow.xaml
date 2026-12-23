@@ -251,6 +251,25 @@
           </Border>
         </StackPanel>
         <!-- Outside the panel above, so that it also shows when nothing was used in the period. -->
+        <Border x:Name="PlanCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasPlans, Converter={StaticResource Shown}}">
+          <StackPanel>
+            <TextBlock Text="Compared with your plans" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="Always the last 30 days on this PC, whoever was signed in, with every model and project. Use on other devices and in the apps’ own chats isn’t counted." Style="{StaticResource Quiet}" Margin="0,2,0,4" />
+            <ItemsControl ItemsSource="{Binding Plans}" Focusable="False" AutomationProperties.Name="Compared with your plans">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:PlanLine}">
+                  <StackPanel Margin="0,6">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Result}" FontWeight="SemiBold" TextWrapping="Wrap" Visibility="{Binding Result, Converter={StaticResource HasText}}" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding PlansNote}" Style="{StaticResource Quiet}" Margin="0,6,0,0" Visibility="{Binding PlansNote, Converter={StaticResource HasText}}" />
+            <Button x:Name="PlansButton" Content="S_ubscriptions…" Click="ShowSubscriptions" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Your own list of plans and what you pay for them" />
+          </StackPanel>
+        </Border>
         <Border x:Name="ResetCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasReset, Converter={StaticResource Shown}}">
           <StackPanel>
             <TextBlock Text="Since each limit last reset" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />

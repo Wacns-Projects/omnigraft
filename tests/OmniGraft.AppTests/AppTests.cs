@@ -2233,6 +2233,100 @@ public class AppTests
     public void A_typed_number_is_never_read_as_another_one(string culture, string text, double? number) =>
         Assert.Equal(number, Wording.Number(text, new(culture)));
 
+    private static Subscription Plan(FakeBackend backend, string account, Money? price, string name = "Pro", Every every = Every.Month) =>
+        new(Guid.NewGuid(), name, price, every, DateOnly.FromDateTime(Now.DateTime).AddDays(5)) { Account = MainModel.LinkTo(backend.Accounts().First(a => a.Name == account && a.Provider == Provider.Claude)) };
+
+    [Fact]
+    public async Task The_last_30_days_are_compared_with_the_plan_price_whatever_the_period_and_filter()
+    {
+        var backend = new FakeBackend();
+        // $20 for a million.
+        backend.Tokens["work"] = [Used(Now.AddDays(-40), 9_000_000), Used(Now.AddDays(-20), 2_000_000), Used(Now, 105_000, project: @"C:\work\other")];
+        backend.Tokens["default"] = [Used(Now, 1000)];
+        var ended = Plan(backend, "work", new(500, "USD"), "Old") with { Renews = false, Next = DateOnly.FromDateTime(Now.DateTime).AddDays(-1) };
+        // Another account was in that folder before.
+        var other = Plan(backend, "default", new(5, "USD"));
+        other = other with { Account = other.Account! with { Created = Now } };
+        // It ends later, so it is still paid.
+        backend.Subscriptions = [Plan(backend, "work", new(20, "USD")) with { Renews = false }, ended, other, Plan(backend, "work", new(99, "USD")) with { Account = null }];
+        var clock = new Clock();
+        var main = new MainModel(backend, () => clock.Now);
+        await main.LoadAsync();
+        var model = main.Tokens();
+        model.Period = Period.Today;
+        await model.CountAsync();
+        Assert.Equal([new("Claude: work", "2.1 times the plan price", "Estimated API price: $42.10. Pro: $20.00 a month.")], model.Plans);
+        Assert.StartsWith("No price in your list for Claude: Default. ", model.PlansNote);
+        model.Projects.Single(p => p.Name == "other").IsChosen = true;
+        await Until(() => model.Total == "105 K");
+        Assert.StartsWith("Estimated API price: $42.10.", model.Plans.Single().Detail);
+        model.Account = "Claude/";
+        await Until(() => model.Plans.Count == 0);
+        Assert.True(model.HasPlans);
+
+        // A price that was changed shows when the window is used again.
+        model.Account = "";
+        await Until(() => model.Plans.Count == 1);
+        await main.SaveSubscriptionAsync(backend.Subscriptions[0] with { Price = new(840, "USD"), Every = Every.Year });
+        await model.LookAgainAsync();
+        Assert.Equal(("60% of the plan price", "Estimated API price: $42.10. Pro: $70.00 a month, paid by the year."), (model.Plans.Single().Result, model.Plans.Single().Detail));
+        clock.Now = Now.AddDays(11);
+        await model.LookAgainAsync();
+        Assert.Empty(model.Plans);
+
+        backend.SubscriptionsProblem = new GraftException("It can't be read.");
+        await main.LoadSubscriptionsAsync();
+        await model.LookAgainAsync();
+        Assert.Equal("It can't be read.", model.PlansNote);
+    }
+
+    [Fact]
+    public async Task A_comparison_says_at_least_when_something_may_be_missing()
+    {
+        var backend = new FakeBackend { Whole = Now.AddDays(-3) };
+        backend.Tokens["work"] = [Used(Now, 1_000_000)];
+        backend.Subscriptions = [Plan(backend, "work", new(20, "USD"))];
+        var model = await Counted(backend, Now);
+        Assert.Equal([new("Claude: work", "At least 100% of the plan price", "Estimated API price: at least $20.00. Pro: $20.00 a month. Some chats may be missing.")], model.Plans);
+        backend.Whole = default;
+        await model.CountAsync();
+        Assert.Equal("100% of the plan price", model.Plans.Single().Result);
+        backend.TokenProblem = new IOException("no");
+        await model.CountAsync();
+        Assert.StartsWith("At least ", model.Plans.Single().Result);
+    }
+
+    [Theory]
+    // The plan's own currency is used, and the typed rate only where it is known.
+    [InlineData("EUR", "100% of the plan price", "Estimated API price: 20.00 EUR. A: 20.00 EUR a month.", "20 EUR")]
+    [InlineData("EUR", "2 times the plan price", "Estimated API price: $40.00. A: $20.00 a month.", "20 USD")]
+    [InlineData("EUR", "", "Estimated API price: 20.00 EUR. A: 20.00 GBP a month. To compare them, choose GBP under More > Prices and currency.", "20 GBP")]
+    [InlineData("USD", "", "Estimated API price: $40.00. A: 20.00 EUR a month. To compare them, choose EUR under More > Prices and currency.", "20 EUR")]
+    [InlineData("EUR", "", "Estimated API price: 20.00 EUR. A: $20.00 a month. B: 10.00 EUR a month. The prices are in different currencies, so they aren’t added up or compared.", "20 USD", "10 EUR")]
+    [InlineData("USD", "133% of the plan price", "Estimated API price: $40.00. A: $20.00 a month. B: $10.00 a month. Together: $30.00 a month.", "20 USD", "10 USD")]
+    [InlineData("USD", "", "Estimated API price: $40.00. A: $20.00 a month. B has no price, so nothing is compared.", "20 USD", "")]
+    [InlineData("USD", "", "Estimated API price: $40.00. A: $0.00 a month.", "0 USD")]
+    [InlineData("USD", "Less than 1% of the plan price", "Estimated API price: $40.00. A: $9,000.00 a month.", "9000 USD")]
+    public void Only_amounts_in_one_currency_are_compared(string currency, string result, string detail, params string[] plans)
+    {
+        var list = plans.Select((p, i) => new Subscription(Guid.NewGuid(), $"{(char)('A' + i)}", p.Split(' ') is [var amount, var code] ? new(decimal.Parse(amount), code) : null, Every.Month, default)).ToList();
+        var prices = new PriceTable(new() { Currency = currency, Rate = 0.5 });
+        Assert.Equal(new PlanLine("x", result, detail), PlanValue.Of("x", list, TokenSum.Of([Used(Now, 2_000_000)], prices), mayMiss: false, prices));
+        Assert.Null(PlanValue.Of("x", [list[0] with { Price = null }], TokenSum.Of([], prices), false, prices));
+    }
+
+    [Fact]
+    public void Tokens_without_a_known_price_are_never_compared_as_nothing()
+    {
+        var prices = new PriceTable(new());
+        List<Subscription> plans = [new(Guid.NewGuid(), "A", new(20, "USD"), Every.Month, default)];
+        PlanLine Of(params TokenUse[] uses) => PlanValue.Of("x", plans, TokenSum.Of(uses, prices), false, prices)!;
+        Assert.Equal(("", "The models used have no known price. A: $20.00 a month."), (Of(Used(Now, 5, "someone-else")).Result, Of(Used(Now, 5, "someone-else")).Detail));
+        Assert.Equal(("At least 2 times the plan price", "Estimated API price: at least $40.00. A: $20.00 a month. Some models have no known price."),
+            (Of(Used(Now, 5, "someone-else"), Used(Now, 2_000_000)).Result, Of(Used(Now, 5, "someone-else"), Used(Now, 2_000_000)).Detail));
+        Assert.Equal("0% of the plan price", Of().Result);
+    }
+
     [Fact]
     public async Task An_account_removed_while_tokens_are_counted_is_left_out()
     {
