@@ -52,6 +52,8 @@ internal partial class ChatsWindow : Window
         Closed += (_, _) => model.Close();
     }
 
+    public Task<Chat?> FindAsync(ChatLink link) => model.FindAsync(link);
+
     /// The time of a chat goes under its title when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
 

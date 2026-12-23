@@ -123,6 +123,48 @@ public sealed partial class TokensWindowTests
     }, "en-GB");
 
     [Fact]
+    public void A_link_opens_its_conversation_at_its_step() => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend();
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        var main = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        main.Show();
+        await Settle(main);
+        var chat = backend.LoadChats(backend.Accounts().First(a => a is { Provider: Provider.Claude, IsDefault: true }), default).Chats[4];
+        var place = backend.ReadChat(chat, new Progress<double>(), default).Steps[^1].Place;
+        async Task<ChatModel> Reader()
+        {
+            var reader = Assert.Single(main.OwnedWindows.OfType<ChatWindow>());
+            var read = (ChatModel)reader.DataContext;
+            await Until(reader, () => read.IsReady);
+            await SettleReader(reader);
+            return read;
+        }
+
+        await main.OpenLinkAsync(ChatLink.To(chat, place)!);
+        var shown = await Reader();
+        Assert.Equal((chat.Key, place, ""), (shown.Chat.Key, shown.Selected!.Step.Place, shown.Lost));
+        // Open already, with words that are being looked for.
+        await shown.ShowAsync("discount", place);
+        await main.OpenLinkAsync(ChatLink.To(chat, place)! with { Offset = 999_999 });
+        Assert.Same(shown, await Reader());
+        Assert.Equal((true, "discount"), (shown.Lost.Length > 0, shown.Words));
+        await main.OpenLinkAsync(ChatLink.To(chat, place)!);
+        Assert.Equal((place, "", "discount"), ((await Reader()).Selected!.Step.Place, shown.Lost, shown.Words));
+        main.OwnedWindows.OfType<ChatWindow>().Single().Close();
+        await main.OpenLinkAsync(ChatLink.To(chat, place)! with { Offset = 999_999 });
+        Assert.NotEqual("", (await Reader()).Lost);
+
+        // Turned off, so a link shows nothing either.
+        model.ShowConversations = false;
+        await main.OpenLinkAsync(ChatLink.To(chat)!);
+        Assert.Empty(main.OwnedWindows);
+        Assert.Contains("turned off", model.Message);
+        main.Close();
+    });
+
+    [Fact]
     public void The_button_opens_the_list_and_one_window_for_each_conversation() => OnWindowThread(async () =>
     {
         var model = new MainModel(new DemoBackend());

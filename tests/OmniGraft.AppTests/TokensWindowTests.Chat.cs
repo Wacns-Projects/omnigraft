@@ -364,6 +364,28 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void A_link_the_id_and_the_path_can_be_copied() => OnWindowThread(async () =>
+    {
+        var copied = "";
+        var model = DemoReader();
+        var window = await OpenReader(model, copy: text => copied = text);
+        var menu = ((Button)window.FindName("MoreButton")).ContextMenu;
+        async Task<string> Choose(string header)
+        {
+            copied = "";
+            menu.Items.OfType<MenuItem>().Single(i => (string)i.Header == header).RaiseEvent(new(MenuItem.ClickEvent));
+            await Until(window, () => copied.Length > 0);
+            return copied;
+        }
+        Assert.Equal(model.Chat.Id, await Choose("_ID"));
+        Assert.Equal(model.Chat.File, await Choose("_File path"));
+        Assert.Equal(new(Provider.Claude, model.Chat.Id), ChatLink.Parse(await Choose("_Link to this conversation")));
+        model.Selected = model.Rows[2];
+        Assert.Equal(model.Rows[2].Step.Place, ChatLink.Parse(await Choose("Link to the selected _step"))!.PlaceIn(model.Chat));
+        window.Close();
+    });
+
+    [Fact]
     public void The_step_with_the_keyboard_can_be_seen_in_the_dark() => OnWindowThread(async () =>
     {
         var window = await OpenReader(DemoReader());

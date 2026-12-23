@@ -117,6 +117,7 @@ internal class DemoBackend : IBackend
         return new(uses.OrderBy(u => u.At).ToList(), DateTimeOffset.MinValue);
     }
 
+    public void OfferLinks(bool on) { }
     public ChatList LoadChats(Account account, CancellationToken cancel) => DemoChats.List(account);
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => DemoChats.Read(chat);
     public string? ReadStep(Chat chat, StepPlace place) => DemoChats.Step(chat, place);

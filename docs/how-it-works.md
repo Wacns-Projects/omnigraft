@@ -402,6 +402,16 @@ anything or run. Pictures are shown only if they are saved in the conversation. 
 a kind of step under **Show** to leave it out. Page and text hold the whole text of all other steps, also what is folded in the window. They start
 with the title, account name, folder and dates, and say what was left out. The web page is one file that loads nothing and runs nothing. Text has no pictures. A conversation can hold passwords or keys, so look through a file before you share it.
 
+**Copy other** copies a link to the conversation or to the chosen step, its ID, or the path of its file. A link looks like
+`omnigraft://claude/<id>` and holds only the app, the ID and where the step is: no text, account or path. It opens the conversation in
+OmniGraft on a PC that has it. Links can come from anywhere, so one only ever shows a conversation. It can't run, change or send anything, and
+OmniGraft refuses everything that isn't exactly in this form.
+
+Windows opens these links with the installed OmniGraft while **Settings > Show conversations** is on. The entry is
+`HKEY_CURRENT_USER\Software\Classes\omnigraft`, and it is removed when you turn that off or uninstall OmniGraft. An unpacked copy doesn't add it. There,
+use `omnigraft chat <link>` or `omnigraft chat <app> <id>`. If OmniGraft is open already, the link is handed to it through a
+pipe that only programs of your Windows user can use.
+
 **Resume in a terminal** starts the tool's own command as the account whose folder holds the conversation. From then on, the tool
 writes to the conversation and uses that account's limits. **Copy command** gives you the same for PowerShell:
 

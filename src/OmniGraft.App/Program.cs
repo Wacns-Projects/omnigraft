@@ -18,9 +18,10 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (Options.IsLinkMisused(args)) return Fail("This link can’t be opened.", false);
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
-            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { ForgetStartup(); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
+            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         Options options;
         try { options = Options.Parse(args); }
@@ -40,7 +41,7 @@ internal static class Program
                 return Fail(Problem.Describe(e, $"The {Providers.Label(open.Provider)} account “{open.Name}” couldn’t be opened."), false);
             }
         }
-        if (options.Demo) return Run(options, new DemoBackend(), null);
+        if (options.Demo) return Run(options, new DemoBackend(), null, null);
 
         Mutex only;
         EventWaitHandle shown;
@@ -78,6 +79,8 @@ internal static class Program
             // Windows only lets the first copy come forward if this one, which the person started, allows it.
             const int anyProcess = -1;
             AllowSetForegroundWindow(anyProcess);
+            if (options.Link is { } link)
+                return LinkPipe.Send(PipeName, link, TimeSpan.FromSeconds(5)) ? 0 : Fail("OmniGraft didn’t answer. Try the link again in a moment.", false);
             if (!options.Background) shown.Set();
             return 0;
         }
@@ -87,10 +90,12 @@ internal static class Program
             // Before any window. An update gives the accounts' shortcuts OmniGraft's own ID, and if its window
             // appears then, Windows puts it under the button of an account that is open. It needs a moment to notice.
             if (backend.RepairShortcuts()) Thread.Sleep(1000);
-            return Run(options, backend, shown);
+            return Run(options, backend, shown, PipeName);
         }
         finally { only.ReleaseMutex(); }
     }
+
+    private static string PipeName => InstanceName(AccountStore.DefaultRoot)[@"Local\".Length..] + ".Link";
 
     private static void ForgetStartup()
     {
@@ -105,7 +110,7 @@ internal static class Program
         return 1;
     }
 
-    private static int Run(Options options, IBackend backend, EventWaitHandle? shown)
+    private static int Run(Options options, IBackend backend, EventWaitHandle? shown, string? pipe)
     {
         // Or a picture made while the PC is locked would be empty.
         if (options.Screenshot is not null) AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
@@ -144,7 +149,7 @@ internal static class Program
         }
         // Not in the Startup event: on a busy PC, Windows can deliver what the Application queued while the
         // look is set above. Startup is then over before anybody listens, and no window ever appears.
-        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, shown));
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, shown, pipe, options.Link));
         return app.Run();
     }
 }
@@ -157,9 +162,10 @@ internal sealed class Session
     private readonly MainWindow window;
     private readonly Tray tray;
     private readonly TrayPanel panel;
+    private readonly Task loaded;
     private bool quitting;
 
-    public Session(Application app, MainModel model, bool background, EventWaitHandle? shown)
+    public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link)
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model);
@@ -212,14 +218,22 @@ internal sealed class Session
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(Show), null, Timeout.Infinite, executeOnlyOnce: false);
         if (!background) Show();
+        loaded = model.LoadAsync();
         _ = Start();
+        if (pipe is not null)
+        {
+            var links = new LinkPipe(pipe, l => app.Dispatcher.BeginInvoke(() => OpenAsync(l)));
+            app.Exit += (_, _) => links.Dispose();
+            model.OfferLinks();
+        }
+        if (link is not null) _ = OpenAsync(link);
     }
 
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
 
     private async Task Start()
     {
-        await model.LoadAsync();
+        await loaded;
         model.SayIfUpdateFailed();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
     }
@@ -242,6 +256,15 @@ internal sealed class Session
         window.Show();
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
+    }
+
+    private async Task OpenAsync(ChatLink link)
+    {
+        // Which accounts there are has to be known first.
+        await loaded;
+        if (quitting) return;
+        Show();
+        await window.OpenLinkAsync(link);
     }
 
     private void Quit()

@@ -174,7 +174,14 @@ internal sealed class MainModel : Observable
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
     public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
-    public bool ShowConversations { get => Settings.ShowConversations; set => Choose(() => Settings.ShowConversations = value); }
+    public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); } }
+    /// Links to conversations open here as long as conversations are shown.
+    public void OfferLinks()
+    {
+        try { backend.OfferLinks(ShowConversations); }
+        // Everything else works without them, and this runs at every start.
+        catch (Exception) { }
+    }
     public Theme Theme { get => Settings.Theme; set { Choose(() => Settings.Theme = value); ThemeChanged?.Invoke(); } }
     public event Action? ThemeChanged;
 

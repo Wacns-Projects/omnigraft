@@ -44,6 +44,7 @@ internal partial class ChatWindow : Window
             if (e.PropertyName is "") ShowRows();
             // Windows tells a screen reader only when asked to. How far the reading is would be too much.
             else if (e.PropertyName is nameof(ChatModel.Problem) && model.Problem.Length > 0) MainWindow.Announce(ProblemText);
+            else if (e.PropertyName is nameof(ChatModel.Lost) && model.Lost.Length > 0) MainWindow.Announce(LostText);
         };
         model.Seen = Seen;
         model.Answered += () => MainWindow.Announce(FoundText);
@@ -273,6 +274,28 @@ internal partial class ChatWindow : Window
         {
             Say(Problem.Describe(problem, "The text couldn’t be copied. Another app may be using the clipboard."));
         }
+    }
+
+    private void ShowMore(object sender, RoutedEventArgs e)
+    {
+        StepLinkItem.IsEnabled = model.CanLink && model.Selected is not null;
+        var menu = MoreButton.ContextMenu;
+        (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (MoreButton, PlacementMode.Top, true);
+    }
+
+    // Popups don't inherit the scale of the window they belong to.
+    private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
+
+    private async void CopyLink(object sender, RoutedEventArgs e) => CopyText(await model.LinkAsync(toStep: false), "Copied the link.");
+    private async void CopyStepLink(object sender, RoutedEventArgs e) => CopyText(await model.LinkAsync(toStep: true), "Copied the link to the step.");
+    private void CopyId(object sender, RoutedEventArgs e) => CopyText(Chat.Id, "Copied the ID.");
+    private void CopyPath(object sender, RoutedEventArgs e) => CopyText(Chat.File, "Copied the file path.");
+
+    private void CopyText(string? text, string done)
+    {
+        if (text is null) { Say("There can’t be a link to this step, because its part of the conversation isn’t there any more."); return; }
+        try { copy(text); Say(done); }
+        catch (Exception problem) { Say(Problem.Describe(problem, "It couldn’t be copied. Another app may be using the clipboard.")); }
     }
 
     internal Func<string?> ChooseFile { get; set; }

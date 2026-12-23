@@ -158,6 +158,13 @@ public static class Launcher
         using var process = Start(start);
     }
 
+    /// Starts a program that lives on after this one, such as OmniGraft's window from its command.
+    public static void Leave(string exe, params string[] arguments)
+    {
+        KeepOutputToOurselves();
+        Process.Start(new ProcessStartInfo(exe, arguments))?.Dispose();
+    }
+
     // The app would inherit a pipe that a script reads our output from, and the script would wait until the app closes.
     internal static void KeepOutputToOurselves()
     {

@@ -15,6 +15,10 @@ internal sealed record Options
     public string? View { get; init; }
     public double? TextScale { get; init; }
     public (Provider Provider, string Name)? Open { get; init; }
+    public ChatLink? Link { get; init; }
+
+    /// Windows puts whatever a page calls a link between quotes in a command line, and a quote in it would begin other options. So nothing else may stand beside it.
+    public static bool IsLinkMisused(string[] args) => args.Contains("--link") && !(args is ["--link", var link] && ChatLink.Parse(link) is not null);
 
     public static Options Parse(string[] args)
     {
@@ -32,6 +36,7 @@ internal sealed record Options
                 "--view" => options with { View = Next("panel, settings, details, tokens, prices, folders, signins, picture, news, limits, limit, subscriptions, chats or chat") },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
                 "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
+                "--link" => options with { Link = ChatLink.Parse(Next("a link")) ?? throw new GraftException("This isn’t a link to a conversation that OmniGraft knows.") },
                 _ => throw new GraftException($"OmniGraft doesn't know the option '{args[i]}'."),
             };
         }

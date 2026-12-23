@@ -387,6 +387,7 @@ public sealed class ChatsClaudeTests : IDisposable
         var whole = new List<ChatStep>();
         ChatFiles.EachStep(chat, null, s => { whole.Add(s); return true; }, null, default);
         Assert.Equal(whole.Select(s => s.Text), steps.Select(s => ChatFiles.Step(chat, s.Place)));
+        Assert.All(steps, s => Assert.Equal(s.Place, ChatLink.To(chat with { Id = Guid.Empty.ToString() }, s.Place)!.PlaceIn(chat)));
         Assert.Equal([longer, longer + "end"], steps.Where(s => s.IsCut).Select(s => ChatFiles.Step(chat, s.Place)));
         Assert.Equal([[1, 2, 3], [4], [5, 6]], steps.Where(s => s.Kind == StepKind.Picture).Select(s => ChatFiles.Picture(chat, s.Place)!));
         Assert.Null(ChatFiles.Picture(chat, steps[0].Place));

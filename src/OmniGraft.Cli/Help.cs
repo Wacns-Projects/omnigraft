@@ -21,6 +21,10 @@ internal static class Help
           close <app> <name> [--quit]        Ask the app to close, or stop it for good
           shortcut <app> <name>              Put a shortcut for an account on the desktop
 
+        Conversations
+          chat <app> <id>                    Show a conversation in OmniGraft's window, by its ID
+          chat <link>                        The same with a link copied there
+
         Command line
           run <app> <name> [--] [args...]    Run claude, codex or agy as an account
           login <app> <name>                 Sign that command in

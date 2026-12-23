@@ -96,6 +96,8 @@ internal interface IBackend
 
     Settings LoadSettings();
     void SaveSettings(Settings settings);
+    /// Whether Windows opens links to conversations with this app.
+    void OfferLinks(bool on);
     bool StartsWithWindows { get; set; }
 
     /// The newer version, or null when there is none.
@@ -298,6 +300,12 @@ internal sealed class LiveBackend : IBackend
 
     public Settings LoadSettings() => Settings.Load(store.Root);
     public void SaveSettings(Settings settings) => settings.Save(store.Root);
+
+    /// Only when it is installed. A copy that was unpacked somewhere, or one with a folder of its own, must not take the links of the installed one.
+    public void OfferLinks(bool on)
+    {
+        if (updates.IsInstalled && Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "") LinkType.Sync(on, Environment.ProcessPath!);
+    }
 
     public bool StartsWithWindows
     {
