@@ -132,6 +132,15 @@ internal sealed class LiveBackend : IBackend
         if (Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "") Shortcuts.SyncStartMenu(all, Environment.ProcessPath!);
         return all;
     }
+
+    /// True when an update had changed one.
+    public bool RepairShortcuts()
+    {
+        if (Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is not (null or "")) return false;
+        try { return Shortcuts.SyncStartMenu(store.All(), Environment.ProcessPath!); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { return false; } // Loading the list tells about it.
+    }
+
     public bool Installed(Provider provider) => Apps.FindDesktop(provider) is not null;
 
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)

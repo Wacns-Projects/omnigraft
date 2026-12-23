@@ -81,7 +81,14 @@ internal static class Program
             if (!options.Background) shown.Set();
             return 0;
         }
-        try { return Run(options, new LiveBackend(), shown); }
+        try
+        {
+            var backend = new LiveBackend();
+            // Before any window. An update gives the accounts' shortcuts OmniGraft's own ID, and if its window
+            // appears then, Windows puts it under the button of an account that is open. It needs a moment to notice.
+            if (backend.RepairShortcuts()) Thread.Sleep(1000);
+            return Run(options, backend, shown);
+        }
         finally { only.ReleaseMutex(); }
     }
 

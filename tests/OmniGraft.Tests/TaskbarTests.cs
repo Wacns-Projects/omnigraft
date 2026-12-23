@@ -54,9 +54,10 @@ public sealed class TaskbarTests : IDisposable
     {
         var account = Made("one");
         var file = Shortcuts.Create(account, Exe, _root, Exe);
-        Shortcuts.Repair([Made("other", "b")], Exe, _root, _ => @"C:\og\one.ico");
+        Assert.False(Shortcuts.Repair([Made("other", "b")], Exe, _root, _ => @"C:\og\one.ico"));
         Assert.Equal(Exe, Shortcuts.Read(file).Icon, ignoreCase: true);
-        Shortcuts.Repair([account], Exe, _root, _ => @"C:\og\one.ico");
+        Assert.True(Shortcuts.Repair([account], Exe, _root, _ => @"C:\og\one.ico"));
+        Assert.False(Shortcuts.Sync([account], Exe, _root, _ => @"C:\og\one.ico"));
         Assert.Equal(("--open chatgpt one", @"C:\og\one.ico"), (Shortcuts.Read(file).Arguments, Shortcuts.Read(file).Icon));
     }
 
