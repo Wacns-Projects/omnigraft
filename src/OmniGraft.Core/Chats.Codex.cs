@@ -1,10 +1,483 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace OmniGraft.Core;
 
-/// <summary>The conversations of Codex.</summary>
-internal sealed class CodexChats : ChatReader
+/// <summary>The conversations of Codex, which are also those of the ChatGPT app. Its records are internal to it and change
+/// between versions, so anything unknown is passed over.</summary>
+internal sealed partial class CodexChats : ChatReader
 {
-    public override ChatList List(Account account, CancellationToken cancel) => new([]);
-    public override Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part) => _ => [];
+    // Codex changes a copy once more while it makes it.
+    private static readonly TimeSpan Copying = TimeSpan.FromMinutes(10);
+    // How far a title is looked for, and how many files a chat can go back through.
+    private const long FarForATitle = 4 << 20;
+    private const int Deepest = 20;
+
+    /// Until something else is known, every line may hold a step.
+    private bool older = true;
+
+    public override ChatList List(Account account, CancellationToken cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
+        var home = TokenRecords.Home(account);
+        var threads = Records(account).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ToList();
+        if (threads.Count == 0) return new([]);
+        var (rows, names, imports) = (Rows(home), Names(home), Imports(home));
+        var chats = new List<Chat>();
+        var (unreadable, copies) = (0, 0);
+        Crew.ForEach(threads, thread =>
+        {
+            try
+            {
+                var row = rows.GetValueOrDefault(thread.Key);
+                // A chat that was taken back to an earlier point has a file for each time, and goes on in the one the database names.
+                var record = thread.FirstOrDefault(r => r.Name.Equals(row?.File, StringComparison.OrdinalIgnoreCase)) ?? thread.MaxBy(r => r.Name, StringComparer.Ordinal)!;
+                if ((row ?? FromFile(record)) is not { IsHelper: false } about) return;
+                if (imports.TryGetValue(thread.Key, out var import) && about.Last <= import.At + Copying && File.Exists(import.Source))
+                {
+                    Interlocked.Increment(ref copies);
+                    return;
+                }
+                var chat = new Chat(account, thread.Key, record.File.FullName, "", Plain(about.Folder), about.Last)
+                {
+                    Started = about.Started, Branch = about.Branch, Archived = about.Archived, Size = record.File.Length,
+                };
+                var title = new[] { about.Name, names.GetValueOrDefault(thread.Key), about.Title, about.Preview }
+                    .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t) && !AppTags.IsFromApp(t)) ?? FirstPrompt(chat, row is not null, cancel);
+                lock (chats) chats.Add(chat with { Title = OneLine(title) });
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { } // deleted meanwhile
+            catch (Exception e) when (e is not OperationCanceledException) { Interlocked.Increment(ref unreadable); }
+        }, cancel);
+        return new(chats.OrderByDescending(c => c.Last).ToList(), unreadable, copies);
+    }
+
+    /// <summary>A file of a chat. Name is without the ending of a packed one. A chat that was taken back has files with the same
+    /// id, and Rollout is what tells them apart.</summary>
+    private sealed record Record(string Id, string Rollout, string Name, FileInfo File);
+
+    private static IEnumerable<Record> Records(Account account) => TokenRecords.Files(account).Select(f =>
+        FileName().Match(f.Key) is { Success: true } ids ? new Record(ids.Groups[1].Value, ids.Groups[2].Value, f.Key, f.File)
+        : new(Path.GetFileNameWithoutExtension(f.Key), "", f.Key, f.File));
+
+    [GeneratedRegex("^rollout-.+?-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:_([0-9a-f-]{36}))?\\.jsonl$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex FileName();
+
+    /// <summary>What is known about a chat without reading it. File is the name of the record it goes on in.</summary>
+    private sealed record About(string File, DateTimeOffset Last)
+    {
+        public DateTimeOffset? Started { get; init; }
+        public string? Name { get; init; }
+        public string? Title { get; init; }
+        public string? Preview { get; init; }
+        public string Folder { get; init; } = "";
+        public string Branch { get; init; } = "";
+        public bool Archived { get; init; }
+        /// An agent that works for another chat.
+        public bool IsHelper { get; init; }
+    }
+
+    /// The chats Codex has in its database, by their id. Empty when that can't be read, and the files have to do.
+    private static Dictionary<string, About> Rows(string home)
+    {
+        var rows = new Dictionary<string, About>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var database = Sqlite.Open(Path.Combine(home, "state_5.sqlite"));
+            string[] columns = ["id", "rollout_path", "updated_at_ms", "updated_at", "created_at_ms", "created_at", "name", "title", "preview",
+                "cwd", "git_branch", "archived", "thread_source", "source"];
+            // Newer versions add columns, so an older database lacks some.
+            var asked = string.Join(", ", columns.Select(c => database.HasColumn("threads", c) ? c : "NULL"));
+            foreach (var (id, about) in database.Read($"SELECT {asked} FROM threads", row =>
+            {
+                var path = row.Text(1) ?? "";
+                return (Id: row.Text(0), About: Time(row.Number(2), row.Number(3)) is not { } last ? null : new About(Path.GetFileName(path), last)
+                {
+                    Started = Time(row.Number(4), row.Number(5)), Name = row.Text(6), Title = row.Text(7), Preview = row.Text(8), Folder = row.Text(9) ?? "",
+                    Branch = row.Text(10) ?? "", Archived = row.Number(11) > 0, IsHelper = row.Text(12) == "subagent" || row.Text(13)?.StartsWith("{\"subagent\"") == true,
+                });
+            }))
+                if (id is not null && about is not null) rows[id] = about;
+        }
+        catch (IOException) { rows.Clear(); }
+        return rows;
+
+        static DateTimeOffset? Time(long? milliseconds, long? seconds) => (milliseconds ?? seconds * 1000) is > 0 and < 253402300799000 and var time ? DateTimeOffset.FromUnixTimeMilliseconds(time) : null;
+    }
+
+    /// The names people gave their chats, which are also in a file. The last one counts.
+    private static Dictionary<string, string> Names(string home)
+    {
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var stream = ChatFiles.Open(Path.Combine(home, "session_index.jsonl"), out _);
+            TokenRecords.EachLine(stream, line =>
+            {
+                if (TokenRecords.Parse(line) is not { } parsed) return;
+                using (parsed) if (parsed.RootElement.Field("id").Text() is { } id && parsed.RootElement.Field("thread_name").Text() is { } name) names[id] = name;
+            }, default);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return names;
+    }
+
+    /// The chats Codex copied from Claude: where the original is, and when that was.
+    private static Dictionary<string, (string Source, DateTimeOffset At)> Imports(string home)
+    {
+        var imports = new Dictionary<string, (string, DateTimeOffset)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var record in JsonFields.ReadFile(Path.Combine(home, "external_agent_session_imports.json")).Field("records").Items())
+            if (record.Field("imported_thread_id").Text() is { } id && record.Field("source_path").Text() is { } source && record.Field("imported_at").Date() is { } at)
+                imports[id] = (source, at);
+        return imports;
+    }
+
+    /// <summary>What the first line says. A chat that continues another one names that one's id, the first ordinal that isn't part
+    /// of it any more, and the place of that line in the unpacked file.</summary>
+    private sealed record Head(JsonElement Meta, DateTimeOffset? At, long Ordinal)
+    {
+        public (string Id, long End, long Offset)? Base => Meta.Field("history_base") is { } from && from.Field("thread_id").Text() is { } id && from.Field("end_ordinal_exclusive").Number() is { } end
+            ? (id, (long)end, (long)(from.Field("end_byte_offset").Number() ?? -1)) : null;
+    }
+
+    /// Null when no line is finished yet.
+    private static Head? HeadOf(string file)
+    {
+        Head? head = null;
+        var any = false;
+        using var stream = ChatFiles.Open(file, out _);
+        TokenRecords.EachLine(stream, (line, _) =>
+        {
+            any = true;
+            if (TokenRecords.Parse(line) is { } parsed)
+                using (parsed)
+                    if (parsed.RootElement.Field("type").Text() == "session_meta" && parsed.RootElement.Field("payload") is { } meta)
+                        head = new(meta.Clone(), meta.Field("timestamp").Date() ?? parsed.RootElement.Field("timestamp").Date(), (long)(parsed.RootElement.Field("ordinal").Number() ?? 0));
+            return false;
+        }, default);
+        return head is null && any ? throw new InvalidDataException("Not a record of Codex.") : head;
+    }
+
+    /// The same as from the database, as far as the first line has it.
+    private static About? FromFile(Record record) => HeadOf(record.File.FullName) is not { } head ? null : new(record.Name, record.File.LastWriteTimeUtc)
+    {
+        Started = head.At,
+        Folder = head.Meta.Field("cwd").Text() ?? "",
+        Branch = head.Meta.Field("git").Field("branch").Text() ?? "",
+        Archived = record.File.FullName.Contains($"{Path.DirectorySeparatorChar}archived_sessions{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase),
+        IsHelper = head.Meta.Field("thread_source").Text() == "subagent" || head.Meta.Field("source").Field("subagent") is not null,
+    };
+
+    /// What the person asked first, or else the first command. A chat the database knows is listed even when its file can't be read.
+    private static string FirstPrompt(Chat chat, bool isKnown, CancellationToken cancel)
+    {
+        var (prompt, command) = ("", "");
+        try
+        {
+            ChatFiles.EachStep(chat, null, step =>
+            {
+                if (step.Kind == StepKind.Prompt) prompt = step.Text;
+                else if (command.Length == 0 && step is { Kind: StepKind.Note, Name: TypedCommand }) command = step.Text;
+                return prompt.Length == 0 && step.Place.Offset < FarForATitle;
+            }, null, cancel);
+        }
+        catch (Exception e) when (isKnown && e is not OperationCanceledException) { }
+        return prompt.Length > 0 ? prompt : command;
+    }
+
+    private static string OneLine(string text)
+    {
+        const int longest = 200;
+        // A prompt can be a whole pasted file.
+        var line = string.Join(' ', text[..Math.Min(text.Length, 4000)].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= longest) return line;
+        return line[..(char.IsHighSurrogate(line[longest - 2]) ? longest - 2 : longest - 1)] + "…";
+    }
+
+    /// Codex saves most folders in the form Windows has for long paths.
+    private static string Plain(string folder) =>
+        folder.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase) ? @"\\" + folder[8..] : folder.StartsWith(@"\\?\") ? folder[4..] : folder;
+
+    /// A chat that was branched off or taken back begins in the file of the chat it came from.
+    public override IReadOnlyList<ChatPart> Parts(Chat chat)
+    {
+        var parts = new List<ChatPart> { new(chat.File) };
+        List<Record>? all = null;
+        for (var head = HeadOf(chat.File); head?.Base is { } from;)
+        {
+            // Among all the files, because it can have the same id as this one.
+            all ??= Records(chat.Home).ToList();
+            var before = parts.Count > Deepest ? null : BaseOf(all.Where(r => r.Id.Equals(from.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(from.Id, StringComparison.OrdinalIgnoreCase))
+                .Where(r => !parts.Any(p => Files.Same(p.File, r.File.FullName))), from.End, from.Offset);
+            if (before is not { } found) { parts[^1] = parts[^1] with { StartsMidway = true }; break; }
+            parts.Add(new(found.File, Math.Min(from.End, parts[^1].Until)));
+            head = found.Head;
+        }
+        parts.Reverse();
+        return parts;
+    }
+
+    /// The file that has the lines before the ordinal. When several do, it is the one with a line that ends just there.
+    private static (string File, Head Head)? BaseOf(IEnumerable<Record> files, long end, long offset)
+    {
+        var fit = new List<(string File, Head Head)>();
+        foreach (var record in files.OrderByDescending(r => r.Name, StringComparer.Ordinal))
+        {
+            try { if (HeadOf(record.File.FullName) is { } head && head.Ordinal < end) fit.Add((record.File.FullName, head)); }
+            catch (Exception) { } // as good as gone
+        }
+        if (fit.Count > 1)
+            foreach (var one in fit)
+                if (HasEnd(one.File)) return one;
+        return fit.Count > 0 ? fit[0] : null;
+
+        bool HasEnd(string file)
+        {
+            var found = false;
+            try
+            {
+                using var stream = ChatFiles.Open(file, out _);
+                var read = TokenRecords.EachLine(stream, (line, at) =>
+                {
+                    if (at < offset) return true;
+                    if (at == offset && TokenRecords.Parse(line) is { } parsed) using (parsed) found = parsed.RootElement.Field("ordinal").Number() == end;
+                    return false;
+                }, default);
+                return found || read == offset;
+            }
+            catch (Exception) { return false; }
+        }
+    }
+
+    /// Codex saves what is shown as "items", and beside it what was sent to the model, which has the same again. A file from
+    /// before the items has only the second.
+    public override Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part)
+    {
+        var sent = older = !HasItems(part.File);
+        return line => StepsOf(line, sent);
+    }
+
+    private static bool HasItems(string file)
+    {
+        if (HeadOf(file)?.Meta.Field("history_mode").Text() == "paginated") return true;
+        var found = false;
+        using var stream = ChatFiles.Open(file, out _);
+        // Some older files have a plan as their only item, so it takes something that was said.
+        TokenRecords.EachLine(stream, (line, _) => !(found = line.Span.IndexOf("\"item_completed\""u8) >= 0
+            && (line.Span.IndexOf("\"UserMessage\""u8) >= 0 || line.Span.IndexOf("\"AgentMessage\""u8) >= 0)), default);
+        return found;
+    }
+
+    public override bool MayHoldSteps(ReadOnlySpan<byte> line) =>
+        line.IndexOf("\"item_completed\""u8) >= 0 || line.IndexOf("\"input_image\""u8) >= 0 || line.IndexOf("\"turn_aborted\""u8) >= 0 || line.IndexOf("\"task_complete\""u8) >= 0
+        || older && (line.IndexOf("\"response_item\""u8) >= 0 || line.IndexOf("\"compacted\""u8) >= 0);
+
+    public override byte[]? Picture(JsonElement line, int part)
+    {
+        var data = Pictures(line.Field("payload")).ElementAtOrDefault(part);
+        var bytes = new byte[data?.Length ?? 0];
+        return data is not null && Convert.TryFromBase64String(data[(data.IndexOf(',') + 1)..], bytes, out var length) ? bytes[..length] : null;
+    }
+
+    private const string TypedCommand = "Command";
+
+    /// It looks at nothing but this line, so that a step keeps its number. Pictures come first, so that theirs is the same in every file.
+    private static IEnumerable<ChatStep> StepsOf(JsonElement line, bool sent)
+    {
+        var at = line.Field("timestamp").Date();
+        var payload = line.Field("payload");
+        var steps = (line.Field("type").Text(), payload.Field("type").Text()) switch
+        {
+            // The reply it was part of has it again.
+            ("event_msg", "item_completed") when sent && payload.Field("item").Field("type").Text() == "Plan" => [],
+            ("event_msg", "item_completed") => Item(payload.Field("item")),
+            ("event_msg", "turn_aborted") => [New(StepKind.Note, "Interrupted", "")],
+            // Such as that a limit was reached.
+            ("event_msg", "task_complete") when payload.Field("error") is { } error => [New(StepKind.Note, "Error", Whole(error.Field("message"))) with { Failed = true }],
+            ("response_item", _) => Pictures(payload).Select(_ => New(StepKind.Picture, "", "")).Concat(sent ? Sent(payload) : []),
+            ("compacted", _) when sent => [New(StepKind.Note, Shortened, Whole(payload.Field("message")))],
+            _ => [],
+        };
+        return steps.Select(s => s with { At = at });
+    }
+
+    private const string Shortened = "Shortened here";
+
+    private static IEnumerable<ChatStep> Item(JsonElement? item)
+    {
+        var call = item.Field("id").Text() ?? "";
+        var failed = item.Field("status").Text() is "failed" or "declined";
+        switch (item.Field("type").Text())
+        {
+            case "UserMessage": return Texts(item.Field("content")).Select(Said);
+            case "AgentMessage": return Texts(item.Field("content")).Select(t => New(StepKind.Reply, "", t));
+            case "Plan" when item.Field("text").Text() is { } plan: return [New(StepKind.Reply, "", plan)];
+            // Most thoughts are saved without their text.
+            case "Reasoning": return Thought(item.Field("summary_text"), item.Field("raw_content"));
+            case "CommandExecution":
+                var output = item.Field("aggregated_output") ?? item.Field("formatted_output") ?? item.Field("stdout");
+                return Called(ProgramOf(item.Field("command")), CommandLine(item.Field("command")), Whole(output), failed || item.Field("exit_code").Number() is not (null or 0));
+            case "McpToolCall":
+                var result = item.Field("result");
+                return Called(string.Join('.', new[] { item.Field("server").Text(), item.Field("tool").Text() }.Where(n => n is not null)), Asked(item.Field("arguments")),
+                    item.Field("error") is { } error ? Whole(error.Field("message")) : string.Join("\n", Texts(result.Field("content"))),
+                    failed || item.Field("error") is not null || result.Field("isError") is { ValueKind: JsonValueKind.True });
+            case "CollabAgentToolCall": return [New(StepKind.Command, item.Field("tool").Text() ?? "", Whole(item.Field("prompt"))) with { Call = call, Failed = failed }];
+            case "SubAgentActivity": return [New(StepKind.Note, "Helper agent", $"{item.Field("kind").Text()} {item.Field("agent_path").Text()}".Trim())];
+            case "FileChange":
+                var changes = item.Field("changes") is { ValueKind: JsonValueKind.Object } files ? files.EnumerateObject().Select(f => Changed(NameOf(f), f.Value) with { Call = call, Failed = failed }) : [];
+                return failed ? changes.Append(New(StepKind.Result, "", Whole(item.Field("stderr"))) with { Call = call, Failed = true }) : changes;
+            // The picture itself is in what was sent to the model.
+            case "ImageView": return [New(StepKind.Command, "view_image", Whole(item.Field("path"))) with { Call = call }];
+            // Besides searches, there are ones that only wait.
+            case "Extension" or "WebSearch" when Searched(item) is { Length: > 0 } search:
+                return Called(item.Field("kind").Text() ?? "web.search", search, string.Join("\n\n", item.Field("results").Items()
+                    .Select(r => string.Join("\n", new[] { "title", "url", "snippet" }.Select(n => Whole(r.Field(n))).Where(t => t.Length > 0)))), failed);
+            case "ContextCompaction": return [New(StepKind.Note, Shortened, "")];
+            default: return [];
+        }
+
+        IEnumerable<ChatStep> Called(string name, string asked, string answered, bool failed) =>
+            [New(StepKind.Command, name, asked) with { Call = call }, New(StepKind.Result, "", answered) with { Call = call, Failed = failed }];
+    }
+
+    /// The same from what was sent to the model. The app adds its own text there, which nobody saw.
+    private static IEnumerable<ChatStep> Sent(JsonElement? sent)
+    {
+        var call = sent.Field("call_id").Text() ?? "";
+        switch (sent.Field("type").Text())
+        {
+            case "message" when sent.Field("role").Text() == "user": return Texts(sent.Field("content")).Where(t => !AppTags.IsFromApp(t)).Select(t => New(StepKind.Prompt, "", t));
+            case "message" when sent.Field("role").Text() == "assistant": return Texts(sent.Field("content")).Select(t => New(StepKind.Reply, "", t));
+            case "reasoning": return Thought(sent.Field("summary"), sent.Field("content"));
+            case "function_call" or "custom_tool_call":
+                var name = sent.Field("name").Text() ?? "";
+                return [New(name == "apply_patch" ? StepKind.Change : StepKind.Command, name, Asked(sent.Field("arguments") ?? sent.Field("input"))) with { Call = call }];
+            case "local_shell_call": return [New(StepKind.Command, ProgramOf(sent.Field("action").Field("command")), CommandLine(sent.Field("action").Field("command"))) with { Call = call }];
+            case "web_search_call" when Searched(sent) is { Length: > 0 } search: return [New(StepKind.Command, "web.search", search)];
+            case "function_call_output" or "custom_tool_call_output":
+                var output = sent.Field("output");
+                // The answer of a command can be packed together with how it ended.
+                if (output.Text() is ['{', ..] packed && JsonFields.Parse(packed) is { } inside && inside.Field("output") is { ValueKind: JsonValueKind.String } text)
+                    return [New(StepKind.Result, "", Whole(text)) with { Call = call, Failed = inside.Field("metadata").Field("exit_code").Number() is not (null or 0) }];
+                return [New(StepKind.Result, "", string.Join("\n", Texts(output))) with { Call = call }];
+            default: return [];
+        }
+    }
+
+    /// Chats that were copied from Claude have notices in them that look as if the person sent them.
+    private static ChatStep Said(string text) =>
+        AppTags.Command(text) is { } command ? New(StepKind.Note, TypedCommand, command)
+        : !AppTags.IsFromApp(text) ? New(StepKind.Prompt, "", text)
+        : New(StepKind.Note, text.TrimStart().StartsWith(AppTags.Interrupted) ? "Interrupted" : text.TrimStart().StartsWith("<task-notification") ? "Background task" : "Added by the app", text);
+
+    private static IEnumerable<ChatStep> Thought(params JsonElement?[] parts) =>
+        string.Join("\n\n", parts.SelectMany(Texts)) is { Length: > 0 } text ? [New(StepKind.Thinking, "", text)] : [];
+
+    private static ChatStep Changed(string file, JsonElement change)
+    {
+        var (sign, whole) = (change.Field("type").Text() == "delete" ? "-" : "+", Whole(change.Field("content")));
+        // A new or deleted file is saved without marks.
+        var text = change.Field("unified_diff") is { } patch ? Whole(patch) : whole.Length == 0 ? "" : sign + (whole.EndsWith('\n') ? whole[..^1] : whole).Replace("\n", "\n" + sign);
+        return New(StepKind.Change, Plain(file), change.Field("move_path").Text() is { } moved ? $"Moved to {Plain(moved)}\n{text}" : text);
+    }
+
+    /// The command alone when a shell was only started for it.
+    private static string CommandLine(JsonElement? command)
+    {
+        var words = command.Items().Select(w => Whole(w)).ToList();
+        return words.Count == 3 && words[1].ToLowerInvariant() is "-command" or "-c" or "-lc" or "/c" ? words[2]
+            : words.Count > 0 ? string.Join(' ', words.Select(w => w.Contains(' ') ? $"\"{w}\"" : w)) : Whole(command);
+    }
+
+    private static string ProgramOf(JsonElement? command) => Path.GetFileNameWithoutExtension(command.Items().Select(w => Whole(w)).FirstOrDefault() ?? "");
+
+    private static string Searched(JsonElement? search)
+    {
+        var action = search.Field("action");
+        return search.Field("query").Text() ?? action.Field("query").Text()
+            ?? (action.Field("queries").Items().Select(q => Whole(q)).ToList() is { Count: > 0 } queries ? string.Join("\n", queries) : Whole(action.Field("url")));
+    }
+
+    /// What a tool was given: the command itself, then the rest by name. It can be packed in a text.
+    private static string Asked(JsonElement? input)
+    {
+        if (input.Text() is ['{', ..] packed && JsonFields.Parse(packed) is { } inside) input = inside;
+        if (input is not { ValueKind: JsonValueKind.Object } given) return Whole(input);
+        var lines = new List<string>();
+        foreach (var value in given.EnumerateObject())
+            if (NameOf(value) is var name && name == "command") lines.Insert(0, CommandLine(value.Value)); else lines.Add($"{name}: {Whole(value.Value)}");
+        return string.Join("\n", lines);
+    }
+
+    /// Only pictures that are in the file itself. Others are named by their path, and may be gone or changed.
+    private static IEnumerable<string> Pictures(JsonElement? sent) => (sent.Field("content") ?? sent.Field("output")).Items()
+        .Where(p => p.Field("type").Text() == "input_image").Select(p => p.Field("image_url").Text()).OfType<string>().Where(url => url.StartsWith("data:", StringComparison.OrdinalIgnoreCase));
+
+    /// The texts in a list of parts, or a text by itself. The names of the kinds of parts differ, but the text is always in the same place.
+    private static IEnumerable<string> Texts(JsonElement? content) =>
+        (content is { ValueKind: JsonValueKind.String } text ? [text] : content.Items())
+            .Select(p => Whole(p.ValueKind == JsonValueKind.String ? p : p.Field("text"))).Where(t => !string.IsNullOrWhiteSpace(t));
+
+    private static ChatStep New(StepKind kind, string name, string text) => new(kind, null, name, text, default);
+
+    /// The name can hold half a character too, and then there is no reading it.
+    private static string NameOf(JsonProperty value)
+    {
+        try { return value.Name; }
+        catch (InvalidOperationException) { return "?"; }
+    }
+
+    /// All of a value, also when it isn't a text or holds half a character.
+    private static string Whole(JsonElement? value)
+    {
+        if (value is not { } v || v.ValueKind == JsonValueKind.Null) return "";
+        if (value.Text() is { } text) return text;
+        try { return v.ValueKind == JsonValueKind.String ? v.GetRawText()[1..^1] : v.GetRawText(); }
+        catch (InvalidOperationException) { return ""; } // not text at all
+    }
+
+    /// <summary>Tells what an app put into a conversation from what the person typed. The records don't say.</summary>
+    private static class AppTags
+    {
+        internal const string Interrupted = "[Request interrupted";
+
+        // Not every tag: a person can begin with one too, and pasted text comes in <pasted_content>.
+        private static readonly string[] Tags =
+        [
+            "command-name", "command-message", "command-args", "local-command-stdout", "local-command-stderr", "local-command-caveat",
+            "system-reminder", "task-notification", "ci-monitor-event", "scheduled-task", "bash-input", "bash-stdout", "bash-stderr",
+            "preview-annotation-context", "ide_opened_file", "ide_selection", "user-prompt-submit-hook",
+            // What Codex itself sends along.
+            "environment_context", "user_instructions", "recommended_plugins", "skill", "turn_aborted", "subagent_notification", "user_shell_command", "INSTRUCTIONS",
+        ];
+
+        public static bool IsFromApp(string text)
+        {
+            var start = text.AsSpan().TrimStart();
+            if (start.StartsWith(Interrupted) || start.StartsWith("# AGENTS.md instructions")) return true;
+            if (start.IsEmpty || start[0] != '<') return false;
+            start = start[1..];
+            foreach (var tag in Tags)
+                if (start.StartsWith(tag) && start.Length > tag.Length && (start[tag.Length] is '>' or '/' || char.IsWhiteSpace(start[tag.Length]))) return true;
+            return false;
+        }
+
+        /// The command as it was typed, such as "/review 12", or null when the text isn't one.
+        public static string? Command(string text)
+        {
+            var start = text.AsSpan().TrimStart();
+            if (!start.StartsWith("<command-name>") && !start.StartsWith("<command-message>")) return null;
+            return Inside("command-name") is { Length: > 0 } name ? $"{name} {Inside("command-args")}".TrimEnd() : null;
+
+            string? Inside(string tag)
+            {
+                var from = text.IndexOf($"<{tag}>", StringComparison.Ordinal);
+                if (from < 0) return null;
+                from += tag.Length + 2;
+                var end = text.IndexOf($"</{tag}>", from, StringComparison.Ordinal);
+                return end < 0 ? null : text[from..end].Trim();
+            }
+        }
+    }
 }
