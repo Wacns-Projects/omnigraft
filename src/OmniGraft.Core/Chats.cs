@@ -48,6 +48,8 @@ public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, st
     public bool Failed { get; init; }
     /// ChatFiles.Step gives the rest.
     public bool IsCut { get; init; }
+    /// Only of what the person sent: names the line it was sent after. Two with the same are versions of one prompt.
+    public string After { get; init; } = "";
 
     /// The name of the note where the app shortened the chat to make room.
     internal const string Shortened = "Shortened here";
@@ -59,6 +61,8 @@ public sealed record ChatText(IReadOnlyList<ChatStep> Steps, bool StartsMidway)
 {
     /// Null when its record names no sizes.
     public ChatMemory? Memory { get; init; }
+    /// The names of its lines, by which the same ones are found in other conversations. Only for Claude.
+    public IReadOnlySet<string> LineIds { get; init; } = new HashSet<string>();
 }
 
 /// <summary>A place where the words were found, with a little of the text around them.</summary>
@@ -67,8 +71,9 @@ public sealed record ChatHit(StepKind Kind, string Name, string Extract, StepPla
 /// <summary>A chat the words were found in: the first few places, and how many more there are.</summary>
 public sealed record ChatMatch(Chat Chat, IReadOnlyList<ChatHit> Hits, int More);
 
-/// <summary>A file a chat is made of. A chat that continues another one takes the lines of that file before Until, counted by Ordinals.</summary>
-internal sealed record ChatPart(string File, long Until = long.MaxValue, bool StartsMidway = false);
+/// <summary>A file a chat is made of. A chat that continues another one takes the lines of that file before Until, counted by Ordinals, or before End, a place in
+/// the file. Skip names lines that the next part has too.</summary>
+internal sealed record ChatPart(string File, long Until = long.MaxValue, bool StartsMidway = false, long End = long.MaxValue, IReadOnlySet<string>? Skip = null);
 
 /// <summary>What differs between the apps. Steps gives the whole text, for reading and for the search, so that whatever is
 /// found can be shown too.</summary>
@@ -91,6 +96,15 @@ internal abstract class ChatReader
 
     /// The helpers of a chat, or of another helper, oldest first. Calls are those its steps have.
     public virtual IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => [];
+
+    /// Whether parts in files of their own are looked for. A search over all chats finds those as chats of their own.
+    public bool Joins { get; set; } = true;
+
+    /// The names of the lines read so far.
+    public virtual IReadOnlySet<string> LineIds => new HashSet<string>();
+
+    /// Other chats that hold some of these lines, because one was split off from another. The newest first.
+    public virtual IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) => [];
 
     /// The files the chat is made of, oldest first.
     public virtual IReadOnlyList<ChatPart> Parts(Chat chat) => [new(chat.File)];
@@ -143,17 +157,18 @@ public static class ChatFiles
     public static ChatText Read(Chat chat, IProgress<double> progress, CancellationToken cancel)
     {
         var steps = new List<ChatStep>();
-        var (midway, fill) = (false, new ChatFill());
-        EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); return true; }, progress, cancel, () => midway = true, size: fill.Add);
-        return new(steps, midway) { Memory = fill.Result };
+        var (midway, fill, reader) = (false, new ChatFill(), ChatReader.For(chat.Home.Provider));
+        EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); return true; }, progress, cancel, () => midway = true, reader, size: fill.Add);
+        return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds };
     }
+
+    public static IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) => ChatReader.For(chat.Home.Provider).Sharing(chat, lines, cancel);
 
     /// The whole text of a step, or null when it isn't there any more.
     public static string? Step(Chat chat, StepPlace place)
     {
-        var reader = ChatReader.For(chat.Home.Provider);
-        if (reader.Parts(chat).FirstOrDefault(p => Files.Same(p.File, place.File)) is not { } part) return null;
-        return At(place, line => reader.Steps(part)(line).Select((s, i) => (s, i)).FirstOrDefault(s => s.i == place.Part).s?.Text);
+        var steps = ChatReader.For(chat.Home.Provider).Steps(new(place.File));
+        return At(place, line => steps(line).Select((s, i) => (s, i)).FirstOrDefault(s => s.i == place.Part).s?.Text);
     }
 
     public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home.Provider).Picture(line, place.Part));
@@ -181,6 +196,7 @@ public static class ChatFiles
             var (goesOn, told) = (true, 0L);
             TokenRecords.EachLine(stream, (line, offset) =>
             {
+                if (offset >= part.End) return false;
                 if (raw.Length > 0 && raw.Position - told > 1 << 22) { told = raw.Position; progress?.Report((i + (double)told / raw.Length) / parts.Count); }
                 if (line.IsEmpty) return goesOn = use(new(StepKind.Note, null, "A part that is too large to show", "", new(part.File, offset, 0)));
                 var mayHoldSize = size is not null && reader.MayHoldSize(line.Span);

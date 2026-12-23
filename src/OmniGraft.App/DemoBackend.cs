@@ -121,6 +121,8 @@ internal class DemoBackend : IBackend
     public ChatList LoadChats(Account account, CancellationToken cancel) => DemoChats.List(account);
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => DemoChats.Read(chat);
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => DemoChats.Helpers(chat);
+    public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) =>
+        DemoChats.WasSplit(chat) ? LoadChats(chat.Home, cancel).Chats.Skip(2).Take(2).ToList() : [];
     public void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel)
     {
         foreach (var (helper, i) in helpers.Select((h, i) => (h, i))) counted(helper, i == 3 ? null : new("claude-opus-5-5", 410_000 + i * 1_370_000));

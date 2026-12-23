@@ -47,6 +47,9 @@ internal static class DemoChats
         return new(chats, Unreadable: account.Provider == Provider.ChatGpt && account.IsDefault ? 1 : 0, Copies: account.Provider == Provider.ChatGpt && account.IsDefault ? 12 : 0);
     }
 
+    /// One conversation shares a part with others, and has a prompt that was sent twice.
+    public static bool WasSplit(Chat chat) => chat is { Helper: null, Home: { Provider: Provider.Claude, IsDefault: true } } && chat.Title == Subjects[1].Title;
+
     /// Only one conversation has any: two started by themselves and a workflow of three.
     public static IReadOnlyList<Chat> Helpers(Chat chat)
     {
@@ -126,6 +129,7 @@ internal static class DemoChats
         for (var i = 0; i < 6; i++)
         {
             Add(StepKind.Prompt, i % 2 == 0 ? "Please add a test for two discounts at once." : "Can you also round the total to whole cents?");
+            if (i is 1 or 3 && WasSplit(chat)) steps[^1] = steps[^1] with { After = "2" };
             Add(StepKind.Command, i % 2 == 0 ? @"src\cart.test.ts" : "git diff --stat", i % 2 == 0 ? "Read" : "Bash", $"r{i}");
             Add(StepKind.Result, i % 2 == 0 ? "test('takes a discount off once', () => { … })" : " src/cart.ts | 2 +-\n 1 file changed", "", $"r{i}");
             Add(StepKind.Reply, i % 2 == 0 ? "Done. The new test uses 10% and a voucher of 5.00 together." : "Done. Amounts are rounded at the very end, so that small differences don’t add up.");

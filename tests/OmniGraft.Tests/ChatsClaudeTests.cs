@@ -131,6 +131,86 @@ public sealed class ChatsClaudeTests : IDisposable
         Assert.Null(ChatLink.To(helpers[0] with { Id = Id(2) }));
     }
 
+    /// Lines with names that can be told apart: "a" is a prompt, "a<b" one that was sent after b, and "|a" says that the chat was shortened.
+    private static string Named(params string[] lines) => string.Concat(lines.Select(l => l[0] == '|'
+        ? Json(new { parentUuid = (string?)null, type = "system", subtype = "compact_boundary", uuid = l[1..], timestamp = "2020-05-14T10:00:00Z" })
+        : l.Split('<') is var its ? User(its[0], 0, Shop, ("uuid", its[0]), ("parentUuid", its.ElementAtOrDefault(1))) : ""));
+
+    private Chat One(int id) => List().Chats.Single(c => c.Id == Id(id));
+
+    [Fact]
+    public void AChatThatWentOnInANewFileHasItsBeginning()
+    {
+        // The new file has the last lines of the old one again, which went on by itself.
+        var oldest = Save(1, Named("a", "b", "|c", "d", "e"));
+        Save(2, Named("|c", "b", "f", "|g", "h"));
+        Save(3, Named("|g", "f", "i"));
+        var text = ChatFiles.Read(One(3), new Progress<double>(), default);
+        Assert.Equal((false, "a b f i"), (text.StartsMidway, string.Join(' ', text.Steps.Select(s => s.Text))));
+        Assert.Equal((oldest, "a"), (text.Steps[0].Place.File, ChatFiles.Step(One(3), text.Steps[0].Place)));
+        Assert.Equal("a b f h", string.Join(' ', ChatFiles.Read(One(2), new Progress<double>(), default).Steps.Select(s => s.Text)));
+        Assert.Equal("a b d e", string.Join(' ', ChatFiles.Read(One(1), new Progress<double>(), default).Steps.Select(s => s.Text)));
+        // Within the conversation it is found, and a search over all looks at each file once.
+        Assert.Equal(oldest, Assert.Single(ChatSearch.FindIn(One(3), "a", default)).File);
+        var found = new List<Chat>();
+        ChatSearch.Find(List().Chats, "a", c => { lock (found) found.Add(c.Chat); }, new Progress<double>(), default);
+        Assert.Equal(Id(1), Assert.Single(found).Id);
+    }
+
+    [Fact]
+    public void HelpersOfAnEarlierPartAreListedIfThatPartStartedThem()
+    {
+        Save(1, Named("a", "|c", "d"));
+        Save(2, Named("|c", "b"));
+        foreach (var call in new[] { "one", "two" })
+        {
+            Save(Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(1), "subagents", $"agent-{call}.jsonl"), User("Go"));
+            Save(Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(1), "subagents", $"agent-{call}.meta.json"), Json(new { toolUseId = call }));
+        }
+        Assert.Equal("one", Assert.Single(ChatFiles.Helpers(One(2), ["one"], default)).Helper!.Call);
+        Assert.Equal(2, ChatFiles.Helpers(One(1), ["one"], default).Count);
+        // It can be stopped, and without calls it doesn't look for the earlier parts at all.
+        Assert.ThrowsAny<OperationCanceledException>(() => ChatFiles.Helpers(One(2), ["one"], new(true)));
+        Assert.Empty(ChatFiles.Helpers(One(2), [], new(true)));
+    }
+
+    [Fact]
+    public void AMissingBeginningIsTold()
+    {
+        Save(1, Named("|c", "b"));
+        Save(2, Named("|c", "d"));
+        // In another project, and one that only speaks of it.
+        Save(3, Named("a", "|c"), "C--other");
+        Save(4, User("\"c\""));
+        var text = ChatFiles.Read(One(1), new Progress<double>(), default);
+        Assert.Equal((true, "b"), (text.StartsMidway, Assert.Single(text.Steps).Text));
+        // Shortened later on is no other file.
+        Save(5, Named("a", "|c", "b"));
+        Assert.False(ChatFiles.Read(One(5), new Progress<double>(), default).StartsMidway);
+    }
+
+    [Fact]
+    public void ChatsThatShareAPartKnowEachOther()
+    {
+        Save(1, Named("a", "b", "c"));
+        Save(2, Named("a", "b", "d"), "C--other");
+        Save(3, Named("x", "a"));
+        Save(4, Named("y"));
+        Save(5, "");
+        string Sharing(int id) => string.Join(' ', ChatFiles.Sharing(One(id), ChatFiles.Read(One(id), new Progress<double>(), default).LineIds, default).Select(c => c.Id[^1]).Order());
+        Assert.Equal("2", Sharing(1));
+        Assert.Equal("1", Sharing(2));
+        Assert.Equal("1 2", Sharing(3));
+        Assert.Equal("", Sharing(4));
+    }
+
+    [Fact]
+    public void APromptKnowsWhatItWasSentAfter()
+    {
+        var steps = Steps(Named("a", "b<a", "c<a") + Claude("Yes"));
+        Assert.Equal(["", "a", "a", ""], steps.Select(s => s.After));
+    }
+
     [Fact]
     public void TheSizeOfAChatIsWhatItsLastReplyWasSent()
     {

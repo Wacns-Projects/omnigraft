@@ -64,6 +64,10 @@ internal partial class ChatWindow : Window
 
     private HelpersWindow? helpers;
 
+    private void OpenOther(object sender, RoutedEventArgs e) => OpenChat(((OtherChat)((FrameworkElement)sender).DataContext).Chat, "", null);
+    private void GoToEarlier(object sender, RoutedEventArgs e) => GoToEarlier((StepRow)((FrameworkElement)sender).DataContext);
+    private async void GoToEarlier(StepRow row) { if (row.Earlier is { } earlier) await model.GoAsync(earlier.Step.Place); }
+
     private void ShowHelpers(object sender, RoutedEventArgs e) => ShowHelpers(model.Helpers);
     private void OpenHelpers(object sender, RoutedEventArgs e) => OpenHelpers((StepRow)((FrameworkElement)sender).DataContext);
 
@@ -218,6 +222,10 @@ internal partial class ChatWindow : Window
             case Key.Enter when keys == ModifierKeys.Control && item?.DataContext is StepRow { Helpers.Count: > 0 } starter:
                 e.Handled = true;
                 OpenHelpers(starter);
+                break;
+            case Key.Enter when keys == ModifierKeys.Control && item?.DataContext is StepRow { Earlier: not null } again:
+                e.Handled = true;
+                GoToEarlier(again);
                 break;
             case Key.Enter when keys == ModifierKeys.None && item?.DataContext is StepRow row:
                 e.Handled = true;
