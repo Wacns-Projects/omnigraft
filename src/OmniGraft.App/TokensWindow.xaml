@@ -63,6 +63,11 @@
           <DataTrigger Binding="{Binding Opens}" Value="True">
             <Setter TargetName="Plain" Property="Visibility" Value="Collapsed" />
           </DataTrigger>
+          <DataTrigger Binding="{Binding Compares}" Value="False">
+            <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
+            <!-- Beside a limit, a number alone could be the part that is used. -->
+            <Setter TargetName="Count" Property="Text" Value="{Binding Tokens, StringFormat={}{0} tokens}" />
+          </DataTrigger>
           <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
             <Setter TargetName="Names" Property="Grid.ColumnSpan" Value="4" />
             <Setter TargetName="Bar" Property="Visibility" Value="Collapsed" />
@@ -111,9 +116,9 @@
     <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <!-- Wraps, so that every button stays in reach with large text. -->
       <WrapPanel>
-        <Button Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
+        <Button x:Name="RefreshButton" Content="_Refresh" Click="Count" IsEnabled="{Binding CanCount}" Margin="0,2,8,2" ToolTip="F5" AutomationProperties.Name="Count new chats" />
         <Button Content="_Export…" Click="Export" IsEnabled="{Binding HasUse}" Margin="0,2,8,2" ToolTip="Saves every reply of the chosen period, account and filter as a file for a spreadsheet" />
-        <Button Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="0,2,12,2" ToolTip="Forgets the counts and makes them again" />
+        <Button x:Name="OverButton" Content="Start _over…" Click="CountAgain" IsEnabled="{Binding CanCount}" Margin="0,2,12,2" ToolTip="Forgets the counts and makes them again" />
         <TextBlock Text="{Binding State}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
       </WrapPanel>
     </Border>
@@ -234,6 +239,14 @@
             </StackPanel>
           </Border>
         </StackPanel>
+        <!-- Outside the panel above, so that it also shows when nothing was used in the period. -->
+        <Border x:Name="ResetCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasReset, Converter={StaticResource Shown}}">
+          <StackPanel>
+            <TextBlock Text="Since each limit last reset" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="{Binding ResetNote}" Style="{StaticResource Quiet}" Margin="0,2,0,4" />
+            <ItemsControl ItemsSource="{Binding SinceReset}" ItemTemplate="{StaticResource Line}" Grid.IsSharedSizeScope="True" Focusable="False" AutomationProperties.Name="Since each limit last reset" />
+          </StackPanel>
+        </Border>
         <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasYear, Converter={StaticResource Shown}}">
           <StackPanel>
             <TextBlock Text="Activity in the last year" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />

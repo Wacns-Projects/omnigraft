@@ -19,11 +19,10 @@ public static class Forecast
     /// The percentage that would be left if the limit were used evenly up to its reset.
     public static double? EvenPace(Limit limit, DateTimeOffset now) => (1 - Passed(limit, now)) * 100;
 
+    /// When the window that is running now began, which is when the limit last reset. Null when that isn't known.
+    public static DateTimeOffset? Started(Limit limit, DateTimeOffset now) =>
+        limit is { Resets: { } resets, Window: { Ticks: > 0 } window } && resets > now && resets - now <= window ? resets - window : null;
+
     /// The part of the window that has gone by, from 0 to 1.
-    private static double? Passed(Limit limit, DateTimeOffset now)
-    {
-        if (limit is not { Resets: { } resets, Window: { Ticks: > 0 } window }) return null;
-        var passed = 1 - (resets - now) / window;
-        return passed is >= 0 and < 1 ? passed : null;
-    }
+    private static double? Passed(Limit limit, DateTimeOffset now) => (now - Started(limit, now)) / limit.Window;
 }

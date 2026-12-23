@@ -22,8 +22,15 @@ internal sealed class FakeBackend : IBackend
     public List<string> Forgotten { get; } = [];
     public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);
     public DateTimeOffset Whole { get; set; }
-    public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) =>
-        TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name) ?? [], Whole);
+    /// The accounts whose tokens were counted.
+    public List<string> Counts { get; } = [];
+    public Action<Account>? Counting { get; set; }
+    public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel)
+    {
+        Counts.Add(account.Name);
+        Counting?.Invoke(account);
+        return TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name)?.ToList() ?? [], Whole);
+    }
     public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
     public bool Antigravity { get; set; }
     public string? Caution { get; set; }
@@ -56,11 +63,13 @@ internal sealed class FakeBackend : IBackend
     public string? Organisation { get; set; }
     /// Of the 5-hour limit, in percent.
     public double Left { get; set; } = 6;
+    /// By account, in place of the two that everyone has.
+    public Dictionary<string, List<Limit>> Limits { get; } = [];
     public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
     {
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
-        return UsageProblem is { } e ? throw e : new([new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan) { Source = Source, Who = Source == LimitSource.App ? Organisation : null };
+        return UsageProblem is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan) { Source = Source, Who = Source == LimitSource.App ? Organisation : null };
     }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;

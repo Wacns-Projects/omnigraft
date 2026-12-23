@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 13 |
+| 0.3.2 | History, subscriptions and deeper figures | 12 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 23 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -129,7 +129,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
 - [ ] **Own prices and currency**: Lets the person correct prices, match model names and show another currency.
 - [ ] **Share picture and yearly review**: Makes a picture or recap of usage to share, with badges.
-- [ ] **Tokens in the current limit window**: Counts tokens since a limit last reset.
+- [x] **Tokens in the current limit window**: Counts tokens and their estimated price since each limit last reset.
 - [x] **Tokens for each reply**: Opens a chat to show the time, model, tokens and estimated price of each reply.
 - [x] **Activity calendar**: Shows a year of activity with streaks.
 - [x] **Own dates**: Shows the tokens and cost between any two days.
