@@ -76,6 +76,12 @@ internal sealed class FakeBackend : IBackend
         return Unsearched;
     }
     public int Unsearched { get; set; }
+    public Action<IReadOnlyList<Chat>, Action<Chat, ChatMatch>, CancellationToken>? SearchingHelpers { get; set; }
+    public int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
+    {
+        SearchingHelpers?.Invoke(chats, found, cancel);
+        return Unsearched;
+    }
     public Func<string, IReadOnlyList<StepPlace>>? Finding { get; set; }
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => Finding?.Invoke(words) ?? [];
     public bool? OffersLinks { get; private set; }

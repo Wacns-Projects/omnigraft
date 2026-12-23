@@ -23,12 +23,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4 | Find and read conversations | Done |
 | 0.4.1 | Limits without extra commands | Done |
 | 0.4.2 | Antigravity’s email | Done |
-| 0.4.3 | A closer look at conversations | 7 |
-| 0.4.4 | Working agents | 4 |
+| 0.4.3 | A closer look at conversations | Done |
+| 0.4.4 | Working agents | 5 |
 | 0.4.5 | Alerts from agents | 5 |
-| 0.4.6 | Order in conversations | 2 |
-| 0.4.7 | Moving and restoring conversations | 4 |
-| 0.4.8 | Shared conversations | 3 |
+| 0.4.6 | Order in conversations | 4 |
+| 0.4.7 | Moving and restoring conversations | 6 |
+| 0.4.8 | Shared conversations | 4 |
 | 0.4.9 | Answers from outside the app | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -216,17 +216,11 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.4.3: A closer look at conversations
 
 - [x] **Follow conversation branches**: Joins the parts of a conversation, names other conversations that share a part with it, and marks a Claude prompt that was sent again from the same point.
-- [ ] **Switch between versions of a prompt**: Shows only one version of a conversation at a time after an edit, and what was taken back in ChatGPT.
-- [ ] **Hide copies of a conversation**: Leaves out records that hold nothing another one doesn't have.
 - [x] **See helper agents inside a conversation**: Shows the smaller agents a Claude or ChatGPT conversation started, what each did and what it used.
-- [ ] **Search inside helper agents**: The search looks at what helper agents did too, and says which conversation they worked for.
-- [ ] **Helper agents of Antigravity**: Shows them like those of Claude and ChatGPT.
+- [x] **Search inside helper agents**: One button searches what Claude's helper agents did too, and says which conversation they worked for.
 - [x] **How full a conversation is**: Shows how much of the model's working memory a conversation uses and what fills it.
-- [ ] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux, and counts their tokens too.
 - [x] **Export conversations**: Saves a conversation as a web page or text, or chosen steps as a picture.
 - [x] **Links to a conversation**: Opens a chosen conversation or message from a link or command, and copies its ID or file path.
-- [ ] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
-- [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 - [x] **Tokens of Antigravity**: Counts the tokens of Antigravity conversations where its records name them.
 
 ## 0.4.4: Working agents
@@ -235,6 +229,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Live agent activity in a panel**: Shows which sessions are working, waiting or finished, step by step.
 - [ ] **Go to a session's window** *(partly there)*: One click brings forward the terminal or app where a session runs.
 - [ ] **Keep the PC awake while agents work**: Stops the PC from sleeping until running agents have finished, or for a time you set.
+- [ ] **Helper agents of Antigravity**: Shows them like those of Claude and ChatGPT.
 
 ## 0.4.5: Alerts from agents
 
@@ -248,6 +243,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 - [ ] **Organise conversations**: Pin, rename, tag, hide or archive conversations in OmniGraft's list, one or many at a time.
 - [ ] **Keep old conversations longer**: Archives, backs up or compresses conversations, and warns before Claude Code deletes old ones.
+- [ ] **Switch between versions of a prompt**: Shows only one version of a conversation at a time after an edit, and what was taken back in ChatGPT.
+- [ ] **Hide copies of a conversation**: Leaves out records that hold nothing another one doesn't have.
 
 ## 0.4.7: Moving and restoring conversations
 
@@ -255,12 +252,15 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
 - [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
 - [ ] **Move conversations**: Moves a conversation to another project, or takes it to another PC.
+- [ ] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux, and counts their tokens too.
+- [ ] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
 
 ## 0.4.8: Shared conversations
 
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
+- [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 
 ## 0.4.9: Answers from outside the app
 

@@ -386,6 +386,7 @@ them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_u
 - **Antigravity:** `conversation_summaries.db` and the texts under `brain`, in `.gemini` of each account's home folder.
 
 Folders added under **Tokens and cost > More > Other folders** are included. Helper agents that a conversation started aren’t in the list, but open from that conversation.
+Their records can be far larger than the conversations, so a search reads them only when you press **Search helper agents too**. That works for those of Claude.
 
 Every file is opened only for reading, so a tool can go on writing to it. For the list, it reads only as much of a
 file as it needs for the title, folder and times: usually the beginning and end of a Claude chat, or all of a small one, and at

@@ -53,6 +53,8 @@ internal interface IBackend
     void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel);
     /// Calls found from several threads, and returns how many conversations couldn't be read to the end.
     int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel);
+    /// The same in their helper agents, with the chat each worked for.
+    int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel);
     /// Every place in one conversation, in order, also in text that was cut.
     IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel);
 
@@ -216,6 +218,7 @@ internal sealed class LiveBackend : IBackend
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatFiles.Picture(chat, place);
     public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) => ChatFiles.EachWhole(chat, use, progress, cancel);
     public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.Find(chats, words, found, progress, cancel);
+    public int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.FindInHelpers(chats, words, found, progress, cancel);
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => ChatSearch.FindIn(chat, words, cancel);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);

@@ -12,6 +12,7 @@
       <!-- The row draws its own box, because the heading of a group stands above it and isn't part of the choice. -->
       <Style x:Key="Row" TargetType="ListBoxItem">
         <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding HelperHelp}" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
           <Setter.Value>
@@ -42,6 +43,8 @@
                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" />
                 <ItemsControl ItemsSource="{Binding Hits}" ItemTemplate="{StaticResource Hit}" Focusable="False" />
                 <TextBlock Text="{Binding More}" Style="{StaticResource Quiet}" Margin="12,2,0,0" Visibility="{Binding More, Converter={StaticResource HasText}}" />
+                <!-- The keyboard has Ctrl+Enter on the row for this. -->
+                <Button Content="{Binding HelperText}" Click="OpenHelpers" HorizontalAlignment="Left" Focusable="False" FontSize="12" Padding="8,3" Margin="12,6,0,0" ToolTip="Ctrl+Enter" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
               </StackPanel>
             </Grid>
           </Border>
@@ -109,6 +112,7 @@
         <TextBlock x:Name="StatusText" Text="{Binding Status}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite"
                    Visibility="{Binding Status, Converter={StaticResource HasText}}" />
         <Button x:Name="StopButton" Content="S_top" Click="Stop" AutomationProperties.Name="Stop searching" Visibility="{Binding IsSearching, Converter={StaticResource Shown}}" />
+        <Button x:Name="HelpersButton" Content="Search _helper agents too" Click="SearchHelpers" ToolTip="They can hold far more text than the conversations, so this can take a while" Visibility="{Binding CanSearchHelpers, Converter={StaticResource Shown}}" />
       </WrapPanel>
     </StackPanel>
 
