@@ -289,6 +289,8 @@ internal sealed class FakeBackend : IBackend
     public void Move(Account account, bool up) => throw new NotSupportedException();
     public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
     public string? Warning(Account account) => Caution;
+    public string? AsksFirst;
+    public string? OpenQuestion(Account account) => AsksFirst;
     void IBackend.Open(Account account) { }
     public CloseResult Close(Account account) { if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
     public bool Stubborn { get; set; }

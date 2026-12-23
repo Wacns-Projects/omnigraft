@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.9
+
+- **Resume as a copy** in a conversation of Claude or ChatGPT begins a new one with everything so far. The old one stays
+  as it is, so this is safe while it is open elsewhere.
+- **Resume as** continues a conversation of Claude Code as the account whose Claude app lists it, with that account’s limits.
+- OmniGraft asks before it opens a second Claude app that lists the same conversations as one that is open.
+- It also asks before resuming a conversation of Claude Code when it can’t tell whether it is open.
+
 ## 0.4.8
 
 - **Settings > Export** saves your accounts, with their groups and notes, in a file for another PC. ChatGPT logins go
