@@ -195,6 +195,13 @@ internal sealed partial class AntigravityChats : ChatReader
 
     public override Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part) => line => StepsOf(line).Select(s => s.Step);
 
+    public override bool MayHoldSize(ReadOnlySpan<byte> line) => line.IndexOf("\"input_tokens\""u8) >= 0;
+
+    /// Not of the request with which it shortens a chat, which is none of its replies. How much fits isn't in the record.
+    public override ReplySize? SizeOf(JsonElement line, ChatPart part) =>
+        line.Field("type").Text() == "PLANNER_RESPONSE" && TokenRecords.Count(line, "input_tokens") + TokenRecords.Count(line, "cache_read_tokens") is > 0 and var sent
+            ? new($"{line.Field("step_index").Number()}", sent, TokenRecords.Count(line, "output_tokens")) : null;
+
     public override byte[]? Picture(JsonElement line, int part)
     {
         const long largest = 64 << 20;
@@ -253,7 +260,7 @@ internal sealed partial class AntigravityChats : ChatReader
                 yield return (New(StepKind.Result, "", result) with { Call = $"{number}", Failed = failed || EndedBadly(result) }, null);
                 break;
             case var type:
-                if (!string.IsNullOrWhiteSpace(content)) yield return (New(StepKind.Note, type == "CHECKPOINT" ? "Shortened here" : "Added by the app", content) with { Failed = failed }, null);
+                if (!string.IsNullOrWhiteSpace(content)) yield return (New(StepKind.Note, type == "CHECKPOINT" ? ChatStep.Shortened : "Added by the app", content) with { Failed = failed }, null);
                 break;
         }
         foreach (var media in line.Field("media").Items())

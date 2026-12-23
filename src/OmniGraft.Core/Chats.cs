@@ -48,10 +48,18 @@ public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, st
     public bool Failed { get; init; }
     /// ChatFiles.Step gives the rest.
     public bool IsCut { get; init; }
+
+    /// The name of the note where the app shortened the chat to make room.
+    internal const string Shortened = "Shortened here";
+    internal bool IsShortening => Kind == StepKind.Note && Name == Shortened;
 }
 
 /// <summary>A conversation to read. StartsMidway means that an earlier part is in a file that is gone.</summary>
-public sealed record ChatText(IReadOnlyList<ChatStep> Steps, bool StartsMidway);
+public sealed record ChatText(IReadOnlyList<ChatStep> Steps, bool StartsMidway)
+{
+    /// Null when its record names no sizes.
+    public ChatMemory? Memory { get; init; }
+}
 
 /// <summary>A place where the words were found, with a little of the text around them.</summary>
 public sealed record ChatHit(StepKind Kind, string Name, string Extract, StepPlace Place);
@@ -94,6 +102,10 @@ internal abstract class ChatReader
     /// Whether a line can hold a step, judged by its bytes, before it is parsed.
     public virtual bool MayHoldSteps(ReadOnlySpan<byte> line) => true;
 
+    /// The same for the size of a reply.
+    public virtual bool MayHoldSize(ReadOnlySpan<byte> line) => false;
+    public virtual ReplySize? SizeOf(JsonElement line, ChatPart part) => null;
+
     /// The picture of a step of this kind.
     public virtual byte[]? Picture(JsonElement line, int part) => null;
 }
@@ -131,9 +143,9 @@ public static class ChatFiles
     public static ChatText Read(Chat chat, IProgress<double> progress, CancellationToken cancel)
     {
         var steps = new List<ChatStep>();
-        var midway = false;
-        EachStep(chat, null, step => { steps.Add(Cut(step)); return true; }, progress, cancel, () => midway = true);
-        return new(steps, midway);
+        var (midway, fill) = (false, new ChatFill());
+        EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); return true; }, progress, cancel, () => midway = true, size: fill.Add);
+        return new(steps, midway) { Memory = fill.Result };
     }
 
     /// The whole text of a step, or null when it isn't there any more.
@@ -155,7 +167,7 @@ public static class ChatFiles
 
     /// Hands over the steps of a chat with their whole text, until one is refused. MayMatch spares parsing the lines it turns down.
     /// Tests bring a reader of their own.
-    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null, Action<byte[]?>? pictureOf = null)
+    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null, Action<byte[]?>? pictureOf = null, Action<ReplySize>? size = null)
     {
         reader ??= ChatReader.For(chat.Home.Provider);
         reader.Cancel = cancel;
@@ -171,10 +183,12 @@ public static class ChatFiles
             {
                 if (raw.Length > 0 && raw.Position - told > 1 << 22) { told = raw.Position; progress?.Report((i + (double)told / raw.Length) / parts.Count); }
                 if (line.IsEmpty) return goesOn = use(new(StepKind.Note, null, "A part that is too large to show", "", new(part.File, offset, 0)));
-                if (!reader.MayHoldSteps(line.Span) || mayMatch?.Invoke(line) == false || TokenRecords.Parse(line) is not { } parsed) return true;
+                var mayHoldSize = size is not null && reader.MayHoldSize(line.Span);
+                if (!mayHoldSize && !reader.MayHoldSteps(line.Span) || mayMatch?.Invoke(line) == false || TokenRecords.Parse(line) is not { } parsed) return true;
                 using (parsed)
                 {
                     if (IsAfter(parsed.RootElement, part)) return false;
+                    if (mayHoldSize && reader.SizeOf(parsed.RootElement, part) is { } its) size!(its);
                     var number = 0;
                     foreach (var step in stepsOf(parsed.RootElement))
                     {

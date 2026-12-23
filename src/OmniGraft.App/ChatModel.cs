@@ -216,6 +216,8 @@ internal sealed class ChatModel : Observable
     /// What there is to say instead of steps, or about how far the reading is.
     public string State { get; private set => Set(ref field, value); } = "";
     public string Problem { get; private set => Set(ref field, value); } = "";
+    /// How full the conversation is, or "" when its record doesn't say.
+    public string Memory { get; private set => Set(ref field, value); } = "";
     /// About a beginning that is missing.
     public string Midway { get; private set => Set(ref field, value); } = "";
 
@@ -267,6 +269,7 @@ internal sealed class ChatModel : Observable
             wanted = null;
             (all, rowOf, Selected) = (rows, places, null);
             Prompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
+            Memory = MemoryOf(text.Memory, Chat.Home.Provider, now());
             Midway = text.StartsMidway ? "The beginning is in another conversation that isn’t on this PC."
                 : Chat is { Helper: not null, Home.Provider: Provider.ChatGpt } ? "Codex saves the task of a helper agent encrypted, so it can’t be shown." : "";
             Lost = found && !places.ContainsKey(place!.Value) ? "The step you asked for isn’t there any more." : "";
@@ -353,6 +356,20 @@ internal sealed class ChatModel : Observable
     public HelpersModel ListHelpers(IReadOnlyList<Chat> its) => new(backend, Title, Helpers, its, now, uses);
     /// Counted already, for the next list.
     private readonly Dictionary<string, HelperUse?> uses = [];
+
+    internal static string MemoryOf(ChatMemory? memory, Provider provider, DateTimeOffset now)
+    {
+        if (memory is not { } its) return "";
+        var size = its.Tokens is not { } tokens ? "Working memory: not known until the next reply."
+            : its.Window is not { } window ? $"Working memory: about {Wording.Tokens(tokens)} tokens."
+            // Claude's window comes from a list, and Claude Code shortens long before it is full.
+            : $"Working memory: about {Wording.Tokens(tokens)} of {Wording.Tokens(window)} tokens{(provider != Provider.Claude && tokens <= window ? $" ({Math.Round(100.0 * tokens / window):0}%)" : "")}.";
+        var parts = !its.HasParts ? "" : $"About {Wording.Tokens(its.Start)} was there {(its.Shortened > 0 ? "right after it was shortened" : "at the start")}, {Wording.Tokens(its.Written)} was written by the model"
+            + $" and {Wording.Tokens(its.Added)} came from results, messages and the app.";
+        var times = its.Shortened == 0 ? "" : (its.Shortened == 1 ? "Shortened once" : $"Shortened {its.Shortened:N0} times")
+            + (its.LastShortened is { } at ? $"{(its.Shortened == 1 ? "" : ", last")} on {Wording.Day(at, now)}, {Clock(at, now)}" : "") + (its.Before is { } before ? $", at about {Wording.Tokens(before)}" : "") + ".";
+        return string.Join(" ", new[] { size, parts, times }.Where(t => t.Length > 0));
+    }
 
     private static string Clock(DateTimeOffset at, DateTimeOffset now) => Wording.Here(at, now).ToString("t");
 

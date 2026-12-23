@@ -392,6 +392,19 @@ public sealed class ChatsCodexTests : IDisposable
     }
 
     [Fact]
+    public void TheSizeOfAChatComesFromItsCounts()
+    {
+        string Count(int input, int output, int total, int? window = 1000) => Event("token_count", ("info", new { last_token_usage = new { input_tokens = input, cached_input_tokens = input / 2, output_tokens = output, total_tokens = total }, model_context_window = window }));
+        Save(1, Meta(1) + User("Go") + Event("token_count", ("info", null)) + Count(100, 10, 110) + Count(100, 10, 110) + Count(150, 20, 170, null));
+        var its = Read(Only()).Memory!;
+        Assert.Equal((170, 1000, true, 100, 30, 40), (its.Tokens, its.Window, its.HasParts, its.Start, its.Written, its.Added));
+        ordinal = 0;
+        Save(1, Meta(1) + User("Go") + Count(100, 10, 110) + Count(0, 0, 60, null) + Item("ContextCompaction"));
+        its = Read(Only()).Memory!;
+        Assert.Equal((60, 1000, false, 1, 110), (its.Tokens, its.Window, its.HasParts, its.Shortened, its.Before));
+    }
+
+    [Fact]
     public void OnlyAHelperIsNamedAfterItsAgent()
     {
         Save(1, Meta(1, ("agent_nickname", "Robin")) + User("Go"));

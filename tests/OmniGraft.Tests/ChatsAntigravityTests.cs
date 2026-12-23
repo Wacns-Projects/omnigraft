@@ -254,6 +254,16 @@ public sealed class ChatsAntigravityTests : IDisposable
     }
 
     [Fact]
+    public void TheSizeOfAChatIsThatOfItsLastReply()
+    {
+        Save(1, Asked(0, "Go") + Sent(1, 100, 50, 10) + Sent(2, 7, 200, 3, type: "CHECKPOINT") + Sent(3, 20, 60, 5));
+        var its = ChatFiles.Read(Assert.Single(Chats()), new Progress<double>(), default).Memory!;
+        Assert.Equal((85, null, 1, 160), (its.Tokens, its.Window, its.Shortened, its.Before));
+        Save(1, Asked(0, "Go"));
+        Assert.Null(ChatFiles.Read(Assert.Single(Chats()), new Progress<double>(), default).Memory);
+    }
+
+    [Fact]
     public void TokensInAFolderThatOnlyTheDatabaseNamesAreCounted()
     {
         Save(1, Sent(1, 100, 0, 10), "antigravity-ide");

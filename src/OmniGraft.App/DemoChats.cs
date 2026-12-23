@@ -58,7 +58,15 @@ internal static class DemoChats
         }.Select((h, i) => chat with { Id = $"{chat.Id}/agent-{i}", File = $"{chat.File}.{i}", Title = h.Item1, Last = chat.Last.AddMinutes(-40 + i * 6), Helper = h.Item2, OnlyRead = "A helper agent did this work, so it can’t be continued by itself." }).ToList();
     }
 
-    public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false);
+    public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false)
+    {
+        Memory = chat.Home.Provider switch
+        {
+            Provider.Claude => new(214_000, 1_000_000, true, 61_000, 48_000, 105_000, 1, chat.Last.AddMinutes(-9), 367_000),
+            Provider.ChatGpt => new(96_000, 258_400, true, 22_000, 18_000, 56_000, 0, null, null),
+            _ => new(47_000, null, true, 13_000, 9_000, 25_000, 0, null, null),
+        },
+    };
     public static void EachWhole(Chat chat, Func<ChatStep, byte[]?, bool> use) => _ = Steps(chat).All(s => use(s, s.Kind == StepKind.Picture ? Picture() : null));
     public static string? Step(Chat chat, StepPlace place) => Steps(chat).FirstOrDefault(s => s.Place == place)?.Text;
 

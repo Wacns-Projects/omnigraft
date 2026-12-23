@@ -23,7 +23,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4 | Find and read conversations | Done |
 | 0.4.1 | Limits without extra commands | Done |
 | 0.4.2 | Antigravity’s email | Done |
-| 0.4.3 | A closer look at conversations | 7 |
+| 0.4.3 | A closer look at conversations | 6 |
 | 0.4.4 | Working agents | 4 |
 | 0.4.5 | Alerts from agents | 5 |
 | 0.4.6 | Order in conversations | 2 |
@@ -219,7 +219,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **See helper agents inside a conversation**: Shows the smaller agents a Claude or ChatGPT conversation started, what each did and what it used.
 - [ ] **Search inside helper agents**: The search looks at what helper agents did too, and says which conversation they worked for.
 - [ ] **Helper agents of Antigravity**: Shows them like those of Claude and ChatGPT.
-- [ ] **How full a conversation is**: Shows how much of the model's working memory a conversation uses and what fills it.
+- [x] **How full a conversation is**: Shows how much of the model's working memory a conversation uses and what fills it.
 - [ ] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux, and counts their tokens too.
 - [x] **Export conversations**: Saves a conversation as a web page or text, or chosen steps as a picture.
 - [x] **Links to a conversation**: Opens a chosen conversation or message from a link or command, and copies its ID or file path.
