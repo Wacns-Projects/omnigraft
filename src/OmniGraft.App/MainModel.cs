@@ -72,7 +72,7 @@ internal sealed class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
-    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake };
+    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key) };
     public Awake Awake { get; }
     /// After a restart, as it was chosen.
     public void StayAwake() { if (Settings.AwakeForAgents && ShowConversations) Awake.Choice = Awake.WhileWorking; }
@@ -131,10 +131,17 @@ internal sealed class MainModel : Observable
     public bool AlertWhenAgentIsDone { get => Settings.AlertWhenAgentIsDone; set => Choose(() => Settings.AlertWhenAgentIsDone = value); }
     public bool MarkAgents { get => Settings.MarkAgents; set => Choose(() => Settings.MarkAgents = value); }
     public bool NameOnScreen { get => Settings.NameOnScreen; set => Choose(() => Settings.NameOnScreen = value); }
-    private AgentWishes AgentWishes => ShowConversations ? new(AlertWhenAgentWaits, AlertWhenAgentIsDone, MarkAgents, NameOnScreen) : default;
+    private AgentWishes AgentWishes => ShowConversations ? new(AlertWhenAgentWaits, AlertWhenAgentIsDone, MarkAgents, NameOnScreen, Guard) : default;
+    private GuardRules? Guard => Settings is { WarnOfSecrets: false, WarnOfRunaways: false, WarnOfCost: 0, WarnOfWords: "" } ? null : new(WarnOfSecrets, WordsOf(WarnOfWords), WarnOfRunaways, WarnOfCost);
+    /// One letter would be in every command.
+    private static string[] WordsOf(string lines) => lines.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToArray();
+    public bool WarnOfSecrets { get => Settings.WarnOfSecrets; set => Choose(() => Settings.WarnOfSecrets = value); }
+    public bool WarnOfRunaways { get => Settings.WarnOfRunaways; set => Choose(() => Settings.WarnOfRunaways = value); }
+    public int WarnOfCost { get => Settings.WarnOfCost; set => Choose(() => Settings.WarnOfCost = value); }
+    public string WarnOfWords { get => Settings.WarnOfWords; set => Choose(() => Settings.WarnOfWords = value.Trim()); }
     /// Over the limits in the panel by the clock.
     public string OnScreen => AgentAlerts.OnScreen;
-    public bool AlertsAboutAgents => ShowConversations && (AlertWhenAgentWaits || AlertWhenAgentIsDone);
+    public bool AlertsAboutAgents => ShowConversations && (AlertWhenAgentWaits || AlertWhenAgentIsDone || Guard is not null);
     /// A list without the saved choice hands back null.
     public string? AgentSound { get => Settings.AgentSound; set { if (value is not null) Choose(() => Settings.AgentSound = value); } }
     public IReadOnlyList<KeyValuePair<string, string>> SoundChoices =>

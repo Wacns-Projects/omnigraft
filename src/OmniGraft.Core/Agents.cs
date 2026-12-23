@@ -7,6 +7,9 @@ namespace OmniGraft.Core;
 /// <summary>Unknown: the tool doesn't record it, or in words this version doesn't know.</summary>
 public enum AgentState { Waiting, Working, Idle, Unknown }
 
+/// <summary>How the end of a session went. Around: OmniGraft was started from it, and would end too.</summary>
+public enum StopResult { Stopped, Gone, Around, Failed }
+
 /// <summary>A session that is open now. Since is when it began to wait or stopped, and while it works, when it was last asked something.
 /// WaitingFor is in the tool's own words. Steps are the last ones, each on one line. Chat is null until its record is found.</summary>
 public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOffset? Since)
@@ -21,6 +24,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public DateTimeOffset? Written { get; init; }
     /// 0 when the records don't name it.
     public int Process { get; init; }
+    /// When that began, so that another one with its number is told apart. Null when the session's file doesn't say so itself.
+    public DateTimeOffset? Started { get; init; }
     /// With the folder, because a copy of the conversation can be open as another account.
     public string Key => $"{Home.Provider}/{Files.Full(TokenRecords.Home(Home)).ToUpperInvariant()}/{Id}";
 }
@@ -88,21 +93,22 @@ public sealed class AgentWatch
         var folder = Path.Combine(TokenRecords.Home(account), "sessions");
         // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
         if (!Directory.Exists(folder) || !account.IsDefault && (Files.IsLink(folder) || Files.IsLink(TokenRecords.Home(account)))) yield break;
-        var open = new List<(JsonElement About, string Id, int Process)>();
+        var open = new List<(JsonElement About, string Id, int Process, DateTimeOffset? Started)>();
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.json", new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }))
             if (ReadAbout(file.FullName) is { } about && !IsSpare(about) && about.Field("sessionId").Text() is { } id && about.Field("pid").Number() is > 0 and < int.MaxValue and var pid
                 // A file can outlive its process, whose number another one may have by now.
-                && startOf((int)pid) is { } started && started <= At(about, "updatedAt", "startedAt") + TimeSpan.FromSeconds(5)) open.Add((about, id, (int)pid));
+                && IsFromHere(about) && startOf((int)pid) is { } started && started <= At(about, "updatedAt", "startedAt") + TimeSpan.FromSeconds(5)
+                && (long.TryParse(about.Field("procStart").Text(), out var begun) ? started.ToFileTime() == begun : (bool?)null) is not false and var isSure) open.Add((about, id, (int)pid, isSure == true ? started : null));
         // One without a record yet gets one when it is asked something, and then its state changes.
         var chats = ChatsOf(account, open.Select(o => (o.Id, $"{o.About.Field("statusUpdatedAt").Number()}")), cancel);
-        foreach (var (about, id, process) in open)
+        foreach (var (about, id, process, started) in open)
         {
             var state = about.Field("status").Text() switch { "busy" or "shell" => AgentState.Working, "waiting" => AgentState.Waiting, "idle" => AgentState.Idle, _ => AgentState.Unknown };
             var chat = chats.GetValueOrDefault(id);
             yield return new(account, id, state, state == AgentState.Working ? At(about, "promptedAt", "statusUpdatedAt") : At(about, "statusUpdatedAt"))
             {
                 WaitingFor = state == AgentState.Waiting ? ClaudeChats.OneLine(about.Field("waitingFor").Text() ?? "") : "", Folder = about.Field("cwd").Text() ?? "",
-                IsBackground = about.Field("status").Text() == "shell", Process = process, Chat = chat, Steps = chat is null ? [] : EndOf(chat).Steps, Written = Later(At(about, "updatedAt"), chat, state == AgentState.Working),
+                IsBackground = about.Field("status").Text() == "shell", Process = process, Started = started, Chat = chat, Steps = chat is null ? [] : EndOf(chat).Steps, Written = Later(At(about, "updatedAt"), chat, state == AgentState.Working),
             };
         }
 
@@ -118,6 +124,8 @@ public sealed class AgentWatch
                     if (helper.LastWriteTimeUtc > latest.UtcDateTime) latest = helper.LastWriteTimeUtc;
             return latest;
         }
+        // A folder can be shared with Linux or a container, whose processes have numbers of their own.
+        static bool IsFromHere(JsonElement about) => about.Field("pidDomain").Text() is not { } domain || domain.StartsWith("win32", StringComparison.OrdinalIgnoreCase);
         // Prepared for later, or at work for Claude Code itself.
         static bool IsSpare(JsonElement about) => about.Field("spare") is { ValueKind: JsonValueKind.True } || about.Field("parkedJobId").Text() is { Length: > 0 } || about.Field("kind").Text() is "daemon" or "daemon-worker";
         static DateTimeOffset? At(JsonElement about, params string[] names) =>
@@ -229,6 +237,25 @@ public sealed class AgentWatch
         StepKind.Thinking => "Thinking",
         _ => "",
     };
+
+    /// Ends the program of a session and what it started. The conversation stays.
+    public static StopResult Stop(Agent agent)
+    {
+        if (agent.Process <= 0 || agent.Started is null) return StopResult.Failed;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(agent.Process);
+            if (process.StartTime != agent.Started) return StopResult.Gone;
+            try { process.Kill(entireProcessTree: true); }
+            // .NET refuses when this program is below that one, and then nothing was ended.
+            catch (InvalidOperationException) when (!process.HasExited) { return StopResult.Around; }
+            // Only something it started may be left.
+            catch (Exception e) when (e is AggregateException or Win32Exception or InvalidOperationException) { }
+            return process.WaitForExit(2000) ? StopResult.Stopped : StopResult.Failed;
+        }
+        catch (ArgumentException) { return StopResult.Gone; }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return StopResult.Failed; }
+    }
 
     private static DateTimeOffset? StartOf(int id)
     {

@@ -367,8 +367,8 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 | Answer questions and plans from outside the app | Shows an agent's questions or finished plan in a small window where you can answer. | No | 0.4.9 | [CloudCLI], [Codeg], [Vibe Notch], [Louis-CFM/coucou] | Depends on settings hooks that can change, and an approved plan lets the agent act. |
 | Send a message to a running session | Types a message or drops a file into a session that is already open. | No | 0.4.9 | [Vibe Notch], [Codenotch], [Louis-CFM/coucou] | Windows offers no reliable way to type into another program's terminal; text could reach the wrong window. |
 | Keep the PC awake while agents work | Stops the PC from sleeping until running agents have finished. | No | 0.4.4 | [CloudCLI], [Claude Cage], [Codeg], [CodexBar], [hamed-elfayome/Claude-Usage-Tracker] | From 0.4.4 while sessions of Claude Code or Codex work, or for 1 to 8 hours. Not yet for Antigravity. |
-| Alerts for risky or unusual actions | Notifies you when an agent opens a secrets file, fails or matches a rule you wrote. | No | 0.4.5 | [claude-devtools] | Must read private conversations all the time. It can only warn afterwards, not prevent. |
-| Stop runaway agents | Warns about or stops sessions that repeat failing work, cost too much or fill the disk with logs. | No | 0.4.5 | [CodeBurn], [Antigravity Manager Lite] | Stopping needs hooks in the person's settings and can interrupt good work. |
+| Alerts for risky or unusual actions | Notifies you when an agent opens a secrets file, fails or matches a rule you wrote. | No | 0.4.5 | [claude-devtools] | From 0.4.5, off at first. It can only warn afterwards, not prevent, and doesn’t look at helper agents. |
+| Stop runaway agents | Warns about or stops sessions that repeat failing work, cost too much or fill the disk with logs. | No | 0.4.5 | [CodeBurn], [Antigravity Manager Lite] | From 0.4.5. It warns, and **Stop** in the Agents window ends a session of Claude Code. It never stops one by itself. Codex doesn’t record the program of a session. |
 
 ### Phone, remote and outside access
 

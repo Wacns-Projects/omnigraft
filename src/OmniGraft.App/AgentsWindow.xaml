@@ -37,6 +37,7 @@
                   <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
                 </DockPanel>
                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" />
+                <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WarningText, Converter={StaticResource HasText}}" />
                 <!-- The chosen one shows its last steps, the others only the newest. -->
                 <TextBlock x:Name="Last" Text="{Binding Last}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="12,4,0,0" Visibility="{Binding Last, Converter={StaticResource HasText}}" />
                 <ItemsControl x:Name="Steps" ItemsSource="{Binding Steps}" Focusable="False" Margin="12,2,0,0" Visibility="Collapsed">
@@ -83,6 +84,7 @@
         <WrapPanel>
           <Button x:Name="GoButton" Content="_Go to its window" Click="Go" IsEnabled="{Binding HasSelected}" Margin="0,2,8,2" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session" />
           <Button x:Name="OpenButton" Content="_Open conversation" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,2,12,2" ToolTip="Read what the selected session did (Ctrl+Enter)" AutomationProperties.Name="Open the conversation of the selected session" />
+          <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,2,12,2" ToolTip="End the selected session and the commands it runs. Not for Codex, which doesn’t record its program" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
         </WrapPanel>
         <WrapPanel Margin="0,8,0,0">

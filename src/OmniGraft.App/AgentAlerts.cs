@@ -3,14 +3,14 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>What the person wants to know of the sessions while the Agents window is closed.</summary>
-internal readonly record struct AgentWishes(bool Waits, bool Done, bool Badges, bool Name);
+internal readonly record struct AgentWishes(bool Waits, bool Done, bool Badges, bool Name, GuardRules? Guard = null);
 
 /// <summary>Watches the open sessions: tells when one begins to wait or finishes, marks its taskbar button, and knows which conversation is on
-/// screen. It says nothing about one whose window is being looked at. Nothing is read while none of it is wanted. Used from the UI thread only.</summary>
+/// screen. It says nothing about a state that changes in a window that is being used, when that window has no other session. Nothing is read while none of it is wanted. Used from the UI thread only.</summary>
 internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<AgentWishes> wanted, CancellationToken quit)
 {
     /// The states at the last look. Null before the first one, which only says how things are.
-    private Dictionary<string, AgentState>? known;
+    private Dictionary<string, Agent>? known;
     /// Those that finished and weren't looked at since.
     private readonly HashSet<string> unseen = [];
     /// Finding a window takes a moment, and a session stays in its own. 0 when none was found. One of Codex is told only from all the processes of Codex, so those are in the key.
@@ -19,6 +19,10 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     private const int LooksUntilFoundAgain = 75;
     private int looks;
     private bool looking;
+
+    /// The last warning about each session, by its key. It stays until the session ends.
+    private readonly Dictionary<string, string> warnings = [];
+    public string WarningOf(string key) => warnings.GetValueOrDefault(key) ?? "";
 
     /// A title, a text and the sessions it is about.
     public event Action<string, string, IReadOnlyList<Agent>>? Told;
@@ -29,7 +33,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     public async Task LookAsync()
     {
         if (looking || quit.IsCancellationRequested) return;
-        if (wanted() == default) { known = null; unseen.Clear(); windows.Clear(); Mark([]); Name(""); return; }
+        if (wanted() == default) { known = null; unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); Name(""); return; }
         looking = true;
         try
         {
@@ -40,7 +44,15 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
             if (quit.IsCancellationRequested) return;
             if (wishes.Badges) Mark(look.Marks); else Mark([]);
             if (!wishes.Name) Name(""); else if (look.Name is { } name) Name(name);
-            Tell(look.News.Where(a => a.State == AgentState.Waiting ? wishes.Waits : wishes.Done).ToList());
+            foreach (var gone in warnings.Keys.Where(k => known?.ContainsKey(k) != true).ToList()) warnings.Remove(gone);
+            var warned = new List<Agent>();
+            foreach (var its in look.Warnings.GroupBy(w => w.Agent.Key))
+            {
+                var agent = its.First().Agent;
+                warnings[its.Key] = string.Join("; ", its.Select(w => w.Text));
+                warned.Add(agent);
+            }
+            Tell(look.News.Where(a => a.State == AgentState.Waiting ? wishes.Waits : wishes.Done).ToList(), warned);
         }
         catch (OperationCanceledException) { }
         // The next look can go well, and finds what this one missed.
@@ -49,7 +61,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     }
 
     /// Name is null when nothing can be said, such as while OmniGraft itself is in front.
-    private (List<Agent> News, Dictionary<nint, AgentState> Marks, string? Name) Look(IReadOnlyList<Account> all, AgentWishes wishes)
+    private (List<Agent> News, Dictionary<nint, AgentState> Marks, string? Name, IReadOnlyList<AgentWarning> Warnings) Look(IReadOnlyList<Account> all, AgentWishes wishes)
     {
         // Its turn is over when only a command in the background still runs.
         var agents = backend.Agents(all, quit).Select(a => a.IsBackground ? a with { State = AgentState.Idle } : a).ToList();
@@ -64,36 +76,51 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
             windows[key] = (window, looks);
             return window;
         }
-        bool IsWatched(Agent agent) => isUsed && front != 0 && WindowOf(agent) == front;
+        bool IsInUse(Agent agent) => isUsed && front != 0 && WindowOf(agent) == front;
+        // Nothing says which of several is on screen, and missing one matters more than hearing of the one that is.
+        bool IsWatched(Agent agent) => IsInUse(agent) && !agents.Any(a => a.Key != agent.Key && WindowOf(a) == front);
 
         var news = known is null ? [] : agents.Where(a => IsNews(a, known.TryGetValue(a.Key, out var was) ? was : null)).ToList();
-        known = agents.ToDictionary(a => a.Key, a => a.State);
+        var states = agents.ToDictionary(a => a.Key);
         news.RemoveAll(IsWatched);
-        foreach (var gone in windows.Where(w => !known.ContainsKey(w.Key.Key) || looks - w.Value.Look >= LooksUntilFoundAgain).Select(w => w.Key).ToList()) windows.Remove(gone);
+        foreach (var gone in windows.Where(w => !states.ContainsKey(w.Key.Key) || looks - w.Value.Look >= LooksUntilFoundAgain).Select(w => w.Key).ToList()) windows.Remove(gone);
 
         unseen.UnionWith(news.Where(a => a.State == AgentState.Idle).Select(a => a.Key));
-        unseen.RemoveWhere(k => !known.TryGetValue(k, out var state) || state != AgentState.Idle);
+        unseen.RemoveWhere(k => !states.TryGetValue(k, out var its) || its.State != AgentState.Idle);
         var marks = new Dictionary<nint, AgentState>();
         if (wishes.Badges)
             foreach (var agent in agents.Where(a => a.State == AgentState.Waiting || unseen.Contains(a.Key)))
-                if (IsWatched(agent)) unseen.Remove(agent.Key);
+                if (IsInUse(agent)) unseen.Remove(agent.Key);
                 // Those that wait come first, and matter more.
                 else if (WindowOf(agent) is not 0 and var window) marks.TryAdd(window, agent.State);
 
         var name = !wishes.Name || front == 0 ? null : agents.Where(a => WindowOf(a) == front).MaxBy(a => a.Written ?? a.Since) is { } shown ? NameOf(shown) : "";
-        return (news, marks, name);
+        IReadOnlyList<AgentWarning> found = [];
+        try { found = backend.Check(agents, wishes.Guard, quit); }
+        // The states are still good.
+        catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { }
+        // Only now, so that a look that fails leaves its news to the next one.
+        known = states;
+        return (news, marks, name, found);
     }
 
-    private void Tell(List<Agent> news)
+    /// All of one look together, because a click on a notification can only mean the last one.
+    private void Tell(List<Agent> news, List<Agent> warned)
     {
-        if (news.Count == 1) Told?.Invoke($"{Providers.Label(news[0].Home.Provider)} {(news[0].State == AgentState.Waiting ? "waits for you" : "has finished")}", NameOf(news[0]) + (news[0].WaitingFor.Length > 0 ? $": {news[0].WaitingFor}" : ""), news);
+        if (warned.Count > 0)
+        {
+            var others = news.Where(n => warned.All(w => w.Key != n.Key)).ToList();
+            Told?.Invoke(warned.Count + others.Count == 1 ? $"Have a look at {Providers.Label(warned[0].Home.Provider)}" : $"Have a look at {warned.Count + others.Count} agents",
+                string.Join("\n", warned.Select(a => $"{NameOf(a)}: {warnings[a.Key]}").Concat(others.Select(a => $"{NameOf(a)}: {(a.State == AgentState.Waiting ? "waits for you" : "has finished")}")).Take(3)), [.. warned, .. others]);
+        }
+        else if (news.Count == 1) Told?.Invoke($"{Providers.Label(news[0].Home.Provider)} {(news[0].State == AgentState.Waiting ? "waits for you" : "has finished")}", NameOf(news[0]) + (news[0].WaitingFor.Length > 0 ? $": {news[0].WaitingFor}" : ""), news);
         else if (news.Count > 1) Told?.Invoke($"{news.Count} agents wait for you or have finished", string.Join("\n", news.Take(3).Select(NameOf)), news);
     }
 
     private void Mark(Dictionary<nint, AgentState> wished)
     {
         foreach (var window in marked.Keys.Where(w => !wished.ContainsKey(w)).ToList()) { backend.Mark(window, null); marked.Remove(window); }
-        foreach (var (window, state) in wished.Where(w => !marked.TryGetValue(w.Key, out var was) || was != w.Value)) { backend.Mark(window, state); marked[window] = state; }
+        foreach (var (window, state) in wished.Where(w => !marked.TryGetValue(w.Key, out var was) || was != w.Value)) if (backend.Mark(window, state)) marked[window] = state; else marked.Remove(window);
     }
 
     private void Name(string name)
@@ -103,13 +130,19 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         OnScreenChanged?.Invoke();
     }
 
+    /// Explorer began again, and its buttons have no marks any more.
+    public void MarkAgain() => marked.Clear();
+
     /// Takes the marks away, because nobody would after OmniGraft ends.
     public void Close() => Mark([]);
 
     /// One that was asked something and answered between two looks was idle before and after, and is too short to tell about.
-    private static bool IsNews(Agent agent, AgentState? was) => agent.State switch
+    private static bool IsNews(Agent agent, Agent? was) => agent.State switch
     {
-        AgentState.Waiting => was != AgentState.Waiting, AgentState.Idle => was is AgentState.Working or AgentState.Waiting, _ => false,
+        // It can be answered and ask the next thing between two looks.
+        AgentState.Waiting => was?.State != AgentState.Waiting || was.WaitingFor != agent.WaitingFor || was.Since < agent.Since,
+        // A turn that was silent for long counts as unknown, and can still end.
+        AgentState.Idle => was is { State: not AgentState.Idle }, _ => false,
     };
 
     private static string NameOf(Agent agent) => agent.Chat?.Title is { Length: > 0 } title ? ChatModel.OneLine(title, 80) : ChatsModel.NameOf(agent.Folder) is { Length: > 0 } folder ? folder : "A session without a title";

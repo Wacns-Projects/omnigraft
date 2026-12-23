@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.5
+
+- **Settings > Agents** can tell you when a session of Claude Code or Codex waits for you or has finished, with a sound of
+  your choice. It stays quiet while you use that window, and a click on the notification goes there.
+- A red or green dot can mark the taskbar button of the window an agent runs in.
+- The icon by the clock can name the conversation on screen.
+- OmniGraft can warn you when an agent uses a file with passwords or keys, uses words you wrote down, keeps failing,
+  fills the disk or costs more than an amount.
+- **Stop** in the Agents window ends a session of Claude Code.
+- All of these alerts are off until you choose them.
+
 ## 0.4.4
 
 - **Agents** lists the open sessions of Claude Code and Codex, shows whether each works, has finished or waits for you,

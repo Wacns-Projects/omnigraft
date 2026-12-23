@@ -52,6 +52,12 @@ internal sealed class Settings
     public bool MarkAgents { get; set; }
     /// The conversation on screen, at the icon by the clock.
     public bool NameOnScreen { get; set; }
+    public bool WarnOfSecrets { get; set; }
+    public bool WarnOfRunaways { get; set; }
+    /// Dollars an hour, 0 for never.
+    public int WarnOfCost { get; set; }
+    /// One on each line.
+    public string WarnOfWords { get; set; } = "";
     /// The sound of notifications about agents: "" for that of Windows, Silent, or the path of a .wav file.
     public string AgentSound { get; set; } = "";
     public const string Silent = "none";
@@ -109,6 +115,8 @@ internal sealed class Settings
         settings.BudgetTold ??= "";
         settings.Installing ??= "";
         settings.AgentSound ??= "";
+        settings.WarnOfWords ??= "";
+        settings.WarnOfCost = Math.Clamp(settings.WarnOfCost, 0, 1000);
         settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         // An app that OmniGraft got since then comes last.
         settings.AppOrder = (settings.AppOrder ?? []).Where(Enum.IsDefined).Union(Enum.GetValues<Provider>()).ToList();

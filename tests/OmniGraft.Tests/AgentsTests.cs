@@ -79,6 +79,23 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void AProgramIsOnlyKnownByTheStartItsFileNames()
+    {
+        var account = Of(Provider.Claude);
+        void Name(int id, string more)
+        {
+            var file = Session(account, id, "busy");
+            File.WriteAllText(file, File.ReadAllText(file).TrimEnd().TrimEnd('}') + more + "}");
+        }
+        Name(1, "");
+        Name(2, ",\"procStart\":\"" + running.GetValueOrDefault(2, now.AddMinutes(-15)).ToFileTime() + "\",\"pidDomain\":\"win32:pc\"");
+        // Another program has the number now, and Linux has numbers of its own.
+        Name(3, ",\"procStart\":\"123\"");
+        Name(4, ",\"pidDomain\":\"linux:pc\"");
+        Assert.Equal([(1, false), (2, true)], watch.Look([account], default).OrderBy(a => a.Process).Select(a => (a.Process, a.Started is not null)));
+    }
+
+    [Fact]
     public void ACopyInAnotherAccountIsASessionOfItsOwn()
     {
         var (one, other) = (Of(Provider.Claude), Of(Provider.Claude, "other"));
@@ -245,6 +262,24 @@ public sealed class AgentsTests : IDisposable
         Assert.True(now - Assert.Single(watch.Look([account], default)).Written > TimeSpan.FromHours(3));
         Save(Path.Combine(Path.ChangeExtension(main, null), "subagents", "workflows", "w", "agent-1.jsonl"), "{}\n");
         Assert.True(now - Assert.Single(watch.Look([account], default)).Written < TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public void OnlyTheVeryProgramOfASessionIsStopped()
+    {
+        using var program = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+        try
+        {
+            var agent = new Agent(Of(Provider.Claude), "a", AgentState.Working, null) { Process = program.Id };
+            Assert.Equal(StopResult.Failed, AgentWatch.Stop(agent));
+            // Its number belonged to an earlier one.
+            Assert.Equal(StopResult.Gone, AgentWatch.Stop(agent with { Started = program.StartTime.AddMinutes(-1) }));
+            Assert.False(program.HasExited);
+            Assert.Equal(StopResult.Stopped, AgentWatch.Stop(agent with { Started = program.StartTime }));
+            Assert.True(program.WaitForExit(20_000));
+            Assert.Equal(StopResult.Gone, AgentWatch.Stop(agent with { Started = program.StartTime }));
+        }
+        finally { if (!program.HasExited) program.Kill(); }
     }
 
     [Fact]
