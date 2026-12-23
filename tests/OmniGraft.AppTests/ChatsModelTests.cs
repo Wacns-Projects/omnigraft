@@ -15,8 +15,8 @@ public sealed class ChatsModelTests
         new(home, id, $@"X:\{home.Name}\{id}.jsonl", title, folder, AppTests.Now.AddHours(-hoursAgo));
     private static ChatMatch Found(Chat chat, int more = 0) => new(chat, [new(StepKind.Prompt, "", "why is the Total wrong", new(chat.File, 40, 1))], more);
 
-    private static ChatsModel Model(FakeBackend backend, Clock? clock = null, Func<Chat, Account?>? listedBy = null) =>
-        new(backend, () => [Usual, Work], () => (clock ?? new()).Now, CancellationToken.None) { Pause = TimeSpan.FromMilliseconds(20), ListedBy = listedBy };
+    private static ChatsModel Model(FakeBackend backend, Clock? clock = null, Func<Chat, Account?>? listedBy = null, int pause = 20) =>
+        new(backend, () => [Usual, Work], () => (clock ?? new()).Now, CancellationToken.None) { Pause = TimeSpan.FromMilliseconds(pause), ListedBy = listedBy };
 
     private static async Task Until(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); } }
     private static IEnumerable<string> Titles(ChatsModel model) => model.Rows.Select(r => r.Title);
@@ -125,7 +125,8 @@ public sealed class ChatsModelTests
         var backend = Three();
         var asked = new List<string>();
         backend.Searching = (chats, words, found, _, _) => { asked.Add(words); found(Found(chats.Single(c => c.Id == "a"), 12)); };
-        var model = Model(backend);
+        // Long enough to look at what is there before the search begins.
+        var model = Model(backend, pause: 1000);
         await model.LoadAsync();
         model.Search = "mid";
         Assert.Equal(["Middle"], Titles(model));
@@ -155,16 +156,17 @@ public sealed class ChatsModelTests
         await Task.Yield();
         var backend = Three();
         using var goOn = new ManualResetEventSlim();
+        var begun = false;
         backend.Searching = (chats, words, found, _, _) =>
         {
             // One that doesn't notice that nobody waits for it any more.
-            if (words == "first") { goOn.Wait(TimeSpan.FromSeconds(20)); found(Found(chats.Single(c => c.Id == "a"))); }
+            if (words == "first") { begun = true; goOn.Wait(TimeSpan.FromSeconds(20)); found(Found(chats.Single(c => c.Id == "a"))); }
             else found(Found(chats.Single(c => c.Id == "c")));
         };
         var model = Model(backend);
         await model.LoadAsync();
         model.Search = "first";
-        await Until(() => model.Status.Contains('%'));
+        await Until(() => begun);
         model.Search = "second";
         await Until(() => !model.IsSearching);
         goOn.Set();
@@ -218,11 +220,12 @@ public sealed class ChatsModelTests
         model.Search = "total";
         await Until(() => model.Problem.Length > 0);
         Assert.StartsWith("The search couldn’t be finished.", model.Problem);
-        var ended = false;
-        backend.Searching = (_, _, _, _, cancel) => { cancel.WaitHandle.WaitOne(TimeSpan.FromSeconds(20)); ended = cancel.IsCancellationRequested; };
+        var (begun, ended) = (false, false);
+        backend.Searching = (_, _, _, _, cancel) => { begun = true; cancel.WaitHandle.WaitOne(TimeSpan.FromSeconds(20)); ended = cancel.IsCancellationRequested; };
         model.Search = "again";
         Assert.Equal("", model.Problem);
-        await Until(() => model.Status.Contains('%'));
+        // One that hasn't begun is never begun after that.
+        await Until(() => begun);
         var shown = 0;
         model.Shown += () => shown++;
         model.Close();
