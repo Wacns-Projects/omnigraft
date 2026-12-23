@@ -14,7 +14,7 @@ internal static class LinkType
     public static void Sync(bool wanted, string exe, string key = Usual)
     {
         if (!wanted) { Remove(exe, key); return; }
-        if (Said(key) is { } said && (said == Command(exe) || ExeOf(said) is { } other && !Files.Same(other, exe) && File.Exists(other))) return;
+        if (Said(key) is { } said && (said == Command(exe) || !MayReplace(said, exe))) return;
         using var root = Registry.CurrentUser.CreateSubKey(key);
         root.SetValue("", "URL:OmniGraft");
         root.SetValue("URL Protocol", "");
@@ -22,6 +22,10 @@ internal static class LinkType
         using var command = root.CreateSubKey(@"shell\open\command");
         command.SetValue("", Command(exe));
     }
+
+    /// This program's own, or one that surely leads nowhere. One written in another way may well work.
+    private static bool MayReplace(string said, string exe) =>
+        said.Trim().Length == 0 || ExeOf(said) is { } its && (Files.Same(its, exe) || Path.IsPathFullyQualified(its) && !File.Exists(its));
 
     /// Only an entry that is this program's.
     public static void Remove(string exe, string key = Usual)

@@ -290,6 +290,8 @@ public sealed class ChatsCodexTests : IDisposable
         Assert.False(text.StartsMidway);
         // A link finds each step again, in whichever file it is.
         Assert.All(text.Steps, s => Assert.Equal(s.Place, ChatLink.Parse(ChatLink.To(chat, s.Place)!.ToString())!.PlaceIn(chat)));
+        // Codex goes on in another file when a chat is taken back, and the link was copied before.
+        Assert.Equal(text.Steps[0].Place, ChatLink.To(chat with { File = text.Steps[0].Place.File }, text.Steps[0].Place)!.PlaceIn(chat));
         Assert.Equal(3, text.Steps.Select(s => s.Place.File).Distinct().Count());
     }
 

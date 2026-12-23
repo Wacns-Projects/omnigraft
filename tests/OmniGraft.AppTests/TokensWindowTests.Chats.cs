@@ -147,13 +147,13 @@ public sealed partial class TokensWindowTests
         Assert.Equal((chat.Key, place, ""), (shown.Chat.Key, shown.Selected!.Step.Place, shown.Lost));
         // Open already, with words that are being looked for.
         await shown.ShowAsync("discount", place);
-        await main.OpenLinkAsync(ChatLink.To(chat)! with { Offset = 999_999 });
+        await main.OpenLinkAsync(ChatLink.To(chat, place)! with { Offset = 999_999 });
         Assert.Same(shown, await Reader());
         Assert.Equal((true, "discount"), (shown.Lost.Length > 0, shown.Words));
         await main.OpenLinkAsync(ChatLink.To(chat, place)!);
         Assert.Equal((place, "", "discount"), ((await Reader()).Selected!.Step.Place, shown.Lost, shown.Words));
         main.OwnedWindows.OfType<ChatWindow>().Single().Close();
-        await main.OpenLinkAsync(ChatLink.To(chat)! with { Offset = 999_999 });
+        await main.OpenLinkAsync(ChatLink.To(chat, place)! with { Offset = 999_999 });
         Assert.NotEqual("", (await Reader()).Lost);
 
         // Turned off, so a link shows nothing either.

@@ -76,6 +76,15 @@ public sealed class LinkTests
             File.Delete(other);
             LinkType.Sync(true, mine, key);
             Assert.StartsWith($"\"{mine}\"", Said());
+
+            // So does one that isn't written in the usual way.
+            foreach (var command in new[] { @"C:\Tools\Other.exe ""%1""", @"""Other.exe"" ""%1""" })
+            {
+                using (var its = Registry.CurrentUser.CreateSubKey(key + @"\shell\open\command")) its.SetValue("", command);
+                LinkType.Sync(true, mine, key);
+                LinkType.Sync(false, mine, key);
+                Assert.Equal(command, Said());
+            }
         }
         finally
         {
