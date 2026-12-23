@@ -47,6 +47,9 @@
                  AutomationProperties.Name="{Binding Who, Mode=OneTime}" />
           <TextBlock Text="{Binding PartText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding PartText, Converter={StaticResource HasText}}" />
           <TextBlock x:Name="AnswerText" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+          <!-- The keyboard has Ctrl+Enter on the step for this. -->
+          <Button x:Name="HelperButton" Content="{Binding HelperText}" Click="OpenHelpers" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter"
+                  AutomationProperties.Name="{Binding HelperSpoken}" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
           <!-- The keyboard has Enter on the step for this. -->
           <Button x:Name="MoreButton" Content="{Binding MoreText}" Click="ToggleRow" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0"
                   AutomationProperties.Name="{Binding MoreSpoken}" Visibility="{Binding HasMore, Converter={StaticResource Shown}}" />
@@ -55,6 +58,7 @@
 
       <Style x:Key="StepItem" TargetType="ListBoxItem">
         <Setter Property="AutomationProperties.Name" Value="{Binding Spoken, Mode=OneWay}" />
+        <Setter Property="AutomationProperties.HelpText" Value="{Binding HelperHelp, Mode=OneWay}" />
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <!-- The usual one is black, also on a dark window. -->
@@ -137,6 +141,7 @@
             </DockPanel>
             <Button Content="_Previous" Click="FindPrevious" IsEnabled="{Binding CanStep}" ToolTip="Shift+F3" Margin="0,2,8,2" AutomationProperties.Name="Previous place" />
             <Button x:Name="NextButton" Content="_Next" Click="FindNext" IsEnabled="{Binding CanStep}" ToolTip="F3" Margin="0,2,12,2" AutomationProperties.Name="Next place" />
+            <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" Margin="0,2,12,2" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
             <TextBlock x:Name="FoundText" Text="{Binding FoundText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </WrapPanel>
         </StackPanel>
@@ -156,7 +161,7 @@
             <ContextMenu Opened="ScaleMenu">
               <MenuItem Header="_Link to this conversation" Click="CopyLink" IsEnabled="{Binding CanLink, Mode=OneTime}" ToolTip="Opens it in OmniGraft on this PC. The link holds no text, name or path" />
               <MenuItem x:Name="StepLinkItem" Header="Link to the selected _step" Click="CopyStepLink" />
-              <MenuItem Header="_ID" Click="CopyId" />
+              <MenuItem Header="_ID" Click="CopyId" IsEnabled="{Binding CanCopyId, Mode=OneTime}" />
               <MenuItem Header="_File path" Click="CopyPath" />
             </ContextMenu>
           </Button.ContextMenu>
@@ -172,6 +177,7 @@
       <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,12,0,4" Visibility="{Binding Problem, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
       <TextBlock x:Name="StateText" Text="{Binding State}" TextWrapping="Wrap" Margin="0,12,0,4" Visibility="{Binding State, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock x:Name="LostText" Text="{Binding Lost}" TextWrapping="Wrap" Margin="0,10,0,2" Visibility="{Binding Lost, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Assertive" />
+      <TextBlock x:Name="HelpersProblemText" Text="{Binding HelpersProblem}" TextWrapping="Wrap" Margin="0,10,0,2" Visibility="{Binding HelpersProblem, Converter={StaticResource HasText}}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock Text="{Binding Midway}" Style="{StaticResource Quiet}" Margin="0,10,0,2" Visibility="{Binding Midway, Converter={StaticResource HasText}}" />
     </StackPanel>
     <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->

@@ -58,14 +58,15 @@ internal sealed class StepRow : Observable
 {
     private readonly string time;
 
-    public StepRow(ChatStep step, int number, Provider provider, string time)
+    /// Asker is who sent a prompt.
+    public StepRow(ChatStep step, int number, Provider provider, string time, string asker = "You")
     {
         (Step, Number, this.time) = (step, number, time);
         var name = ChatModel.OneLine(step.Name, 200);
         string Named(string what) => name.Length > 0 ? $"{what}: {name}" : what;
         Who = step.Kind switch
         {
-            StepKind.Prompt => "You",
+            StepKind.Prompt => asker,
             StepKind.Reply => Providers.Label(provider),
             StepKind.Thinking => Providers.Label(provider) + ", thinking",
             StepKind.Command => Named("Command"),
@@ -94,6 +95,13 @@ internal sealed class StepRow : Observable
         Result = result;
         if (result.Text.Length > 0) Texts = [.. Texts, new(result)];
     }
+
+    /// The helper agents this step started.
+    public IReadOnlyList<Chat> Helpers { get; private set; } = [];
+    public string HelperHelp => Helpers.Count > 0 ? "Ctrl+Enter opens what was started" : "";
+    public string HelperText => Helpers.Count switch { 0 => "", 1 => "Open helper agent", _ => $"Helper agents ({Helpers.Count:N0})…" };
+    public string HelperSpoken => Helpers.Count == 1 ? $"Open helper agent: {ChatModel.OneLine(Helpers[0].Title, 200)}" : $"Show {Helpers.Count:N0} helper agents";
+    public void ShowHelpers(IReadOnlyList<Chat> helpers) { if (helpers.Count + Helpers.Count == 0) return; Helpers = helpers; Changed(""); }
 
     /// Shows more than the first lines, or the picture larger.
     public bool IsOpen { get; private set; }
@@ -154,7 +162,7 @@ internal sealed class StepRow : Observable
     public void ResizePicture() => (IsOpen, picture) = (!IsOpen, null);
 
     /// One line for a screen reader.
-    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, time, Failed ? "Failed" : "" }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
+    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, time, Failed ? "Failed" : "", Helpers.Count switch { 0 => "", 1 => "started a helper agent", var many => $"started {many:N0} helper agents" } }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
     public override string ToString() => Spoken;
 }
 
@@ -183,7 +191,7 @@ internal sealed class ChatModel : Observable
     {
         (this.backend, Chat, wanted, this.words) = (backend, chat, place, words);
         this.now = now ?? (() => DateTimeOffset.Now);
-        Title = OneLine(chat.Title, 300) is { Length: > 0 } title ? title : "Conversation without a title";
+        Title = OneLine(chat.Title, 300) is { Length: > 0 } title ? title : chat.Helper is null ? "Conversation without a title" : HelpersModel.Untitled;
         About = Describe(chat, this.now());
     }
 
@@ -259,10 +267,12 @@ internal sealed class ChatModel : Observable
             wanted = null;
             (all, rowOf, Selected) = (rows, places, null);
             Prompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
-            Midway = text.StartsMidway ? "The beginning is in another conversation that isn’t on this PC." : "";
+            Midway = text.StartsMidway ? "The beginning is in another conversation that isn’t on this PC."
+                : Chat is { Helper: not null, Home.Provider: Provider.ChatGpt } ? "Codex saves the task of a helper agent encrypted, so it can’t be shown." : "";
             Lost = found && !places.ContainsKey(place!.Value) ? "The step you asked for isn’t there any more." : "";
             IsReading = false;
             ShowRows();
+            _ = LookAtHelpersAsync(rows);
             finding = FindAsync(TimeSpan.Zero, place);
             if (rows.Count == 0) Problem = $"OmniGraft can’t read this conversation. It may be from a newer version of {AppName}.";
             else if (place is { } at && rowOf.ContainsKey(at)) await GoAsync(at, found);
@@ -287,6 +297,8 @@ internal sealed class ChatModel : Observable
     private (IReadOnlyList<StepRow> Rows, Dictionary<StepPlace, StepRow> Places) Join(IReadOnlyList<ChatStep> steps)
     {
         var (rows, places, calls, today) = (new List<StepRow>(), new Dictionary<StepPlace, StepRow>(), new Dictionary<string, StepRow>(), now());
+        // The records don’t say that a person wrote to a helper, and mostly it is the agent that started it.
+        var asker = Chat.Helper is null ? "You" : "Task";
         var days = steps.Where(s => s.At is not null).Select(s => Wording.Here(s.At!.Value, today).Date).Distinct().Take(2).Count();
         foreach (var step in steps)
         {
@@ -294,13 +306,53 @@ internal sealed class ChatModel : Observable
             else
             {
                 var time = step.At is not { } at ? "" : days > 1 ? $"{Wording.Day(at, today)}, {Clock(at, today)}" : Clock(at, today);
-                rows.Add(row = new(step, rows.Count, Chat.Home.Provider, time));
+                rows.Add(row = new(step, rows.Count, Chat.Home.Provider, time, asker));
+                if (step.Kind == StepKind.Prompt && Chat.Helper is not null) asker = "Message to the helper agent";
                 if (step.Kind is StepKind.Command or StepKind.Change && step.Call.Length > 0) calls[step.Call] = row;
             }
             places.TryAdd(step.Place, row);
         }
         return (rows, places);
     }
+
+    /// The helper agents this conversation started, oldest first.
+    public IReadOnlyList<Chat> Helpers { get; private set; } = [];
+    public string HelpersText => Helpers.Count > 0 ? $"Helper _agents ({Helpers.Count:N0})…" : "";
+    public string HelpersProblem { get; private set => Set(ref field, value); } = "";
+
+    /// Beside the reading, which never waits for this.
+    private async Task LookAtHelpersAsync(IReadOnlyList<StepRow> rows)
+    {
+        try
+        {
+            var (helpers, starts) = await Task.Run(() =>
+            {
+                var calls = new Dictionary<string, StepRow>();
+                foreach (var row in rows) if (row.Step.Call.Length > 0) calls.TryAdd(row.Step.Call, row);
+                var found = backend.HelpersOf(Chat, calls.Keys, closed.Token);
+                var workflows = rows.Where(r => r.Step is { Kind: StepKind.Command, Name: "Workflow" } && r.Result is not null).ToList();
+                // A long result is only read in part, and what it names can be further on.
+                var results = new Dictionary<StepRow, string>();
+                string ResultOf(StepRow row) => results.TryGetValue(row, out var whole) ? whole
+                    : results[row] = row.Result!.IsCut ? backend.ReadStep(Chat, row.Result.Place) ?? row.Result.Text : row.Result.Text;
+                // A workflow that was run on after a stop is named by several commands. The first one started it.
+                return (found, found.Where(h => h.Helper!.Call.Length > 0).GroupBy(h => h.Helper!.Call)
+                    .Select(g => (Row: calls.GetValueOrDefault(g.Key) ?? workflows.FirstOrDefault(w => ResultOf(w).Contains(g.Key)), Its: g.ToList())).Where(s => s.Row is not null).ToList());
+            });
+            // Read again meanwhile.
+            if (all != rows || closed.IsCancellationRequested) return;
+            (Helpers, HelpersProblem) = (helpers, "");
+            foreach (var step in starts.GroupBy(s => s.Row!)) step.Key.ShowHelpers(step.SelectMany(s => s.Its).ToList());
+            Changed(nameof(HelpersText));
+        }
+        catch (OperationCanceledException) when (closed.IsCancellationRequested) { }
+        catch (Exception) { if (all == rows) HelpersProblem = "The helper agents couldn’t be read. Press F5 to try again."; }
+    }
+
+    /// A list of helpers of this conversation. Its is what the person asked for, such as those of one step.
+    public HelpersModel ListHelpers(IReadOnlyList<Chat> its) => new(backend, Title, Helpers, its, now, uses);
+    /// Counted already, for the next list.
+    private readonly Dictionary<string, HelperUse?> uses = [];
 
     private static string Clock(DateTimeOffset at, DateTimeOffset now) => Wording.Here(at, now).ToString("t");
 
@@ -311,7 +363,7 @@ internal sealed class ChatModel : Observable
         if (chat.Started is { } start)
             last = Wording.Here(start, now).Date == Wording.Here(chat.Last, now).Date ? $"{Wording.Day(start, now)}, {Clock(start, now)} to {Clock(chat.Last, now)}"
                 : $"{Wording.Day(start, now)}, {Clock(start, now)} to {last}";
-        return string.Join(" · ", new[] { Title(chat.Home), chat.ListedBy is { } other ? $"listed by {Title(other)}" : "", OneLine(chat.Folder, 300), OneLine(chat.Branch, 100), chat.Archived ? "archived" : "", last }.Where(p => p.Length > 0));
+        return string.Join(" · ", new[] { chat.Helper is null ? "" : "Helper agent", Title(chat.Home), chat.ListedBy is { } other ? $"listed by {Title(other)}" : "", OneLine(chat.Folder, 300), OneLine(chat.Branch, 100), chat.Archived ? "archived" : "", last }.Where(p => p.Length > 0));
     }
 
     /// Shows a step, also when its kind is hidden. Open shows all of its text, because the words can be in what was left out.
@@ -412,6 +464,8 @@ internal sealed class ChatModel : Observable
         // An older part of the conversation is gone.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
+    /// Claude's helpers have none of their own.
+    public bool CanCopyId => Chat is { Helper: null } or { Home.Provider: not Provider.Claude };
     public bool CanLink => ChatLink.To(Chat) is not null;
 
     private bool saving;

@@ -40,6 +40,10 @@ internal interface IBackend
     /// The conversations in an account's folder. Read anew each time.
     ChatList LoadChats(Account account, CancellationToken cancel);
     ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel);
+    /// Calls are those the steps of the chat have.
+    IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel);
+    /// Hands over each from another thread, with null when nothing is recorded.
+    void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel);
     /// The whole text of a step that was cut, or null when it is gone.
     string? ReadStep(Chat chat, StepPlace place);
     byte[]? ReadPicture(Chat chat, StepPlace place);
@@ -196,6 +200,8 @@ internal sealed class LiveBackend : IBackend
 
     public ChatList LoadChats(Account account, CancellationToken cancel) => ChatFiles.List(account, cancel);
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
+    public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => ChatFiles.Helpers(chat, calls, cancel);
+    public void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => ChatFiles.CountHelpers(helpers, counted, cancel);
     public string? ReadStep(Chat chat, StepPlace place) => ChatFiles.Step(chat, place);
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatFiles.Picture(chat, place);
     public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) => ChatFiles.EachWhole(chat, use, progress, cancel);

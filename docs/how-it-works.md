@@ -383,7 +383,7 @@ them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_u
   as long as the original is still there and the copy wasn't continued in Codex.
 - **Antigravity:** `conversation_summaries.db` and the texts under `brain`, in `.gemini` of each account's home folder.
 
-Folders added under **Tokens and cost > More > Other folders** are included. Helper agents that a conversation started are left out.
+Folders added under **Tokens and cost > More > Other folders** are included. Helper agents that a conversation started aren’t in the list, but open from that conversation.
 
 Every file is opened only for reading, so a tool can go on writing to it. For the list, it reads only as much of a
 file as it needs for the title, folder and times: usually the beginning and end of a Claude chat, or all of a small one, and at
@@ -397,6 +397,11 @@ keeps no index. All words must be in the same step, in any order. Words in quote
 
 Each conversation opens in a window of its own. All of its text is shown as plain text: nothing in it can become a link, load
 anything or run. Pictures are shown only if they are saved in the conversation. **Copy steps** puts the chosen steps on the Windows clipboard.
+
+Claude Code and Codex can start **helper agents**, and keep a record of each one’s work. The step that started one has a button to read it, and
+**Helper agents** at the top lists all of a conversation, with the model and tokens of each. Claude’s are in the folder `subagents` beside the conversation,
+also those of a workflow. Codex’s are among its other records, and are found by the step that started them. Codex saves the task it gave a helper agent encrypted, so only its work can be shown.
+The tokens are counted while the list is open and aren’t saved. A helper agent can’t be continued or linked to by itself. Those of Antigravity aren’t shown.
 
 **Save as** writes a file where you choose: a web page or text of the conversation, or a picture of the chosen steps. Untick
 a kind of step under **Show** to leave it out. Page and text hold the whole text of all other steps, also what is folded in the window. They start

@@ -196,7 +196,7 @@ internal partial class MainWindow : Window
             // Its record was moved, such as when Codex archives it, and the window would look for it in the old place.
             open.Close();
         }
-        var reader = new ChatWindow(model.Conversation(chat, words, place)) { Owner = this };
+        var reader = new ChatWindow(model.Conversation(chat, words, place)) { Owner = this, OpenChat = OpenChat };
         readers[chat.Key] = reader;
         reader.Closed += (_, _) => readers.Remove(chat.Key);
         reader.Show();

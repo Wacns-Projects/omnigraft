@@ -14,6 +14,8 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     public Account? ListedBy { get; init; }
     /// Why it can only be read, such as a chat of the Claude app's own agents. Null when it can be continued.
     public string? OnlyRead { get; init; }
+    /// Set when it is the work of a helper agent, which is a record of its own but no conversation in the list.
+    public Helper? Helper { get; init; }
 
     /// The folder of the project. Agents work in copies of it, which belong to it.
     public string Project => TokenRecords.ProjectOf(Folder);
@@ -21,6 +23,13 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// The same chat after another look. The id alone isn't enough, because another folder can hold a copy.
     public string Key => $"{Home.Provider}|{Files.Full(TokenRecords.Home(Home))}|{Id}".ToUpperInvariant();
 }
+
+/// <summary>An agent that worked for a conversation. Call is what its step has, or the id of a workflow, which is in the result of its command.
+/// Kind is the sort of agent, and Workflow the name of the one it was part of. Each can be "".</summary>
+public sealed record Helper(string Call, string Kind = "", string Workflow = "");
+
+/// <summary>What a helper used. Model is the one with the most tokens.</summary>
+public sealed record HelperUse(string Model, long Tokens);
 
 /// <summary>The chats of one account. Copies counts those of Codex that were left out because their original in Claude is still here.</summary>
 public sealed record ChatList(IReadOnlyList<Chat> Chats, int Unreadable = 0, int Copies = 0);
@@ -57,6 +66,8 @@ internal sealed record ChatPart(string File, long Until = long.MaxValue, bool St
 /// found can be shown too.</summary>
 internal abstract class ChatReader
 {
+    protected const string OnlyWithItsChat = "A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.";
+
     public static ChatReader For(Provider provider) => provider switch
     {
         Provider.Claude => new ClaudeChats(),
@@ -69,6 +80,9 @@ internal abstract class ChatReader
 
     /// A file that can't be read is counted and never stops the rest. A missing folder means no chats.
     public abstract ChatList List(Account account, CancellationToken cancel);
+
+    /// The helpers of a chat, or of another helper, oldest first. Calls are those its steps have.
+    public virtual IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => [];
 
     /// The files the chat is made of, oldest first.
     public virtual IReadOnlyList<ChatPart> Parts(Chat chat) => [new(chat.File)];
@@ -91,6 +105,28 @@ public static class ChatFiles
     internal const int LongestText = 4000;
 
     public static ChatList List(Account account, CancellationToken cancel) => ChatReader.For(account.Provider).List(account, cancel);
+
+    public static IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) =>
+        ChatReader.For(chat.Home.Provider).Helpers(chat, calls, cancel);
+
+    /// Counts the tokens of helpers on several threads, and hands over each as soon as it is done: null when they aren't recorded. Nothing is saved.
+    public static void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => Crew.ForEach(helpers, helper =>
+    {
+        HelperUse? use = null;
+        try
+        {
+            // A reply is saved several times, also in a file the helper went on in, and the fullest count is the right one.
+            var replies = ChatReader.For(helper.Home.Provider).Parts(helper).SelectMany(part =>
+            {
+                using var stream = Open(part.File, out _);
+                return TokenRecords.Read(helper.Home.Provider, part.File, stream, 0, "", cancel).Uses;
+            }).GroupBy(u => u.Id).Select(g => g.MaxBy(u => u.Use.Total).Use).ToList();
+            if (replies.Count > 0) use = new(replies.GroupBy(r => r.Model).MaxBy(g => g.Sum(r => r.Total))!.Key, replies.Sum(r => r.Total));
+        }
+        // One that is damaged or gone never ends the count.
+        catch (Exception e) when (e is not OperationCanceledException) { }
+        counted(helper, use);
+    }, cancel);
 
     public static ChatText Read(Chat chat, IProgress<double> progress, CancellationToken cancel)
     {

@@ -363,6 +363,55 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    [Theory]
+    [InlineData(1, 560)]
+    [InlineData(2.25, 360)]
+    public void Helper_agents_open_from_their_step_and_from_the_list(double scale, double width) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new DemoBackend();
+            var chat = backend.LoadChats(backend.Accounts().First(a => a is { Provider: Provider.Claude, IsDefault: true }), default).Chats[0];
+            var model = new ChatModel(backend, chat);
+            var opened = new List<Chat>();
+            var window = new ChatWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c) };
+            window.Show();
+            await Until(window, () => model.HelpersText.Length > 0);
+            await SettleReader(window);
+
+            var one = model.Rows.Single(r => r.Helpers.Count == 1);
+            await model.GoAsync(one.Step.Place);
+            await SettleReader(window);
+            var button = Inside<Button>(RowOf(window, one)).Single(b => b.Content is "Open helper agent");
+            Assert.True(button.IsVisible);
+            button.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal("h1", Assert.Single(opened).Helper!.Call);
+
+            var many = model.Rows.Single(r => r.Helpers.Count == 3);
+            await model.GoAsync(many.Step.Place);
+            await SettleReader(window);
+            Inside<Button>(RowOf(window, many)).Single(b => b.Content is "Helper agents (3)…").RaiseEvent(new(ButtonBase.ClickEvent));
+            var list = Assert.Single(window.OwnedWindows.OfType<HelpersWindow>());
+            list.Width = width;
+            var helpers = (HelpersModel)list.DataContext;
+            await Until(list, () => helpers.Status.Contains("in all"));
+            Assert.Equal(3, helpers.Rows.Count);
+            ((Button)list.FindName("AllButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+            await Settle(list);
+            Assert.Equal(5, helpers.Rows.Count);
+            Assert.False(((Button)list.FindName("AllButton")).IsVisible);
+            Assert.True(((ListBox)list.FindName("List")).ActualHeight > 60);
+            helpers.Selected = helpers.Rows[1];
+            ((Button)list.FindName("OpenButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal("h2", opened[^1].Helper!.Call);
+            window.Close();
+            Assert.False(list.IsVisible);
+        }
+        finally { TextSize.Scale = before; }
+    }, "en-US");
+
     [Fact]
     public void A_link_the_id_and_the_path_can_be_copied() => OnWindowThread(async () =>
     {

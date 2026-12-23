@@ -120,6 +120,11 @@ internal class DemoBackend : IBackend
     public void OfferLinks(bool on) { }
     public ChatList LoadChats(Account account, CancellationToken cancel) => DemoChats.List(account);
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => DemoChats.Read(chat);
+    public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => DemoChats.Helpers(chat);
+    public void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel)
+    {
+        foreach (var (helper, i) in helpers.Select((h, i) => (h, i))) counted(helper, i == 3 ? null : new("claude-opus-5-5", 410_000 + i * 1_370_000));
+    }
     public string? ReadStep(Chat chat, StepPlace place) => DemoChats.Step(chat, place);
     public byte[]? ReadPicture(Chat chat, StepPlace place) => DemoChats.Picture();
     public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) => DemoChats.EachWhole(chat, use);

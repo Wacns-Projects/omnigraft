@@ -189,7 +189,7 @@ internal sealed class ClaudeChats : ChatReader
                 default: return;
             }
             if (FirstPrompt.Length > 0) return;
-            foreach (var (step, _) in StepsOf(line))
+            foreach (var (step, _) in StepsOf(line, false))
             {
                 if (step.Kind == StepKind.Prompt) { FirstPrompt = Tidy(step.Text); return; }
                 if (command.Length == 0 && step is { Kind: StepKind.Note, Name: TypedCommand }) command = Tidy(step.Text);
@@ -222,20 +222,58 @@ internal sealed class ClaudeChats : ChatReader
 
     public override Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part)
     {
-        var seen = new HashSet<string>();
-        return line => line.Field("uuid").Text() is { } id && !seen.Add(id) ? [] : StepsOf(line).Select(s => s.Step);
+        var (seen, helper) = (new HashSet<string>(), IsHelper(part.File));
+        return line => line.Field("uuid").Text() is { } id && !seen.Add(id) ? [] : StepsOf(line, helper).Select(s => s.Step);
+    }
+
+    /// Beside a chat is a folder with its id, and in that one the helpers: the ones it started by themselves, and those of each workflow together.
+    private const string Helping = "subagents", HelperName = "agent-", OfWorkflow = "wf_";
+
+    private static bool IsHelper(string file) => Path.GetFileName(file).StartsWith(HelperName, StringComparison.OrdinalIgnoreCase)
+        && file.Contains($"{Path.DirectorySeparatorChar}{Helping}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase);
+
+    public override IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel)
+    {
+        // All of a conversation are together, also those a helper started.
+        var folder = IsHelper(chat.File) ? chat.File[..chat.File.LastIndexOf($"{Path.DirectorySeparatorChar}{Helping}{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)]
+            : Path.Combine(Path.GetDirectoryName(chat.File)!, Path.GetFileNameWithoutExtension(chat.File));
+        var inside = Path.Combine(folder, Helping);
+        if (!Directory.Exists(inside) || Files.IsLink(folder) || Files.IsLink(inside)) return [];
+        var (self, workflows, found) = (IsHelper(chat.File) ? IdOf(chat.File) : null, new Dictionary<string, string>(), new List<Chat>());
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var file in new DirectoryInfo(inside).EnumerateFiles(HelperName + "*.jsonl", options))
+        {
+            cancel.ThrowIfCancellationRequested();
+            var about = About(Path.ChangeExtension(file.FullName, ".meta.json"));
+            if (self is not null && about.Field("parentAgentId").Text() != self) continue;
+            var run = file.Directory!.Name.StartsWith(OfWorkflow) ? file.Directory.Name : "";
+            if (run.Length > 0 && !workflows.ContainsKey(run))
+                workflows[run] = (Files.IsLink(Path.Combine(folder, "workflows")) ? null : About(Path.Combine(folder, "workflows", run + ".json"))).Field("workflowName").Text() is { Length: > 0 } name ? OneLine(name) : "Without a name";
+            found.Add(new(chat.Home, $"{Path.GetFileName(folder)}/{Path.GetFileNameWithoutExtension(file.Name)}", file.FullName, OneLine(about.Field("description").Text() ?? ""), chat.Folder, file.LastWriteTimeUtc)
+            {
+                Size = file.Length, OnlyRead = OnlyWithItsChat,
+                Helper = new(run.Length > 0 ? run : about.Field("toolUseId").Text() ?? "", about.Field("agentType").Text() is { } kind and not "workflow-subagent" ? OneLine(kind) : "", run.Length > 0 ? workflows[run] : ""),
+            });
+        }
+        return found.OrderBy(h => h.Last).ThenBy(h => h.File, StringComparer.Ordinal).ToList();
+
+        // Never through a link, as with the folders.
+        static JsonElement? About(string file) => new FileInfo(file) is { Exists: true } info && !info.Attributes.HasFlag(FileAttributes.ReparsePoint) ? JsonFields.ReadFile(file) : null;
+        static string IdOf(string file) => Path.GetFileNameWithoutExtension(file)[HelperName.Length..];
     }
 
     public override byte[]? Picture(JsonElement line, int part) =>
-        StepsOf(line).Skip(part).Select(s => s.Image).FirstOrDefault() is { ValueKind: JsonValueKind.Object } source
+        // Only asked for a step that is shown.
+        StepsOf(line, true).Skip(part).Select(s => s.Image).FirstOrDefault() is { ValueKind: JsonValueKind.Object } source
             && source.Field("data") is { ValueKind: JsonValueKind.String } data && data.TryGetBytesFromBase64(out var bytes) ? bytes : null;
 
     private const string TypedCommand = "Command";
 
     /// The steps of a line in their order, and where the data of a picture is. It looks at nothing but this line, so that a step keeps its number.
-    private static IEnumerable<(ChatStep Step, JsonElement? Image)> StepsOf(JsonElement line)
+    private static IEnumerable<(ChatStep Step, JsonElement? Image)> StepsOf(JsonElement line, bool helper)
     {
-        if (IsTrue(line, "isSidechain")) return [];
+        // Older versions kept the work of helpers in the chat itself.
+        if (!helper && IsTrue(line, "isSidechain")) return [];
         var at = line.Field("timestamp").Date();
         var message = line.Field("message");
         try
@@ -279,7 +317,7 @@ internal sealed class ClaudeChats : ChatReader
 
     private static string NameOf(string text, string? sender) =>
         text.TrimStart().StartsWith(AppText.Interrupted) ? "Interrupted"
-        : sender switch { "task-notification" => "Background task", "peer" => "Message from another agent", _ => "Added by the app" };
+        : sender switch { "task-notification" => "Background task", "peer" or "coordinator" => "Message from another agent", _ => "Added by the app" };
 
     private static IEnumerable<(ChatStep, JsonElement?)> Answered(JsonElement? message, DateTimeOffset? at)
     {
