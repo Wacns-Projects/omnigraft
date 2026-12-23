@@ -1,0 +1,308 @@
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+public sealed class ChatModelTests
+{
+    public ChatModelTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
+    internal static readonly Chat Made = new(Account.Default(Provider.Claude), "1", @"X:\1.jsonl", "Fix the total", @"X:\shop", AppTests.Now);
+
+    internal static ChatStep Step(int number, StepKind kind, string text, string name = "", string call = "", bool failed = false) =>
+        new(kind, AppTests.Now.AddMinutes(number), name, text, new(Made.File, number, 0)) { Call = call, Failed = failed };
+
+    /// Prompt 0, thinking 1, two commands 2 and 3 whose results come the other way round, reply 6, picture 7, prompt 8, note 9.
+    private static List<ChatStep> Steps() =>
+    [
+        Step(0, StepKind.Prompt, "Why is the total wrong?"), Step(1, StepKind.Thinking, "Look at the cart."),
+        Step(2, StepKind.Command, "npm test", "Bash", "a"), Step(3, StepKind.Change, "- a\n+ b", "cart.ts", "b"),
+        Step(4, StepKind.Result, "Changed.", "", "b"), Step(5, StepKind.Result, "2 failed", "", "a", failed: true),
+        Step(6, StepKind.Reply, "It is fixed."), Step(7, StepKind.Picture, "", "cart.png"), Step(8, StepKind.Prompt, "Thanks. Round it too."), Step(9, StepKind.Note, "What was done so far", "Shortened here"),
+    ];
+
+    private static (ChatModel Model, FakeBackend Backend) Open(List<ChatStep> steps, string words = "", StepPlace? place = null, bool midway = false)
+    {
+        var backend = new FakeBackend { Reading = _ => new(steps, midway) };
+        return (new(backend, Made, words, place, () => AppTests.Now) { Pause = TimeSpan.Zero }, backend);
+    }
+
+    [Fact]
+    public async Task A_command_and_its_result_are_one_row()
+    {
+        var (model, _) = Open(Steps());
+        await model.ReadAsync();
+        Assert.Equal(["You", "Command: Bash", "File change: cart.ts", "Claude", "Picture: cart.png", "You", "Shortened here"], model.Rows.Select(r => r.Who));
+        Assert.Equal(["npm test", "2 failed"], model.Rows[1].Texts.Select(t => t.Short));
+        Assert.True(model.Rows[1].Failed);
+        Assert.Contains("Failed, npm test, 2 failed", model.Rows[1].Spoken);
+        Assert.False(model.Rows[2].Failed);
+        // What the app added is only named until somebody asks.
+        Assert.Equal(("", true, "Show the text"), (model.Rows[6].Texts[0].Short, model.Rows[6].HasMore, model.Rows[6].MoreText));
+        Assert.Equal(2, model.Prompts.Count);
+        Assert.True(model.IsReady);
+    }
+
+    [Fact]
+    public async Task A_result_without_its_command_and_two_with_one_name_stay()
+    {
+        var (model, _) = Open([Step(0, StepKind.Result, "alone", "", "x"), Step(1, StepKind.Command, "c", "Bash", "y"), Step(2, StepKind.Result, "one", "", "y"), Step(3, StepKind.Result, "two", "", "y")]);
+        await model.ReadAsync();
+        Assert.Equal(["Result", "Command: Bash", "Result"], model.Rows.Select(r => r.Who));
+    }
+
+    [Fact]
+    public async Task Kinds_can_be_hidden()
+    {
+        var (model, _) = Open(Steps());
+        await model.ReadAsync();
+        model.ShowsThinking = true;
+        Assert.Contains(model.Rows, r => r.Who == "Claude, thinking");
+        (model.ShowsMessages, model.ShowsCommands, model.ShowsPictures, model.ShowsThinking) = (false, false, false, false);
+        Assert.Equal("File change: cart.ts", Assert.Single(model.Rows).Who);
+        model.ShowsChanges = false;
+        Assert.Empty(model.Rows);
+        Assert.NotEqual("", model.State);
+        // Going to a hidden prompt shows it.
+        await model.GoToPromptAsync(back: false);
+        Assert.Equal((true, 0), (model.ShowsMessages, model.Selected!.Number));
+        await model.GoToPromptAsync(back: false);
+        Assert.Equal("Thanks. Round it too.", model.Selected.Step.Text);
+        await model.GoToPromptAsync(back: false);
+        Assert.Equal("Thanks. Round it too.", model.Selected.Step.Text);
+        await model.GoToPromptAsync(back: true);
+        Assert.Equal(0, model.Selected.Number);
+        Assert.Equal("", model.State);
+    }
+
+    [Fact]
+    public async Task Find_goes_round_and_opens_text_that_was_cut()
+    {
+        var steps = Steps();
+        steps[5] = steps[5] with { IsCut = true };
+        var (model, backend) = Open(steps);
+        backend.WholeSteps[steps[5].Place] = "2 failed and much more total";
+        // The last place was written after the conversation was read.
+        backend.Finding = _ => [steps[0].Place, steps[1].Place, steps[5].Place, steps[5].Place, new(Made.File, 99, 0)];
+        await model.ReadAsync();
+        var moves = new List<(int, StepPlace?)>();
+        model.Moved += (row, place) => moves.Add((row.Number, place));
+        model.Words = "total";
+        await model.StepAsync();
+        Assert.Equal(("1 of 3", true), (model.FoundText, model.CanStep));
+        // Thinking is hidden at first, but what is counted can be reached.
+        await model.StepAsync();
+        Assert.Equal(("2 of 3", true), (model.FoundText, model.ShowsThinking));
+        await model.StepAsync();
+        Assert.Equal(("3 of 3", true), (model.FoundText, model.Selected!.IsOpen));
+        Assert.Equal(["npm test", "2 failed and much more total"], model.Selected.Texts.Select(t => t.Whole));
+        await model.StepAsync();
+        await model.StepAsync(back: true);
+        Assert.Equal("3 of 3", model.FoundText);
+        Assert.Equal([(0, steps[0].Place), (1, steps[1].Place), (2, steps[5].Place), (0, steps[0].Place), (2, steps[5].Place)], moves);
+        // From where the person is now.
+        model.Selected = model.Rows[^1];
+        await model.StepAsync(back: true);
+        Assert.Equal("3 of 3", model.FoundText);
+        model.Words = "";
+        Assert.Equal(("", false), (model.FoundText, model.CanStep));
+    }
+
+    [Fact]
+    public async Task An_outdated_search_is_dropped()
+    {
+        var (model, backend) = Open(Steps());
+        using var slow = new ManualResetEventSlim();
+        using var begun = new ManualResetEventSlim();
+        backend.Finding = words =>
+        {
+            if (words != "a") return [];
+            begun.Set();
+            slow.Wait(TimeSpan.FromSeconds(10));
+            return [new(Made.File, 0, 0)];
+        };
+        await model.ReadAsync();
+        model.Words = "a";
+        await Task.Run(() => begun.Wait(TimeSpan.FromSeconds(10)));
+        model.Words = "ab";
+        await model.StepAsync();
+        slow.Set();
+        await Task.Delay(50);
+        Assert.Equal(("Nothing found", false), (model.FoundText, model.CanStep));
+        backend.Finding = _ => throw new IOException("Busy.");
+        model.Words = "abc";
+        await model.StepAsync();
+        Assert.StartsWith("The search didn’t work.", model.FoundText);
+    }
+
+    [Fact]
+    public async Task It_opens_at_the_place_a_search_found()
+    {
+        var steps = Steps();
+        var (model, backend) = Open(steps, "cart", steps[1].Place);
+        backend.Finding = _ => [steps[0].Place, steps[1].Place];
+        (StepRow? Row, StepPlace? Place) went = default;
+        model.Moved += (row, place) => went = (row, place);
+        await model.ReadAsync();
+        Assert.Equal((1, steps[1].Place, true, "2 of 2"), (went.Row!.Number, went.Place, model.ShowsThinking, model.FoundText));
+    }
+
+    [Fact]
+    public async Task Reading_again_keeps_the_place_and_the_kinds()
+    {
+        var steps = Steps();
+        var (model, backend) = Open(steps);
+        await model.ReadAsync();
+        model.ShowsPictures = false;
+        await model.GoAsync(steps[8].Place);
+        steps.Add(Step(10, StepKind.Reply, "More"));
+        await model.ReadAsync();
+        Assert.Equal((steps[8].Place, false, "More"), (model.Selected!.Step.Place, model.ShowsPictures, model.Rows[^1].Step.Text));
+        // What was read stays when it can't be read again.
+        backend.Reading = _ => throw new FileNotFoundException();
+        await model.ReadAsync();
+        Assert.StartsWith("This conversation isn’t on the PC any more.", model.Problem);
+        Assert.Equal(("More", false), (model.Rows[^1].Step.Text, model.IsReading));
+    }
+
+    [Fact]
+    public async Task What_cannot_be_read_is_said()
+    {
+        var (model, _) = Open([], midway: true);
+        await model.ReadAsync();
+        Assert.Equal("OmniGraft can’t read this conversation. It may be from a newer version of Claude Code.", model.Problem);
+        Assert.StartsWith("The beginning is in another", model.Midway);
+        (model, var backend) = Open([Step(0, StepKind.Reply, "cut") with { IsCut = true }]);
+        await model.ReadAsync();
+        await model.ToggleAsync(model.Rows[0]);
+        Assert.Equal(("The rest isn’t on the PC any more.", false), (model.Rows[0].Answer, model.Rows[0].IsOpen));
+        Assert.EndsWith("cut…", await model.CopyAsync(model.Rows));
+        backend.WholeSteps[new(Made.File, 0, 0)] = "cut no more";
+        await model.ToggleAsync(model.Rows[0]);
+        Assert.Equal(("", "cut no more"), (model.Rows[0].Answer, model.Rows[0].Texts[0].Whole));
+        Assert.EndsWith("cut no more", await model.CopyAsync(model.Rows));
+        await model.ToggleAsync(model.Rows[0]);
+        Assert.Equal(("", false), (model.Rows[0].Texts[0].Whole, model.Rows[0].IsOpen));
+    }
+
+    [Fact]
+    public async Task A_slow_text_does_not_take_somebody_back_who_went_on()
+    {
+        var steps = Steps();
+        steps[0] = steps[0] with { IsCut = true };
+        var (model, backend) = Open(steps);
+        backend.WholeSteps[steps[0].Place] = "the whole text";
+        await model.ReadAsync();
+        var moves = 0;
+        model.Moved += (_, _) => moves++;
+        // The row is opened on this thread, just before going there. Somebody chooses another one meanwhile.
+        model.Rows[0].PropertyChanged += (_, _) => model.Selected = model.Rows[^1];
+        await model.GoAsync(steps[0].Place, open: true);
+        Assert.Equal((0, model.Rows[^1]), (moves, model.Selected));
+    }
+
+    [Fact]
+    public async Task A_huge_text_shows_the_part_with_the_words()
+    {
+        var (model, backend) = Open([Step(0, StepKind.Reply, "x") with { IsCut = true }]);
+        var place = new StepPlace(Made.File, 0, 0);
+        backend.WholeSteps[place] = new string('a', 1_000_000) + "needle" + new string('b', 1_000_000);
+        backend.Finding = _ => [place];
+        await model.ReadAsync();
+        var row = model.Rows[0];
+        await model.ToggleAsync(row);
+        Assert.Equal((ChatModel.LongestShown, true, false), (row.Texts[0].Whole.Length, row.PartText.Length > 0, row.Texts[0].Whole.Contains("needle")));
+        model.Words = "needle";
+        await model.StepAsync();
+        Assert.Contains("needle", row.Texts[0].Whole);
+        Assert.Contains("needle", await model.CopyAsync([row]));
+    }
+
+    [Fact]
+    public async Task Closing_the_window_drops_the_answer()
+    {
+        var (model, backend) = Open(Steps());
+        backend.Reading = _ => { model.Close(); return new(Steps(), false); };
+        await model.ReadAsync();
+        Assert.Empty(model.Rows);
+        Assert.Equal("", model.Problem);
+    }
+
+    private static byte[] Png(int width, int height)
+    {
+        var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(width, height, 300, 300, PixelFormats.Gray8, null, new byte[width * height], width)) } };
+        using var stream = new MemoryStream();
+        png.Save(stream);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public async Task Only_the_last_pictures_are_kept()
+    {
+        var (model, backend) = Open(Enumerable.Range(0, 30).Select(n => Step(n, StepKind.Picture, "")).ToList());
+        backend.ChatPicture = Png(2000, 100);
+        await model.ReadAsync();
+        Assert.All(model.Rows, r => Assert.Equal("Loading the picture…", r.PictureText));
+        for (var i = 0; i < 25; i++)
+        {
+            await model.SeeAsync([model.Rows[i]]);
+            // One that is looked at now and then stays.
+            await model.SeeAsync([model.Rows[0]]);
+        }
+        Assert.Equal(ChatModel.MostPictures, model.Rows.Count(r => r.Picture is not null));
+        Assert.True(model.Rows[0].Picture is not null && model.Rows[24].Picture is not null && model.Rows[1].Picture is null);
+        var row = model.Rows[24];
+        Assert.Equal((ChatModel.SmallWidth * 2, ChatModel.SmallWidth, "Show larger"), (row.Picture!.PixelWidth, row.PictureWidth, row.MoreText));
+        await model.ToggleAsync(row);
+        Assert.Equal((ChatModel.LargeWidth, ChatModel.LargeWidth, "Show smaller"), (row.Picture!.PixelWidth, row.PictureWidth, row.MoreText));
+        // More on screen than are kept must not load each other away for ever.
+        await model.SeeAsync(model.Rows).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.All(model.Rows, r => Assert.NotNull(r.Picture));
+    }
+
+    [Fact]
+    public async Task A_broken_picture_shows_words()
+    {
+        foreach (var bytes in new byte[]?[] { null, [], [1, 2, 3], Png(40, 40)[..60], "<svg xmlns='http://www.w3.org/2000/svg'><image href='http://example.com/a.png'/></svg>"u8.ToArray() })
+        {
+            var (model, backend) = Open([Step(0, StepKind.Picture, "")]);
+            backend.ChatPicture = bytes;
+            await model.ReadAsync();
+            await model.SeeAsync(model.Rows);
+            Assert.Equal(("This picture can’t be shown.", false, false), (model.Rows[0].PictureText, model.Rows[0].HasMore, model.Rows[0].NeedsPicture));
+        }
+    }
+
+    [Theory]
+    [InlineData("the TOTAL is", "total", 4, 5)]
+    [InlineData("one two three", "three one", 8, 5)]
+    [InlineData("one two three", "zero \"two three\"", 4, 9)]
+    public void The_words_are_marked(string text, string words, int start, int length) => Assert.Equal((start, length), ChatModel.Mark(text, words));
+
+    [Fact]
+    public void Long_text_begins_with_a_few_lines()
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, 50));
+        var text = new StepText(Step(0, StepKind.Result, lines));
+        Assert.Equal((string.Join("\n", Enumerable.Range(1, 8)) + "…", true), (text.Short, text.HasMore));
+        Assert.False(new StepText(Step(0, StepKind.Reply, lines)).HasMore);
+        Assert.Equal(599, new StepText(Step(0, StepKind.Command, new string('x', 599) + "😀")).Short.Length - 1);
+    }
+
+    [Fact]
+    public void About_names_the_account_and_the_folder()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = new("en-GB");
+        try
+        {
+            var model = new ChatModel(new FakeBackend(), Made with { Title = " ", Branch = "main", Started = AppTests.Now.AddHours(-1) }, now: () => AppTests.Now);
+            Assert.Equal(("Conversation without a title", @"Claude: Default · X:\shop · main · 14 May, 09:00 to 10:00"), (model.Title, model.About));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+}

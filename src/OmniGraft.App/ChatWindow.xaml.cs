@@ -1,0 +1,318 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Shows one conversation, only to read it.</summary>
+internal partial class ChatWindow : Window
+{
+    private readonly ChatModel model;
+    private readonly Action<string> copy;
+    /// The window itself chooses a step or prompt, not the person.
+    private bool choosing;
+
+    public ChatWindow(ChatModel model, Action<string>? copy = null)
+    {
+        (this.model, this.copy) = (model, copy ?? Clipboard.SetText);
+        DataContext = model;
+        InitializeComponent();
+        Title = $"{model.Title} - OmniGraft";
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
+        Width = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
+        Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        Root.SizeChanged += (_, _) => (Head.MaxHeight, FindBox.Width) = (Math.Max(80, Root.ActualHeight * 0.45), Math.Clamp(Root.ActualWidth - 110, 100, 200));
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is "") ShowRows();
+            // Windows tells a screen reader only when asked to. How far the reading is would be too much.
+            else if (e.PropertyName is nameof(ChatModel.Problem) && model.Problem.Length > 0) MainWindow.Announce(ProblemText);
+        };
+        model.Seen = Seen;
+        model.Answered += () => MainWindow.Announce(FoundText);
+        model.Moved += (row, place) => Go(row, place, List.IsKeyboardFocusWithin || Keyboard.FocusedElement is null || Keyboard.FocusedElement == this);
+        Loaded += async (_, _) =>
+        {
+            List.Focus();
+            await model.ReadAsync();
+        };
+        Closed += (_, _) => model.Close();
+    }
+
+    internal static IEnumerable<T> Parts<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T found) yield return found;
+            foreach (var inside in Parts<T>(child)) yield return inside;
+        }
+    }
+
+    private ScrollViewer? Scroller => Parts<ScrollViewer>(List).FirstOrDefault();
+    private ListBoxItem? Item(StepRow row) => List.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem;
+
+    /// The chosen row, or the first one on screen when that was scrolled out of sight.
+    private StepRow? Seen()
+    {
+        if (Scroller is not { } scroller) return model.Selected;
+        var rows = Parts<ListBoxItem>(scroller).Where(i => i.IsVisible && i.TranslatePoint(default, scroller).Y is var top && top < scroller.ViewportHeight - 1 && top + i.ActualHeight > 1)
+            .Select(i => i.DataContext).OfType<StepRow>().ToList();
+        return model.Selected is { } chosen && rows.Contains(chosen) ? chosen : rows.MinBy(r => r.Number) ?? model.Selected;
+    }
+
+    /// Other steps are shown, or the conversation was read again. The place and the keyboard stay as near as they can.
+    private void ShowRows()
+    {
+        if (List.ItemsSource == model.Rows) return;
+        var (held, at) = (List.IsKeyboardFocusWithin, model.Selected is null ? null : Seen());
+        choosing = true;
+        List.ItemsSource = model.Rows;
+        choosing = false;
+        if (at is not null && model.Rows.Count > 0) Go(model.Rows.FirstOrDefault(r => r.Number >= at.Number) ?? model.Rows[^1], null, held);
+        else if (held) List.Focus();
+        LookAtPictures();
+    }
+
+    private void Go(StepRow row, StepPlace? place, bool focus)
+    {
+        // New rows have no place yet, and the list would scroll to this one later, when the person may be elsewhere.
+        List.UpdateLayout();
+        List.SelectedItem = row;
+        List.ScrollIntoView(row);
+        List.UpdateLayout();
+        if (Item(row) is not { } item || Scroller is not { } scroller) return;
+        // At the top, so that what follows can be read too.
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset + item.TranslatePoint(default, scroller).Y);
+        List.UpdateLayout();
+        if (place is { } at) MarkWords(item, at);
+        if (focus) item.Focus();
+    }
+
+    /// Selects the words in the whole text, and scrolls to them.
+    private void MarkWords(ListBoxItem item, StepPlace place)
+    {
+        foreach (var box in Parts<TextBox>(item))
+        {
+            if (box.DataContext is not StepText text || text.Step.Place != place || ChatModel.Mark(box.Text, model.Words) is not { } mark) continue;
+            box.Select(mark.Start, mark.Length);
+            box.ScrollToLine(Math.Max(0, box.GetLineIndexFromCharacterIndex(mark.Start)));
+            List.UpdateLayout();
+            FoundWords.Show(box, mark.Start, mark.Length);
+            if (box.GetRectFromCharacterIndex(mark.Start) is { IsEmpty: false } where) box.BringIntoView(where);
+        }
+    }
+
+    private void ChooseStep(object sender, SelectionChangedEventArgs e)
+    {
+        if (choosing || e.OriginalSource != List) return;
+        // It was about the steps chosen before.
+        Status.Text = "";
+        // The one chosen last, when there are several.
+        model.Selected = e.AddedItems.Count > 0 ? (StepRow)e.AddedItems[^1]! : List.SelectedItem as StepRow ?? model.Selected;
+        choosing = true;
+        GoToBox.SelectedItem = model.PromptOf(model.Selected);
+        choosing = false;
+    }
+
+    private async void GoToPrompt(object sender, SelectionChangedEventArgs e)
+    {
+        if (!choosing && GoToBox.SelectedItem is PromptChoice prompt) await model.GoAsync(prompt.Row.Step.Place);
+    }
+
+    /// The prompt that is chosen already, to go back to it after scrolling. The box itself tells only of another one.
+    private async void GoToSamePrompt(object sender, RoutedEventArgs e)
+    {
+        if (ItemsControl.ContainerFromElement(GoToBox, (DependencyObject)e.OriginalSource) is ComboBoxItem { DataContext: PromptChoice prompt } && prompt == GoToBox.SelectedItem as PromptChoice)
+            await model.GoAsync(prompt.Row.Step.Place);
+    }
+
+    private async void ToggleRow(object sender, RoutedEventArgs e) => await ToggleAsync((StepRow)((FrameworkElement)sender).DataContext, enter: false);
+
+    private async Task ToggleAsync(StepRow row, bool enter)
+    {
+        await model.ToggleAsync(row);
+        List.UpdateLayout();
+        if (Item(row) is not { } item) return;
+        if (row.Answer.Length > 0 && Parts<TextBlock>(item).FirstOrDefault(t => t.Name == "AnswerText") is { } answer) MainWindow.Announce(answer);
+        // Where the arrow keys can select a part. Escape goes back to the step.
+        if (enter && row.IsOpen && item.IsKeyboardFocusWithin) Parts<TextBox>(item).OrderBy(b => b.DataContext is StepText { HasMore: true } ? 0 : 1).FirstOrDefault(b => b.IsVisible)?.Focus();
+    }
+
+    protected override async void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (GoToBox.IsDropDownOpen && e.Key == Key.Enter) GoToSamePrompt(this, e);
+        if (e.Handled || GoToBox.IsDropDownOpen) return;
+        var (keys, item) = (e.KeyboardDevice.Modifiers, e.OriginalSource as ListBoxItem);
+        switch (e.Key)
+        {
+            case Key.F when keys == ModifierKeys.Control:
+                e.Handled = true;
+                FindBox.BringIntoView();
+                FindBox.Focus();
+                FindBox.SelectAll();
+                break;
+            case Key.F3 when keys is ModifierKeys.None or ModifierKeys.Shift:
+            case Key.Enter when keys is ModifierKeys.None or ModifierKeys.Shift && FindBox.IsKeyboardFocusWithin:
+                e.Handled = true;
+                await model.StepAsync(back: keys == ModifierKeys.Shift);
+                break;
+            case Key.Down or Key.Up when keys == ModifierKeys.Control:
+                e.Handled = true;
+                await model.GoToPromptAsync(back: e.Key == Key.Up);
+                FocusStep();
+                break;
+            case Key.F5 when keys == ModifierKeys.None:
+                e.Handled = true;
+                await model.ReadAsync();
+                break;
+            case Key.Escape when keys == ModifierKeys.None && (FindBox.IsKeyboardFocusWithin || e.OriginalSource is TextBox { DataContext: StepText }):
+                e.Handled = true;
+                FocusStep();
+                break;
+            case Key.Enter when keys == ModifierKeys.None && item?.DataContext is StepRow row:
+                e.Handled = true;
+                await ToggleAsync(row, enter: true);
+                break;
+            case Key.Down or Key.PageDown or Key.Up or Key.PageUp when keys == ModifierKeys.None && item is not null:
+                e.Handled = ScrollWithin(item, e.Key);
+                break;
+        }
+    }
+
+    private void FocusStep()
+    {
+        if (model.Selected is { } row && model.Rows.Contains(row))
+        {
+            List.ScrollIntoView(row);
+            List.UpdateLayout();
+            if (Item(row)?.Focus() == true) return;
+        }
+        List.Focus();
+    }
+
+    /// The arrow keys would jump over the rest of a step that is higher than the window.
+    internal bool ScrollWithin(ListBoxItem item, Key key)
+    {
+        if (Scroller is not { } scroller) return false;
+        var (top, page) = (item.TranslatePoint(default, scroller).Y, key is Key.PageDown or Key.PageUp);
+        var rest = key is Key.Down or Key.PageDown ? top + item.ActualHeight - scroller.ViewportHeight : top;
+        if (key is Key.Down or Key.PageDown ? rest <= 1 : rest >= -1) return false;
+        var step = page ? scroller.ViewportHeight * 0.9 : 48;
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset + Math.Clamp(rest, -step, step));
+        return true;
+    }
+
+    /// A text keeps the wheel even at its end, and the list would seem stuck.
+    private void PassWheelOn(object sender, MouseWheelEventArgs e)
+    {
+        var box = (TextBox)sender;
+        if (e.Delta > 0 ? box.VerticalOffset > 0 : box.VerticalOffset < box.ExtentHeight - box.ViewportHeight - 0.5) return;
+        e.Handled = true;
+        Scroller?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent });
+    }
+
+    private void LookAtPictures(object sender, ScrollChangedEventArgs e)
+    {
+        // The box of a long text scrolls too.
+        if (e.OriginalSource == Scroller) LookAtPictures();
+    }
+
+    private bool looking;
+
+    /// Later, when the rows have their place.
+    private void LookAtPictures()
+    {
+        if (looking) return;
+        looking = true;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, async () =>
+        {
+            looking = false;
+            if (Scroller is not { } scroller) return;
+            var seen = Parts<ListBoxItem>(scroller).Where(i => i.IsVisible && i.DataContext is StepRow { IsPicture: true }
+                && i.TranslatePoint(default, scroller).Y is var top && top < scroller.ViewportHeight && top + i.ActualHeight > 0).Select(i => (StepRow)i.DataContext).ToList();
+            await model.SeeAsync(seen);
+        });
+    }
+
+    private async void FindNext(object sender, RoutedEventArgs e) => await model.StepAsync();
+    private async void FindPrevious(object sender, RoutedEventArgs e) => await model.StepAsync(back: true);
+
+    private async void CopySteps(object sender, RoutedEventArgs e)
+    {
+        var rows = List.SelectedItems.Cast<StepRow>().ToList();
+        if (rows.Count == 0) { Say("Select a step first."); return; }
+        try
+        {
+            copy(await model.CopyAsync(rows));
+            Say(rows.Count == 1 ? "Copied." : $"Copied {rows.Count:N0} steps.");
+        }
+        // The clipboard can be in use, and a record can be gone or damaged.
+        catch (Exception problem)
+        {
+            Say(Problem.Describe(problem, "The text couldn’t be copied. Another app may be using the clipboard."));
+        }
+    }
+
+    private void Say(string text)
+    {
+        Status.Text = text;
+        MainWindow.Announce(Status);
+    }
+
+    private void CloseWindow(object sender, RoutedEventArgs e) => Close();
+}
+
+/// <summary>Marks found words in a box. The box shows its own selection only once it had the keyboard, which stays in Find.</summary>
+internal sealed class FoundWords : Adorner
+{
+    private readonly TextBox box;
+    private readonly (int Start, int End) words;
+
+    private FoundWords(TextBox box, int start, int length) : base(box)
+    {
+        (this.box, words, IsHitTestVisible, IsClipEnabled) = (box, (start, start + length), false, true);
+        SetResourceReference(Control.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        // The list uses the box for another step, or the text is closed.
+        box.TextChanged += Leave;
+        box.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(Draw));
+    }
+
+    public static void Show(TextBox box, int start, int length)
+    {
+        if (AdornerLayer.GetAdornerLayer(box) is not { } layer) return;
+        foreach (var old in layer.GetAdorners(box)?.OfType<FoundWords>() ?? []) old.Leave(box, null);
+        layer.Add(new FoundWords(box, start, length));
+    }
+
+    private void Draw(object sender, RoutedEventArgs e) => InvalidateVisual();
+
+    private void Leave(object sender, RoutedEventArgs? e)
+    {
+        box.TextChanged -= Leave;
+        box.RemoveHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(Draw));
+        (Parent as AdornerLayer ?? VisualTreeHelper.GetParent(this) as AdornerLayer)?.Remove(this);
+    }
+
+    protected override void OnRender(DrawingContext draw)
+    {
+        if (words.End > box.Text.Length || GetValue(Control.BorderBrushProperty) is not Brush brush) return;
+        var (from, to) = (box.GetRectFromCharacterIndex(words.Start), box.GetRectFromCharacterIndex(words.End));
+        if (from.IsEmpty || to.IsEmpty) return;
+        // Words that go on in the next line are marked up to the edge.
+        var width = Math.Abs(to.Top - from.Top) < 1 ? to.Left - from.Left : box.ActualWidth - from.Left - 12;
+        var place = width < 0 ? new Rect(from.Left + width, from.Top, -width, from.Height) : new Rect(from.Left, from.Top, width, from.Height);
+        if (place.Top < 0 || place.Bottom > box.ActualHeight) return;
+        var fill = brush.Clone();
+        fill.Opacity = 0.3;
+        draw.DrawRectangle(fill, new(brush, 1), place);
+    }
+}

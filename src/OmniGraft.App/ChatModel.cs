@@ -1,0 +1,549 @@
+using System.Text.RegularExpressions;
+using System.Windows.Media.Imaging;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>The text of one step. Closed it shows the first lines, and open the whole text, where a part can be selected.</summary>
+internal sealed class StepText(ChatStep step) : Observable
+{
+    public ChatStep Step => step;
+    public bool IsOpen { get; private set; }
+    /// "" while it is closed, so that a long text isn't kept for a step nobody looks at.
+    public string Whole { get; private set; } = "";
+    /// A command and what came of it look like a terminal.
+    public bool IsCode => step.Kind is StepKind.Command or StepKind.Result or StepKind.Change;
+    public bool IsResult => step.Kind == StepKind.Result;
+    public string Short { get; } = Shorten(step);
+    public bool HasMore => step.IsCut || Short != step.Text;
+    /// What it is, for a screen reader, when a step has two texts.
+    public string Label => step.Kind switch { StepKind.Command => "Command", StepKind.Result => "Result", StepKind.Change => "File change", _ => "Text" };
+
+    /// Only a part of the text is shown, because a box with millions of letters would stop the window for many seconds.
+    public bool IsPart { get; private set; }
+
+    /// With words, the part that has them.
+    public void Open(string text, string words)
+    {
+        (Whole, IsOpen, IsPart) = (text, true, text.Length > ChatModel.LongestShown);
+        if (!IsPart) return;
+        var start = Math.Clamp((ChatModel.Mark(text, words)?.Start ?? 0) - ChatModel.LongestShown / 10, 0, text.Length - ChatModel.LongestShown);
+        // Not from the middle of a character.
+        if (char.IsLowSurrogate(text[start])) start--;
+        Whole = ChatModel.Start(text[start..], ChatModel.LongestShown);
+    }
+
+    public void Close() => (Whole, IsOpen, IsPart) = ("", false, false);
+    public void Show() => Changed("");
+
+    private static string Shorten(ChatStep step)
+    {
+        var (lines, most) = step.Kind switch
+        {
+            // What the app added by itself is only named.
+            StepKind.Note => (0, 0),
+            StepKind.Command or StepKind.Result => (8, 600),
+            StepKind.Change => (24, 2000),
+            _ => (60, int.MaxValue),
+        };
+        var (text, end) = (step.Text, 0);
+        if (lines == 0) return "";
+        while (lines-- > 0 && end < text.Length) end = text.IndexOf('\n', end) is >= 0 and var at ? at + 1 : text.Length;
+        if (end < text.Length || end > most || step.IsCut) return ChatModel.Start(text, Math.Min(end, most)).TrimEnd() + "…";
+        return text;
+    }
+}
+
+/// <summary>A line of the reader: one step, or a command with its result.</summary>
+internal sealed class StepRow : Observable
+{
+    private readonly string time;
+
+    public StepRow(ChatStep step, int number, Provider provider, string time)
+    {
+        (Step, Number, this.time) = (step, number, time);
+        var name = ChatModel.OneLine(step.Name, 200);
+        string Named(string what) => name.Length > 0 ? $"{what}: {name}" : what;
+        Who = step.Kind switch
+        {
+            StepKind.Prompt => "You",
+            StepKind.Reply => Providers.Label(provider),
+            StepKind.Thinking => Providers.Label(provider) + ", thinking",
+            StepKind.Command => Named("Command"),
+            StepKind.Change => Named("File change"),
+            StepKind.Result => Named("Result"),
+            StepKind.Picture => Named("Picture"),
+            _ => name.Length > 0 ? name : "Added by the app",
+        };
+        if (step.Text.Length > 0) Texts = [new(step)];
+    }
+
+    public ChatStep Step { get; }
+    public ChatStep? Result { get; private set; }
+    /// Its place among all steps, also the hidden ones.
+    public int Number { get; }
+    public string Who { get; }
+    public string Time => time;
+    public IReadOnlyList<StepText> Texts { get; private set; } = [];
+    public bool Failed => Step.Failed || Result?.Failed == true;
+    public bool IsPrompt => Step.Kind == StepKind.Prompt;
+    public bool IsPicture => Step.Kind == StepKind.Picture;
+
+    /// Only while the list is made.
+    public void Join(ChatStep result)
+    {
+        Result = result;
+        if (result.Text.Length > 0) Texts = [.. Texts, new(result)];
+    }
+
+    /// Shows more than the first lines, or the picture larger.
+    public bool IsOpen { get; private set; }
+    public bool HasMore => IsPicture ? picture is not null && (IsOpen || isReduced) : Texts.Any(t => t.HasMore);
+    public string MoreText => (Step.Kind, IsOpen) switch
+    {
+        (StepKind.Picture, false) => "Show larger", (StepKind.Picture, _) => "Show smaller",
+        (StepKind.Note, false) => "Show the text", (StepKind.Note, _) => "Hide the text",
+        (_, false) => "Show all", _ => "Show less",
+    };
+    public string MoreSpoken => $"{MoreText}: {Who}{(time.Length > 0 ? ", " + time : "")}";
+    /// What went wrong with this step, shown in it.
+    public string Answer { get; private set; } = "";
+
+    public string PartText => IsPart ? "Only a part of this long text is shown here. Copy takes all of it." : "";
+    public bool IsPart => Texts.Any(t => t.IsPart);
+
+    public void Open(IReadOnlyList<string> texts, string words)
+    {
+        for (var i = 0; i < Texts.Count; i++) Texts[i].Open(texts[i], words);
+        SetOpen(true);
+    }
+
+    public void Close()
+    {
+        foreach (var text in Texts) text.Close();
+        SetOpen(false);
+    }
+
+    private void SetOpen(bool open)
+    {
+        (IsOpen, Answer) = (open, "");
+        foreach (var text in Texts) text.Show();
+        Changed("");
+    }
+
+    public void Say(string answer) { Answer = answer; Changed(nameof(Answer)); }
+
+    private BitmapSource? picture;
+    private bool isReduced;
+    public BitmapSource? Picture => picture;
+    /// The size it is drawn at. A picture's own idea of its size can be far too small or large.
+    public double PictureWidth { get; private set; }
+    public double PictureHeight => IsOpen ? double.PositiveInfinity : ChatModel.SmallHeight;
+    public string PictureText => !IsPicture || picture is not null ? "" : pictureFailed ? "This picture can’t be shown." : "Loading the picture…";
+    private bool pictureFailed;
+    public bool NeedsPicture => IsPicture && picture is null && !pictureFailed;
+
+    public void ShowPicture(BitmapSource? made, int width, int height)
+    {
+        (picture, pictureFailed) = (made, made is null);
+        isReduced = width > ChatModel.SmallWidth || height > ChatModel.SmallHeight;
+        PictureWidth = Math.Min(width, IsOpen ? ChatModel.LargeWidth : ChatModel.SmallWidth);
+        Changed("");
+    }
+
+    public void ForgetPicture() { picture = null; Changed(""); }
+    public void ResizePicture() => (IsOpen, picture) = (!IsOpen, null);
+
+    /// One line for a screen reader.
+    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, time, Failed ? "Failed" : "" }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
+    public override string ToString() => Spoken;
+}
+
+/// <summary>A prompt to go to.</summary>
+internal sealed record PromptChoice(StepRow Row, string Text)
+{
+    public override string ToString() => Text;
+}
+
+/// <summary>One conversation, read when the window opens and kept only while it is open. Used from the UI thread only.</summary>
+internal sealed partial class ChatModel : Observable
+{
+    internal const int MostPictures = 20, SmallWidth = 640, SmallHeight = 320, LargeWidth = 1600, LargeHeight = 3000, LongestShown = 200_000;
+    private const string Gone = "This conversation isn’t on the PC any more. The app may have deleted it.";
+
+    private readonly IBackend backend;
+    private readonly Func<DateTimeOffset> now;
+    private readonly CancellationTokenSource closed = new();
+    private IReadOnlyList<StepRow> all = [];
+    private Dictionary<StepPlace, StepRow> rowOf = [];
+    /// Where to go once the conversation is read.
+    private StepPlace? wanted;
+    private int moves;
+
+    public ChatModel(IBackend backend, Chat chat, string words = "", StepPlace? place = null, Func<DateTimeOffset>? now = null)
+    {
+        (this.backend, Chat, wanted, this.words) = (backend, chat, place, words);
+        this.now = now ?? (() => DateTimeOffset.Now);
+        Title = OneLine(chat.Title, 300) is { Length: > 0 } title ? title : "Conversation without a title";
+        About = Describe(chat, this.now());
+    }
+
+    public Chat Chat { get; }
+    public string Title { get; }
+    public string About { get; }
+
+    /// The steps of the kinds that are shown.
+    public IReadOnlyList<StepRow> Rows { get; private set; } = [];
+    public IReadOnlyList<PromptChoice> Prompts { get; private set; } = [];
+    public bool HasPrompts => Prompts.Count > 0;
+    /// The row the person is at. The window sets it.
+    public StepRow? Selected { get; set; }
+    /// The row the person looks at, which can be another one after the wheel was used. Only the window knows.
+    internal Func<StepRow?>? Seen { get; set; }
+    /// Go to this row. With a place, to the words found there.
+    public event Action<StepRow, StepPlace?>? Moved;
+
+    public bool IsReading { get; private set => Set(ref field, value); }
+    /// Whether the first look is over, however it ended.
+    public bool IsReady { get; private set; }
+    /// What there is to say instead of steps, or about how far the reading is.
+    public string State { get; private set => Set(ref field, value); } = "";
+    public string Problem { get; private set => Set(ref field, value); } = "";
+    /// About a beginning that is missing.
+    public string Midway { get; private set => Set(ref field, value); } = "";
+
+    private readonly HashSet<StepKind> hidden = [StepKind.Thinking];
+    public bool ShowsMessages { get => Shows(StepKind.Reply); set => Show(value, StepKind.Prompt, StepKind.Reply, StepKind.Note); }
+    public bool ShowsCommands { get => Shows(StepKind.Command); set => Show(value, StepKind.Command, StepKind.Result); }
+    public bool ShowsChanges { get => Shows(StepKind.Change); set => Show(value, StepKind.Change); }
+    public bool ShowsPictures { get => Shows(StepKind.Picture); set => Show(value, StepKind.Picture); }
+    public bool ShowsThinking { get => Shows(StepKind.Thinking); set => Show(value, StepKind.Thinking); }
+
+    private bool Shows(StepKind kind) => !hidden.Contains(kind);
+
+    private void Show(bool shown, params StepKind[] kinds)
+    {
+        if (shown) hidden.ExceptWith(kinds);
+        else hidden.UnionWith(kinds);
+        ShowRows();
+    }
+
+    private void ShowRows()
+    {
+        Rows = all.Where(r => Shows(r.Step.Kind)).ToList();
+        if (!IsReading) State = all.Count > 0 && Rows.Count == 0 ? "Nothing is ticked under Show that this conversation has." : "";
+        Changed("");
+    }
+
+    /// Reads the conversation, again when it was read before, and keeps the place.
+    public async Task ReadAsync()
+    {
+        if (IsReading || closed.IsCancellationRequested) return;
+        (IsReading, Problem, State) = (true, "", "Reading the conversation…");
+        var progress = new Progress<double>(part => { if (IsReading) State = $"Reading the conversation: {Math.Floor(part * 100):0}%"; });
+        try
+        {
+            var (text, rows, places) = await Task.Run(() =>
+            {
+                var read = backend.ReadChat(Chat, progress, closed.Token);
+                var (made, found) = Join(read.Steps);
+                return (read, made, found);
+            });
+            if (closed.IsCancellationRequested) return;
+            var here = Seen?.Invoke() ?? Selected;
+            var place = wanted ?? here?.Step.Place;
+            var (found, number) = (wanted is not null, here?.Number ?? 0);
+            wanted = null;
+            (all, rowOf, Selected) = (rows, places, null);
+            Prompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
+            Midway = text.StartsMidway ? "The beginning is in another conversation that isn’t on this PC." : "";
+            IsReading = false;
+            ShowRows();
+            if (rows.Count == 0) Problem = $"OmniGraft can’t read this conversation. It may be from a newer version of {AppName}.";
+            else if (place is { } at && rowOf.ContainsKey(at)) await GoAsync(at, found);
+            // The record was written anew, so the nearest step has to do.
+            else if (Rows.Count > 0) Moved?.Invoke(Rows.FirstOrDefault(r => r.Number >= number) ?? Rows[^1], null);
+            finding = FindAsync(TimeSpan.Zero, place);
+            await finding;
+        }
+        catch (OperationCanceledException) when (closed.IsCancellationRequested) { }
+        catch (Exception e) { if (!closed.IsCancellationRequested) Problem = Describe(e, "This conversation couldn’t be read."); }
+        finally
+        {
+            if (IsReading) (IsReading, State) = (false, "");
+            IsReady = true;
+        }
+    }
+
+    private string AppName => Chat.Home.Provider switch { Provider.Claude => "Claude Code", Provider.ChatGpt => "Codex", var other => Providers.Label(other) };
+
+    private static string Describe(Exception e, string fallback) => e is FileNotFoundException or DirectoryNotFoundException ? Gone : OmniGraft.App.Problem.Describe(e, fallback);
+
+    /// A command and its result become one row. They can be far apart when several ran at once.
+    private (IReadOnlyList<StepRow> Rows, Dictionary<StepPlace, StepRow> Places) Join(IReadOnlyList<ChatStep> steps)
+    {
+        var (rows, places, calls, today) = (new List<StepRow>(), new Dictionary<StepPlace, StepRow>(), new Dictionary<string, StepRow>(), now());
+        var days = steps.Where(s => s.At is not null).Select(s => Wording.Here(s.At!.Value, today).Date).Distinct().Take(2).Count();
+        foreach (var step in steps)
+        {
+            if (step.Kind == StepKind.Result && step.Call.Length > 0 && calls.Remove(step.Call, out var row)) row.Join(step);
+            else
+            {
+                var time = step.At is not { } at ? "" : days > 1 ? $"{Wording.Day(at, today)}, {Clock(at, today)}" : Clock(at, today);
+                rows.Add(row = new(step, rows.Count, Chat.Home.Provider, time));
+                if (step.Kind is StepKind.Command or StepKind.Change && step.Call.Length > 0) calls[step.Call] = row;
+            }
+            places.TryAdd(step.Place, row);
+        }
+        return (rows, places);
+    }
+
+    private static string Clock(DateTimeOffset at, DateTimeOffset now) => Wording.Here(at, now).ToString("t");
+
+    private static string Describe(Chat chat, DateTimeOffset now)
+    {
+        static string Title(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}";
+        var last = $"{Wording.Day(chat.Last, now)}, {Clock(chat.Last, now)}";
+        if (chat.Started is { } start)
+            last = Wording.Here(start, now).Date == Wording.Here(chat.Last, now).Date ? $"{Wording.Day(start, now)}, {Clock(start, now)} to {Clock(chat.Last, now)}"
+                : $"{Wording.Day(start, now)}, {Clock(start, now)} to {last}";
+        return string.Join(" · ", new[] { Title(chat.Home), chat.ListedBy is { } other ? $"listed by {Title(other)}" : "", OneLine(chat.Folder, 300), OneLine(chat.Branch, 100), chat.Archived ? "archived" : "", last }.Where(p => p.Length > 0));
+    }
+
+    /// Shows a step, also when its kind is hidden. Open shows all of its text, because the words can be in what was left out.
+    public async Task GoAsync(StepPlace place, bool open = false)
+    {
+        if (!rowOf.TryGetValue(place, out var row)) return;
+        var (mine, from) = (++moves, Selected);
+        if (open && (!row.IsOpen || row.IsPart) && !row.IsPicture) await OpenAsync(row, words);
+        // Somebody went on meanwhile.
+        if (mine != moves || Selected != from || closed.IsCancellationRequested) return;
+        if (!Shows(row.Step.Kind))
+        {
+            if (row.Step.Kind is StepKind.Prompt or StepKind.Reply or StepKind.Note) ShowsMessages = true;
+            else if (row.Step.Kind is StepKind.Command or StepKind.Result) ShowsCommands = true;
+            else Show(true, row.Step.Kind);
+        }
+        Selected = row;
+        Moved?.Invoke(row, open ? place : null);
+    }
+
+    /// The prompt before or after the row the person is at.
+    public Task GoToPromptAsync(bool back)
+    {
+        var at = Selected?.Number ?? -1;
+        var next = back ? Prompts.LastOrDefault(p => p.Row.Number < at) : Prompts.FirstOrDefault(p => p.Row.Number > at);
+        return next is null ? Task.CompletedTask : GoAsync(next.Row.Step.Place);
+    }
+
+    /// The prompt a row belongs to.
+    public PromptChoice? PromptOf(StepRow? row) => row is null ? null : Prompts.LastOrDefault(p => p.Row.Number <= row.Number);
+
+    private readonly HashSet<StepRow> opening = [];
+
+    public async Task OpenAsync(StepRow row, string words = "")
+    {
+        if (row.IsPicture)
+        {
+            if (!row.HasMore) return;
+            row.ResizePicture();
+            await LoadPictureAsync(row);
+            return;
+        }
+        if (row.Texts.Count == 0 || !opening.Add(row)) return;
+        try
+        {
+            var texts = await WholeAsync(row);
+            if (texts.Any(t => t is null)) row.Say("The rest isn’t on the PC any more.");
+            else row.Open(texts!, words);
+        }
+        catch (Exception e) { row.Say(Describe(e, "The rest couldn’t be read.")); }
+        finally { opening.Remove(row); }
+    }
+
+    public async Task ToggleAsync(StepRow row)
+    {
+        if (row.IsOpen && !row.IsPicture) row.Close();
+        else await OpenAsync(row);
+    }
+
+    private Task<List<string?>> WholeAsync(StepRow row)
+    {
+        var steps = row.Texts.Select(t => t.Step).ToList();
+        if (steps.All(s => !s.IsCut)) return Task.FromResult(steps.Select(s => (string?)s.Text).ToList());
+        return Task.Run(() => steps.Select(s => s.IsCut ? backend.ReadStep(Chat, s.Place) : s.Text).ToList());
+    }
+
+    /// The whole text of these rows, to copy it. A part that is gone keeps its beginning.
+    public async Task<string> CopyAsync(IEnumerable<StepRow> rows)
+    {
+        var parts = new List<string>();
+        foreach (var row in rows.OrderBy(r => r.Number))
+        {
+            var whole = await WholeAsync(row);
+            var head = string.Join(", ", new[] { row.Who, row.Time, row.Failed ? "Failed" : "" }.Where(t => t.Length > 0));
+            parts.Add(string.Join("\n", whole.Select((t, i) => t ?? row.Texts[i].Step.Text + "…").Prepend(head)));
+        }
+        return string.Join("\n\n", parts).ReplaceLineEndings();
+    }
+
+    private string words;
+    private IReadOnlyList<StepPlace> found = [];
+    private int at = -1;
+    private Task finding = Task.CompletedTask;
+    private CancellationTokenSource? searching;
+    /// Nobody needs an answer for every letter.
+    internal TimeSpan Pause { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    public string Words
+    {
+        get => words;
+        set
+        {
+            if (words == value) return;
+            words = value;
+            Changed();
+            finding = FindAsync(Pause, null);
+        }
+    }
+
+    public bool CanStep => found.Count > 0;
+    public string FoundText { get; private set => Set(ref field, value); } = "";
+    /// A search ended or went to another place, so its answer can be spoken.
+    public event Action? Answered;
+
+    private async Task FindAsync(TimeSpan pause, StepPlace? current)
+    {
+        searching?.Cancel();
+        (found, at) = ([], -1);
+        Changed(nameof(CanStep));
+        FoundText = "";
+        // The reading looks for them when it is done.
+        if (words.Trim() is not { Length: > 0 } wantedWords || all.Count == 0 || IsReading) return;
+        var mine = searching = CancellationTokenSource.CreateLinkedTokenSource(closed.Token);
+        try
+        {
+            await Task.Delay(pause, mine.Token);
+            FoundText = "Searching…";
+            var places = await Task.Run(() => backend.FindInChat(Chat, wantedWords, mine.Token), mine.Token);
+            if (mine.IsCancellationRequested) return;
+            // What was written since the conversation was read isn't in the list.
+            found = places.Where(rowOf.ContainsKey).Distinct().ToList();
+            if (current is { } place) at = found.ToList().IndexOf(place);
+            Changed(nameof(CanStep));
+            SayFound();
+        }
+        catch (OperationCanceledException) when (mine.IsCancellationRequested) { }
+        catch (Exception e)
+        {
+            if (mine.IsCancellationRequested) return;
+            FoundText = Describe(e, "The search didn’t work.");
+            Answered?.Invoke();
+        }
+    }
+
+    private void SayFound()
+    {
+        FoundText = at >= 0 ? $"{at + 1:N0} of {found.Count:N0}" : found.Count switch { 0 => "Nothing found", 1 => "1 place", var many => $"{many:N0} places" };
+        Answered?.Invoke();
+    }
+
+    /// The next place with the words, seen from the row the person is at. After the last comes the first.
+    public async Task StepAsync(bool back = false)
+    {
+        // Enter can be pressed before the answer is there. More letters start another search.
+        while (!finding.IsCompleted) await finding;
+        if (found.Count == 0) return;
+        if (at >= 0 && rowOf[found[at]] == Selected) at = (at + (back ? -1 : 1) + found.Count) % found.Count;
+        else
+        {
+            var (from, list) = (Selected?.Number ?? 0, found.ToList());
+            at = back ? list.FindLastIndex(p => rowOf[p].Number < from) : list.FindIndex(p => rowOf[p].Number >= from);
+            if (at < 0) at = back ? found.Count - 1 : 0;
+        }
+        SayFound();
+        await GoAsync(found[at], open: true);
+    }
+
+    /// Where to mark a text that has the words, which needn't be beside each other.
+    internal static (int Start, int Length)? Mark(string text, string words)
+    {
+        foreach (var term in Terms().Matches(words).Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Value).Prepend(words.Trim()))
+            if (term.Length > 0 && text.IndexOf(term, StringComparison.OrdinalIgnoreCase) is >= 0 and var start) return (start, term.Length);
+        return null;
+    }
+
+    [GeneratedRegex("\"([^\"]+)\"|[^\\s\"]+")] private static partial Regex Terms();
+
+    private IReadOnlyList<StepRow> visible = [];
+    private bool isLoading;
+    /// The rows that hold a picture, the one seen last at the end.
+    private readonly List<StepRow> pictures = [];
+
+    /// Loads the pictures among the rows on screen, one after the other, and leaves out those that were scrolled past.
+    public async Task SeeAsync(IReadOnlyList<StepRow> rows)
+    {
+        visible = rows;
+        foreach (var row in rows.Where(r => pictures.Remove(r))) pictures.Add(row);
+        if (isLoading) return;
+        isLoading = true;
+        try { while (!closed.IsCancellationRequested && visible.FirstOrDefault(r => r.NeedsPicture) is { } row) await LoadPictureAsync(row); }
+        finally { isLoading = false; }
+    }
+
+    private async Task LoadPictureAsync(StepRow row)
+    {
+        var (width, height) = row.IsOpen ? (LargeWidth, LargeHeight) : (SmallWidth * 2, SmallHeight * 2);
+        var made = await Task.Run<(BitmapSource? Picture, int Width, int Height)>(() =>
+        {
+            // A picture can be broken in many ways, and none of them may stop the reader.
+            try { return backend.ReadPicture(Chat, row.Step.Place) is { } bytes ? Decode(bytes, width, height) : default; }
+            catch (Exception) { return default; }
+        });
+        if (closed.IsCancellationRequested) return;
+        row.ShowPicture(made.Picture, made.Width, made.Height);
+        pictures.Remove(row);
+        if (made.Picture is null) return;
+        pictures.Add(row);
+        // Never one that is on screen, or it would be loaded again at once.
+        while (pictures.Count > MostPictures && pictures.FirstOrDefault(p => !visible.Contains(p) && p != row) is { } old)
+        {
+            pictures.Remove(old);
+            old.ForgetPicture();
+        }
+    }
+
+    /// Only from these bytes: no name or address in a conversation is ever opened.
+    internal static (BitmapSource Picture, int Width, int Height) Decode(byte[] bytes, int widest, int highest)
+    {
+        using var stream = new MemoryStream(bytes);
+        var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
+        var (width, height) = (frame.PixelWidth, frame.PixelHeight);
+        // A small file can stand for more pixels than fit in memory.
+        if ((long)width * height > 200_000_000) throw new NotSupportedException();
+        stream.Position = 0;
+        var picture = new BitmapImage();
+        picture.BeginInit();
+        (picture.CacheOption, picture.CreateOptions, picture.StreamSource) = (BitmapCacheOption.OnLoad, BitmapCreateOptions.IgnoreColorProfile, stream);
+        if (Math.Min((double)widest / width, (double)highest / height) is < 1 and var part) picture.DecodePixelWidth = Math.Max(1, (int)(width * part));
+        picture.EndInit();
+        picture.Freeze();
+        return (picture, width, height);
+    }
+
+    public void Close()
+    {
+        closed.Cancel();
+        searching?.Cancel();
+    }
+
+    /// The beginning of a text, but not half of a character.
+    internal static string Start(string text, int length) => length >= text.Length ? text : text[..(length > 0 && char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
+
+    internal static string OneLine(string text, int longest)
+    {
+        // Only the part that can be needed, because a step can be long.
+        var line = string.Join(' ', Start(text, longest * 4).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return line.Length <= longest ? line : Start(line, longest - 1).TrimEnd() + "…";
+    }
+}
