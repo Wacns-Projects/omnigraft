@@ -167,6 +167,7 @@ static int Open(Input input)
     var account = Chosen(input);
     account.RefuseIfOnlyRead();
     if (Launcher.Warning(account) is { } warning) Console.Error.WriteLine(warning);
+    if (SameChats.Question(account, Store().All()) is { } same) Console.Error.WriteLine(same);
     Launcher.Open(account);
     Console.WriteLine($"Opening {Title(account)}.");
     if (!account.IsDefault && SignIn.Caution(account.Provider) is { } caution && SignIn.Read(account).SignedIn == false) Console.WriteLine(caution);

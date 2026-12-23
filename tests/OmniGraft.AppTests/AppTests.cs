@@ -1653,6 +1653,21 @@ public class AppTests
     }
 
     [Fact]
+    public async Task What_there_is_to_know_first_is_asked_each_time_and_a_no_opens_nothing()
+    {
+        var (model, backend, _) = await Loaded();
+        (backend.AsksFirst, backend.Caution) = ("They list the same.", "Careful.");
+        var asked = new List<string>();
+        model.ConfirmOpen = question => { asked.Add(question); return asked.Count > 1; };
+        await model.OpenAsync(Row(model, "work"));
+        Assert.Equal((false, ""), (Row(model, "work").Busy, model.Message));
+        await model.OpenAsync(Row(model, "work"));
+        Assert.Equal("Careful.", model.Message);
+        await model.OpenAsync(Row(model, "work"));
+        Assert.Equal(3, asked.Count);
+    }
+
+    [Fact]
     public async Task Adding_a_Claude_account_says_how_to_sign_in()
     {
         var model = new MainModel(new DemoBackend());

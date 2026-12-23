@@ -96,6 +96,8 @@ internal interface IBackend
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
     string? Warning(Account account);
+    /// What to ask before each time it opens, or null.
+    string? OpenQuestion(Account account);
     void Open(Account account);
     CloseResult Close(Account account);
     void Quit(Account account);
@@ -348,6 +350,7 @@ internal sealed class LiveBackend : IBackend
     }
 
     public string? Warning(Account account) => Launcher.Warning(account);
+    public string? OpenQuestion(Account account) => SameChats.Question(account, store.All());
     public void Open(Account account) => Launcher.Open(account);
     public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }

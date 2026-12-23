@@ -20,6 +20,8 @@ internal sealed class MainModel : Observable
     private readonly CancellationTokenSource quitting = new();
     private readonly SemaphoreSlim readers = new(3);
     private readonly HashSet<AccountRow> warned = [];
+    /// Whether to open an account although there is something to know first.
+    internal Func<string, bool> ConfirmOpen { get; set; } = _ => true;
     private bool polling, loaded, refreshing;
     private string refreshNote = "";
     private DateTimeOffset refreshNoted;
@@ -1253,6 +1255,7 @@ internal sealed class MainModel : Observable
         row.Busy = true;
         try
         {
+            if (await Task.Run(() => backend.OpenQuestion(row.Account)) is { } question && !ConfirmOpen(question)) return;
             if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said.Length > 0 || warned.Add(row)))
                 Say($"{said} {warning}".TrimStart());
             await Task.Run(() => backend.Open(row.Account));

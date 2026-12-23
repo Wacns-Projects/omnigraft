@@ -201,7 +201,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                     // Codex finds the files by itself when it starts, but not the name.
                     catch (GraftException) { isNamed = journal.Name is null; }
                 TakeShared(journal, place);
-                var isKept = kept.TakeBack(chat with { Deleted = null }, Path.Combine(place, KeptCopy));
+                var isKept = kept.TakeBack(chat with { Deleted = null }, Path.Combine(place, KeptCopy), missing.Where(f => !f.IsEntry).Select(f => (f.From, f.Size, f.Written)));
                 // Each was compared when it was put back.
                 if (!wanted.All(IsThere)) throw new IOException("Some of its files changed meanwhile.");
                 if (isKept) Drop(place);

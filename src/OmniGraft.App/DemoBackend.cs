@@ -214,6 +214,7 @@ internal class DemoBackend : IBackend
     }
 
     public string? Warning(Account account) => null;
+    public string? OpenQuestion(Account account) => null;
     public void Open(Account account) { lock (gate) open.Add(Id(account)); }
     public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
     public void Quit(Account account) => Close(account);

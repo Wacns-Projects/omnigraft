@@ -32,6 +32,7 @@ internal static class Program
             try
             {
                 var account = ForShortcut(new AccountStore(AccountStore.DefaultRoot), open.Provider, open.Name);
+                if (SameChats.Question(account, new AccountStore(AccountStore.DefaultRoot).All()) is { } question && !Confirms(question)) return 0;
                 Launcher.Open(account);
                 Taskbar.DressWhenShown(account, Environment.ProcessPath!, AccountStore.DefaultRoot, TimeSpan.FromSeconds(30));
                 return 0;
@@ -103,6 +104,8 @@ internal static class Program
         if (backend.StartsWithWindows) backend.StartsWithWindows = false;
     }
 
+    private static bool Confirms(string question) => MessageBox.Show($"{question}\n\nOpen it anyway?", "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+
     private static int Fail(string message, bool quietly)
     {
         if (quietly) Console.Error.WriteLine(message);
@@ -120,7 +123,7 @@ internal static class Program
         Forms.Application.EnableVisualStyles();
         if (options.TextScale is { } scale) TextSize.Scale = scale;
 
-        var model = new MainModel(backend);
+        var model = new MainModel(backend) { ConfirmOpen = Confirms };
         void Dress()
         {
             app.ThemeMode = model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System };

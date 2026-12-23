@@ -477,6 +477,8 @@ writes to the conversation and uses that account's limits. **Copy command** give
 
 - The terminal opens in the conversation's folder. If an agent worked in its own copy of a project and that copy is gone, a Claude
   chat goes on in the project itself. If there is no folder left, or it is on another PC, the button is off and the window says why.
+- Two Claude apps can list the same conversations. Before OmniGraft opens one while the other is open, it asks each time, also from a
+  shortcut. `omnigraft open` only says it. OmniGraft sees which conversations an app lists, not which one is on its screen.
 - **Resume as a copy** begins a new conversation with what was said so far, so it is safe while the conversation is open elsewhere.
   It starts `claude --resume <path> --fork-session` or `codex fork <id>`, for which the command is
   `omnigraft resume <app> <name> <id> --copy`. Antigravity's command can't do it. The copy is an ordinary conversation of the

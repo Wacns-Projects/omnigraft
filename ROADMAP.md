@@ -29,11 +29,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.6 | Order in conversations | Done |
 | 0.4.7 | Moving and restoring conversations | Done |
 | 0.4.8 | Import and export accounts | Done |
-| 0.4.9 | Shared conversations | 4 |
+| 0.4.9 | One conversation, several accounts | Done |
 | 0.4.10 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
-| 0.7 | Account care and moving to another PC | 48 |
+| 0.7 | Account care and moving to another PC | 52 |
 | 0.8 | The app itself | 42 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -263,13 +263,10 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Import accounts from a file**: Adds accounts from a file that OmniGraft saved, or a ChatGPT login from the `auth.json` of Codex, after showing what is in it.
 - [x] **Export accounts to a file**: Saves chosen accounts with their groups and notes, and ChatGPT logins behind a password if you ask for them.
 
-## 0.4.9: Shared conversations
+## 0.4.9: One conversation, several accounts
 
 - [x] **Continue a conversation as a copy**: Begins a new conversation with what was said so far, while the old one stays as it is.
-- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
-- [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
-- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
-- [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
+- [x] **Warning before two apps open the same chats**: Asks before a Claude app opens while another one that lists the same conversations is open.
 - [x] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 
 ## 0.4.10: Answers from outside the app
@@ -377,6 +374,10 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Connection and proxy checks**: Shows your public address, country, trust score and connection speed, and tests a proxy.
 - [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
 - [ ] **Suggest the best account to use next** *(partly there)*: Names one account by what is left and when it resets, and opens it with one click. Labels already mark the one with most left and those that reset soon.
+- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
+- [ ] **Split a shared chat**: Makes two conversations of one that both accounts continued.
+- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
+- [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
 
 ## 0.8: The app itself
 
