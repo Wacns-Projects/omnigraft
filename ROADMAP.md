@@ -17,7 +17,14 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3.1 | Limits and the account list | Done |
 | 0.3.2 | History, subscriptions and deeper figures | Done |
 | 0.3.3 | Faster updates | Done |
-| 0.4 | Chats and working agents | 30 |
+| 0.4 | Find and read conversations | 4 |
+| 0.4.1 | A closer look at conversations | 9 |
+| 0.4.2 | Working agents | 4 |
+| 0.4.3 | Alerts from agents | 5 |
+| 0.4.4 | Order in conversations | 2 |
+| 0.4.5 | Moving and restoring conversations | 4 |
+| 0.4.6 | Shared conversations | 3 |
+| 0.4.7 | Answers from outside the app | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 51 |
@@ -27,7 +34,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 20 |
 | 0.13 | Subscriptions in other tools | 9 |
-| 0.14 | More services and deeper figures | 18 |
+| 0.14 | More services and deeper figures | 16 |
 | 0.15 | Chatting and working with agents | 12 |
 | 0.16 | Files, Git and safe places to work | 9 |
 | 0.17 | A gateway for other models and tools | 16 |
@@ -153,38 +160,64 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 - [x] **New versions are noticed within minutes**: Looks for a new version every 15 minutes, without asking GitHub more than it allows.
 
-## 0.4: Chats and working agents
+## 0.4: Find and read conversations
 
-- [ ] **Live agent activity in a panel**: Shows which sessions are working, waiting or finished, step by step.
-- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
-- [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
-- [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
-- [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
-- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
-- [ ] **Name of the conversation on screen**: Shows the title of the conversation in front beside the clock.
 - [ ] **List of all local conversations**: Shows past coding conversations of every account in one list, grouped by project, date or app.
 - [ ] **Search all conversations**: Finds a past conversation by its words, title, folder or ID across all accounts.
-- [ ] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with an outline, filters and find. Also opens an official claude.ai export.
-- [ ] **Follow conversation branches**: Shows the different versions of a conversation after an edit or split, and joins continued parts.
-- [ ] **See helper agents inside a conversation**: Shows the smaller agents a conversation started, what each did and what it used.
-- [ ] **How full a conversation is**: Shows how much of the model's working memory a conversation uses, what fills it and when it was shortened.
-- [ ] **Organise conversations**: Pin, rename, tag, hide, archive or move conversations, one or many at a time.
-- [ ] **Delete or restore conversations**: Removes chosen conversations from the PC, or brings deleted ones back.
+- [ ] **Read a conversation**: Opens a past conversation with its replies, commands, file changes and pictures, with an outline, filters and find.
 - [ ] **Resume a conversation in a terminal** *(partly there)*: Continues an old conversation in a terminal as the right account, or copies the command that does it.
-- [ ] **Export conversations**: Saves or copies a conversation as text, a web page or a picture, or moves it to another PC.
-- [ ] **Keep old conversations longer**: Archives, backs up or compresses conversations, and warns before Claude Code deletes old ones.
+
+## 0.4.1: A closer look at conversations
+
+- [ ] **Follow conversation branches**: Shows the different versions of a conversation after an edit or split, and joins continued parts.
+- [ ] **See helper agents inside a conversation**: Shows the smaller agents a conversation started, what each did and what it used. Search looks inside them too.
+- [ ] **How full a conversation is**: Shows how much of the model's working memory a conversation uses, what fills it and when it was shortened.
 - [ ] **Choose where conversations are read from**: Adds other Claude or Codex folders, including those inside Linux on Windows, and counts the tokens of those inside Linux too.
+- [ ] **Export conversations**: Saves or copies a conversation as text, a web page or a picture.
 - [ ] **Links to a conversation**: Opens a chosen conversation or message from a link or command, and copies its ID or file path.
+- [ ] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
+- [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
+- [ ] **Tokens of Antigravity**: Counts the tokens of Antigravity conversations where its records name them.
+
+## 0.4.2: Working agents
+
 - [ ] **See which agents are working or waiting**: Lists the running sessions of every account and shows whether each is working, finished or waiting for you.
+- [ ] **Live agent activity in a panel**: Shows which sessions are working, waiting or finished, step by step.
 - [ ] **Go to a session's window** *(partly there)*: One click brings forward the terminal or app where a session runs.
-- [ ] **Badges on taskbar buttons**: Puts a red or green dot on an account's taskbar button when it needs you or has finished.
+- [ ] **Keep the PC awake while agents work**: Stops the PC from sleeping until running agents have finished, or for a time you set.
+
+## 0.4.3: Alerts from agents
+
 - [ ] **Alert when an agent finishes or needs you**: Shows a notification or plays a chosen sound, and stays quiet when you are already watching.
+- [ ] **Badges on taskbar buttons**: Puts a red or green dot on an account's taskbar button when it needs you or has finished.
+- [ ] **Name of the conversation on screen**: Shows the title of the conversation in front beside the clock.
+- [ ] **Alerts for risky or unusual actions**: Notifies you when an agent opens a secrets file, fails or matches a rule you wrote.
+- [ ] **Stop runaway agents**: Warns about or stops sessions that repeat failing work, cost too much or fill the disk with logs.
+
+## 0.4.4: Order in conversations
+
+- [ ] **Organise conversations**: Pin, rename, tag, hide or archive conversations in OmniGraft's list, one or many at a time.
+- [ ] **Keep old conversations longer**: Archives, backs up or compresses conversations, and warns before Claude Code deletes old ones.
+
+## 0.4.5: Moving and restoring conversations
+
+- [ ] **Delete or restore conversations**: Removes chosen conversations from the PC, or brings deleted ones back.
+- [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
+- [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
+- [ ] **Move conversations**: Moves a conversation to another project, or takes it to another PC.
+
+## 0.4.6: Shared conversations
+
+- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
+- [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
+- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
+
+## 0.4.7: Answers from outside the app
+
 - [ ] **Approve or deny from outside the app**: Shows an agent's permission requests in a small window where you can allow or deny them.
 - [ ] **Answer questions and plans from outside the app**: Shows an agent's questions or finished plan in a small window where you can answer.
 - [ ] **Send a message to a running session**: Types a message or drops a file into a session that is already open.
-- [ ] **Keep the PC awake while agents work**: Stops the PC from sleeping until running agents have finished.
-- [ ] **Alerts for risky or unusual actions**: Notifies you when an agent opens a secrets file, fails or matches a rule you wrote.
-- [ ] **Stop runaway agents**: Warns about or stops sessions that repeat failing work, cost too much or fill the disk with logs.
+- [ ] **Exact word on who is waiting**: Uses the apps' own hooks, when you turn that on, to tell at once whether an agent works or waits for you. Before that, the records alone can leave it open.
 
 ## 0.5: Claude extras
 
@@ -459,9 +492,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Continue on paid Antigravity credits**: Lets work go on with paid credits when the limits end.
 - [ ] **Daily check-ins and rewards**: Claims daily rewards from other AI services.
 - [ ] **Cost by helper agent, branch, task or tool**: Splits cost by sub-agent, Git branch, pull request, kind of work or tool.
-- [ ] **How full the conversation is**: Shows how much of a conversation's memory is filled and by what.
-- [ ] **Saving tips, model comparison and spending stops**: Compares how well models work, lists waste, changes settings to save, and stops costly or failing sessions.
-- [ ] **Own alert rules for conversations**: Alerts when text in a session matches a rule, such as reading secrets, and keeps a list.
+- [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
 - [ ] **Limits inside the official apps, an editor or a chat**: Shows limits inside the Codex or Antigravity window, in a code editor, or beside and within a chat.
 - [ ] **Search past work as a memory**: Builds a searchable memory of all past conversations, with topics and a map, and offers it to other assistants.
 
