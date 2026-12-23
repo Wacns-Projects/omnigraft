@@ -96,6 +96,7 @@
             <ComboBoxItem Content="Last 7 days" Tag="{x:Static local:Period.Week}" />
             <ComboBoxItem Content="Last 30 days" Tag="{x:Static local:Period.Month}" />
             <ComboBoxItem Content="All time" Tag="{x:Static local:Period.All}" />
+            <ComboBoxItem Content="Own dates" Tag="{x:Static local:Period.Own}" />
           </ComboBox>
           <ComboBox Style="{StaticResource Choice}" ItemsSource="{Binding AccountChoices}" DisplayMemberPath="Value" SelectedValuePath="Key"
                     SelectedValue="{Binding Account}" AutomationProperties.Name="Account" />
@@ -104,6 +105,20 @@
             <ComboBoxItem Content="By tokens"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
           </ComboBox>
         </WrapPanel>
+        <StackPanel Visibility="{Binding IsOwn, Converter={StaticResource Shown}}">
+          <WrapPanel>
+            <StackPanel Margin="0,0,8,8">
+              <Label Content="_First day" Target="{Binding ElementName=FirstDay}" Padding="0,0,0,4" />
+              <DatePicker x:Name="FirstDay" SelectedDate="{Binding OwnFrom}" MinWidth="130" AutomationProperties.Name="First day" />
+            </StackPanel>
+            <StackPanel Margin="0,0,8,8">
+              <Label Content="_Last day" Target="{Binding ElementName=LastDay}" Padding="0,0,0,4" />
+              <DatePicker x:Name="LastDay" SelectedDate="{Binding OwnTo}" MinWidth="130" AutomationProperties.Name="Last day" />
+            </StackPanel>
+          </WrapPanel>
+          <TextBlock x:Name="DateText" Text="{Binding DateProblem}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Assertive"
+                     Visibility="{Binding DateProblem, Converter={StaticResource HasText}}" />
+        </StackPanel>
 
         <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="0,4,0,8" AutomationProperties.LiveSetting="Assertive"
                    Visibility="{Binding Problem, Converter={StaticResource HasText}}" />

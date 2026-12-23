@@ -1,6 +1,10 @@
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace OmniGraft.App;
@@ -22,15 +26,54 @@ internal partial class TokensWindow : Window
         MinWidth = Math.Min(Math.Max(460, 290 * TextSize.Scale), SystemParameters.WorkArea.Width);
         Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        foreach (var box in new[] { FirstDay, LastDay })
+        {
+            box.DateValidationError += (_, e) => model.RefuseDate(e.Text);
+            // The box says nothing when the day it already has is typed. After a refusal it puts that day back itself.
+            box.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, e) =>
+            {
+                if (e.OriginalSource is DatePickerTextBox inside && inside.Text != box.SelectedDate?.ToString("d", Wording.Dates)) model.ForgetRefused();
+            }));
+            // The calendar takes the scale from here, but its popup cuts off what has no room above or below the box.
+            box.CalendarOpened += (_, _) =>
+            {
+                if (box.Template.FindName("PART_Popup", box) is not Popup { Child: FrameworkElement calendar }) return;
+                var room = calendar.DesiredSize.Height;
+                calendar.Measure(new(double.PositiveInfinity, double.PositiveInfinity));
+                var part = Math.Min(1, room / calendar.DesiredSize.Height);
+                calendar.LayoutTransform = new ScaleTransform(part, part);
+            };
+            // There may be more room the next time.
+            box.CalendarClosed += (_, _) => { if (box.Template.FindName("PART_Popup", box) is Popup { Child: FrameworkElement calendar }) calendar.LayoutTransform = Transform.Identity; };
+            // The Escape that puts the calendar away would close the window as well.
+            var open = false;
+            box.PreviewKeyDown += (_, _) => open = box.IsDropDownOpen;
+            box.KeyDown += (_, e) => e.Handled |= open && e.Key == Key.Escape;
+            // The keyboard is on the box inside, so that needs the name for a screen reader.
+            box.Loaded += (_, _) => { if (box.Template.FindName("PART_TextBox", box) is DatePickerTextBox inside) AutomationProperties.SetName(inside, AutomationProperties.GetName(box)); };
+        }
         Loaded += async (_, _) => await model.CountAsync();
         Activated += async (_, _) => await model.LookAgainAsync();
         SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 520;
+        model.PropertyChanged += (_, e) =>
+        {
+            // A box that was emptied keeps its day, but would go on showing nothing.
+            if (e.PropertyName is nameof(TokensModel.OwnFrom) or nameof(TokensModel.OwnTo)) Dispatcher.BeginInvoke(() =>
+            {
+                foreach (var box in new[] { FirstDay, LastDay }) if (box.Text.Length == 0 && box.SelectedDate is { } day) box.Text = day.ToString("d", Wording.Dates);
+            });
+        };
         // Windows tells a screen reader only when asked to.
         model.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TokensModel.Problem) && model.Problem.Length > 0)
-                (UIElementAutomationPeer.FromElement(ProblemText) ?? UIElementAutomationPeer.CreatePeerForElement(ProblemText))
-                    .RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+            var text = e.PropertyName switch
+            {
+                nameof(TokensModel.Problem) when model.Problem.Length > 0 => ProblemText,
+                nameof(TokensModel.DateProblem) when model.DateProblem.Length > 0 => DateText,
+                _ => null,
+            };
+            if (text is not null)
+                (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         };
         Closed += (_, _) => model.Close();
     }

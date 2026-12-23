@@ -132,7 +132,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Tokens in the current limit window**: Counts tokens since a limit last reset.
 - [ ] **Tokens for each message**: Opens a chat to show the tokens of each message.
 - [ ] **Activity calendar**: Shows a year of activity with streaks.
-- [ ] **Own dates and filters**: Chooses any dates, and shows only some models or folders.
+- [x] **Own dates**: Shows the tokens and cost between any two days.
+- [ ] **Token filters**: Shows only some models or folders, and lets `omnigraft tokens` take own dates and the same filters.
 - [ ] **Value of the plan and a budget**: Compares the estimated cost with the plan price, and can warn at a budget.
 - [ ] **Reply speed**: Shows how fast replies came.
 - [ ] **More places to count from**: Adds other folders or WSL, shows what is missing, and erases the record.

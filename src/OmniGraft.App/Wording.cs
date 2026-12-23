@@ -38,6 +38,20 @@ internal static class Wording
             : $"Resets in {left.Days} d {left.Hours} h";
     }
 
+    /// Dates as the date boxes show and read them: in the Gregorian calendar, also where Windows uses another one.
+    public static DateTimeFormatInfo Dates
+    {
+        get
+        {
+            var culture = CultureInfo.CurrentCulture;
+            if (culture.Calendar is GregorianCalendar) return culture.DateTimeFormat;
+            var calendar = culture.OptionalCalendars.OfType<GregorianCalendar>().OrderBy(c => c.CalendarType != GregorianCalendarTypes.Localized).FirstOrDefault();
+            var dates = (DateTimeFormatInfo)(calendar is null ? CultureInfo.InvariantCulture : culture).DateTimeFormat.Clone();
+            dates.Calendar = calendar ?? new GregorianCalendar();
+            return dates;
+        }
+    }
+
     /// On the clock here at that time, which may be on the other side of a daylight saving change.
     internal static DateTimeOffset Here(DateTimeOffset time, DateTimeOffset now, TimeZoneInfo? zone = null)
     {

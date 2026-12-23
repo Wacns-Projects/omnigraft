@@ -17,6 +17,7 @@ Versions follow [Semantic Versioning](https://semver.org).
   or automatic. The list, the panel near the clock and `omnigraft usage` say when Claude
   Code's sign-in or the one you chose was used.
 - `omnigraft usage --json` names the sign-in in `source`.
+- Choose your own dates in **Tokens and cost**: a first and a last day, both included.
 
 ## 0.3.1
 

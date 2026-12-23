@@ -172,6 +172,9 @@ Claude Code deletes chats that were not used for 30 days, or for as long as
 `cleanupPeriodDays` in its settings says. Chats deleted before OmniGraft counted them are
 missing, so the window compares two periods only when it knows that both are complete.
 
+Your own dates include both the first and the last day, and are compared with as many days
+before them. Days still to come don't count.
+
 A Git worktree in `.claude\worktrees` counts towards its project.
 
 The cost uses the public API list prices, which are part of OmniGraft and carry their
