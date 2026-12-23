@@ -55,6 +55,7 @@ static async Task<int> Dispatch(string[] args)
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": return Import(Read(rest, "omnigraft import claude-graft|codex-switcher [--with-logins]", 1, 1, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
+        case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
@@ -133,6 +134,18 @@ static int List(Input input)
         Providers.Label(r.Account.Provider), r.Account.Name, r.Account.LimitsOnly ? "-" : r.Open switch { true => "yes", false => "no", null => "unknown" },
         r.Login.SignedIn switch { true => r.Login.Email ?? "yes", false => "no", null => "unknown" },
     }));
+    return 0;
+}
+
+static int Agents(Input input)
+{
+    var all = Store().All();
+    var agents = new AgentWatch().Look(all.Concat(TokenPlaces.Accounts(TokenChoices.Load(Store().Root), all)).ToList(), default);
+    static string Name(AgentState state) => state switch { AgentState.Waiting => "waiting", AgentState.Working => "working", AgentState.Idle => "finished", _ => "unknown" };
+    if (input.Has("--json"))
+        WriteJson(agents.Select(a => new { app = Providers.Key(a.Home.Provider), name = a.Home.Name, id = a.Id, state = Name(a.State), waitingFor = a.WaitingFor, since = a.Since, title = a.Chat?.Title ?? "", folder = a.Folder, lastStep = a.Steps.LastOrDefault() ?? "" }));
+    else if (agents.Count == 0) Console.WriteLine("No session of Claude Code or Codex is open.");
+    else WriteTable(["APP", "NAME", "STATE", "SINCE", "CONVERSATION"], agents.Select(a => new[] { Providers.Label(a.Home.Provider), a.Home.Name, Name(a.State), a.Since?.ToLocalTime().ToString("g") ?? "-", a.Chat?.Title is { Length: > 0 } title ? title : a.Id }));
     return 0;
 }
 

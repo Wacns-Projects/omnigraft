@@ -183,6 +183,19 @@ internal partial class MainWindow : Window
         BringForward(chats);
     }
 
+    private AgentsWindow? agents;
+    private void ShowAgents(object sender, RoutedEventArgs e)
+    {
+        if (!model.ShowConversations) return;
+        if (agents is null)
+        {
+            agents = new(model.Agents()) { Owner = this, OpenChat = OpenChat };
+            agents.Closed += (_, _) => agents = null;
+            agents.Show();
+        }
+        BringForward(agents);
+    }
+
     private async void OpenChat(Chat chat, string words, StepPlace? place)
     {
         if (readers.TryGetValue(chat.Key, out var open))
@@ -207,6 +220,7 @@ internal partial class MainWindow : Window
     private void CloseChats()
     {
         chats?.Close();
+        agents?.Close();
         foreach (var reader in readers.Values.ToList()) reader.Close();
     }
 

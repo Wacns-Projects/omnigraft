@@ -58,6 +58,11 @@ internal interface IBackend
     /// Every place in one conversation, in order, also in text that was cut.
     IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel);
 
+    /// The sessions that are open now. Asked again and again, on other threads.
+    IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel);
+    /// Brings forward the window a session runs in, and says whether it was found.
+    bool ShowSession(Agent agent);
+
     Account Add(Provider provider, string name);
     Account Import(string name, Offer offer);
     void BringLogin(Account account, Offer offer);
@@ -220,6 +225,10 @@ internal sealed class LiveBackend : IBackend
     public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.Find(chats, words, found, progress, cancel);
     public int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.FindInHelpers(chats, words, found, progress, cancel);
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => ChatSearch.FindIn(chat, words, cancel);
+
+    private readonly AgentWatch agents = new();
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) { lock (agents) return agents.Look(accounts, cancel); }
+    public bool ShowSession(Agent agent) => SessionWindow.Show(agent);
 
     public Account Add(Provider provider, string name) => store.Add(provider, name);
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder

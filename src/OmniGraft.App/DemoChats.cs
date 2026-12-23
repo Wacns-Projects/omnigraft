@@ -61,6 +61,20 @@ internal static class DemoChats
         }.Select((h, i) => chat with { Id = $"{chat.Id}/agent-{i}", File = $"{chat.File}.{i}", Title = h.Item1, Last = chat.Last.AddMinutes(-40 + i * 6), Helper = h.Item2, OnlyRead = "A helper agent did this work, so it can’t be continued by itself." }).ToList();
     }
 
+    /// One in each state.
+    public static IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts)
+    {
+        Chat? Of(Provider app, bool usual, int at) => accounts.FirstOrDefault(a => a.Provider == app && a.IsDefault == usual && List(a).Chats.Count > at) is { } home ? List(home).Chats[at] : null;
+        var now = DateTimeOffset.Now;
+        return new (Chat? Chat, AgentState State, int Minutes, string For, string[] Steps)[]
+        {
+            (Of(Provider.Claude, true, 1), AgentState.Waiting, 4, "permission prompt", ["The form is ready. Now I delete the old page.", "Bash: git rm pages/returns-old.html"]),
+            (Of(Provider.Claude, false, 0), AgentState.Working, 12, "", ["Look at why the stock tests fail", "Read: tests/stock.test.js", "Bash: npm test -- stock", "Two tests expect the old date. I change those first.", "Edit: tests/stock.test.js"]),
+            (Of(Provider.ChatGpt, true, 0), AgentState.Working, 1, "", ["Send the report on the first of the month", "shell: dotnet test"]),
+            (Of(Provider.Claude, true, 0), AgentState.Idle, 23, "", ["The total is right again, and all 43 tests pass."]),
+        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Process = i + 1 }).ToList();
+    }
+
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false)
     {
         Memory = chat.Home.Provider switch

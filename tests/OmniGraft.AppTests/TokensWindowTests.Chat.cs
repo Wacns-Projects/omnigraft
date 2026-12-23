@@ -366,6 +366,40 @@ public sealed partial class TokensWindowTests
     [Theory]
     [InlineData(1, 560)]
     [InlineData(2.25, 360)]
+    public void Open_sessions_show_their_state_and_last_steps(double scale, double width) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new AgentsModel(new DemoBackend(), () => new DemoBackend().Accounts(), () => DateTimeOffset.Now, default);
+            var opened = new List<Chat>();
+            var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c), Width = width };
+            window.Show();
+            await Until(window, () => model.Rows.Count == 4);
+            await Settle(window);
+            var list = (ListBox)window.FindName("List");
+            Assert.True(list.ActualHeight > 60);
+            // The chosen one shows all its last steps, and the others the newest.
+            model.Selected = model.Rows[1];
+            list.ScrollIntoView(model.Rows[1]);
+            await Settle(window);
+            var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(model.Rows[1]);
+            Assert.Equal(5, Inside<ItemsControl>(row).Single().Items.Count);
+            Assert.True(Inside<ItemsControl>(row).Single().IsVisible);
+            model.Selected = model.Rows[0];
+            await Settle(window);
+            Assert.False(Inside<ItemsControl>(row).Single().IsVisible);
+            ((Button)window.FindName("OpenButton")).RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal(model.Rows[0].Agent.Chat, Assert.Single(opened));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    }, "en-US");
+
+    [Theory]
+    [InlineData(1, 560)]
+    [InlineData(2.25, 360)]
     public void Helper_agents_open_from_their_step_and_from_the_list(double scale, double width) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;

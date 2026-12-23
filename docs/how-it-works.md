@@ -451,6 +451,21 @@ writes to the conversation and uses that account's limits. **Copy command** give
 These windows save nothing from a conversation, except a file you ask for with **Save as**. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
 When it is off, the button is gone and open windows close.
 
+## Agents
+
+The **Agents** window lists the sessions of Claude Code and Codex that are open now, those that wait for you first. It only reads files the tools write by
+themselves, changes no setting of theirs, sends nothing and saves nothing. It looks again every two seconds while it is open.
+
+- **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
+  or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A version that writes no state is listed as "State unknown".
+- **Codex** has no such file. While a `codex` program runs, the beginning and end of the last turn in each record of the last day tell whether it works. The records
+  don't say when Codex waits for a permission, so it counts as working then. A finished one stays in the list for an hour.
+- **Antigravity** isn't listed yet. Its list of conversations has a state, but OmniGraft hasn't been tried with one that is at work.
+
+**Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
+a terminal can't be chosen from outside. Codex doesn't record which program a session belongs to, so its window is only found when all `codex` programs are in the same one.
+`omnigraft agents` prints the same list. The window and its button are off when **Settings > Show conversations** is off.
+
 ## Safety
 
 - The `default` account cannot be renamed or removed.

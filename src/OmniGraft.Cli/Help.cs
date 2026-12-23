@@ -22,6 +22,8 @@ internal static class Help
           shortcut <app> <name>              Put a shortcut for an account on the desktop
 
         Conversations
+          agents [--json]                    Show which sessions of Claude Code and Codex are open, and whether each is
+                                             working, has finished or waits for you
           chat <app> <id>                    Show a conversation in OmniGraft's window, by its ID
           chat <link>                        The same with a link copied there
 

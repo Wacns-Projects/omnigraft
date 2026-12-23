@@ -1,0 +1,164 @@
+using System.Text.Json;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+public sealed class AgentsTests : IDisposable
+{
+    private readonly string root = Path.Combine(Path.GetTempPath(), "og-agents-" + Guid.NewGuid().ToString("N"));
+    private readonly Dictionary<int, DateTimeOffset> running = [];
+    private readonly List<DateTimeOffset> codex = [];
+    private readonly AgentWatch watch;
+    private DateTimeOffset now = DateTimeOffset.UtcNow;
+
+    public AgentsTests() => watch = new(id => running.TryGetValue(id, out var start) ? start : null, () => codex, () => now);
+    public void Dispose() { if (Directory.Exists(root)) Directory.Delete(root, true); }
+
+    private Account Of(Provider provider, string name = "work") => new() { Provider = provider, Name = name, DataDir = Path.Combine(root, name, "data"), HomeDir = Path.Combine(root, name, "home") };
+    private static string Id(int number) => $"00000000-0000-4000-8000-{number:000000000000}";
+    private static string Json(object value) => JsonSerializer.Serialize(value) + "\n";
+    private static string Save(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    private string Session(Account account, int id, string? status, string? waitingFor = null, int minutesAgo = 5, bool runs = true)
+    {
+        var at = now.AddMinutes(-minutesAgo).ToUnixTimeMilliseconds();
+        if (runs) running[id] = now.AddMinutes(-minutesAgo - 10);
+        return Save(Path.Combine(account.HomeDir!, "sessions", id + ".json"),
+            Json(new { pid = id, sessionId = Id(id), cwd = @"C:\work\shop", startedAt = at - 600_000, updatedAt = at, statusUpdatedAt = at, promptedAt = at - 60_000, status, waitingFor }));
+    }
+
+    private void Chat(Account account, int id, params object[] lines) => Save(Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(id) + ".jsonl"), string.Concat(lines.Select(Json)));
+    private object Said(string type, object content) => new { type, uuid = Guid.NewGuid().ToString(), timestamp = now, cwd = @"C:\work\shop", isSidechain = false, message = new { role = type, content } };
+
+    private string Codex(Account account, int id, params (string Type, object Payload)[] lines) => Save(Path.Combine(account.HomeDir!, "sessions", "2030", "05", "14", $"rollout-2030-05-14T12-00-00-{Id(id)}.jsonl"),
+        string.Concat(lines.Prepend(("session_meta", new { id = Id(id), timestamp = now, cwd = @"C:\work\shop", source = "vscode" })).Select(l => Line(l.Item1, l.Item2))));
+    private string Line(string type, object payload) => Json(new { timestamp = now, type, payload });
+    private static (string, object) Turn(string type) => ("event_msg", new { type });
+    private static (string, object) Codexed(string text) => ("event_msg", new { type = "item_completed", item = new { type = "AgentMessage", id = "1", content = new[] { new { type = "Text", text } }, phase = "final_answer" } });
+
+    [Fact]
+    public void ClaudeSaysWhetherASessionWorksOrWaits()
+    {
+        var account = Of(Provider.Claude);
+        Session(account, 1, "idle");
+        Session(account, 2, "busy", minutesAgo: 3);
+        Session(account, 3, "waiting", "permission\nto run");
+        Session(account, 4, "something new");
+        Session(account, 5, null);
+        Chat(account, 2, Said("user", "Fix it"), Said("assistant", new[] { new { type = "tool_use", id = "a", name = "Bash", input = new { command = "npm test" } } }), Said("user", new[] { new { type = "tool_result", tool_use_id = "a", content = "secret result" } }));
+
+        var agents = watch.Look([account], default);
+
+        Assert.Equal([(3, AgentState.Waiting), (2, AgentState.Working), (1, AgentState.Idle)], agents.Take(3).Select(a => (a.Process, a.State)));
+        Assert.All(agents.Skip(3), a => Assert.Equal(AgentState.Unknown, a.State));
+        Assert.Equal("permission to run", agents[0].WaitingFor);
+        Assert.Null(agents[0].Chat);
+        Assert.Equal((Id(2), "Bash: npm test", @"C:\work\shop"), (agents[1].Chat?.Id, agents[1].Steps[^1], agents[1].Folder));
+        // While it works, since it was last asked something.
+        Assert.Equal(now.AddMinutes(-4).ToUnixTimeMilliseconds(), agents[1].Since?.ToUnixTimeMilliseconds());
+        Assert.Equal(now.AddMinutes(-5).ToUnixTimeMilliseconds(), agents[2].Since?.ToUnixTimeMilliseconds());
+    }
+
+    [Fact]
+    public void AFileThatOutlivedItsSessionIsLeftOut()
+    {
+        var account = Of(Provider.Claude);
+        Session(account, 1, "busy", runs: false);
+        // Its number belongs to a program that began later.
+        Session(account, 2, "busy");
+        running[2] = now.AddMinutes(-1);
+        Save(Path.Combine(account.HomeDir!, "sessions", "3.json"), "{\"pid\":3,\"sess");
+        Save(Path.Combine(account.HomeDir!, "sessions", "4.json"), "[1]");
+        Assert.Empty(watch.Look([account], default));
+    }
+
+    [Fact]
+    public void ACopyInAnotherAccountIsASessionOfItsOwn()
+    {
+        var (one, other) = (Of(Provider.Claude), Of(Provider.Claude, "other"));
+        Session(one, 1, "idle");
+        Session(other, 1, "busy");
+        Assert.Equal([("other", AgentState.Working), ("work", AgentState.Idle)], watch.Look([one, other], default).Select(a => (a.Home.Name, a.State)));
+    }
+
+    [Fact]
+    public void TwoEntriesOfOneFolderAreLookedAtOnce()
+    {
+        var account = Of(Provider.Claude);
+        Session(account, 1, "busy");
+        Assert.Single(watch.Look([account, account with { Name = "again" }, Of(Provider.Claude, "empty"), Of(Provider.Antigravity)], default));
+    }
+
+    [Fact]
+    public void CodexWorksFromTheBeginningOfATurnToItsEnd()
+    {
+        var account = Of(Provider.ChatGpt);
+        var file = Codex(account, 1, Turn("task_started"), Codexed("Looking at it"));
+        // Nothing runs, so this turn was cut off.
+        Assert.Empty(watch.Look([account], default));
+
+        codex.Add(now.AddHours(-1));
+        var agent = Assert.Single(watch.Look([account], default));
+        Assert.Equal((AgentState.Working, "Looking at it", Id(1)), (agent.State, agent.Steps[^1], agent.Id));
+
+        File.AppendAllText(file, Line("event_msg", new { type = "task_complete" }));
+        Assert.Equal(AgentState.Idle, Assert.Single(watch.Look([account], default)).State);
+        // Nothing tells when it is closed.
+        now += AgentWatch.Finished + TimeSpan.FromMinutes(1);
+        Assert.Empty(watch.Look([account], default));
+    }
+
+    [Fact]
+    public void AnUnfinishedTurnFromBeforeCodexBeganIsNotAtWork()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(1));
+        Assert.Empty(watch.Look([account], default));
+    }
+
+    [Theory]
+    [InlineData(300_000)]
+    [InlineData(5_000_000)]
+    public void ALongTurnIsStillAtWork(int size)
+    {
+        var account = Of(Provider.ChatGpt);
+        codex.Add(now.AddHours(-1));
+        var filler = Enumerable.Repeat(("response_item", (object)new { type = "other", text = new string('x', 10_000) }), size / 10_000).ToArray();
+        var file = Codex(account, 1, [Turn("task_started"), .. filler]);
+        Assert.Equal(AgentState.Working, Assert.Single(watch.Look([account], default)).State);
+        // What is added says nothing about the turn, which still goes on.
+        File.AppendAllText(file, string.Concat(filler.Take(3).Select(f => Line(f.Item1, f.Item2))));
+        Assert.Equal(AgentState.Working, Assert.Single(watch.Look([account], default)).State);
+    }
+
+    [Fact]
+    public void TheNearestProgramWithAWindowIsTaken()
+    {
+        DateTime At(int minute) => new(2030, 5, 14, 12, minute, 0);
+        var all = new Dictionary<int, (int, string, DateTime)>
+        {
+            [1] = (0, "explorer.exe", At(0)), [2] = (1, "WindowsTerminal.exe", At(1)), [3] = (2, "pwsh.exe", At(2)), [4] = (3, "claude.exe", At(3)),
+            [5] = (1, "claude.exe", At(3)),
+            // The parent ended, and another program has its number now.
+            [6] = (2, "claude.exe", At(0)), [7] = (99, "claude.exe", At(0)),
+        };
+        int? Above(int id) => SessionWindow.Above(id, all, p => p is 1 or 2);
+        Assert.Equal((2, 2, null, null, null, null), (Above(4), Above(2), Above(5), Above(6), Above(7), Above(50)));
+    }
+
+    [Fact]
+    public void ARecordInUseIsRead()
+    {
+        var account = Of(Provider.Claude);
+        var file = Session(account, 1, "busy");
+        using var held = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        Assert.Single(watch.Look([account], default));
+    }
+}

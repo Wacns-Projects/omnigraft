@@ -138,6 +138,9 @@ internal class DemoBackend : IBackend
     }
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => DemoChats.Find(chat, words);
 
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => DemoChats.Agents(accounts);
+    public bool ShowSession(Agent agent) => true;
+
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }
 
     public Account Add(Provider provider, string name) => Insert(Made(provider, Check(provider, name)));
