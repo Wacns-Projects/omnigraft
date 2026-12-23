@@ -53,6 +53,10 @@ internal sealed class FakeBackend : IBackend
     public Action<StepPlace>? ReadingStep { get; set; }
     public Func<Chat, IReadOnlyCollection<string>, IReadOnlyList<Chat>> Helping { get; set; } = (_, _) => [];
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => Helping(chat, calls);
+    public Func<IReadOnlyList<Account>, IReadOnlyList<Agent>> Sessions { get; set; } = _ => [];
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Sessions(accounts);
+    public Func<Agent, bool> ShowingSession { get; set; } = _ => false;
+    public bool ShowSession(Agent agent) => ShowingSession(agent);
     public Func<Chat, IReadOnlyList<Chat>> Others { get; set; } = _ => [];
     public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel) => Others(chat);
     public Action<IReadOnlyList<Chat>, Action<Chat, HelperUse?>, CancellationToken> CountingHelpers { get; set; } = (helpers, counted, _) => { foreach (var h in helpers) counted(h, null); };

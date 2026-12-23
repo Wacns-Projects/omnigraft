@@ -33,7 +33,7 @@ internal sealed record Options
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },
-                "--view" => options with { View = Next("panel, settings, details, tokens, prices, folders, signins, picture, news, limits, limit, subscriptions, chats, chat or helpers") },
+                "--view" => options with { View = Next("panel, settings, details, tokens, prices, folders, signins, picture, news, limits, limit, subscriptions, chats, chat, helpers or agents") },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
                 "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
                 "--link" => options with { Link = ChatLink.Parse(Next("a link")) ?? throw new GraftException("This isn’t a link to a conversation that OmniGraft knows.") },
@@ -41,7 +41,7 @@ internal sealed record Options
             };
         }
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
-        if (options.View is not (null or "panel" or "settings" or "details" or "tokens" or "prices" or "folders" or "signins" or "picture" or "news" or "limits" or "limit" or "subscriptions" or "chats" or "chat" or "helpers") || options.View is not null && options.Screenshot is null)
+        if (options.View is not (null or "panel" or "settings" or "details" or "tokens" or "prices" or "folders" or "signins" or "picture" or "news" or "limits" or "limit" or "subscriptions" or "chats" or "chat" or "helpers" or "agents") || options.View is not null && options.Screenshot is null)
             throw new GraftException("--view needs panel, settings, details, tokens, prices, folders, signins, picture, news, limits, limit, subscriptions, chats, chat or helpers, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && options.TextScale is not null)
             throw new GraftException("--screenshot, --theme and --text-scale only work together with --demo.");

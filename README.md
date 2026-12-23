@@ -78,6 +78,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
 - Resume a conversation in a terminal as the account whose folder holds it, or copy the command that does it.
 - Copy a link to a conversation or to one step in it, which opens it in OmniGraft again. `omnigraft chat` does the same from a terminal.
+- See which sessions of Claude Code and Codex are working, have finished or wait for you, with their last steps, and go to their window.
 - Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text. OmniGraft itself never changes a conversation.
 
 <picture>
@@ -173,6 +174,7 @@ letters, digits, `-` and `_`.
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
+| `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |

@@ -24,12 +24,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.1 | Limits without extra commands | Done |
 | 0.4.2 | Antigravity’s email | Done |
 | 0.4.3 | A closer look at conversations | Done |
-| 0.4.4 | Working agents | 5 |
+| 0.4.4 | Working agents | 2 |
 | 0.4.5 | Alerts from agents | 5 |
 | 0.4.6 | Order in conversations | 4 |
 | 0.4.7 | Moving and restoring conversations | 6 |
 | 0.4.8 | Shared conversations | 4 |
-| 0.4.9 | Answers from outside the app | 4 |
+| 0.4.9 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 50 |
@@ -225,9 +225,9 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.4: Working agents
 
-- [ ] **See which agents are working or waiting**: Lists the running sessions of every account and shows whether each is working, finished or waiting for you.
-- [ ] **Live agent activity in a panel**: Shows which sessions are working, waiting or finished, step by step.
-- [ ] **Go to a session's window** *(partly there)*: One click brings forward the terminal or app where a session runs.
+- [x] **See which agents are working or waiting**: Lists the open sessions of Claude Code and Codex in every account and shows whether each is working, finished or, for Claude Code, waiting for you.
+- [x] **Live agent activity in a panel**: A window shows the last steps of each session while it works.
+- [x] **Go to a session's window**: One click brings forward the terminal or app where a session runs. A tab inside a terminal can't be chosen.
 - [ ] **Keep the PC awake while agents work**: Stops the PC from sleeping until running agents have finished, or for a time you set.
 - [ ] **Helper agents of Antigravity**: Shows them like those of Claude and ChatGPT.
 
@@ -267,6 +267,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Approve or deny from outside the app**: Shows an agent's permission requests in a small window where you can allow or deny them.
 - [ ] **Answer questions and plans from outside the app**: Shows an agent's questions or finished plan in a small window where you can answer.
 - [ ] **Send a message to a running session**: Types a message or drops a file into a session that is already open.
+- [ ] **Working agents of Antigravity**: Lists its open sessions too, with whether each works or waits for you.
 - [ ] **Exact word on who is waiting**: Uses the apps' own hooks, when you turn that on, to tell at once whether an agent works or waits for you. Before that, the records alone can leave it open.
 
 ## 0.5: Claude extras

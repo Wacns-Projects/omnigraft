@@ -69,6 +69,7 @@ internal sealed class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
+    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token);
     /// One conversation. With a place, it opens where these words were found.
     public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now) { Resumed = resumed };
     private readonly Dictionary<string, DateTimeOffset> resumed = [];
