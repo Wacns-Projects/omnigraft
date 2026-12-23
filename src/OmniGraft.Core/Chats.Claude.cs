@@ -227,8 +227,10 @@ internal sealed partial class ClaudeChats : ChatReader
         {
             if (line.Field("uuid").Text() is { } id && (part.Skip?.Contains(id) == true || !seen.Add(id))) return [];
             var steps = StepsOf(line, helper).Select(s => s.Step).ToList();
-            if (steps.Count > 0 && steps[0] is { Kind: StepKind.Prompt } or { Kind: StepKind.Note, Name: TypedCommand } && line.Field("type").Text() == "user" && line.Field("parentUuid").Text() is { } after)
-                steps[0] = steps[0] with { After = after };
+            // Pictures can come before the text they were sent with.
+            var first = steps.FindIndex(s => s.Kind != StepKind.Picture);
+            if (first >= 0 && steps[first] is { Kind: StepKind.Prompt } or { Kind: StepKind.Note, Name: TypedCommand } && line.Field("type").Text() == "user" && line.Field("parentUuid").Text() is { } after)
+                steps[first] = steps[first] with { After = after };
             return steps;
         };
     }

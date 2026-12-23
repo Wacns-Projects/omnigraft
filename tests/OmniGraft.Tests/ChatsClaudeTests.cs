@@ -209,6 +209,9 @@ public sealed class ChatsClaudeTests : IDisposable
     {
         var steps = Steps(Named("a", "b<a", "c<a") + Claude("Yes"));
         Assert.Equal(["", "a", "a", ""], steps.Select(s => s.After));
+        // The picture stands before the text it was sent with.
+        steps = Steps(User(new[] { Image(1, 2), Text("Like this") }, 1, Shop, ("uuid", "b"), ("parentUuid", "a")));
+        Assert.Equal([(StepKind.Picture, ""), (StepKind.Prompt, "a")], steps.Select(s => (s.Kind, s.After)));
     }
 
     [Fact]
