@@ -29,7 +29,7 @@ public sealed partial record ChatLink(Provider Provider, string Id, uint Record 
     /// Null when the conversation has no plain ID, or the step is in a file that isn't part of it any more.
     public static ChatLink? To(Chat chat, StepPlace? place = null)
     {
-        if (!ChatResume.IsId(chat.Id)) return null;
+        if (chat.Helper is not null || !ChatResume.IsId(chat.Id)) return null;
         var link = new ChatLink(chat.Home.Provider, chat.Id.ToLowerInvariant());
         if (place is not { } at) return link;
         // The conversation's own file needs no looking up.

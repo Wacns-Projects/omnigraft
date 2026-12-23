@@ -95,6 +95,59 @@ public sealed class ChatsClaudeTests : IDisposable
     }
 
     [Fact]
+    public void HelpersAreFoundWithWhatTheyWereFor()
+    {
+        Save(1, User("Hello"));
+        var folder = Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(1));
+        string Work(string task) => User(task, more: ("isSidechain", true)) + Claude("Done").Replace("\"isSidechain\":false", "\"isSidechain\":true");
+        void Helper(string name, int minute, object? about, string inside = "")
+        {
+            var file = Path.Combine(folder, "subagents", inside, $"agent-{name}.jsonl");
+            Save(file, Work("Task of " + name));
+            File.SetLastWriteTimeUtc(file, new DateTime(2030, 5, 14, 10, minute, 0, DateTimeKind.Utc));
+            if (about is not null) File.WriteAllText(Path.ChangeExtension(file, ".meta.json"), JsonSerializer.Serialize(about));
+        }
+        Helper("b", 2, new { agentType = "Explore", description = "Look around", toolUseId = "call-b" });
+        Helper("a", 1, new { agentType = "general-purpose", description = "Fix it", toolUseId = "call-a" });
+        Helper("n", 3, new { agentType = "Explore", description = "Nested", toolUseId = "call-n", parentAgentId = "a" });
+        Helper("w", 4, new { agentType = "workflow-subagent", description = "Review" }, @"workflows\wf_1");
+        Helper("x", 5, null, @"workflows\wf_2");
+        Save(Path.Combine(folder, "subagents", "workflows", "wf_1", "journal.jsonl"), "{}\n");
+        Directory.CreateDirectory(Path.Combine(folder, "workflows"));
+        File.WriteAllText(Path.Combine(folder, "workflows", "wf_1.json"), """{"workflowName":"review-changes"}""");
+
+        var chat = Only();
+        var helpers = ChatFiles.Helpers(chat, [], default);
+        Assert.Equal([("Fix it", new Helper("call-a", "general-purpose")), ("Look around", new("call-b", "Explore")), ("Nested", new("call-n", "Explore")),
+            ("Review", new("wf_1", "", "review-changes")), ("", new("wf_2", "", "Without a name"))], helpers.Select(h => (h.Title, h.Helper!)));
+        Assert.Equal(5, helpers.Select(h => h.Key).Append(chat.Key).Distinct().Count() - 1);
+        Assert.Equal("Nested", Assert.Single(ChatFiles.Helpers(helpers[0], [], default)).Title);
+        Assert.Empty(ChatFiles.Helpers(helpers[3], [], default));
+
+        // Its own lines are those that are left out of a conversation.
+        Assert.Equal(["Task of w", "Done"], ChatFiles.Read(helpers[3], new Progress<double>(), default).Steps.Select(s => s.Text));
+        Assert.Single(ChatSearch.FindIn(helpers[3], "Task", default));
+        Assert.NotNull(ChatResume.Of(helpers[0]).Refusal);
+        Assert.Null(ChatLink.To(helpers[0] with { Id = Id(2) }));
+    }
+
+    [Fact]
+    public void TheTokensOfAHelperCountEachReplyOnce()
+    {
+        string Reply(string id, string model, int output) => Json(new { type = "assistant", isSidechain = true, timestamp = "2030-05-14T10:00:00Z", requestId = "r", message = new { id, model, usage = new { input_tokens = 10, output_tokens = output } } });
+        var folder = Path.Combine(account.HomeDir!, "projects", "C--work-shop", Id(1), "subagents");
+        Save(1, User("Hello"));
+        Save(Path.Combine(folder, "agent-a.jsonl"), Reply("1", "small", 5) + Reply("1", "small", 40) + Reply("2", "large", 500));
+        Save(Path.Combine(folder, "agent-b.jsonl"), User("Nothing"));
+        var uses = new System.Collections.Concurrent.ConcurrentDictionary<string, HelperUse?>();
+        var helpers = ChatFiles.Helpers(Only(), [], default).ToList();
+        helpers.Add(helpers[0] with { Id = "gone", File = Path.Combine(folder, "agent-gone.jsonl") });
+        ChatFiles.CountHelpers(helpers, (h, use) => uses[Path.GetFileName(h.File)] = use, default);
+        Assert.Equal(new HelperUse("large", 560), uses["agent-a.jsonl"]);
+        Assert.Equal((null, null, 3), (uses["agent-b.jsonl"], uses["agent-gone.jsonl"], uses.Count));
+    }
+
+    [Fact]
     public void TheNewestTitleOfTheBestKindIsShown()
     {
         string Custom(string t) => Json(new { type = "custom-title", customTitle = t });

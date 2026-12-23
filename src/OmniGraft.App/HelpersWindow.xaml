@@ -1,0 +1,83 @@
+<Window x:Class="OmniGraft.App.HelpersWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Helper agents - OmniGraft" Icon="Assets/OmniGraft.ico" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <!-- The row draws its own box, because the heading of a group stands above it and isn't part of the choice. -->
+      <Style x:Key="Row" TargetType="ListBoxItem">
+        <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+              <ContentPresenter />
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+        <EventSetter Event="MouseDoubleClick" Handler="OpenRow" />
+      </Style>
+
+      <DataTemplate x:Key="Helper" DataType="{x:Type local:HelperRow}">
+        <StackPanel Margin="16,0">
+          <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="8,14,8,4" IsHitTestVisible="False" AutomationProperties.HeadingLevel="Level2"
+                     Visibility="{Binding Heading, Converter={StaticResource HasText}}" />
+          <Border x:Name="Box" CornerRadius="6" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+            <Grid>
+              <Rectangle x:Name="Mark" Width="3" RadiusX="1.5" RadiusY="1.5" Margin="0,10" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
+              <StackPanel Margin="12,8">
+                <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" />
+              </StackPanel>
+            </Grid>
+          </Border>
+        </StackPanel>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsMouseOver, ElementName=Box}" Value="True">
+            <Setter TargetName="Box" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+            <Setter TargetName="Box" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+            <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsKeyboardFocused, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Window.InputBindings>
+    <KeyBinding Key="Escape" Command="ApplicationCommands.Close" />
+  </Window.InputBindings>
+  <Window.CommandBindings>
+    <CommandBinding Command="ApplicationCommands.Close" Executed="CloseWindow" />
+  </Window.CommandBindings>
+
+  <DockPanel x:Name="Root" Background="Transparent">
+    <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+      <StackPanel>
+        <WrapPanel>
+          <Button x:Name="OpenButton" Content="_Open" Click="Open" Margin="0,2,8,2" ToolTip="Read what the selected helper agent did (Enter)" AutomationProperties.Name="Open the selected helper agent" />
+          <Button x:Name="AllButton" Content="{Binding AllText}" Click="ShowAll" Margin="0,2,12,2" ToolTip="All helper agents of this conversation" Visibility="{Binding AllText, Converter={StaticResource HasText}}" />
+          <TextBlock x:Name="StatusText" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+        </WrapPanel>
+        <TextBlock Text="{Binding Note, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,6,0,0" />
+      </StackPanel>
+    </Border>
+    <StackPanel DockPanel.Dock="Top" Margin="24,14,24,4">
+      <TextBlock Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
+    </StackPanel>
+    <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->
+    <ListBox x:Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource Helper}" ItemContainerStyle="{StaticResource Row}"
+             Background="Transparent" BorderThickness="0" Padding="0" KeyDown="ListKey" TextSearch.TextPath="Title" AutomationProperties.Name="Helper agents"
+             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+  </DockPanel>
+</Window>

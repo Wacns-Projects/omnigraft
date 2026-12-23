@@ -164,11 +164,21 @@ internal sealed partial class CodexChats : ChatReader
     private static About? FromFile(Record record) => HeadOf(record.File.FullName) is not { } head ? null : new(record.Name, record.File.LastWriteTimeUtc)
     {
         Started = head.At,
+        Name = IsHelper(head.Meta) ? NameOfHelper(head.Meta) : null,
         Folder = head.Meta.Field("cwd").Text() ?? "",
         Branch = head.Meta.Field("git").Field("branch").Text() ?? "",
         Archived = record.File.FullName.Contains($"{Path.DirectorySeparatorChar}archived_sessions{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase),
-        IsHelper = head.Meta.Field("thread_source").Text() == "subagent" || head.Meta.Field("source").Field("subagent") is not null,
+        IsHelper = IsHelper(head.Meta),
     };
+
+    private static bool IsHelper(JsonElement meta) => meta.Field("thread_source").Text() == "subagent" || meta.Field("source").Field("subagent") is not null;
+
+    /// The last part of the path that tells the agents of a chat apart, or else a made-up first name. Null for a chat.
+    private static string? NameOfHelper(JsonElement meta)
+    {
+        var from = meta.Field("source").Field("subagent").Field("thread_spawn");
+        return (meta.Field("agent_path") ?? from.Field("agent_path")).Text()?.TrimEnd('/').Split('/')[^1] is { Length: > 0 } name ? name : (meta.Field("agent_nickname") ?? from.Field("agent_nickname")).Text();
+    }
 
     /// What the person asked first, or else the first command. A chat the database knows is listed even when its file can't be read.
     private static string FirstPrompt(Chat chat, bool isKnown, CancellationToken cancel)
@@ -207,6 +217,8 @@ internal sealed partial class CodexChats : ChatReader
         List<Record>? all = null;
         for (var head = HeadOf(chat.File); head?.Base is { } from;)
         {
+            // The chat that started a helper is no part of it.
+            if (head.Meta.Field("subagent_history_start_ordinal").Number() >= from.End) break;
             // Among all the files, because it can have the same id as this one.
             all ??= Records(chat.Home).ToList();
             var before = parts.Count > Deepest ? null : BaseOf(all.Where(r => r.Id.Equals(from.Id, StringComparison.OrdinalIgnoreCase) || r.Rollout.Equals(from.Id, StringComparison.OrdinalIgnoreCase))
@@ -255,13 +267,35 @@ internal sealed partial class CodexChats : ChatReader
     /// before the items has only the second.
     public override Func<JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part)
     {
-        var sent = older = !HasItems(part.File);
-        return line => StepsOf(line, sent);
+        var head = HeadOf(part.File);
+        var sent = older = !HasItems(part.File, head);
+        // A helper can begin with lines of the chat that started it.
+        return head?.Meta.Field("subagent_history_start_ordinal").Number() is not { } own ? line => StepsOf(line, sent)
+            : line => line.Field("ordinal").Number() < own ? [] : StepsOf(line, sent);
     }
 
-    private bool HasItems(string file)
+    /// The helpers whose start is a step of the chat. Their first line names them.
+    public override IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel)
     {
-        if (HeadOf(file)?.Meta.Field("history_mode").Text() == "paginated") return true;
+        var (wanted, found) = (calls.Where(c => Guid.TryParseExact(c, "D", out _)).ToHashSet(StringComparer.OrdinalIgnoreCase), new List<Chat>());
+        if (wanted.Count == 0) return [];
+        foreach (var record in Records(chat.Home).Where(r => wanted.Contains(r.Id)).GroupBy(r => r.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.MaxBy(r => r.Name, StringComparer.Ordinal)!))
+        {
+            cancel.ThrowIfCancellationRequested();
+            try
+            {
+                if (FromFile(record) is not { IsHelper: true } about) continue;
+                found.Add(new(chat.Home, record.Id, record.File.FullName, OneLine(about.Name ?? ""), Plain(about.Folder), about.Last)
+                { Started = about.Started, Branch = about.Branch, Size = record.File.Length, OnlyRead = OnlyWithItsChat, Helper = new(record.Id) });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { }
+        }
+        return found.OrderBy(h => h.Started ?? h.Last).ToList();
+    }
+
+    private bool HasItems(string file, Head? head)
+    {
+        if (head?.Meta.Field("history_mode").Text() == "paginated") return true;
         var found = false;
         using var stream = ChatFiles.Open(file, out _);
         // Some older files have a plan as their only item, so it takes something that was said.
@@ -325,7 +359,7 @@ internal sealed partial class CodexChats : ChatReader
                     item.Field("error") is { } error ? Whole(error.Field("message")) : string.Join("\n", Texts(result.Field("content"))),
                     failed || item.Field("error") is not null || result.Field("isError") is { ValueKind: JsonValueKind.True });
             case "CollabAgentToolCall": return [New(StepKind.Command, item.Field("tool").Text() ?? "", Whole(item.Field("prompt"))) with { Call = call, Failed = failed }];
-            case "SubAgentActivity": return [New(StepKind.Note, "Helper agent", $"{item.Field("kind").Text()} {item.Field("agent_path").Text()}".Trim())];
+            case "SubAgentActivity": return [New(StepKind.Note, "Helper agent", $"{item.Field("kind").Text()} {item.Field("agent_path").Text()}".Trim()) with { Call = item.Field("kind").Text() == "started" ? item.Field("agent_thread_id").Text() ?? "" : "" }];
             case "FileChange":
                 var changes = item.Field("changes") is { ValueKind: JsonValueKind.Object } files ? files.EnumerateObject().Select(f => Changed(NameOf(f), f.Value) with { Call = call, Failed = failed }) : [];
                 return failed ? changes.Append(New(StepKind.Result, "", Whole(item.Field("stderr"))) with { Call = call, Failed = true }) : changes;

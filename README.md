@@ -222,7 +222,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - **The cost is an estimate.** It uses the API list prices known when your version was
   made, unless you typed your own, and is not what your plan charges. Antigravity saves no token counts.
 - **Only conversations on this PC.** Chats on claude.ai and chatgpt.com aren't stored here, so they aren't listed.
-  Helper agents' own conversations are left out of the list and the search.
+  Helper agents of Claude and ChatGPT open from the conversation that started them. The list and the search leave them out.
 - **App updates can break this.** OmniGraft depends on how each app stores its data.
 - **Windows only.** There is no macOS or Linux version.
 

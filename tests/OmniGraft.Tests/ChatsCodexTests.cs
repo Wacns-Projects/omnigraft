@@ -392,6 +392,42 @@ public sealed class ChatsCodexTests : IDisposable
     }
 
     [Fact]
+    public void OnlyAHelperIsNamedAfterItsAgent()
+    {
+        Save(1, Meta(1, ("agent_nickname", "Robin")) + User("Go"));
+        Assert.Equal("Go", Only().Title);
+    }
+
+    [Fact]
+    public void AHelperIsFoundByTheStepThatStartedIt()
+    {
+        Save(1, Meta(1) + User("Go") + Item("SubAgentActivity", ("kind", "started"), ("agent_path", "/root/tests"), ("agent_thread_id", Id(2)))
+            + Item("SubAgentActivity", ("kind", "interacted"), ("agent_path", "/root/tests"), ("agent_thread_id", Id(2))));
+        ordinal = 0;
+        // Its first line, one that was copied, and then its own.
+        Save(2, Meta(2, ("thread_source", "subagent"), ("agent_path", "/root/tests"), ("subagent_history_start_ordinal", 2)) + Event("turn_aborted") + Reply("My own work"), minute: 1);
+        var chat = Only();
+        var calls = Read(chat).Steps.Select(s => s.Call).Where(c => c.Length > 0).ToList();
+        Assert.Equal([Id(2)], calls);
+        var helper = Assert.Single(ChatFiles.Helpers(chat, calls, default));
+        Assert.Equal(("tests", new Helper(Id(2))), (helper.Title, helper.Helper!));
+        Assert.Equal(["My own work"], Texts(Read(helper)));
+        Assert.Null(ChatLink.To(helper));
+        // The chat that started it isn't read as its beginning, and what that one used isn't counted for it.
+        ordinal = 0;
+        string Used(int input) => Event("token_count", ("info", new { total_token_usage = new { input_tokens = input }, last_token_usage = new { input_tokens = 5 } }));
+        Save(2, Meta(2, ("thread_source", "subagent"), ("history_base", new { thread_id = Id(1), end_ordinal_exclusive = 2 }), ("subagent_history_start_ordinal", 4))
+            + Line("turn_context", new { model = "gpt-parent" }) + Used(1000) + Line("token_usage_record", new { response_id = "r", usage = new { input_tokens = 7 } })
+            + Line("turn_context", new { model = "gpt-own" }) + Reply("My own work") + Used(1040), minute: 1);
+        helper = Assert.Single(ChatFiles.Helpers(chat, calls, default));
+        Assert.Equal(["My own work"], Texts(Read(helper)));
+        HelperUse? use = null;
+        ChatFiles.CountHelpers([helper], (_, its) => use = its, default);
+        Assert.Equal(new("gpt-own", 40), use);
+        Assert.Empty(ChatFiles.Helpers(chat, [Id(1), Id(9), "x"], default));
+    }
+
+    [Fact]
     public void EachChangedFileIsAStep()
     {
         var steps = Steps(

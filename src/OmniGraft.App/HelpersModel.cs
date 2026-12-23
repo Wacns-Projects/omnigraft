@@ -1,0 +1,129 @@
+using System.Collections.Concurrent;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>A helper agent in the list. What it used comes later.</summary>
+internal sealed class HelperRow(Chat chat, string heading, string time) : Observable
+{
+    private string used = "Counting…";
+
+    public Chat Chat => chat;
+    public string Key { get; } = HelpersModel.KeyOf(chat);
+    public string Title { get; } = ChatModel.OneLine(chat.Title, 300) is { Length: > 0 } title ? title : HelpersModel.Untitled;
+    /// Over the first one of a workflow, otherwise "".
+    public string Heading => heading;
+    public string Detail => string.Join(" · ", new[] { ChatModel.OneLine(chat.Helper?.Kind ?? "", 100), time, used }.Where(p => p.Length > 0));
+    public string Spoken => string.Join(", ", new[] { Title, heading, Detail.Replace(" · ", ", ") }.Where(p => p.Length > 0));
+    public override string ToString() => Spoken;
+
+    public void Show(HelperUse? use)
+    {
+        used = use is null ? "tokens not recorded" : $"{TokensModel.ModelOf(use.Model)} · {Wording.Tokens(use.Tokens)} tokens";
+        Changed("");
+    }
+}
+
+/// <summary>The helper agents of one conversation. Their tokens are counted while the list is open, and nothing is saved. Used from the UI thread only.</summary>
+internal sealed class HelpersModel : Observable
+{
+    internal const string Untitled = "Helper agent without a description";
+
+    private readonly IBackend backend;
+    private readonly IReadOnlyList<Chat> all;
+    private readonly DateTimeOffset now;
+    private readonly CancellationTokenSource closed = new();
+    private readonly Dictionary<string, HelperUse?> uses;
+    private Task<bool> counting = Task.FromResult(false);
+    private IReadOnlyList<Chat> shown;
+
+    public HelpersModel(IBackend backend, string title, IReadOnlyList<Chat> all, IReadOnlyList<Chat> its, Func<DateTimeOffset> now, Dictionary<string, HelperUse?>? uses = null)
+    {
+        (this.backend, Title, this.all, shown, this.now, this.uses) = (backend, title, all, its, now(), uses ?? []);
+        MakeRows();
+    }
+
+    /// One that went on since is counted again.
+    internal static string KeyOf(Chat helper) => $"{helper.Key}|{helper.Size}|{helper.Last.UtcTicks}";
+
+    public string Title { get; }
+    public IReadOnlyList<HelperRow> Rows { get; private set; } = [];
+    public HelperRow? Selected { get; set => Set(ref field, value); }
+
+    public string AllText => shown.Count < all.Count ? $"Show _all {all.Count:N0}" : "";
+    public string Status
+    {
+        get
+        {
+            var (many, done) = (shown.Count == 1 ? "1 helper agent" : $"{shown.Count:N0} helper agents", Rows.Count(r => uses.ContainsKey(r.Key)));
+            if (done < shown.Count) return $"Counted {done:N0} of {many}.";
+            var tokens = Rows.Sum(r => uses[r.Key]?.Tokens ?? 0);
+            return tokens > 0 ? $"{many}, {Wording.Tokens(tokens)} tokens in all." : $"{many}.";
+        }
+    }
+
+    public string Note => "All replies are added up, with what was read from the cache. "
+        + (all.Any(h => h.Home.Provider == Provider.Claude) ? "Claude Code itself shows only the size of the last reply, so its number is smaller. " : "") + "The conversation’s own tokens aren’t in this.";
+
+    public void ShowAll() { shown = all; MakeRows(); Changed(""); }
+
+    private void MakeRows()
+    {
+        var rows = new List<HelperRow>();
+        // Those that were started by themselves come first, then one workflow after the other.
+        foreach (var group in shown.GroupBy(h => h.Helper!.Workflow.Length > 0 ? h.Helper.Call : "").OrderBy(g => g.Key.Length > 0))
+            foreach (var (helper, i) in group.Select((h, i) => (h, i)))
+            {
+                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({group.Count():N0})" : "", ChatsModel.TimeOf(helper.Last, now));
+                if (uses.TryGetValue(row.Key, out var use)) row.Show(use);
+                rows.Add(row);
+            }
+        var chosen = Selected?.Key;
+        Rows = rows;
+        Selected = rows.FirstOrDefault(r => r.Key == chosen) ?? rows.FirstOrDefault();
+    }
+
+    /// Counts those that are shown, as far as they aren't yet. False when it was closed, or more were asked for meanwhile.
+    public async Task<bool> CountAsync()
+    {
+        var mine = counting = CountAsync(counting);
+        return await mine && mine == counting;
+    }
+
+    private async Task<bool> CountAsync(Task<bool> before)
+    {
+        await before;
+        var (found, cancel) = (new ConcurrentQueue<(Chat Helper, HelperUse? Use)>(), closed.Token);
+        var rows = Rows.Where(r => !uses.ContainsKey(r.Key)).DistinctBy(r => r.Key).ToDictionary(r => r.Key);
+        var order = rows.Values.Select(r => r.Chat).ToList();
+        if (order.Count == 0) return !cancel.IsCancellationRequested;
+        try
+        {
+            var work = Task.Run(() => backend.CountHelpers(order, (helper, use) => found.Enqueue((helper, use)), cancel), cancel);
+            while (true)
+            {
+                var over = work.IsCompleted;
+                var any = false;
+                while (found.TryDequeue(out var one))
+                {
+                    any = true;
+                    var key = KeyOf(one.Helper);
+                    uses[key] = one.Use;
+                    rows[key].Show(one.Use);
+                    // More are shown by now, in rows of their own.
+                    if (!Rows.Contains(rows[key])) Rows.FirstOrDefault(r => r.Key == key)?.Show(one.Use);
+                }
+                if (any) Changed(nameof(Status));
+                if (over) break;
+                // All that came meanwhile at once, or many answers would keep the window busy.
+                await Task.WhenAny(work, Task.Delay(100, cancel));
+                if (cancel.IsCancellationRequested) return false;
+            }
+            await work;
+            return true;
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return false; }
+    }
+
+    public void Close() => closed.Cancel();
+}

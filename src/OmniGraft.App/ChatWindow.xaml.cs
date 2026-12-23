@@ -45,6 +45,7 @@ internal partial class ChatWindow : Window
             // Windows tells a screen reader only when asked to. How far the reading is would be too much.
             else if (e.PropertyName is nameof(ChatModel.Problem) && model.Problem.Length > 0) MainWindow.Announce(ProblemText);
             else if (e.PropertyName is nameof(ChatModel.Lost) && model.Lost.Length > 0) MainWindow.Announce(LostText);
+            else if (e.PropertyName is nameof(ChatModel.HelpersProblem) && model.HelpersProblem.Length > 0) MainWindow.Announce(HelpersProblemText);
         };
         model.Seen = Seen;
         model.Answered += () => MainWindow.Announce(FoundText);
@@ -58,6 +59,28 @@ internal partial class ChatWindow : Window
     }
 
     public Chat Chat => model.Chat;
+    /// Shows a helper agent, which is read in a window of its own.
+    public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
+
+    private HelpersWindow? helpers;
+
+    private void ShowHelpers(object sender, RoutedEventArgs e) => ShowHelpers(model.Helpers);
+    private void OpenHelpers(object sender, RoutedEventArgs e) => OpenHelpers((StepRow)((FrameworkElement)sender).DataContext);
+
+    private void OpenHelpers(StepRow row)
+    {
+        if (row.Helpers.Count == 1) OpenChat(row.Helpers[0], "", null);
+        else if (row.Helpers.Count > 1) ShowHelpers(row.Helpers);
+    }
+
+    private void ShowHelpers(IReadOnlyList<Chat> its)
+    {
+        // Another choice, or the conversation was read again.
+        helpers?.Close();
+        helpers = new(model.ListHelpers(its)) { Owner = this, OpenChat = OpenChat };
+        helpers.Closed += (sender, _) => { if (helpers == sender) helpers = null; };
+        helpers.Show();
+    }
     public Task ShowAsync(string words, StepPlace? place) => model.ShowAsync(words, place);
 
     internal static IEnumerable<T> Parts<T>(DependencyObject parent) where T : DependencyObject
@@ -191,6 +214,10 @@ internal partial class ChatWindow : Window
             case Key.Escape when keys == ModifierKeys.None && (FindBox.IsKeyboardFocusWithin || e.OriginalSource is TextBox { DataContext: StepText }):
                 e.Handled = true;
                 FocusStep();
+                break;
+            case Key.Enter when keys == ModifierKeys.Control && item?.DataContext is StepRow { Helpers.Count: > 0 } starter:
+                e.Handled = true;
+                OpenHelpers(starter);
                 break;
             case Key.Enter when keys == ModifierKeys.None && item?.DataContext is StepRow row:
                 e.Handled = true;

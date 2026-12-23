@@ -47,6 +47,17 @@ internal static class DemoChats
         return new(chats, Unreadable: account.Provider == Provider.ChatGpt && account.IsDefault ? 1 : 0, Copies: account.Provider == Provider.ChatGpt && account.IsDefault ? 12 : 0);
     }
 
+    /// Only one conversation has any: two started by themselves and a workflow of three.
+    public static IReadOnlyList<Chat> Helpers(Chat chat)
+    {
+        if (chat.Helper is not null || chat.Home is not { Provider: Provider.Claude, IsDefault: true } || chat.Title != Subjects[0].Title) return [];
+        return new[]
+        {
+            ("Find every place that takes off a discount", new Helper("h1", "Explore")), ("Check the prices in the shop’s own tests", new Helper("h2", "general-purpose")),
+            ("Review the totals", new Helper("wf_demo", "", "review-changes")), ("Review the rounding", new Helper("wf_demo", "", "review-changes")), ("Check what was found", new Helper("wf_demo", "", "review-changes")),
+        }.Select((h, i) => chat with { Id = $"{chat.Id}/agent-{i}", File = $"{chat.File}.{i}", Title = h.Item1, Last = chat.Last.AddMinutes(-40 + i * 6), Helper = h.Item2, OnlyRead = "A helper agent did this work, so it can’t be continued by itself." }).ToList();
+    }
+
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false);
     public static void EachWhole(Chat chat, Func<ChatStep, byte[]?, bool> use) => _ = Steps(chat).All(s => use(s, s.Kind == StepKind.Picture ? Picture() : null));
     public static string? Step(Chat chat, StepPlace place) => Steps(chat).FirstOrDefault(s => s.Place == place)?.Text;
@@ -92,6 +103,13 @@ internal static class DemoChats
         Add(StepKind.Command, "npm test -- cart", "Bash", "1");
         Add(StepKind.Result, "2 failed, 41 passed\n\n  cart › takes a discount off once\n    expected 90, got 80", "", "1", failed: true);
         Add(StepKind.Reply, "The discount is taken off twice: once for each product and once more at the end. I’ll remove the second one.");
+        if (Helpers(chat).Count > 0)
+        {
+            Add(StepKind.Command, "description: Find every place that takes off a discount", "Agent", "h1");
+            Add(StepKind.Result, "Two places: src/cart.ts and src/invoice.ts.", "", "h1");
+            Add(StepKind.Command, "name: review-changes", "Workflow", "w1");
+            Add(StepKind.Result, "Started wf_demo in the background.", "", "w1");
+        }
         Add(StepKind.Change, "- const total = sum - discount - discount;\n+ const total = sum - discount;", @"src\cart.ts", "2");
         Add(StepKind.Result, "The file was changed.", "", "2");
         Add(StepKind.Command, "npm test", "Bash", "3");

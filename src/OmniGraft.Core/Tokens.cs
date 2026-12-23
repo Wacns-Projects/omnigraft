@@ -131,7 +131,8 @@ internal static class TokenRecords
         var found = new List<Found>();
         var (model, project) = ("", "");
         (long Input, long Read, long Write, long Output)? before = null;
-        var named = false;
+        // A helper can begin with lines of the chat that started it, which are counted there.
+        var (named, own) = (false, 0.0);
         var read = EachLine(stream, line =>
         {
             var text = line.Span;
@@ -142,11 +143,14 @@ internal static class TokenRecords
             {
                 var entry = parsed.RootElement;
                 var payload = entry.Field("payload");
+                var copied = entry.Field("ordinal").Number() < own;
                 switch (entry.Field("type").Text())
                 {
                     case "session_meta":
+                        if (own == 0) own = payload.Field("subagent_history_start_ordinal").Number() ?? 0;
                         if (project.Length == 0) project = ProjectOf(payload.Field("cwd").Text() ?? "");
                         return;
+                    case not "event_msg" when copied: return;
                     case "turn_context":
                         model = payload.Field("model").Text() ?? model;
                         return;
@@ -157,6 +161,7 @@ internal static class TokenRecords
                         if (entry.Field("timestamp").Date() is { } time) Add(reply, time, Counts(usage));
                         return;
                     case "event_msg" when payload.Field("type").Text() == "thread_settings_applied":
+                        if (copied) return;
                         model = payload.Field("thread_settings").Field("model").Text() ?? model;
                         return;
                     case "event_msg" when payload.Field("type").Text() == "token_count": break;
@@ -173,7 +178,7 @@ internal static class TokenRecords
                     ? (Input: total.Input - b.Input, Read: total.Read - b.Read, Write: total.Write - b.Write, Output: total.Output - b.Output)
                     : info.Field("last_token_usage") is { } last ? Counts(last) : total;
                 before = total;
-                if (use.Input + use.Output == 0) return;
+                if (copied || use.Input + use.Output == 0) return;
                 // Already counted, one by one.
                 if (named) { named = false; return; }
                 Add($"{entry.Field("timestamp").Text()}/{total.Input}/{total.Output}", at, use);
