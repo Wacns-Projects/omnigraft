@@ -2337,23 +2337,22 @@ public class AppTests
         var model = new TokensModel(backend, () => ++looks < 4 ? [work] : [], () => Now, default);
         await model.CountAsync();
         Assert.False(model.HasUse);
-        Assert.Contains("work", backend.Forgotten);
+        Assert.Equal(["work"], backend.Counts);
     }
 
     [Fact]
-    public async Task Only_an_account_that_is_gone_is_forgotten_after_its_count_also_when_it_failed()
+    public async Task A_count_of_an_account_that_is_gone_gives_nothing_also_when_it_failed()
     {
         var backend = new FakeBackend();
         var work = backend.Accounts().First(a => a.Name == "work");
         Task<TokenCount?> Count(bool listed) => backend.CountWhileListedAsync(work, () => listed, again: false, new Progress<double>(), default);
         Assert.NotNull(await Count(listed: true));
-        Assert.Empty(backend.Forgotten);
         Assert.Null(await Count(listed: false));
         backend.TokenProblem = new IOException("no");
         await Assert.ThrowsAsync<IOException>(() => Count(listed: true));
-        Assert.Single(backend.Forgotten);
         Assert.Null(await Count(listed: false));
-        Assert.Equal(["work", "work"], backend.Forgotten);
+        // Its file may still be somebody's, which only the saved list can tell.
+        Assert.Empty(backend.Forgotten);
     }
 
     [Fact]

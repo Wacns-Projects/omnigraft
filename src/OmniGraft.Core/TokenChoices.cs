@@ -29,6 +29,13 @@ public sealed record TokenChoices
     public double Rate { get; init; } = 1;
     public DateOnly? RateSet { get; init; }
 
+    /// What the estimated cost of a calendar month should stay below, or null. In the currency costs were shown in when it was typed.
+    public Money? Budget { get; init; }
+    /// Whether to say so when that is reached. Only then, and with a budget, are chats counted without being asked.
+    public bool TellBudget { get; init; } = true;
+    public const decimal BudgetLimit = 1_000_000_000_000;
+    public static bool FitsBudget(decimal amount) => amount is > 0 and < BudgetLimit;
+
     public const string Dollar = "USD";
     public const double RateLimit = 10_000_000;
     public static bool IsCurrency(string text) => text.Length == 3 && text.All(char.IsAsciiLetterUpper);
@@ -49,7 +56,8 @@ public sealed record TokenChoices
             var text = Files.Retry(() => File.ReadAllText(PathIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
             var saved = JsonSerializer.Deserialize<TokenChoices>(text, Json);
             if (saved is not { Prices: not null, SameAs: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)
-                || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)) throw new JsonException();
+                || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)
+                || saved.Budget is { } budget && (budget.Currency is null || !IsCurrency(budget.Currency) || !FitsBudget(budget.Amount))) throw new JsonException();
             // It can be edited by hand.
             return saved with
             {
@@ -60,7 +68,7 @@ public sealed record TokenChoices
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices and currency you chose, so fix it or move it aside.");
+            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices, currency and budget you chose, so fix it or move it aside.");
         }
     }
 

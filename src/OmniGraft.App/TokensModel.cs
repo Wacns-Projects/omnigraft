@@ -255,6 +255,51 @@ internal sealed class TokensModel : Observable
     public string PlansNote { get; private set; } = "";
     public bool HasPlans => Plans.Count > 0 || PlansNote.Length > 0;
 
+    /// The month so far beside the budget, for every account, whatever is chosen here. Null without one.
+    public BudgetState? Month { get; private set; }
+    public string MonthText => Month is { } month ? $"This month: {month.Amounts}.{(month.Reached ? " The budget is reached." : "")}"
+        : Choices.Budget is not { } budget ? ""
+        : Budget.Compares(Choices) ? "" : $"Your budget is {Budget.Written(budget)}. To compare it, choose {budget.Currency} under More > Prices and currency, or save an amount in {Choices.Currency}.";
+    public string BudgetLabel => $"Bu_dget for a month, in {Choices.Currency}";
+    public string BudgetName => BudgetLabel.Replace("_", "");
+    private string budgetText = "", filledIn = "", budgetAnswer = "";
+    /// What is in the box, saved or not.
+    public string BudgetText { get => budgetText; set { if (value == budgetText) return; Set(ref budgetText, value); AnswerBudget(""); } }
+    /// Beside the button.
+    public string BudgetAnswer => budgetAnswer;
+    private void AnswerBudget(string text) { budgetAnswer = text; Changed(nameof(BudgetAnswer)); }
+
+    public bool TellBudget
+    {
+        get => Choices.TellBudget;
+        set
+        {
+            if (value != Choices.TellBudget) AnswerBudget(Save(now => now with { TellBudget = value }));
+            Changed();
+        }
+    }
+
+    /// What was typed and not saved yet stays.
+    private void FillBudget()
+    {
+        var saved = Choices.Budget is { } budget && budget.Currency == Choices.Currency ? budget.Amount.ToString("0.##") : "";
+        if (budgetText == filledIn) budgetText = saved;
+        filledIn = saved;
+    }
+
+    /// An empty box takes the budget away.
+    public void SaveBudget()
+    {
+        var (text, currency) = (budgetText.Trim(), Choices.Currency);
+        // First, or a number too large for the other kind would fail.
+        var amount = Wording.Number(text) is { } number && number < (double)TokenChoices.BudgetLimit ? Math.Round((decimal)number, 2, MidpointRounding.AwayFromZero) : 0;
+        if (text.Length == 0 && Choices.Budget is null) { AnswerBudget("Type an amount first."); return; }
+        if (text.Length > 0 && !TokenChoices.FitsBudget(amount)) { AnswerBudget($"“{text}” isn’t an amount. Type a number above 0, like {80.5:0.00}. Nothing has changed yet."); return; }
+        var problem = Save(now => now with { Budget = text.Length == 0 ? null : new(amount, currency) });
+        if (problem.Length == 0) { budgetText = filledIn; Changed(nameof(BudgetText)); }
+        AnswerBudget(problem.Length > 0 ? problem : text.Length == 0 ? "The budget is removed." : "Saved.");
+    }
+
     /// Every model that was counted, whatever is chosen here, and every one with a price of its own. Those without a price come first.
     public IReadOnlyList<string> PricedModels() =>
         counted.Values.SelectMany(c => c.Uses).Select(u => u.Model).Distinct().Select(Prices.Name).Concat(Choices.Prices.Keys).Concat(Choices.SameAs.Keys).Distinct()
@@ -269,6 +314,7 @@ internal sealed class TokensModel : Observable
         try { (Choices, ChoicesProblem) = (backend.LoadTokenChoices(), ""); }
         catch (GraftException e) { (Choices, ChoicesProblem) = (new(), e.Message + " Until then, list prices and US dollars are used."); }
         prices = new(Choices);
+        FillBudget();
     }
 
     /// The file may have been put right since the last count.
@@ -286,6 +332,7 @@ internal sealed class TokensModel : Observable
         try { (Choices, ChoicesProblem) = (backend.ChangeTokenChoices(change), ""); }
         catch (Exception e) when (IsUnreadable(e)) { return App.Problem.Describe(e, "This couldn’t be saved."); }
         prices = new(Choices);
+        FillBudget();
         _ = ShowAsync();
         return "";
     }
@@ -450,8 +497,10 @@ internal sealed class TokensModel : Observable
         var (weekStart, oneAccount) = (WeekStart, account != Every && accounts.Count > 1);
         var unreadable = accounts.Any(a => (account == Every || Key(a) == account) && missing.Contains(Key(a)));
         var incomplete = missing.ToHashSet();
+        // The budget is for every account, also those that aren't chosen.
+        var (every, notAll) = (counted.Values.ToList(), missing.Count > 0 || accounts.Any(a => !counted.ContainsKey(Key(a))));
         // Hundreds of thousands of replies take a moment to add up.
-        var (made, madeYear, fits, sinceReset, compared, allModels, allProjects) = await Task.Run(() =>
+        var (made, madeYear, fits, sinceReset, compared, month, allModels, allProjects) = await Task.Run(() =>
         {
             var all = uses.SelectMany(a => a.Count.Uses);
             var (inModels, inProjects) = (all.Select(u => u.Model).ToHashSet(models.Comparer), all.Select(u => u.Project).ToHashSet(projects.Comparer));
@@ -468,6 +517,7 @@ internal sealed class TokensModel : Observable
                 (fitted, whole, $"{(parts.Count > 0 ? $"Counts only {string.Join(" and ", parts)}." : "")} {(unreadable ? "Some records couldn’t be read, so tokens may be missing." : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
                 uses.Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
+                InMonth(every, notAll, time, choice.prices),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
         });
         if (turn != asked) return; // Something else was chosen meanwhile.
@@ -476,6 +526,7 @@ internal sealed class TokensModel : Observable
         Fill(Models, allModels, models);
         Fill(Projects, allProjects, projects);
         (view, year, fitting, SinceReset, shownWindows) = (made with { Made = time }, madeYear, fits, sinceReset, running);
+        Month = month;
         (Plans, shownPlans) = (compared.Select(c => c.Line).OfType<PlanLine>().ToList(), paid);
         var unpaid = compared.Where(c => c is { Line: null, Used: true }).Select(c => c.Name).ToList();
         PlansNote = paid.Problem.Length > 0 ? paid.Problem : unpaid.Count > 0 ? $"No price in your list for {string.Join(", ", unpaid)}. Add what you pay under Subscriptions and choose the account there." : "";
@@ -504,6 +555,12 @@ internal sealed class TokensModel : Observable
         var sum = TokenSum.Of(count.Uses.Where(u => u.At.LocalDateTime is var at && at >= first && at < end), prices);
         var own = plans.Where(p => p.Account == MainModel.LinkTo(account) && !p.HasEnded(DateOnly.FromDateTime(time))).ToList();
         return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices));
+    }
+
+    private static BudgetState? InMonth(List<TokenCount> counts, bool notAll, DateTime time, PriceTable prices)
+    {
+        var months = counts.Select(c => Budget.Month(c, time)).ToList();
+        return Budget.Of(TokenSum.Of(months.SelectMany(m => m.Uses), prices), notAll || months.Any(m => m.MayMiss), prices.Choices);
     }
 
     private static View Make(List<(Account Account, TokenCount Count)> accounts, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat, PriceTable prices)

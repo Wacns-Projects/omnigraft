@@ -286,6 +286,31 @@ public sealed class TokensTests : IDisposable
         Assert.Empty(new TokenLog(root).Update(store.Add(Provider.Claude, "gone")).Uses);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnAccountTheCommandRemovesDuringACountLeavesNoneThoughItsFilesStay(bool closing)
+    {
+        var store = new AccountStore(root);
+        var account = store.Add(Provider.Claude, "gone");
+        Claude("a.jsonl", Reply("1", 5), Path.Combine(account.HomeDir!, "projects", "p"));
+        using var closed = new CancellationTokenSource();
+        var log = new TokenLog(root, store: store);
+        bool Kept() => Directory.Exists(Path.Combine(root, "tokens")) && Directory.EnumerateFiles(Path.Combine(root, "tokens")).Any();
+        void Remove() { new AccountStore(root).Remove(Provider.Claude, "gone", deleteData: false); if (closing) closed.Cancel(); }
+        try { log.Update(account, new Then(Remove), closed.Token); }
+        catch (OperationCanceledException) { }
+        Assert.False(Kept());
+        // Nor does a window that doesn't know it yet bring them back.
+        log.Update(account);
+        Assert.False(Kept());
+        Assert.True(Directory.Exists(account.HomeDir));
+        account = store.Import(Provider.Claude, "kept", Directory.CreateDirectory(Path.Combine(root, "kept")).FullName);
+        Claude("a.jsonl", Reply("1", 5), Path.Combine(account.HomeDir!, "projects", "p"));
+        log.Update(account);
+        Assert.Single(log.Saved(account).Uses);
+    }
+
     [Fact]
     public async Task WhatIsForgottenDuringACountStaysForgotten()
     {
@@ -469,7 +494,8 @@ public sealed class TokensTests : IDisposable
         Assert.Equal(("claude-opus-5-6", "b"), (Assert.Single(TokenChoices.Load(root).Prices).Key, Assert.Single(TokenChoices.Load(root).SameAs).Key));
         string Price(string output) => $$"""{ "Prices": { "a": { "Input": 1, "CacheRead": 1, "CacheWrite": 1, "CacheWriteLong": 1{{output}} } } }""";
         foreach (var bad in new[] { "{", "null", """{ "Prices": null }""", """{ "Prices": { "a": null } }""", """{ "SameAs": { "a": null } }""", Price(""), Price(", \"Output\": -1"), Price(", \"Output\": 100000"),
-            """{ "Currency": "euro" }""", """{ "Currency": null }""", """{ "Currency": "EUR", "Rate": 0 }""", """{ "Rate": -1 }""" })
+            """{ "Currency": "euro" }""", """{ "Currency": null }""", """{ "Currency": "EUR", "Rate": 0 }""", """{ "Rate": -1 }""",
+            """{ "Budget": { "Amount": 0, "Currency": "USD" } }""", """{ "Budget": { "Amount": 5, "Currency": null } }""", """{ "Budget": { "Amount": 5 } }""", """{ "Budget": { "Amount": 1000000000000, "Currency": "USD" } }""" })
         {
             File.WriteAllText(file, bad);
             Assert.Contains(file, Assert.Throws<GraftException>(() => TokenChoices.Load(root)).Message);
@@ -485,9 +511,11 @@ public sealed class TokensTests : IDisposable
         Directory.CreateDirectory(root);
         File.WriteAllText(Path.Combine(root, "tokens.json"), """{ "Prices": {} }""");
         Assert.Equal(("USD", 5.0), (TokenChoices.Load(root).Currency, TokenChoices.Load(root).Convert(5)));
-        TokenChoices.Change(root, _ => Own("a", new(1, 1, 1, 1, 1)) with { Currency = "SAR", Rate = 3.75, RateSet = new(2030, 5, 14) });
+        Assert.Equal((null, true), (TokenChoices.Load(root).Budget, TokenChoices.Load(root).TellBudget));
+        TokenChoices.Change(root, _ => Own("a", new(1, 1, 1, 1, 1)) with { Currency = "SAR", Rate = 3.75, RateSet = new(2030, 5, 14), Budget = new(80.5m, "SAR"), TellBudget = false });
         var read = TokenChoices.Load(root);
         Assert.Equal(("SAR", new DateOnly(2030, 5, 14), 7.5, 1), (read.Currency, read.RateSet, read.Convert(2), read.Changes));
+        Assert.Equal((new Money(80.5m, "SAR"), false), (read.Budget, read.TellBudget));
         Assert.Equal(1, TokenSum.Of([Use("a", 1_000_000)], new(read)).Cost, 6);
         Assert.EndsWith(",1000000,0,0,0,1\r\n", TokenExport.Csv([(claude, Use("a", 1_000_000))], new(read)));
     }

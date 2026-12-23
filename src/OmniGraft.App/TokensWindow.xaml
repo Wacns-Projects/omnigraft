@@ -270,6 +270,28 @@
             <Button x:Name="PlansButton" Content="S_ubscriptions…" Click="ShowSubscriptions" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Your own list of plans and what you pay for them" />
           </StackPanel>
         </Border>
+        <Border x:Name="BudgetCard" Style="{StaticResource Card}" Margin="0,0,0,12">
+          <StackPanel>
+            <TextBlock Text="Budget for this month" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+            <TextBlock Text="One amount for all accounts, models and projects, from the 1st of the month. It is compared with the estimated API price, which is not a bill. It never stops an app." Style="{StaticResource Quiet}" Margin="0,2,0,8" />
+            <Label Target="{Binding ElementName=BudgetBox}" Padding="0,0,0,4"><AccessText Text="{Binding BudgetLabel}" TextWrapping="Wrap" /></Label>
+            <WrapPanel>
+              <TextBox x:Name="BudgetBox" Text="{Binding BudgetText, UpdateSourceTrigger=PropertyChanged}" Width="130" MaxLength="20" KeyDown="BudgetKey" Margin="0,2,8,2"
+                       AutomationProperties.Name="{Binding BudgetName}" AutomationProperties.HelpText="Leave it empty and save to remove the budget" ToolTip="Leave it empty and save to remove the budget" />
+              <Button x:Name="BudgetButton" Content="Sa_ve" Click="SaveBudget" Margin="0,2,12,2" AutomationProperties.Name="Save the budget" />
+              <TextBlock x:Name="BudgetAnswer" Text="{Binding BudgetAnswer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"
+                         Visibility="{Binding BudgetAnswer, Converter={StaticResource HasText}}" />
+            </WrapPanel>
+            <CheckBox x:Name="BudgetBell" IsChecked="{Binding TellBudget}" Margin="0,6,0,0" AutomationProperties.Name="Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs.">
+              <AccessText Text="_Tell me when the budget is reached. For this, OmniGraft counts new chats once an hour while it runs." TextWrapping="Wrap" />
+            </CheckBox>
+            <!-- Below the box, or its first appearance would push the answer out of sight. -->
+            <TextBlock x:Name="MonthText" Text="{Binding MonthText}" TextWrapping="Wrap" Margin="0,8,0,6" Visibility="{Binding MonthText, Converter={StaticResource HasText}}" />
+            <ProgressBar x:Name="MonthBar" Style="{StaticResource PlainBar}" Value="{Binding Month.Share, Mode=OneWay, FallbackValue=0}" Margin="0,0,0,4" AutomationProperties.Name="{Binding MonthText}">
+              <ProgressBar.Visibility><Binding Path="Month.Amounts" Converter="{StaticResource HasText}" FallbackValue="Collapsed" /></ProgressBar.Visibility>
+            </ProgressBar>
+          </StackPanel>
+        </Border>
         <Border x:Name="ResetCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasReset, Converter={StaticResource Shown}}">
           <StackPanel>
             <TextBlock Text="Since each limit last reset" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />

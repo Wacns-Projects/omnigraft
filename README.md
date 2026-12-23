@@ -54,6 +54,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
   and open a chat to see each reply.
 - See the tokens used since each limit last reset.
 - Compare the estimated cost of the last 30 days with the plan prices you typed in.
+- Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
 - See a year of activity at a glance, with your streaks of days in a row.
 - Look at today, the last 7 or 30 days, all time or your own dates, and at only some
   models or projects.
@@ -221,8 +222,9 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. This happens when you open **Tokens and cost**, when a limit resets while
-  it is open and when you run `omnigraft tokens`, and nothing is sent anywhere. Remove that folder to erase the counts.
-  Prices and the exchange rate you type are kept in `.omnigraft\tokens.json`.
+  it is open and when you run `omnigraft tokens`. If you type a budget for the month, it also happens in
+  the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. Remove that folder to erase the counts.
+  Prices, the exchange rate and the budget you type are kept in `.omnigraft\tokens.json`.
 - The subscriptions you type in are kept as plain text in `.omnigraft\subscriptions.json`: names, prices,
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only

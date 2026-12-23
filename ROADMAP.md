@@ -15,7 +15,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
 | 0.3.1 | Limits and the account list | Done |
-| 0.3.2 | History, subscriptions and deeper figures | 6 |
+| 0.3.2 | History, subscriptions and deeper figures | 5 |
 | 0.4 | Chats and working agents | 30 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -136,7 +136,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Own dates**: Shows the tokens and cost between any two days.
 - [x] **Token filters**: Shows only some models or folders, and lets `omnigraft tokens` take own dates and the same filters.
 - [x] **Value of the plan**: Compares the estimated cost of the last 30 days with the plan prices the person typed in.
-- [ ] **Monthly budget**: Tells when the estimated cost of the month reaches an amount the person sets.
+- [x] **Monthly budget**: Tells when the estimated cost of the month reaches an amount the person sets.
 - [ ] **Reply speed**: Shows how fast replies came.
 - [ ] **More places to count from**: Adds other folders or WSL, shows what is missing, and erases the record.
 - [x] **A limit in detail**: Opens a limit to show more about it, such as when it resets, how long it runs, the pace and the model or group of models it covers.

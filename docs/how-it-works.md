@@ -14,7 +14,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
-      tokens.json                         your own prices and currency
+      tokens.json                         your own prices, currency and budget
       tokens\                             token counts, without any text
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
@@ -227,7 +227,9 @@ OmniGraft counts tokens from the records the tools already keep:
 - **Antigravity:** saves no counts that can be read, so it is left out.
 
 The first count reads everything, which can take a minute if there are many gigabytes.
-After that only new records are read. The counts are kept in `tokens` in OmniGraft's
+After that only new records are read. Records are read when you open **Tokens and cost** or choose
+**Refresh** there, when a limit resets while it is open, when you run `omnigraft tokens` and, only if you
+type a budget, in the background as told below. The counts are kept in `tokens` in OmniGraft's
 folder, so they stay when a tool deletes its old chats. They hold times, model names,
 project folders and numbers. **More > Start over** forgets them and counts again, and removing an
 account removes its counts.
@@ -265,6 +267,16 @@ are added up. The card follows the chosen account, but not the period or the fil
 for every model. Different currencies are never added up: a plan is compared only if its price is in US dollars or
 in the currency you show costs in, at the rate you typed. It says "at least" when a model has no known
 price or chats may be missing. Use on other devices and in the apps' own chats is not counted.
+
+**Budget for this month** is one amount for all accounts, models and projects, from the 1st of the calendar month by
+your PC's clock. It is off until you type an amount, and an empty box takes it away. The estimated API price is
+compared with it, which is not a bill, and reaching it stops nothing. With **Tell me when the budget is
+reached** ticked, as it is at first, OmniGraft counts new chats in the background about once an hour while it runs. This
+reads only the chat records on this PC, never a limit. You are told once a month, and once more if you change
+the amount. After that it doesn't count in the background again until the next month. Without a budget, or with the
+box not ticked, nothing is counted in the background. The amount is in the currency you show costs in. If you
+change the currency later, a budget in the old one is still compared if that was US dollars. Otherwise there is
+no rate for it, so type it again. It is kept in `tokens.json`.
 
 The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
 account and filter. A streak is days in a row with at least one reply, by your PC's clock, and it still counts

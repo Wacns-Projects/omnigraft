@@ -10,6 +10,7 @@ internal sealed class MainModel : Observable
     private static readonly TimeSpan ReadAtMostEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ReadGivesUpAfter = TimeSpan.FromSeconds(90);
     private static readonly TimeSpan OpenOnesEvery = TimeSpan.FromMinutes(3);
+    private static readonly TimeSpan CountsEvery = TimeSpan.FromHours(1);
     private static readonly TimeSpan LooksEvery = TimeSpan.FromMinutes(10);
     /// Older than this, figures are worth reading again when the window opens, and worth a word about their age.
     private static readonly TimeSpan StaysFresh = TimeSpan.FromMinutes(5), GetsOld = TimeSpan.FromMinutes(15);
@@ -49,7 +50,7 @@ internal sealed class MainModel : Observable
         OrderGroups();
     }
 
-    /// Raised with a title and text when a limit runs low.
+    /// Raised with a title and text when a limit runs low, the budget is reached or there is an update.
     public event Action<string, string>? Alert;
     /// Raised after looking at which accounts are open.
     public event Action? Polled;
@@ -1068,6 +1069,48 @@ internal sealed class MainModel : Observable
                 Alert?.Invoke($"{app} limit is back", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}."
                     + string.Concat(row.Chosen.Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")));
         }
+    }
+
+    private bool counting;
+    private DateTimeOffset? lastCounted;
+
+    /// Counts new chats when the person wants to know that the budget is reached, and says so. Called every minute; counts once an hour, until it has said so.
+    /// Reads only files on this PC, never a limit.
+    public async Task WatchBudgetAsync()
+    {
+        if (counting || !ShowsList || lastCounted is { } last && (now() - last).Duration() < CountsEvery) return;
+        counting = true;
+        var cancel = quitting.Token;
+        bool IsDue(TokenChoices choices) => choices is { TellBudget: true, Budget: { } budget } && Budget.Compares(choices) && Settings.BudgetTold != Budget.Mark(budget, now().LocalDateTime);
+        // The default account can't be removed, though its row goes when its app is missing, as during an update.
+        bool IsListed(Account account) => account.IsDefault || AllRows.Any(r => r.Account.Provider == account.Provider && r.Account.DataDir == account.DataDir);
+        try
+        {
+            if (!IsDue(await Task.Run(backend.LoadTokenChoices, cancel))) return;
+            lastCounted = now();
+            var (counts, missing) = (new List<TokenCount>(), false);
+            foreach (var account in AllRows.Select(r => r.Account).Where(a => TokenLog.Supports(a.Provider)).ToList())
+            {
+                if (!IsListed(account)) continue;
+                try { if (await backend.CountWhileListedAsync(account, () => IsListed(account), again: false, new Progress<double>(), cancel) is { } count) counts.Add(count); }
+                catch (Exception e) when (TokenCounting.IsUnreadable(e)) { missing = true; }
+            }
+            // The first count can take minutes, and the budget may have been changed meanwhile.
+            var time = now().LocalDateTime;
+            var (choices, state) = await Task.Run(() =>
+            {
+                var choices = backend.LoadTokenChoices();
+                var months = counts.Select(c => Budget.Month(c, time)).ToList();
+                return (choices, Budget.Of(TokenSum.Of(months.SelectMany(m => m.Uses), new(choices)), missing || months.Any(m => m.MayMiss), choices));
+            }, cancel);
+            if (state is not { Reached: true } || !IsDue(choices)) return;
+            Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
+            SaveSettings();
+            Alert?.Invoke("Token budget reached", $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.");
+        }
+        // Tokens and cost says what is wrong with a file, and the next look tries again.
+        catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }
+        finally { counting = false; }
     }
 
     public Task OpenAsync(AccountRow row) => OpenAsync(row, "");

@@ -120,10 +120,13 @@ internal partial class TokensWindow : Window
             var text = e.PropertyName switch
             {
                 nameof(TokensModel.Problem) when model.Problem.Length > 0 => ProblemText,
+                nameof(TokensModel.BudgetAnswer) when model.BudgetAnswer.Length > 0 => BudgetAnswer,
                 nameof(TokensModel.DateProblem) when model.DateProblem.Length > 0 => DateText,
                 _ => null,
             };
             if (text is not null) Tell(text);
+            // It can take a line of its own, below what is on screen.
+            if (text == BudgetAnswer) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BudgetAnswer.BringIntoView());
         };
         Calendar.Moved += () =>
         {
@@ -201,6 +204,13 @@ internal partial class TokensWindow : Window
     private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
 
     private void MakePicture(object sender, RoutedEventArgs e) => new SharePictureDialog(model) { Owner = this }.ShowDialog();
+    private void SaveBudget(object sender, RoutedEventArgs e) => model.SaveBudget();
+    private void BudgetKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        model.SaveBudget();
+    }
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = this }.ShowDialog();
 
