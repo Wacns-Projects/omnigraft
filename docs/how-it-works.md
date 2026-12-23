@@ -10,6 +10,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       accounts.json                       the list of accounts
       settings.json                       the desktop app's settings
       defaults.json                       groups, notes and usage choices of the default accounts
+      subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
@@ -187,6 +188,19 @@ account's checks turned off.
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.
 
+## Subscriptions
+
+**Subscriptions** is a list you type in yourself: a name, a price, whether it is paid each month or
+year, the next renewal or last day, and a note. Nothing in it is read from a service or checked with
+one. From these dates the window lists what renews or ends in each of the next 12 months. The totals
+cover only plans that renew. Each currency has its own, because OmniGraft knows no exchange rates.
+
+A plan that renews on the 31st does so on the last day of a shorter month, and on the 31st again after
+that. If you choose an account for a plan, its line in the account list says "In your own list", so it
+can't be mistaken for what ChatGPT says about until when a plan is paid. The two can differ. A plan
+that has ended shows only in the window. Removing an account keeps the plan in the list, without
+the account.
+
 ## Tokens and cost
 
 OmniGraft counts tokens from the records the tools already keep:
@@ -255,4 +269,5 @@ the list gets no price, and the total then ends in `+`.
   while the account is open. If a file is in use, nothing is deleted.
 - Deleting never follows a link out of the account's folder, and never touches a
   folder that belongs to another tool.
-- If `accounts.json` cannot be read, OmniGraft changes nothing until it is fixed.
+- If `accounts.json` cannot be read, OmniGraft changes nothing until it is fixed. The same holds
+  for `subscriptions.json` and the list in it.

@@ -191,6 +191,7 @@ internal sealed class MainModel : Observable
             row.HidesEmail = Settings.HideEmails;
             row.ShowsUsed = Settings.ShowUsed;
             ShowPaid(row);
+            ShowSubscribed(row);
             ShowLimits(row);
         }
         Arrange();
@@ -209,7 +210,7 @@ internal sealed class MainModel : Observable
         var key => Lowest.FirstOrDefault(r => Key(r.Account) == key)?.Usable,
     };
 
-    private static string Key(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
+    internal static string Key(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
 
     public string Search
     {
@@ -464,6 +465,7 @@ internal sealed class MainModel : Observable
         try { imports = await Task.Run(backend.ToImport); }
         catch (Exception) { imports = []; }
         Changed(nameof(ImportOffer));
+        await LoadSubscriptionsAsync();
     }
 
     private void Merge(IReadOnlyList<Account> accounts, Dictionary<Provider, bool> installed)
@@ -763,6 +765,60 @@ internal sealed class MainModel : Observable
     private void ShowPaid(AccountRow row) =>
         row.Paid = row.FreeFor is { } who && who == (WhoIs(row) ?? "") ? "" : Wording.Paid(row.SignIn?.Paid, now());
 
+    private readonly SemaphoreSlim subscriptionsTurn = new(1);
+    /// The person's own list. Nothing in it comes from a service.
+    public IReadOnlyList<Subscription> Subscriptions { get; private set; } = [];
+    /// Why the list can't be read, or empty.
+    public string SubscriptionsProblem { get; private set; } = "";
+    public DateOnly Today => DateOnly.FromDateTime(now().DateTime);
+
+    public AccountRow? RowOf(Subscription subscription) =>
+        subscription.Account is { } link ? AllRows.FirstOrDefault(r => LinkTo(r) == link) : null;
+    public static AccountLink LinkTo(AccountRow row) => new(Key(row.Account), row.Account.Created);
+
+    public Task LoadSubscriptionsAsync() => WithSubscriptionsAsync(null);
+    /// Adds it, or puts it in the place of the one it was made from. Returns what is wrong, or null.
+    public Task<string?> SaveSubscriptionAsync(Subscription changed) => WithSubscriptionsAsync(list =>
+        list.Any(s => s.Id == changed.Id) ? list.Select(s => s.Id == changed.Id ? changed : s).ToList() : [.. list, changed]);
+    public Task<string?> RemoveSubscriptionAsync(Subscription gone) => WithSubscriptionsAsync(list => list.Where(s => s.Id != gone.Id).ToList());
+
+    /// One at a time and always from the file, so that no change undoes another.
+    private async Task<string?> WithSubscriptionsAsync(Func<IReadOnlyList<Subscription>, IReadOnlyList<Subscription>>? change)
+    {
+        await subscriptionsTurn.WaitAsync();
+        try
+        {
+            var list = await Task.Run(() =>
+            {
+                var saved = backend.LoadSubscriptions();
+                if (change is null) return saved;
+                backend.SaveSubscriptions(saved = change(saved));
+                return saved;
+            });
+            ShowSubscriptions(list, "");
+            return null;
+        }
+        catch (Exception e)
+        {
+            var problem = Problem.Describe(e, change is null ? "The list of subscriptions couldn’t be read." : "The list of subscriptions couldn’t be saved.");
+            if (change is null) ShowSubscriptions([], problem);
+            return problem;
+        }
+        finally { subscriptionsTurn.Release(); }
+    }
+
+    private void ShowSubscriptions(IReadOnlyList<Subscription> list, string problem)
+    {
+        if (list.SequenceEqual(Subscriptions) && problem == SubscriptionsProblem) return;
+        (Subscriptions, SubscriptionsProblem) = (list, problem);
+        foreach (var row in AllRows) ShowSubscribed(row);
+        UsageShown?.Invoke();
+    }
+
+    /// One that has ended is left out, as the sign-in may say that the plan is still paid.
+    private void ShowSubscribed(AccountRow row) => row.Subscribed = string.Join("\n", Subscriptions.Where(s => s.Account == LinkTo(row) && !s.HasEnded(Today))
+        .OrderBy(s => s.NextFrom(Today)).Select(s => SubscriptionText.OnRow(s, Today)));
+
     private Figures? Known(AccountRow row) =>
         (last ??= backend.LoadFigures()).GetValueOrDefault(Key(row.Account)) is { } known && known.Created == row.Account.Created ? known : null;
 
@@ -1034,6 +1090,9 @@ internal sealed class MainModel : Observable
     {
         try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be removed."); }
+        // The plan may still be paid, so what the person typed stays. A link left behind fits no account, so nothing is said when this fails.
+        if (Subscriptions.Any(s => s.Account == LinkTo(row)))
+            await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
         Say(deleteFiles && !row.Account.Imported ? $"Removed “{row.Name}” and deleted its files." : $"Removed “{row.Name}” from the list. Its files are still there.");

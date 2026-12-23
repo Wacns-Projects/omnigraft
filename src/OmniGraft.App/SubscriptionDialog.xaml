@@ -1,0 +1,42 @@
+<Window x:Class="OmniGraft.App.SubscriptionDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:core="clr-namespace:OmniGraft.Core;assembly=OmniGraft.Core"
+        SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <!-- With large text this can be taller than the screen, and Save must stay in reach. -->
+  <Grid x:Name="Root" Background="Transparent">
+    <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <Label Content="_Account" Target="{Binding ElementName=AccountBox}" Padding="0,0,0,6" />
+        <ComboBox x:Name="AccountBox" HorizontalAlignment="Stretch" DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="AccountChosen" AutomationProperties.Name="Account" />
+        <Label Content="_Name" Target="{Binding ElementName=NameBox}" Padding="0,16,0,6" />
+        <TextBox x:Name="NameBox" MaxLength="60" AutomationProperties.Name="Name" AutomationProperties.HelpText="For example the name of the plan" />
+        <Label Content="_Price, if you want it counted" Target="{Binding ElementName=PriceBox}" Padding="0,16,0,6" />
+        <TextBox x:Name="PriceBox" MaxLength="20" AutomationProperties.Name="Price, if you want it counted" />
+        <Label Content="_Currency, as three letters" Target="{Binding ElementName=CurrencyBox}" Padding="0,16,0,6" />
+        <TextBox x:Name="CurrencyBox" MaxLength="3" CharacterCasing="Upper" AutomationProperties.Name="Currency, as three letters" />
+        <Label Content="Paid _every" Target="{Binding ElementName=EveryBox}" Padding="0,16,0,6" />
+        <ComboBox x:Name="EveryBox" HorizontalAlignment="Stretch" SelectedValuePath="Tag" AutomationProperties.Name="Paid every">
+          <ComboBoxItem Content="Month" Tag="{x:Static core:Every.Month}" />
+          <ComboBoxItem Content="Year" Tag="{x:Static core:Every.Year}" />
+        </ComboBox>
+        <CheckBox x:Name="RenewsBox" Content="_Renews by itself" Margin="0,16,0,0" Checked="RenewsChanged" Unchecked="RenewsChanged" />
+        <Label x:Name="DateLabel" Target="{Binding ElementName=DateBox}" Padding="0,16,0,6" />
+        <TextBox x:Name="DateBox" MaxLength="40" AutomationProperties.HelpText="{Binding Text, ElementName=DateHelp}" />
+        <TextBlock x:Name="DateHelp" TextWrapping="Wrap" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Label Content="N_ote" Target="{Binding ElementName=NoteBox}" Padding="0,16,0,6" />
+        <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
+        <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                   Text="This is saved as plain text on this PC, so don’t put passwords or card numbers here." />
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Margin="24,8,24,24">
+      <TextBlock x:Name="Problem" TextWrapping="Wrap" Visibility="Collapsed" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <Button x:Name="Accept" Content="Save" IsDefault="True" Click="AcceptClick" Style="{DynamicResource AccentButtonStyle}" MinWidth="80" />
+        <Button Content="Cancel" IsCancel="True" MinWidth="80" Margin="8,0,0,0" />
+      </StackPanel>
+    </StackPanel>
+  </Grid>
+</Window>

@@ -67,7 +67,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private Standing standing = Standing.None;
     private Layout layout;
     private bool unfolded, canMove = true;
-    private string outlook = "", readWith = "", plan = "", paid = "", asked = "", age = "";
+    private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", asked = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
@@ -89,6 +89,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Plan { get => plan; set { if (plan != value) { plan = value; Changed(""); } } }
     /// Until when the plan is paid, in words.
     public string Paid { get => paid; set { if (paid != value) { paid = value; Changed(""); } } }
+    /// What the person's own list of subscriptions says about this account.
+    public string Subscribed { get => subscribed; set { if (subscribed != value) { subscribed = value; Changed(""); } } }
     public bool HidesEmail { get => hidesEmail; set { if (hidesEmail != value) { hidesEmail = value; Changed(""); } } }
     public bool ShowsUsed { get => showsUsed; set { if (showsUsed != value) { showsUsed = value; Changed(""); } } }
     /// Fits what the person searches for.
@@ -166,7 +168,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Note, ReadWith }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Subscribed, Note, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;

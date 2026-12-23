@@ -221,7 +221,7 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 |---|---|---|---|---|---|
 | Plan name beside each account | Shows whether an account is Free, Plus, Pro, Max and so on, with plan details. | No | 0.2 | **[Claude Graft]**, [CC Switch], [claude-swap], [Codex Auth Helper], [Antigravity Cockpit] | Needs details from saved sign-ins or undocumented services. |
 | Subscription end and renewal date | Shows until when a plan is paid, whether it renews, and marks old information. | No | 0.3.2, 0.14 | **[Codex Account Switcher]**, [codex-lb], [CodexBar], [CodexManager] | From 0.3.2 for ChatGPT: the date saved at sign-in, marked when it is old. Missing: whether it renews, which needs an undocumented ChatGPT service. Leave out renewing sign-ins, which can sign the account out. |
-| Own subscription list | Keeps typed-in plans, prices and renewal dates with a calendar. | No | 0.3.2 | [Token Monitor], [TokenTracker] |  |
+| Own subscription list | Keeps typed-in plans, prices and renewal dates with a calendar. | No | 0.3.2 | [Token Monitor], [TokenTracker] | From 0.3.2, typed in by the person and never checked with a service. The months are a list, not a calendar grid. |
 
 ### Tokens and cost
 

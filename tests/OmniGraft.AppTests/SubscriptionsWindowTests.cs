@@ -1,0 +1,218 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Threading;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+/// In the same class as the other windows, as they all set the text size.
+public sealed partial class TokensWindowTests
+{
+    private static async Task Settle(Window window) => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+
+    [Theory]
+    [InlineData(360, 1)]
+    [InlineData(560, 1)]
+    [InlineData(480, 2)]
+    [InlineData(1120, 2)]
+    public void The_subscriptions_window_adds_changes_and_removes(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new FakeBackend();
+            var model = new MainModel(backend, () => AppTests.Now);
+            await model.LoadAsync();
+            var window = new SubscriptionsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = 360 * scale };
+            window.Show();
+            await Settle(window);
+            T Find<T>(string name) => (T)window.FindName(name);
+            var (list, status, root) = (Find<ItemsControl>("List"), Find<TextBlock>("Status"), Find<FrameworkElement>("Root"));
+            Assert.StartsWith("Nothing here yet.", Find<TextBlock>("Intro").Text);
+
+            var today = DateOnly.FromDateTime(AppTests.Now.DateTime);
+            Subscription Made(string name, int days) => new(Guid.NewGuid(), name, new(20, "USD"), Every.Month, today.AddDays(days)) { Account = MainModel.LinkTo(model.Rows.First()), Note = "A note that takes more than one line where there isn’t much room" };
+            await model.SaveSubscriptionAsync(Made("First", 1));
+            await model.SaveSubscriptionAsync(Made("Second_plan-with-a-long-name-that-has-no-spaces", 2));
+            // Started on the 31st and shown as another day.
+            await model.SaveSubscriptionAsync(Made("Third", 3) with { Next = new(2030, 1, 31) });
+            await Settle(window);
+            Assert.Equal(3, list.Items.Count);
+
+            var content = (FrameworkElement)Find<ScrollViewer>("Scroller").Content;
+            foreach (var part in Inside<FrameworkElement>(content).Where(e => e is TextBlock or Button && e.IsVisible && e.ActualWidth > 0))
+                Assert.InRange(part.TransformToAncestor(content).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
+            var add = Find<Button>("AddButton");
+            Assert.InRange(add.TransformToAncestor(root).TransformBounds(new(0, 0, add.ActualWidth, add.ActualHeight)).Bottom, 1, root.ActualHeight);
+            // The buttons of the list leave most of a small window to the list.
+            Assert.True(Find<ScrollViewer>("Scroller").ActualHeight > root.ActualHeight / 2);
+            List<Button> Buttons(string name) => Inside<Button>(list).Where(b => b.Name == name).ToList();
+            Assert.Equal(["Edit First", "Edit Second_plan-with-a-long-name-that-has-no-spaces", "Edit Third"], Buttons("EditButton").Select(AutomationProperties.GetName));
+            Assert.Equal("Remove First", AutomationProperties.GetName(Buttons("RemoveButton")[0]));
+
+            // Refused in the question, then by the disk, then removed.
+            var question = "";
+            window.Confirm = text => { question = text; return false; };
+            async Task Press(Button button) { button.Focus(); button.RaiseEvent(new(ButtonBase.ClickEvent)); for (var i = 0; i < 20; i++) { await Task.Delay(5); await Settle(window); } }
+            await Press(Buttons("RemoveButton")[1]);
+            Assert.Contains("doesn’t cancel the subscription itself", question);
+            Assert.Equal(3, backend.Subscriptions.Count);
+            window.Confirm = _ => true;
+            backend.SubscriptionsProblem = new GraftException("The disk is full.");
+            await Press(Buttons("RemoveButton")[1]);
+            Assert.Equal(["", "The disk is full.", ""], list.Items.Cast<SubscriptionLine>().Select(l => l.Answer));
+            // A change is answered beside its line, and a new one beside Add.
+            Subscription? opened = null;
+            window.OpenDialog = one => { opened = one; return "Mine"; };
+            await Press(add);
+            Assert.Equal((null, "Added “Mine”."), (opened, status.Text));
+            Assert.All(list.Items.Cast<SubscriptionLine>(), l => Assert.Equal("", l.Answer));
+            await Press(Buttons("EditButton")[0]);
+            Assert.Equal((backend.Subscriptions[0], ""), (opened, status.Text));
+            Assert.Equal(["Saved.", "", ""], list.Items.Cast<SubscriptionLine>().Select(l => l.Answer));
+            window.OpenDialog = _ => null;
+            await Press(Buttons("EditButton")[0]);
+            Assert.All(list.Items.Cast<SubscriptionLine>(), l => Assert.Equal("", l.Answer));
+            backend.SubscriptionsProblem = null;
+            await Press(Buttons("RemoveButton")[1]);
+            Assert.StartsWith("Removed “Second", status.Text);
+            Assert.Equal(["First", "Third"], backend.Subscriptions.Select(s => s.Name));
+            // The keyboard goes to the line that took its place.
+            if (window.IsActive) Assert.Equal("Edit Third", AutomationProperties.GetName((DependencyObject)FocusManager.GetFocusedElement(window)));
+
+            backend.SubscriptionsProblem = new GraftException("Can’t be read.");
+            await model.LoadSubscriptionsAsync();
+            Assert.Equal(("Can’t be read.", false, false), (Find<TextBlock>("ProblemText").Text, add.IsEnabled, list.IsVisible));
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    }, "en-GB");
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void The_subscription_dialog_says_what_is_wrong_and_keeps_the_first_day(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new FakeBackend { Plan = "Pro" };
+            var model = new MainModel(backend, () => AppTests.Now);
+            await model.LoadAsync();
+            await model.RefreshAsync();
+            SubscriptionDialog Open(Subscription? one)
+            {
+                var opened = new SubscriptionDialog(null, model, one) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+                opened.MaxHeight = Math.Min(opened.MaxHeight, 720);
+                opened.Show();
+                return opened;
+            }
+            var dialog = Open(null);
+            T Find<T>(string name) => (T)dialog.FindName(name);
+            TextBox Box(string name) => Find<TextBox>(name);
+            async Task<string> Save()
+            {
+                Find<Button>("Accept").RaiseEvent(new(ButtonBase.ClickEvent));
+                for (var i = 0; i < 20; i++) { await Task.Delay(5); await Settle(dialog); }
+                return Find<TextBlock>("Problem").Text;
+            }
+            await Settle(dialog);
+            Assert.Equal("Give the subscription a name.", await Save());
+            // The account fills in a name, but never over one that was typed.
+            var accounts = Find<ComboBox>("AccountBox");
+            var work = accounts.Items.Cast<KeyValuePair<AccountLink?, string>>().ToList().FindIndex(a => a.Value == "Claude account work");
+            accounts.SelectedIndex = work;
+            Assert.Equal("Claude Pro", Box("NameBox").Text);
+            Box("NameBox").Text = "Mine";
+            accounts.SelectedIndex = 0;
+            Assert.Equal("Mine", Box("NameBox").Text);
+            accounts.SelectedIndex = work;
+
+            Box("PriceBox").Text = "20,00 or so";
+            Assert.Equal("“20,00 or so” isn’t a price. Type only the number, like 19.99.", await Save());
+            Box("PriceBox").Text = "20";
+            Box("CurrencyBox").Text = "E1";
+            Assert.StartsWith("Type the currency as three letters", await Save());
+            Assert.Equal("GBP", new SubscriptionDialog(null, model, null).FindName("CurrencyBox") is TextBox { Text: var usual } ? usual : "");
+            Box("CurrencyBox").Text = "EUR";
+            Assert.Equal("Type a date, like 14/06/2030.", await Save());
+            Box("DateBox").Text = "soon";
+            Assert.Equal("“soon” isn’t a date. Type one like 14/06/2030.", await Save());
+            Box("DateBox").Text = "14/06/2300";
+            Assert.StartsWith("That date is too far away.", await Save());
+            Assert.Empty(backend.Subscriptions);
+            var (accept, root) = (Find<Button>("Accept"), Find<FrameworkElement>("Root"));
+            Assert.InRange(accept.TransformToAncestor(root).Transform(new(0, accept.ActualHeight)).Y, 1, root.ActualHeight);
+            Assert.All(Inside<Control>(root).Where(c => c is TextBox { Name.Length: > 0, TemplatedParent: null } or ComboBox or CheckBox), c =>
+                Assert.NotEqual("", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(c).GetName()));
+            Box("DateBox").Text = "31/01/2030";
+            backend.SubscriptionsProblem = new GraftException("The disk is full.");
+            Assert.Equal("The disk is full.", await Save());
+            backend.SubscriptionsProblem = null;
+            await Save();
+            Assert.Equal("Mine", dialog.Saved);
+            var saved = Assert.Single(backend.Subscriptions);
+            Assert.Equal((new Money(20, "EUR"), Every.Month, new DateOnly(2030, 1, 31), true, model.Rows.Single(r => r.Name == "work")), (saved.Price, saved.Every, saved.Next, saved.Renews, model.RowOf(saved)));
+
+            // A short month's day stands in for the 31st only on screen.
+            var june = saved with { Next = new(2030, 3, 31) };
+            var clock = new MainModel(backend, () => AppTests.Now.AddDays(20));
+            await clock.LoadAsync();
+            model = clock;
+            dialog = Open(june);
+            Assert.Equal("30/06/2030", Box("DateBox").Text);
+            Box("NoteBox").Text = "Ours";
+            await Save();
+            Assert.Equal((june.Id, june.Next, "Ours"), (backend.Subscriptions[0].Id, backend.Subscriptions[0].Next, backend.Subscriptions[0].Note));
+            // One that is cancelled ends on the day shown.
+            dialog = Open(june);
+            Find<CheckBox>("RenewsBox").IsChecked = false;
+            Assert.Equal("Date it ends", AutomationProperties.GetName(Box("DateBox")));
+            await Save();
+            Assert.Equal((new DateOnly(2030, 6, 30), false), (backend.Subscriptions[0].Next, backend.Subscriptions[0].Renews));
+        }
+        finally { TextSize.Scale = before; }
+    }, "en-GB");
+
+    [Theory]
+    [InlineData(440, 1)]
+    [InlineData(440, 2)]
+    [InlineData(680, 1)]
+    [InlineData(1600, 2)]
+    public void The_buttons_at_the_bottom_of_the_main_window_wrap(double width, double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var model = new MainModel(new DemoBackend());
+            await model.LoadAsync();
+            var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, Width = width };
+            window.Show();
+            await Settle(window);
+            var root = (FrameworkElement)window.FindName("Root");
+            var buttons = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "Check _now")
+                .Select(b => b.TransformToAncestor(root).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight))).ToList();
+            Assert.Equal(4, buttons.Count);
+            // A button without enough room keeps its size and is cut off by the panel around it.
+            var panel = Inside<WrapPanel>(root).Single(p => p.Children.OfType<Button>().Any(b => b.Content is "S_ubscriptions"));
+            Assert.All(panel.Children.OfType<Button>(), b => Assert.InRange(b.TransformToAncestor(panel).Transform(new(b.ActualWidth, 0)).X, 1, panel.ActualWidth + 0.5));
+            foreach (var one in buttons)
+            {
+                Assert.InRange(one.Right, 0, root.ActualWidth + 0.5);
+                Assert.InRange(one.Bottom, 0, root.ActualHeight + 0.5);
+                Assert.DoesNotContain(buttons, other => other != one && Rect.Intersect(one, other) is { IsEmpty: false, Width: > 1, Height: > 1 });
+            }
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+}

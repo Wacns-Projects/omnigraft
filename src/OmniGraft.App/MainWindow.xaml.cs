@@ -16,6 +16,9 @@ internal partial class MainWindow : Window
     public static readonly DependencyProperty IsNarrowProperty =
         DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(MainWindow));
 
+    public static readonly DependencyProperty IsFooterNarrowProperty =
+        DependencyProperty.Register(nameof(IsFooterNarrow), typeof(bool), typeof(MainWindow));
+
     public static readonly DependencyProperty CardColumnsProperty =
         DependencyProperty.Register(nameof(CardColumns), typeof(int), typeof(MainWindow), new(2));
 
@@ -29,7 +32,13 @@ internal partial class MainWindow : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(860 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        SizeChanged += (_, _) => (IsNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 350)));
+        SizeChanged += (_, _) =>
+        {
+            (IsNarrow, IsFooterNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, ActualWidth / TextSize.Scale < 800, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 350)));
+            // The buttons can then wrap in the room the text leaves.
+            var (all, own) = (new GridLength(1, GridUnitType.Star), GridLength.Auto);
+            (FooterButtons.Width, FooterText.Width) = IsFooterNarrow ? (all, own) : (own, all);
+        };
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
         model.RefreshAnswered += () => Announce(RefreshText);
@@ -41,6 +50,9 @@ internal partial class MainWindow : Window
 
     /// Usage moves under the name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    /// The text at the bottom gets a line of its own when there isn't room between the buttons.
+    public bool IsFooterNarrow { get => (bool)GetValue(IsFooterNarrowProperty); set => SetValue(IsFooterNarrowProperty, value); }
 
     /// How many cards fit beside each other.
     public int CardColumns { get => (int)GetValue(CardColumnsProperty); set => SetValue(CardColumnsProperty, value); }
@@ -117,6 +129,19 @@ internal partial class MainWindow : Window
         }
         if (tokens.WindowState == WindowState.Minimized) tokens.WindowState = WindowState.Normal;
         tokens.Activate();
+    }
+
+    private SubscriptionsWindow? subscriptions;
+    private void ShowSubscriptions(object sender, RoutedEventArgs e)
+    {
+        if (subscriptions is null)
+        {
+            subscriptions = new(model) { Owner = this };
+            subscriptions.Closed += (_, _) => subscriptions = null;
+            subscriptions.Show();
+        }
+        if (subscriptions.WindowState == WindowState.Minimized) subscriptions.WindowState = WindowState.Normal;
+        subscriptions.Activate();
     }
 
     private void Find(object sender, RoutedEventArgs e) { if (model.CanSearch) { SearchBox.Focus(); SearchBox.SelectAll(); } }
