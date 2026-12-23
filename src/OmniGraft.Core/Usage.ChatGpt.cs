@@ -15,7 +15,7 @@ public static partial class Usage
 
     private static async Task<UsageReport> ReadCodexAsync(Account account, Action take, CancellationToken cancel)
     {
-        var start = CodexStart(account, Apps.Cli(Provider.ChatGpt));
+        var start = CodexStart(account, Apps.FindCodexForLimits() ?? throw Apps.Missing(Provider.ChatGpt));
         take();
         if (!account.IsDefault) CodexSandbox.LockLogin(account.HomeDir!);
         return await AskCodexAsync(start, CommandTimeout, cancel);

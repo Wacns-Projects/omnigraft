@@ -44,8 +44,8 @@ private window or another browser profile for the sign-in page.
 ## "isn't installed"
 
 OmniGraft looks for the Windows desktop app and the command in their usual places.
-The command is also looked for on your PATH. Only an `.exe` counts, so a command
-installed through npm may not be found. Install the provider's Windows version.
+The command is also looked for on your PATH. Except for `codex`, only an `.exe` counts, so a
+command installed through npm may not be found. Install the provider's Windows version.
 
 - `codex` comes with the ChatGPT app, so installing or updating the app is enough.
 - `agy` doesn't come with the Antigravity app. Get Antigravity CLI from

@@ -191,6 +191,27 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal(current, Apps.FindCli(Provider.ChatGpt));
         var own = _temp.File("", "tools", "codex.exe");
         Assert.Equal(own, Apps.FindCli(Provider.ChatGpt));
+        // The app saved the sign-in, and an old command may not understand it.
+        Assert.Equal(current, Apps.FindCodexForLimits(appInstalled: true));
+        // Left behind by an app that was removed.
+        Assert.Equal(own, Apps.FindCodexForLimits(appInstalled: false));
+        File.Delete(own);
+        Assert.Equal(current, Apps.FindCodexForLimits(appInstalled: false));
+    }
+
+    [Theory]
+    [InlineData("codex", "node_modules", "@openai", "codex", "node_modules", "@openai")]
+    [InlineData("bin", "node_modules", "@openai")]
+    public void CodexFromNpmIsFound(string last, params string[] folders)
+    {
+        Set("LOCALAPPDATA", _temp.At("local"));
+        Set("PATH", _temp.Folder("npm"));
+        var (cpu, machine) = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? ("arm64", "aarch64") : ("x64", "x86_64");
+        var exe = _temp.File("", ["npm", .. folders, "codex-win32-" + cpu, "vendor", machine + "-pc-windows-msvc", last, "codex.exe"]);
+        // Left behind by an npm that was removed.
+        Assert.NotEqual(exe, Apps.FindCli(Provider.ChatGpt));
+        _temp.File("", "npm", "codex.cmd");
+        Assert.Equal(exe, Apps.FindCli(Provider.ChatGpt));
     }
 
     [Fact]

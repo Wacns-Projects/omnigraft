@@ -52,7 +52,8 @@ Claude Code run with `omnigraft run claude <name>` always uses the account's own
 
 Antigravity normally keeps one sign-in for the whole PC in Windows Credential
 Manager. The variable above makes it use a file instead, so each account can have
-its own.
+its own. OmniGraft reads the email address from either to show whose account it is. It opens only the
+entry `gemini:antigravity`, keeps nothing else of it and never changes it.
 
 It also keeps its state under your home folder, so each account needs a home folder
 too. OmniGraft links these folders back to your real ones, if you have them:
@@ -142,8 +143,9 @@ They can't read the saved logins.
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
   sign-in unless you chose the other. The choice counts for the command too.
-- **ChatGPT:** starts `codex app-server` as the account and asks it. If you haven't installed `codex`, it uses
-  the newest one that the ChatGPT app keeps in `%LOCALAPPDATA%\OpenAI\Codex\bin`, or the one inside the app. Terminals and `omnigraft run` do the same. Until when a plan is
+- **ChatGPT:** starts `codex app-server` as the account and asks it. It uses
+  the newest `codex` that the ChatGPT app keeps in `%LOCALAPPDATA%\OpenAI\Codex\bin`, then the one inside the app, then
+  one you installed. Without the app, the one you installed goes first. Terminals and `omnigraft run` prefer the one you installed. Until when a plan is
   paid comes from the saved sign-in instead, if it says so. That date can be old:
   once it has passed, or ChatGPT last checked it more than a week ago, OmniGraft says when
   that was. It never says that a plan has ended.
@@ -195,10 +197,10 @@ when it came early.
 
 Only the past of the person, workspace or organisation signed in now is shown and exported, and the two
 sign-ins of a Claude account are kept apart. If ChatGPT doesn't name the workspace, OmniGraft goes by the
-saved sign-in, and by the email address alone if that doesn't name one either. Claude Code, Antigravity and some older sign-ins don't say whose they are. Their past
+saved sign-in, and by the email address alone if that doesn't name one either. Claude Code and some older sign-ins don't say whose they are. Their past
 is erased when OmniGraft looks and finds the account signed out. Of Claude's two sign-ins, each has its own
 past erased when it is missing, even if the other one is still there. OmniGraft can't see a sign-out of Antigravity, or one that is followed by another sign-in before
-it looks again. If somebody else signs in then, their limits are mixed with the earlier ones, so the
+it looks again. If somebody else signs in then and the sign-in doesn't say whose it is, their limits are mixed with the earlier ones, so the
 window says to clear the history. **Clear history**
 erases an account's file, whoever the readings are of. Removing an account does too, and **Settings** can
 turn the history off, which keeps what is there. Lines older than 90 days are

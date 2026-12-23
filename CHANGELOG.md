@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.2
+
+- Antigravity accounts show their email address, like ChatGPT accounts. Limit history from before this version
+  doesn't say whose it is, so it no longer shows for them.
+- ChatGPT's limits are read with the `codex` that comes with the ChatGPT app, before any other.
+- A `codex` installed through npm is found.
+
 ## 0.4.1
 
 - ChatGPT's limits show without a separate `codex` command. OmniGraft uses the one that comes with

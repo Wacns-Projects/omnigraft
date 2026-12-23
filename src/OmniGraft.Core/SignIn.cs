@@ -26,8 +26,10 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     public bool OutOfApp { get; init; }
     public bool OutOfCommand { get; init; }
 
-    /// Reads local files only. Never throws.
-    public static SignIn Read(Account account)
+    /// Reads only what is saved on this PC. Never throws.
+    public static SignIn Read(Account account) => Read(account, CredentialManager.Read);
+
+    internal static SignIn Read(Account account, Func<string, string?> kept)
     {
         try
         {
@@ -39,8 +41,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
                 Provider.ChatGpt => Read(account.Provider, null, account.HomeDir ?? Launcher.ChosenHome("CODEX_HOME") ?? Path.Combine(home, ".codex")),
                 Provider.Claude => Read(account.Provider, account.DataDir ?? Usage.DefaultClaudeData(),
                     account.HomeDir ?? Usage.DefaultClaudeHome),
-                // The default login is in Credential Manager, which is not ours to read.
-                _ => account.HomeDir is { } own ? Read(account.Provider, null, own) : Unknown,
+                _ => account.HomeDir is { } own ? Read(account.Provider, null, own) : UsualAntigravity(kept(AntigravityEntry)),
             };
         }
         catch (Exception) { return Unknown; }
@@ -116,6 +117,21 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         return new(signedIn, null) { OutOfApp = signedIn == true && app == false, OutOfCommand = signedIn == true && command == false };
     }
 
+    // The names and the form follow AntigravityCredential.swift in Codex Account Switcher, (c) 2026 liuzhao1225, MIT.
+    private const string AntigravityEntry = "gemini:antigravity", Encoded = "go-keyring-base64:";
+
+    /// The usual account's sign-in is in Credential Manager. Only whether it is there and its email address are kept.
+    private static SignIn UsualAntigravity(string? saved)
+    {
+        if (saved?.StartsWith(Encoded, StringComparison.Ordinal) == true) saved = Encoding.UTF8.GetString(Convert.FromBase64String(saved[Encoded.Length..]));
+        var entry = JsonFields.Parse(saved ?? "");
+        var token = entry.Field("token");
+        return (token.Field("refresh_token") ?? token.Field("access_token")).Text() is { Length: > 0 }
+            ? new(true, AntigravityEmail(entry)) : Unknown;
+    }
+
+    private static string? AntigravityEmail(JsonElement? saved) => saved.Field("id_token_email").Text()?.Trim() is { Length: > 0 } email ? email : null;
+
     private static SignIn Antigravity(string folder)
     {
         var info = new DirectoryInfo(folder);
@@ -124,9 +140,9 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         {
             RecurseSubdirectories = true, MaxRecursionDepth = 2, IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.ReparsePoint,
-        }).Any(f => f.Name.Contains("oauth", StringComparison.OrdinalIgnoreCase)
-            && f.Name.Contains("token", StringComparison.OrdinalIgnoreCase));
-        // The file's name isn't confirmed yet, so not finding one proves nothing.
-        return found ? new(true, null) : Unknown;
+        }).Where(f => f.Name.Contains("oauth", StringComparison.OrdinalIgnoreCase)
+            && f.Name.Contains("token", StringComparison.OrdinalIgnoreCase)).ToList();
+        // Another version may use another name, so not finding one proves nothing.
+        return found.Count > 0 ? new(true, found.Select(f => AntigravityEmail(JsonFields.ReadFile(f.FullName))).FirstOrDefault(e => e is not null)) : Unknown;
     }
 }
