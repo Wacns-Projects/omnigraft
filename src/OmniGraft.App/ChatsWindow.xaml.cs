@@ -28,14 +28,19 @@ internal partial class ChatsWindow : Window
     {
         DataContext = this.model = model;
         asked = Asked;
+        (ChooseExport, Confirm) = (AskForExport, text => MessageBox.Show(this, text, "Remove export", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
         Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
         // Lower than this, no row would fit between the boxes and the buttons.
-        MinHeight = Math.Min(Math.Max(360, 340 * TextSize.Scale), SystemParameters.WorkArea.Height);
+        MinHeight = Math.Min(Math.Max(380, 376 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 480;
+        SizeChanged += (_, _) =>
+        {
+            IsNarrow = ActualWidth / TextSize.Scale < 480;
+            Tighten(ActualHeight / TextSize.Scale < 370);
+        };
         Loaded += async (_, _) => { SearchBox.Focus(); await model.LoadAsync(); };
         Activated += (_, _) => model.LookAgain();
         model.Shown += KeepPlace;
@@ -43,6 +48,7 @@ internal partial class ChatsWindow : Window
         // Windows tells a screen reader only when asked to.
         model.Told += () => Say(model.EmptyText.Length > 0 ? EmptyText : StatusText);
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Kept) && model.Kept.Length > 0) Say(KeptText); };
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.ExportAnswer) && model.ExportAnswer.Length > 0) Say(ExportText); };
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Problem) && model.Problem.Length > 0) Say(ProblemText); };
         // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
         Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
@@ -57,6 +63,18 @@ internal partial class ChatsWindow : Window
     public Task<Chat?> FindAsync(ChatLink link) => model.FindAsync(link);
 
     /// The time of a chat goes under its title when there isn't room beside it.
+    /// Large text on a small screen would leave no room for a row, so the space around the rest goes to the list.
+    private void Tighten(bool isShort)
+    {
+        if (isShort == this.isShort) return;
+        this.isShort = isShort;
+        (Header.Margin, Boxes.Margin, Footer.Padding) = isShort
+            ? (new Thickness(24, 6, 24, 2), new Thickness(0, 4, 0, 0), new Thickness(24, 4, 24, 4)) : (new Thickness(24, 16, 24, 8), new Thickness(0, 8, 0, 0), new Thickness(24, 10, 24, 10));
+        foreach (FrameworkElement box in Boxes.Children) box.Margin = box.Margin with { Bottom = isShort ? 2 : 8 };
+        foreach (var button in Buttons.Children.OfType<Button>()) button.Margin = button.Margin with { Top = isShort ? 1 : 2, Bottom = isShort ? 1 : 2 };
+    }
+    private bool isShort;
+
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
 
     /// It has to be on screen before it can be read out.
@@ -196,6 +214,45 @@ internal partial class ChatsWindow : Window
             });
         return menu;
     }
+
+    /// Replaced by tests, which can't answer a dialog.
+    internal Func<IReadOnlyList<string>> ChooseExport { get; set; }
+    internal Func<string, bool> Confirm { get; set; }
+
+    private IReadOnlyList<string> AskForExport()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose the ZIP or conversations.json from claude.ai", Filter = "Exports of claude.ai|*.zip;*.json|All files|*.*", Multiselect = true };
+        return dialog.ShowDialog(this) == true ? dialog.FileNames : [];
+    }
+
+    private async Task OpenExportAsync() { if (ChooseExport() is { Count: > 0 } files) await model.OpenExportAsync(files); }
+
+    private async void ShowExports(object sender, RoutedEventArgs e)
+    {
+        if (model.Exports.Count == 0) { await OpenExportAsync(); return; }
+        var menu = ExportsMenu();
+        (menu.PlacementTarget, menu.Placement) = (ExportsButton, PlacementMode.Top);
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu ExportsMenu()
+    {
+        var menu = new ContextMenu();
+        var open = new MenuItem { Header = "_Open an export…" };
+        open.Click += async (_, _) => await OpenExportAsync();
+        menu.Items.Add(open);
+        foreach (var export in model.Exports)
+        {
+            var remove = new MenuItem { Header = $"Remove “{export.Name}”…" };
+            remove.Click += async (_, _) =>
+            {
+                if (Confirm($"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
+            };
+            menu.Items.Add(remove);
+        }
+        return menu;
+    }
+
     private async void KeepEnding(object sender, RoutedEventArgs e) => await model.KeepEndingAsync();
 
     private HelpersWindow? helpers;

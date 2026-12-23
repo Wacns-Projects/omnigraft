@@ -253,7 +253,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
 - [ ] **Move conversations**: Moves a conversation to another project, or takes it to another PC.
 - [x] **Conversations inside Linux on Windows**: Reads Claude or Codex folders inside Linux while it runs, and counts their tokens too.
-- [ ] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
+- [x] **Open a claude.ai export**: Reads the file with your chats that claude.ai sends when you ask for your data.
+- [ ] **Open a ChatGPT export**: Reads the file with your chats that chatgpt.com sends when you ask for your data.
 
 ## 0.4.8: Shared conversations
 

@@ -247,6 +247,40 @@ internal sealed class ChatsModel : Observable
         Changed(nameof(KeepText));
     }
 
+    public IReadOnlyList<Account> Exports => accounts.Where(a => a.IsExport).ToList();
+    /// What came of opening or removing one, beside the button.
+    public string ExportAnswer { get; private set => Set(ref field, value); } = "";
+    private bool exporting;
+    public bool CanChangeExports => !exporting;
+
+    /// Shows the conversations of the export afterwards.
+    public Task OpenExportAsync(IReadOnlyList<string> files) => ChangeExportsAsync("Looking for conversations…", () =>
+    {
+        var (export, count) = backend.OpenExport(files, closed.Token);
+        return (export, $"Opened {Many(count)}. OmniGraft has its own copy now, so you can move or delete the file.");
+    });
+
+    public Task CloseExportAsync(Account export) => ChangeExportsAsync("Removing…", () => { backend.CloseExport(export); return (null, "Removed. OmniGraft’s copy is in the Recycle Bin."); });
+
+    private async Task ChangeExportsAsync(string during, Func<(Account? Shown, string Answer)> change)
+    {
+        if (exporting) return;
+        (exporting, ExportAnswer) = (true, during);
+        Changed(nameof(CanChangeExports));
+        var (shown, answer) = ((Account?)null, "");
+        try { (shown, answer) = await Task.Run(change, closed.Token); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception e) { answer = App.Problem.Describe(e, "That didn’t work."); }
+        finally { exporting = false; }
+        if (closed.IsCancellationRequested) return;
+        ExportAnswer = answer;
+        Changed(nameof(CanChangeExports));
+        // A look that began before knows nothing of it.
+        while (loading) await listing.Task;
+        await LoadAsync();
+        if (shown is not null && accounts.Any(a => Key(a) == Key(shown))) Account = Key(shown);
+    }
+
     /// Changes how some conversations are sorted. What went wrong is told as a problem.
     public void Sort(IReadOnlyList<ChatRow> its, Func<ChatNote, ChatNote> change)
     {
@@ -323,7 +357,7 @@ internal sealed class ChatsModel : Observable
         // They may be in what couldn't be read.
         : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
-        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here.";
+        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Exports below opens the file claude.ai sends when you ask for your data.";
     private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
         + (missedHelpers switch { 0 => "", 1 => " 1 helper agent couldn’t be searched to the end.", _ => $" {missedHelpers:N0} helper agents couldn’t be searched to the end." });
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;
@@ -332,7 +366,7 @@ internal sealed class ChatsModel : Observable
     private void LookAtAccounts()
     {
         var all = listed();
-        accounts = [.. all, .. TokenPlaces.Accounts(Choices(), all)];
+        accounts = [.. all, .. TokenPlaces.Accounts(Choices(), all), .. OpenedExports()];
         foreach (var gone in lists.Keys.Except(accounts.Select(Key)).ToList()) lists.Remove(gone);
         if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
         List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), TitleOf(a)))];
@@ -344,6 +378,13 @@ internal sealed class ChatsModel : Observable
         Changed(nameof(AccountChoices));
         relisting = false;
         Changed(nameof(Account));
+    }
+
+    /// A folder that can't be read only leaves them out.
+    private IReadOnlyList<Account> OpenedExports()
+    {
+        try { return backend.Exports(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
     }
 
     /// Which folders were added is saved with the choices about tokens.
@@ -579,7 +620,7 @@ internal sealed class ChatsModel : Observable
     private bool Fits(Chat chat) => words.All(w => ((string[])[chat.Title, chat.Folder, chat.Branch, chat.Id, NoteOf(chat).Name, .. NoteOf(chat).Tags.Select(t => "#" + t)]).Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
-    internal static string TitleOf(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";
+    internal static string TitleOf(Account a) => a.IsExport ? $"{Providers.Label(a.Provider)}: {a.Name}" : $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";
     internal static string NameOf(string path) => path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
     private static string Many(int count, string? none = null) => count == 1 ? "1 conversation" : $"{(count == 0 ? none ?? "0" : count.ToString("N0"))} conversations";
     /// Never 100% before the end.

@@ -40,7 +40,7 @@ public sealed partial record ChatLink(Provider Provider, string Id, uint Record 
     public StepPlace? PlaceIn(Chat chat) => !HasStep ? null
         : (RecordOf(chat.File) == Record ? chat.File : FilesOf(chat).FirstOrDefault(f => RecordOf(f) == Record)) is { } file ? new(file, Offset, Part) : null;
 
-    private static List<string> FilesOf(Chat chat) => ChatReader.For(chat.Home.Provider).Parts(chat).Select(p => p.File).ToList();
+    private static List<string> FilesOf(Chat chat) => ChatReader.For(chat.Home).Parts(chat).Select(p => p.File).ToList();
 
     /// The same after the file is moved to the archive or compressed.
     private static uint RecordOf(string file)

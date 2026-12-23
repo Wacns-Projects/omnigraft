@@ -584,13 +584,13 @@ internal sealed partial class ClaudeChats : ChatReader
         }
     }
 
-    private static string TextOf(JsonElement part) =>
+    internal static string TextOf(JsonElement part) =>
         part.ValueKind == JsonValueKind.String ? Whole(part)
         : part.Field("text") is { } text ? Whole(text)
         : string.Join("\n", new[] { "tool_name", "title", "url", "error_code" }.Select(n => part.Field("type").Text() == "document" ? "" : Whole(part.Field(n))).Where(t => t.Length > 0));
 
     /// What a tool was given: the command itself, then the rest by name.
-    private static string Asked(JsonElement? input)
+    internal static string Asked(JsonElement? input)
     {
         if (input is not { ValueKind: JsonValueKind.Object } given) return Whole(input);
         var lines = new List<string>();
@@ -621,12 +621,12 @@ internal sealed partial class ClaudeChats : ChatReader
     private static ChatStep New(StepKind kind, DateTimeOffset? at, string name, string text) => new(kind, at, name, text, default);
 
     /// The content of a message is a text or a list of parts.
-    private static IEnumerable<JsonElement> Blocks(JsonElement? content) => content is { ValueKind: JsonValueKind.String } text ? [text] : content.Items();
+    internal static IEnumerable<JsonElement> Blocks(JsonElement? content) => content is { ValueKind: JsonValueKind.String } text ? [text] : content.Items();
 
     private static bool IsTrue(JsonElement parent, string name) => parent.Field(name) is { ValueKind: JsonValueKind.True };
 
     /// All of a value, also when it isn't a text or holds half a character.
-    private static string Whole(JsonElement? value)
+    internal static string Whole(JsonElement? value)
     {
         if (value is not { } v || v.ValueKind == JsonValueKind.Null) return "";
         if (value.Text() is { } text) return text;

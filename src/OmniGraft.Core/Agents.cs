@@ -205,7 +205,7 @@ public sealed class AgentWatch
     private static End Read(Chat chat, int tail)
     {
         var (last, works, at) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null);
-        var steps = ChatReader.For(chat.Home.Provider).Steps(new(chat.File));
+        var steps = ChatReader.For(chat.Home).Steps(new(chat.File));
         using var stream = ChatFiles.Open(chat.File, out var raw);
         var cut = stream.Length > tail;
         if (cut) stream.Seek(-tail, SeekOrigin.End);

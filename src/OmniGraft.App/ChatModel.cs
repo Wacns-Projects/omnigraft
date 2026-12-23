@@ -368,7 +368,7 @@ internal sealed class ChatModel : Observable
         }
     }
 
-    private string AppName => Chat.Home.Provider switch { Provider.Claude => "Claude Code", Provider.ChatGpt => "Codex", var other => Providers.Label(other) };
+    private string AppName => Chat.Home.IsExport ? "claude.ai" : Chat.Home.Provider switch { Provider.Claude => "Claude Code", Provider.ChatGpt => "Codex", var other => Providers.Label(other) };
 
     private static string Describe(Exception e, string fallback) => e is FileNotFoundException or DirectoryNotFoundException ? Gone : OmniGraft.App.Problem.Describe(e, fallback);
 

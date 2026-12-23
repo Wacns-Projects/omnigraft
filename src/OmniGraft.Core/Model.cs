@@ -37,6 +37,8 @@ public sealed record Account
 
     /// Only a folder whose tokens are counted, from TokenChoices.Places.
     [JsonIgnore] public bool IsPlace { get; init; }
+    /// Only the records of an opened export, from Exports. Its conversations are listed, and nothing else is done with it.
+    [JsonIgnore] public bool IsExport { get; init; }
     [JsonIgnore] public bool IsDefault => DataDir is null;
 
     /// Why nothing but a reading is done with a folder that is LimitsOnly.

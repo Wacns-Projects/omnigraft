@@ -123,11 +123,11 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Read once, when the first chat is asked about.
     public static Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts)
     {
-        var apps = accounts.Where(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false }).ToList();
+        var apps = accounts.Where(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false }).ToList();
         var lists = new Lazy<List<(Account Account, Dictionary<string, (string? Title, bool Archived)> Chats)>>(() => [.. apps.Select(a => (a, ClaudeChats.InApp(a)))]);
         return chat =>
         {
-            if (chat.Home.Provider != Provider.Claude || chat.Home.IsPlace) return null;
+            if (chat.Home.Provider != Provider.Claude || chat.Home.IsPlace || chat.Home.IsExport) return null;
             var by = lists.Value.Where(l => l.Chats.ContainsKey(chat.Id)).Select(l => l.Account).ToList();
             return by.Any(a => a.Name == chat.Home.Name) ? null : by.FirstOrDefault();
         };
