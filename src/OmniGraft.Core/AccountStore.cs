@@ -310,8 +310,11 @@ public sealed class AccountStore(string root)
         if (deleteData)
         {
             // Windows doesn't notice that one, because its command runs from the folder of the other account.
-            if (ChatResume.UserOf(account, list.Prepend(Account.Default(Provider.Claude))) is { } user)
+            var all = list.Prepend(Account.Default(Provider.Claude)).ToList();
+            if (ChatResume.UserOf(account, all) is { } user)
                 throw new GraftException($"A conversation of '{account.Name}' is open in Claude Code as '{user.Name}'. Close it, then try again.");
+            if (ChatResume.UserOf(account, all, isUnclear: true) is { } unclear)
+                throw new GraftException($"A conversation of '{account.Name}' may be open in Claude Code as '{unclear.Name}', so nothing was deleted. Close Claude Code there, then try again.");
             string[] folders = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
             // All of them first, so that a refusal deletes nothing.
             foreach (var folder in folders)

@@ -204,10 +204,10 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     internal static string WhereUnclear(Chat chat, IEnumerable<Account>? accounts) => NameOf((accounts ?? []).FirstOrDefault(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false }
         && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(chat.Home)) && !DeletedChats.HasOther(chat.Id, chat.File, TokenRecords.Home(a)) && IsOpenIn(TokenRecords.Home(a), chat, isHolder: false) is null) ?? chat.Home);
 
-    /// Which account has a conversation open that only this one holds, or null.
-    internal static Account? UserOf(Account holder, IEnumerable<Account> accounts) => holder.Provider != Provider.Claude ? null
+    /// Which account has a conversation open that only this one holds, or null. With isUnclear, which one's sessions don't say whether it has.
+    internal static Account? UserOf(Account holder, IEnumerable<Account> accounts, bool isUnclear = false) => holder.Provider != Provider.Claude ? null
         : accounts.FirstOrDefault(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false } && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(holder))
-            && HasOpen(TokenRecords.Home(a), id => IsId(id) && ClaudeChats.Has(holder, id) && !ClaudeChats.Has(a, id), false) == true);
+            && HasOpen(TokenRecords.Home(a), id => IsId(id) && ClaudeChats.Has(holder, id) && !ClaudeChats.Has(a, id), false) == (isUnclear ? null : true));
 
     /// A file that is older than the program was left by an earlier one with the same number.
     private static bool RunsSince(int id, DateTime written)

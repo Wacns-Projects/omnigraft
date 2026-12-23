@@ -201,6 +201,23 @@ public sealed class AccountStoreTests : IDisposable
     }
 
     [Fact]
+    public void ItsFilesStayWhenASessionOfAnotherAccountCannotBeRead()
+    {
+        var (work, other) = (_store.Add(Provider.Claude, "work"), _store.Add(Provider.Claude, "other"));
+        var record = Path.Combine(Directory.CreateDirectory(Path.Combine(work.HomeDir!, "projects", "p")).FullName, "00000000-0000-4000-8000-000000000001.jsonl");
+        File.WriteAllText(record, "");
+        // Its name is the number of a program that runs.
+        var session = Path.Combine(Directory.CreateDirectory(Path.Combine(other.HomeDir!, "sessions")).FullName, $"{Environment.ProcessId}.json");
+        File.WriteAllText(session, "{");
+        Assert.Contains("may be open in Claude Code as 'other'", Assert.Throws<GraftException>(() => _store.Remove(Provider.Claude, "work", deleteData: true)).Message);
+        Assert.True(File.Exists(record));
+        Assert.Equal(2, _store.Saved().Count);
+        File.Delete(session);
+        _store.Remove(Provider.Claude, "work", deleteData: true);
+        Assert.False(File.Exists(record));
+    }
+
+    [Fact]
     public void FilesThePersonPutBesideAProfileStay()
     {
         var work = _store.Add(Provider.Claude, "work");
