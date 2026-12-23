@@ -40,7 +40,12 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
             var copies = Directory.GetDirectories(place).Where(d => !d.EndsWith(Unfinished) && !d.EndsWith(Replaced)).Select(d => (Folder: d, About: Read(d))).ToList();
             var here = list.Chats.ToLookup(c => Hash(c.Id));
             // One whose record is lost is no copy, whatever is written beside it.
-            var current = copies.Where(c => c.About is { } its && File.Exists(Path.Combine(c.Folder, its.File))).ToDictionary(c => Path.GetFileName(c.Folder), c => c.About!.Size);
+            var (current, home) = (new HashSet<string>(), TokenRecords.Home(account));
+            Crew.ForEach(copies.Where(c => c.About is { } its && File.Exists(Path.Combine(c.Folder, its.File)) && here[Path.GetFileName(c.Folder)].Any(h => h.Size == its.Size)).ToList(), copy =>
+            {
+                if (!IsCurrent(copy.Folder, copy.About!.File, home)) return;
+                lock (current) current.Add(Path.GetFileName(copy.Folder));
+            }, cancel);
             var (gone, unreadable) = (new List<Chat>(), list.Unreadable);
             Crew.ForEach(copies.Where(c => !here.Contains(Path.GetFileName(c.Folder))).ToList(), copy =>
             {
@@ -57,9 +62,33 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
                 var names = TokenRecords.Files(account).Select(f => NameOf(f.File.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 gone.RemoveAll(c => names.Contains(NameOf(c.File)));
             }
-            return list with { Chats = [.. list.Chats.Select(c => current.TryGetValue(Hash(c.Id), out var size) && size == c.Size ? c with { HasCopy = true } : c), .. gone], Unreadable = unreadable };
+            return list with { Chats = [.. list.Chats.Select(c => current.Contains(Hash(c.Id)) ? c with { HasCopy = true } : c), .. gone], Unreadable = unreadable };
         }
     }
+
+    /// Whether all but the record itself is as it was copied. A helper can go on writing after the chat it works for.
+    private static bool IsCurrent(string folder, string record, string home)
+    {
+        try
+        {
+            foreach (var copy in new DirectoryInfo(folder).EnumerateFiles("*", System.IO.SearchOption.AllDirectories))
+            {
+                var name = Path.GetRelativePath(folder, copy.FullName);
+                if (name == Path.GetFileName(IndexIn(folder))) continue;
+                var original = new FileInfo(Path.Combine(home, name));
+                // What is gone or was moved can't have gone on there. Some disks keep only every other second.
+                if (!name.Equals(record, StringComparison.OrdinalIgnoreCase) && original.Exists && (original.Length != copy.Length || (original.LastWriteTimeUtc - copy.LastWriteTimeUtc).Duration() > TimeSpan.FromSeconds(2))) return false;
+                // Codex names a new helper in a record that is here already. Claude Code only puts its files beside the record.
+                if (copy.Extension.Equals(".jsonl", StringComparison.OrdinalIgnoreCase) && Beside(original.FullName).Any(f => !File.Exists(Path.Combine(folder, Path.GetRelativePath(home, f))))) return false;
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// The helpers and long results of a record of Claude Code, in a folder of its name.
+    private static IEnumerable<string> Beside(string record) => Path.ChangeExtension(record, null) is var folder && Directory.Exists(folder) && !Files.IsLink(folder)
+        ? Directory.EnumerateFiles(folder, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }) : [];
 
     private const string Unfinished = ".tmp", Replaced = ".old";
 
@@ -143,12 +172,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     private static IEnumerable<string> Belonging(Chat chat, CancellationToken cancel)
     {
         var parts = ChatReader.For(chat.Home.Provider).Parts(chat).Select(p => p.File).Append(chat.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (chat.Home.Provider == Provider.Claude)
-        {
-            // Those are in a folder beside each part.
-            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
-            return parts.Concat(parts.Select(p => Path.ChangeExtension(p, null)).Where(d => Directory.Exists(d) && !Files.IsLink(d)).SelectMany(d => Directory.EnumerateFiles(d, "*", options)));
-        }
+        if (chat.Home.Provider == Provider.Claude) return parts.Concat(parts.SelectMany(Beside));
         // Only the steps of a chat of Codex say which helpers it has, and those can have some too.
         var (all, open, seen) = (new List<string>(parts), new Queue<Chat>([chat]), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { chat.Id });
         while (open.TryDequeue(out var next))

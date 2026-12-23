@@ -66,6 +66,32 @@ public sealed class KeptChatsTests : IDisposable
         Assert.True(One().HasCopy);
     }
 
+    /// The record of the chat itself stays the same.
+    [Fact]
+    public void OneWhoseHelperWentOnNeedsANewCopy()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Path.ChangeExtension(Save(First, "Old", daysAgo: 25), null), "subagents")).FullName;
+        var helper = Path.Combine(folder, "agent-1.jsonl");
+        File.WriteAllText(helper, "{}\n");
+        kept.Keep(One(), default);
+        Assert.True(One().HasCopy);
+        File.AppendAllText(helper, "{}\n");
+        Assert.False(One().HasCopy);
+        Assert.Equal(1, kept.KeepOld([account], DateTimeOffset.Now, default));
+        Assert.True(One().HasCopy);
+        // As long as before, but written later.
+        File.SetLastWriteTimeUtc(helper, DateTime.UtcNow.AddMinutes(5));
+        Assert.False(One().HasCopy);
+        kept.Keep(One(), default);
+        // One that is new.
+        File.WriteAllText(Path.Combine(folder, "agent-2.jsonl"), "{}\n");
+        Assert.False(One().HasCopy);
+        kept.Keep(One(), default);
+        // The copy still has what was deleted here.
+        File.Delete(helper);
+        Assert.True(One().HasCopy);
+    }
+
     [Fact]
     public void OnlyWhatIsDeletedSoonIsKeptByItself()
     {
