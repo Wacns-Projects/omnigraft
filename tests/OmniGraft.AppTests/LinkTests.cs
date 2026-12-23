@@ -50,6 +50,20 @@ public sealed class LinkTests
     }
 
     [Fact]
+    public async Task A_link_waits_until_it_is_read()
+    {
+        var name = "OmniGraft.Test." + Guid.NewGuid().ToString("N");
+        await using var busy = new NamedPipeServerStream(name, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var sent = Task.Run(() => LinkPipe.Send(name, Link, Wait));
+        await Task.WhenAny(sent, Task.Delay(300));
+        Assert.False(sent.IsCompleted);
+        await busy.WaitForConnectionAsync();
+        using var text = new StreamReader(busy);
+        Assert.Equal(Link.ToString(), await text.ReadToEndAsync());
+        Assert.True(await sent);
+    }
+
+    [Fact]
     public void Nobody_listening_is_said() => Assert.False(LinkPipe.Send("OmniGraft.Test." + Guid.NewGuid().ToString("N"), Link, TimeSpan.FromMilliseconds(50)));
 
     [Fact]

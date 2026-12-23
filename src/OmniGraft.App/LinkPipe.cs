@@ -43,9 +43,10 @@ internal sealed class LinkPipe : IDisposable
             using var pipe = new NamedPipeClientStream(".", name, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             pipe.Connect(wait);
             pipe.Write(Encoding.ASCII.GetBytes(link.ToString()));
-            return true;
+            // Closed before the other side is ready for it, the link would be lost.
+            return Task.Run(pipe.WaitForPipeDrain).Wait(wait);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or TimeoutException) { return false; }
+        catch (Exception e) when ((e is AggregateException { InnerException: { } inner } ? inner : e) is IOException or UnauthorizedAccessException or TimeoutException) { return false; }
     }
 
     public void Dispose() => closed.Cancel();
