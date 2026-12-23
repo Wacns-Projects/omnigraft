@@ -263,6 +263,34 @@ public sealed class ChatsCodexTests : IDisposable
         Assert.True(text.StartsMidway);
     }
 
+    [Fact]
+    public void WhatWasTakenBackIsNamedInTheRecord()
+    {
+        Save(1, Meta(1) + User("One") + User("Two") + Event("thread_rolled_back", ("num_turns", 1)) + Event("thread_rolled_back", ("num_turns", null)) + User("Three"));
+        var steps = ChatFiles.Read(Assert.Single(ChatFiles.List(account, default).Chats), new Progress<double>(), default).Steps;
+        Assert.Equal([0, 0, 1, 0], steps.Select(s => s.TakesBack));
+    }
+
+    [Fact]
+    public void OtherRecordsAndBranchesOfAChatAreNamed()
+    {
+        TakenBack();
+        var chat = Assert.Single(ChatFiles.List(account, default).Chats);
+        var others = ChatFiles.Sharing(chat, new HashSet<string>(), default);
+        Assert.Equal(Directory.GetFiles(account.HomeDir!, "rollout-*", SearchOption.AllDirectories).Length - 1, others.Count);
+        Assert.All(others, o => { Assert.Equal(chat.Id, o.Id); Assert.NotEqual(chat.Key, o.Key); Assert.NotNull(o.OnlyRead); Assert.StartsWith("Before it was taken back: ", o.Title); });
+        Assert.All(others, o => Assert.NotEmpty(ChatFiles.Read(o, new Progress<double>(), default).Steps));
+        // And from there, the newest is named too.
+        Assert.Contains(ChatFiles.Sharing(others[0], new HashSet<string>(), default), o => o.File == chat.File && o.Title.StartsWith("After"));
+
+        ordinal = 0;
+        Save(8, Meta(8) + User("Base"));
+        Save(9, Meta(9, Base(8, 2, 0)) + User("Branch"));
+        var list = ChatFiles.List(account, default).Chats;
+        Assert.Equal(Id(9), Assert.Single(ChatFiles.Sharing(list.Single(c => c.Id == Id(8)), new HashSet<string>(), default)).Id);
+        Assert.Equal(Id(8), Assert.Single(ChatFiles.Sharing(list.Single(c => c.Id == Id(9)), new HashSet<string>(), default)).Id);
+    }
+
     /// Taken back twice, both times to a place that two of the files have.
     private string[] TakenBack()
     {

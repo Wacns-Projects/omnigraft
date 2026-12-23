@@ -183,6 +183,47 @@ internal sealed record PromptChoice(StepRow Row, string Text)
     public override string ToString() => Text;
 }
 
+/// <summary>The steps of a conversation as they were at one time, without what was replaced or taken back until then. Shows is null for all versions together.</summary>
+internal sealed record VersionChoice(IReadOnlySet<StepRow>? Shows, string Text)
+{
+    public override string ToString() => Text;
+
+    /// Every version, the newest first. What follows a prompt goes when that prompt is sent again, or taken back.
+    public static IReadOnlyList<VersionChoice> Of(IReadOnlyList<StepRow> rows)
+    {
+        var (path, earlier) = (new List<StepRow>(), new List<VersionChoice>());
+        foreach (var row in rows)
+        {
+            var from = row.Step.TakesBack > 0 ? TurnFromEnd(path, row.Step.TakesBack) : row.Earlier is { } before ? path.LastIndexOf(before) : -1;
+            if (from >= 0)
+            {
+                // Pictures stand before the prompt they were sent with, and go with it.
+                static bool IsOneMessage(StepRow a, StepRow b) => a.IsPicture && a.Step.Place.File == b.Step.Place.File && a.Step.Place.Offset == b.Step.Place.Offset;
+                var prompt = path[from].Step.Text;
+                while (from > 0 && IsOneMessage(path[from - 1], path[from])) from--;
+                var own = path.Count;
+                while (own > from && IsOneMessage(path[own - 1], row)) own--;
+                var pictures = path[own..];
+                path.RemoveRange(own, pictures.Count);
+                earlier.Add(new(path.ToHashSet(), $"Version {earlier.Count + 1}{(path[^1].Time is { Length: > 0 } time ? $", until {time}" : "")}: {ChatModel.OneLine(prompt, 60)}"));
+                path.RemoveRange(from, path.Count - from);
+                path.AddRange(pictures);
+            }
+            path.Add(row);
+        }
+        return earlier.Count == 0 ? [] : [new(null, "All together"), new(path.ToHashSet(), "Latest version"), .. earlier.AsEnumerable().Reverse()];
+    }
+
+    /// Where the last turns begin. Several prompts in a row are one turn. The first one when there are fewer.
+    private static int TurnFromEnd(List<StepRow> path, int turns)
+    {
+        var first = -1;
+        for (var i = path.Count - 1; i >= 0 && turns > 0; i--)
+            if (path[i].IsPrompt && (i == 0 || !path[i - 1].IsPrompt)) (first, turns) = (i, turns - 1);
+        return first;
+    }
+}
+
 /// <summary>One conversation, read when the window opens and kept only while it is open. Used from the UI thread only.</summary>
 internal sealed class ChatModel : Observable
 {
@@ -212,7 +253,16 @@ internal sealed class ChatModel : Observable
 
     /// The steps of the kinds that are shown.
     public IReadOnlyList<StepRow> Rows { get; private set; } = [];
+    private IReadOnlyList<PromptChoice> allPrompts = [];
     public IReadOnlyList<PromptChoice> Prompts { get; private set; } = [];
+    /// Empty when nothing was sent again or taken back.
+    public IReadOnlyList<VersionChoice> Versions { get; private set; } = [];
+    public bool HasVersions => Versions.Count > 0;
+    private VersionChoice? version;
+    private bool filling;
+    /// The list hands back null while it is filled.
+    public VersionChoice? Version { get => filling ? null : version; set { if (value is null || value == version) return; version = value; ShowRows(); } }
+    public string VersionText => version?.Shows is { } its && all.Count > its.Count ? $"{all.Count - its.Count:N0} of {all.Count:N0} steps are only in other versions." : "";
     public bool HasPrompts => Prompts.Count > 0;
     /// The row the person is at. The window sets it.
     public StepRow? Selected { get; set; }
@@ -253,9 +303,15 @@ internal sealed class ChatModel : Observable
 
     private void ShowRows()
     {
-        Rows = all.Where(r => Shows(r.Step.Kind)).ToList();
+        var its = version?.Shows;
+        Rows = all.Where(r => Shows(r.Step.Kind) && its?.Contains(r) != false).ToList();
+        Prompts = its is null ? allPrompts : allPrompts.Where(p => its.Contains(p.Row)).ToList();
         if (!IsReading) State = all.Count > 0 && Rows.Count == 0 ? "Nothing is ticked under Show that this conversation has." : "";
+        // Windows hands on the list and the choice in any order, and a choice that comes before its list is lost. So the choice comes after.
+        filling = true;
         Changed("");
+        filling = false;
+        Changed(nameof(Version));
     }
 
     /// Reads the conversation, again when it was read before, and keeps the place.
@@ -275,11 +331,15 @@ internal sealed class ChatModel : Observable
             });
             if (closed.IsCancellationRequested) return;
             var here = Seen?.Invoke() ?? Selected;
-            var place = wanted ?? here?.Step.Place;
+            // A step that is hidden now would bring back its kind or its version.
+            var place = wanted ?? (here is not null && Rows.Contains(here) ? here.Step.Place : null);
             var (found, number) = (wanted is not null, here?.Number ?? 0);
             wanted = null;
             (all, rowOf, Selected) = (rows, places, null);
-            Prompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
+            var latest = version is not null && Versions.Count > 1 && version == Versions[1];
+            Versions = VersionChoice.Of(rows);
+            version = Versions.Count == 0 ? null : Versions[latest ? 1 : 0];
+            allPrompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
             Memory = MemoryOf(text.Memory, Chat.Home.Provider, now());
             Midway = text.StartsMidway ? "An earlier part of this conversation wasn’t found on this PC."
                 // Codex goes on in other files as a matter of course.
@@ -439,6 +499,8 @@ internal sealed class ChatModel : Observable
             else if (row.Step.Kind is StepKind.Command or StepKind.Result) ShowsCommands = true;
             else Show(true, row.Step.Kind);
         }
+        // The newest version that has it, and all of them for a step that none has.
+        if (version?.Shows?.Contains(row) == false) Version = Versions.FirstOrDefault(v => v.Shows?.Contains(row) == true) ?? Versions[0];
         Selected = row;
         Moved?.Invoke(row, open ? place : null);
     }
@@ -563,6 +625,7 @@ internal sealed class ChatModel : Observable
         var (last, start) = (Wording.Here(Chat.Last, now()), Wording.Here(Chat.Started ?? Chat.Last, now()));
         var when = start.Date == last.Date ? last.ToString("D") : $"{start:D} to {last:D}";
         var kinds = new[] { (ShowsMessages, "messages"), (ShowsCommands, "commands"), (ShowsChanges, "file changes"), (ShowsPictures, "pictures"), (ShowsThinking, "thinking") }.Where(k => !k.Item1).Select(k => k.Item2).ToList();
+        if (VersionText.Length > 0) kinds.Add("other versions");
         return [string.Join(" · ", new[] { ChatsModel.TitleOf(Chat.Home), OneLine(Chat.Folder, 300), when }.Where(p => p.Length > 0)),
             .. Midway.Length > 0 ? [Midway] : Array.Empty<string>(), .. kinds.Count > 0 ? [$"Left out: {string.Join(", ", kinds)}."] : Array.Empty<string>()];
     }

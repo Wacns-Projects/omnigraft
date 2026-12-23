@@ -410,8 +410,9 @@ are the conversations that its list names as part of another one. The list doesn
 When Claude Code shortens a conversation it can go on in a **new file**. The reader finds the file before it by the line both have, in the same project, and shows its part first.
 If that file is gone, it says so. A search over all conversations finds such a part under its own conversation. Workflow agents of an earlier part are only listed there too. Under **Shares a part with** are other
 conversations of the account that hold the same first message, such as after a split. The records don’t say which came first, and all of them stay in the list. A prompt that was edited or repeated is shown
-where it was sent, with a button to the earlier version. OmniGraft can’t yet show one version alone, or what was taken back in ChatGPT. The records of Antigravity don’t tell versions apart, and
-other conversations are only named for Claude.
+where it was sent, with a button to the earlier version. **Version** then shows one version alone: the latest,
+or what was there before a prompt was sent again or taken back. For ChatGPT, the records from before a conversation was taken back are named too, and can be read. The records of Antigravity
+don’t tell versions apart, and name no other conversations.
 
 Under the title stands how much of the model’s **working memory** the conversation takes, about how much of it was there at the start or right after the last shortening,
 how much the model wrote and how much came in since, and when it was last shortened. This comes from the token counts of each reply, not from the length of the
