@@ -249,6 +249,9 @@ internal class DemoBackend : IBackend
     public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => chats.Count(KeptChats.CanKeep);
     public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => 0;
     public void ForgetKept(IReadOnlyList<Chat> chats) { }
+    public IReadOnlyList<Account> Exports() => [];
+    public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
+    public void CloseExport(Account export) { }
     private readonly Dictionary<string, ChatNote> notes = [];
     public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => new Dictionary<string, ChatNote>(notes);
     public IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change)

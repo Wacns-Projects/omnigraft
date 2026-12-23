@@ -80,7 +80,7 @@ public sealed partial class AgentGuard
         {
             // A reader of Codex decides at the beginning of a record which of its two forms holds the steps, and the first ones may only come now.
             if (agent.Home.Provider == Provider.ChatGpt && its.Offset < Early) its.Steps = null;
-            its.Steps ??= ChatReader.For(agent.Home.Provider).Steps(new(file));
+            its.Steps ??= ChatReader.For(agent.Home).Steps(new(file));
             using var stream = ChatFiles.Open(file, out _);
             stream.Seek(its.Offset, SeekOrigin.Begin);
             // A line that isn't finished is read the next time.

@@ -54,6 +54,45 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    [Fact]
+    public void Exports_are_opened_and_removed_from_their_button() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var export = new Account { Provider = Provider.Claude, Name = "claude.ai export of 2030-05-14", DataDir = @"X:\export", HomeDir = @"X:\export", IsExport = true };
+        backend.Conversations[export.Name] = new([ChatsModelTests.Made(export, "e", "Trip", 3, "claude.ai")]);
+        backend.Opening = _ => (export, 1);
+        var main = new MainModel(backend);
+        await main.LoadAsync();
+        var model = main.Chats();
+        var window = Shown(model, 400, 700);
+        await Until(window, () => model.EmptyText.Length > 0);
+        var button = (Button)window.FindName("ExportsButton");
+        // Nothing chosen changes nothing.
+        window.ChooseExport = () => [];
+        button.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Settle(window);
+        Assert.Equal("", model.ExportAnswer);
+        window.ChooseExport = () => [@"X:\data.zip"];
+        button.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Until(window, () => model.Rows.Count == 1);
+        var answer = (TextBlock)window.FindName("ExportText");
+        Assert.True(answer.IsVisible);
+        Assert.StartsWith("Opened 1 conversation", answer.Text);
+
+        MenuItem Remove() => window.ExportsMenu().Items.Cast<MenuItem>().Single(i => ((string)i.Header).StartsWith("Remove"));
+        window.Confirm = _ => false;
+        Remove().RaiseEvent(new(MenuItem.ClickEvent));
+        await Settle(window);
+        Assert.Single(backend.Opened);
+        var asked = "";
+        window.Confirm = text => { asked = text; return true; };
+        Remove().RaiseEvent(new(MenuItem.ClickEvent));
+        await Until(window, () => model.Exports.Count == 0);
+        Assert.Contains(export.Name, asked);
+        Assert.Empty(backend.Opened);
+        window.Close();
+    });
+
     private static async Task Until(Window window, Func<bool> done)
     {
         for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); }
@@ -97,7 +136,7 @@ public sealed partial class TokensWindowTests
             await main.LoadAsync();
             var model = main.Chats();
             (Chat Chat, string Words, StepPlace? Place)? opened = null;
-            var window = Shown(model, width, 360 * scale, (chat, words, place) => opened = (chat, words, place));
+            var window = Shown(model, width, 380 * scale, (chat, words, place) => opened = (chat, words, place));
             T Find<T>(string name) => (T)window.FindName(name);
             var (root, list, box, open) = (Find<FrameworkElement>("Root"), Find<ListBox>("List"), Find<TextBox>("SearchBox"), Find<Button>("OpenButton"));
             await Until(window, () => model.Rows.Count == 40 && model.Status.StartsWith("40 "));

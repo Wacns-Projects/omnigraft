@@ -30,7 +30,7 @@ public static class ChatSearch
     }
 
     /// Whether its helpers can be searched.
-    public static bool HasHelpers(Chat chat) => chat.Home.Provider == Provider.Claude;
+    public static bool HasHelpers(Chat chat) => chat.Home is { Provider: Provider.Claude, IsExport: false };
 
     /// Every place in one chat, in order.
     public static IReadOnlyList<StepPlace> FindIn(Chat chat, string words, CancellationToken cancel) => FindIn(chat, words, cancel, null);
@@ -75,7 +75,7 @@ public static class ChatSearch
         Crew.ForEachFile(chats.OrderByDescending(c => c.Last), c => c.File, chat =>
         {
             // One for each chat, because it remembers what it read.
-            var its = reader ?? ChatReader.For(chat.Home.Provider);
+            var its = reader ?? ChatReader.For(chat.Home);
             its.Joins = false;
             var (hits, more, part) = (new List<ChatHit>(), 0, 0.0);
             try

@@ -185,6 +185,11 @@ internal sealed class FakeBackend : IBackend
     public Exception? KeepProblem { get; set; }
     public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) { if (KeepProblem is { } e) throw e; KeptChats.AddRange(chats); return chats.Count; }
     public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => KeepProblem is { } e ? throw e : 2;
+    public List<Account> Opened { get; } = [];
+    public Func<IReadOnlyList<string>, (Account Export, int Count)> Opening { get; set; } = _ => throw new GraftException("No conversations of claude.ai were found in this file.");
+    public IReadOnlyList<Account> Exports() => Opened.ToList();
+    public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) { var its = Opening(files); Opened.Add(its.Export); return its; }
+    public void CloseExport(Account export) => Opened.Remove(export);
     public void ForgetKept(IReadOnlyList<Chat> chats) => KeptChats.RemoveAll(chats.Contains);
     private readonly Dictionary<string, ChatNote> notes = [];
     public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => NotesProblem is { } e ? throw e : new Dictionary<string, ChatNote>(notes);

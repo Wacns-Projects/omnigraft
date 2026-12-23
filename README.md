@@ -226,6 +226,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - **The cost is an estimate.** It uses the API list prices known when your version was
   made, unless you typed your own, and is not what your plan charges. It knows no prices for Gemini, and Antigravity often doesn't record which model answered.
 - **Only conversations on this PC.** Chats on claude.ai and chatgpt.com aren't stored here, so they aren't listed.
+  Those on claude.ai can be read from the file it sends when you ask for your data (**Conversations > Exports**).
   Helper agents of Claude and ChatGPT open from the conversation that started them. The list leaves them out, and a button searches those of Claude too.
 - **App updates can break this.** OmniGraft depends on how each app stores its data.
 - **Windows only.** There is no macOS or Linux version.

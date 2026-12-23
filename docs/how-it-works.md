@@ -473,6 +473,14 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - **Organise > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
 - No copy is made when less than 1 GB would be left on the disk.
 
+**Exports** in the conversation list opens the file claude.ai sends when you ask for your data (**Settings > Privacy** there): the ZIP, or the `conversations.json` in it. Several parts can be opened at once.
+
+- Only `conversations.json` and `conversations-000.json` and so on are read, never the files with your name, email and sign-ins. Nothing is sent, and your file isn't changed.
+- OmniGraft writes each conversation as plain text to `exports` in its own folder, so your file isn't needed any more. The conversations can be read and searched, but not continued.
+- When a prompt was edited or an answer asked for again, all versions are there, and the one used last comes last. Uploaded files and pictures aren't in an export, so only their names are shown.
+- A newer export doesn't replace an older one. **Exports > Remove** moves OmniGraft's copy of one to the Recycle Bin.
+- Anthropic doesn't describe the format. OmniGraft was tested with made-up files that follow public descriptions of it, and names parts it doesn't know. Exports of ChatGPT can't be opened yet.
+
 ## Agents
 
 The **Agents** window lists the sessions of Claude Code and Codex that are open now, those that wait for you first. It only reads files the tools write by

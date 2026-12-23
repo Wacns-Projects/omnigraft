@@ -27,7 +27,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     internal string FolderOf(Chat chat) => chat.IsKeptCopy ? chat.Home.HomeDir! : Path.Combine(FolderOf(chat.Home), Hash(chat.Id));
 
     /// Whether a copy can be made. Antigravity has all conversations in databases it goes on writing to.
-    public static bool CanKeep(Chat chat) => chat.Home.Provider != Provider.Antigravity && chat is { IsKeptCopy: false, Helper: null, Version: "" } && Files.IsInside(chat.File, TokenRecords.Home(chat.Home));
+    public static bool CanKeep(Chat chat) => chat.Home is { IsExport: false, Provider: not Provider.Antigravity } && chat is { IsKeptCopy: false, Helper: null, Version: "" } && Files.IsInside(chat.File, TokenRecords.Home(chat.Home));
 
     /// Says which chats of an account have a copy, and adds those whose original is gone.
     public ChatList Merge(Account account, ChatList list, CancellationToken cancel)
@@ -172,7 +172,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     /// The record with its earlier parts, its helpers, and the results that were too long for it.
     private static IEnumerable<string> Belonging(Chat chat, CancellationToken cancel)
     {
-        var parts = ChatReader.For(chat.Home.Provider).Parts(chat).Select(p => p.File).Append(chat.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var parts = ChatReader.For(chat.Home).Parts(chat).Select(p => p.File).Append(chat.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (chat.Home.Provider == Provider.Claude) return parts.Concat(parts.SelectMany(Beside));
         // Only the steps of a chat of Codex say which helpers it has, and those can have some too.
         var (all, open, seen) = (new List<string>(parts), new Queue<Chat>([chat]), new HashSet<string>(StringComparer.OrdinalIgnoreCase) { chat.Id });
@@ -181,7 +181,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
             var calls = ChatFiles.Read(next, new Progress<double>(), cancel).Steps.Select(s => s.Call).Where(c => c.Length > 0).ToHashSet();
             foreach (var helper in ChatFiles.Helpers(next, calls, cancel).Where(h => seen.Add(h.Id)))
             {
-                all.AddRange(ChatReader.For(helper.Home.Provider).Parts(helper).Select(p => p.File).Append(helper.File));
+                all.AddRange(ChatReader.For(helper.Home).Parts(helper).Select(p => p.File).Append(helper.File));
                 open.Enqueue(helper);
             }
         }
@@ -212,8 +212,10 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     private void Recycle(string folder)
     {
         if (recycle is not null) recycle(folder);
-        else FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
+        else ToRecycleBin(folder);
     }
+
+    internal static void ToRecycleBin(string folder) => FileSystem.DeleteDirectory(folder, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin);
 
     /// For good, with the account they belong to.
     public void ForgetAll(Account account)

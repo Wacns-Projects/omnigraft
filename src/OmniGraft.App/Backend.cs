@@ -121,6 +121,10 @@ internal interface IBackend
     /// The same for all that a tool deletes soon.
     int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel);
     void ForgetKept(IReadOnlyList<Chat> chats);
+    /// The exports of claude.ai that were opened, each as an account.
+    IReadOnlyList<Account> Exports();
+    (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel);
+    void CloseExport(Account export);
     /// How the person sorted the conversations, by ChatNotes.KeyOf.
     IReadOnlyDictionary<string, ChatNote> LoadChatNotes();
     IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change);
@@ -234,6 +238,10 @@ internal sealed class LiveBackend : IBackend
     private KeptChats Kept { get; } = new(AccountStore.DefaultRoot);
     public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Kept.KeepAll(chats, cancel);
     public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => Kept.KeepOld(accounts, DateTimeOffset.Now, cancel);
+    private Exports Opened { get; } = new(AccountStore.DefaultRoot);
+    public IReadOnlyList<Account> Exports() => Opened.All();
+    public (Account Export, int Count) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => Opened.Open(files, cancel);
+    public void CloseExport(Account export) => Opened.Close(export);
     public void ForgetKept(IReadOnlyList<Chat> chats) { foreach (var chat in chats) Kept.Forget(chat); }
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => ChatFiles.Helpers(chat, calls, cancel);

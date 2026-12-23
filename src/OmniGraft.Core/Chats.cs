@@ -102,6 +102,8 @@ internal abstract class ChatReader
 {
     protected const string OnlyWithItsChat = "A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.";
 
+    public static ChatReader For(Account home) => home.IsExport ? new ExportedChats() : For(home.Provider);
+
     public static ChatReader For(Provider provider) => provider switch
     {
         Provider.Claude => new ClaudeChats(),
@@ -154,13 +156,13 @@ public static class ChatFiles
     public static ChatList List(Account account, CancellationToken cancel)
     {
         Wsl.Require(TokenRecords.Home(account));
-        return ChatReader.For(account.Provider).List(account, cancel);
+        return ChatReader.For(account).List(account, cancel);
     }
 
     public static IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel)
     {
         Wsl.Require(chat.File);
-        return ChatReader.For(chat.Home.Provider).Helpers(chat, calls, cancel);
+        return ChatReader.For(chat.Home).Helpers(chat, calls, cancel);
     }
 
     /// Counts the tokens of helpers on several threads, and hands over each as soon as it is done: null when they aren't recorded. Nothing is saved.
@@ -170,7 +172,7 @@ public static class ChatFiles
         try
         {
             // A reply is saved several times, also in a file the helper went on in, and the fullest count is the right one.
-            var replies = ChatReader.For(helper.Home.Provider).Parts(helper).SelectMany(part =>
+            var replies = ChatReader.For(helper.Home).Parts(helper).SelectMany(part =>
             {
                 using var stream = Open(part.File, out _);
                 return TokenRecords.Read(helper.Home.Provider, part.File, stream, 0, "", cancel).Uses;
@@ -185,7 +187,7 @@ public static class ChatFiles
     public static ChatText Read(Chat chat, IProgress<double> progress, CancellationToken cancel)
     {
         var steps = new List<ChatStep>();
-        var (midway, fill, reader) = (false, new ChatFill(), ChatReader.For(chat.Home.Provider));
+        var (midway, fill, reader) = (false, new ChatFill(), ChatReader.For(chat.Home));
         EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); return true; }, progress, cancel, () => midway = true, reader, size: fill.Add);
         return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds };
     }
@@ -193,17 +195,17 @@ public static class ChatFiles
     public static IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
     {
         Wsl.Require(chat.File);
-        return ChatReader.For(chat.Home.Provider).Sharing(chat, lines, cancel);
+        return ChatReader.For(chat.Home).Sharing(chat, lines, cancel);
     }
 
     /// The whole text of a step, or null when it isn't there any more.
     public static string? Step(Chat chat, StepPlace place)
     {
-        var steps = ChatReader.For(chat.Home.Provider).Steps(new(place.File));
+        var steps = ChatReader.For(chat.Home).Steps(new(place.File));
         return At(place, line => steps(line).Select((s, i) => (s, i)).FirstOrDefault(s => s.i == place.Part).s?.Text);
     }
 
-    public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home.Provider).Picture(line, place.Part));
+    public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home).Picture(line, place.Part));
 
     /// Hands over the steps of a chat in order, each with its whole text and the bytes of its picture, until one is refused.
     public static void EachWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel)
@@ -217,7 +219,7 @@ public static class ChatFiles
     internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null, Action<byte[]?>? pictureOf = null, Action<ReplySize>? size = null)
     {
         Wsl.Require(chat.File);
-        reader ??= ChatReader.For(chat.Home.Provider);
+        reader ??= ChatReader.For(chat.Home);
         reader.Cancel = cancel;
         var parts = reader.Parts(chat);
         for (var i = 0; i < parts.Count; i++)

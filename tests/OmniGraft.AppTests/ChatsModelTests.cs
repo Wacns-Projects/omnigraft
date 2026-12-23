@@ -151,6 +151,30 @@ public sealed class ChatsModelTests
         Assert.Equal(("1 copy is kept.", ""), (model.Kept, model.KeepText));
     }
 
+    [Fact]
+    public async Task An_opened_export_is_shown_and_can_be_removed()
+    {
+        await Task.Yield();
+        var backend = Three();
+        var export = new Account { Provider = Provider.Claude, Name = "claude.ai export of 2030-05-14", DataDir = @"X:\export", HomeDir = @"X:\export", IsExport = true };
+        var model = Model(backend);
+        await model.LoadAsync();
+        await model.OpenExportAsync([@"X:\wrong.zip"]);
+        Assert.Contains("No conversations of claude.ai", model.ExportAnswer);
+        Assert.Equal((true, 3), (model.CanChangeExports, model.Rows.Count));
+
+        backend.Conversations[export.Name] = new([Made(export, "e", "Trip", 3, "claude.ai")]);
+        backend.Opening = files => (export, files.Count);
+        await model.OpenExportAsync([@"X:\data.zip"]);
+        Assert.StartsWith("Opened 1 conversation.", model.ExportAnswer);
+        Assert.Equal(["Trip"], Titles(model));
+        Assert.Contains(model.AccountChoices, c => c.Value == "Claude: claude.ai export of 2030-05-14");
+
+        await model.CloseExportAsync(Assert.Single(model.Exports));
+        Assert.Contains("Recycle Bin", model.ExportAnswer);
+        Assert.Equal((0, 3), (model.Exports.Count, model.Rows.Count));
+    }
+
     private static string TokenHome(Account account) => account.HomeDir!;
 
     [Theory]
