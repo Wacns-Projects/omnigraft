@@ -71,7 +71,8 @@ internal sealed partial class AntigravityChats : ChatReader
         var data = TokenRecords.Home(account);
         bool MayRead(string path) => account.IsDefault || !IsLink(path);
         if (!MayRead(Path.GetDirectoryName(data)!) || !MayRead(data)) return [];
-        return Places.Where(p => MayRead(Path.Combine(data, p))).SelectMany(p => FromFolders(Path.Combine(data, p, "brain"), p, MayRead))
+        // The lists first, because they can name a folder that isn't looked through.
+        return FromDatabases(data, MayRead).Concat(Places.Where(p => MayRead(Path.Combine(data, p))).SelectMany(p => FromFolders(Path.Combine(data, p, "brain"), p, MayRead)))
             .DistinctBy(l => l.Id, StringComparer.OrdinalIgnoreCase).Select(l => (l.Id.ToLowerInvariant(), Record: Find(data, l, MayRead)))
             .Where(r => r.Record.Found).Select(r => (r.Item1, new FileInfo(r.Record.File)));
     }
@@ -83,12 +84,17 @@ internal sealed partial class AntigravityChats : ChatReader
         bool MayRead(string path) => account.IsDefault || !IsLink(path);
         var folders = new Dictionary<string, string>();
         if (!MayRead(Path.GetDirectoryName(data)!) || !MayRead(data)) return folders;
+        foreach (var chat in FromDatabases(data, MayRead).Where(l => l.Folder.Length > 0).OrderByDescending(l => l.Last ?? DateTimeOffset.MinValue)) folders.TryAdd(chat.Id.ToLowerInvariant(), chat.Folder);
+        return folders;
+    }
+
+    private static List<Listed> FromDatabases(string data, Func<string, bool> mayRead)
+    {
         var listed = new List<Listed>();
-        foreach (var place in Places.Where(p => MayRead(Path.Combine(data, p)) && MayRead(Path.Combine(data, p, "conversation_summaries.db"))))
+        foreach (var place in Places.Where(p => mayRead(Path.Combine(data, p)) && mayRead(Path.Combine(data, p, "conversation_summaries.db"))))
             try { listed.AddRange(FromDatabase(Path.Combine(data, place, "conversation_summaries.db"), place)); }
             catch (IOException) { }
-        foreach (var chat in listed.Where(l => l.Folder.Length > 0).OrderByDescending(l => l.Last ?? DateTimeOffset.MinValue)) folders.TryAdd(chat.Id.ToLowerInvariant(), chat.Folder);
-        return folders;
+        return listed;
     }
 
     private static List<Listed> FromDatabase(string file, string place)

@@ -254,6 +254,15 @@ public sealed class ChatsAntigravityTests : IDisposable
     }
 
     [Fact]
+    public void TokensInAFolderThatOnlyTheDatabaseNamesAreCounted()
+    {
+        Save(1, Sent(1, 100, 0, 10), "antigravity-ide");
+        Database(App, Row(1, place: "antigravity-ide"));
+        Assert.True(TokenLog.HasChats(account));
+        Assert.Equal(100, Assert.Single(new TokenLog(root).Update(account).Uses).Input);
+    }
+
+    [Fact]
     public void AFolderThatIsKnownOnlyLaterIsFilledInAndNeverLost()
     {
         var log = new TokenLog(root);
