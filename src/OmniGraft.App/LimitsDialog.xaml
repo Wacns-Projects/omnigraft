@@ -21,10 +21,10 @@
                            Visibility="{Binding Heading, Converter={StaticResource HasText}}" />
                 <DockPanel Margin="0,3">
                   <Button DockPanel.Dock="Right" Width="34" Padding="0" Margin="4,0,0,0" VerticalAlignment="Stretch" x:Name="DownButton" Click="Down" IsEnabled="{Binding CanGoDown}" AutomationProperties.Name="{Binding DownSpoken}">
-                    <TextBlock Text="&#xE74B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+                    <TextBlock Text="&#xE74B;" Style="{StaticResource Glyph}" />
                   </Button>
                   <Button DockPanel.Dock="Right" Width="34" Padding="0" Margin="8,0,0,0" VerticalAlignment="Stretch" x:Name="UpButton" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}">
-                    <TextBlock Text="&#xE74A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+                    <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />
                   </Button>
                   <TextBox DockPanel.Dock="Right" Width="170" MaxLength="30" Text="{Binding Label, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="{Binding NameSpoken}" />
                   <CheckBox IsChecked="{Binding Shown}" VerticalAlignment="Center" AutomationProperties.Name="{Binding ShowSpoken}">

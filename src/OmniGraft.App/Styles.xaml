@@ -10,6 +10,17 @@
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
+  <!-- The picture on a small button. It fades with a button that is off. -->
+  <Style x:Key="Glyph" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+    <Setter Property="FontSize" Value="12" />
+    <Style.Triggers>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
   <Style x:Key="PlainBar" TargetType="ProgressBar">
     <Setter Property="Height" Value="6" />
     <Setter Property="VerticalAlignment" Value="Center" />

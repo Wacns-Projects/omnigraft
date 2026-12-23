@@ -46,6 +46,7 @@ internal sealed class MainModel : Observable
         this.backend = backend;
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
+        OrderGroups();
     }
 
     /// Raised with a title and text when a limit runs low.
@@ -106,21 +107,38 @@ internal sealed class MainModel : Observable
     public bool TightestFirst { get => Settings.TightestFirst; set => Choose(() => Settings.TightestFirst = value); }
     public int RedBelow { get => Settings.RedBelow; set => Choose(() => Settings.RedBelow = value); }
     public int AmberBelow { get => Settings.AmberBelow; set => Choose(() => Settings.AmberBelow = value); }
-    public bool ShowsClaude { get => Shows(Provider.Claude); set => Show(Provider.Claude, value); }
-    public bool ShowsChatGpt { get => Shows(Provider.ChatGpt); set => Show(Provider.ChatGpt, value); }
-    public bool ShowsAntigravity { get => Shows(Provider.Antigravity); set => Show(Provider.Antigravity, value); }
     public bool HidesEverything => ShowsList && Groups.All(g => g.IsHidden);
-    private bool Shows(Provider app) => !Settings.HiddenApps.Contains(app);
-    private void Show(Provider app, bool shown)
+    public bool Shows(Provider app) => !Settings.HiddenApps.Contains(app);
+    public void Show(Provider app, bool shown)
     {
         if (shown == Shows(app)) return;
         Choose(() => { if (shown) Settings.HiddenApps.Remove(app); else Settings.HiddenApps.Add(app); });
         if (shown) _ = RefreshDueAsync();
     }
 
+    public void MoveApp(Provider app, bool up)
+    {
+        var order = Settings.AppOrder;
+        var at = order.IndexOf(app);
+        var to = up ? at - 1 : at + 1;
+        if (to < 0 || to >= order.Count) return;
+        Choose(() =>
+        {
+            (order[at], order[to]) = (order[to], order[at]);
+            OrderGroups();
+        });
+    }
+
+    /// Moved, not made again, so that the rows on screen stay the same.
+    private void OrderGroups()
+    {
+        for (var i = 0; i < Groups.Count; i++)
+            if (Groups.IndexOf(Groups.Single(g => g.Provider == Settings.AppOrder[i])) is var at && at != i) Groups.Move(at, i);
+    }
+
     /// Every limit seen so far, in the order it is shown.
     public IReadOnlyList<LimitChoice> LimitChoices() => Settings.Limits.Concat(AllRows.SelectMany(r => r.RawLimits.Select(l => new LimitChoice(r.Account.Provider, l.Name))))
-        .DistinctBy(l => (l.App, l.Name)).OrderBy(l => l.App).ToList();
+        .DistinctBy(l => (l.App, l.Name)).OrderBy(l => Settings.AppOrder.IndexOf(l.App)).ToList();
     public void SaveLimitChoices(IEnumerable<LimitChoice> choices) => Choose(() => Settings.Limits = choices.ToList());
 
     public bool ShowUsed { get => Settings.ShowUsed; set => Choose(() => Settings.ShowUsed = value); }

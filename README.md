@@ -34,7 +34,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See what is left of each limit and when it resets, where the service reports it.
 - See each account's plan, and when a limit would run out at your current pace.
 - Sort and filter accounts, and show them as a list, single lines or cards.
-- Choose which apps and limits to show, and how often they are read.
+- Choose which apps and limits to show, in what order, and how often they are read.
 - See credits and extra spending, where Claude or ChatGPT reports them.
 - Check every limit from a small panel near the clock.
 - Be told when a limit is low, used up or back.

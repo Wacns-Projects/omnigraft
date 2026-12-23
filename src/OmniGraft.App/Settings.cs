@@ -30,6 +30,8 @@ internal sealed class Settings
     public bool Rings { get; set; }
     /// Apps left out of the list and the checks.
     public List<Provider> HiddenApps { get; set; } = [];
+    /// Every app, in the order the person wants.
+    public List<Provider> AppOrder { get; set; } = [.. Enum.GetValues<Provider>()];
     /// The order, names and visibility of limits, where the person changed them.
     public List<LimitChoice> Limits { get; set; } = [];
     public bool TightestFirst { get; set; }
@@ -80,6 +82,8 @@ internal sealed class Settings
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
         settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
+        // An app that OmniGraft got since then comes last.
+        settings.AppOrder = (settings.AppOrder ?? []).Where(Enum.IsDefined).Union(Enum.GetValues<Provider>()).ToList();
         settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
         if (!Enum.IsDefined(settings.Sort)) settings.Sort = SortBy.MyOrder;
         if (!Enum.IsDefined(settings.Layout)) settings.Layout = Layout.Full;

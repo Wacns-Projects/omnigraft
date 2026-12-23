@@ -20,6 +20,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Choose your own dates in **Tokens and cost**: a first and a last day, both included.
 - Split **Tokens and cost** by chat, then open a chat to see the time, model, tokens and
   estimated price of each reply.
+- Put the apps in any order with the arrows in **Settings**. The list, the panel and the menu
+  near the clock follow it.
 
 ## 0.3.1
 

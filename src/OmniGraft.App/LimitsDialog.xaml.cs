@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -77,14 +76,7 @@ internal partial class LimitsDialog : Window
         lines.Move(at, at + by);
         Place();
         Save();
-        // At either end the arrow just pressed turns off and would take the keyboard's place in the window with it.
-        var up = by < 0;
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-        {
-            if (List.ItemContainerGenerator.ContainerFromIndex(at + by) is not ContentPresenter { ContentTemplate: { } parts } row) return;
-            var (same, other) = up ? ("UpButton", "DownButton") : ("DownButton", "UpButton");
-            (parts.FindName(same, row) is Button { IsEnabled: true } pressed ? pressed : parts.FindName(other, row) as Button)?.Focus();
-        });
+        MovedLine.FocusArrow(List, at + by, up: by < 0);
     }
 
     /// Enter and Escape close the window without leaving the box, which would lose the name in it.
