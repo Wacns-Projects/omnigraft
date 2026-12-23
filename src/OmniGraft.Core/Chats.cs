@@ -110,9 +110,16 @@ public static class ChatFiles
 
     public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home.Provider).Picture(line, place.Part));
 
+    /// Hands over the steps of a chat in order, each with its whole text and the bytes of its picture, until one is refused.
+    public static void EachWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel)
+    {
+        byte[]? picture = null;
+        EachStep(chat, null, step => { var its = picture; picture = null; return use(step, its); }, progress, cancel, pictureOf: bytes => picture = bytes);
+    }
+
     /// Hands over the steps of a chat with their whole text, until one is refused. MayMatch spares parsing the lines it turns down.
     /// Tests bring a reader of their own.
-    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null)
+    internal static void EachStep(Chat chat, Func<ReadOnlyMemory<byte>, bool>? mayMatch, Func<ChatStep, bool> use, IProgress<double>? progress, CancellationToken cancel, Action? startsMidway = null, ChatReader? reader = null, Action<byte[]?>? pictureOf = null)
     {
         reader ??= ChatReader.For(chat.Home.Provider);
         reader.Cancel = cancel;
@@ -134,7 +141,10 @@ public static class ChatFiles
                     if (IsAfter(parsed.RootElement, part)) return false;
                     var number = 0;
                     foreach (var step in stepsOf(parsed.RootElement))
+                    {
+                        if (step.Kind == StepKind.Picture) pictureOf?.Invoke(reader.Picture(parsed.RootElement, number));
                         if (!use(step with { Place = new(part.File, offset, number++) })) return goesOn = false;
+                    }
                 }
                 return true;
             }, cancel);

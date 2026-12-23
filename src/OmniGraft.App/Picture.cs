@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -24,9 +25,11 @@ internal static class Picture
 
     public static void Save(BitmapSource picture, string path)
     {
-        // Complete before the file is touched, which may be an older picture.
+        // An older picture stays until this one is complete.
         using var made = new MemoryStream();
         new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } }.Save(made);
-        File.WriteAllBytes(path, made.ToArray());
+        // That would make a folder which is missing, such as on a drive that went away.
+        if (Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder && !Directory.Exists(folder)) throw new DirectoryNotFoundException($"Could not find the folder '{folder}'.");
+        Files.WriteAtomic(path, made.ToArray());
     }
 }

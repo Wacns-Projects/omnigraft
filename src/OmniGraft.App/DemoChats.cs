@@ -48,6 +48,7 @@ internal static class DemoChats
     }
 
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false);
+    public static void EachWhole(Chat chat, Func<ChatStep, byte[]?, bool> use) => _ = Steps(chat).All(s => use(s, s.Kind == StepKind.Picture ? Picture() : null));
     public static string? Step(Chat chat, StepPlace place) => Steps(chat).FirstOrDefault(s => s.Place == place)?.Text;
 
     public static int Search(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)

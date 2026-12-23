@@ -154,6 +154,68 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task It_is_saved_as_a_page_or_text_with_what_is_shown()
+    {
+        var steps = Steps();
+        steps[0] = Step(0, StepKind.Prompt, "<script>alert(1)</script> & \"why\"");
+        steps.Add(Step(10, StepKind.Reply, "cut") with { IsCut = true });
+        var (model, backend) = Open(steps);
+        await model.ReadAsync();
+        backend.WholeSteps[steps[^1].Place] = new string('x', 5000) + "end";
+        backend.ChatPicture = [0x89, 0x50, 0x4E, 0x47, 1];
+        var folder = Directory.CreateTempSubdirectory("og-export-").FullName;
+        try
+        {
+            var (page, text) = (Path.Combine(folder, "a.html"), Path.Combine(folder, "a.txt"));
+            Assert.StartsWith("Saved with the whole text of each step, the account’s name and the folder. It can hold passwords", await model.SaveAsync(page, new Progress<double>()));
+            var html = File.ReadAllText(page);
+            Assert.DoesNotContain("<script", html);
+            Assert.Contains("&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;why&quot;", html);
+            Assert.Contains("default-src 'none'", html);
+            Assert.Contains("src=\"data:image/png;base64,iVBORwE=\"", html);
+            Assert.Contains("xend</pre></details>", html);
+            Assert.DoesNotContain("Look at the cart.", html);
+            Assert.Contains("Left out: thinking.", html);
+            Assert.Contains($"{AppTests.Now.Year}</p>", html);
+            // Something else under the name of a picture.
+            backend.ChatPicture = "<svg onload=x>"u8.ToArray();
+            model.ShowsCommands = false;
+            await model.SaveAsync(page, new Progress<double>());
+            html = File.ReadAllText(page);
+            Assert.Contains("This picture can’t be shown.", html);
+            Assert.DoesNotContain("npm test", html);
+            await model.SaveAsync(text, new Progress<double>());
+            Assert.StartsWith($"Fix the total{Environment.NewLine}Claude: Default", File.ReadAllText(text));
+            Assert.Contains("xend", File.ReadAllText(text));
+            Assert.Contains("(The picture isn’t in this text.)", File.ReadAllText(text));
+            // The record is gone or lost a line. All that is known is saved, and the file says what isn't.
+            foreach (var left in new Func<Chat, IEnumerable<ChatStep>>[] { _ => throw new FileNotFoundException(), _ => steps[..^1] })
+            {
+                backend.StillThere = left;
+                Assert.Contains("Some of it is missing", await model.SaveAsync(page, new Progress<double>()));
+                html = File.ReadAllText(page);
+                Assert.Contains("The rest isn’t on the PC any more.", html);
+                Assert.Contains("It is fixed.", html);
+                Assert.EndsWith("</html>\n", html);
+            }
+            backend.StillThere = null;
+            // What was there stays when the new file can't be written, and nothing unfinished is left.
+            using (new FileStream(text, FileMode.Open, FileAccess.Read, FileShare.Read))
+                Assert.DoesNotContain("Saved", await model.SaveAsync(text, new Progress<double>()));
+            Assert.Contains("xend", File.ReadAllText(text));
+            Assert.Equal(2, Directory.GetFiles(folder).Length);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Theory]
+    [InlineData("Fix: a/b \"now\"?", "Fix a b now")]
+    [InlineData("Move to v1.2", "Move to v1 2")]
+    [InlineData("...", "conversation")]
+    [InlineData("Ends with a dot.", "Ends with a dot")]
+    public void A_title_makes_a_file_name(string title, string name) => Assert.Equal(name, ChatExport.NameFor(title));
+
+    [Fact]
     public async Task What_cannot_go_on_says_why()
     {
         var (model, backend) = Open(Steps());

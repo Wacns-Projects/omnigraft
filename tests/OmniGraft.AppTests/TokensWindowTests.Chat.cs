@@ -43,6 +43,65 @@ public sealed partial class TokensWindowTests
         await SettleReader(window);
     }
 
+    [Fact]
+    public void A_high_picture_is_as_sharp_as_a_low_one_and_a_small_picture_stays_small() => OnWindowThread(async () =>
+    {
+        var window = await OpenReader(DemoReader());
+        window.ThemeMode = ThemeMode.Dark;
+        await SettleReader(window);
+        var row = new StepRow(ChatModelTests.Step(0, StepKind.Reply, "Sharp letters HHHHHH"), 0, Provider.Claude, "");
+        // How often one pixel is far from the next.
+        int Edges(int rows)
+        {
+            var picture = ChatExport.Draw(window, Enumerable.Repeat((row, (System.Windows.Media.Imaging.BitmapSource?)null, 0), rows))!;
+            var pixels = new byte[picture.PixelWidth * 4 * picture.PixelHeight];
+            picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
+            return Enumerable.Range(1, pixels.Length / 4 - 1).Count(i => Math.Abs(pixels[i * 4] - pixels[i * 4 - 4]) > 100);
+        }
+        Assert.InRange(Edges(100), Edges(1) * 80, Edges(1) * 120);
+        var small = ChatModel.Decode(PngOf(100, 40), 4000, 4000);
+        Assert.InRange(ChatExport.Draw(window, [(row, small.Picture, small.Width)])!.PixelHeight, 100, 300);
+        window.Close();
+    });
+
+    private static byte[] PngOf(int width, int height)
+    {
+        using var made = new MemoryStream();
+        new System.Windows.Media.Imaging.PngBitmapEncoder { Frames = { System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(width, height, 96, 96, System.Windows.Media.PixelFormats.Bgr24, null, new byte[width * 3 * height], width * 3)) } }.Save(made);
+        return made.ToArray();
+    }
+
+    [Fact]
+    public void Selected_steps_become_a_picture() => OnWindowThread(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("og-picture-").FullName;
+        try
+        {
+            var model = DemoReader();
+            var window = await OpenReader(model);
+            window.ThemeMode = ThemeMode.Dark;
+            await SettleReader(window);
+            var (list, status, path) = (Steps(window), (TextBlock)window.FindName("Status"), Path.Combine(folder, "a.png"));
+            list.UnselectAll();
+            await window.SaveAsync(path);
+            Assert.StartsWith("Select the steps", status.Text);
+            foreach (var row in model.Rows.Take(3)) list.SelectedItems.Add(row);
+            await window.SaveAsync(path);
+            Assert.StartsWith("Saved.", status.Text);
+            var (picture, width, height) = ChatModel.Decode(File.ReadAllBytes(path), 4000, 20_000);
+            Assert.Equal(ChatExport.PictureWidth * 2, width);
+            Assert.InRange(height, 200, 4000);
+            // Not only the background.
+            var pixels = new byte[width * 4 * height];
+            new System.Windows.Media.Imaging.FormatConvertedBitmap(picture, System.Windows.Media.PixelFormats.Bgra32, null, 0).CopyPixels(pixels, width * 4, 0);
+            Assert.True(pixels.Where((_, i) => i % 4 == 0).Distinct().Count() > 20);
+            // The left margin is kept.
+            Assert.Single(Enumerable.Range(0, height).SelectMany(y => Enumerable.Range(0, 40).Select(x => BitConverter.ToInt32(pixels, (y * width + x) * 4))).Distinct());
+            window.Close();
+        }
+        finally { Directory.Delete(folder, true); }
+    });
+
     [Theory]
     [InlineData(360, 1)]
     [InlineData(760, 1)]
@@ -64,7 +123,7 @@ public sealed partial class TokensWindowTests
             while (!model.CanResume) await Task.Delay(5);
             await SettleReader(window);
             // The bar at the bottom scrolls when there is little room, and the keyboard brings each button into sight.
-            foreach (var name in new[] { "ResumeButton", "CommandButton", "CopyButton" })
+            foreach (var name in new[] { "ResumeButton", "CommandButton", "CopyButton", "SaveButton" })
             {
                 var button = (Button)window.FindName(name);
                 button.BringIntoView();
