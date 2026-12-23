@@ -80,6 +80,60 @@ public sealed class ListingTests
     }
 
     [Fact]
+    public void Pinned_limits_stay_at_the_top()
+    {
+        Limit[] limits = [new("5-hour", 50, null), new("Weekly", 90, null), new("Opus", 80, null), new("Design", 5, null), new("New", 10, null)];
+        var settings = new Settings
+        {
+            Limits = { new(Provider.Claude, "5-hour"), new(Provider.Claude, "Weekly", "Week", Pinned: true), new(Provider.Claude, "Opus", Pinned: true), new(Provider.Claude, "Design", Hidden: true, Pinned: true) },
+        };
+        string Order(Provider app) => string.Join(" ", Listing.Choose(limits, app, settings).Select(l => l.Label));
+        Assert.Equal("Week Opus 5-hour New", Order(Provider.Claude));
+        Assert.Equal("5-hour Weekly Opus Design New", Order(Provider.ChatGpt));
+        // The pinned ones keep the person's order even then.
+        settings.TightestFirst = true;
+        Assert.Equal("Week Opus New 5-hour", Order(Provider.Claude));
+    }
+
+    [Fact]
+    public async Task One_line_shows_the_pinned_limit_and_the_badge_still_warns_about_another()
+    {
+        var model = await Demo();
+        var work = model.Rows.Single(r => r.Name == "work" && r.Account.Provider == Provider.Claude);
+        Assert.Equal("5-hour", work.Tightest!.Name);
+        var (left, tray) = (work.Usable, work.TrayText);
+        model.SaveLimitChoices(model.LimitChoices().Select(c => c with { Pinned = c.Name == "Weekly" }));
+        Assert.Equal("Weekly", work.Tightest!.Name);
+        Assert.Equal("Weekly", work.Limits[0].Name);
+        Assert.Equal(("Low", left, tray), (work.Badge, work.Usable, work.TrayText));
+        // The dialog lists them as the accounts do.
+        Assert.Equal(["Weekly", "5-hour"], model.LimitChoices().Take(2).Select(c => c.Name));
+    }
+
+    [Fact]
+    public async Task A_pinned_limit_does_not_hide_a_low_one_when_the_figures_are_old()
+    {
+        var model = await Demo();
+        model.SaveLimitChoices(model.LimitChoices().Select(c => c with { Pinned = c.Name == "Weekly" }));
+        var work = model.Rows.Single(r => r.Name == "work" && r.Account.Provider == Provider.Claude);
+        // Neither has a badge that would tell.
+        work.UsageFailed = true;
+        Assert.Equal("5-hour", work.Tightest!.Name);
+        (work.UsageFailed, work.Restored) = (false, true);
+        Assert.Equal("5-hour", work.Tightest!.Name);
+        model.RedBelow = 1;
+        Assert.Equal((true, "Weekly"), (work.Restored, work.Tightest!.Name));
+    }
+
+    [Fact]
+    public void Every_control_for_a_limit_names_its_app()
+    {
+        var spoken = new[] { Provider.Claude, Provider.ChatGpt }.Select(app => new LimitLine(new(app, "Weekly"), () => { }, _ => { }))
+            .SelectMany(l => new[] { l.ShowSpoken, l.NameSpoken, l.PinSpoken, l.UpSpoken, l.DownSpoken }).ToList();
+        Assert.Equal(spoken.Count, spoken.Distinct().Count());
+    }
+
+    [Fact]
     public void A_limit_for_one_kind_of_work_does_not_make_the_account_look_used_up()
     {
         var row = Row("a", new Limit("Weekly", 70, Now.AddDays(4), Week), new Limit("Spark weekly", 0, Now.AddHours(3), Week, Extra: true));
@@ -183,6 +237,11 @@ public sealed class ListingTests
             Assert.Equal((SortBy.LeastLeft, Layout.Cards), (read.Sort, read.Layout));
             Assert.Equal([Provider.Antigravity], read.HiddenApps);
             Assert.Equal([new(Provider.Claude, "Weekly", "Week", true)], read.Limits);
+            new Settings { Limits = { new(Provider.Claude, "Weekly", Pinned: true) } }.Save(folder);
+            Assert.True(Settings.Load(folder).Limits[0].Pinned);
+            // As saved before limits could be pinned.
+            File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "Limits": [{ "App": 0, "Name": "Weekly", "Label": "Week", "Hidden": true }] }""");
+            Assert.Equal([new(Provider.Claude, "Weekly", "Week", true)], Settings.Load(folder).Limits);
             File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "Sort": 99, "Layout": "Round", "HiddenApps": [7, "Claude"], "Limits": [null, { "Name": "" }], "RedBelow": 3, "AlertBelow": 20 }""");
             read = Settings.Load(folder);
             Assert.Equal((SortBy.MyOrder, Layout.Full, 10, 30), (read.Sort, read.Layout, read.RedBelow, read.AmberBelow));

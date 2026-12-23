@@ -138,7 +138,7 @@ internal sealed class MainModel : Observable
 
     /// Every limit seen so far, in the order it is shown.
     public IReadOnlyList<LimitChoice> LimitChoices() => Settings.Limits.Concat(AllRows.SelectMany(r => r.RawLimits.Select(l => new LimitChoice(r.Account.Provider, l.Name))))
-        .DistinctBy(l => (l.App, l.Name)).OrderBy(l => Settings.AppOrder.IndexOf(l.App)).ToList();
+        .DistinctBy(l => (l.App, l.Name)).OrderBy(l => Settings.AppOrder.IndexOf(l.App)).ThenBy(l => !l.Pinned).ToList();
     public void SaveLimitChoices(IEnumerable<LimitChoice> choices) => Choose(() => Settings.Limits = choices.ToList());
 
     public bool ShowUsed { get => Settings.ShowUsed; set => Choose(() => Settings.ShowUsed = value); }
@@ -800,7 +800,7 @@ internal sealed class MainModel : Observable
             if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
         }
         row.Chosen = Listing.Choose(row.RawLimits, row.Account.Provider, Settings);
-        row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.LastSuccess, l.Label)).ToList();
+        row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.LastSuccess, l.Label) with { IsPinned = l.Pinned }).ToList();
         // An old figure says nothing about the pace now.
         var lines = row.UsageFailed || row.Restored ? [] : row.Chosen.Where(_ => Settings.ShowPace)
             .Select(l => (Name: l.Label, End: Forecast.RunsOut(l.Limit, row.LastSuccess ?? now()))).Where(l => l.End > now())

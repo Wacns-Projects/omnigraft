@@ -117,7 +117,7 @@
           </ComboBox>
         </DockPanel>
         <DockPanel Style="{StaticResource Line}">
-          <Button DockPanel.Dock="Right" Content="Choose l_imits…" Click="ChooseLimits" AutomationProperties.Name="Choose, rename and order limits" />
+          <Button DockPanel.Dock="Right" Content="Choose l_imits…" Click="ChooseLimits" AutomationProperties.Name="Choose, pin, rename and order limits" />
           <CheckBox Content="Show the limit with the least left first" IsChecked="{Binding TightestFirst}" />
         </DockPanel>
         <CheckBox IsChecked="{Binding ShowPace}" AutomationProperties.Name="Show the pace: a mark on each bar for even use, and when a limit would run out">
