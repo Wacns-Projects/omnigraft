@@ -142,7 +142,8 @@ They can't read the saved logins.
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
   sign-in unless you chose the other. The choice counts for the command too.
-- **ChatGPT:** starts `codex app-server` as the account and asks it. Until when a plan is
+- **ChatGPT:** starts `codex app-server` as the account and asks it. If you haven't installed `codex`, it uses
+  the newest one that the ChatGPT app keeps in `%LOCALAPPDATA%\OpenAI\Codex\bin`, or the one inside the app. Terminals and `omnigraft run` do the same. Until when a plan is
   paid comes from the saved sign-in instead, if it says so. That date can be old:
   once it has passed, or ChatGPT last checked it more than a week ago, OmniGraft says when
   that was. It never says that a plan has ended.

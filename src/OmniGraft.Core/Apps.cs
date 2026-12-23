@@ -51,11 +51,31 @@ public static class Apps
             .Select(folder => folder.Trim('"', ' '))
             // A relative entry would run whatever is in the current folder.
             .Where(Path.IsPathFullyQualified).Select(folder => Path.Combine(folder, exe))
-            .FirstOrDefault(File.Exists);
+            .FirstOrDefault(File.Exists) ?? (provider == Provider.ChatGpt ? CodexOfTheApp(exe) : null);
+    }
+
+    /// The ChatGPT app brings a codex of its own and copies it to a folder with another name for each version.
+    private static string? CodexOfTheApp(string exe)
+    {
+        try
+        {
+            if (new DirectoryInfo(Path.Combine(Local, "OpenAI", "Codex", "bin")) is { Exists: true } copies
+                && copies.EnumerateDirectories().Select(folder => new FileInfo(Path.Combine(folder.FullName, exe)))
+                    .Where(file => file.Exists).MaxBy(file => file.LastWriteTimeUtc) is { } newest) return newest.FullName;
+        }
+        // The app may be replacing them.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return FindDesktop(Provider.ChatGpt) is { } app && Path.Combine(Path.GetDirectoryName(app.Exe)!, "resources", exe) is var inside
+            && File.Exists(inside) ? inside : null;
     }
 
     public static string Cli(Provider provider) => FindCli(provider)
-        ?? throw new GraftException($"The '{CliName(provider)}' command isn't installed.");
+        ?? throw new GraftException($"The '{CliName(provider)}' command isn't installed. " + provider switch
+        {
+            Provider.Claude => "Get Claude Code at claude.com/claude-code.",
+            Provider.ChatGpt => "It comes with the ChatGPT app. Install or update the app.",
+            _ => "It doesn't come with the Antigravity app. Get Antigravity CLI at antigravity.google/download.",
+        });
 
     private static Desktop? Existing(string exe) => File.Exists(exe) ? new(exe, null) : null;
 

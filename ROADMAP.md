@@ -21,13 +21,14 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.3.5 | Separate taskbar buttons after an update | Done |
 | 0.3.6 | Antigravity’s sign-in | Done |
 | 0.4 | Find and read conversations | Done |
-| 0.4.1 | A closer look at conversations | 9 |
-| 0.4.2 | Working agents | 4 |
-| 0.4.3 | Alerts from agents | 5 |
-| 0.4.4 | Order in conversations | 2 |
-| 0.4.5 | Moving and restoring conversations | 4 |
-| 0.4.6 | Shared conversations | 3 |
-| 0.4.7 | Answers from outside the app | 4 |
+| 0.4.1 | Limits without extra commands | Done |
+| 0.4.2 | A closer look at conversations | 9 |
+| 0.4.3 | Working agents | 4 |
+| 0.4.4 | Alerts from agents | 5 |
+| 0.4.5 | Order in conversations | 2 |
+| 0.4.6 | Moving and restoring conversations | 4 |
+| 0.4.7 | Shared conversations | 3 |
+| 0.4.8 | Answers from outside the app | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 51 |
@@ -184,7 +185,12 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Conversations from other folders**: Includes the Claude and Codex folders added under **Tokens and cost**.
 - [x] **Resume a conversation in a terminal**: Continues an old conversation in a terminal as the account whose folder holds it, and asks first when it may still be open. Or copies the command that does it.
 
-## 0.4.1: A closer look at conversations
+## 0.4.1: Limits without extra commands
+
+- [x] **ChatGPT's limits without the separate command**: Uses the `codex` that the ChatGPT app brings along when no other is installed.
+- [x] **Where to get a missing command**: The message says where a missing command comes from.
+
+## 0.4.2: A closer look at conversations
 
 - [ ] **Follow conversation branches**: Shows the different versions of a conversation after an edit or split, and joins continued parts.
 - [ ] **See helper agents inside a conversation**: Shows the smaller agents a conversation started, what each did and what it used. Search looks inside them too.
@@ -196,14 +202,14 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 - [ ] **Tokens of Antigravity**: Counts the tokens of Antigravity conversations where its records name them.
 
-## 0.4.2: Working agents
+## 0.4.3: Working agents
 
 - [ ] **See which agents are working or waiting**: Lists the running sessions of every account and shows whether each is working, finished or waiting for you.
 - [ ] **Live agent activity in a panel**: Shows which sessions are working, waiting or finished, step by step.
 - [ ] **Go to a session's window** *(partly there)*: One click brings forward the terminal or app where a session runs.
 - [ ] **Keep the PC awake while agents work**: Stops the PC from sleeping until running agents have finished, or for a time you set.
 
-## 0.4.3: Alerts from agents
+## 0.4.4: Alerts from agents
 
 - [ ] **Alert when an agent finishes or needs you**: Shows a notification or plays a chosen sound, and stays quiet when you are already watching.
 - [ ] **Badges on taskbar buttons**: Puts a red or green dot on an account's taskbar button when it needs you or has finished.
@@ -211,25 +217,25 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Alerts for risky or unusual actions**: Notifies you when an agent opens a secrets file, fails or matches a rule you wrote.
 - [ ] **Stop runaway agents**: Warns about or stops sessions that repeat failing work, cost too much or fill the disk with logs.
 
-## 0.4.4: Order in conversations
+## 0.4.5: Order in conversations
 
 - [ ] **Organise conversations**: Pin, rename, tag, hide or archive conversations in OmniGraft's list, one or many at a time.
 - [ ] **Keep old conversations longer**: Archives, backs up or compresses conversations, and warns before Claude Code deletes old ones.
 
-## 0.4.5: Moving and restoring conversations
+## 0.4.6: Moving and restoring conversations
 
 - [ ] **Delete or restore conversations**: Removes chosen conversations from the PC, or brings deleted ones back.
 - [ ] **Copy chats from another account**: Finds conversations left in another profile and copies them into the account you choose.
 - [ ] **Bring back missing conversations**: Finds conversations that still exist on the PC but vanished from the app's list, and shows them again.
 - [ ] **Move conversations**: Moves a conversation to another project, or takes it to another PC.
 
-## 0.4.6: Shared conversations
+## 0.4.7: Shared conversations
 
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
 
-## 0.4.7: Answers from outside the app
+## 0.4.8: Answers from outside the app
 
 - [ ] **Approve or deny from outside the app**: Shows an agent's permission requests in a small window where you can allow or deny them.
 - [ ] **Answer questions and plans from outside the app**: Shows an agent's questions or finished plan in a small window where you can answer.

@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.1
+
+- ChatGPT's limits show without a separate `codex` command. OmniGraft uses the one that comes with
+  the ChatGPT app, also for terminals and for resuming a conversation.
+- If a command is missing, OmniGraft says where to get it. Antigravity's limits still need its `agy` command,
+  which its app doesn't bring along.
+
 ## 0.4.0
 
 - **Conversations** lists the past conversations of Claude Code, Codex and Antigravity on this PC, of every
