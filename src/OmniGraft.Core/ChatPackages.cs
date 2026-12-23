@@ -178,6 +178,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
                 try
                 {
                     if (Has(chat.Id)) { if (before.Contains(chat.Id)) known++; else added++; continue; }
+                    if (target.Provider == Provider.Claude) ChatResume.RefuseIfRunFrom(home, chat.Files.Where(f => !File.Exists(Path.Combine(home, f.Place))).Select(f => f.Place));
                     Add(zip, chat, target, home, cancel);
                     added++;
                     if (target.Provider == Provider.ChatGpt) List(chat, target);

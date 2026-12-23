@@ -29,7 +29,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.6 | Order in conversations | Done |
 | 0.4.7 | Moving and restoring conversations | Done |
 | 0.4.8 | Import and export accounts | Done |
-| 0.4.9 | Shared conversations | 5 |
+| 0.4.9 | Shared conversations | 4 |
 | 0.4.10 | Answers from outside the app | 5 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -270,7 +270,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [ ] **Safeguards for shared chats**: Warns before two apps open the same chats, and splits a chat in two if both accounts continued it.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
 - [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
-- [ ] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
+- [x] **Resume as the account that lists a conversation**: Continues a conversation from the usual folder as the extra account whose app shows it.
 
 ## 0.4.10: Answers from outside the app
 

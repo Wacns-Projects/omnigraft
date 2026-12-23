@@ -190,6 +190,12 @@ public sealed class ChatPackagesTests : IDisposable, ICodexThreads
         ChatPackages.Save(ChatFiles.List(from, default).Chats.OrderByDescending(c => c.Id).ToList(), file, default);
         Assert.Equal((3, 0), packages.Add(file, Home(Provider.Claude, "c"), default));
         Assert.Equal((0, 3), packages.Add(file, to, default));
+        // One that has the first of another account open gets none of its own.
+        var open = Home(Provider.Claude, "d");
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        Write(open, @"sessions\1.json", new { pid = me.Id, sessionId = First, procStart = $"{me.StartTime.ToFileTimeUtc()}" });
+        Assert.Contains("open in Claude Code", Assert.Throws<GraftException>(() => packages.Add(file, open, default)).Message);
+        Assert.Single(All(open));
         Assert.Equal(["First", "Second"], ChatFiles.Read(ChatFiles.List(to, default).Chats.Single(c => c.Id == Second), new Progress<double>(), default).Steps.Where(s => s.Kind == StepKind.Prompt).Select(s => s.Text));
     }
 

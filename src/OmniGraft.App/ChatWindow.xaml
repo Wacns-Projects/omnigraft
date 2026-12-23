@@ -189,6 +189,8 @@
       <WrapPanel>
         <Button x:Name="ResumeButton" Content="_Resume in a terminal" Click="Resume" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on with this conversation in a new terminal"
                 AutomationProperties.Name="Resume in a terminal" AutomationProperties.HelpText="{Binding ResumeText}" />
+        <Button x:Name="ListerButton" Content="{Binding ListerText}" Click="ResumeAsLister" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on as the account whose Claude app lists it, and uses its limits"
+                Visibility="{Binding ListerText, Converter={StaticResource HasText}}" AutomationProperties.HelpText="Goes on as the account whose Claude app lists it, and uses its limits" />
         <Button x:Name="ResumeCopyButton" Content="Resume _as a copy" Click="ResumeCopy" IsEnabled="{Binding CanResumeCopy}" Margin="0,2,8,2" ToolTip="Begins a new conversation with everything so far. This one stays as it is"
                 AutomationProperties.Name="Resume as a copy in a terminal" AutomationProperties.HelpText="Begins a new conversation with everything so far. This one stays as it is" />
         <Button x:Name="ElsewhereButton" Content="Resume in another folde_r…" Click="ResumeElsewhere" IsEnabled="{Binding CanResumeElsewhere}" Margin="0,2,8,2" ToolTip="Choose the folder in which it goes on"

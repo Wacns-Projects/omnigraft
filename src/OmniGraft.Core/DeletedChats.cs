@@ -67,7 +67,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             {
                 if (!File.Exists(chat.File)) throw new GraftException("This conversation isn't there any more.");
                 var isCodex = chat.Home.Provider == Provider.ChatGpt;
-                if (!isCodex) RefuseIfOpen(chat);
+                if (!isCodex) RefuseIfOpen(chat, accounts);
                 else if (IsRunning(chat.Home)) throw CodexIsOpen(chat);
                 var claudes = isCodex ? [] : accounts.Where(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false }).ToList();
                 var (files, folders) = isCodex ? ([.. CodexChats.Belonging(chat, cancel)], []) : Belonging(chat);
@@ -93,7 +93,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 var journal = new Journal(chat.Id, chat.Title, chat.Folder, chat.Last, chat.Home.Name, Files.Full(TokenRecords.Home(chat.Home)), DateTimeOffset.Now, State.Removing, items, folders, chat.Home.Provider, isCodex ? CodexChats.NameOf(chat) : null);
                 Write(made, journal);
                 cancel.ThrowIfCancellationRequested();
-                if (!isCodex) { RefuseIfOpen(chat); RefuseIfListed(entries.Select(e => e.Account)); }
+                if (!isCodex) { RefuseIfOpen(chat, accounts); RefuseIfListed(entries.Select(e => e.Account)); }
                 else
                 {
                     RefuseIfWritten(files);
@@ -143,7 +143,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                     if (journal.Files.Any(f => !IsSame(f) && HasGrown(f))) throw new GraftException("This conversation was continued since. Restore it instead, which keeps what is new and brings back the rest.");
                     if (journal.App == Provider.Claude)
                     {
-                        if (File.Exists(journal.Files[0].From)) RefuseIfOpen(chat);
+                        if (File.Exists(journal.Files[0].From)) RefuseIfOpen(chat, accounts);
                         RefuseIfListed(accounts.Where(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false }
                             && journal.Files.Any(f => f.IsEntry && File.Exists(f.From) && Files.IsInside(f.From, a.DataDir ?? Usage.DefaultClaudeData()))));
                     }
@@ -186,6 +186,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 var goesOn = journal.App == Provider.Claude && HasAll(journal.Files[0]);
                 bool IsThere(Item f) => HasAll(f) || goesOn && f != journal.Files[0] && File.Exists(f.From);
                 var missing = wanted.Where(f => !IsThere(f)).ToList();
+                if (journal.App == Provider.Claude && !File.Exists(journal.Files[0].From)) ChatResume.RefuseIfRunFrom(journal.Home, journal.Id);
                 if (missing.Any(f => Path.Exists(f.From))) throw new GraftException("A conversation with this ID is there again and has other content, so OmniGraft doesn't write over it.");
                 if (journal.Folders.Concat(missing.Select(f => Path.GetDirectoryName(f.From)!)).Distinct().Any(f => HasLink(f, journal.Home) && Files.IsInside(f, journal.Home))) throw new GraftException("A folder of this conversation is a link to another place now, so it can't be put back.");
                 if (!Files.HasRoom(journal.Home, missing.Sum(f => f.Size) + LeaveFree)) throw new GraftException("There is too little room on the disk to put it back.");
@@ -362,8 +363,9 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
     }
 
     /// Whether this home has another record with the ID.
-    private static bool HasOther(Chat chat, string home) => Path.Combine(home, "projects") is var projects && Directory.Exists(projects)
-        && Directory.EnumerateDirectories(projects).Select(p => Path.Combine(p, chat.Id + ".jsonl")).Any(f => File.Exists(f) && !Files.Same(f, chat.File) && !Files.Same(Files.Real(f), Files.Real(chat.File)));
+    private static bool HasOther(Chat chat, string home) => HasOther(chat.Id, chat.File, home);
+    internal static bool HasOther(string id, string file, string home) => Path.Combine(home, "projects") is var projects && Directory.Exists(projects)
+        && Directory.EnumerateDirectories(projects).Select(p => Path.Combine(p, id + ".jsonl")).Any(f => File.Exists(f) && !Files.Same(f, file) && !Files.Same(Files.Real(f), Files.Real(file)));
 
     private void RefuseIfListed(IEnumerable<Account> owners)
     {
@@ -380,7 +382,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
 
     private static GraftException CodexIsOpen(Chat chat) => new($"ChatGPT is open for “{(chat.Home.IsDefault ? "Default" : chat.Home.Name)}”. Close it first.");
 
-    internal static void RefuseIfInUse(Chat chat, IEnumerable<string> files) { if (chat.Home.Provider == Provider.ChatGpt) RefuseIfWritten(files); else RefuseIfOpen(chat); }
+    internal static void RefuseIfInUse(Chat chat, IEnumerable<string> files, IReadOnlyList<Account>? accounts = null) { if (chat.Home.Provider == Provider.ChatGpt) RefuseIfWritten(files); else RefuseIfOpen(chat, accounts); }
 
     /// Codex holds the record of an open conversation for writing.
     private static void RefuseIfWritten(IEnumerable<string> files)
@@ -390,9 +392,9 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException("This conversation is open in Codex. Close it there first."); }
     }
 
-    private static void RefuseIfOpen(Chat chat)
+    private static void RefuseIfOpen(Chat chat, IEnumerable<Account>? accounts = null)
     {
-        if (ChatResume.IsOpenInClaude(chat) is not { } open) throw new GraftException("OmniGraft can't tell whether this conversation is open in Claude Code, so nothing was done. Try again some minutes after it was last used.");
+        if (ChatResume.IsOpenInClaude(chat, accounts) is not { } open) throw new GraftException($"OmniGraft can't tell whether this conversation is open in Claude Code as “{ChatResume.WhereUnclear(chat, accounts)}”, so nothing was done. Try again some minutes after it was last used.");
         if (open) throw new GraftException("This conversation is open in Claude Code. Close it there first.");
     }
 

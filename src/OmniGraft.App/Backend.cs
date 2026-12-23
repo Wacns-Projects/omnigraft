@@ -105,8 +105,8 @@ internal interface IBackend
     ChatResume ResumeOf(Chat chat, string? folder = null);
     /// What to know before it goes on, or null.
     string? ResumeCaution(Chat chat);
-    /// In its own folder, or in the one given. As a copy, the conversation itself stays as it is.
-    void Resume(Chat chat, string? folder = null, bool copy = false);
+    /// In its own folder, or in the one given. As a copy, the conversation itself stays as it is. With a signer, as that account.
+    void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null);
     /// The same as Resume, for somebody to paste into PowerShell.
     string ResumeCommand(Chat chat);
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
@@ -266,7 +266,7 @@ internal sealed class LiveBackend : IBackend
     public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Deleted.DeleteAll(chats, accounts, cancel);
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.List(accounts);
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.RestoreAll(chats, cancel);
-    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => new ChatCopies().CopyAll(chats, target, cancel);
+    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => new ChatCopies().CopyAll(chats, target, cancel, Accounts());
     public int ShowChats(IReadOnlyList<Chat> chats) => new ChatCopies().ShowAll(chats);
     public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => ChatPackages.Save(chats, file, cancel);
     public IReadOnlyList<PackedChat> LookAtChats(string file) => ChatPackages.Look(file);
@@ -367,16 +367,25 @@ internal sealed class LiveBackend : IBackend
     }
 
     public ChatResume ResumeOf(Chat chat, string? folder = null) => ChatResume.Of(chat, folder);
-    public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now);
+    public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now, store.All());
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => ChatResume.WhoLists(accounts);
 
     /// Looked at again, because the folder may be gone by now.
     private static string FolderOf(Chat chat, string? chosen = null) => ChatResume.Of(chat, chosen) is var can && can.Refusal is { } why ? throw new GraftException(why) : can.Folder;
 
-    public void Resume(Chat chat, string? folder = null, bool copy = false)
+    public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null)
     {
-        var account = ChatResume.Current(chat, store.All());
+        var all = store.All();
+        var account = ChatResume.Current(chat, all);
         var there = FolderOf(chat, folder);
+        if (signer is not null)
+        {
+            signer = ChatResume.Current(signer, all);
+            // Said here rather than in a terminal.
+            _ = ChatResume.FromAnywhere(account, chat.Id, signer);
+            Process.Start(CommandTool.Terminal(Tool(signer), account, there, [], chat.Id, signer: signer))?.Dispose();
+            return;
+        }
         Process.Start(CommandTool.Terminal(Tool(account), account, there, ChatResume.Arguments(chat), !copy && ChatResume.IsKeptUnder(chat, there) ? null : chat.Id, copy))?.Dispose();
     }
 
@@ -469,18 +478,18 @@ internal static class CommandTool
     /// A terminal that runs the tool as the account. The folder can come from a conversation, so it is never part of the command's text.
     /// Windows looks for a program without a path in that folder too, so cmd.exe has its whole one.
     /// With a conversation, our own command looks up where its record is, so that no path comes into this text.
-    public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null, bool copy = false) =>
+    public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null, bool copy = false, Account? signer = null) =>
         // The pause keeps an error readable; without one the window closes with the command.
-        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {Run(account, more, conversation, copy)} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
+        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {Run(account, more, conversation, copy, signer)} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
 
     /// Without the folder the whole line stops, or the tool would start wherever the terminal is.
     public static string ForPowerShell(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null) =>
         $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {Run(account, more, conversation)}";
 
     /// Only plain words, which mean the same to every terminal.
-    private static string Run(Account account, IReadOnlyList<string> more, string? conversation, bool copy = false)
+    private static string Run(Account account, IReadOnlyList<string> more, string? conversation, bool copy = false, Account? signer = null)
     {
-        string[] words = conversation is not null ? ["resume", Providers.Key(account.Provider), account.Name, conversation, .. copy ? ["--copy"] : Array.Empty<string>()] : ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
+        string[] words = conversation is not null ? ["resume", Providers.Key(account.Provider), account.Name, conversation, .. copy ? ["--copy"] : Array.Empty<string>(), .. signer is null ? Array.Empty<string>() : ["--as", signer.Name]] : ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
         return words.All(w => w.Length > 0 && w.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) ? string.Join(' ', words)
             : throw new GraftException("The name of this account can’t be used in a command.");
     }

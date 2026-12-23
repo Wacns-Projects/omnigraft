@@ -43,6 +43,17 @@ public sealed class AgentsTests : IDisposable
     private static (string, object) Codexed(string text) => ("event_msg", new { type = "item_completed", item = new { type = "AgentMessage", id = "1", content = new[] { new { type = "Text", text } }, phase = "final_answer" } });
 
     [Fact]
+    public void AConversationOfAnotherAccountIsFoundThere()
+    {
+        var (holder, signer) = (Of(Provider.Claude, "holder"), Of(Provider.Claude, "signer"));
+        Chat(holder, 1, Said("user", "Fix the checkout"));
+        Session(signer, 1, "busy");
+        var agent = Assert.Single(watch.Look([signer, holder], default));
+        Assert.Equal(("signer", "holder", "Fix the checkout"), (agent.Home.Name, agent.Chat?.Home.Name, agent.Chat?.Title));
+        Assert.Null(Assert.Single(watch.Look([signer], default)).Chat);
+    }
+
+    [Fact]
     public void ClaudeSaysWhetherASessionWorksOrWaits()
     {
         var account = Of(Provider.Claude);

@@ -154,6 +154,24 @@ public sealed class ChatModelTests
     }
 
     [Fact]
+    public async Task It_goes_on_as_the_account_that_lists_it()
+    {
+        var (model, backend) = Open(Steps());
+        Assert.Equal("", model.ListerText);
+        var other = new Account { Provider = Provider.Claude, Name = "my_work", DataDir = @"X:\work" };
+        model = new ChatModel(backend, Made with { ListedBy = other }, now: () => AppTests.Now);
+        await model.ReadAsync();
+        while (!model.CanResume) await Task.Delay(5);
+        // One underscore would underline the letter behind it.
+        Assert.Equal("Resume as my__work", model.ListerText);
+        backend.Careful = "It is open.";
+        Assert.Equal("", await model.ResumeAsync(_ => false, asLister: true));
+        Assert.Null(backend.Signer);
+        Assert.StartsWith("Opened in a terminal as Claude: my_work, whose limits are used.", await model.ResumeAsync(_ => true, asLister: true));
+        Assert.Same(other, backend.Signer);
+    }
+
+    [Fact]
     public async Task It_goes_on_in_a_terminal_only_after_a_yes()
     {
         var (model, backend) = Open(Steps());

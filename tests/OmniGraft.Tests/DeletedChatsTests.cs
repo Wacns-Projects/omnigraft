@@ -107,6 +107,21 @@ public sealed class DeletedChatsTests : IDisposable
         Assert.Empty(recycled);
     }
 
+    /// The account goes on with the record of another one by this ID, and its own would hide that.
+    [Fact]
+    public void ItIsNotRestoredWhileItsAccountHasTheOneOfAnotherOpen()
+    {
+        Save(account, First, "One");
+        Delete(One());
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        var session = Path.Combine(Directory.CreateDirectory(Path.Combine(account.HomeDir!, "sessions")).FullName, "1.json");
+        File.WriteAllText(session, $$"""{"pid":{{me.Id}},"sessionId":"{{First}}","procStart":"{{me.StartTime.ToFileTimeUtc()}}"}""");
+        Assert.Contains("open in Claude Code", Assert.Throws<GraftException>(() => deleted.Restore(Gone(), default)).Message);
+        File.Delete(session);
+        deleted.Restore(Gone(), default);
+        Assert.Equal("One", One().Title);
+    }
+
     [Fact]
     public void TheSameIdCanBeDeletedTwice()
     {

@@ -487,9 +487,13 @@ writes to the conversation and uses that account's limits. **Copy command** give
   its old project. To move it, type `/cd` and the folder in Claude Code. Codex may ask which folder to use.
 - It is off too for archived ChatGPT chats, the Claude app's own agents, added folders and accounts that only show limits.
 - **Resume in a terminal** asks first if the conversation may still be open, and **Copy command** warns you, because parts of it can be lost when two programs write to it. Claude Code
-  says which conversations are open, in `sessions` in its folder. For ChatGPT and Antigravity, OmniGraft asks while that account's
+  says which conversations are open, in `sessions` in the folder of the account it runs as, so OmniGraft looks there in every account. For ChatGPT and Antigravity, OmniGraft asks while that account's
   app is open, for five minutes after a change, and after you resumed the conversation from here.
 - If another account's Claude app lists the conversation, the window says so, because the limits of the account that holds it are used.
+  **Resume as** beside it goes on as the account that lists it, with its limits. The command is
+  `omnigraft resume claude <holder> <id> --as <name>`. Claude Code then runs in that account's folder and gets the path of the record,
+  so it adds to the record where it is: the tokens still count for the account that holds it. Claude Code may keep what it needs to
+  rewind files in the other account's folder, where OmniGraft doesn't look when it copies or deletes the conversation.
 
 These windows save nothing from a conversation, except a file you ask for with **Save as** and copies you ask for with **Keep a copy**. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
 When it is off, the button is gone and open windows close.

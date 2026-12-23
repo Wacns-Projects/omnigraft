@@ -58,12 +58,25 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         return ["--resume", ClaudeChats.FileOf(account, id) ?? throw new GraftException("This account has no conversation with that ID.")];
     }
 
+    /// The same as another account of Claude, whose limits are then used. The path is what makes that work: by its ID, Claude Code finds a chat only
+    /// in the folder of the account it runs as. What is added goes to the record where it is, so the tokens count for the account that holds it.
+    public static IReadOnlyList<string> FromAnywhere(Account holder, string id, Account signer)
+    {
+        if (holder.Provider != Provider.Claude || signer.Provider != Provider.Claude) throw new GraftException("Only Claude can continue a conversation as another account.");
+        var arguments = FromAnywhere(holder, id);
+        // It would be hard to say which of the two is meant, or open.
+        if (DeletedChats.HasOther(id, arguments[1], TokenRecords.Home(signer))) throw new GraftException($"“{NameOf(signer)}” has a copy of this conversation of its own. Continue that one.");
+        return arguments;
+    }
+
     public static string NoteOf(Chat chat) => chat.ListedBy is not { } other ? ""
         : $"The Claude app of “{NameOf(other)}” lists this conversation, but “{NameOf(chat.Home)}” holds it, and its limits are used.";
 
     /// The account as it is called now. It may have been renamed since the list was read, and another one may have its old name.
-    public static Account Current(Chat chat, IEnumerable<Account> accounts) => accounts.FirstOrDefault(a => a.Provider == chat.Home.Provider
-            && (chat.Home.IsDefault ? a.IsDefault : !a.IsDefault && a.HomeDir is { } now && chat.Home.HomeDir is { } then && Files.Same(now, then)))
+    public static Account Current(Chat chat, IEnumerable<Account> accounts) => Current(chat.Home, accounts);
+
+    public static Account Current(Account account, IEnumerable<Account> accounts) => accounts.FirstOrDefault(a => a.Provider == account.Provider
+            && (account.IsDefault ? a.IsDefault : !a.IsDefault && a.HomeDir is { } now && account.HomeDir is { } then && Files.Same(now, then)))
         ?? throw new GraftException("The account of this conversation isn’t in OmniGraft any more, so it can’t be continued.");
 
     /// What the tool's own command needs. The ID goes through a command line, so nothing but a plain one is let through.
@@ -91,18 +104,24 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     private static bool IsHere(string folder) => !IsElsewhere(folder) && Directory.Exists(folder);
 
     /// Why continuing it may be a bad idea now, or null. Two programs that write to one conversation can lose parts of it.
-    public static string? Caution(Chat chat, DateTimeOffset now) => Caution(chat, now, account =>
+    /// Any of the accounts can have a conversation of Claude open.
+    public static string? Caution(Chat chat, DateTimeOffset now, IEnumerable<Account> accounts) => Caution(chat, now, account =>
     {
         // Windows doesn't always say. Asking once too often does no harm.
         try { return Running.Find(account) is not null; }
         catch (GraftException) { return true; }
-    });
+    }, accounts);
 
-    internal static string? Caution(Chat chat, DateTimeOffset now, Func<Account, bool> isOpen)
+    internal static string? Caution(Chat chat, DateTimeOffset now, Func<Account, bool> isOpen, IEnumerable<Account>? accounts = null)
     {
         const string harm = "If it goes on in two places at once, parts of it can be lost.";
         var app = Providers.Label(chat.Home.Provider);
-        if (chat.Home.Provider == Provider.Claude) return IsOpenInClaude(chat) == true ? $"This conversation is open in Claude Code now. {harm}" : null;
+        if (chat.Home.Provider == Provider.Claude) return IsOpenInClaude(chat, accounts) switch
+        {
+            true => $"This conversation is open in Claude Code now. {harm}",
+            null => $"OmniGraft can’t tell whether this conversation is open in Claude Code. {harm}",
+            false => null,
+        };
         if (Changed(chat) is { } at && now - at < Recent) return $"This conversation was changed a moment ago and may still be open. {harm}";
         // These two don't say which conversations they have open.
         return isOpen(chat.Home) ? $"{app} is open and may have this conversation open too. {harm}" : null;
@@ -118,29 +137,88 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
 
     /// Claude Code keeps a small file for each session that runs, named by its process. The files beside them that end in .key are never opened.
     /// Null when that can't be told.
-    internal static bool? IsOpenInClaude(Chat chat)
+    /// It says so in the folder of the account it runs as, which needn't be the one that holds the conversation.
+    internal static bool? IsOpenInClaude(Chat chat, IEnumerable<Account>? accounts = null)
     {
-        var folder = Path.Combine(TokenRecords.Home(chat.Home), "sessions");
+        var home = TokenRecords.Home(chat.Home);
+        var others = (accounts ?? (chat.ListedBy is { } other ? [other] : [])).Where(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false })
+            .Select(TokenRecords.Home).Where(h => !Files.Same(h, home)).Distinct(StringComparer.OrdinalIgnoreCase);
+        var unknown = false;
+        // One with a record of its own by the same ID has that one open.
+        foreach (var open in others.Where(h => !DeletedChats.HasOther(chat.Id, chat.File, h)).Select(h => IsOpenIn(h, chat, isHolder: false)).Prepend(IsOpenIn(home, chat, isHolder: true)))
+        {
+            if (open == true) return true;
+            unknown |= open is null;
+        }
+        return unknown ? null : false;
+    }
+
+    // Older versions, and those that never ran here, have no such folder. Then only its age tells, and nothing for an account that doesn't hold it.
+    private static bool? IsOpenIn(string home, Chat chat, bool isHolder) =>
+        HasOpen(home, id => chat.Id.Equals(id, StringComparison.OrdinalIgnoreCase), isHolder && Changed(chat) is { } at && DateTimeOffset.UtcNow - at < Recent ? null : false);
+
+    /// Whether a session of Claude Code that runs from this folder has such a conversation open.
+    private static bool? HasOpen(string home, Func<string, bool> isIt, bool? withoutFolder)
+    {
+        var folder = Path.Combine(home, "sessions");
         var unknown = false;
         try
         {
-            // Older versions, and those that never ran here, have none. Then only its age tells.
-            if (!Directory.Exists(folder)) return Changed(chat) is { } at && DateTimeOffset.UtcNow - at < Recent ? null : false;
+            if (!Directory.Exists(folder)) return withoutFolder;
             foreach (var file in Directory.EnumerateFiles(folder, "*.json"))
             {
                 if (!Path.GetFileNameWithoutExtension(file).All(char.IsAsciiDigit)) continue;
-                if (JsonFields.ReadFile(file) is not { } session)
+                var found = JsonFields.ReadFile(file);
+                if (found is null)
                 {
-                    if (File.Exists(file) && (!int.TryParse(Path.GetFileNameWithoutExtension(file), out var its) || Runs(its, null))) unknown = true;
+                    // It may just be written.
+                    Thread.Sleep(50);
+                    found = JsonFields.ReadFile(file);
+                }
+                if (found is not { } session)
+                {
+                    if (File.Exists(file) && (!int.TryParse(Path.GetFileNameWithoutExtension(file), out var its) || RunsSince(its, File.GetLastWriteTimeUtc(file)))) unknown = true;
                     continue;
                 }
-                if (!chat.Id.Equals(session.Field("sessionId").Text(), StringComparison.OrdinalIgnoreCase)) continue;
+                if (session.Field("sessionId").Text() is not { } said || !isIt(said)) continue;
                 if (session.Field("pid") is not { ValueKind: JsonValueKind.Number }) unknown = true;
                 if (session.Field("pid") is { ValueKind: JsonValueKind.Number } pid && pid.TryGetInt32(out var id) && Runs(id, session.Field("procStart").Text())) return true;
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
         return unknown ? null : false;
+    }
+
+    /// An account that has a conversation of another one open mustn't get a record of its own by that ID. It would hide which of the two is open.
+    internal static void RefuseIfRunFrom(string home, string id) => RefuseIfRunFrom(home, [id + ".jsonl"]);
+
+    /// The same for all records that are new there. A conversation can begin in the record of another one, which comes along.
+    internal static void RefuseIfRunFrom(string home, IEnumerable<string> records)
+    {
+        var ids = records.Where(r => r.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)).Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (HasOpen(home, ids.Contains, false) != false)
+            throw new GraftException("That account may have this conversation open in Claude Code now, from another account. Close it there first.");
+    }
+
+    /// The account whose sessions don't say whether they have this conversation open, for a message.
+    internal static string WhereUnclear(Chat chat, IEnumerable<Account>? accounts) => NameOf((accounts ?? []).FirstOrDefault(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false }
+        && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(chat.Home)) && !DeletedChats.HasOther(chat.Id, chat.File, TokenRecords.Home(a)) && IsOpenIn(TokenRecords.Home(a), chat, isHolder: false) is null) ?? chat.Home);
+
+    /// Which account has a conversation open that only this one holds, or null. With isUnclear, which one's sessions don't say whether it has.
+    internal static Account? UserOf(Account holder, IEnumerable<Account> accounts, bool isUnclear = false) => holder.Provider != Provider.Claude ? null
+        : accounts.FirstOrDefault(a => a is { Provider: Provider.Claude, IsPlace: false, LimitsOnly: false, IsExport: false } && !Files.Same(TokenRecords.Home(a), TokenRecords.Home(holder))
+            && HasOpen(TokenRecords.Home(a), id => IsId(id) && ClaudeChats.Has(holder, id) && !ClaudeChats.Has(a, id), false) == (isUnclear ? null : true));
+
+    /// A file that is older than the program was left by an earlier one with the same number.
+    private static bool RunsSince(int id, DateTime written)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return process.StartTime.ToUniversalTime() <= written.AddSeconds(5);
+        }
+        catch (ArgumentException) { return false; }
+        catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return e is Win32Exception; }
     }
 
     /// Windows gives the number of a program that ended to another one, so its start has to be the same too.

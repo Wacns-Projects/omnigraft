@@ -145,6 +145,56 @@ public sealed class ChatResumeTests : IDisposable
         Assert.Null(Caution());
     }
 
+    [Fact]
+    public void AClaudeChatCanBeOpenAsAnotherAccount()
+    {
+        var (chat, other) = (Made(Provider.Claude), Account(Provider.Claude, "client"));
+        bool? Open(params Account[] accounts) => ChatResume.IsOpenInClaude(chat, accounts);
+        Directory.CreateDirectory(Path.Combine(chat.Home.HomeDir!, "sessions"));
+        // One that never ran in a terminal has no such folder, and that says nothing about a chat of another account.
+        Assert.False(Open(chat.Home, other));
+        using var me = Process.GetCurrentProcess();
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(other.HomeDir!, "sessions")).FullName, "123.json");
+        File.WriteAllText(file, $$"""{"pid":{{me.Id}},"sessionId":"{{Id}}","procStart":"{{me.StartTime.ToFileTimeUtc()}}"}""");
+        Assert.True(Open(chat.Home, other));
+        Assert.False(Open(chat.Home));
+        Assert.Contains("is open in Claude Code now", ChatResume.Caution(chat with { ListedBy = other }, Now, _ => false));
+        // It has a chat with this ID itself, so that one is open.
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(other.HomeDir!, "projects", "p")).FullName, $"{Id}.jsonl"), "");
+        Assert.False(Open(chat.Home, other));
+        File.WriteAllText(file, $$"""{"pid":"?","sessionId":"{{Id}}"}""");
+        Assert.False(Open(chat.Home, other));
+        Directory.Delete(Path.Combine(other.HomeDir!, "projects"), true);
+        Assert.Null(Open(chat.Home, other));
+        Assert.Contains("can’t tell", ChatResume.Caution(chat, Now, _ => false, [other]));
+    }
+
+    [Fact]
+    public void AFileThatIsOlderThanItsProgramIsOfAnEarlierOne()
+    {
+        var (chat, other) = (Made(Provider.Claude), Account(Provider.Claude, "client"));
+        Directory.CreateDirectory(Path.Combine(chat.Home.HomeDir!, "sessions"));
+        using var me = Process.GetCurrentProcess();
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(other.HomeDir!, "sessions")).FullName, $"{me.Id}.json");
+        File.WriteAllText(file, "{ half");
+        Assert.Null(ChatResume.IsOpenInClaude(chat, [other]));
+        File.SetLastWriteTimeUtc(file, me.StartTime.ToUniversalTime().AddHours(-1));
+        Assert.False(ChatResume.IsOpenInClaude(chat, [other]));
+    }
+
+    [Fact]
+    public void AnotherAccountContinuesTheRecordWhereItIs()
+    {
+        var (holder, signer) = (Account(Provider.Claude), Account(Provider.Claude, "client"));
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(holder.HomeDir!, "projects", "p")).FullName, $"{Id}.jsonl");
+        File.WriteAllText(file, "");
+        Assert.Equal(["--resume", file], ChatResume.FromAnywhere(holder, Id, signer));
+        Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(signer, Id, holder));
+        Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(Account(Provider.ChatGpt, "a"), Id, Account(Provider.ChatGpt, "b")));
+        File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(signer.HomeDir!, "projects", "p")).FullName, $"{Id}.jsonl"), "");
+        Assert.Contains("of its own", Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(holder, Id, signer)).Message);
+    }
+
     [Theory]
     [InlineData(Provider.ChatGpt, "ChatGPT is open")]
     [InlineData(Provider.Antigravity, "Antigravity is open")]

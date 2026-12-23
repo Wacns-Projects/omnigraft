@@ -12,7 +12,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
     /// The Claude app's list has too little in it to add one.
     public static bool CanShow(Chat chat) => chat.Home.Provider == Provider.ChatGpt && (chat.Archived || chat.IsUnlisted) && DeletedChats.CanDelete(chat);
 
-    public int CopyAll(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => Copied(chats, target, chat => Copy(chat, target, cancel));
+    public int CopyAll(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel, IReadOnlyList<Account>? accounts = null) => Copied(chats, target, chat => Copy(chat, target, cancel, accounts));
 
     /// One that another of them began in came along with that one, and isn't copied again.
     private static int Copied(IReadOnlyList<Chat> chats, Account target, Action<Chat> copy)
@@ -34,7 +34,8 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
         codex.Show(chat.Home, chat.Id, chat.Archived);
     }, "shown");
 
-    public void Copy(Chat chat, Account target, CancellationToken cancel)
+    /// With the accounts, it is noticed when another one has the conversation open.
+    public void Copy(Chat chat, Account target, CancellationToken cancel, IReadOnlyList<Account>? accounts = null)
     {
         if (!CanCopy(chat) || !CanTake(target, chat)) throw new GraftException("OmniGraft can't copy this conversation to that account.");
         var (from, to, made) = (Files.Full(TokenRecords.Home(chat.Home)), Files.Full(TokenRecords.Home(target)), new List<string>());
@@ -47,9 +48,10 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
             // The record comes first in it.
             var files = isCodex ? CodexChats.Together(chat, cancel) : DeletedChats.Together(chat);
             if (isCodex) CodexChats.RefuseIfOfAnother(chat.File, target);
-            DeletedChats.RefuseIfInUse(chat, files);
+            DeletedChats.RefuseIfInUse(chat, files, accounts);
             if (isCodex ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id)) throw new GraftException("That account already has this conversation, so nothing was copied.");
             var items = files.Select(f => (From: f, To: Path.Combine(to, Path.GetRelativePath(from, f)), Written: File.GetLastWriteTimeUtc(f))).ToList();
+            if (!isCodex) ChatResume.RefuseIfRunFrom(to, items.Where(i => !File.Exists(i.To)).Select(i => i.To));
             if (items.Any(i => DeletedChats.HasLink(Path.GetDirectoryName(i.From)!, from) || DeletedChats.HasLink(Path.GetDirectoryName(i.To)!, to) || File.GetAttributes(i.From).HasFlag(FileAttributes.ReparsePoint)))
                 throw new GraftException("A folder of this conversation is a link to another place, so OmniGraft doesn't copy it.");
             if (!Files.HasRoom(to, items.Sum(i => new FileInfo(i.From).Length) + LeaveFree)) throw new GraftException("There is too little room on the disk to copy it.");
@@ -71,7 +73,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
             // What was written to it meanwhile would be missing from the copy.
             void RefuseIfChanged()
             {
-                DeletedChats.RefuseIfInUse(chat, files);
+                DeletedChats.RefuseIfInUse(chat, files, accounts);
                 if (hashes.Any(h => DeletedChats.HashOf(h.Key) != h.Value)) throw new GraftException("This conversation changed while it was being copied. Try again when it isn't in use.");
             }
         }
