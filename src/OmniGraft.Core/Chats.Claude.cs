@@ -107,6 +107,22 @@ internal sealed partial class ClaudeChats : ChatReader
         return found;
     }
 
+    /// The record of a conversation, the same one that the list shows when several folders have it. Its messages say which goes on longest, because
+    /// the time of a file also changes when it is copied. Null when there is none.
+    internal static string? FileOf(Account account, string id)
+    {
+        var projects = Path.Combine(TokenRecords.Home(account), "projects");
+        var files = Directory.Exists(projects) ? Directory.EnumerateDirectories(projects).Select(p => new FileInfo(Path.Combine(p, id + ".jsonl"))).Where(f => f.Exists).ToList() : [];
+        return files.Count < 2 ? files.FirstOrDefault()?.FullName : files.OrderByDescending(f => LastOf(f) ?? DateTimeOffset.MinValue).ThenByDescending(f => f.LastWriteTimeUtc).First().FullName;
+
+        DateTimeOffset? LastOf(FileInfo file)
+        {
+            try { return Read(account, file, false, [])?.Chat.Last; }
+            // The list leaves it out too.
+            catch (Exception) { return null; }
+        }
+    }
+
     /// Null for a file without a conversation in it, such as one that was only just made.
     private static (Chat Chat, bool OfApp)? Read(Account account, FileInfo file, bool agent, Dictionary<string, (string? Title, bool Archived)> listed)
     {

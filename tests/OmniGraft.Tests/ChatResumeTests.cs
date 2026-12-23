@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using OmniGraft.Core;
 using Xunit;
 
@@ -79,6 +80,14 @@ public sealed class ChatResumeTests : IDisposable
         File.SetLastWriteTimeUtc(old, Now.AddDays(-3).UtcDateTime);
         File.SetLastWriteTimeUtc(late, Now.AddDays(-1).UtcDateTime);
         Assert.Equal(["--resume", late], ChatResume.FromAnywhere(chat.Home, Id));
+
+        // A copy that was only touched later doesn't go on longer.
+        foreach (var (file, day) in new[] { (old, 9), (late, 2) })
+            File.WriteAllText(file, JsonSerializer.Serialize(new { type = "user", sessionId = Id, cwd = @"X:\old", timestamp = $"2026-01-0{day}T10:00:00Z", message = new { role = "user", content = "Hello" } }) + "\n");
+        File.SetLastWriteTimeUtc(old, Now.AddDays(-3).UtcDateTime);
+        File.SetLastWriteTimeUtc(late, Now.AddDays(-1).UtcDateTime);
+        Assert.Equal(["--resume", old], ChatResume.FromAnywhere(chat.Home, Id));
+        Assert.Equal(old, new ClaudeChats().List(chat.Home, default).Chats.Single().File);
         Assert.Equal(["resume", Id], ChatResume.FromAnywhere(Account(Provider.ChatGpt), Id));
         Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(chat.Home, @"..\" + Id));
     }

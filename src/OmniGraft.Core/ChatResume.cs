@@ -48,9 +48,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     {
         if (!IsId(id)) throw new GraftException("That isn’t the ID of a conversation.");
         if (account.Provider != Provider.Claude) return Arguments(new Chat(account, id, "", "", "", default));
-        var projects = Path.Combine(TokenRecords.Home(account), "projects");
-        var files = Directory.Exists(projects) ? Directory.EnumerateDirectories(projects).Select(p => new FileInfo(Path.Combine(p, id + ".jsonl"))).Where(f => f.Exists).ToList() : [];
-        return ["--resume", (files.MaxBy(f => f.LastWriteTimeUtc) ?? throw new GraftException("This account has no conversation with that ID.")).FullName];
+        return ["--resume", ClaudeChats.FileOf(account, id) ?? throw new GraftException("This account has no conversation with that ID.")];
     }
 
     public static string NoteOf(Chat chat) => chat.ListedBy is not { } other ? ""
