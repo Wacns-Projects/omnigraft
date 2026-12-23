@@ -12,7 +12,22 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
     /// The Claude app's list has too little in it to add one.
     public static bool CanShow(Chat chat) => chat.Home.Provider == Provider.ChatGpt && (chat.Archived || chat.IsUnlisted) && DeletedChats.CanDelete(chat);
 
-    public int CopyAll(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => DeletedChats.Each(chats, chat => Copy(chat, target, cancel), "copied");
+    public int CopyAll(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => Copied(chats, target, chat => Copy(chat, target, cancel));
+
+    /// One that another of them began in came along with that one, and isn't copied again.
+    private static int Copied(IReadOnlyList<Chat> chats, Account target, Action<Chat> copy)
+    {
+        var there = chats.Where(c => IsIn(target, c)).Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return DeletedChats.Each(chats, chat => { if (there.Contains(chat.Id) || !IsIn(target, chat)) copy(chat); }, "copied");
+    }
+
+    private static bool IsIn(Account target, Chat chat)
+    {
+        try { return chat.Home.Provider == Provider.ChatGpt ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id); }
+        // Copying says what is wrong there.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public int ShowAll(IReadOnlyList<Chat> chats) => DeletedChats.Each(chats, chat =>
     {
         if (!CanShow(chat)) throw new GraftException("OmniGraft can't show this conversation in ChatGPT.");
@@ -30,7 +45,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
             if (!Directory.Exists(to)) throw new GraftException("That account has no folder yet. Open its app once first.");
             var isCodex = chat.Home.Provider == Provider.ChatGpt;
             // The record comes first in it.
-            var files = isCodex ? CodexChats.Together(chat, cancel) : DeletedChats.Belonging(chat, forCopy: true).Files;
+            var files = isCodex ? CodexChats.Together(chat, cancel) : DeletedChats.Together(chat);
             DeletedChats.RefuseIfInUse(chat, files);
             if (isCodex ? CodexChats.Has(target, chat.Id) : ClaudeChats.Has(target, chat.Id)) throw new GraftException("That account already has this conversation, so nothing was copied.");
             var items = files.Select(f => (From: f, To: Path.Combine(to, Path.GetRelativePath(from, f)), Written: File.GetLastWriteTimeUtc(f))).ToList();
@@ -44,7 +59,7 @@ public sealed class ChatCopies(ICodexThreads? codex = null)
                 cancel.ThrowIfCancellationRequested();
                 Directory.CreateDirectory(Path.GetDirectoryName(item.To)!);
                 // Claude Code deletes old ones by the time of the file.
-                if (DeletedChats.CopyWhole(item.From, item.To, isCodex ? item.Written : DateTime.UtcNow, item != items[0] ? null : () => RefuseIfChanged()) is { } hash) { made.Add(item.To); hashes[item.From] = hash; }
+                if (DeletedChats.CopyWhole(item.From, item.To, isCodex ? item.Written : DateTime.UtcNow, item != items[0] ? null : its => { hashes[item.From] = its; RefuseIfChanged(); }) is { } hash) { made.Add(item.To); hashes[item.From] = hash; }
                 else hashes[item.From] = DeletedChats.HashOf(item.To);
             }
             isWhole = true;

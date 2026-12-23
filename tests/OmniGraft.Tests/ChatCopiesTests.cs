@@ -112,6 +112,39 @@ public sealed class ChatCopiesTests : IDisposable, ICodexThreads
     }
 
     [Fact]
+    public void WhatAConversationOfClaudeBeganWithComesAlong()
+    {
+        var (from, to) = (Home(Provider.Claude, "a"), Home(Provider.Claude, "b"));
+        object Said(string id, string text, string? after = null, string type = "user", string? subtype = null) => new { type, subtype, uuid = id, parentUuid = after, cwd = @"C:\work", timestamp = "2026-12-20T10:00:00Z", message = new { role = "user", content = text } };
+        var cut = Said("cut", "", null, "system", "compact_boundary");
+        Write(from, $@"projects\C--work\{First}.jsonl", Said("a", "First"), cut);
+        Write(from, $@"projects\C--work\{Second}.jsonl", cut, Said("b", "Second", "cut"));
+        var chats = ChatFiles.List(from, default).Chats.OrderByDescending(c => c.Id).ToList();
+        copies.Copy(chats[0], to, default);
+        Assert.Equal(All(from).ToDictionary(f => f.Key, f => f.Value.Text), All(to).ToDictionary(f => f.Key, f => f.Value.Text));
+        // Both chosen, the first one comes along with the second.
+        var third = Home(Provider.Claude, "c");
+        Assert.Equal((Second, 2), (chats[0].Id, copies.CopyAll(chats, third, default)));
+        Assert.Equal(2, All(third).Count);
+        Assert.Contains("already has", Assert.Throws<GraftException>(() => copies.CopyAll(chats, third, default)).Message);
+    }
+
+    [Fact]
+    public void WhatChangesBeforeTheCopyHasItsNameIsSeen()
+    {
+        var (from, to) = (Path.Combine(root, "from"), Path.Combine(root, "to"));
+        Directory.CreateDirectory(root);
+        File.WriteAllText(from, "before");
+        Assert.Throws<GraftException>(() => DeletedChats.CopyWhole(from, to, DateTime.UtcNow, hash =>
+        {
+            Assert.Equal(DeletedChats.HashOf(from), hash);
+            File.AppendAllText(from, " and after");
+            throw DeletedChats.HashOf(from) != hash ? new GraftException("Changed") : new InvalidOperationException();
+        }));
+        Assert.Equal([from], Directory.GetFiles(root));
+    }
+
+    [Fact]
     public void OneThatBeginsInAnotherIsNotCopied()
     {
         var (from, to) = (Home(Provider.ChatGpt, "a"), Home(Provider.ChatGpt, "b"));

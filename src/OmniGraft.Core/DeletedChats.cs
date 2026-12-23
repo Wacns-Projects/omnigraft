@@ -343,6 +343,14 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         }
     }
 
+    /// All that a copy of a conversation of Claude needs, its record first. When Claude Code shortened it, it can begin in the record of another ID.
+    internal static IReadOnlyList<string> Together(Chat chat)
+    {
+        var parts = ChatReader.For(chat.Home).Parts(chat);
+        return Belonging(chat, forCopy: true).Files.Concat(parts.Select(p => Files.Full(p.File)).Where(f => !Files.Same(f, chat.File))
+            .SelectMany(f => Belonging(chat with { Id = Path.GetFileNameWithoutExtension(f), File = f }, forCopy: true).Files)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
     private static GraftException Linked() => new("A folder of this conversation is a link to another place, so OmniGraft leaves it alone.");
 
     /// Whether the folder, or one between it and the home, leads elsewhere.
@@ -489,8 +497,8 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    /// The hash of what was copied, or null when the same file is there already. Another one there is never written over. Check comes before it gets its name.
-    internal static string? CopyWhole(string from, string to, DateTime written, Action? check)
+    /// The hash of what was copied, or null when the same file is there already. Another one there is never written over. Check comes before it gets its name, with that hash.
+    internal static string? CopyWhole(string from, string to, DateTime written, Action<string>? check)
     {
         if (Path.Exists(to)) return File.Exists(to) && new FileInfo(to).Length == new FileInfo(from).Length && HashOf(to) == HashOf(from) ? null : throw new GraftException("That account has other files of a conversation with this ID, so nothing was copied.");
         var made = Path.Combine(Path.GetDirectoryName(to)!, Begun + Guid.NewGuid().ToString("N")[..8] + Unfinished);
@@ -499,7 +507,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             var hash = Copy(from, made).Hash;
             if (HashOf(made) != hash) throw new IOException("The copy differs from the file.");
             File.SetLastWriteTimeUtc(made, written);
-            check?.Invoke();
+            check?.Invoke(hash);
             File.Move(made, to);
             return hash;
         }
