@@ -308,17 +308,21 @@ internal sealed partial class CodexChats : ChatReader
         line.IndexOf("\"item_completed\""u8) >= 0 || line.IndexOf("\"input_image\""u8) >= 0 || line.IndexOf("\"turn_aborted\""u8) >= 0 || line.IndexOf("\"task_complete\""u8) >= 0
         || older && (line.IndexOf("\"response_item\""u8) >= 0 || line.IndexOf("\"compacted\""u8) >= 0);
 
-    public override bool MayHoldSize(ReadOnlySpan<byte> line) => line.IndexOf("\"token_count\""u8) >= 0;
+    public override bool MayHoldSize(ReadOnlySpan<byte> line) => line.IndexOf("\"token_count\""u8) >= 0 || line.IndexOf("\"token_usage_record\""u8) >= 0;
 
     public override ReplySize? SizeOf(JsonElement line, ChatPart part)
     {
         var payload = line.Field("payload");
+        // Codex saves one in this form, in the older one or in both. Its counts name it, so that it is the same in each.
+        if (line.Field("type").Text() == "token_usage_record") return payload.Field("usage") is { } usage ? Of(usage, null) : null;
         if (payload.Field("type").Text() != "token_count" || payload.Field("info") is not { } info || info.Field("last_token_usage") is not { } last) return null;
         var window = TokenRecords.Count(info, "model_context_window") is > 0 and var fits ? fits : (long?)null;
-        // What the cache read is part of the input.
-        var (sent, written) = (TokenRecords.Count(last, "input_tokens"), TokenRecords.Count(last, "output_tokens"));
-        if (sent + written > 0) return new($"{sent}/{written}", sent, written, window);
+        if (Of(last, window) is { } its) return its;
         return TokenRecords.Count(last, "total_tokens") is > 0 and var guess ? new("", guess, 0, window, IsEstimate: true) : null;
+
+        // What the cache read is part of the input.
+        static ReplySize? Of(JsonElement counts, long? window) => (TokenRecords.Count(counts, "input_tokens"), TokenRecords.Count(counts, "output_tokens")) is var (sent, written) && sent + written > 0
+            ? new($"{sent}/{written}", sent, written, window) : null;
     }
 
     public override byte[]? Picture(JsonElement line, int part)
