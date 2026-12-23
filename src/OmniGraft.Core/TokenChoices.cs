@@ -35,6 +35,8 @@ public sealed record TokenChoices
     public bool TellBudget { get; init; } = true;
     /// The person erased the counts, and nothing is counted until they turn it on again.
     public bool Off { get; init; }
+    /// Folders to count beside those of the accounts.
+    public IReadOnlyList<TokenPlace> Places { get; init; } = [];
     public const decimal BudgetLimit = 1_000_000_000_000;
     public static bool FitsBudget(decimal amount) => amount is > 0 and < BudgetLimit;
 
@@ -57,8 +59,8 @@ public sealed record TokenChoices
         {
             var text = Files.Retry(() => File.ReadAllText(PathIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
             var saved = JsonSerializer.Deserialize<TokenChoices>(text, Json);
-            if (saved is not { Prices: not null, SameAs: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)
-                || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)
+            if (saved is not { Prices: not null, SameAs: not null, Places: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)
+                || !saved.Places.All(TokenPlaces.IsUsable) || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)
                 || saved.Budget is { } budget && (budget.Currency is null || !IsCurrency(budget.Currency) || !FitsBudget(budget.Amount))) throw new JsonException();
             // It can be edited by hand.
             return saved with
@@ -70,7 +72,7 @@ public sealed record TokenChoices
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new(); }
         catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices, currency and budget you chose and whether tokens are counted, so fix it or move it aside.");
+            throw new GraftException($"{PathIn(root)} can't be read. It holds the prices, currency, budget and folders you chose and whether tokens are counted, so fix it or move it aside.");
         }
     }
 

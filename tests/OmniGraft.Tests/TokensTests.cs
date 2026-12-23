@@ -438,6 +438,167 @@ public sealed class TokensTests : IDisposable
         Assert.Contains("Counting is off", problem);
     }
 
+    /// A folder of an old PC, with a chat of each app.
+    private (string Claude, string Codex) Old(string id = "9", long output = 9)
+    {
+        var (one, two) = (Path.Combine(root, "Old PC", ".claude"), Path.Combine(root, "Old PC", ".codex"));
+        Claude("old.jsonl", Reply(id, output), Path.Combine(one, "projects", "p"));
+        Claude("rollout-9.jsonl", Meta + Record("z", Counts(1, 0, 1)), Path.Combine(two, "sessions", "2030"));
+        return (one, two);
+    }
+
+    private void Link(string link, string to)
+    {
+        using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{to}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!;
+        made.WaitForExit();
+        Assert.True(Files.IsLink(link));
+    }
+
+    private TokenPlace Add(string folder, params Account[] accounts)
+    {
+        var (provider, real) = TokenPlaces.Look(folder);
+        return TokenChoices.Change(root, now => TokenPlaces.With(now, provider, real, accounts)).Places[^1];
+    }
+
+    [Fact]
+    public void AFolderWithoutAnAccountIsRecognisedNamedAndCountedByItself()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        var (one, two) = Old();
+        Assert.Equal((Provider.Claude, "old-pc"), (Add(one, claude, codex).Provider, TokenChoices.Load(root).Places[0].Name));
+        Assert.Equal((Provider.ChatGpt, "old-pc"), (Add(two, claude, codex).Provider, TokenChoices.Load(root).Places[1].Name));
+        var places = TokenPlaces.Accounts(TokenChoices.Load(root), [claude, codex]);
+        Assert.Equal([9, 1], places.Select(p => Assert.Single(log.Update(p).Uses).Output));
+        Assert.Equal(5, Assert.Single(log.Update(claude).Uses).Output);
+        Assert.All(places, p => Assert.False(p.IsDefault));
+
+        TokenChoices.Change(root, now => TokenPlaces.Renamed(now, now.Places[0], "attic", [claude]));
+        Assert.Equal("attic", TokenChoices.Load(root).Places[0].Name);
+        foreach (var bad in new[] { "work", "default", "", "a b" })
+            Assert.Throws<GraftException>(() => TokenChoices.Change(root, now => TokenPlaces.Renamed(now, now.Places[0], bad, [claude])));
+        TokenChoices.Change(root, now => TokenPlaces.Without(now, now.Places[0]));
+        Assert.Equal(Provider.ChatGpt, Assert.Single(TokenChoices.Load(root).Places).Provider);
+    }
+
+    [Fact]
+    public void AFolderIsNeverCountedTwice()
+    {
+        Claude("a.jsonl", Reply("1", 5));
+        Claude("b.jsonl", Reply("2", 5), Path.Combine(claude.HomeDir!, "backup", "projects", "p"));
+        Claude("c.jsonl", Reply("3", 5), Path.Combine(root, "projects", "p"));
+        Claude("d.jsonl", Reply("4", 5), Path.Combine(claude.DataDir!, "local-agent-mode-sessions", "x", ".claude", "projects", "p"));
+        var (one, _) = Old();
+        Add(one, claude);
+        var linked = Path.Combine(root, "linked");
+        Link(linked, Path.Combine(root, "Old PC"));
+        try
+        {
+            foreach (var twice in new[] { claude.HomeDir!, claude.HomeDir!.ToUpperInvariant() + "\\", Path.Combine(claude.HomeDir!, "backup"), root, Path.Combine(claude.DataDir!, "local-agent-mode-sessions", "x", ".claude"),
+                one, Path.Combine(linked, ".claude") })
+                Assert.Contains("counted already", Assert.Throws<GraftException>(() => Add(twice, claude)).Message);
+            Assert.Single(TokenChoices.Load(root).Places);
+            // Nor when an account begins to use it, or the file was changed by hand.
+            var user = claude with { Name = "later", HomeDir = Path.Combine(linked, ".claude") };
+            Assert.Empty(TokenPlaces.Accounts(TokenChoices.Load(root), [user]));
+            TokenChoices.Change(root, now => now with { Places = [.. now.Places, new(Provider.Claude, "again", Path.Combine(linked, ".claude"))] });
+            Assert.Equal("old-pc", Assert.Single(TokenPlaces.Accounts(TokenChoices.Load(root), [claude])).Name);
+        }
+        finally { Directory.Delete(linked); }
+        Assert.True(TokenPlaces.SharesCounts(new(Provider.Claude, "x", claude.HomeDir!), [claude]));
+        Assert.False(TokenPlaces.SharesCounts(new(Provider.Claude, "x", one), [claude]));
+    }
+
+    [Theory]
+    [InlineData(@"\\wsl.localhost\Ubuntu\home\me\.claude")]
+    [InlineData(@"\\wsl$\Ubuntu\home\me\.claude")]
+    [InlineData(@"\\server.example.com\share\.claude")]
+    [InlineData(@"\\?\C:\old\.claude")]
+    [InlineData("//server.example.com/share/.claude")]
+    [InlineData(@"old\.claude")]
+    [InlineData("")]
+    public void AFolderElsewhereIsRefusedAndAFileThatNamesOneIsNotUsed(string folder)
+    {
+        Assert.StartsWith("Only folders on this PC", Assert.Throws<GraftException>(() => TokenPlaces.Look(folder)).Message);
+        TokenChoices.Change(root, _ => new() { Places = [new(Provider.Claude, "x", folder)] });
+        Assert.Throws<GraftException>(() => TokenChoices.Load(root));
+    }
+
+    [Fact]
+    public void AFolderWithoutChatsIsRefused()
+    {
+        // Many a folder has one called projects.
+        Claude("data.jsonl", "{}", Path.Combine(root, "code", "projects"));
+        Claude("log.jsonl", "{}", Path.Combine(root, "code", "sessions"));
+        foreach (var none in new[] { Path.Combine(root, "code"), Path.Combine(root, "nowhere") })
+            Assert.StartsWith("No chats of Claude Code or Codex", Assert.Throws<GraftException>(() => TokenPlaces.Look(none)).Message);
+    }
+
+    [Fact]
+    public void AFolderTakenOffTheListDuringItsCountLeavesNone()
+    {
+        var place = Add(Old().Claude);
+        var log = new TokenLog(root, store: new(root));
+        Assert.Single(log.Update(place.ToAccount()).Uses);
+        Assert.Single(log.Saved(place.ToAccount()).Uses);
+        log.Forget(place.ToAccount());
+        log.Update(place.ToAccount(), new Then(() => TokenChoices.Change(root, now => TokenPlaces.Without(now, place))));
+        Assert.Empty(log.Saved(place.ToAccount()).Uses);
+    }
+
+    [Fact]
+    public void ChatsAreLookedForWhereTheAppKeepsThem()
+    {
+        Assert.False(TokenLog.HasChats(claude));
+        Claude("a.jsonl", Reply("1", 5));
+        CodexFile(Meta);
+        Assert.True(TokenLog.HasChats(claude) && TokenLog.HasChats(codex));
+        Assert.False(TokenLog.HasChats(claude with { Provider = Provider.Antigravity }));
+    }
+
+    [Fact]
+    public void AFolderThatCannotBeFoundKeepsItsCounts()
+    {
+        var place = Add(Old().Claude).ToAccount();
+        Assert.Single(log.Update(place).Uses);
+        Directory.Move(Path.Combine(root, "Old PC"), Path.Combine(root, "away"));
+        Assert.True(TokenPlaces.IsGone(place));
+        Assert.False(TokenPlaces.IsGone(claude));
+        Assert.Single(log.Update(place).Uses);
+        Assert.Single(log.Saved(place).Uses);
+    }
+
+    [Fact]
+    public async Task TheCommandCountsAFolderByItsName()
+    {
+        new AccountStore(root).Add(Provider.Claude, "work");
+        Claude("rollout.jsonl", Reply("1", 5), Path.Combine(root, "work", "projects", "p"));
+        TokenChoices.Change(root, _ => new() { Places = [new(Provider.Claude, "attic", Path.Combine(root, "work"))] });
+        async Task<(int, string, string)> Attic()
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe"), ["tokens", "claude", "attic"])
+            {
+                CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, Environment = { ["OMNIGRAFT_HOME"] = root },
+            })!;
+            var (said, problem) = (process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
+            await process.WaitForExitAsync();
+            return (process.ExitCode, await said, await problem);
+        }
+        var (exit, said, problem) = await Attic();
+        Assert.True(exit == 0, problem);
+        Assert.Contains("Claude (attic, added folder)", said);
+        // An account can get the same name later. Neither is left out.
+        var same = new AccountStore(root).Add(Provider.Claude, "attic");
+        Claude("a.jsonl", Reply("2", 5), Path.Combine(same.HomeDir!, "projects", "p"));
+        (exit, said, _) = await Attic();
+        Assert.Equal((0, true, true), (exit, said.Contains("Claude (attic, added folder)"), said.Contains("Claude (attic) ")));
+        new AccountStore(root).Remove(Provider.Claude, "attic", deleteData: true);
+        Directory.Move(Path.Combine(root, "work"), Path.Combine(root, "away"));
+        (exit, said, problem) = await Attic();
+        Assert.Equal(0, exit);
+        Assert.Contains("Claude (attic, added folder)", said);
+        Assert.Contains("isn't there now", problem);
+    }
+
     [Fact]
     public void NothingOfAChatButNumbersAndNamesIsKept()
     {

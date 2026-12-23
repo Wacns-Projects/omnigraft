@@ -219,6 +219,8 @@ internal partial class TokensWindow : Window
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = this }.ShowDialog();
 
+    private void ShowPlaces(object sender, RoutedEventArgs e) => new PlacesDialog(model) { Owner = this }.ShowDialog();
+
     private async void CountAgain(object sender, RoutedEventArgs e)
     {
         if (MessageBox.Show(this, "Forget the counts and make them again from the chats still on this PC?\n\n"

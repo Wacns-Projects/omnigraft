@@ -14,7 +14,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       usage-log.txt                       a log of usage checks, only if you turn it on
-      tokens.json                         your own prices, currency and budget, and whether tokens are counted
+      tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       tokens\                             token counts, without any text
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
@@ -226,6 +226,19 @@ OmniGraft counts tokens from the records the tools already keep:
   compressed ones too.
 - **Antigravity:** saves no counts that can be read, so it is left out.
 
+The usual folders of Claude Code and Codex count as the default accounts, also when the desktop app isn't installed.
+
+With **More > Other folders** you can add `.claude` and `.codex` folders that belong to no account here, such as
+those of an old PC. They are counted like an account, also by `omnigraft tokens` and for the budget, but
+are in no list of accounts, and nothing opens them or reads their limits. Only their chats, and how long Claude Code keeps those, are read, never a sign-in.
+OmniGraft takes only folders on this PC: a path that begins with `\\`, a network drive and a folder inside Linux are
+refused before anything is read. A link is followed to the real folder first. A folder that is the same
+as, inside or around one that is counted already is refused too, and is left out later if an account begins to use it.
+Two separate copies of the same chats can't be told apart, so don't add a copy. If a folder can't be found, such as on a drive that isn't
+connected, the window says so and its last counts stay. Removing it from the list deletes its counts and leaves the
+folder as it is. If a folder and an account have the same name, `omnigraft tokens` with that name counts both, each on a line of its own.
+The list is kept in `tokens.json`.
+
 The first count reads everything, which can take a minute if there are many gigabytes.
 After that only new records are read. Records are read when you open **Tokens and cost** or choose
 **Refresh** there, when a limit resets while it is open, when you run `omnigraft tokens` and, only if you
@@ -244,7 +257,7 @@ accounts you removed. A count that is running stops. If a file can't be deleted,
 it is done, the window deletes the rest when you next open it, or says what is left. Nothing is counted after that, by the window, in the background or by
 `omnigraft tokens`, until you choose **Turn on counting** in the window. Then the chats that are still on this PC
 are counted again. Those that Claude Code deleted meanwhile are gone from the totals for good. The chats of
-Claude Code and Codex are never touched, and your prices, currency and budget stay.
+Claude Code and Codex are never touched, and your prices, currency, budget and list of folders stay.
 
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.

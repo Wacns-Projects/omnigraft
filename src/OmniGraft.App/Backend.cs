@@ -22,6 +22,8 @@ internal interface IBackend
     Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
     IReadOnlyList<Offer> ToImport();
 
+    /// Whether there are chats whose tokens could be counted.
+    bool HasChats(Account account);
     /// The tokens counted before, without looking for new ones.
     TokenCount SavedTokens(Account account);
     TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel);
@@ -87,7 +89,8 @@ internal static class TokenCounting
         {
             var count = await Task.Run(() =>
             {
-                if (again) backend.ForgetTokens(account);
+                // Without its folder, nothing could be counted again.
+                if (again && !TokenPlaces.IsGone(account)) backend.ForgetTokens(account);
                 return backend.CountTokens(account, progress, cancel);
             }, cancel);
             return isListed() ? count : null;
@@ -142,6 +145,7 @@ internal sealed class LiveBackend : IBackend
 
     /// One for all, so that only one count runs at a time.
     private TokenLog Tokens { get; } = new(AccountStore.DefaultRoot, store: new(AccountStore.DefaultRoot));
+    public bool HasChats(Account account) => TokenLog.HasChats(account);
     public TokenCount SavedTokens(Account account) => Tokens.Saved(account);
     public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
     public void ForgetTokens(Account account) => Tokens.Forget(account);

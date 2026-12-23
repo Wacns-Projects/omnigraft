@@ -30,6 +30,18 @@ public static class Files
         return info.Exists && info.Attributes.HasFlag(FileAttributes.ReparsePoint);
     }
 
+    /// The path without links, short names or made-up drives in it. The same as Full when the folder can't be found.
+    public static string Real(string path)
+    {
+        path = Full(path);
+        // Without any right to read it. Folders open only with FILE_FLAG_BACKUP_SEMANTICS.
+        using var handle = CreateFile(path, 0, 7, 0, 3, 0x02000000, 0);
+        var text = new char[short.MaxValue];
+        if (handle.IsInvalid || GetFinalPathNameByHandle(handle, text, text.Length, 0) is var length && (length <= 0 || length >= text.Length)) return path;
+        var real = new string(text, 0, length);
+        return real.StartsWith(@"\\?\UNC\") ? @"\\" + real[8..] : Full(real.StartsWith(@"\\?\") ? real[4..] : real);
+    }
+
     /// Windows won't replace a file while someone reads it, or open it while it is replaced.
     internal static T Retry<T>(Func<T> action)
     {
@@ -116,6 +128,9 @@ public static class Files
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string name, uint access, uint share, nint security,
         uint disposition, uint flags, nint template);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetFinalPathNameByHandle(SafeFileHandle handle, [Out] char[] path, int length, uint flags);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool DeviceIoControl(SafeFileHandle handle, uint code, byte[] input, int inputLength,

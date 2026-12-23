@@ -79,7 +79,7 @@ public sealed class SubscriptionsTests
         await model.LoadAsync();
         var row = model.Rows.Single(r => r.Account is { Provider: Provider.ChatGpt, Name: "research" });
         await model.SaveSubscriptionAsync(Made("Plus", 1, account: MainModel.LinkTo(row)));
-        Assert.Same(row, model.RowOf(model.Subscriptions[^1]));
+        Assert.Equal(row.FullName, model.AccountOf(model.Subscriptions[^1]));
         Assert.Null(await model.RemoveAsync(row, deleteFiles: false));
         Assert.Equal(("Plus", null), (model.Subscriptions[^1].Name, model.Subscriptions[^1].Account));
         Assert.Equal(3, model.Subscriptions.Count(s => s.Account is not null));
@@ -92,7 +92,7 @@ public sealed class SubscriptionsTests
         var (model, work) = await Loaded(backend);
         await model.SaveSubscriptionAsync(Made("Pro", 1, account: MainModel.LinkTo(work) with { Created = AppTests.Now.AddYears(-1) }));
         Assert.Equal("", work.Subscribed);
-        Assert.Null(model.RowOf(model.Subscriptions[0]));
+        Assert.Equal("", model.AccountOf(model.Subscriptions[0]));
     }
 
     [Fact]

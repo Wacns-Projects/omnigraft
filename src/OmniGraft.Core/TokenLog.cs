@@ -39,6 +39,13 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     private string PathOf(Account account) => Path.Combine(root, "tokens",
         $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(Files.Full(TokenRecords.Home(account)).ToLowerInvariant()):x16}.bin");
 
+    /// Whether the app kept any records for the account on this PC.
+    public static bool HasChats(Account account)
+    {
+        try { return Supports(account.Provider) && TokenRecords.Files(account).Any(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// What was counted before, without looking for more.
     public TokenCount Saved(Account account) => Supports(account.Provider) ? Result(Load(PathOf(account))) : new([], DateTimeOffset.MinValue);
 
@@ -55,6 +62,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, Volatile.Read(ref erased).Token);
             // Here, because it may have been turned off while this waited.
             if (TokenChoices.Load(root).Off) throw new GraftException(IsOff);
+            if (TokenPlaces.IsGone(account)) return Saved(account);
             try { return Count(account, progress, stop.Token); }
             catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw new GraftException(IsOff); }
         }
