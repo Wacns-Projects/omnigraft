@@ -364,9 +364,9 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
-    [InlineData(1, 560)]
-    [InlineData(2.25, 360)]
-    public void Open_sessions_show_their_state_and_last_steps(double scale, double width) => OnWindowThread(async () =>
+    [InlineData(1, 560, 600)]
+    [InlineData(2.25, 360, 640)] // as on a small screen
+    public void Open_sessions_show_their_state_and_last_steps(double scale, double width, double height) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;
         TextSize.Scale = scale;
@@ -374,7 +374,7 @@ public sealed partial class TokensWindowTests
         {
             var model = new AgentsModel(new DemoBackend(), () => new DemoBackend().Accounts(), () => DateTimeOffset.Now, default) { Awake = new(new DemoBackend(), () => [], () => DateTimeOffset.Now, _ => { }, default) };
             var opened = new List<Chat>();
-            var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c), Width = width };
+            var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c), Width = width, Height = height };
             window.Show();
             await Until(window, () => model.Rows.Count == 4);
             await Settle(window);

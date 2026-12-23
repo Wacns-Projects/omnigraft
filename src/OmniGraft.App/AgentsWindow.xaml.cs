@@ -25,6 +25,7 @@ internal partial class AgentsWindow : Window
         Width = Math.Min(620 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MinHeight = Math.Min(Math.Max(300, 280 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(600 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        Root.SizeChanged += (_, _) => Bar.MaxHeight = Root.ActualHeight / 2;
         timer.Tick += async (_, _) => { if (WindowState != WindowState.Minimized) await model.LookAsync(); };
         model.Told += () => { if (IsActive) MainWindow.Announce(StatusText); };
         // A row that moves gets a new container, and the keyboard goes to the list instead.

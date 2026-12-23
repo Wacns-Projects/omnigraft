@@ -133,7 +133,8 @@ public sealed class AgentWatch
             // What was cut off when Codex ended is still open in its record.
             && starts.Any(s => s.UtcDateTime <= f.File.LastWriteTimeUtc)).Select(f => f.File).ToList();
         if (recent.Count == 0) return [];
-        var chats = ChatsOf(account, recent.Select(f => (f.FullName, "")), cancel);
+        // A new record may not have been readable yet, so one that has grown to twice its size is looked for again. Helpers are never found, however often.
+        var chats = ChatsOf(account, recent.Select(f => (f.FullName, $"{System.Numerics.BitOperations.Log2((ulong)f.Length)}")), cancel);
         var found = new List<Agent>();
         foreach (var file in recent)
         {

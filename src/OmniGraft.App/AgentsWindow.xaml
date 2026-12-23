@@ -76,7 +76,9 @@
   </Window.CommandBindings>
 
   <DockPanel x:Name="Root" Background="Transparent">
-    <Border DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+    <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+      <!-- With large text on a small screen the list keeps at least half of the window, and the rest scrolls. -->
+      <ScrollViewer x:Name="Bar" Focusable="False" VerticalScrollBarVisibility="Auto" Padding="24,10">
       <StackPanel>
         <WrapPanel>
           <Button x:Name="GoButton" Content="_Go to its window" Click="Go" IsEnabled="{Binding HasSelected}" Margin="0,2,8,2" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session" />
@@ -97,6 +99,7 @@
         </WrapPanel>
         <TextBlock Text="In a terminal with several tabs, choose the tab yourself. Codex doesn’t record when it waits for you, and sessions of Antigravity aren’t listed yet." Style="{StaticResource Quiet}" Margin="0,6,0,0" />
       </StackPanel>
+      </ScrollViewer>
     </Border>
     <TextBlock x:Name="StatusText" DockPanel.Dock="Top" Text="{Binding Status}" TextWrapping="Wrap" Margin="24,14,24,4" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Status, Converter={StaticResource HasText}}" />
     <Grid>

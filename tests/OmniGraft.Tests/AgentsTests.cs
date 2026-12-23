@@ -205,6 +205,22 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void ACodexRecordThatWasOnlyBegunIsFoundSoon()
+    {
+        var account = Of(Provider.ChatGpt);
+        codex.Add(now.AddHours(-1));
+        var file = Codex(account, 1, Turn("task_started"));
+        var whole = File.ReadAllText(file);
+        File.WriteAllText(file, whole[..20]);
+        File.SetLastWriteTimeUtc(file, now.UtcDateTime);
+        Assert.Empty(watch.Look([account], default));
+        File.WriteAllText(file, whole);
+        File.SetLastWriteTimeUtc(file, now.UtcDateTime);
+        now += TimeSpan.FromSeconds(6);
+        Assert.Single(watch.Look([account], default));
+    }
+
+    [Fact]
     public void ANewConversationIsFoundSoonAndOneThatIsNotThereIsNotLookedForAgain()
     {
         var account = Of(Provider.Claude);
