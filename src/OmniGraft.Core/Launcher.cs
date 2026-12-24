@@ -175,6 +175,8 @@ public static class Launcher
     /// In our own folder that kept an open Claude from letting an update of OmniGraft in.
     public static void LeaveFolder()
     {
+        // A place that counts from the folder we are in has to stay the same one.
+        if (Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is { Length: > 0 }) Environment.SetEnvironmentVariable("OMNIGRAFT_HOME", Files.Full(AccountStore.DefaultRoot));
         try { Environment.CurrentDirectory = RealHome; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
         {
