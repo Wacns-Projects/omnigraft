@@ -143,7 +143,8 @@ internal class DemoBackend : IBackend
     public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => [];
     public StopResult StopSession(Agent agent) => StopResult.Failed;
     public bool MayBeUnseen(Agent agent) => false;
-    public Task<AgentMessage> SendMessageAsync(Agent agent, string text) => Task.FromResult<AgentMessage>(new CodexMessage(agent, text, "") { State = MessageState.Waiting });
+    public Task<AgentMessage> SendMessageAsync(Agent agent, string text) => Task.FromResult<AgentMessage>(agent.Home.Provider == Provider.Claude ? new ClaudeMessage(agent, text, "") { State = MessageState.Started } : new CodexMessage(agent, text, "") { State = MessageState.Waiting });
+    public IReadOnlyDictionary<string, string> WhyNotSay(IReadOnlyList<Agent> agents) => agents.Where(a => a.Home.Provider == Provider.Claude && hooks.Contains(a.Home.Name + HookKind.Say)).DistinctBy(a => a.Key).ToDictionary(a => a.Key, _ => "");
     public AgentMessage LookAt(AgentMessage message) => message;
     public Task<bool> TakeBackAsync(CodexMessage message) => Task.FromResult(true);
     public nint? WindowOf(Agent agent) => null;
@@ -151,7 +152,7 @@ internal class DemoBackend : IBackend
     public (nint Window, bool IsUsed) Front() => (0, true);
     public bool Mark(nint window, AgentState? state) => true;
     public IDisposable KeepAwake() => new CancellationTokenSource();
-    private readonly HashSet<string> hooks = ["workAsk", "workSay"];
+    private readonly HashSet<string> hooks = ["workAsk", "workSay", Account.DefaultName + "Say"];
     public string HookProgram => @"C:\Users\you\AppData\Local\OmniGraft\current\cli\omnigraft.exe";
     public HookLook HookOf(Account account, HookKind kind) => new(hooks.Contains(account.Name + kind) ? HookState.On : HookState.Off);
     public void SetHook(Account account, HookKind kind, bool on) { if (on) hooks.Add(account.Name + kind); else hooks.Remove(account.Name + kind); }

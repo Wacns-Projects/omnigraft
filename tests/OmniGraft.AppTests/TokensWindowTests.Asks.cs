@@ -183,6 +183,29 @@ public sealed partial class TokensWindowTests
         send.RaiseEvent(new(ButtonBase.ClickEvent));
         await Eventually(() => back.IsVisible);
         Assert.Equal(("", "Left for Codex."), (box.Text, said.Text));
+        // Files go to the session they are dropped on, and next to a session to the chosen one.
+        var list = (ListBox)window.FindName("List");
+        var last = (DependencyObject)list.ItemContainerGenerator.ContainerFromItem(model.Rows[1]);
+        Assert.Same(model.Rows[1], window.RowAt(Inside<TextBlock>(last).First()));
+        Assert.Same(model.Rows[0], window.RowAt(said));
+        Assert.Equal([@"C:\x.txt"], AgentsWindow.FilesIn(new DataObject(DataFormats.FileDrop, new[] { @"C:\x.txt" })));
+        Assert.Empty(AgentsWindow.FilesIn(new DataObject("text")));
+        DragEventArgs Drag(RoutedEvent its, UIElement on, DragDropEffects allowed)
+        {
+            var args = (DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null,
+                [new DataObject(DataFormats.FileDrop, new[] { @"C:\x.txt" }), DragDropKeyStates.None, allowed, on, new Point()], null)!;
+            args.RoutedEvent = its;
+            on.RaiseEvent(args);
+            return args;
+        }
+        var over = Drag(DragDrop.PreviewDragOverEvent, box, DragDropEffects.Copy | DragDropEffects.Move);
+        Assert.Equal((true, DragDropEffects.Copy), (over.Handled, over.Effects));
+        // A move could make the other program delete the file.
+        Assert.Equal(DragDropEffects.None, Drag(DragDrop.PreviewDropEvent, box, DragDropEffects.Move).Effects);
+        Assert.Equal("", box.Text);
+        Drag(DragDrop.PreviewDropEvent, box, DragDropEffects.Copy);
+        await Idle();
+        Assert.Equal((@"C:\x.txt ", 9), (box.Text, box.CaretIndex));
         // The session goes while something is typed.
         box.Text = "More";
         backend.Sessions = _ => [One("b")];
