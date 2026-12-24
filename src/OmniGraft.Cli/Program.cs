@@ -3,6 +3,13 @@ using System.Reflection;
 using System.Text.Json;
 using OmniGraft.Core;
 
+// Claude Code calls this, not a person. It ends well whatever happens, because any other end could count as an answer.
+if (args is ["hook", ..])
+{
+    await HookCall.RunAsync(args[1..], Console.OpenStandardInput(), Console.OpenStandardOutput());
+    return 0;
+}
+
 try
 {
     return await Dispatch(args);

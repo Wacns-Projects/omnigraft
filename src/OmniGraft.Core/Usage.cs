@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 
-[assembly: InternalsVisibleTo("OmniGraft.Tests")]
+[assembly: InternalsVisibleTo("OmniGraft.Tests"), InternalsVisibleTo("OmniGraft.AppTests")]
 
 namespace OmniGraft.Core;
 

@@ -1,0 +1,229 @@
+using System.Buffers.Binary;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+
+namespace OmniGraft.Core;
+
+/// <summary>What Claude Code wants to do. Input is exactly what the tool would get. Helper is the kind of helper agent that asks, or "".
+/// Server and Source say where a tool of an MCP server comes from, "" when Claude Code doesn't.</summary>
+public sealed record HookRequest(string Home, string Session, string Tool, JsonElement Input, string Folder, string Helper, string Mode, string Server, string Source);
+
+public enum HookDecision { None, Allow, Deny }
+
+/// <summary>None: Claude Code goes on asking by itself. Say is told to the agent with a no. Answers are those to its questions.
+/// There is no way to change what was asked for, or to allow more than this once.</summary>
+public sealed record HookAnswer(HookDecision Do, string Say = "", IReadOnlyDictionary<string, string>? Answers = null)
+{
+    public static readonly HookAnswer None = new(HookDecision.None);
+}
+
+/// <summary>The other end of the hook a person can turn on: Claude Code starts "omnigraft hook claude …" when it asks for a permission, and this
+/// asks the running app. Whatever goes wrong, it says nothing and ends well, and then Claude Code's own question is the only one.</summary>
+public static class HookCall
+{
+    public const int Longest = 1 << 20;
+    /// One byte of a request can take six between the two, such as \u0027, and some words of our own come on top.
+    private const int LongestSent = 6 * Longest + (1 << 16);
+    /// Claude Code ends the command after 600 seconds.
+    public const int Seconds = 600;
+    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300), WhileBusy = TimeSpan.FromSeconds(5);
+    private const int Version = 1;
+
+    public static string PipeName(string instance) => $"OmniGraft.App.{instance}.Ask";
+
+    /// The app beside the folder of the command.
+    public static Task RunAsync(string[] args, Stream input, Stream output) =>
+        RunAsync(args, input, output, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "OmniGraft.exe")), Patience);
+
+    internal static async Task RunAsync(string[] args, Stream input, Stream output, string app, TimeSpan patience)
+    {
+        try
+        {
+            if (args is not ["claude", { Length: 16 } instance, { Length: 16 } home] || !(instance + home).All(char.IsAsciiHexDigit)) return;
+            if (await ReadAllAsync(input) is not { } bytes) return;
+            using var asked = JsonDocument.Parse(bytes);
+            if (Request(asked.RootElement, home) is not { } request) return;
+
+            using var pipe = new NamedPipeClientStream(".", PipeName(instance), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await ConnectAsync(pipe, PipeName(instance));
+            // Before a word is said.
+            if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var server) || !IsProgram((int)server, app)) return;
+            using var late = new CancellationTokenSource(patience);
+            await SendAsync(pipe, Write(request), late.Token);
+            if (await ReceiveAsync(pipe, late.Token) is { } answer && Decision(request, ReadAnswer(answer)) is { } decision) { await output.WriteAsync(decision); await output.FlushAsync(); }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+    }
+
+    /// The app takes one after the other, and is slower on a busy PC. When it doesn't run, Claude Code isn't held up.
+    private static async Task ConnectAsync(NamedPipeClientStream pipe, string name)
+    {
+        try
+        {
+            using var soon = new CancellationTokenSource(ToConnect);
+            await pipe.ConnectAsync(soon.Token);
+        }
+        catch (OperationCanceledException) when (WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != 2)
+        {
+            using var later = new CancellationTokenSource(WhileBusy);
+            await pipe.ConnectAsync(later.Token);
+        }
+    }
+
+    private static async Task<byte[]?> ReadAllAsync(Stream input)
+    {
+        using var all = new MemoryStream();
+        var part = new byte[1 << 16];
+        while (await input.ReadAsync(part) is > 0 and var read)
+        {
+            if (all.Length + read > Longest) return null;
+            all.Write(part, 0, read);
+        }
+        return all.ToArray();
+    }
+
+    /// Null when it is nothing to be asked about here. In these modes Claude Code never asks, and only wants to know whether to refuse.
+    internal static HookRequest? Request(JsonElement asked, string home) =>
+        asked.Field("hook_event_name").Text() == "PermissionRequest" && asked.Field("session_id").Text() is { Length: > 0 } session && asked.Field("tool_name").Text() is { Length: > 0 } tool
+        && asked.Field("tool_input") is { ValueKind: JsonValueKind.Object } input && (asked.Field("permission_mode").Text() ?? "") is not ("dontAsk" or "bypassPermissions") and var mode
+            ? new(home, session, tool, input, asked.Field("cwd").Text() ?? "", asked.Field("agent_type").Text() ?? "", mode,
+                asked.Field("mcp_server")?.Field("name").Text() ?? "", asked.Field("mcp_server")?.Field("source").Text() ?? "") : null;
+
+    /// What Claude Code reads. Null for no decision.
+    internal static byte[]? Decision(HookRequest request, HookAnswer answer)
+    {
+        if (answer.Do == HookDecision.None) return null;
+        return Json(json =>
+        {
+            json.WriteStartObject("hookSpecificOutput");
+            json.WriteString("hookEventName", "PermissionRequest");
+            json.WriteStartObject("decision");
+            json.WriteString("behavior", answer.Do == HookDecision.Allow ? "allow" : "deny");
+            if (answer.Do == HookDecision.Deny) json.WriteString("message", answer.Say.Length > 0 ? answer.Say : "The user denied this in OmniGraft.");
+            // Claude Code wants these two back with the answer. Everything else is never sent, so that what runs is what was asked for.
+            else if (request.Tool is "AskUserQuestion" or "ExitPlanMode")
+            {
+                json.WriteStartObject("updatedInput");
+                foreach (var its in request.Input.EnumerateObject()) if (its.Name != "answers" || request.Tool != "AskUserQuestion") its.WriteTo(json);
+                if (request.Tool == "AskUserQuestion")
+                {
+                    json.WriteStartObject("answers");
+                    foreach (var (question, choice) in answer.Answers ?? new Dictionary<string, string>()) json.WriteString(question, choice);
+                    json.WriteEndObject();
+                }
+                json.WriteEndObject();
+            }
+            json.WriteEndObject();
+            json.WriteEndObject();
+        });
+    }
+
+    internal static byte[] Write(HookRequest request) => Json(json =>
+    {
+        json.WriteNumber("v", Version);
+        json.WriteString("home", request.Home);
+        json.WriteString("session", request.Session);
+        json.WriteString("tool", request.Tool);
+        json.WritePropertyName("input");
+        request.Input.WriteTo(json);
+        json.WriteString("folder", request.Folder);
+        json.WriteString("helper", request.Helper);
+        json.WriteString("mode", request.Mode);
+        json.WriteString("server", request.Server);
+        json.WriteString("source", request.Source);
+    });
+
+    /// Null when it isn't one of ours.
+    public static HookRequest? ReadRequest(byte[] bytes)
+    {
+        try
+        {
+            using var read = JsonDocument.Parse(bytes);
+            var all = read.RootElement;
+            string Text(string name) => all.Field(name).Text() ?? "";
+            return all.Field("v").Number() == Version && all.Field("input") is { ValueKind: JsonValueKind.Object } input && Text("home").Length > 0 && Text("session").Length > 0 && Text("tool").Length > 0
+                ? new(Text("home"), Text("session"), Text("tool"), input.Clone(), Text("folder"), Text("helper"), Text("mode"), Text("server"), Text("source")) : null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    public static byte[] Write(HookAnswer answer) => Json(json =>
+    {
+        json.WriteNumber("v", Version);
+        json.WriteString("do", answer.Do switch { HookDecision.Allow => "allow", HookDecision.Deny => "deny", _ => "none" });
+        json.WriteString("say", answer.Say);
+        json.WriteStartObject("answers");
+        foreach (var (question, choice) in answer.Answers ?? new Dictionary<string, string>()) json.WriteString(question, choice);
+        json.WriteEndObject();
+    });
+
+    internal static HookAnswer ReadAnswer(byte[] bytes)
+    {
+        using var read = JsonDocument.Parse(bytes);
+        var all = read.RootElement;
+        return all.Field("v").Number() != Version ? HookAnswer.None : new(all.Field("do").Text() switch { "allow" => HookDecision.Allow, "deny" => HookDecision.Deny, _ => HookDecision.None }, all.Field("say").Text() ?? "",
+            all.Field("answers") is { ValueKind: JsonValueKind.Object } answers ? answers.EnumerateObject().Where(a => a.Value.ValueKind == JsonValueKind.String).ToDictionary(a => a.Name, a => a.Value.GetString()!) : null);
+    }
+
+    private static byte[] Json(Action<Utf8JsonWriter> write)
+    {
+        using var all = new MemoryStream();
+        using (var json = new Utf8JsonWriter(all)) { json.WriteStartObject(); write(json); json.WriteEndObject(); }
+        return all.ToArray();
+    }
+
+    /// Four bytes with the length, then that many.
+    public static async Task SendAsync(Stream pipe, byte[] message, CancellationToken stop)
+    {
+        var all = new byte[4 + message.Length];
+        BinaryPrimitives.WriteInt32LittleEndian(all, message.Length);
+        message.CopyTo(all, 4);
+        await pipe.WriteAsync(all, stop);
+        await pipe.FlushAsync(stop);
+    }
+
+    /// Null when the other side ended, or sends more than anything of ours is.
+    public static async Task<byte[]?> ReceiveAsync(Stream pipe, CancellationToken stop)
+    {
+        var length = new byte[4];
+        if (await pipe.ReadAtLeastAsync(length, 4, false, stop) < 4) return null;
+        var size = BinaryPrimitives.ReadInt32LittleEndian(length);
+        if (size is <= 0 or > LongestSent) return null;
+        var message = new byte[size];
+        return await pipe.ReadAtLeastAsync(message, size, false, stop) < size ? null : message;
+    }
+
+    /// The program that called, when it is the one expected, and the one that started it.
+    public static (int Process, DateTimeOffset Started)? CallerOf(NamedPipeServerStream pipe, string helper)
+    {
+        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || !IsProgram((int)client, helper)) return null;
+        try
+        {
+            using var its = Process.GetProcessById((int)client);
+            if (NtQueryInformationProcess(its.SafeHandle, 0, out var about, Marshal.SizeOf<Basic>(), out _) != 0) return null;
+            using var parent = Process.GetProcessById((int)about.Parent);
+            // The number of one that ended can belong to a newer program.
+            return parent.StartTime <= its.StartTime ? (parent.Id, parent.StartTime) : null;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
+    }
+
+    private static bool IsProgram(int process, string path)
+    {
+        try
+        {
+            using var its = Process.GetProcessById(process);
+            return its.MainModule?.FileName is { } file && Files.Same(file, path);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return false; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Basic { public nint Exit, Block, Affinity, Priority, Id, Parent; }
+    [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(SafeHandle process, int what, out Basic about, int size, out int written);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool WaitNamedPipe(string name, uint milliseconds);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeServerProcessId(SafeHandle pipe, out uint process);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeClientProcessId(SafeHandle pipe, out uint process);
+}
