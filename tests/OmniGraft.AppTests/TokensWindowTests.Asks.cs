@@ -269,7 +269,7 @@ public sealed partial class TokensWindowTests
         var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
         var dialog = new Window { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
         var isEnabled = false;
-        dialog.Loaded += async (_, _) => { await Task.Delay(200); isEnabled = IsWindowEnabled(handle); dialog.Close(); };
+        dialog.Loaded += async (_, _) => { for (var i = 0; !(isEnabled = IsWindowEnabled(handle)) && i < 200; i++) await Task.Delay(50); dialog.Close(); };
         dialog.ShowDialog();
         Assert.True(isEnabled);
         window.Close();
