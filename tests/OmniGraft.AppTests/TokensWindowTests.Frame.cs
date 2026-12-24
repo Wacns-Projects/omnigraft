@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -22,12 +23,33 @@ public sealed partial class TokensWindowTests
         before?.Invoke(model);
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
-        var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = height };
+        var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        LetGrow(window);
+        (window.Width, window.Height) = (width, height);
         window.Show();
         SetActiveWindow(new WindowInteropHelper(window).Handle);
         await Settle(window);
         return (model, window);
     }
+
+    /// Windows keeps a window about as small as the screen, and GitHub's is 1024 wide.
+    private static void LetGrow(Window window) => HwndSource.FromHwnd(new WindowInteropHelper(window).EnsureHandle()).AddHook((nint _, int message, nint _, nint sizes, ref bool _) =>
+    {
+        // WM_GETMINMAXINFO, whose fifth point is the largest size.
+        if (message == 0x24) { Marshal.WriteInt32(sizes, 32, 10_000); Marshal.WriteInt32(sizes, 36, 10_000); }
+        return 0;
+    });
+
+    [Fact]
+    public void A_window_here_can_be_larger_than_the_screen() => OnWindowThread(async () =>
+    {
+        var (_, window) = await OpenFrame(width: SystemParameters.MaximumWindowTrackWidth + 300);
+        Assert.Equal(SystemParameters.MaximumWindowTrackWidth + 300, window.ActualWidth, 1.0);
+        window.Width += 200;
+        await Settle(window);
+        Assert.Equal(SystemParameters.MaximumWindowTrackWidth + 500, window.ActualWidth, 1.0);
+        window.Close();
+    });
 
     /// The fill of a chosen row can't be told from the others in high contrast, and cards have a fill of their own.
     [Theory]
