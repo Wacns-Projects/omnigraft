@@ -369,4 +369,28 @@ public sealed class LimitAlertsTests
         model.MuteSounds = true;
         Assert.Equal(Settings.Silent, model.Heard("x.wav"));
     }
+
+    [Fact]
+    public async Task While_OmniGraft_is_in_front_limits_are_held_back_if_wanted_and_the_program_still_runs()
+    {
+        var model = await Loaded(s => (s.RunsCommand, s.CommandProgram) = (true, @"C:\Tools\notify.exe"));
+        var front = true;
+        model.IsInFront = () => front;
+        // Off at first.
+        Assert.Single(await Read(model, Five(4)));
+        told.Clear();
+        model.QuietInFront = true;
+        Assert.Empty(await Read(model, Five(0), Week(3)));
+        await Until(() => backend.LimitEvents.Count == 3);
+        Assert.StartsWith("2 notifications are held back", model.FrontState);
+        // The quiet hours have nothing to do with it, and sounds stay on.
+        Assert.Equal(("", "x.wav"), (model.QuietState, model.Heard("x.wav")));
+        model.TellHeld();
+        Assert.Empty(told);
+        front = false;
+        model.TellHeld();
+        model.TellHeld();
+        Assert.StartsWith("While you used OmniGraft: ", Assert.Single(told));
+        Assert.Equal("", model.FrontState);
+    }
 }

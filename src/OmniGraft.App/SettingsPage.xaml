@@ -218,12 +218,24 @@
               </StackPanel>
             </local:SettingLine>
           </local:SettingCard>
+          <local:SettingCard Heading="While you use OmniGraft">
+            <local:SettingLine Text="Hold notifications about limits back" Note="While its window is in front. They come when you use another program, after 5 minutes at the latest.">
+              <CheckBox x:Name="FrontSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietInFront}" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="FrontState" Text="{Binding FrontState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FrontState, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+          </local:SettingCard>
           <local:SettingCard Heading="Sound">
             <local:SettingLine Text="Sound of notifications" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
               <WrapPanel>
                 <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding LimitSoundChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding LimitSound}" />
-                <Button Content="Play" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2" AutomationProperties.Name="Play the sound" />
+                <Button Content="Play" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
+                <Button Content="Choose a file…" Click="ChooseLimitSound" Margin="0,2" AutomationProperties.Name="Choose a sound file for limits" AutomationProperties.HelpText="A .wav file" />
               </WrapPanel>
+              <local:SettingLine.Below>
+                <TextBlock x:Name="LimitSoundState" Text="{Binding LimitSoundState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitSoundState, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Mute every sound of OmniGraft" Note="Notifications are still shown, also those about agents">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MuteSounds}" />

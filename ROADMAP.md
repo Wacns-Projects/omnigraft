@@ -52,7 +52,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.9 | Dictation | Done |
 | 0.6.0 | Clearer bars, icons and sounds | Done |
 | 0.5 | Claude extras | 19 |
-| 0.6 | Widgets and smarter alerts | 9 |
+| 0.6 | Widgets and smarter alerts | 8 |
 | 0.7 | Account care and moving to another PC | 53 |
 | 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -404,6 +404,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Explain the mark on the bars in words**: Says above the bars what the mark is, on Accounts, in the panel by the clock, on Usage and in the window of a limit. Screen readers hear its value on each bar.
 - [x] **Tray icon styles and contents**: Adds a letter with a bar or a ring to the logo and the percentage, and lets you choose the limit or show an icon for each of up to four accounts.
+- [x] **Own sound files, and quiet while you look**: Takes a .wav file of your own for notifications about limits, and can hold them back while OmniGraft is in front.
 
 ## 0.5: Claude extras
 
@@ -431,7 +432,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [ ] **Alert before a sign-in expires**: Warns ahead of an account's sign-in running out. The apps renew short ones themselves, so only for a real end.
 - [ ] **Alerts by message service**: Sends limit alerts through a messaging service.
-- [ ] **Own sound files, and quiet while you look**: Takes a sound file of your own for notifications about limits, and holds them back while OmniGraft is in front.
 - [ ] **Usage of the app in front on the taskbar**: Shows the account you are using, its limits and its chat title beside the clock, or in the tray icon.
 - [ ] **Edge panel with usage rings**: Shows a slim panel at a chosen screen edge with a ring per account, details on hover, and its own size and look.
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.

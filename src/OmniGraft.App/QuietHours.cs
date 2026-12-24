@@ -19,8 +19,8 @@ internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
     }
 }
 
-/// <summary>A notification that came in quiet hours. Its times are kept apart, because "tomorrow" is another day after midnight.</summary>
-internal sealed record HeldNotice(DateTimeOffset At, string Title, string Text, IReadOnlyList<HeldTime>? Times = null, Place About = Place.Accounts)
+/// <summary>A notification that was held back, in quiet hours or because OmniGraft was in front. Its times are kept apart, because "tomorrow" is another day after midnight.</summary>
+internal sealed record HeldNotice(DateTimeOffset At, string Title, string Text, IReadOnlyList<HeldTime>? Times = null, Place About = Place.Accounts, bool InFront = false)
 {
     public string Worded(DateTimeOffset now) => string.Join(" ", (Times ?? []).Select(t => t.Text(At, now)).Prepend(Text));
 }
@@ -31,6 +31,8 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     /// Windows shows 255 characters.
     private const int Fits = 250;
     private const int Most = 100;
+    /// Somebody who left the PC with OmniGraft in front still hears of it.
+    private static readonly TimeSpan InFrontAtMost = TimeSpan.FromMinutes(5);
     /// Those that mean nothing after a restart, or whose text shouldn't be saved, as it can name a conversation.
     private readonly List<HeldNotice> brief = [];
 
@@ -38,13 +40,20 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     public static bool Covers(int from, int to, TimeSpan time) => time.TotalMinutes is var at && (from <= to ? at >= from && at < to : at >= from || at < to);
     public bool IsOn => settings.QuietAtNight && Covers(settings.QuietFrom, settings.QuietTo, now().TimeOfDay);
     public int Count => settings.Held.Count + brief.Count;
+    public int CountInFront => settings.Held.Count(h => h.InFront);
+    /// Whether the person is using a window of OmniGraft. Only asked for notifications about limits, which can be seen there.
+    public Func<bool> IsInFront { get; init; } = () => false;
+    public bool IsLooking => settings.QuietInFront && IsInFront();
+    /// What the quiet hours held doesn't wait any longer for that.
+    private bool Waits => IsOn || settings.Held.Concat(brief).All(h => h.InFront && (now() - h.At).Duration() < InFrontAtMost) && IsLooking;
 
     /// Whether it was held back. With keep, it is among the settings, which the caller saves.
-    public bool Hold(string title, string text, bool keep, IReadOnlyList<HeldTime>? times = null, Place about = Place.Accounts)
+    public bool Hold(string title, string text, bool keep, IReadOnlyList<HeldTime>? times = null, Place about = Place.Accounts, bool aboutLimit = false)
     {
-        if (!IsOn) return false;
+        var quiet = IsOn;
+        if (!quiet && !(aboutLimit && IsLooking)) return false;
         var list = keep ? settings.Held : brief;
-        list.Add(new(now(), title, text, times, about));
+        list.Add(new(now(), title, text, times, about, !quiet));
         if (list.Count > Most) list.RemoveAt(0);
         return true;
     }
@@ -55,7 +64,7 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     /// The next notification for what was held, with as much as fits in one. Null when there is none, or it is still quiet.
     public (string Title, string Text)? Next()
     {
-        if (Count == 0 || IsOn) return null;
+        if (Count == 0 || Waits) return null;
         var all = settings.Held.Concat(brief).OrderBy(h => h.At).ToList();
         var taken = new List<HeldNotice>();
         var text = "";
@@ -68,6 +77,6 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
         }
         NextWasAbout = taken.Select(h => h.About).Distinct().ToList() is [var one] ? one : Place.Accounts;
         foreach (var held in taken) if (!settings.Held.Remove(held)) brief.Remove(held);
-        return (all.Count == 1 ? all[0].Title : "In your quiet hours", text);
+        return (all.Count == 1 ? all[0].Title : taken.All(h => h.InFront) ? "While you used OmniGraft" : taken.Any(h => h.InFront) ? "Held back for you" : "In your quiet hours", text);
     }
 }

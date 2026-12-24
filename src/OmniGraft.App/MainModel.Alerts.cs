@@ -5,9 +5,9 @@ namespace OmniGraft.App;
 /// What is told about limits, when, and what else it starts.
 internal sealed partial class MainModel
 {
-    public QuietHours Quiet => field ??= new(Settings, now);
-    /// Set by the running app only, so that a picture or a test is never heard. Takes what Tray.Play does.
-    public Action<string> PlaySound { get; set; } = _ => { };
+    public QuietHours Quiet => field ??= new(Settings, now) { IsInFront = () => IsInFront() };
+    /// Whether the person is using a window of OmniGraft. Set by the running app.
+    public Func<bool> IsInFront { get; set; } = () => false;
 
     public bool AlertWhenTooFast { get => Settings.AlertWhenTooFast; set => Choose(() => Settings.AlertWhenTooFast = value); }
     public bool AlertWhenMuchLeft { get => Settings.AlertWhenMuchLeft; set => Choose(() => Settings.AlertWhenMuchLeft = value); }
@@ -15,12 +15,6 @@ internal sealed partial class MainModel
     public bool AlertsAtAll => Settings.AlertBelow != 0 || Settings.OwnLevels.Any(l => l.Below != "0");
     public void ChooseLevel(AccountLink? account, bool isLong, string below) => Choose(() => Levels.Choose(Settings, account, isLong, below));
 
-    /// A list without the saved choice hands back null.
-    public string? LimitSound { get => Settings.LimitSound; set { if (value is not null) Choose(() => Settings.LimitSound = value); } }
-    public IReadOnlyList<Choice<string>> LimitSoundChoices => WindowsSounds.Choices(Settings.LimitSound);
-    public bool HasLimitSound => Settings.LimitSound != Settings.Silent;
-    public void TryLimitSound() => PlaySound(WindowsSounds.ToTry(Settings.LimitSound));
-    public bool MuteSounds { get => Settings.MuteSounds; set => Choose(() => Settings.MuteSounds = value); }
     /// The chosen sound, or none while it should be quiet.
     public string Heard(string sound) => Settings.MuteSounds || Quiet.IsOn ? Settings.Silent : sound;
 
@@ -32,6 +26,12 @@ internal sealed partial class MainModel
     public string QuietState => !Settings.QuietAtNight ? "" : Settings.QuietFrom == Settings.QuietTo ? "Choose two different times. Until then, nothing is held back."
         : !Quiet.IsOn ? "" : $"It is quiet now, until {new TimeOnly(Settings.QuietTo / 60, Settings.QuietTo % 60):t}."
             + (Quiet.Count switch { 0 => "", 1 => " 1 notification is held back.", var n => $" {n} notifications are held back." });
+
+    public bool QuietInFront { get => Settings.QuietInFront; set => Choose(() => Settings.QuietInFront = value); }
+    public string FrontState => Quiet.IsOn || !Quiet.IsLooking ? "" : Quiet.CountInFront switch
+    {
+        0 => "", 1 => "1 notification is held back until you use another program.", var n => $"{n} notifications are held back until you use another program.",
+    };
 
     /// Holds a notification back in quiet hours. One that isn't kept is forgotten when OmniGraft quits.
     public bool HoldsBack(string title, string text, bool keep, Place about = Place.Accounts)
@@ -53,9 +53,11 @@ internal sealed partial class MainModel
         // .NET keeps the time zone it started with, and would hold the quiet hours of the old one after a journey.
         TimeZoneInfo.ClearCachedData();
         Changed(nameof(QuietState));
+        Changed(nameof(FrontState));
         if (Quiet.Next() is not var (title, text)) return;
         SaveSettings();
         Changed(nameof(QuietState));
+        Changed(nameof(FrontState));
         Raise(title, text, Quiet.NextWasAbout);
     }
 
@@ -69,9 +71,9 @@ internal sealed partial class MainModel
         if (expires && row.SavedResets is { FirstExpires: { } end } saved)
             told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.Name}: {SavedCount(saved)}", [Expiry(saved, end)]),
                 new(LimitEvent.ResetExpires, row.Account.Provider, listed.Name) { Expires = end }));
-        var shown = told.Select(t => t.Notice).Where(n => !Quiet.Hold(n.Title, n.Text, keep: true, n.Times)).ToList();
+        var shown = told.Select(t => t.Notice).Where(n => !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true)).ToList();
         if (marked || told.Count > 0) SaveSettings();
-        if (told.Count > shown.Count) Changed(nameof(QuietState));
+        if (told.Count > shown.Count) { Changed(nameof(QuietState)); Changed(nameof(FrontState)); }
         foreach (var notice in shown) Raise(notice.Title, notice.Worded(notice.At), Place.Accounts);
         if (!Settings.RunsCommand || told.Count == 0) return;
         // Here and not at each program: one that isn't there fails at once, before the next one is in the queue.
