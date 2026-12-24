@@ -191,6 +191,17 @@ public class ClaudeUpdateTests
         <EventData><Data Name='DeploymentOperation'>{operation}</Data><Data Name='Path'>{family}</Data><Data Name='Flags'>{flags}</Data><Data Name='FlagsHigh'>0</Data><Data Name='CallingProcess'>claude.exe</Data></EventData></Event>
         """;
 
+    [Theory]
+    [InlineData("11:59:55", false, true)]
+    [InlineData("12:00:01", true, true)]
+    [InlineData("12:00:01", false, false)]
+    public void AMainClaudeThatThePersonClosedJustBeforeIsAStrayOneToo(string mainEnded, bool asked, bool isStray)
+    {
+        ClaudeExit[] exits = [Ended(Main, mainEnded) with { Asked = asked }, Ended(Work, "12:00:01")];
+        var step = Next("12:00:20", exits, ["12:00:00"], "12:00:10", [Runs(Main, "12:00:12")]);
+        Assert.Equal((UpdateMove.Open, "work", isStray), (step.Move, Names(step.Open), step.Stray is not null));
+    }
+
     [Fact]
     public void TheLogTellsWhenClaudeIsInstalledAndClosedForIt()
     {

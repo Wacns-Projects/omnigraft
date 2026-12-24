@@ -62,7 +62,8 @@ public static class ClaudeUpdate
         // One that came back, in whatever way, and isn't open any more was closed by the person.
         closed.RemoveAll(e => !facts.Open.Any(r => IsSame(r.Account, e.Account)) && CameBack(e, facts));
         var main = facts.Open.FirstOrDefault(r => r.Account.IsDefault);
-        var mainWasOpen = facts.Exits.Any(e => e.Account.IsDefault);
+        // One that the person had closed just before counts as closed.
+        var mainWasOpen = byInstall.Any(e => e.Account.IsDefault);
         var missing = closed.Where(e => !facts.Open.Any(r => IsSame(r.Account, e.Account)) && !facts.Tried.Any(a => IsSame(a, e.Account))).ToList();
         var due = missing.Where(e => facts.Now >= (e.At > facts.InstalledSince ? e.At : facts.InstalledSince)
             + (e.Account.Imported || mainWasOpen && main is null ? OthersOpenWithin : OpensAfter)).ToList();
