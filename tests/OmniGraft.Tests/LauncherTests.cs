@@ -95,6 +95,18 @@ public sealed class LauncherTests : IDisposable
         HasOnly(Launcher.CliPlan(Extra(Provider.ChatGpt), "codex.exe", []), ("CODEX_HOME", Home));
     }
 
+    [Theory]
+    [InlineData(64, 'x', false)]
+    [InlineData(65, 'x', true)]
+    [InlineData(64, 'é', true)] // It counts bytes, not letters.
+    public void CodexDoesWithoutItsServerWhenThatCouldNotStart(int length, char letter, bool without)
+    {
+        string[] args = ["resume", "x"];
+        var codex = Extra(Provider.ChatGpt) with { HomeDir = @"C:\".PadRight(length, letter) };
+        Assert.Equal(without ? ["-c", "features.daemon_auto_start=false", .. args] : args, Launcher.ForTerminal(codex, args));
+        Assert.Equal(args, Launcher.ForTerminal(codex with { Provider = Provider.Claude }, args));
+    }
+
     [Fact]
     public void AntigravityPlans()
     {

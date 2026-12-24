@@ -34,7 +34,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.11 | Limits without interrupting Antigravity | Done |
 | 0.4.12 | Exact word from Codex | Done |
 | 0.4.13 | Messages to Codex | Done |
-| 0.4.14 | More from running agents | 3 |
+| 0.4.14 | Codex in long folders | Done |
+| 0.4.15 | Codex’s background server | 2 |
+| 0.4.16 | More from running agents | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -292,9 +294,21 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 - [x] **Send a message to a running session of Codex**: Leaves a text for a session that is open in a terminal. Codex takes it when its turn is over. Says when it started on it, answered or couldn’t, and can take it back before.
 
-## 0.4.14: More from running agents
+## 0.4.14: Codex in long folders
 
-- [ ] **Send a message to a running session of Claude Code**: Hands over a text or the place of a file. Claude is told that it comes from another session, so it can't approve anything.
+- [x] **Codex starts in long folders too**: Starts Codex without its background server when the path of the account's folder is too long for it. Codex closed by itself there.
+
+## 0.4.15: Codex's background server
+
+Codex often runs its sessions in a server in the background, also when it is started in a terminal.
+
+- [ ] **Know when Codex waits there**: Asks that server on this PC whether a session works, has finished or waits for you.
+- [ ] **Send messages to sessions there**: Only when it is certain that a terminal shows the session, so that nothing runs unseen.
+
+## 0.4.16: More from running agents
+
+- [ ] **Send a message to a running session of Claude Code**: Hands over a text. Claude is told that it comes from another session. It can't answer a question of Claude's, but Claude may act on it with the permissions the session has.
+- [ ] **Hand a file to a running session**: Drops the place of a file into the message.
 - [ ] **Allow or deny Codex from outside the app**: The small window for permissions of Codex too, when you turn that on. Codex offers no way to answer its questions and plans.
 - [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done.
 
