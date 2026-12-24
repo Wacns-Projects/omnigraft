@@ -94,6 +94,19 @@ public sealed class AskModelTests
     }
 
     [Fact]
+    public void Only_an_answer_that_counts_is_said_to_be_sent()
+    {
+        for (var i = 0; i < 3000; i++)
+        {
+            var model = AskModel.Of(OfCodex("dir"), "work")!;
+            model.Unlock();
+            model.SeenAll();
+            Parallel.Invoke(model.Allow, model.HandBack);
+            Assert.Equal(Answer(model).Do == HookDecision.Allow, model.IsAnswered);
+        }
+    }
+
+    [Fact]
     public void Denying_needs_no_reading_and_closing_is_no_answer()
     {
         var model = Made("Bash", new { command = "dir" });

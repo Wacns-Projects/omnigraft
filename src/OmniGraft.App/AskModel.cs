@@ -225,11 +225,15 @@ internal sealed class AskModel : Observable
 
     private void Finish(HookAnswer answer)
     {
-        if (answered.Task.IsCompleted) return;
         var isSent = IsCodex && answer.Do != HookDecision.None;
-        // Before anybody gets the answer, or this could take the place of what came of it.
-        if (isSent) said = "Sending…";
-        answered.TrySetResult(answer);
+        // Codex can give up at the same moment, and then only one of the two may count.
+        lock (answered)
+        {
+            if (answered.Task.IsCompleted) return;
+            // Before anybody gets the answer, or this could take the place of what came of it.
+            if (isSent) said = "Sending…";
+            answered.TrySetResult(answer);
+        }
         if (isSent) Changed("");
     }
 
