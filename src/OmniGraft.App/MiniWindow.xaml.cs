@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -13,9 +14,13 @@ namespace OmniGraft.App;
 internal partial class MiniWindow : Window
 {
     public static readonly DependencyProperty IsWideProperty = DependencyProperty.Register(nameof(IsWide), typeof(bool), typeof(MiniWindow));
+    public static readonly DependencyProperty NameWidthProperty = DependencyProperty.Register(nameof(NameWidth), typeof(double), typeof(MiniWindow), new(LongestName));
     private const int StartWidth = 300, Gap = 24;
+    private const double LongestName = 110;
 
     private readonly MainModel model;
+    /// The lines on screen, one for each limit.
+    private readonly HashSet<Grid> shown = [];
     private readonly DispatcherTimer settled = new() { Interval = TimeSpan.FromSeconds(1) };
     /// Runs after a move that wasn't a drag. When Windows did it because a screen is gone, it tells so within this time.
     private readonly DispatcherTimer moved = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -53,6 +58,7 @@ internal partial class MiniWindow : Window
             // It grows downwards when there is more to show.
             if (heightBefore is null && fitted && !moved.IsEnabled && SizeToContent == SizeToContent.Height) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Place);
         };
+        LayoutUpdated += (_, _) => FitNames();
         SourceInitialized += (_, _) =>
         {
             var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)!;
@@ -64,6 +70,29 @@ internal partial class MiniWindow : Window
     }
 
     public bool IsWide { get => (bool)GetValue(IsWideProperty); set => SetValue(IsWideProperty, value); }
+    /// How long the name of a limit can be. What is left of the limit is what matters, so a long name is cut first.
+    public double NameWidth { get => (double)GetValue(NameWidthProperty); set => SetValue(NameWidthProperty, value); }
+
+    private void LineCame(object sender, RoutedEventArgs e)
+    {
+        shown.Add((Grid)sender);
+        // That can be after the last layout.
+        FitNames();
+    }
+
+    private void LineWent(object sender, RoutedEventArgs e) => shown.Remove((Grid)sender);
+
+    private void FitNames()
+    {
+        // All lines have the same columns. The figures don't depend on the names, so this settles at once.
+        if (shown.FirstOrDefault(l => l.IsVisible && l.ActualWidth > 0) is not { } line) return;
+        var columns = line.ColumnDefinitions;
+        // Not the width of the line itself, which grows with what is in it.
+        var margin = ((FrameworkElement)Scroller.Content).Margin;
+        var space = Scroller.ViewportWidth - margin.Left - margin.Right - columns[2].ActualWidth - columns[3].ActualWidth - columns[1].MinWidth - ((FrameworkElement)line.Children[0]).Margin.Right;
+        var width = Math.Clamp(space, 20, LongestName);
+        if (Math.Abs(width - NameWidth) > 0.1) NameWidth = width;
+    }
 
     /// Keeps it on screen for as long as the person wants it there. OmniGraft's own end closes it without a word about that.
     public static void Follow(MainModel model, Func<bool> quitting)

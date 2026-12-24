@@ -294,6 +294,33 @@ public sealed partial class TokensWindowTests
         finally { TextSize.Scale = before; }
     });
 
+    /// The scroll bar takes room too, on a small screen above all.
+    [Theory]
+    [InlineData(1, 230)]
+    [InlineData(1, 300)]
+    [InlineData(1, 460)]
+    [InlineData(2.25, 230)]
+    [InlineData(2.25, 460)]
+    public void A_long_name_of_a_limit_leaves_room_for_what_is_left(double scale, double width) => OnWindowThread(() => WithText(scale, async () =>
+    {
+        var model = await Demo();
+        model.SaveLimitChoices(model.LimitChoices().Select(c => c with { Label = "Everything I use in a whole week" }));
+        model.MiniLimits = MiniLimits.Choices(model).Select(c => c.Limit).ToList();
+        var window = new MiniWindow(model) { Left = -20_000, Top = 0, Width = width * scale, MaxHeight = 200 * scale };
+        window.Show();
+        await Settle(window);
+        var scroller = (ScrollViewer)window.FindName("Scroller");
+        Assert.Equal(Visibility.Visible, scroller.ComputedVerticalScrollBarVisibility);
+        var content = (FrameworkElement)scroller.Content;
+        var texts = Inside<TextBlock>(content).Where(t => t.IsVisible && t.DataContext is LimitRow && t.ActualWidth > 0).ToList();
+        Assert.Contains(texts, t => t.Text.StartsWith("Everything"));
+        foreach (var text in texts) Assert.InRange(text.TransformToAncestor(content).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
+        foreach (var bar in Inside<ProgressBar>(content)) Assert.True(bar.ActualWidth >= 29, $"{bar.ActualWidth}");
+        // Enough of it to tell it from others.
+        Assert.All(texts.Where(t => t.Text.StartsWith("Everything")), t => Assert.True(t.ActualWidth >= 45, $"{t.ActualWidth}"));
+        window.Close();
+    }));
+
     [Fact]
     public void The_small_window_opens_and_closes_with_its_choice() => OnWindowThread(async () =>
     {

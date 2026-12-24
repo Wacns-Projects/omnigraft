@@ -11,14 +11,14 @@
       </ResourceDictionary.MergedDictionaries>
       <!-- The time of a reset has room only in a wide window. Otherwise it is in the hint. -->
       <DataTemplate DataType="{x:Type local:LimitRow}">
-        <Grid Margin="0,2" ToolTip="{Binding Spoken}" Background="Transparent">
+        <Grid Margin="0,2" ToolTip="{Binding Spoken}" Background="Transparent" Loaded="LineCame" Unloaded="LineWent">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" SharedSizeGroup="MiniName" />
             <ColumnDefinition Width="*" MinWidth="30" />
             <ColumnDefinition Width="Auto" SharedSizeGroup="MiniLeft" />
             <ColumnDefinition Width="Auto" SharedSizeGroup="MiniResets" />
           </Grid.ColumnDefinitions>
-          <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="110" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+          <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="{Binding NameWidth, ElementName=Self}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
           <ProgressBar Grid.Column="1" Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}" AutomationProperties.Name="{Binding Spoken}" />
           <TextBlock Grid.Column="2" Text="{Binding LeftText}" FontSize="12" Margin="10,0,0,0">
             <TextBlock.Style>
