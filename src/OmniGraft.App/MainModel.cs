@@ -53,7 +53,7 @@ internal sealed class MainModel : Observable
         Settings = backend.LoadSettings();
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
-        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking };
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         OrderGroups();
     }

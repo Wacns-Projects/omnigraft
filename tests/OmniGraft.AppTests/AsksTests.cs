@@ -22,6 +22,13 @@ public sealed class AsksTests
         new(AskModelTests.Request(tool, input ?? new { command = "dir" }, session: session, home: HookFile.IdOf(account)!.ToLowerInvariant()), 7, isOfApp);
 
     [Fact]
+    public void The_notices_know_what_is_asked_here_and_what_may_still_come()
+    {
+        var model = new MainModel(new FakeBackend());
+        Assert.Equal((model.Asks.IsAsking, model.Asks.MayAsk), (model.AgentAlerts.IsAsking, model.AgentAlerts.MayAsk));
+    }
+
+    [Fact]
     public async Task Questions_come_one_after_the_other()
     {
         using var asks = Made();
