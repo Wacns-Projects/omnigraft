@@ -154,6 +154,24 @@ public sealed partial class TokensWindowTests
         Assert.Contains("Same account as “first”, so the levels of “first” count.", texts);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void What_is_searched_for_does_not_change_whose_levels_count(bool once) => OnWindowThread(async () =>
+    {
+        const string whose = "team|YOU@EXAMPLE.COM";
+        var model = new MainModel(new FakeBackend { ChatGpts = { ["first"] = whose, ["second"] = whose } }) { ListOnce = once };
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var (first, second) = (model.AllRows.Single(r => r.Name == "first"), model.AllRows.Single(r => r.Name == "second"));
+        model.Search = "second";
+        Assert.False(first.IsMatch);
+        // Its limits have to be on screen somewhere, but that is another matter.
+        Assert.Null(second.ListedAt);
+        Assert.Null(first.LevelsAt);
+        Assert.Same(first, second.LevelsAt);
+    });
+
     [Fact]
     public void Settings_say_whether_the_program_runs_and_how_it_went() => OnWindowThread(async () =>
     {
