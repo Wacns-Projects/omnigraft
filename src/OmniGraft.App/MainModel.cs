@@ -52,7 +52,8 @@ internal sealed class MainModel : Observable
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
-        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token);
+        Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         OrderGroups();
     }
@@ -76,6 +77,17 @@ internal sealed class MainModel : Observable
     };
     public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key) };
     public Awake Awake { get; }
+    public Asks Asks { get; }
+    /// The accounts of Claude whose permissions can be answered here, one for each folder.
+    public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(HookFile.IdOf).ToList();
+    public Task<HookLook> HookOfAsync(Account account) => Task.Run(() => backend.HookOf(account));
+    /// Hands back why it didn't work, or "".
+    public async Task<string> SetHookAsync(Account account, bool on)
+    {
+        try { await Task.Run(() => backend.SetHook(account, on)); await Asks.StartAsync(); return ""; }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, "The settings of Claude Code couldn’t be changed."); }
+    }
+    public string HookLines(Account account) => backend.HookLines(account);
     /// After a restart, as it was chosen.
     public void StayAwake() { if (Settings.AwakeForAgents && ShowConversations) Awake.Choice = Awake.WhileWorking; }
     /// One conversation. With a place, it opens where these words were found.
@@ -526,7 +538,7 @@ internal sealed class MainModel : Observable
         {
             if (!UpdateIsReady) await DownloadAsync(version);
             RememberInstalling(version);
-            await Task.Run(backend.InstallUpdateAfterExit);
+            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(); });
             ReadyToUpdate?.Invoke();
         }
         catch (OperationCanceledException) { }
@@ -535,6 +547,7 @@ internal sealed class MainModel : Observable
             RememberInstalling("");
             UpdateOffer = Offered(version);
             SayUpdate(Problem.Describe(e, "The update couldn’t be installed."), true);
+            _ = Asks.StartAgainAsync();
         }
         finally
         {
@@ -582,6 +595,8 @@ internal sealed class MainModel : Observable
             if (load > merged) { withoutRow = rowless; Merge(accounts, installed); merged = load; }
             loadError = "";
             Loaded = true;
+            // The first try can have come before the list or the settings could be read.
+            _ = Asks.StartAsync();
         }
         catch (Exception e)
         {

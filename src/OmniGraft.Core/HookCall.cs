@@ -32,7 +32,7 @@ public static class HookCall
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300), WhileBusy = TimeSpan.FromSeconds(5);
     private const int Version = 1;
 
-    public static string PipeName(string instance) => $"OmniGraft.App.{instance}.Ask";
+    public static string PipeName(string instance) => $"OmniGraft.App.{instance.ToUpperInvariant()}.Ask";
 
     /// The app beside the folder of the command.
     public static Task RunAsync(string[] args, Stream input, Stream output) =>

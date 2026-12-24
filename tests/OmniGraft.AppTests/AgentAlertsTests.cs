@@ -246,4 +246,67 @@ public sealed class AgentAlertsTests
         using var icon = new System.Windows.Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Application, Visible = true };
         Assert.NotNull(Tray.Own(icon));
     }
+
+    [Fact]
+    public async Task AChangeDuringALookIsSeenRightAfterIt()
+    {
+        await Look(One("a", AgentState.Working));
+        using var begun = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var count = 0;
+        backend.Sessions = _ =>
+        {
+            if (Interlocked.Increment(ref count) > 1) return [One("a", AgentState.Waiting)];
+            begun.Set();
+            Assert.True(go.Wait(TimeSpan.FromSeconds(20)));
+            return [One("a", AgentState.Working)];
+        };
+        var look = alerts.LookAsync();
+        Assert.True(begun.Wait(TimeSpan.FromSeconds(20)));
+        await alerts.LookAsync();
+        await alerts.LookAsync();
+        go.Set();
+        await look;
+        Assert.Equal(2, count);
+        Assert.Single(told);
+    }
+
+    [Theory]
+    [InlineData(true, false, 0)] // Shown in a window of ours.
+    [InlineData(false, true, 0)] // Answered meanwhile.
+    [InlineData(false, false, 1)]
+    public async Task OneThatMayAskHereIsToldOnlyWhenItDoesNot(bool asks, bool answered, int count)
+    {
+        var isAsking = false;
+        var later = new AgentAlerts(backend, () => [Home], () => wanted, default) { MayAsk = _ => true, IsAsking = _ => isAsking, Moment = TimeSpan.FromMilliseconds(300) };
+        later.Told += (title, text, agents) => told.Add((title, text, agents.Count));
+        backend.Sessions = _ => [One("a", AgentState.Working)];
+        await later.LookAsync();
+        backend.Sessions = _ => [One("a", AgentState.Waiting)];
+        await later.LookAsync();
+        Assert.Empty(told);
+        isAsking = asks;
+        if (answered) { backend.Sessions = _ => [One("a", AgentState.Working)]; await later.LookAsync(); }
+        await Task.Delay(1000);
+        Assert.Equal(count, told.Count);
+    }
+
+    [Fact]
+    public async Task OneWhoseWindowClosedByItselfIsToldAfterAll()
+    {
+        var isAsking = true;
+        var later = new AgentAlerts(backend, () => [Home], () => wanted, default) { MayAsk = _ => true, IsAsking = _ => isAsking, Moment = TimeSpan.FromMilliseconds(100) };
+        later.Told += (title, text, agents) => told.Add((title, text, agents.Count));
+        backend.Sessions = _ => [One("a", AgentState.Working)];
+        await later.LookAsync();
+        backend.Sessions = _ => [One("a", AgentState.Waiting)];
+        await later.LookAsync();
+        await Task.Delay(500);
+        await later.LookAsync();
+        Assert.Empty(told);
+        isAsking = false;
+        await later.LookAsync();
+        await later.LookAsync();
+        Assert.Single(told);
+    }
 }

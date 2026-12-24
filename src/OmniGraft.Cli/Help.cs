@@ -30,6 +30,8 @@ internal static class Help
         Conversations
           agents [--json]                    Show which sessions of Claude Code and Codex are open, and whether each is
                                              working, has finished or waits for you
+          hooks                              Show for which accounts Claude Code can be answered in OmniGraft's window
+          hooks remove                       Take the entry for that out of the settings of Claude Code everywhere
           chat <app> <id>                    Show a conversation in OmniGraft's window, by its ID
           chat <link>                        The same with a link copied there
           resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it

@@ -139,7 +139,7 @@ public sealed partial class AgentGuard
             or "spawn_agent" or "send_input" or "send_message" or "update_plan" or "request_user_input");
 
     /// The names of files that usually hold a password or key. Examples of such files hold none.
-    internal static IEnumerable<string> SecretsIn(string text) => Secret().Matches(text).Select(m => m.Groups["file"].Value).Distinct(StringComparer.OrdinalIgnoreCase);
+    public static IEnumerable<string> SecretsIn(string text) => Secret().Matches(text).Select(m => m.Groups["file"].Value).Distinct(StringComparer.OrdinalIgnoreCase);
 
     [GeneratedRegex("""(?<![\w.\-])(?<file>\.env(?!\.(example|sample|template|dist)\b)(\.[\w\-]+)?|id_(rsa|dsa|ecdsa|ed25519)|[\w\-.]+\.(pem|pfx|p12|ppk|kdbx)|\.credentials(\.json)?|credentials\.json|(?<=[\\/])credentials|\.git-credentials|\.npmrc|\.pypirc|\.netrc|_netrc|auth\.json|secrets?\.(json|ya?ml|toml))(?![\w\-]|\.\w)""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Secret();

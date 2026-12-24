@@ -16,6 +16,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       usage-log.txt                       a log of usage checks, only if you turn it on
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       tokens\                             token counts, without any text
+      hooks\                              the settings of Claude Code as they were before OmniGraft's entry, until it is taken out
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
@@ -511,7 +512,7 @@ Claude Code deletes conversations that were not used for 30 days, or as long as 
 It keeps those that were begun or last continued in the Claude app, unless `desktopSessionCleanupPeriodDays` is set. In the last week before that, the list says when, and a button
 under it keeps copies. **Organise > Keep a copy** does the same for any Claude or ChatGPT conversation. Antigravity's can't be kept this way.
 
-- Copies are plain text in `kept` in OmniGraft's folder, with the helper agents and long results of a conversation. Windows stores them compressed where the disk can. OmniGraft never changes the originals or Claude Code's settings.
+- Copies are plain text in `kept` in OmniGraft's folder, with the helper agents and long results of a conversation. Windows stores them compressed where the disk can. The originals and the settings of Claude Code aren't changed for this.
 - When the original is gone, the copy takes its place in the list. It can be read and searched, but not continued. It isn't counted under **Tokens and cost** again.
 - A conversation that went on after it was copied needs a new copy, which replaces the old one.
 - **Settings > Keep copies of conversations before Claude Code deletes them** is off at first. When it is on, OmniGraft looks every six hours while it runs and copies what is deleted within ten days, except the copies described above.
@@ -598,6 +599,28 @@ closed. How things are at the first look isn't told, only what changes after it.
 
 **Stop** in the Agents window ends a session of Claude Code and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
 OmniGraft checks that the program is still the same one. Codex doesn't record which program a session belongs to.
+
+### Answering Claude Code from outside
+
+Off until you turn it on for an account under **Settings > Agents > Answer Claude Code here**. When Claude Code then asks for permission, has a question or shows a plan, a small window shows it.
+It is on top of the others, and takes the keyboard from none.
+
+- **What is changed:** one entry (a `PermissionRequest` hook) is added to `settings.json` in the `.claude` folder of that account, after you saw it. Nothing else in the file changes, and turning this off, removing the account or
+  uninstalling the installed copy takes the entry out again. Before you delete the folder of a portable copy, turn it off yourself. The settings as they were, with any keys in them, are kept in
+  `hooks` in OmniGraft's folder until then. `omnigraft hooks` lists where it is, and `omnigraft hooks remove` takes it out everywhere. The entry starts `omnigraft.exe` from OmniGraft's own folder. A copy of
+  OmniGraft that other users of the PC could change is refused.
+- **What it does:** the command hands what Claude Code asks to the running OmniGraft, on this PC only, and gives your answer back. What is asked and answered is not saved or sent anywhere. While OmniGraft is closed it says nothing, and Claude Code
+  asks as always. It does that in its own window all the time, and the first answer counts.
+- **When it asks here:** only while Claude Code's own record says that this session waits, and not while you are using its window. The window closes when you answered elsewhere. When a session asked several things at once,
+  Claude Code doesn't say which of them you answered, so the window can stay and says so. Sessions without a
+  window of their own (`claude -p`) and the modes that ask nothing are left alone.
+- **What you see:** every part of the request. Letters that can't be seen or that turn text around are named, such as `⟨U+202E⟩`, and long gaps are folded. **Allow once** works after a second, and only when all of it was
+  on screen. Something too long to show can't be allowed here. OmniGraft never allows for more than once, and never changes what is asked for.
+- **Plans** are compared with their file once more when you approve. If somebody changed it meanwhile, Claude Code asks by itself.
+- In the usual profile, the Claude app keeps the sessions of all its accounts together, so the window can't say which account asks.
+- Any program that runs as you could fake a question or an answer, as it could change the settings itself.
+
+It was tried with Claude Code 2.1.334 in a terminal, and not inside the Claude app.
 
 ## Safety
 

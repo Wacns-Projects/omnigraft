@@ -75,6 +75,12 @@ internal sealed class FakeBackend : IBackend
     /// How many requests to stay awake there are now.
     public int Awake { get; private set; }
     public Exception? AwakeProblem { get; set; }
+    public Dictionary<string, HookLook> Hooks { get; } = [];
+    public Exception? HookProblem { get; set; }
+    public string HookProgram => Environment.ProcessPath!;
+    public HookLook HookOf(Account account) => Hooks.GetValueOrDefault(account.Name) ?? new(HookState.Off);
+    public void SetHook(Account account, bool on) { if (HookProblem is { } e) throw e; Hooks[account.Name] = new(on ? HookState.On : HookState.Off); }
+    public string HookLines(Account account) => "{ entry }";
     public IDisposable KeepAwake() { if (AwakeProblem is { } e) throw e; Awake++; return new Ends(() => Awake--); }
     private sealed class Ends(Action end) : IDisposable { public void Dispose() => end(); }
     public Func<Chat, IReadOnlyList<Chat>> Others { get; set; } = _ => [];

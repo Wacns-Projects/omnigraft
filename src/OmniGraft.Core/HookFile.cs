@@ -40,6 +40,10 @@ public sealed class HookFile(AccountStore store, string program, string instance
 
     /// Stands for the folder in the entry, in lower case. The same however the path is written.
     public static string HomeId(string home) => KeptChats.Hash(Files.Full(home));
+    /// Stands for the copy of OmniGraft that has its accounts in this folder.
+    public static string InstanceOf(string root) => HomeId(root);
+    /// The same for an account, or null for one that can't have the entry.
+    public static string? IdOf(Account account) => Refusal(account) is null ? HomeId(TokenRecords.Home(account)) : null;
     public static string FileOf(Account account) => FileIn(TokenRecords.Home(account));
     private static string FileIn(string home) => Path.Combine(Files.Full(home), "settings.json");
 
@@ -56,6 +60,13 @@ public sealed class HookFile(AccountStore store, string program, string instance
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(HookState.Unreadable, $"The settings of Claude Code can't be read. {e.Message}"); }
     }
 
+    /// The entry as it would be in a file with nothing else, to show it before it is added.
+    public string Lines(Account account)
+    {
+        var home = HomeOf(account);
+        return Encoding.UTF8.GetString(HookText.With(null, FileIn(home), program, instance, HomeId(home)).Bytes);
+    }
+
     /// Adds the entry. One that is there already is put right.
     public void Add(Account account) => Write(account, Aim.Add);
 
@@ -64,6 +75,14 @@ public sealed class HookFile(AccountStore store, string program, string instance
 
     /// False when there was none.
     public bool Remove(Account account) => Change(HomeOf(account), Aim.Remove);
+
+    /// For an account that leaves the list. Settings that can't be read, and show no sign of the entry, don't stand in the way.
+    internal static void Leave(AccountStore store, Account account)
+    {
+        if (Refusal(account) is not null) return;
+        var hooks = new HookFile(store, "", InstanceOf(store.Root));
+        if (hooks.MayHold(Files.Full(TokenRecords.Home(account)))) hooks.Remove(account);
+    }
 
     /// Takes the entry out for every account, and for folders that had one and are no longer in the list. Hands back those that failed.
     public IReadOnlyList<HookLeft> RemoveAll()

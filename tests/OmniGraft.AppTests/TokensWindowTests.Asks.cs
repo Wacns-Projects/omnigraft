@@ -1,0 +1,190 @@
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+public sealed partial class TokensWindowTests
+{
+    private static async Task Eventually(Func<bool> done)
+    {
+        for (var i = 0; !done(); i++) { Assert.True(i < 1000); await Task.Delay(5); }
+    }
+
+    [Fact]
+    public void A_long_command_is_allowed_only_after_scrolling_through_it() => OnWindowThread(async () =>
+    {
+        var command = string.Join("\n", Enumerable.Range(1, 200).Select(i => $"echo {i}"));
+        var model = AskModel.Of(AskModelTests.Request("Bash", new { command }), "work")!;
+        var window = new AskWindow(model, 0);
+        window.Show();
+        var (scroller, allow, deny) = ((ScrollViewer)window.FindName("Scroller"), (Button)window.FindName("AllowButton"), (Button)window.FindName("DenyButton"));
+        Assert.False(deny.IsEnabled);
+        await Eventually(() => deny.IsEnabled);
+        Assert.False(allow.IsEnabled);
+        Assert.True(scroller.ScrollableHeight > scroller.ViewportHeight);
+        async Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        // The end was seen, but not what is between.
+        scroller.ScrollToEnd();
+        await Idle();
+        Assert.False(allow.IsEnabled);
+        scroller.ScrollToTop();
+        await Idle();
+        for (var i = 0; !allow.IsEnabled; i++) { Assert.True(i < 200); scroller.PageDown(); await Idle(); }
+        Assert.True(scroller.VerticalOffset >= scroller.ScrollableHeight - 1);
+        Assert.False(allow.IsDefault);
+        window.Close();
+        Assert.Equal(HookAnswer.None, await model.Answered);
+    });
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(2.25)]
+    public void Every_kind_of_question_fits_its_window(double scale) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            foreach (var (tool, input) in new (string, object)[]
+            {
+                ("Bash", new { command = new string('x', 400), description = "Look" }),
+                ("AskUserQuestion", new { questions = new[] { new { question = "Which of these should it be, when the names are long?", multiSelect = true, options = new[] { new { label = new string('y', 150), description = "Long" }, new { label = "B", description = "" } } } } }),
+                ("ExitPlanMode", new { plan = "1. Look" }),
+                ("mcp__mail__send", new { text = "Hello, see .env" }),
+            })
+            {
+                var model = AskModel.Of(AskModelTests.Request(tool, input, "a-helper-with-a-long-name", "mail", "user settings") with { Folder = @"C:\Users\you\Documents\Projects\a-shop-with-a-long-name\.claude\worktrees\another-long-name" }, "work")!;
+                model.Feedback = tool == "ExitPlanMode" ? "1\n2\n3\n4" : "";
+                model.IsOneOfSeveral();
+                // The room on a small screen at 150%.
+                var window = new AskWindow(model, 2) { MaxHeight = 672 };
+                window.Show();
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                var root = (FrameworkElement)window.FindName("Root");
+                foreach (var part in Inside<FrameworkElement>(root).Where(p => p is ButtonBase { IsVisible: true } or TextBlock { Text.Length: > 0, IsVisible: true }))
+                    Assert.InRange(part.TransformToAncestor(root).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, root.ActualWidth + 0.5);
+                foreach (var name in new[] { "AllowButton", "BackButton" })
+                {
+                    var button = (Button)window.FindName(name);
+                    Assert.InRange(button.TransformToAncestor(root).TransformBounds(new(0, 0, 1, button.ActualHeight)).Bottom, 1, root.ActualHeight + 0.5);
+                }
+                Assert.False(window.ShowActivated);
+                var scroller = (ScrollViewer)window.FindName("Scroller");
+                Assert.InRange(scroller.ViewportHeight * scale, 100, 672);
+                foreach (var question in model.Questions) question.Options[0].IsChosen = true;
+                model.Feedback = "";
+                var allow = (Button)window.FindName("AllowButton");
+                for (var i = 0; !allow.IsEnabled; i++) { Assert.True(i < 400, tool); scroller.PageDown(); await Task.Delay(10); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
+                window.Close();
+            }
+        }
+        finally { TextSize.Scale = before; }
+    });
+
+    [Fact]
+    public void Answering_here_is_turned_on_only_after_a_yes() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var model = new MainModel(backend, () => AppTests.Now);
+        await model.LoadAsync();
+        var asked = new List<string>();
+        var yes = false;
+        var dialog = new AnswersDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, Confirm = text => { asked.Add(text); return yes; } };
+        dialog.Show();
+        var list = (ItemsControl)dialog.FindName("List");
+        var line = (AnswersLine)list.Items[0]!;
+        await Eventually(() => line.CanSwitch);
+        var box = Inside<CheckBox>(dialog).First();
+        // As a screen reader does it, without a click.
+        void Press() => ((IToggleProvider)new CheckBoxAutomationPeer(box)).Toggle();
+        Press();
+        await Eventually(() => asked.Count == 1);
+        Assert.False(box.IsChecked);
+        Assert.Contains("{ entry }", Assert.Single(asked));
+        Assert.Empty(backend.Hooks);
+        yes = true;
+        Press();
+        await Eventually(() => line.IsOn && line.CanSwitch);
+        Assert.True(box.IsChecked);
+        Assert.Contains("Nothing was asked", line.State);
+        Press();
+        await Eventually(() => !line.IsOn && line.CanSwitch);
+        Assert.Equal(2, asked.Count);
+        backend.HookProblem = new GraftException("The file is read-only.");
+        Press();
+        await Eventually(() => line.CanSwitch && line.State.Contains("read-only"));
+        Assert.False(box.IsChecked);
+        dialog.Close();
+    });
+
+    [Fact]
+    public void Several_choices_stay_chosen_in_the_window() => OnWindowThread(async () =>
+    {
+        var options = new[] { "A", "B", "C" }.Select(label => new { label });
+        var model = AskModel.Of(AskModelTests.Request("AskUserQuestion", new { questions = new object[] { new { question = "Several?", multiSelect = true, options }, new { question = "One?", options } } }), "work")!;
+        var window = new AskWindow(model, 0);
+        window.Show();
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        foreach (var box in Inside<CheckBox>(window).Where(b => b.IsVisible).Take(2)) ((IToggleProvider)new CheckBoxAutomationPeer(box)).Toggle();
+        foreach (var button in Inside<RadioButton>(window).Where(b => b.IsVisible).Take(2)) ((ISelectionItemProvider)new RadioButtonAutomationPeer(button)).Select();
+        Assert.Equal(["A, B", "B"], model.Questions.Select(q => q.Answer));
+        window.Close();
+    });
+
+    [Fact]
+    public void A_question_takes_no_keyboard_and_goes_on_beside_a_dialog() => OnWindowThread(async () =>
+    {
+        var text = new TextBox();
+        var mine = new Window { Content = text, Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+        mine.Show();
+        SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(mine).Handle);
+        text.Focus();
+        var before = GetActiveWindow();
+        var window = new AskWindow(AskModel.Of(AskModelTests.Request("Bash", new { command = "dir" }), "work")!, 0);
+        window.Show();
+        await Task.Delay(200);
+        Assert.Equal(before, GetActiveWindow());
+        Assert.False(window.IsKeyboardFocusWithin);
+        var handle = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        var dialog = new Window { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+        var isEnabled = false;
+        dialog.Loaded += async (_, _) => { await Task.Delay(200); isEnabled = IsWindowEnabled(handle); dialog.Close(); };
+        dialog.ShowDialog();
+        Assert.True(isEnabled);
+        window.Close();
+        mine.Close();
+    });
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetActiveWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint window);
+
+    /// The model is made before the app runs, when the thread has no context yet.
+    [Fact]
+    public void Questions_come_to_the_thread_of_the_windows()
+    {
+        SynchronizationContext.SetSynchronizationContext(null);
+        var account = new Account { Provider = Provider.Claude, Name = "work", DataDir = @"X:\work\app", HomeDir = @"X:\work\home" };
+        var asks = new Asks(new FakeBackend(), () => [account], () => false, () => AppTests.Now, default);
+        OnWindowThread(async () =>
+        {
+            await asks.StartAsync("OmniGraft.Test." + Guid.NewGuid().ToString("N"));
+            var here = Environment.CurrentManagedThreadId;
+            var threads = new List<int>();
+            asks.Changed += () => threads.Add(Environment.CurrentManagedThreadId);
+            var asked = Task.Run(() => asks.AskAsync(new(AskModelTests.Request("Bash", new { command = "dir" }, home: HookFile.IdOf(account)!), 7, false), default));
+            await Eventually(() => asks.Current is not null);
+            asks.Current!.HandBack();
+            await asked;
+            await Eventually(() => threads.Count == 2);
+            Assert.All(threads, t => Assert.Equal(here, t));
+        });
+    }
+}

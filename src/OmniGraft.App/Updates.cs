@@ -70,6 +70,8 @@ internal sealed class Updates(IVelopackLocator? locator = null)
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.
     private static void StopIfInUse()
     {
+        // Those of the hook were handed back just now, and need a moment to end.
+        for (var wait = 0; wait < 10 && InUse(Path.Combine(AppContext.BaseDirectory, "cli")); wait++) Thread.Sleep(100);
         if (InUse(Path.Combine(AppContext.BaseDirectory, "cli")))
             throw new GraftException("The omnigraft command is still running in a terminal. Finish there and close it, then install the update.");
     }

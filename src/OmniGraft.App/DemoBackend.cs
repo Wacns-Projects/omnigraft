@@ -147,6 +147,11 @@ internal class DemoBackend : IBackend
     public (nint Window, bool IsUsed) Front() => (0, true);
     public bool Mark(nint window, AgentState? state) => true;
     public IDisposable KeepAwake() => new CancellationTokenSource();
+    private readonly HashSet<string> hooks = ["work"];
+    public string HookProgram => @"C:\Users\you\AppData\Local\OmniGraft\current\cli\omnigraft.exe";
+    public HookLook HookOf(Account account) => new(hooks.Contains(account.Name) ? HookState.On : HookState.Off);
+    public void SetHook(Account account, bool on) { if (on) hooks.Add(account.Name); else hooks.Remove(account.Name); }
+    public string HookLines(Account account) => "{ \"hooks\": { … } }";
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }
 

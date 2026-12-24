@@ -3,6 +3,9 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
+/// <summary>A question, and the open session it comes from. IsOfApp: that runs in the Claude app.</summary>
+internal sealed record Asked(HookRequest Request, int Process, bool IsOfApp);
+
 /// <summary>Where the command of a hook asks. Each connection is one question, and only the one that asked gets its answer. A question lasts
 /// as long as the session waits for it: answered there, ended or closed, it is gone here too. Whatever isn't sure is handed back.</summary>
 internal sealed class AskPipe : IDisposable
@@ -10,8 +13,8 @@ internal sealed class AskPipe : IDisposable
     private const int Most = 16;
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2), Between = TimeSpan.FromMilliseconds(200);
     private readonly string name, helper;
-    private readonly Func<string, string?> homeOf;
-    private readonly Func<HookRequest, CancellationToken, Task<HookAnswer>> ask;
+    private readonly Func<string, Task<string?>> homeOf;
+    private readonly Func<Asked, CancellationToken, Task<HookAnswer>> ask;
     private readonly CancellationTokenSource closed = new();
     private readonly Lock change = new();
     private readonly HashSet<Task> open = [];
@@ -19,11 +22,11 @@ internal sealed class AskPipe : IDisposable
 
     /// Another program has the name, so nothing can be asked here.
     public bool IsTaken { get; private set; }
-    /// A question came for this account, and why it wasn't shown, or "". Called on another thread.
+    /// A question for this account couldn't be taken, and why. Called on another thread.
     public event Action<string, string>? Arrived;
 
     /// HomeOf gives the folder of an account that may ask, by its id. Ask is called on another thread, and its token ends with the question.
-    public AskPipe(string name, string helper, Func<string, string?> homeOf, Func<HookRequest, CancellationToken, Task<HookAnswer>> ask)
+    public AskPipe(string name, string helper, Func<string, Task<string?>> homeOf, Func<Asked, CancellationToken, Task<HookAnswer>> ask)
     {
         (this.name, this.helper, this.homeOf, this.ask) = (name, helper, homeOf, ask);
         _ = Task.Run(ListenAsync);
@@ -85,7 +88,7 @@ internal sealed class AskPipe : IDisposable
                 // Closing earlier could take the answer away again.
                 await ended.WaitAsync(last.Token);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or ObjectDisposedException or InvalidOperationException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or ObjectDisposedException or InvalidOperationException or TimeoutException) { }
     }
 
     private static async Task EndOfAsync(NamedPipeServerStream pipe, CancellationTokenSource gone)
@@ -98,7 +101,7 @@ internal sealed class AskPipe : IDisposable
     private async Task<HookAnswer> AskAsync(NamedPipeServerStream pipe, HookRequest request, CancellationTokenSource gone)
     {
         HookAnswer Back(string why) { Arrived?.Invoke(request.Home, why); return HookAnswer.None; }
-        if (homeOf(request.Home) is not { } home) return HookAnswer.None;
+        if (await homeOf(request.Home) is not { } home) return HookAnswer.None;
         if (HookCall.CallerOf(pipe, helper) is not var (process, started)) return Back("It didn’t come from Claude Code itself.");
         ClaudeSession? Now() => ClaudeSession.Of(home, process, started) is { } its && its.Id == request.Session && its.Waits ? its : null;
         // It is written a moment before the hook is called. One that never waits, as in a script, would only be held up.
@@ -107,8 +110,7 @@ internal sealed class AskPipe : IDisposable
         if (session is null) return Back("Claude Code wasn’t waiting for an answer.");
 
         _ = WatchAsync(() => Now() == session, gone);
-        Arrived?.Invoke(request.Home, "");
-        var answer = await ask(request, gone.Token);
+        var answer = await ask(new(request, process, session.Value.IsOfApp), gone.Token);
         // Answered there meanwhile. Claude Code would ignore this one, and it can't be meant for the next question.
         return gone.IsCancellationRequested || Now() != session ? HookAnswer.None : answer;
     }

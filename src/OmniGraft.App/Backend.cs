@@ -76,6 +76,14 @@ internal interface IBackend
     bool Mark(nint window, AgentState? state);
     /// Windows doesn't go to sleep by itself until this is disposed.
     IDisposable KeepAwake();
+    /// The program that Claude Code calls when it asks for a permission.
+    string HookProgram { get; }
+    /// Whether an account of Claude calls it.
+    HookLook HookOf(Account account);
+    /// Adds or takes out the entry in the settings of Claude Code. Turning on one that leads elsewhere puts it right.
+    void SetHook(Account account, bool on);
+    /// What would be added, to show it first.
+    string HookLines(Account account);
 
     /// What is in a file with accounts, changing nothing. Throws PasswordNeeded when it has a password and none was given.
     IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password);
@@ -201,6 +209,14 @@ internal sealed class LiveBackend : IBackend
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private static string StartCommand => $"\"{Environment.ProcessPath}\" --background";
     private readonly AccountStore store = new(AccountStore.DefaultRoot);
+    public string HookProgram { get; } = Path.Combine(AppContext.BaseDirectory, "cli", "omnigraft.exe");
+    private HookFile Hooks => hooks ??= new(store, HookProgram, HookFile.InstanceOf(store.Root));
+    private HookFile? hooks;
+    public HookLook HookOf(Account account) => Hooks.Look(account);
+    public void SetHook(Account account, bool on) { if (on) Hooks.Add(account); else Hooks.Remove(account); }
+    public string HookLines(Account account) => Hooks.Lines(account);
+    /// Before the program is gone. Hands back what couldn't be changed.
+    public IReadOnlyList<HookLeft> RemoveHooks() => Hooks.RemoveAll();
 
     public IReadOnlyList<Account> Accounts()
     {
