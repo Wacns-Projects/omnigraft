@@ -187,6 +187,16 @@
         <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" Margin="2,-4,0,8" HorizontalAlignment="Left"
                    ToolTip="Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."
                    Visibility="{Binding Version, Converter={StaticResource HasText}}" />
+        <WrapPanel Margin="2,-4,0,4" Visibility="{Binding Updates.Text, Converter={StaticResource HasText}, FallbackValue=Collapsed}">
+          <TextBlock Text="{Binding Updates.Text, NotifyOnTargetUpdated=True}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,4"
+                     AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="UpdateNoteChanged" />
+          <Button Content="Open again" Click="OpenAgain" Margin="0,0,8,4" IsEnabled="{Binding Updates.IsIdle}" AutomationProperties.Name="Open again the accounts that the update of Claude closed"
+                  Visibility="{Binding Updates.CanOpenAgain, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+          <Button Content="Close it" Click="CloseStray" Margin="0,0,8,4" IsEnabled="{Binding Updates.IsIdle}" AutomationProperties.Name="Close the main Claude"
+                  Visibility="{Binding Updates.HasStray, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+          <Button Content="Keep it" Click="KeepStray" Margin="0,0,8,4" IsEnabled="{Binding Updates.IsIdle}" AutomationProperties.Name="Keep the main Claude open"
+                  Visibility="{Binding Updates.HasStray, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+        </WrapPanel>
         <TextBlock Text="{Binding Together}" Style="{StaticResource Quiet}" Margin="2,-4,0,8"
                    Visibility="{Binding Together, Converter={StaticResource HasText}}" />
         <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"

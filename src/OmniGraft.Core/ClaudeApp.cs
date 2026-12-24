@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Security;
 using Microsoft.Win32;
 
@@ -20,6 +22,25 @@ public static class ClaudeApp
     {
         if (Apps.FindDesktop(Provider.Claude) is not { } app || !Version.TryParse(Apps.VersionOf(app.Exe), out var installed)) return null;
         return new(installed, app.AppUserModelId is { } id && Apps.PackageOf(app.Exe) is { } package ? Waiting(package, id[..id.IndexOf('!')]) : null);
+    }
+
+    /// Null when it has ended meanwhile.
+    public static ClaudeMain? MainOf(Running.Entry entry)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(entry.Id);
+            return new(entry.Id, Running.StartOf(process), Apps.PackageOf(entry.Exe) is { } package ? Apps.PackageVersion(package) : null);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
+    }
+
+    /// The numbers of all programs of that name, also of helpers and of Claude Code. Much quicker than asking what each of them is.
+    public static IReadOnlyList<int> Processes()
+    {
+        var found = Process.GetProcessesByName("claude");
+        try { return found.Select(p => p.Id).Order().ToList(); }
+        finally { foreach (var process in found) process.Dispose(); }
     }
 
     private static Version? Waiting(string installed, string family)

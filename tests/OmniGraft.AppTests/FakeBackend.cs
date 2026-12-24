@@ -136,11 +136,12 @@ internal sealed class FakeBackend : IBackend
     private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
 
     public IReadOnlyList<Account> Accounts() => ListProblem is { } e ? throw e
-        : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new"), Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
+        : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new") with { Imported = NewIsImported }, Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
             .Concat(ChatGpts.Keys.Select(n => Made(n) with { Provider = Provider.ChatGpt, Paused = n == PausedChatGpt }))
             .Where(a => a.Name != Hidden).ToList();
+    public bool NewIsImported { get; set; }
     public bool SignedOut { get; set; }
     public string? Email { get; set; }
     public string? Hidden { get; set; }
@@ -148,8 +149,20 @@ internal sealed class FakeBackend : IBackend
     public ClaudeVersions? Claude { get; set; }
     public ClaudeVersions? ClaudeVersions() => Claude;
     public HashSet<string> Windowless { get; } = [];
-    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
-        accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();
+    public Exception? OpenProblem { get; set; }
+    public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) => OpenProblem is { } e ? throw e :
+        accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name)) { Main = a.Provider == Provider.Claude ? Mains.GetValueOrDefault(a.Name) : null }).ToList();
+    /// The processes of the accounts of Claude that are open, by name. One without an entry isn't watched.
+    public Dictionary<string, ClaudeMain> Mains { get; } = [];
+    public Func<IReadOnlyList<int>> Processes { get; set; } = () => [];
+    public IReadOnlyList<int> ClaudeProcesses() => Processes();
+    public Func<ClaudeMain, CancellationToken, Task<DateTimeOffset?>> Ending { get; set; } = (_, _) => Task.FromResult<DateTimeOffset?>(null);
+    public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Ending(main, cancel);
+    public Func<IReadOnlyList<DateTimeOffset>?> Installs { get; set; } = () => [];
+    public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => Installs()?.Where(i => i >= since).ToList();
+    public Func<ClaudeMain, bool> AskingToEnd { get; set; } = _ => true;
+    public bool AskToEnd(ClaudeMain main) => AskingToEnd(main);
+    public bool IsLocked { get; set; }
     /// Extra ChatGPT accounts, with what their sign-in says of whose they are.
     public Dictionary<string, string?> ChatGpts { get; } = [];
     public string? PausedChatGpt { get; set; }
@@ -308,11 +321,16 @@ internal sealed class FakeBackend : IBackend
         return account with { Group = group, Note = note, Paused = paused, ReadFrom = readFrom };
     }
     public void Move(Account account, bool up) => throw new NotSupportedException();
-    public void Remove(Account account, bool deleteFiles) => throw new NotSupportedException();
+    public Action<Account>? Removing { get; set; }
+    public void Remove(Account account, bool deleteFiles) => (Removing ?? throw new NotSupportedException())(account);
     public string? Warning(Account account) => Caution;
     public string? AsksFirst;
-    public string? OpenQuestion(Account account) => AsksFirst;
-    void IBackend.Open(Account account) { }
+    /// With accounts that were open together, it asks only when another one is open.
+    public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) =>
+        together is null || Open.Any(o => o != account.Name && together.All(a => a.Name != o)) ? AsksFirst : null;
+    /// What opening an account does. It runs on another thread.
+    public Action<Account>? Launching { get; set; }
+    void IBackend.Open(Account account) => Launching?.Invoke(account);
     public CloseResult Close(Account account) { if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
     public bool Stubborn { get; set; }
     public void Quit(Account account) => Open.Remove(account.Name);

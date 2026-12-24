@@ -32,6 +32,9 @@ public sealed class SameChatsTests : IDisposable
         Assert.Null(Ask(other, work, client));
         Assert.Null(Ask(Made("none"), work, client));
         Assert.Null(SameChats.Question(work with { Provider = Provider.ChatGpt }, all, _ => true));
+        // Those that were open together with it aren't asked about, also when they were renamed. Any other is.
+        Assert.Null(SameChats.Question(work, all, a => a != work, all.Select(a => a with { Name = "renamed" }).ToList()));
+        Assert.NotNull(SameChats.Question(work, all, a => a != work, [work]));
     }
 
     [Fact]

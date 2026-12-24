@@ -42,8 +42,18 @@ internal class DemoBackend : IBackend
     }
 
     public bool Installed(Provider provider) => provider != Provider.Antigravity || antigravity;
-    public ClaudeVersions? ClaudeVersions() => new(new(19, 39161, 7, 0), new(19, 56994, 1, 0));
+    public static readonly Version Newest = new(19, 56994, 1, 0);
+    /// Whether the newest Claude is installed, or was only downloaded.
+    public bool IsUpdated { get; init; }
+    public ClaudeVersions? ClaudeVersions() => IsUpdated ? new(Newest) : new(new(19, 39161, 7, 0), Newest);
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false)).ToList(); }
+
+    // Its accounts aren't real, so no update closes them.
+    public IReadOnlyList<int> ClaudeProcesses() => [];
+    public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Task.FromResult<DateTimeOffset?>(null);
+    public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => null;
+    public bool AskToEnd(ClaudeMain main) => true;
+    public bool IsLocked => false;
 
     public SignIn ReadSignIn(Account a) => a.LimitsOnly ? new(true, null) : Id(a) switch
     {
@@ -226,7 +236,7 @@ internal class DemoBackend : IBackend
     }
 
     public string? Warning(Account account) => null;
-    public string? OpenQuestion(Account account) => null;
+    public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) => null;
     public void Open(Account account) { lock (gate) open.Add(Id(account)); }
     public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
     public void Quit(Account account) => Close(account);

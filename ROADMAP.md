@@ -40,8 +40,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.17 | Files for running sessions | Done |
 | 0.4.18 | Answers for Codex | Done |
 | 0.4.19 | Updates while Claude is open | Done |
-| 0.4.20 | Agents of Antigravity | 1 |
-| 0.5 | Claude extras | 24 |
+| 0.5.0 | Updates of Claude | Done |
+| 0.5 | Claude extras | 25 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
 | 0.8 | The app itself | 42 |
@@ -326,14 +326,14 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Install an update while accounts are open**: Claude no longer holds on to OmniGraft's program folder when OmniGraft opens it. A Claude that an older version opened has to be closed once.
 
-## 0.4.20: Agents of Antigravity
+## 0.5.0: Updates of Claude
 
-Needs a trial first with Antigravity's command in a terminal where someone is signed in. Without that it can't be told for sure whether a session is open and waits.
-
-- [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done.
+- [x] **Show the installed Claude version**: In the window and in `omnigraft doctor`, and also a newer one that Claude has downloaded, where Windows lets OmniGraft see it.
+- [x] **Reopen the right account after an update**: When Claude updated itself and came back only as your main account, opens the others again and offers to close the stray window. Not for the older `.exe` install of Claude.
 
 ## 0.5: Claude extras
 
+- [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
 - [ ] **List usage by account or by Claude** *(partly there)*: Shows every Claude account once, or each Claude with all the accounts it uses. ChatGPT accounts are already listed once.
 - [ ] **Add an account by signing in through the browser** *(partly there)*: One button opens the browser, waits for you to sign in, and saves the account; you can cancel while it waits.
 - [ ] **Other ways to finish a sign-in**: Copy the sign-in link, choose the browser, use a short code, or paste the answer back when the browser does not return.
@@ -341,10 +341,10 @@ Needs a trial first with Antigravity's command in a terminal where someone is si
 - [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked, or uses an emailed code to avoid the problem.
 - [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
 - [ ] **Own web browser profile for each account**: Gives each account separate browser cookies, history and extensions.
-- [ ] **Check for and install Claude Desktop updates** *(partly there)*: Shows the installed Claude version in the window and installs a newer one with one button. `omnigraft doctor` already shows the version.
+- [ ] **Install a newer Claude with one button**: Installs a version that Claude has downloaded, or gets a new one. All accounts have to close for it, so it needs a trial on a separate PC first.
 - [ ] **Restart open accounts on the new version**: After an update, says which open accounts still run the old version and restarts them after asking.
 - [ ] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task.
-- [ ] **Reopen the right account after an update**: If Claude restarts as your main account after updating, reopens the extra one and offers to close the stray window.
+- [ ] **Reopen accounts after an update of the `.exe` version**: The same for the older install of Claude, which updates in another way.
 - [ ] **Install and update the commands**: Installs and updates claude, codex and agy, and finds duplicate copies.
 - [ ] **Sign in to claude.ai for each account**: Keeps a separate claude.ai sign-in per account, shows its state and lets you choose the organisation.
 - [ ] **Open claude.ai as the right account**: Opens a claude.ai page in a window already signed in to the chosen account.

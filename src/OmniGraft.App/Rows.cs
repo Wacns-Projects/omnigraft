@@ -245,8 +245,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
 internal sealed class AppGroup(Provider provider) : Observable
 {
-    private bool installed = true, isHidden;
+    private bool installed = true, isHidden, isWanted = true;
     private string together = "", version = "";
+    private readonly ClaudeUpdates? updates;
 
     public Provider Provider { get; } = provider;
     public string Label => Providers.Label(Provider);
@@ -264,8 +265,19 @@ internal sealed class AppGroup(Provider provider) : Observable
     public string Together { get => together; set => Set(ref together, value); }
     /// Which version of the app is here. Only Claude has this line.
     public string Version { get => version; set => Set(ref version, value); }
+    /// What came of an update of the app. Only Claude has it.
+    public ClaudeUpdates? Updates
+    {
+        get => updates;
+        init
+        {
+            updates = value;
+            if (value is not null) value.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsGroup)); };
+        }
+    }
     public bool HasMatch { get; private set; }
-    public bool ShowsGroup { get; private set; } = true;
+    /// What came of an update is said here, also when no account fits. It may have closed them all.
+    public bool ShowsGroup => !IsHidden && (isWanted || updates is { Text.Length: > 0 });
 
     public void Match(string search, Filter filter)
     {
@@ -286,7 +298,7 @@ internal sealed class AppGroup(Provider provider) : Observable
         }
         foreach (var row in Rows) row.IsFirst = wanted.Count > 0 && row == wanted[0];
         HasMatch = wanted.Count > 0;
-        ShowsGroup = !IsHidden && (HasMatch || search.Length == 0 && filter == Filter.All);
+        isWanted = HasMatch || search.Length == 0 && filter == Filter.All;
         Changed("");
     }
 }

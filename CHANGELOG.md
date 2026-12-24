@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.0
+
+- When Claude updates itself, it closes all your accounts and comes back only as your main one. OmniGraft now opens the others again, as long as it is running.
+  Turn it off under **Settings > Claude**. Work and terminals inside Claude don't come back.
+- If your main Claude opened although it was closed before, OmniGraft says so and offers to close it. It asks Claude to close and never forces it.
+- The window shows which version of Claude is installed.
+- An account that is being removed can't be opened meanwhile.
+
 ## 0.4.19
 
 - Fixed: an update of OmniGraft couldn't be installed while Claude was open, if OmniGraft had opened it. Such a Claude held on to OmniGraft's program folder.

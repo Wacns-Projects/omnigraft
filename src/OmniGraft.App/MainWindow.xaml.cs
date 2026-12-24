@@ -46,8 +46,14 @@ internal partial class MainWindow : Window
     }
 
     /// WPF doesn't tell a screen reader about new text by itself.
-    internal static void Announce(UIElement text) =>
+    internal static void Announce(UIElement text)
+    {
         (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        Announced?.Invoke(text);
+    }
+
+    /// For the tests, as Windows doesn't tell what was read out.
+    internal static event Action<UIElement>? Announced;
 
     /// Usage moves under the name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
@@ -100,6 +106,18 @@ internal partial class MainWindow : Window
         // A window about the limits of this account reads it out itself.
         if (row.Asked.Length > 0 && !OwnedWindows.OfType<LimitWindow>().Any()) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
     }
+
+    private void UpdateNoteChanged(object? sender, DataTransferEventArgs e)
+    {
+        // The other changes of the group come here as well, every minute at least.
+        if (sender is not TextBlock text || Equals(text.Tag, text.Text)) return;
+        text.Tag = text.Text;
+        if (text.Text.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
+    }
+
+    private async void OpenAgain(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.OpenAgainAsync();
+    private async void CloseStray(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.CloseStrayAsync();
+    private void KeepStray(object sender, RoutedEventArgs e) => model.ClaudeUpdates.KeepStray();
 
     private void Fold(object sender, RoutedEventArgs e) => Row(sender).Fold();
     private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();

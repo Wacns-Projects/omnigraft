@@ -580,6 +580,77 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void An_update_of_Claude_is_answered_under_its_heading() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        await model.PollAsync();
+        var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        async Task<string> Buttons()
+        {
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            return string.Join(",", Inside<Button>(window).Where(b => b.IsVisible && b.Content is "Open again" or "Close it" or "Keep it").Where(b => b.IsVisible).Select(b => b.Content));
+        }
+        void Click(string name) => Inside<Button>(window).Single(b => b.IsVisible && b.Content is string text && text == name).RaiseEvent(new(ButtonBase.ClickEvent));
+        bool Says(string text) => Inside<TextBlock>(window).Any(t => t.IsVisible && t.Text == text);
+        Assert.Equal("", await Buttons());
+        var (main, work, studio) = (model.Rows.First().Account, model.Rows.ElementAt(1).Account, model.Rows.ElementAt(2).Account);
+        model.ClaudeUpdates.Show(new(19, 56994, 1, 0), [work], [], new(main, new(1, model.Now, null)));
+        Assert.Equal("Close it,Keep it", await Buttons());
+        Assert.True(Says("Claude updated itself to 19.56994.1. “work” is open again. Your main Claude opened too."));
+        Click("Keep it");
+        Assert.Equal("", await Buttons());
+        Assert.True(Says("Claude updated itself to 19.56994.1. “work” is open again."));
+        model.ClaudeUpdates.Show(new(19, 56994, 1, 0), [], [studio], null);
+        Assert.Equal("Open again", await Buttons());
+        Assert.True(Says("Claude updated itself and closed “studio”."));
+        window.Close();
+
+        var settings = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        settings.Show();
+        await settings.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var choice = Inside<CheckBox>(settings).Single(b => AutomationProperties.GetName(b) == "Open my accounts again when an update of Claude closed them");
+        Assert.True(choice.IsChecked);
+        choice.IsChecked = false;
+        Assert.False(model.Settings.ReopenAfterUpdate);
+        settings.Close();
+    });
+
+    [Fact]
+    public void An_update_of_Claude_is_read_out_once() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        await model.PollAsync();
+        var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        window.Show();
+        var read = new List<string>();
+        // Windows of other tests have threads of their own.
+        void Count(UIElement text) { if (text.Dispatcher == window.Dispatcher && text is TextBlock { Text: var said } && said.StartsWith("Claude updated")) read.Add(said); }
+        async Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        MainWindow.Announced += Count;
+        try
+        {
+            void Tell() => model.ClaudeUpdates.Show(new(19, 56994, 1, 0), [], [model.Rows.ElementAt(2).Account], null);
+            await Idle();
+            Tell();
+            await Idle();
+            Assert.Single(read);
+            // As every minute.
+            for (var i = 0; i < 2; i++) { model.ShowUsage(); await Idle(); }
+            Assert.Single(read);
+            // The next update may do the same.
+            model.ClaudeUpdates.Show(new(19, 56994, 1, 0), [], [], null);
+            await Idle();
+            Tell();
+            await Idle();
+            Assert.Equal(2, read.Count);
+        }
+        finally { MainWindow.Announced -= Count; window.Close(); }
+    });
+
+    [Fact]
     public void Hiding_an_app_takes_its_accounts_out_of_the_choices_for_the_icon() => OnWindowThread(async () =>
     {
         var model = new MainModel(new DemoBackend());

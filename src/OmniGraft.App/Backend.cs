@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Diagnostics.Eventing.Reader;
 using Microsoft.Win32;
 using OmniGraft.Core;
 
@@ -10,7 +11,11 @@ namespace OmniGraft.App;
 internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source, CodexSwitcher.Login? Login = null);
 
 /// <summary>An account that is open. Hidden means it runs without a window.</summary>
-internal sealed record OpenAccount(Account Account, bool Hidden);
+internal sealed record OpenAccount(Account Account, bool Hidden)
+{
+    /// For Claude only. Null when it can't be told.
+    public ClaudeMain? Main { get; init; }
+}
 
 /// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
 internal interface IBackend
@@ -20,6 +25,15 @@ internal interface IBackend
     /// Null when the version can't be read. Asked again and again.
     ClaudeVersions? ClaudeVersions();
     IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
+    /// The numbers of the processes of Claude, to see cheaply whether one began or ended.
+    IReadOnlyList<int> ClaudeProcesses();
+    /// Ends when that Claude does, and says when. Null when it can't be watched.
+    Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel);
+    /// When Windows began to install a Claude and closed it for that. Null when Windows' log can't be read.
+    IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since);
+    /// Asks it to end, never more. Says whether it has.
+    bool AskToEnd(ClaudeMain main);
+    bool IsLocked { get; }
     SignIn ReadSignIn(Account account);
     Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
     IReadOnlyList<Offer> ToImport();
@@ -112,8 +126,8 @@ internal interface IBackend
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
     string? Warning(Account account);
-    /// What to ask before each time it opens, or null.
-    string? OpenQuestion(Account account);
+    /// What to ask before each time it opens, or null. Not about those that were open together with it just before.
+    string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null);
     void Open(Account account);
     CloseResult Close(Account account);
     void Quit(Account account);
@@ -189,6 +203,24 @@ internal interface IBackend
     void InstallUpdateAfterExit();
 }
 
+/// <summary>Windows' own log of app installs, which everybody may read.</summary>
+internal static class InstallLog
+{
+    public static IReadOnlyList<DateTimeOffset>? Claude(DateTimeOffset since)
+    {
+        try
+        {
+            var found = new List<DateTimeOffset>();
+            using var reader = new EventLogReader(new EventLogQuery(ClaudeUpdate.Log, PathType.LogName, ClaudeUpdate.Query(since)));
+            while (reader.ReadEvent() is { } entry)
+                using (entry)
+                    if (ClaudeUpdate.InstallAt(entry.ToXml()) is { } at) found.Add(at);
+            return found;
+        }
+        catch (Exception e) when (e is EventLogException or UnauthorizedAccessException or InvalidOperationException) { return null; }
+    }
+}
+
 internal static class TokenCounting
 {
     /// Counts an account's tokens. Null when it was removed meanwhile. Whether its counts are kept isn't decided here, but by the saved list when they are written.
@@ -251,10 +283,17 @@ internal sealed class LiveBackend : IBackend
         accounts = accounts.Where(a => !a.LimitsOnly).ToList();
         var processes = Running.Snapshot();
         var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
-        var open = accounts.Select(a => (Account: a, Id: Running.Find(a, processes, apps[a.Provider]))).Where(a => a.Id is not null).ToList();
-        foreach (var (account, id) in open) Taskbar.Dress(account, id!.Value, Environment.ProcessPath!, AccountStore.DefaultRoot);
-        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Id!.Value))).ToList();
+        var open = accounts.Select(a => (Account: a, Main: Running.FindEntry(a, processes, apps[a.Provider])!)).Where(a => a.Main is not null).ToList();
+        foreach (var (account, main) in open) Taskbar.Dress(account, main.Id, Environment.ProcessPath!, AccountStore.DefaultRoot);
+        return open.Select(a => new OpenAccount(a.Account, Running.IsHidden(a.Main.Id)) { Main = a.Account.Provider == Provider.Claude ? ClaudeApp.MainOf(a.Main) : null }).ToList();
     }
+
+    public IReadOnlyList<int> ClaudeProcesses() => ClaudeApp.Processes();
+    public Task<DateTimeOffset?> EndOf(ClaudeMain main, CancellationToken cancel) => Running.EndOf(main.Id, main.Started, cancel);
+    public IReadOnlyList<DateTimeOffset>? ClaudeInstalls(DateTimeOffset since) => InstallLog.Claude(since);
+    // Claude took up to 7 seconds to stop its sessions.
+    public bool AskToEnd(ClaudeMain main) => Running.AskToEnd(main.Id, main.Started, TimeSpan.FromSeconds(20));
+    public bool IsLocked => LockScreen.IsUp();
 
     public SignIn ReadSignIn(Account account) => SignIn.Read(account) with { Organisation = Usage.OrganisationMark(account) };
     public Task<UsageReport> ReadUsage(Account account, CancellationToken cancel) => Usage.ReadAsync(account, new(store.Root), store.All(), cancel);
@@ -380,7 +419,7 @@ internal sealed class LiveBackend : IBackend
     }
 
     public string? Warning(Account account) => Launcher.Warning(account);
-    public string? OpenQuestion(Account account) => SameChats.Question(account, store.All());
+    public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) => SameChats.Question(account, store.All(), together);
     public void Open(Account account) => Launcher.Open(account);
     public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
