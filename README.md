@@ -77,6 +77,9 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See which version of Claude is installed.
 - Have your accounts opened again when Claude updated itself and closed them.
 
+**The commands**
+- Find every copy of `claude`, `codex` and `agy` on the PC, see which one Windows uses, and update it in a terminal.
+
 **Conversations**
 - List the past conversations of Claude Code, Codex and Antigravity on this PC in one window, by project, date or app.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
@@ -202,6 +205,7 @@ letters, digits, `-` and `_`.
 | `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name. `--with-logins` brings their logins too; stop using the Switcher for those accounts afterwards |
 | `omnigraft export my-accounts` | Saves your accounts in a file for another PC. `--with-logins` takes ChatGPT logins along behind a password; stop using those accounts here afterwards |
 | `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
+| `omnigraft commands` | Lists every copy of `claude`, `codex` and `agy`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
 | `omnigraft doctor` | Checks what is installed and what OmniGraft can find |
 | `omnigraft help` | Shows every command and option |
 

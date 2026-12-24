@@ -1,0 +1,227 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>One copy of a command, with what can be done about it.</summary>
+internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observable
+{
+    private string answer = "", removeAnswer = "";
+    private bool isFree = true;
+
+    public CommandCopy Copy => copy;
+    public string File => copy.File;
+    private string Name => Apps.CliName(copy.App);
+    public string About => string.Join(" · ", new[]
+    {
+        copy.Version is { } version ? $"Version {version}" : "Version not known",
+        copy.Source switch
+        {
+            CommandSource.Maker => $"Installed with {Commands.Maker(copy.App)}’s installer",
+            CommandSource.Npm => "Installed with npm",
+            CommandSource.WinGet => "Installed with WinGet",
+            CommandSource.App when copy.App == Provider.ChatGpt => "Part of the ChatGPT app, which updates it",
+            CommandSource.App => "Part of an app from the Microsoft Store, which updates it",
+            _ => "OmniGraft can’t tell how it was installed. Update it the same way",
+        },
+        copy.WindowsUses ? "Windows uses this one" : copy.IsOnPath ? "Windows finds another one first" : "A terminal doesn’t find it by its name",
+        // Only worth saying when it isn't the same one.
+        copy is { OmniGraftUses: true, WindowsUses: false } ? "OmniGraft uses this one" : "",
+    }.Where(t => t.Length > 0));
+
+    public bool CanBeUpdated => copy.UpdateLine is not null;
+    public bool IsFree { get => isFree; set => Set(ref isFree, value); }
+    public string UpdateSpoken => $"Update {Name} in {copy.File}";
+    /// What came of the button, beside it.
+    public string Answer { get => answer; set => Set(ref answer, value); }
+
+    /// A copy inside an app goes with the app, and is no reason to remove anything.
+    public bool IsOneOfSeveral => isOneOfSeveral && copy.Source != CommandSource.App;
+    public string RemoveSpoken => $"How to remove {copy.File}";
+    public string? RemoveLine => copy.RemoveLine;
+    public string RemoveText => (copy.RemoveLine, copy.Source) switch
+    {
+        (null, CommandSource.Maker) => $"{Commands.Maker(copy.App)} doesn’t say how to remove this copy.",
+        (null, _) => "Remove it the way it was installed. OmniGraft can’t tell which way that was.",
+        _ => $"Close every session of {Name}, then run this in PowerShell. Your settings and conversations stay.",
+    };
+    public string CopyRemoveSpoken => $"Copy the command that removes {copy.File}";
+    public string RemoveAnswer { get => removeAnswer; set => Set(ref removeAnswer, value); }
+}
+
+/// <summary>One command with its copies, or how to get it.</summary>
+internal sealed class CommandPart(Provider app) : Observable
+{
+    private string answer = "", note = "";
+    private IReadOnlyList<CopyLine>? copies;
+
+    public Provider App => app;
+    public string Name => Apps.CliName(app);
+    public string Title => app switch { Provider.Claude => "Claude Code (claude)", Provider.ChatGpt => "Codex (codex)", _ => "Antigravity CLI (agy)" };
+    public string? Problem { get; private set; }
+    public IReadOnlyList<CopyLine> Copies => copies ?? [];
+    public bool IsMissing => copies is { Count: 0 } && Problem is null;
+    public string State => Problem ?? (copies is null ? "Looking…" : copies.Count == 0 ? "Not installed." : copies.Count(c => c.IsOneOfSeveral) is > 1 and var count
+        ? $"{count} copies are installed. Updating one leaves the others as they are. {(copies.Any(c => c.Copy.WindowsUses) ? "Windows uses the first one, unless a terminal was set up otherwise." : "Windows finds none of them by its name.")} It is simpler to keep only one."
+        : "");
+    public string Summary => $"{Name}: {(Problem is not null ? "couldn’t be looked for" : Copies.Count == 0 ? "not installed" : Copies.Count(c => c.IsOneOfSeveral) is > 1 and var count ? $"{count} copies" : "installed")}.";
+    /// About an update of a copy that isn't in the list.
+    public string Note { get => note; set => Set(ref note, value); }
+    public string InstallText => $"This is {Commands.Maker(app)}’s own command. Paste it into PowerShell. It downloads {Name} and installs it.";
+    public string InstallLine => Commands.InstallLine(app);
+    public string InstallSpoken => $"Command that installs {Name}";
+    public string CopyInstallSpoken => $"Copy the command that installs {Name}";
+    public string PageSpoken => $"Open {Commands.Maker(app)}’s page about {Name}";
+    public string Answer { get => answer; set => Set(ref answer, value); }
+
+    public void Show(IReadOnlyList<CommandCopy> found)
+    {
+        var several = found.Count(c => c.Source != CommandSource.App) > 1;
+        (copies, Problem) = (found.Select(c => new CopyLine(c, several)).ToList(), null);
+        Changed("");
+    }
+    public void Fail(string problem) { Problem = problem; Changed(""); }
+}
+
+/// <summary>Shows where claude, codex and agy are installed, and starts the makers' own updates when the person asks for one.</summary>
+internal partial class CommandsDialog : Window
+{
+    private readonly MainModel model;
+    private readonly List<CommandPart> parts = [.. Enum.GetValues<Provider>().Select(p => new CommandPart(p))];
+    private bool isClosed;
+
+    /// Replaced by tests, which can't answer a dialog, and must leave the clipboard and the browser alone.
+    internal Func<string, bool> Confirm { get; set; }
+    internal Action<string> Copy { get; set; } = Clipboard.SetText;
+    internal Action<string> OpenPage { get; set; } = News.OpenPage;
+    internal Action<UIElement> Announce { get; set; } = MainWindow.Announce;
+
+    public CommandsDialog(MainModel model)
+    {
+        this.model = model;
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Confirm = text => MessageBox.Show(this, text, Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        List.ItemsSource = parts;
+        Closed += (_, _) => isClosed = true;
+        Loaded += async (_, _) =>
+        {
+            CloseButton.Focus();
+            await Task.WhenAll(parts.Select(FirstLookAsync));
+            if (isClosed) return;
+            Summarize();
+            Announce(Summary);
+        };
+    }
+
+    private void Summarize() => Summary.Text = string.Join(" ", parts.Select(p => p.Summary));
+
+    private async Task FirstLookAsync(CommandPart part)
+    {
+        // Asked first: one that ends while this looks still has to be answered.
+        var running = model.CommandUpdate(part.App);
+        await LookAsync(part);
+        if (running is { } its && !isClosed) Follow(part, its.Copy, its.Ended, false);
+    }
+
+    private async Task LookAsync(CommandPart part)
+    {
+        try { part.Show(await model.FindCommandsAsync(part.App)); }
+        catch (Exception e) { part.Fail(Problem.Describe(e, $"OmniGraft couldn’t look for {part.Name}.")); }
+    }
+
+    internal static string Question(CommandCopy copy) => $"Update {Apps.CliName(copy.App)}?\n\nA terminal opens and runs this:\n\n{copy.UpdateLine}\n\n"
+        + $"{copy.Source switch { CommandSource.Npm => "npm", CommandSource.WinGet => "WinGet", _ => Commands.Maker(copy.App) + "’s own updater" }} then downloads and installs the newest version. "
+        + $"Close open sessions of {Apps.CliName(copy.App)} first, or the update may fail.";
+
+    private void Update(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var line = (CopyLine)button.DataContext;
+        var hadKeyboard = FocusManager.GetFocusedElement(this) == button;
+        if (!line.IsFree || !Confirm(Question(line.Copy))) return;
+        Follow(parts.First(p => p.App == line.Copy.App), line.Copy, model.UpdateCommandAsync(line.Copy), hadKeyboard);
+    }
+
+    /// Shows an update that runs, and what came of it.
+    private async void Follow(CommandPart part, CommandCopy copy, Task<string> ended, bool hadKeyboard)
+    {
+        void Say(string text)
+        {
+            // A new line has no parts until it is laid out, and a text that it begins with isn't read out.
+            UpdateLayout();
+            // The list is made anew by each look, and the copy may be gone from it.
+            if (part.Copies.FirstOrDefault(c => Files.Same(c.File, copy.File)) is { } line) (line.Answer, part.Note) = (text, "");
+            else part.Note = text;
+        }
+        foreach (var each in part.Copies) each.IsFree = false;
+        Say("Running in a terminal. Close it when it is done.");
+        var problem = await ended;
+        if (isClosed) return;
+        if (problem.Length == 0)
+        {
+            await LookAsync(part);
+            if (isClosed) return;
+            Summarize();
+        }
+        foreach (var each in part.Copies) each.IsFree = true;
+        var now = part.Copies.FirstOrDefault(c => Files.Same(c.File, copy.File));
+        Say(problem.Length > 0 ? problem : now is null ? "The copy that was updated isn’t there any more." : (copy.Version, now.Copy.Version) switch
+        {
+            ({ } old, { } its) when old != its => $"Updated from {old} to {its}.",
+            ({ } old, { }) => $"Still version {old}. It is the newest, or the update failed.",
+            _ => "The terminal was closed. OmniGraft can’t tell whether the version changed.",
+        });
+        if (hadKeyboard) FindPlace(now);
+    }
+
+    /// The button was off, and may be another one now, which would leave the keyboard nowhere.
+    private void FindPlace(CopyLine? line)
+    {
+        // Whoever went elsewhere meanwhile stays there.
+        if (FocusManager.GetFocusedElement(this) is UIElement { IsVisible: true, IsEnabled: true } held && held != this && (held as FrameworkElement)?.DataContext != line) return;
+        var place = ChatWindow.Parts<Button>(List).FirstOrDefault(b => b.Name == "UpdateButton" && b.DataContext == line) ?? CloseButton;
+        // Taking the keyboard would bring this window in front of the one in use. It is found there when the person comes back.
+        if (IsActive) place.Focus();
+        else FocusManager.SetFocusedElement(this, place);
+    }
+
+    private void CopyRemoveLine(object sender, RoutedEventArgs e)
+    {
+        var line = (CopyLine)((FrameworkElement)sender).DataContext;
+        line.RemoveAnswer = Copied(line.RemoveLine!);
+    }
+
+    private void CopyInstallLine(object sender, RoutedEventArgs e)
+    {
+        var part = (CommandPart)((FrameworkElement)sender).DataContext;
+        part.Answer = Copied(part.InstallLine);
+    }
+
+    private string Copied(string text)
+    {
+        try { Copy(text); return "Copied."; }
+        catch (ExternalException) { return "Another program is using the clipboard. Try again."; }
+    }
+
+    private void ShowPage(object sender, RoutedEventArgs e)
+    {
+        var part = (CommandPart)((FrameworkElement)sender).DataContext;
+        try { OpenPage(Commands.Page(part.App)); part.Answer = ""; }
+        catch (Exception x) { part.Answer = Problem.Describe(x, "The page couldn’t be opened."); }
+    }
+
+    private void AnswerChanged(object? sender, DataTransferEventArgs e)
+    {
+        // It has to be on screen before it can be read out.
+        if (sender is TextBlock { Text.Length: > 0 } text) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { text.BringIntoView(); Announce(text); });
+    }
+}

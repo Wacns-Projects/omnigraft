@@ -41,6 +41,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.18 | Answers for Codex | Done |
 | 0.4.19 | Updates while Claude is open | Done |
 | 0.5.0 | Updates of Claude | Done |
+| 0.5.1 | The commands | Done |
 | 0.5 | Claude extras | 25 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -331,6 +332,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Show the installed Claude version**: In the window and in `omnigraft doctor`, and also a newer one that Claude has downloaded, where Windows lets OmniGraft see it.
 - [x] **Reopen the right account after an update**: When Claude updated itself and came back only as your main account, opens the others again and offers to close the stray window. Not for the older `.exe` install of Claude.
 
+## 0.5.1: The commands
+
+- [x] **Find and update the commands**: Lists every copy of claude, codex and agy with its version and the one Windows uses, updates one in a terminal after asking, and says how to remove a copy or install a missing one.
+
 ## 0.5: Claude extras
 
 - [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
@@ -345,7 +350,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Restart open accounts on the new version**: After an update, says which open accounts still run the old version and restarts them after asking.
 - [ ] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task.
 - [ ] **Reopen accounts after an update of the `.exe` version**: The same for the older install of Claude, which updates in another way.
-- [ ] **Install and update the commands**: Installs and updates claude, codex and agy, and finds duplicate copies.
+- [ ] **Install a missing command with a button**: Runs the maker's own installer instead of showing the line to copy, and says when a newer version of a command is out.
 - [ ] **Sign in to claude.ai for each account**: Keeps a separate claude.ai sign-in per account, shows its state and lets you choose the organisation.
 - [ ] **Open claude.ai as the right account**: Opens a claude.ai page in a window already signed in to the chosen account.
 - [ ] **All accounts' artifacts in one list**: Lists and searches the artifacts of every account, and opens them or copies their link.

@@ -133,6 +133,10 @@ internal interface IBackend
     void Quit(Account account);
     void CreateShortcut(Account account);
     void OpenTerminal(Account account);
+    /// Every copy of claude, codex or agy on this PC, the one that Windows uses first.
+    IReadOnlyList<CommandCopy> FindCommands(Provider app);
+    /// Runs the maker's update in a terminal that the person sees, and ends when that is closed.
+    Task UpdateCommandAsync(CommandCopy copy);
     /// Whether the conversation can go on in a terminal, and where.
     ChatResume ResumeOf(Chat chat, string? folder = null);
     /// What to know before it goes on, or null.
@@ -428,6 +432,15 @@ internal sealed class LiveBackend : IBackend
     public void OpenTerminal(Account account) =>
         Process.Start(CommandTool.Terminal(Tool(account), account, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), []))?.Dispose();
 
+    /// A copy with accounts of its own, for a trial, keeps to the PATH it was given.
+    private static string CommandPath => Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "" ? Commands.SavedPath() : Environment.GetEnvironmentVariable("PATH") ?? "";
+    public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.Find(app, CommandPath);
+    public async Task UpdateCommandAsync(CommandCopy copy)
+    {
+        using var terminal = Process.Start(Commands.Updating(copy, CommandPath)) ?? throw new GraftException("The terminal didn’t open.");
+        await terminal.WaitForExitAsync();
+    }
+
     private static string Tool(Account account)
     {
         account.RefuseIfOnlyRead();
@@ -566,21 +579,9 @@ internal static class CommandTool
             : throw new GraftException("The name of this account can’t be used in a command.");
     }
 
-    /// PowerShell takes the curly ones for quotes too.
-    private static string Quoted(string text) => $"'{string.Concat(text.Select(c => c is '\'' or '‘' or '’' or '‚' or '‛' ? $"{c}{c}" : $"{c}"))}'";
+    private static string Quoted(string text) => Commands.Quoted(text);
 
-    public static bool IsConsoleProgram(string exe)
-    {
-        try
-        {
-            using var reader = new BinaryReader(new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-            reader.BaseStream.Position = 0x3C;
-            // Signature and file header are 24 bytes; the subsystem is 68 into the optional header.
-            reader.BaseStream.Position = reader.ReadInt32() + 24 + 68;
-            return reader.ReadUInt16() == 3;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
-    }
+    public static bool IsConsoleProgram(string exe) => Commands.IsConsoleProgram(exe);
 }
 
 internal static class Problem

@@ -74,6 +74,7 @@ static async Task<int> Dispatch(string[] args)
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
+        case "commands": return ShowCommands(Read(rest, "omnigraft commands [--json]", 0, 0, "--json"));
         case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
         default: throw new UsageError($"There is no command called '{args[0]}'.");
     }
@@ -705,6 +706,44 @@ static string? FindLauncher()
     return new[] { Path.GetDirectoryName(here), here }.OfType<string>()
         .SelectMany(folder => Directory.EnumerateFiles(folder, "OmniGraft.exe"))
         .FirstOrDefault(file => Path.GetFileName(file) == "OmniGraft.exe");
+}
+
+/// Only shows. In a terminal, the maker's own line does the rest.
+static int ShowCommands(Input input)
+{
+    var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+    var all = Enum.GetValues<Provider>().Select(p => (App: p, Copies: Commands.Find(p, path))).ToList();
+    if (input.Has("--json"))
+    {
+        WriteJson(all.Select(a => new
+        {
+            app = Providers.Key(a.App), command = Apps.CliName(a.App), install = Commands.InstallLine(a.App), page = Commands.Page(a.App),
+            copies = a.Copies.Select(c => new { file = c.File, version = c.Version, source = c.Source.ToString().ToLowerInvariant(), onPath = c.IsOnPath, windowsUses = c.WindowsUses, omnigraftUses = c.OmniGraftUses, update = c.UpdateLine, remove = c.RemoveLine }),
+        }));
+        return 0;
+    }
+    foreach (var (app, copies) in all)
+    {
+        var several = copies.Count(c => c.Source != CommandSource.App) > 1;
+        Console.WriteLine($"{Apps.CliName(app)}: {(copies.Count == 0 ? "not installed" : several ? $"{copies.Count(c => c.Source != CommandSource.App)} copies" : "installed")}");
+        if (copies.Count == 0) Console.WriteLine($"  Install:  {Commands.InstallLine(app)}\n  Page:     {Commands.Page(app)}");
+        foreach (var copy in copies)
+        {
+            var source = copy.Source switch
+            {
+                CommandSource.Maker => $"from {Commands.Maker(app)}'s installer", CommandSource.Npm => "from npm", CommandSource.WinGet => "from WinGet",
+                CommandSource.App => app == Provider.ChatGpt ? "part of the ChatGPT app, which updates it" : "part of an app from the Microsoft Store, which updates it",
+                _ => "installed in a way OmniGraft can't tell",
+            };
+            Console.WriteLine($"  {copy.File}");
+            Console.WriteLine($"    {copy.Version ?? "version not known"}, {source}{(copy.WindowsUses ? ". This terminal uses it" : "")}{(copy is { OmniGraftUses: true, WindowsUses: false } ? ". OmniGraft uses it" : "")}");
+            if (copy.UpdateLine is { } update) Console.WriteLine($"    Update:  {update}");
+            if (several && copy.RemoveLine is { } remove) Console.WriteLine($"    Remove:  {remove.Replace("\r\n", "\n             ")}");
+        }
+        Console.WriteLine();
+    }
+    Console.WriteLine("The lines are for PowerShell. OmniGraft doesn't look whether a newer version is out.");
+    return 0;
 }
 
 static int Doctor()

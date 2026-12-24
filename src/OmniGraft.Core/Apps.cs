@@ -38,21 +38,24 @@ public static class Apps
         _ => "agy",
     };
 
+    /// Where the maker's own installer puts the command.
+    internal static string OwnPlace(Provider provider) => provider switch
+    {
+        Provider.Claude => Path.Combine(Home, ".local", "bin", "claude.exe"),
+        Provider.ChatGpt => Path.Combine(Local, "Programs", "OpenAI", "Codex", "bin", "codex.exe"),
+        _ => Path.Combine(Local, "agy", "bin", "agy.exe"),
+    };
+
     public static string? FindCli(Provider provider)
     {
         var exe = CliName(provider) + ".exe";
-        var known = provider switch
-        {
-            Provider.Claude => Path.Combine(Home, ".local", "bin", exe),
-            Provider.ChatGpt => Path.Combine(Local, "Programs", "OpenAI", "Codex", "bin", exe),
-            _ => Path.Combine(Local, "agy", "bin", exe),
-        };
+        var known = OwnPlace(provider);
         if (File.Exists(known)) return known;
         return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(folder => folder.Trim('"', ' '))
             // A relative entry would run whatever is in the current folder.
             .Where(Path.IsPathFullyQualified).Select(folder =>
-                Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider == Provider.ChatGpt ? CodexOfNpm(folder) : null)
+                Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider switch { Provider.ChatGpt => CodexOfNpm(folder), Provider.Claude => ClaudeOfNpm(folder), _ => null })
             .FirstOrDefault(found => found is not null) ?? (provider == Provider.ChatGpt ? CodexOfTheApp(exe) : null);
     }
 
@@ -61,6 +64,9 @@ public static class Apps
 
     /// Copies left behind by an app that was removed never update, so they don't go first.
     internal static string? FindCodexForLimits(bool appInstalled) => (appInstalled ? CodexOfTheApp("codex.exe") : null) ?? FindCli(Provider.ChatGpt);
+
+    internal static string? ClaudeOfNpm(string folder) => File.Exists(Path.Combine(folder, "claude.cmd"))
+        && Path.Combine(folder, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe") is var exe && File.Exists(exe) ? exe : null;
 
     /// npm puts a script on the PATH that starts the program in a package for this kind of processor.
     // The places follow CodexClient.swift in Codex Account Switcher, (c) 2026 liuzhao1225, MIT.

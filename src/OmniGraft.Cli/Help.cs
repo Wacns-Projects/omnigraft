@@ -59,6 +59,8 @@ internal static class Help
               --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply
               --csv --out <file>             Save that list as a file for a spreadsheet.
                                              PowerShell's own > can lose letters of other alphabets
+          commands [--json]                  Show every copy of claude, codex and agy, which one is used, and the
+                                             makers' lines to install, update or remove them
           doctor                             Check what is installed and what OmniGraft can find
           help                               Show this text
           --version                          Show the version
