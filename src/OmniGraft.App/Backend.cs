@@ -68,8 +68,9 @@ internal interface IBackend
     StopResult StopSession(Agent agent);
     /// Its terminal may show another conversation.
     bool MayBeUnseen(Agent agent);
-    Task<CodexMessage> SendMessageAsync(Agent agent, string text);
-    CodexMessage LookAt(CodexMessage message);
+    /// Only to Codex. Those to Claude Code go through Asks.
+    Task<AgentMessage> SendMessageAsync(Agent agent, string text);
+    AgentMessage LookAt(AgentMessage message);
     Task<bool> TakeBackAsync(CodexMessage message);
     /// The window a session runs in, if it is found. It takes a moment.
     nint? WindowOf(Agent agent);
@@ -83,12 +84,12 @@ internal interface IBackend
     IDisposable KeepAwake();
     /// The program that Claude Code calls when it asks for a permission.
     string HookProgram { get; }
-    /// Whether an account of Claude calls it.
-    HookLook HookOf(Account account);
+    /// Whether an account of Claude calls it, to ask or for messages.
+    HookLook HookOf(Account account, HookKind kind);
     /// Adds or takes out the entry in the settings of Claude Code. Turning on one that leads elsewhere puts it right.
-    void SetHook(Account account, bool on);
+    void SetHook(Account account, HookKind kind, bool on);
     /// What would be added, to show it first.
-    string HookLines(Account account);
+    string HookLines(Account account, HookKind kind);
 
     /// What is in a file with accounts, changing nothing. Throws PasswordNeeded when it has a password and none was given.
     IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password);
@@ -218,9 +219,9 @@ internal sealed class LiveBackend : IBackend
     public LiveBackend() => ConsoleHelper.Shared ??= File.Exists(HookProgram) ? new(HookProgram) : null;
     private HookFile Hooks => hooks ??= new(store, HookProgram, HookFile.InstanceOf(store.Root));
     private HookFile? hooks;
-    public HookLook HookOf(Account account) => Hooks.Look(account);
-    public void SetHook(Account account, bool on) { if (on) Hooks.Add(account); else Hooks.Remove(account); }
-    public string HookLines(Account account) => Hooks.Lines(account);
+    public HookLook HookOf(Account account, HookKind kind) => Hooks.Look(account, kind);
+    public void SetHook(Account account, HookKind kind, bool on) { if (on) Hooks.Add(account, kind); else Hooks.Remove(account, kind); }
+    public string HookLines(Account account, HookKind kind) => Hooks.Lines(account, kind);
     /// Before the program is gone. Hands back what couldn't be changed.
     public IReadOnlyList<HookLeft> RemoveHooks() => Hooks.RemoveAll();
 
@@ -337,8 +338,8 @@ internal sealed class LiveBackend : IBackend
     }
     public StopResult StopSession(Agent agent) => AgentWatch.Stop(agent);
     public bool MayBeUnseen(Agent agent) => CodexMessage.MayBeUnseen(agent);
-    public Task<CodexMessage> SendMessageAsync(Agent agent, string text) => CodexMessage.SendAsync(agent, text);
-    public CodexMessage LookAt(CodexMessage message) => message.Look();
+    public async Task<AgentMessage> SendMessageAsync(Agent agent, string text) => await CodexMessage.SendAsync(agent, text);
+    public AgentMessage LookAt(AgentMessage message) => message.Look();
     public Task<bool> TakeBackAsync(CodexMessage message) => message.TakeBackAsync();
     public nint? WindowOf(Agent agent) => SessionWindow.Find(agent);
     public IReadOnlyList<int> CodexProcesses() => SessionWindow.CodexProcesses();

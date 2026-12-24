@@ -202,7 +202,7 @@
           <ComboBox x:Name="SoundChoice" Style="{StaticResource Choice}" ItemsSource="{Binding SoundChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding AgentSound}" AutomationProperties.Name="Sound for agents" />
         </DockPanel>
         <CheckBox Content="Name the conversation on screen at the icon by the clock" IsChecked="{Binding NameOnScreen}" IsEnabled="{Binding ShowConversations}" AutomationProperties.HelpText="{Binding Text, ElementName=AgentsNote}" />
-        <Button x:Name="AnswersButton" Content="Answer Claude Code here…" Click="ShowAnswers" HorizontalAlignment="Left" Margin="0,6" AutomationProperties.HelpText="Allow or deny what Claude Code asks for in a window of OmniGraft. Off until you turn it on for an account" ToolTip="Allow or deny what Claude Code asks for in a window of OmniGraft" />
+        <Button x:Name="AnswersButton" Content="Answer Claude Code here…" Click="ShowAnswers" HorizontalAlignment="Left" Margin="0,6" AutomationProperties.HelpText="Allow or deny what Claude Code asks for in a window of OmniGraft, and send messages to its sessions. Off until you turn it on for an account" ToolTip="Allow or deny what Claude Code asks for in a window of OmniGraft, and send messages to its sessions" />
         <TextBlock x:Name="AgentsNote" Text="For Claude Code and Codex, by looking every few seconds at their records and at the title of Codex’s terminal. In the ChatGPT app it can’t be told when Codex waits. You aren’t told that a session waits or has finished while you are using its window, unless that window has several." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
 
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />

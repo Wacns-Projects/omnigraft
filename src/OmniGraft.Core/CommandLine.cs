@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace OmniGraft.Core;
@@ -16,6 +18,33 @@ public static class CommandLine
         try { return Enumerable.Range(0, count).Select(i => Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i * nint.Size))!).ToArray(); }
         finally { LocalFree(argv); }
     }
+
+    /// What a program was started with, or null when that can't be read. It can hold what a person typed, so it is never kept.
+    internal static string[]? Of(int process)
+    {
+        try
+        {
+            using var its = Process.GetProcessById(process);
+            // Says first how much it needs.
+            _ = NtQueryInformationProcess(its.SafeHandle, 60, 0, 0, out var size);
+            if (size is <= 0 or > 1 << 20) return null;
+            var place = Marshal.AllocHGlobal(size);
+            try
+            {
+                if (NtQueryInformationProcess(its.SafeHandle, 60, place, size, out _) != 0) return null;
+                var text = Marshal.PtrToStructure<Counted>(place);
+                return Parse(Marshal.PtrToStringUni(text.Letters, text.Bytes / 2)) is { Length: > 0 } parts ? parts : null;
+            }
+            finally { Marshal.FreeHGlobal(place); }
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
+    }
+
+    /// Started by Claude Code and not by a person, so it can be ended.
+    public static bool IsHook(int process) => Of(process) is [_, "hook", ..];
+
+    [StructLayout(LayoutKind.Sequential)] private struct Counted { public ushort Bytes, Room; public nint Letters; }
+    [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(SafeHandle process, int what, nint about, int size, out int written);
 
     public static string? Option(string[] args, string name)
     {

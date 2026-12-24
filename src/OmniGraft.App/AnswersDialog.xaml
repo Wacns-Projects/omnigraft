@@ -13,15 +13,17 @@
         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="When Claude Code asks for permission, has a question or shows a plan, a small window of OmniGraft can show it, and you can answer there. Nothing is ever allowed without your click, and never for more than once." />
         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="For this, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning this off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed." />
-        <TextBlock Style="{StaticResource Quiet}" Text="Sessions that are open already may have to be started again. You aren’t asked here while you use the window of the session." />
+                   Text="You can also write to sessions that are open in a terminal, in the Agents window. Claude is told that such a message comes from another session, and may act on it with the rights the session has." />
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="For each of the two, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed." />
+        <TextBlock Style="{StaticResource Quiet}" Text="Turning this on is for sessions that begin afterwards. To write to one that is open already, or was open while OmniGraft updated itself, close it and resume it first. You aren’t asked here while you use the window of the session." />
         <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
         <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Accounts of Claude">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:AnswersLine}">
-              <StackPanel Margin="0,16,0,0">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
-                <CheckBox x:Name="Switch" Content="Let me answer here" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" Margin="0,4,0,0" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding State}" />
+              <StackPanel Margin="{Binding Space}">
+                <TextBlock Text="{Binding Name}" Visibility="{Binding IsFirst, Converter={StaticResource Shown}}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                <CheckBox x:Name="Switch" Content="{Binding Label}" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" Margin="0,4,0,0" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding State}" />
                 <TextBlock x:Name="LineState" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="StateChangedHere" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                 <Button Content="Repair" Click="Repair" HorizontalAlignment="Left" Margin="0,4,0,0" Visibility="{Binding CanRepair, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RepairSpoken}" />
               </StackPanel>

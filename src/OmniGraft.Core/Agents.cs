@@ -494,7 +494,7 @@ public sealed class AgentWatch
         catch (Exception e) when (e is InvalidOperationException or Win32Exception) { return StopResult.Failed; }
     }
 
-    private static DateTimeOffset? StartOf(int id)
+    internal static DateTimeOffset? StartOf(int id)
     {
         try
         {

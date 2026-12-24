@@ -88,6 +88,57 @@ public sealed class HookFileTests : IDisposable
         Assert.False(hook.Remove(account));
     }
 
+    public static TheoryData<string?, bool, bool> Orders
+    {
+        get
+        {
+            var all = new TheoryData<string?, bool, bool>();
+            foreach (var text in ((IEnumerable<object[]>)Variants).Select(v => (string?)v[0]).Concat([null, "{\"hooks\":{\"SessionStart\":[ ]}}", "{\n  \"hooks\": {\n    \"SessionStart\": [\n      { \"hooks\": [" + Foreign + "] }\n    ]\n  }\n}\n", "{\"hooks\": {\t} }"]))
+                foreach (var sayFirst in new[] { true, false }) foreach (var firstLeavesFirst in new[] { true, false }) all.Add(text, sayFirst, firstLeavesFirst);
+            return all;
+        }
+    }
+
+    [Theory, MemberData(nameof(Orders))]
+    public void TwoKindsOfEntriesComeOutInAnyOrder(string? text, bool sayFirst, bool firstLeavesFirst)
+    {
+        if (text is not null) Save(text);
+        var before = text is null ? null : File.ReadAllBytes(Settings);
+        var (first, second) = sayFirst ? (HookKind.Say, HookKind.Ask) : (HookKind.Ask, HookKind.Say);
+        hook.Add(account, first);
+        var alone = Text;
+        Assert.Equal((HookState.On, HookState.Off), (hook.Look(account, first).State, hook.Look(account, second).State));
+        hook.Add(account, second);
+        Assert.Equal((HookState.On, HookState.On), (hook.Look(account, first).State, hook.Look(account, second).State));
+        Assert.Equal(before is null ? 3 : 4, Kept.Length);
+        Assert.True(hook.Remove(account, firstLeavesFirst ? first : second));
+        if (!firstLeavesFirst) Assert.Equal(alone, Text);
+        Assert.Equal((firstLeavesFirst ? HookState.Off : HookState.On, firstLeavesFirst ? HookState.On : HookState.Off), (hook.Look(account, first).State, hook.Look(account, second).State));
+        // Back again, and the other one out.
+        hook.Add(account, firstLeavesFirst ? first : second);
+        Assert.True(hook.Remove(account, firstLeavesFirst ? second : first));
+        Assert.True(hook.Remove(account, firstLeavesFirst ? first : second));
+        Assert.Equal(before, File.Exists(Settings) ? File.ReadAllBytes(Settings) : null);
+        Assert.Empty(Kept);
+    }
+
+    [Fact]
+    public void TheEntryForMessagesStaysBesideTheSession()
+    {
+        hook.Add(account, HookKind.Say);
+        var its = JsonDocument.Parse(Text).RootElement.GetProperty("hooks").GetProperty("SessionStart")[0];
+        Assert.Equal("startup|resume", its.GetProperty("matcher").GetString());
+        var handler = its.GetProperty("hooks")[0];
+        Assert.Equal(["hook", "listen", "claude", Instance, Id], handler.GetProperty("args").EnumerateArray().Select(a => a.GetString()!));
+        Assert.True(handler.GetProperty("async").GetBoolean());
+        // Claude Code would wait for it at every start.
+        Save(Text.Replace("true", "false"));
+        Assert.Equal(HookState.Elsewhere, hook.Look(account, HookKind.Say).State);
+        hook.Repair(account, HookKind.Say);
+        Assert.Equal(HookState.On, hook.Look(account, HookKind.Say).State);
+        Assert.Throws<GraftException>(() => hook.Repair(account));
+    }
+
     [Fact]
     public void AMissingFileIsMadeAndDeletedAgain()
     {
@@ -385,6 +436,7 @@ public sealed class HookFileTests : IDisposable
     {
         Account broken = Named("broken"), never = Named("never"), gone = Named("gone");
         foreach (var each in new[] { broken, account, gone }) hook.Add(each);
+        foreach (var each in new[] { account, gone }) hook.Add(each, HookKind.Say);
         File.AppendAllText(HookFile.FileOf(broken), "// mine");
         File.WriteAllText(HookFile.FileOf(never), "{} // nothing of ours");
         // The last one isn't in the list any more.
@@ -394,6 +446,18 @@ public sealed class HookFileTests : IDisposable
         Assert.False(File.Exists(Settings));
         Assert.False(File.Exists(HookFile.FileOf(gone)));
         Assert.Equal(HookFile.HomeId(broken.HomeDir!) + ".json", Path.GetFileName(Assert.Single(Kept)));
+    }
+
+    [Fact]
+    public void WhatIsWrongWithOneEventDoesNotKeepTheOtherEntryIn()
+    {
+        hook.Add(account, HookKind.Say);
+        var its = System.Text.Json.Nodes.JsonNode.Parse(Text!)!;
+        its["hooks"]!["PermissionRequest"] = "mine";
+        File.WriteAllText(Settings, its.ToJsonString());
+        hook.RemoveAll([account]);
+        Assert.DoesNotContain("listen", Text);
+        Assert.Contains("mine", Text);
     }
 
     [Fact]
@@ -458,6 +522,7 @@ public sealed class HookFileTests : IDisposable
         var store = new AccountStore(Path.Combine(root, "own"));
         var leaves = store.Add(Provider.Claude, "leaves");
         new HookFile(store, Program, HookFile.InstanceOf(store.Root), _ => { }).Add(leaves);
+        new HookFile(store, Program, HookFile.InstanceOf(store.Root), _ => { }).Add(leaves, HookKind.Say);
         Assert.Contains("PermissionRequest", File.ReadAllText(HookFile.FileOf(leaves)));
         store.Remove(Provider.Claude, "leaves", deleteData: false);
         Assert.False(File.Exists(HookFile.FileOf(leaves)));

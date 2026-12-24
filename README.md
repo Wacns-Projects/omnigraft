@@ -96,12 +96,12 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See which sessions of Claude Code and Codex work, have finished or wait for you, and go to their window.
 - Be told when one waits or finishes, or does something you want to know of, such as opening a file with keys.
 - Allow, deny or answer what Claude Code asks in a small window, without going to its own. Off until you turn it on.
-- Send a message to a session of Codex that is open in a terminal.
+- Send a message to a session of Codex or Claude Code that is open in a terminal. For Claude Code it is off until you turn it on.
 - Keep the PC awake while they work.
 
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
-does not move, change or remove it. Only if you choose to answer Claude Code in OmniGraft for that account too,
-one entry is added to its settings, after asking.
+does not move, change or remove it. Only if you choose to answer Claude Code in OmniGraft for that account too, or to
+send messages to its sessions, an entry for each is added to its settings, after asking.
 
 ## Project status
 
@@ -190,7 +190,7 @@ letters, digits, `-` and `_`.
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
-| `omnigraft hooks` | Shows for which accounts Claude Code can be answered in OmniGraft. `omnigraft hooks remove` takes the entry out of its settings everywhere |
+| `omnigraft hooks` | Shows for which accounts Claude Code can be answered or sent messages in OmniGraft. `omnigraft hooks remove` takes the entries out of its settings everywhere |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |
@@ -323,7 +323,7 @@ before you uninstall:
 
 1. For the portable copy, turn off **Start with Windows** in OmniGraft if you had
    turned it on, and run `cli\omnigraft.exe hooks remove` in its folder if you let Claude Code
-   be answered in OmniGraft. The installed copy does both when it is uninstalled.
+   be answered or sent messages in OmniGraft. The installed copy does both when it is uninstalled.
 2. Remove each extra account and choose to delete its files, or run:
 
    ```powershell

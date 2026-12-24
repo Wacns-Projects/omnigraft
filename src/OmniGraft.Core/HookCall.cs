@@ -42,6 +42,7 @@ public static class HookCall
     {
         try
         {
+            if (args is ["listen", ..]) { await HookListen.RunAsync(args[1..], input, app); return; }
             if (args is not ["claude", { Length: 16 } instance, { Length: 16 } home] || !(instance + home).All(char.IsAsciiHexDigit)) return;
             if (await ReadAllAsync(input) is not { } bytes) return;
             using var asked = JsonDocument.Parse(bytes);
@@ -50,7 +51,7 @@ public static class HookCall
             using var pipe = new NamedPipeClientStream(".", PipeName(instance), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await ConnectAsync(pipe, PipeName(instance));
             // Before a word is said.
-            if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var server) || !IsProgram((int)server, app)) return;
+            if (!IsServer(pipe, app)) return;
             using var late = new CancellationTokenSource(patience);
             await SendAsync(pipe, Write(request), late.Token);
             if (await ReceiveAsync(pipe, late.Token) is { } answer && Decision(request, ReadAnswer(answer)) is { } decision) { await output.WriteAsync(decision); await output.FlushAsync(); }
@@ -168,7 +169,7 @@ public static class HookCall
             all.Field("answers") is { ValueKind: JsonValueKind.Object } answers ? answers.EnumerateObject().Where(a => a.Value.ValueKind == JsonValueKind.String).ToDictionary(a => a.Name, a => a.Value.GetString()!) : null);
     }
 
-    private static byte[] Json(Action<Utf8JsonWriter> write)
+    internal static byte[] Json(Action<Utf8JsonWriter> write)
     {
         using var all = new MemoryStream();
         using (var json = new Utf8JsonWriter(all)) { json.WriteStartObject(); write(json); json.WriteEndObject(); }
@@ -200,9 +201,15 @@ public static class HookCall
     public static (int Process, DateTimeOffset Started)? CallerOf(NamedPipeServerStream pipe, string helper)
     {
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || !IsProgram((int)client, helper)) return null;
+        return ParentOf((int)client);
+    }
+
+    /// Null when it has ended.
+    internal static (int Process, DateTimeOffset Started)? ParentOf(int process)
+    {
         try
         {
-            using var its = Process.GetProcessById((int)client);
+            using var its = Process.GetProcessById(process);
             if (NtQueryInformationProcess(its.SafeHandle, 0, out var about, Marshal.SizeOf<Basic>(), out _) != 0) return null;
             using var parent = Process.GetProcessById((int)about.Parent);
             // The number of one that ended can belong to a newer program.
@@ -210,6 +217,9 @@ public static class HookCall
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }
+
+    /// Whether the other end of the pipe is that program.
+    internal static bool IsServer(NamedPipeClientStream pipe, string path) => GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var server) && IsProgram((int)server, path);
 
     private static bool IsProgram(int process, string path)
     {

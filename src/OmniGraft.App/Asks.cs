@@ -3,8 +3,8 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>Questions of Claude Code that come through the hook a person turned on for an account. They are shown one after the other.
-/// Used from the UI thread, and asked from others.</summary>
+/// <summary>What goes through the entries a person turned on for an account of Claude Code: its questions, which are shown one after the other, and
+/// the person's messages to its sessions. Used from the UI thread, and asked from others.</summary>
 internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<bool> readsSessions, Func<DateTimeOffset> now, CancellationToken quit) : IDisposable
 {
     /// Known only when listening begins, because this is made before the app has one.
@@ -16,7 +16,8 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
     private HashSet<string> on = [];
     private readonly Dictionary<string, DateTimeOffset> before = [];
     private AskPipe? pipe;
-    private string? name;
+    private SayPipe? says;
+    private string? name, sayName;
 
     /// The one to answer now, or null.
     public AskModel? Current => open.Count > 0 ? open[0].Model : null;
@@ -33,24 +34,42 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
     public (DateTimeOffset At, string Problem)? LastOf(Account account) => HookFile.IdOf(account) is { } id && last.TryGetValue(id, out var its) ? its : null;
 
     /// Listens from now on if any account has it turned on. Reads the settings of each, so it is done on another thread.
-    public async Task StartAsync(string? pipeName = null)
+    public async Task StartAsync(string? pipeName = null, string? sayPipeName = null)
     {
         ui ??= SynchronizationContext.Current;
-        name = pipeName ?? name;
-        if (name is null || isStopped || quit.IsCancellationRequested) return;
+        (name, sayName) = (pipeName ?? name, sayPipeName ?? sayName);
+        if (name is null && sayName is null || isStopped || quit.IsCancellationRequested) return;
         var all = accounts();
-        on = await Task.Run(() => all.Where(IsOn).Select(a => HookFile.IdOf(a)!).ToHashSet(StringComparer.OrdinalIgnoreCase), quit);
-        if (on.Count == 0 || isStopped || pipe is not null) return;
-        pipe = new(name, backend.HookProgram, HomeOfAsync, AskAsync);
+        (on, var saysAnywhere) = await Task.Run(() => (all.Where(a => IsOn(a, HookKind.Ask)).Select(a => HookFile.IdOf(a)!).ToHashSet(StringComparer.OrdinalIgnoreCase), all.Any(a => IsOn(a, HookKind.Say))), quit);
+        if (isStopped) return;
+        if (sayName is not null && saysAnywhere) says ??= new(sayName, backend.HookProgram, SaysOfAsync);
+        if (name is null || on.Count == 0 || pipe is not null) return;
+        pipe = new(name, backend.HookProgram, id => HomeOfAsync(id, HookKind.Ask), AskAsync);
         pipe.Arrived += (home, why) => OnUi(() => Note(home, why));
     }
+
+    /// Our programs in its sessions have nothing to do any more.
+    public Task EndSaysAsync(Account account) => says is { } its && HookFile.IdOf(account) is { } id ? Task.Run(() => its.EndAsync(id)) : Task.CompletedTask;
+
+    /// Why each session of Claude Code can't be sent a message, "" for one that can, by its key. Those of accounts that don't have it turned on aren't in it.
+    /// Reads settings, so it is done on another thread.
+    public IReadOnlyDictionary<string, string> WhyNotSay(IReadOnlyList<Agent> agents) => says is not { } its ? new Dictionary<string, string>()
+        : agents.Where(a => a.Home.Provider == Provider.Claude).GroupBy(a => a.Home).Where(g => IsOn(g.Key, HookKind.Say)).SelectMany(g => g)
+            // In the Claude app and in scripts nothing of ours stays.
+            .Where(a => !ClaudeMessage.IsElsewhere(a)).DistinctBy(a => a.Key)
+            .ToDictionary(a => a.Key, a => ClaudeMessage.WhyNot(a, its.BypassOf(a), agents) ?? "");
+
+    /// On another thread too.
+    public Task<ClaudeMessage> SayAsync(Agent agent, string text) => says is not { } its || !IsOn(agent.Home, HookKind.Say) ? throw new GraftException("Messages to Claude Code are turned off for this account.")
+        : ClaudeMessage.WhyNot(agent, its.BypassOf(agent), [agent]) is { } why ? throw new GraftException(why) : ClaudeMessage.SendAsync(agent, text, now(), its.SayAsync);
 
     /// Hands back what is open, so that the commands end and an update can replace them.
     public void Stop()
     {
         isStopped = true;
         pipe?.Dispose();
-        pipe = null;
+        says?.Dispose();
+        (pipe, says) = (null, null);
     }
 
     /// The update didn't come.
@@ -58,12 +77,20 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
 
     public void Dispose() => Stop();
 
-    private bool IsOn(Account account) => HookFile.IdOf(account) is not null && backend.HookOf(account).State == HookState.On;
+    private bool IsOn(Account account, HookKind kind) => HookFile.IdOf(account) is not null && backend.HookOf(account, kind) is { State: HookState.On };
 
     private static Account? Find(IEnumerable<Account> all, string id) =>
         all.FirstOrDefault(a => id.Equals(HookFile.IdOf(a), StringComparison.OrdinalIgnoreCase));
 
-    private async Task<string?> HomeOfAsync(string id) => Find(await AllAsync(), id) is { } account && IsOn(account) ? Path.GetDirectoryName(HookFile.FileOf(account)) : null;
+    private async Task<string?> HomeOfAsync(string id, HookKind kind) => Find(await AllAsync(), id) is { } account && IsOn(account, kind) ? Path.GetDirectoryName(HookFile.FileOf(account)) : null;
+
+    /// Settings that can't be read or were changed aren't turned off.
+    private async Task<(string? Home, bool IsOff)> SaysOfAsync(string id)
+    {
+        if (Find(await AllAsync(), id) is not { } account) return (null, true);
+        var state = backend.HookOf(account, HookKind.Say).State;
+        return (state == HookState.On ? Path.GetDirectoryName(HookFile.FileOf(account)) : null, state == HookState.Off);
+    }
 
     /// The list belongs to the UI thread.
     private Task<IReadOnlyList<Account>> AllAsync()
