@@ -481,6 +481,23 @@ public sealed class DictationTests : IDisposable
         Assert.Equal("", desk.Typed);
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public async Task Another_box_between_two_pieces_gets_none_of_the_rest(bool password, bool firstWasUnknown)
+    {
+        var said = string.Join(' ', Enumerable.Repeat("Send me the notes.", 10));
+        recogniser.Says = _ => Task.FromResult(said);
+        // Then only the look before the first piece tells which box it is.
+        if (firstWasUnknown) { desk.WholeWindow = true; recogniser.Says = _ => { desk.WholeWindow = false; return Task.FromResult(said); }; }
+        desk.Sent = _ => { if (password) desk.Password = true; else desk.Box = "box 2"; };
+        var made = await Hold();
+        Assert.Single(desk.Pieces);
+        Assert.StartsWith(password ? "This is a box for a password" : "You went to another place", made.Message);
+        Assert.Equal(said.Replace(" ", ""), (desk.Typed + made.Words).Replace(" ", ""));
+    }
+
     [Fact]
     public async Task A_key_pressed_while_the_box_is_looked_at_is_waited_for_too()
     {

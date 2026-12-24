@@ -56,7 +56,7 @@ public sealed partial class TokensWindowTests
         (string Id, FrameworkElement Part, bool Refused)[] parts =
         [
             ("text", new TextBox(), false), ("password", new PasswordBox(), false), ("editor", new RichTextBox(), false), ("closed", new Editor(), false), ("open", new Page(false), false),
-            ("combo", new ComboBox { IsEditable = true }, false), ("reading", new Page(true), true), ("item", new ListBoxItem { Content = "a" }, true),
+            ("fixed", new TextBox { IsReadOnly = true, Text = "a" }, true), ("combo", new ComboBox { IsEditable = true }, false), ("reading", new Page(true), true), ("item", new ListBoxItem { Content = "a" }, true),
             ("branch", new TreeViewItem { Header = "b" }, true), ("button", new Button { Content = "c" }, true),
         ];
         var all = new StackPanel();

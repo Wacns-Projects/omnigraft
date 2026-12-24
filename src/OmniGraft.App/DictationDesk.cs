@@ -146,10 +146,10 @@ internal sealed class DictationDesk : IDictationDesk
     {
         var kind = box.Current.ControlType;
         return new(box.Current.IsPassword, string.Join('.', box.GetRuntimeId() ?? []), kind == ControlType.Window || kind == ControlType.Pane || kind == ControlType.Document,
-            noText.Contains(kind) || kind == ControlType.Document && IsOnlyForReading(box));
+            noText.Contains(kind) || (kind == ControlType.Document || kind == ControlType.Edit) && IsOnlyForReading(box));
     }
 
-    /// Browsers say this of a web page. One that says nothing about it may be an editor, and so is one that can be written to where the cursor is.
+    /// Browsers say this of a web page, and a text box can be locked. One that says nothing about it may be an editor, and so is one that can be written to where the cursor is.
     private static bool IsOnlyForReading(AutomationElement page) =>
         page.TryGetCurrentPattern(ValuePattern.Pattern, out var value) && ((ValuePattern)value).Current.IsReadOnly
         && !(page.TryGetCurrentPattern(TextPattern.Pattern, out var text) && ((TextPattern)text).GetSelection() is [var cursor, ..]

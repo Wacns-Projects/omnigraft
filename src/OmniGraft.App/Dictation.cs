@@ -383,6 +383,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
                 if (await desk.BoxAsync() is not { } now) return (done, NoAnswer);
                 if (Refusal(now) is { } refusal) return (done, refusal);
                 if (box?.WasLeftFor(now) == true) return (done, moved);
+                // The first answer may have told nothing yet.
+                if (box is not { IsWhole: false, Id.Length: > 0 }) box = now;
                 // The answer took time too, so the keys and the window are looked at again. Nothing is waited for between that and the typing.
                 looked = true;
                 continue;
@@ -392,6 +394,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
             done += sent;
             if (sent < piece.Length) return (done, "Windows didn’t let OmniGraft type here.");
             await Wait(TimeSpan.FromMilliseconds(10), cancel);
+            // Meanwhile a click can have gone to another box of the same window, also to one for a password.
+            looked = false;
         }
         return (done, "");
     }

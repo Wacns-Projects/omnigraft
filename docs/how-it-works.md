@@ -831,7 +831,7 @@ Off until you turn it on under **Settings > Dictation**. It is new: it was tried
   chosen key while dictation is ready. When dictation is off or has no model, they do.
 - **Microphone:** the one chosen in Windows, open only while the key is held and for 2 minutes at most.
 - **Recognising:** on this PC, with the processor, which needs AVX2. The model leaves memory after 5 minutes without use. Sound and words are never written to a file or a log.
-- **Typing:** the words are typed as signs into the box that had the keyboard when you pressed the key. OmniGraft types nothing into a box known to be for a password, onto a button, an entry of a list or a page that is only for reading, or into a
+- **Typing:** the words are typed as signs into the box that had the keyboard when you pressed the key. OmniGraft types nothing into a box known to be for a password, onto a button, an entry of a list or a page or box that is only for reading, or into a
   window with more rights, such as one that runs as administrator. If you went somewhere else, it stops as far as it can tell. Words that weren't typed are shown to copy.
   Not every program tells what has the keyboard. One that doesn't say that it has no box for text still gets the letters, and may take them as its shortcuts.
 - **A slow or busy PC:** after 30 seconds and twice the length of what you said, OmniGraft goes on, but shows the words to copy when they are ready. You may be somewhere else by then.
