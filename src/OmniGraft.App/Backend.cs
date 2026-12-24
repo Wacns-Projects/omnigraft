@@ -8,7 +8,7 @@ namespace OmniGraft.App;
 
 /// <summary>An account another tool has. With a data folder it is used where it is;
 /// without one, a new account is made that needs a sign-in.</summary>
-internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source, CodexSwitcher.Login? Login = null);
+internal sealed record Offer(Provider Provider, string Name, string Tool, string? DataDir, string? Source, CodexSwitcher.Login? Login = null, bool FromEmail = false);
 
 /// <summary>An account that is open. Hidden means it runs without a window.</summary>
 internal sealed record OpenAccount(Account Account, bool Hidden)
@@ -100,6 +100,7 @@ internal interface IBackend
     IDisposable KeepAwake();
     /// The program that Claude Code and Codex call when they ask for a permission.
     string HookProgram { get; }
+    IReadOnlyList<SentName> NamesSent();
     /// Whether an account calls it, to ask or for messages.
     HookLook HookOf(Account account, HookKind kind);
     /// Adds or takes out the entry in the settings of Claude Code or Codex. Turning on one that leads elsewhere puts it right.
@@ -277,6 +278,7 @@ internal sealed class LiveBackend : IBackend
     private readonly AccountStore store = new(AccountStore.DefaultRoot);
     public string HookProgram { get; } = Path.Combine(AppContext.BaseDirectory, "cli", "omnigraft.exe");
     public LiveBackend() => ConsoleHelper.Shared ??= File.Exists(HookProgram) ? new(HookProgram) : null;
+    public IReadOnlyList<SentName> NamesSent() => SentNames.All(store.Root);
     private HookFile Hooks => hooks ??= new(store, HookProgram, HookFile.InstanceOf(store.Root));
     private HookFile? hooks;
     public HookLook HookOf(Account account, HookKind kind) => Hooks.Look(account, kind);
@@ -332,9 +334,9 @@ internal sealed class LiveBackend : IBackend
         return
         [
             .. From(() => ClaudeGraft.Find().Where(p => !saved.Any(a => Files.Same(a.DataDir!, p.DataDir)))
-                .Select(p => new Offer(Provider.Claude, p.Name, "Claude Graft", p.DataDir, null))),
+                .Select(p => new Offer(Provider.Claude, p.Name, "Claude Graft", p.DataDir, null, FromEmail: p.FromEmail))),
             .. From(() => CodexSwitcher.Find().Where(l => !saved.Any(a => a.Source == l.Source))
-                .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source, l.File is null ? null : l))),
+                .Select(l => new Offer(l.Provider, l.Name, "Codex Account Switcher", null, l.Source, l.File is null ? null : l, l.FromEmail))),
         ];
     }
 
@@ -425,8 +427,8 @@ internal sealed class LiveBackend : IBackend
     public SavedAccounts ExportAccounts(string file, IReadOnlyList<Account> accounts, string? password) => AccountFile.Save(store, file, accounts, password, replace: true);
     public Account Add(Provider provider, string name) => store.Add(provider, name);
     public Account Import(string name, Offer offer) => offer.DataDir is { } folder
-        ? store.Import(offer.Provider, name, folder)
-        : store.Add(offer.Provider, name, offer.Source);
+        ? store.Import(offer.Provider, name, folder, offer.FromEmail)
+        : store.Add(offer.Provider, name, offer.Source, offer.FromEmail);
     public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account, store);
     public IReadOnlyList<string> FindSignIns() => OtherSignIns.Find(store.Saved());
     public Account Watch(string folder) => store.Watch(folder);

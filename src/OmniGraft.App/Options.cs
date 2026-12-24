@@ -24,7 +24,7 @@ internal sealed record Options
     [
         "panel", "account", "settings", "agent-settings", "limit-settings", "usage-settings", "tray-settings", "tray-accounts", "sound-settings", "mini", "mini-limits", "alert-settings", "alert-levels", "alert-command", "dictation-settings", "dictation-setup", "dictation", "dictation-late", "dictation-words", "details", "browser", "remove", "tokens", "tokens-plans", "tokens-limits", "tokens-activity", "prices", "folders", "signins", "browser-signin", "code-signin", "claude-signin", "export-accounts", "import-accounts", "picture",
         "news", "limits", "limit", "subscriptions", "commands", "chats", "chat", "helpers", "agents", "answers", "ask", "ask-codex", "ask-question",
-        "ask-plan", "claude-update", "claude-closed", "faults",
+        "ask-plan", "claude-update", "claude-closed", "faults", "ask-usage", "ask-usage-space",
         "status-line", "status-line-space", "status-line-end", "status-line-other", "status-line-ours", "status-line-agy", "status-line-codex"
     ];
     private static string ViewNames => $"{string.Join(", ", Views[..^1])} or {Views[^1]}";

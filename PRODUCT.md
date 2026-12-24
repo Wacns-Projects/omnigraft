@@ -12,4 +12,4 @@ What it is for, in short. The look is in [DESIGN.md](DESIGN.md), the plan in [RO
   5. Everything else: past conversations, plans, settings.
 - **Kind of surface:** a tool, not a page that sells something. Known Windows patterns, calm, quick to read.
 - **How it speaks:** short, plain English. It says what happened and what to do next, and doesn't promise what it can't know.
-- **What it never does:** hide that a figure is old, make a person feel bad about their use, change an account without being asked, or send anything about the person anywhere.
+- **What it never does:** hide that a figure is old, make a person feel bad about their use, change an account without being asked, or send anything about the person anywhere. An assistant that the person connects can read the figures here and sends them to its maker. OmniGraft says so where it is set up.

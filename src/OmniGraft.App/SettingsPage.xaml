@@ -341,6 +341,12 @@
               <Button x:Name="AnswersButton" Content="Choose accounts…" Click="ShowAnswers" AutomationProperties.Name="Choose accounts to answer agents here" />
             </local:SettingLine>
           </local:SettingCard>
+          <local:SettingCard Heading="Asking about your usage">
+            <local:SettingLine Text="Let Claude or Codex look up your usage"
+                         Note="They can then read limits and tokens here when you ask them. Off until you add OmniGraft there yourself.">
+              <Button x:Name="AskUsageButton" Content="Show how…" Click="ShowAskUsage" AutomationProperties.Name="Show how Claude or Codex can look up your usage" />
+            </local:SettingLine>
+          </local:SettingCard>
         </local:SettingCategory>
         <local:SettingCategory x:Name="Dictating" Title="Dictation" Icon="&#xE720;">
           <local:DictationBox x:Name="DictationPart" DataContext="{Binding Dictation}" />

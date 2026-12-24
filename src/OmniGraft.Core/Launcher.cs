@@ -60,8 +60,9 @@ public static class Launcher
 
     /// The folder the person chose for a command's default account, or null when they left it alone.
     internal static string? ChosenHome(string variable) =>
-        Environment.GetEnvironmentVariable(variable) is { } folder && Path.IsPathFullyQualified(folder)
-            && !Files.IsInside(folder, AccountStore.DefaultRoot) ? folder : null;
+        ChosenHome(Environment.GetEnvironmentVariable(variable), AccountStore.DefaultRoot);
+
+    internal static string? ChosenHome(string? folder, string root) => folder is not null && Path.IsPathFullyQualified(folder) && !Files.IsInside(folder, root) ? folder : null;
 
     internal static Dictionary<string, string?> Clean()
     {

@@ -51,8 +51,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.8 | Faults of the services | Done |
 | 0.5.9 | Dictation | Done |
 | 0.6.0 | Clearer bars, icons, sounds and the status line | Done |
+| 0.6.1 | Ask about your usage | Done |
 | 0.5 | Claude extras | 19 |
-| 0.6 | Widgets and smarter alerts | 7 |
+| 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 53 |
 | 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -407,6 +408,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Own sound files, and quiet while you look**: Takes a .wav file of your own for notifications about limits, and can hold them back while OmniGraft is in front.
 - [x] **Set up the status line from the window**: Shows the lines to copy for each account of Claude Code or `agy`, where they go, and whether the account has a status line already. Also works for `agy` when OmniGraft's folder has a space in its name. Codex can't run a program for its line, so the window shows how to turn on its own limits.
 
+## 0.6.1: Ask about your usage
+
+- [x] **Ask an assistant about your usage**: Claude Code, the Claude app or Codex can look up limits, tokens, costs and faults of the services in OmniGraft. Read-only, from what was saved last, and off until you add it there.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -436,7 +441,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Usage of the app in front on the taskbar**: Shows the account you are using, its limits and its chat title beside the clock, or in the tray icon.
 - [ ] **Edge panel with usage rings**: Shows a slim panel at a chosen screen edge with a ring per account, details on hover, and its own size and look.
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
-- [ ] **Ask an assistant about your usage**: Lets Claude or Codex look up your usage figures.
 - [ ] **Service status of Antigravity**: Needs a public status page of Google that covers personal accounts. Today's cover only its edition for enterprises.
 
 ## 0.7: Account care and moving to another PC

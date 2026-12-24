@@ -26,7 +26,8 @@ Only the latest version gets security fixes.
 - GitHub, to look for and download new versions. You can turn that off in **Settings**.
 - `status.claude.com` and `status.openai.com`, public pages that tell of faults of the services. No sign-in and nothing about you or your accounts
   is sent. This is on at first and only while the list of accounts is on screen. Turn it off under **Settings > Limits > Faults of the services**.
-  `omnigraft status` also reads them, each time you run it, whatever is chosen there.
+  `omnigraft status` also reads them, each time you run it, whatever is chosen there. If you let Claude or Codex look up your usage, they can have them read too, at most every 10 minutes
+  for each session, and not while this is off.
 - `huggingface.co`, to get the speech model for dictation, only when you choose **Download** under **Settings > Dictation**. It may pass the download on to
   another server. No sign-in and nothing about you or your accounts is sent.
 
@@ -41,6 +42,12 @@ Anyone who can sign in to your Windows account can use them too.
 
 **Settings > Agents > Answer agents here** lets you allow what an agent wants to run. A program running as your
 Windows user can fake such a question, or an answer to one. It could change the settings of Claude Code or Codex just as well.
+
+**Settings > Agents > Asking about your usage** shows how to let Claude Code, the Claude app or Codex look up your limits, tokens and costs. It is off until you add it there yourself.
+**The assistant then sends what it reads to its maker**, Anthropic or OpenAI, also about accounts of the other one. It gets names of accounts and of folders you added to the counts, plans, percentages,
+times, models and sums. OmniGraft gives it no account ID, folder, project, conversation, note or sign-in, and it can't open, change or run anything. What makes an assistant ask, such as a text in a web page,
+can't get more than that. A name you typed is given as it is, so don't put anything in it that they shouldn't know. A name that OmniGraft made from an email address, or that may
+have been made from one before 0.6.1, is given as a number until you rename the account. The window lists the names as they are sent.
 
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
 `.omnigraft\settings.json`, which a program running as your Windows user could change.

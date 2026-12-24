@@ -22,6 +22,9 @@ public sealed record Account
     /// The entry in another tool's list that this account was made from.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; init; }
     public DateTimeOffset Created { get; init; }
+    /// Whether OmniGraft made the name from an email address, or a part of one. An assistant doesn't get such a name.
+    /// Null for an account from before this was noted, or changed by an older version since.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? NameFromEmail { get; init; }
 
     /// The person's own words, to find the account by.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Group { get; init; }

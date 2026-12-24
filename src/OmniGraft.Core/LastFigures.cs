@@ -24,6 +24,22 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     public static string? Mark(Account account, string? who) => string.IsNullOrEmpty(who) ? null
         : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.DataDir}|{account.Created:O}|{who.ToUpperInvariant()}")))[..8];
 
+    /// By which the figures of an account are kept: its data folder, or the app's name for its own account.
+    public static string KeyOf(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
+
+    /// The mark of whoever is signed in, or null when the sign-in names nobody. Organisation is Usage.OrganisationMark.
+    public static string? WhoIs(Account account, SignIn signIn) => signIn.Organisation ?? Mark(account, signIn.Allowance ?? signIn.Email);
+
+    /// Whether figures with this mark are of whoever is signed in now. Null when nothing tells: a sign-in can name nobody.
+    public static bool? AreOf(Account account, SignIn signIn, string? who)
+    {
+        if (who is null) return null;
+        // A ChatGPT sign-in that names nobody is an API key, which has no plan and shares nothing.
+        if (account.Provider == Provider.ChatGpt && signIn is { SignedIn: true, Email: null }) return false;
+        // Up to 0.3.1, the mark was of the email address alone.
+        return WhoIs(account, signIn) is { } now ? who == now || who == Mark(account, signIn.Email) : null;
+    }
+
     /// A limit that has reset since says nothing about now.
     public static bool StillHolds(Limit limit, DateTimeOffset read, DateTimeOffset now) =>
         limit.Resets is { } resets ? resets > now : now - read < (limit.Window ?? TimeSpan.FromDays(1));
@@ -35,7 +51,7 @@ public sealed class LastFigures(string root)
     private readonly Lock gate = new();
     private string Place => Path.Combine(root, "limits.json");
 
-    /// By account: its data folder, or the app's name for its own account. An unreadable file only means nothing is known yet.
+    /// By Figures.KeyOf. An unreadable file only means nothing is known yet.
     public IReadOnlyDictionary<string, Figures> Load()
     {
         try

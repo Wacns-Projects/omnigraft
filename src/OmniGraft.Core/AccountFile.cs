@@ -24,7 +24,11 @@ public sealed class AccountOffer
 {
     public required Provider App { get; init; }
     /// The person can change it before the import.
-    public required string Name { get; set; }
+    public required string Name { get => name!; set => (name, first) = (value, first ?? value); }
+    private string? name, first;
+    internal bool IsRenamed => name != first;
+    /// As in Account, for the name it has at first.
+    internal bool? NameFromEmail { get; init; }
     public OfferKind Kind { get; init; }
     public string? Group { get; init; }
     public string? Note { get; init; }
@@ -110,6 +114,7 @@ public static partial class AccountFile
                 var entry = new JsonObject { ["id"] = IdOf(account), ["app"] = Providers.Key(account.Provider), ["name"] = account.Name };
                 if (account.Group is not null) entry["group"] = account.Group;
                 if (account.Note is not null) entry["note"] = account.Note;
+                if (account.NameFromEmail is { } fromEmail) entry["nameFromEmail"] = fromEmail;
                 if (LimitSource.Known(account.ReadFrom) is { } from) entry["readFrom"] = from;
                 if (password is not null && account.Provider == Provider.ChatGpt && File.Exists(CodexLogin.FileIn(account.HomeDir!)))
                 {
@@ -264,6 +269,7 @@ public static partial class AccountFile
             // An account that is here keeps its own.
             Group = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("group").Text() ?? ""), 40) : null, Note = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("note").Text() ?? ""), 200) : null,
             ReadFrom = app == Provider.Claude ? LimitSource.Known(entry.Field("readFrom").Text()) : null,
+            NameFromEmail = entry.Field("nameFromEmail") switch { { ValueKind: JsonValueKind.True } => true, { ValueKind: JsonValueKind.False } => false, _ => null },
             Remark = twice ? "The same login as another in this file" : kind == OfferKind.Login ? $"{(older is null ? "Puts the login back into" : isGuess ? "Replaces the login that is in" : "Replaces the older copy of this login in")} “{here!.Name}”{(isGuess ? ". Choose it only if you moved that login to the other PC, as one you signed in with here would be lost" : "")}{(shares is null ? "" : $". {shares}")}"
                 : kind == OfferKind.Known && user is null && login is not null ? $"“{here!.Name}” has a login here already, which is kept"
                 : kind == OfferKind.Known ? $"Already here as “{(here ?? user)!.Name}”" : shares ?? "",
@@ -278,11 +284,13 @@ public static partial class AccountFile
         var login = CodexLogin.Parse(root);
         var user = login.UserOf(all, usualHomes);
         var shares = user is null ? Sharing(login, all, usualHomes) : null;
-        var word = Path.GetFileNameWithoutExtension(file).Split('@')[0];
+        var whole = Path.GetFileNameWithoutExtension(file);
+        var word = whole.Split('@')[0];
         if (word.EndsWith(".auth", StringComparison.OrdinalIgnoreCase)) word = word[..^5];
         if (word.Equals("auth", StringComparison.OrdinalIgnoreCase) || !word.Any(char.IsAsciiLetterOrDigit)) word = "chatgpt";
         return new()
         {
+            NameFromEmail = SentNames.TellsEmail(whole, login.Email) || SentNames.TellsEmail(word, login.Email),
             App = Provider.ChatGpt, Kind = user is null ? OfferKind.New : OfferKind.Known, Login = user is null ? login : null, HasLogin = user is null, Email = login.Email,
             Name = user?.Name ?? ClaudeGraft.AccountName(word, all.Where(a => a.Provider == Provider.ChatGpt).Select(a => a.Name)),
             Remark = user is not null ? $"Already here as “{user.Name}”" : shares ?? "", Suggested = user is null && shares is null,

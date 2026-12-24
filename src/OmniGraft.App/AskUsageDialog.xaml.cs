@@ -1,0 +1,67 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>One program that can ask, with the text to give it and what came of copying it.</summary>
+internal sealed class AskUsagePlace(string name, string what, string help, string text, string after) : Observable
+{
+    private string answer = "";
+    public string Name => name;
+    public string Help => help;
+    public string Text => text;
+    public string After => after;
+    public string Spoken => $"The {what} for {name}";
+    public string CopySpoken => $"Copy the {what} for {name}";
+    public string Answer { get => answer; set => Set(ref answer, value); }
+}
+
+/// <summary>Shows how Claude or Codex gets to look up the usage here, and what it then sends. OmniGraft changes no settings for it: the person copies the lines.</summary>
+internal partial class AskUsageDialog : Window
+{
+    /// Replaced by tests, which must leave the clipboard alone.
+    internal Action<string> Copy { get; set; } = Clipboard.SetText;
+    internal Action<UIElement> Announce { get; set; } = MainWindow.Announce;
+
+    /// <param name="program">The full path of omnigraft.exe.</param>
+    /// <param name="names">The names that are sent, a line for each app.</param>
+    public AskUsageDialog(string program, string names, IReadOnlyList<KeyValuePair<string, string>> variables)
+    {
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Intro.Text = "Once you have added it, you can ask, for example, which account has the most left, or what this week would cost through the API. " + McpSetup.Reads;
+        (Sent.Text, What.Text, NamesHead.Text, Names.Text, Update.Text) = (McpSetup.Sent, McpSetup.What, McpSetup.Names, names, McpSetup.AfterUpdate);
+        const string other = "For another account, first choose “Open terminal as this account” in its menu.";
+        Places.ItemsSource = new AskUsagePlace[]
+        {
+            new("Claude Code", "line", $"Paste this line into PowerShell. {other}", McpSetup.ClaudeCode(program, variables), $"To take it out: {McpSetup.WithoutClaudeCode}"),
+            new("Claude app", "text", "In the Claude app, choose Settings, Developer and Edit Config, and put this into the file. If it has “mcpServers” already, add only the part “omnigraft” there.",
+                McpSetup.ClaudeApp(program, variables), "Then quit the Claude app, also by the clock, and open it again. To take it out, delete the part “omnigraft”. Each account’s app has a file of its own."),
+            new("Codex", "line", $"Paste this line into PowerShell. {other}", McpSetup.Codex(program, variables), $"To take it out: {McpSetup.WithoutCodex}"),
+        };
+        Note.Text = "OmniGraft doesn’t change the settings of Claude or Codex for this. Take it out there before you remove OmniGraft.";
+        Loaded += (_, _) => CloseButton.Focus();
+    }
+
+    private void CopyText(object sender, RoutedEventArgs e)
+    {
+        var place = (AskUsagePlace)((FrameworkElement)sender).DataContext;
+        // The same answer as the last time wouldn't be read out again.
+        foreach (var each in (IEnumerable<AskUsagePlace>)Places.ItemsSource) each.Answer = "";
+        try { Copy(place.Text); place.Answer = "Copied."; }
+        catch (ExternalException) { place.Answer = "Another program is using the clipboard. Try again."; }
+    }
+
+    private void AnswerChanged(object? sender, DataTransferEventArgs e)
+    {
+        // It has to be on screen before it can be read out.
+        if (sender is TextBlock { Text.Length: > 0 } text) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { text.BringIntoView(); Announce(text); });
+    }
+}

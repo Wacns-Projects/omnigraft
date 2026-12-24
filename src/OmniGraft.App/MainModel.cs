@@ -89,6 +89,18 @@ internal sealed partial class MainModel : Observable
     public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(a => (a.Provider, HookFile.IdOf(a))).OrderBy(a => a.Provider != Provider.Claude).ToList();
     public Task<StatusLineSetup?> StatusLineOfAsync(Account account) => Task.Run(() => backend.StatusLineOf(account));
     public Task ShowStatusLineFileAsync(Account account) => Task.Run(() => backend.ShowStatusLineFile(account));
+    /// The full path of omnigraft.exe.
+    public string OmniGraftProgram => backend.HookProgram;
+
+    /// Those that an assistant gets, a line for each app.
+    public string NamesSent
+    {
+        get
+        {
+            try { return SentNames.Lines(backend.NamesSent()); }
+            catch (GraftException) { return "The list of accounts can’t be read now, and then no name is sent."; }
+        }
+    }
     public Task<HookLook> HookOfAsync(Account account, HookKind kind) => Task.Run(() => backend.HookOf(account, kind));
     /// Hands back why it didn't work, or "".
     public async Task<string> SetHookAsync(Account account, HookKind kind, bool on)
@@ -344,7 +356,7 @@ internal sealed partial class MainModel : Observable
     public IReadOnlyList<AccountRow> Lowest =>
         Rows.Where(r => r.IsCurrent && r.Usable is not null && r.ListedAt is null).OrderBy(r => r.Usable).ToList();
 
-    internal static string Key(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
+    internal static string Key(Account account) => Figures.KeyOf(account);
 
     public string Search
     {
@@ -864,9 +876,9 @@ internal sealed partial class MainModel : Observable
                 if (!row.UsageFailed) row.UsageNote = "Once you have signed in to this account, choose Refresh to see its usage.";
                 return null;
             }
-            // A ChatGPT sign-in that names nobody is an API key, which has no plan and shares nothing.
+            // The mark of an allowance only matters for a sign-in that names nobody.
             var namesNobody = account.Provider == Provider.ChatGpt && row.SignIn is { SignedIn: true, Email: null };
-            if (namesNobody ? (row.Who ?? row.Allowance) is not null : WhoIs(row) is not null && row.Who is { } known && !IsStill(row, known))
+            if (Figures.AreOf(account, row.SignIn, namesNobody ? row.Who ?? row.Allowance : row.Who) == false)
             {
                 // Somebody else has signed in since, or another organisation is in use, so the old figures aren't theirs.
                 Forget(row);
@@ -1061,14 +1073,11 @@ internal sealed partial class MainModel : Observable
         if (!(row.WaitUntil > now())) row.LastTried = null;
     }
 
-    private string? WhoIs(AccountRow row) => row.SignIn?.Organisation ?? Figures.Mark(row.Account, row.SignIn?.Allowance ?? row.SignIn?.Email);
-
-    /// Up to 0.3.1, the mark was of the email address alone.
-    private bool IsStill(AccountRow row, string who) => who == WhoIs(row) || who == Figures.Mark(row.Account, row.SignIn?.Email);
+    private static string? WhoIs(AccountRow row) => row.SignIn is { } signIn ? Figures.WhoIs(row.Account, signIn) : null;
 
     /// A free plan isn't paid, whatever an old sign-in says, and it still is one while its checks are off.
     private void ShowPaid(AccountRow row) =>
-        row.Paid = row.FreeFor is { } who && (IsStill(row, who) || who == "" && WhoIs(row) is null) ? "" : Wording.Paid(row.SignIn?.Paid, now());
+        row.Paid = row is { FreeFor: { } who, SignIn: { } signIn } && (Figures.AreOf(row.Account, signIn, who) == true || who == "" && WhoIs(row) is null) ? "" : Wording.Paid(row.SignIn?.Paid, now());
 
     private readonly SemaphoreSlim subscriptionsTurn = new(1);
     /// The person's own list. Nothing in it comes from a service.

@@ -40,8 +40,8 @@ public static class CommandLine
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }
 
-    /// Started by Claude Code and not by a person, so it can be ended.
-    public static bool IsHook(int process) => Of(process) is [_, "hook", ..];
+    /// Started by Claude or Codex and not by a person, and it ends when HookListen.EndAll asks for it.
+    public static bool EndsWhenAsked(int process) => Of(process) is [_, "hook", ..] or [_, "mcp"];
 
     [StructLayout(LayoutKind.Sequential)] private struct Counted { public ushort Bytes, Room; public nint Letters; }
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(SafeHandle process, int what, nint about, int size, out int written);

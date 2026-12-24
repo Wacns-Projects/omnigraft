@@ -111,6 +111,8 @@ internal partial class SettingsPage : AppPage
 
     private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = Host }.ShowDialog();
 
+    private void ShowAskUsage(object sender, RoutedEventArgs e) => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, McpSetup.Variables()) { Owner = Host }.ShowDialog();
+
     private void ShowSignIns(object sender, RoutedEventArgs e) { new SignInsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
 
     private void ShowCommands(object sender, RoutedEventArgs e) => new CommandsDialog(model) { Owner = Host }.ShowDialog();
