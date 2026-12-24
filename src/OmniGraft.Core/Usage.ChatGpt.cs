@@ -100,7 +100,8 @@ public static partial class Usage
                 return (process.ExitCode, said, await errors.WaitAsync(patience, stop));
             }
             catch (TimeoutException) { throw new GraftException(late); }
-        }, default, aim: "take the message", errors: e => errors = e, user: account);
+            // Or it could still do it after the person was told that it failed and tried again.
+        }, default, TimeSpan.FromSeconds(15), "take the message", e => errors = e, account, untilItEnds: true);
     }
 
     /// The result, if this line answers that request. Log lines, notifications and other answers give null.

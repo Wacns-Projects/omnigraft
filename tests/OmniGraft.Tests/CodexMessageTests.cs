@@ -119,6 +119,16 @@ public sealed class CodexMessageTests : IDisposable
     }
 
     [Fact]
+    public async Task ACommandThatIsLateHasEndedBeforeThatIsTold()
+    {
+        var done = Path.Combine(root, "done.txt");
+        var file = Path.Combine(root, "late.cmd");
+        File.WriteAllText(file, $"@ping -n 5 127.0.0.1 >nul\r\n@echo x>\"{done}\"\r\n");
+        var problem = await Assert.ThrowsAsync<GraftException>(() => Usage.RunCodexAsync(agent.Home, Path.Combine(Environment.SystemDirectory, "cmd.exe"), ["/c", file], TimeSpan.FromSeconds(1), "Late."));
+        Assert.Equal(("Late.", true), (problem.Message, File.Exists(done)));
+    }
+
+    [Fact]
     public void OtherConversationsOfTheTerminalAreFound()
     {
         var its = agent with { Terminal = Environment.ProcessId };
