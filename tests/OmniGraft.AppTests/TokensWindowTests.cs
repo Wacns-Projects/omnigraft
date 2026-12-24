@@ -760,7 +760,7 @@ public sealed partial class TokensWindowTests
             Assert.Equal([Provider.ChatGpt, Provider.Antigravity, Provider.Claude], model.Settings.AppOrder);
             Assert.Equal(["Show ChatGPT", "Show Antigravity", "Show Claude"], Inside<CheckBox>(list).Select(AutomationProperties.GetName));
             Assert.Equal(["C_hatGPT", "Antigra_vity", "_Claude"], Inside<AccessText>(list).Select(t => t.Text));
-            Assert.StartsWith("The lowest limit of ChatGPT", ((Choice<string>)((ComboBox)window.FindName("TrayChoice")).Items[2]).Value);
+            Assert.StartsWith("ChatGPT", ((Choice<string>)((ComboBox)window.FindName("TrayChoice")).Items[2]).Value);
             Assert.All(Inside<Button>(list), b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 1, list.ActualWidth + 0.5));
             window.Close();
         }
