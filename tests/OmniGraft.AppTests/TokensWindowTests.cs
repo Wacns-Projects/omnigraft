@@ -23,7 +23,11 @@ public sealed partial class TokensWindowTests
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
             .SelectMany(c => c is T found ? Inside<T>(c).Prepend(found) : Inside<T>(c));
 
-    /// On a thread with windows, which xUnit doesn't have.
+    /// A desktop that nobody sees, so that the windows of the tests don't come up in front of somebody at work. It goes away with the tests.
+    private static readonly Lazy<nint> Hidden = new(() => CreateDesktop("OmniGraftTests", 0, 0, 0, 0x10000000, 0));
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)] private static extern nint CreateDesktop(string name, nint device, nint mode, int flags, uint access, nint security);
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] private static extern bool SetThreadDesktop(nint desktop);
+
     /// A key by itself: WPF also looks at the PC's own keyboard, where somebody may be holding Shift.
     private static KeyEventArgs Pressed(System.Windows.Media.Visual on, Key key, RoutedEvent half)
     {
@@ -33,12 +37,27 @@ public sealed partial class TokensWindowTests
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetKeyboardState(byte[] keys);
 
+    /// On a thread with windows, which xUnit doesn't have.
     private static void OnWindowThread(Func<Task> action, string? culture = null)
     {
         Exception? problem = null;
         var done = new ManualResetEventSlim();
+        Exception? shown = null;
         var thread = new Thread(() =>
         {
+            try
+            {
+                // Before its first window, after which a thread can't move any more. .NET makes one of its own when a thread begins as STA, so it becomes that here.
+                if (Hidden.Value == 0 || !SetThreadDesktop(Hidden.Value)) throw new System.ComponentModel.Win32Exception();
+                Thread.CurrentThread.SetApartmentState(ApartmentState.Unknown);
+                Thread.CurrentThread.SetApartmentState(ApartmentState.STA);
+            }
+            catch (Exception e)
+            {
+                shown = e;
+                done.Set();
+                return;
+            }
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
                 try { await action(); }
@@ -51,11 +70,10 @@ public sealed partial class TokensWindowTests
             // the whole run (github.com/dotnet/wpf/issues/11785). Waiting this way still answers calls from other threads.
             new ManualResetEvent(false).WaitOne();
         }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
         if (culture is not null) thread.CurrentCulture = new(culture);
         thread.Start();
         Assert.True(done.Wait(TimeSpan.FromMinutes(1)));
-        if (problem is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(problem);
+        if ((shown ?? problem) is { } failed) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failed);
     }
 
     [Theory]
