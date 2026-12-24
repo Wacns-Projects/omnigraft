@@ -224,7 +224,8 @@ public sealed class AgentWatch
             .Select(a => a with { IsOnScreen = shown.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = unsure.Contains(a.Key) ? "a permission or an answer, here or in another session" : "a permission or an answer", Otherwise = a.State }).ToList();
 
         // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
-        static string OnTop(IEnumerable<Agent> its) => its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).First().Key;
+        static IEnumerable<Agent> InOrder(IEnumerable<Agent> its) => its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue);
+        static string OnTop(IEnumerable<Agent> its) => InOrder(its).First().Key;
 
         // Started in a terminal, Codex runs its sessions in a server that all terminals of the account share. Only its terminals have titles, and which
         // session each shows is told from the project in them, and from the name of the conversation when it has one.
@@ -282,10 +283,10 @@ public sealed class AgentWatch
         void Wait(List<Agent> ones, int askers, bool isOther = false)
         {
             if (askers == 0 || ones.Count == 0) return;
-            var working = ones.Where(a => a.State != AgentState.Idle).Select(a => a.Key).ToList();
-            if (working.Count == 0) working = [OnTop(ones)];
-            asking.UnionWith(working);
-            if (isOther || ones.Count > askers) unsure.UnionWith(working);
+            // One whose turn is over can still ask for a helper, so there are at least as many as terminals that ask.
+            var may = InOrder(ones).Take(Math.Max(askers, ones.Count(a => a.State != AgentState.Idle))).Select(a => a.Key).ToList();
+            asking.UnionWith(may);
+            if (isOther || ones.Count > askers) unsure.UnionWith(may);
         }
 
         void Show(string key, bool asks)

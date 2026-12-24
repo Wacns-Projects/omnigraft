@@ -466,6 +466,17 @@ public sealed class AgentsTests : IDisposable
         Assert.EndsWith("or in another session", Served(new() { [80] = Needed, [81] = "shop" }).Look([account], default).Single(a => a.State == AgentState.Waiting).WaitingFor);
     }
 
+    [Theory]
+    [InlineData(2, "a permission or an answer")]
+    [InlineData(3, "a permission or an answer, here or in another session")]
+    public void InAServerAsManyWaitAsTerminalsAsk(int sessions, string what)
+    {
+        var account = Of(Provider.ChatGpt);
+        for (var i = 1; i <= sessions; i++) Codex(account, i, Turn("task_complete"));
+        codex.Add(now.AddHours(-1));
+        Assert.Equal([what, what], Served(new() { [80] = Needed, [81] = Needed }).Look([account], default).Where(a => a.State == AgentState.Waiting).Select(a => a.WaitingFor));
+    }
+
     [Fact]
     public void ASessionThatLeftTheServerIsNoticed()
     {
