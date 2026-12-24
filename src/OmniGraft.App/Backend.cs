@@ -156,6 +156,10 @@ internal interface IBackend
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
     Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts);
     void ShowFolder(Account account);
+    /// How the account gets the status line, or null for an app that can't have it. Reads its settings and changes nothing.
+    StatusLineSetup? StatusLineOf(Account account);
+    /// Shows the file for it in its folder.
+    void ShowStatusLineFile(Account account);
     /// Whether its web page was opened in a browser of its own before.
     bool HasBrowser(Account account);
     /// Whether a web sign-in may be left on the disk, also after a removal that was interrupted.
@@ -509,6 +513,22 @@ internal sealed class LiveBackend : IBackend
         var folder = account.Imported ? account.DataDir! : Path.GetDirectoryName(account.DataDir!)!;
         if (!Directory.Exists(folder)) throw new GraftException($"{folder} is missing.");
         using var process = Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } });
+    }
+
+    public StatusLineSetup? StatusLineOf(Account account)
+    {
+        if (!File.Exists(HookProgram)) throw new GraftException("The omnigraft command is missing from OmniGraft’s folder. Install OmniGraft again.");
+        TokenChoices? choices = null;
+        try { choices = TokenChoices.Load(store.Root); } catch (GraftException) { }
+        return StatusLineSetup.Of(account, HookProgram, choices ?? new(), StatusLineSetup.FindGitBash(), DateTimeOffset.UtcNow);
+    }
+    public void ShowStatusLineFile(Account account)
+    {
+        var file = StatusLineSetup.FileOf(account)!;
+        var folder = Path.GetDirectoryName(file)!;
+        if (!Directory.Exists(folder)) throw new GraftException($"The folder isn’t there yet. Start {Apps.CliName(account.Provider)} once as this account, which makes it.");
+        // Explorer has rules of its own for quotes.
+        using var process = Process.Start(new ProcessStartInfo("explorer.exe", File.Exists(file) ? $"/select,\"{file}\"" : $"\"{folder}\""));
     }
 
     public bool HasBrowser(Account account) => OwnBrowser.Has(account);

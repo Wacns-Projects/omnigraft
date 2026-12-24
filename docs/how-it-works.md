@@ -331,8 +331,11 @@ Entries signed in to the same ChatGPT account share the file. Removing an accoun
   the saved ones with the time they were read, and says when they were read with the Claude app's sign-in, which can be somebody else's.
   Claude Code doesn't hand over limits for a single model.
 
-`omnigraft statusline --setup` prints the lines to add and the settings file of each account. OmniGraft never edits those files for this, so take the lines out yourself
-before you remove OmniGraft. For `agy` it has no lines when OmniGraft's folder has a space or another unusual sign in its path.
+**Status line in the terminal…** in an account's menu, and `omnigraft statusline --setup`, show the lines to add and the settings file of each account.
+The window also reads that file to say whether a status line is there already. OmniGraft never edits those files for this, so take the lines out yourself
+before you remove OmniGraft. `agy` hands its command to `cmd`, where quotes can get lost. So for a folder with a space or another unusual sign in its path,
+the line goes to the folder with `cd` first. That doesn't work for such a folder on the network. Codex has no documented way to run a program for its line,
+so for a ChatGPT account the window shows how to turn on Codex's own limits.
 
 ### Claude sign-ins in other folders
 

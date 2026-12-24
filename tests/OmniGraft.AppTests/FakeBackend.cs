@@ -389,4 +389,7 @@ internal sealed class FakeBackend : IBackend
     public Func<Chat, Account?> Lister { get; set; } = _ => null;
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => Lister;
     public void ShowFolder(Account account) => throw new NotSupportedException();
+    public Func<Account, StatusLineSetup?> StatusLines { get; set; } = _ => null;
+    public StatusLineSetup? StatusLineOf(Account account) => StatusLines(account);
+    public void ShowStatusLineFile(Account account) => throw new GraftException("The folder isn’t there yet.");
 }
