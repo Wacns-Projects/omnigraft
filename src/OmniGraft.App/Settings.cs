@@ -118,6 +118,8 @@ internal sealed class Settings
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
+    public DictationSettings Dictation { get; set; } = new();
+
     /// The budget warning already shown: its month and amount.
     public string BudgetTold { get; set; } = "";
 
@@ -144,6 +146,7 @@ internal sealed class Settings
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
+        settings.Dictation = DictationSettings.Checked(settings.Dictation);
         LowUsage.MoveMarks(settings);
         settings.BudgetTold ??= "";
         settings.Installing ??= "";

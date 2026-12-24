@@ -127,6 +127,9 @@ internal sealed class Tray : IDisposable
         items.Clear();
         items.Add("Show OmniGraft", null, (_, _) => show());
         items.Add(new Forms.ToolStripMenuItem("Mini window", null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
+        // The bar can only be clicked, so what it offers is here for the keyboard too.
+        if (model.Dictation.CanCancel) items.Add("Cancel dictation", null, (_, _) => model.Dictation.Cancel());
+        if (model.Dictation.HasWords) items.Add("Copy dictated words", null, (_, _) => model.Dictation.CopyWords());
         items.Add(new Forms.ToolStripSeparator());
         if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem("The account list can’t be read") { Enabled = false });
         foreach (var group in model.Groups.Where(g => g.HasRows))

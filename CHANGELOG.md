@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.9
+
+- New: dictate into other programs. Hold a key, speak and let go, and the words are typed where the cursor is. It is off until you turn it on under **Settings > Dictation**.
+  It was tried only with English computer voices so far, not with people or a microphone. Other languages can be chosen but are untried.
+- Speech is recognised on your PC, with a speech model of 60 MB, or 190 MB for fewer mistakes. OmniGraft gets it from huggingface.co only when you choose **Download**. That site may pass the download on to another server.
+  Sound and words are never sent, saved or logged, and the microphone is on only while you hold the key.
+- Nothing is typed into a box that is known to be for a password, onto a button, a list or a page that is only for reading, or into a program that runs as administrator. Not every program tells OmniGraft what a box is for, so don't dictate where a password goes.
+- Words that couldn't be typed stay in a small bar until you copy or close them. On a slow or busy PC, OmniGraft keeps working and shows the words there when they are ready.
+- The words go to the clipboard only if you turn that on. Windows then keeps them out of its clipboard history.
+- It needs a processor with AVX2. **Settings > Dictation** says so if yours doesn’t have it.
+
 ## 0.5.8
 
 - See when Anthropic or OpenAI reports a fault, so that you know it isn't your account. A line under **Claude** or **ChatGPT** in the list of accounts says what is wrong and since when, with a link to the status page.

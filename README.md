@@ -112,6 +112,10 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Send a message to a session of Codex or Claude Code that is open in a terminal. Drop a file on the session to hand it over. For Claude Code all of this is off until you turn it on.
 - Keep the PC awake while they work.
 
+**Dictation** (new, off until you turn it on)
+- Hold a key, speak and let go, and the words are typed where the cursor is. Speech is recognised on your PC, after you download a speech model once.
+  It was tried only with English computer voices so far, not with people or a microphone.
+
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
 does not move, change or remove it. Only if you choose to answer Claude Code in OmniGraft for that account too, or to
 send messages to its sessions, an entry for each is added to its settings, after asking.
@@ -293,6 +297,10 @@ variables saved for your PC, so Claude Code inside it may use a saved
   the list of accounts is on screen and has an account of that app. No sign-in and nothing about you or your accounts is sent; as with any page, its
   maker sees your IP address. This is on at first. Turn it off under **Settings > Limits > Faults of the services**.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there.
+- **Dictation** is off until you turn it on. It needs a speech model, a file of 60 or 190 MB, which OmniGraft downloads from
+  `huggingface.co` only when you choose **Download**. That site, and any server it hands the download on to, sees your IP address, as with any download, and nothing about you or your
+  accounts is added. The microphone is on only while you hold the key. Sound and words stay in memory on this PC: they are never sent, saved or
+  logged. The words are typed into the program in front, and go to the clipboard only if you ask.
 - To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **Usage and cost > More > Other folders**, only

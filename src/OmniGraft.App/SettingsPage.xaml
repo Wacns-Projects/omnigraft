@@ -329,6 +329,9 @@
             </local:SettingLine>
           </local:SettingCard>
         </local:SettingCategory>
+        <local:SettingCategory x:Name="Dictating" Title="Dictation" Icon="&#xE720;">
+          <local:DictationBox x:Name="DictationPart" DataContext="{Binding Dictation}" />
+        </local:SettingCategory>
         <local:SettingCategory x:Name="AccountsAndFiles" Title="Accounts and files" Icon="&#xE8B7;">
           <local:SettingCard Heading="Claude">
             <local:SettingLine Text="Open my accounts again when an update of Claude closed them"

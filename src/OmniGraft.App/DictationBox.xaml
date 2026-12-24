@@ -1,0 +1,54 @@
+<UserControl x:Class="OmniGraft.App.DictationBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="SettingStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingCard Heading="Dictation"
+                       Note="This is new, and was tried only with English computer voices, not with a microphone. You can speak for up to 2 minutes at a time. Stay where you are until you see the words: not every program tells OmniGraft that you went to another tab, chat or box. Words that couldn’t be typed can be copied from the bar, or from the menu of OmniGraft’s icon by the clock.">
+      <local:SettingLine Text="_Type what I say while I hold a key" Note="Hold the key, speak, let go, and the words are typed where the cursor is" IsEnabled="{Binding CanTurnOn}">
+        <CheckBox x:Name="OnBox" Style="{StaticResource Switch}" IsChecked="{Binding On}" />
+        <local:SettingLine.Below>
+          <DockPanel Margin="0,8,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}">
+            <TextBlock DockPanel.Dock="Left" Text="{Binding StateSign}" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" />
+            <TextBlock x:Name="StateText" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="Said" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+          </DockPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard Heading="Speech model" Note="This file turns speech into words on your PC. It is Whisper, made by OpenAI, and comes from huggingface.co, which may pass the download on to another server. Nothing is fetched before you choose Download.">
+      <local:SettingLine Text="Fast or _accurate" Note="The accurate one makes fewer mistakes, but you wait longer for the words">
+        <ComboBox x:Name="ModelChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Models, Mode=OneTime}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectedValue="{Binding ModelId}" IsEnabled="{Binding CanChooseModel}" AutomationProperties.Name="Speech model, fast or accurate" />
+      </local:SettingLine>
+      <local:SettingLine Text="{Binding ModelTitle}">
+        <Button x:Name="ModelButton" Content="{Binding ModelButton}" Click="ChangeModel" MinWidth="96" IsEnabled="{Binding CanTurnOn}" AutomationProperties.Name="{Binding ModelButtonSpoken}" AutomationProperties.HelpText="{Binding ModelState}" />
+        <local:SettingLine.Below>
+          <StackPanel>
+            <ProgressBar x:Name="ModelBar" Style="{StaticResource PlainBar}" Margin="0,8,0,4" Value="{Binding Percent, Mode=OneWay}" Visibility="{Binding IsDownloading, Converter={StaticResource Shown}}" AutomationProperties.Name="Download of the speech model" />
+            <TextBlock x:Name="ModelText" Text="{Binding ModelState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
+          </StackPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard Heading="Key and language">
+      <local:SettingLine Text="_Key to hold" Note="While dictation is ready, no other program gets this key">
+        <ComboBox x:Name="KeyChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Keys, Mode=OneTime}" SelectedItem="{Binding Key}" />
+      </local:SettingLine>
+      <local:SettingLine Text="_Language I speak" Note="Only English has been tried so far">
+        <ComboBox x:Name="LanguageChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Languages, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Language}" />
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard Heading="Clipboard and privacy"
+                       Note="The microphone chosen in Windows is on only while you hold the key. Speech is recognised on this PC, and OmniGraft neither saves nor sends the sound or the words. Nothing is typed into a box that is known to be for a password, but not every program tells OmniGraft, so don’t dictate there.">
+      <local:SettingLine Text="Also leave the words on the _clipboard" Note="This replaces what was there. Windows keeps them out of its clipboard history.">
+        <CheckBox x:Name="CopyBox" Style="{StaticResource Switch}" IsChecked="{Binding AlsoCopy}" />
+      </local:SettingLine>
+    </local:SettingCard>
+  </StackPanel>
+</UserControl>

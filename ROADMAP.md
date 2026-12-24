@@ -49,7 +49,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.6 | Smarter alerts | Done |
 | 0.5.7 | Limits always in sight | Done |
 | 0.5.8 | Faults of the services | Done |
-| 0.5 | Claude extras | 21 |
+| 0.5.9 | Dictation | Done |
+| 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 10 |
 | 0.7 | Account care and moving to another PC | 53 |
 | 0.8 | The app itself | 44 |
@@ -392,6 +393,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Service status**: Shows in the account list when Anthropic or OpenAI reports a fault, with a link to its public status page. `omnigraft status` shows it in a terminal. It can be turned off.
 
+## 0.5.9: Dictation
+
+- [x] **Dictate into any app**: Hold a key and speak, and the words are typed where the cursor is. Off at first, and new: tried only with English computer voices so far.
+- [x] **Offline speech**: Recognises speech on the PC, with a model of 60 or 190 MB that is downloaded only when you ask for it.
+- [x] **Copy dictated words to the clipboard**: Leaves the words on the clipboard as well as typing them. Off until you turn it on.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -410,11 +417,9 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Rename, copy, delete or export artifacts**: Manages your own artifacts and saves them as Word, PDF, Markdown or web files.
 - [ ] **All accounts' projects in one list**: Lists and filters the claude.ai projects of every account, including the new beta ones.
 - [ ] **Search and list claude.ai chats of all accounts**: Shows recent chats and searches the online chats of every account at once, with filters.
-- [ ] **Dictate into any app**: Hold a key and speak, and the words are typed where the cursor is.
-- [ ] **Offline speech, own words and clean-up**: Recognises speech on the PC, corrects names, adds spoken shortcuts and can tidy or translate the text.
+- [ ] **Own words and clean-up in dictation**: Corrects names, adds spoken shortcuts and can tidy or translate the text.
 - [ ] **Dictation through a Claude account**: Hold a key and speak; the words are typed in any app, with hands-free mode, live words and an optional history.
 - [ ] **Dictation history**: Keeps past dictations to copy again, with simple statistics.
-- [ ] **Copy dictated words to the clipboard**: Leaves the words on the clipboard as well as typing them. Off until you turn it on.
 
 ## 0.6: Widgets and smarter alerts
 
