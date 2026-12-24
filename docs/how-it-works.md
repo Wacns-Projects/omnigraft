@@ -18,6 +18,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       tokens\                             token counts, without any text
       hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
       checks\                             when each account was last asked for, and for how long it waits
+      checks\<app>-<code>.last.json       the last limits read of an account, for the omnigraft command
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
       profiles\<app>\<name>\browser       the web browser's data, only after you opened the account's web page
@@ -215,7 +216,7 @@ They can't read the saved logins.
 Limits are read every 10 minutes and when you open the window, or as you choose in
 **Settings**. Accounts that are open are read every 3 minutes, unless you turn that off. An
 account is never read more than once a minute, and when a service asks OmniGraft to wait, it
-does. The app and `omnigraft usage` share this rule: if one of them has just read an account,
+does. The app, `omnigraft usage` and `omnigraft check` share this rule: if one of them has just read an account,
 the other leaves it alone and says when to try again. If the service doesn't say how long to
 wait, it is 5 minutes, and then 10, 20, 40 and 60 while it keeps refusing. A small file for
 each account in `checks` holds the time, how long to wait, how often in a row the service
@@ -266,6 +267,27 @@ account's checks turned off.
 
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.
+
+### Limits in a terminal and in scripts
+
+Each time the app or the `omnigraft` command has read an account, it saves the answer in `checks\<app>-<code>.last.json`. So the command can show limits without
+asking again. The file holds the time, the limits with what is left and when they reset, which sign-in was used, and short codes of the person and the sign-in.
+No email address, name of yours or token is in it. The answer isn't used when somebody else is signed in now, or when nobody can tell who is.
+Entries signed in to the same ChatGPT account share the file. Removing an account deletes it.
+
+- **`omnigraft usage --watch`** looks once a minute at what is saved, and asks a service only when that is older than 5 minutes, or than `--every` says.
+  An account whose checks you turn off while it is open isn't asked any more. In a file or a pipe it writes a new table when something changed.
+- **`omnigraft check claude work --least 20`** tries to read the account. If it can't, it uses the saved answer when that is no older than 10 minutes, or than `--max-age` says.
+  It returns 0 when every limit has that much left, 3 when one has less or the service has stopped the account, and 4 when that isn't known. A limit that has reset since it was read,
+  or that came without a figure, counts as not known. Limits for one model or kind of work are left out for Claude and ChatGPT. For Antigravity every limit counts,
+  because each is for a group of models. `--limit` looks at one only, by its name in `omnigraft usage`.
+- **`omnigraft statusline`** is run by [Claude Code](https://code.claude.com/docs/en/statusline) or [`agy`](https://antigravity.google/docs/cli/statusline) for the line at the bottom of the terminal.
+  They hand it the limits and the cost of the session, and it asks no service. Before its first answer Claude Code has no limits to hand over. Then the line shows
+  the saved ones with the time they were read, and says when they were read with the Claude app's sign-in, which can be somebody else's.
+  Claude Code doesn't hand over limits for a single model.
+
+`omnigraft statusline --setup` prints the lines to add and the settings file of each account. OmniGraft never edits those files for this, so take the lines out yourself
+before you remove OmniGraft. For `agy` it has no lines when OmniGraft's folder has a space or another unusual sign in its path.
 
 ### Claude sign-ins in other folders
 

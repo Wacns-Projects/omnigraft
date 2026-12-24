@@ -104,6 +104,13 @@ public static partial class Usage
             .OfType<ClaudeToken>().Select(t => t.Hash).ToHashSet();
     }
 
+    /// The hash of the login the next reading would use, or null when there is none.
+    internal static string? ClaudeLoginInUse(Account account)
+    {
+        try { return FindClaudeToken(account.DataDir ?? DefaultClaudeData(), account.HomeDir ?? DefaultClaudeHome, DateTimeOffset.UtcNow, account.ReadFrom, RefusedLogins).Token.Hash; }
+        catch (GraftException) { return null; }
+    }
+
     /// At most a day, so that a wrong answer can't stop the checks for good. Zero says nothing useful.
     internal static TimeSpan? WaitAsked(RetryConditionHeaderValue? asked, DateTimeOffset now)
     {

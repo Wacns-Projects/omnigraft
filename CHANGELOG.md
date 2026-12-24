@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.4
+
+- See your limits, where they are heading and the cost of the session at the bottom of Claude Code or `agy`. `omnigraft statusline --setup` shows the lines to add to their settings.
+  You add them yourself: OmniGraft never edits those files for this. The line asks no service. Before Claude Code's first answer it shows the last limits OmniGraft read, and when.
+- `omnigraft usage --watch` keeps the limits open in a terminal and up to date until Ctrl+C. `--every 10` asks an account again only after 10 minutes instead of 5.
+- `omnigraft check claude work --least 20` tells a script whether an account has at least 20% left of each general limit. It returns 0 when it has, 3 when it hasn't and 4 when that isn't known.
+  `--limit` looks at one limit only, and `--max-age` says how old the figures may be when they can't be read at that moment.
+- The app and the command now share the last limits they read of an account. They are kept on this PC without names or emails, and removing the account deletes them.
+
 ## 0.5.3
 
 - Sign in to an added ChatGPT account from OmniGraft: choose **Sign in…** in its **…** menu, or **Add and sign in** when you add one. Your browser opens ChatGPT's own page.

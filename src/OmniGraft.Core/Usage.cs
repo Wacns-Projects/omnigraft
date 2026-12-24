@@ -58,9 +58,10 @@ public static partial class Usage
                 Provider.ChatGpt => await (codex ?? ReadCodexAsync)(account, () => Take(null), cancel),
                 Provider.Claude => await ReadClaudeAsync(account, account.DataDir ?? DefaultClaudeData(),
                     account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, RefusedLogins),
-                _ => new(await ReadAntigravityAsync(account, () => Take(null), cancel)),
+                _ => await ReadAntigravityAsync(account, () => Take(null), cancel),
             };
             gate.Answered(account, whose, same, signIn);
+            LastReading.Save(account, saved, report, signIn, gate);
             return report;
         }
         catch (BusyException e)

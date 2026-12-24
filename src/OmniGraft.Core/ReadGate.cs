@@ -20,6 +20,7 @@ public sealed class TooSoonException(string message, DateTimeOffset until, bool 
 public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
 {
     internal string Root => root;
+    internal DateTimeOffset Now => now();
     private static readonly TimeSpan AtMostEvery = TimeSpan.FromMinutes(1), LongestWait = TimeSpan.FromDays(1);
     private readonly Func<DateTimeOffset> now = now ?? (() => DateTimeOffset.UtcNow);
 
@@ -43,6 +44,9 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
         [.. whose is null ? [] : new[] { SharedPath(account, whose) }, .. (same ?? []).Prepend(account).Select(PathOf).Distinct(),
             .. signIn is null ? [] : new[] { PathOf(signIn) }];
     internal string PathOf(string signIn) => Path.Combine(root, "checks", $"sign-in-{signIn[..16].ToLowerInvariant()}.txt");
+
+    /// Where LastReading is kept.
+    internal string AnswerOf(Account account, string? whose) => Path.ChangeExtension(whose is null ? PathOf(account) : SharedPath(account, whose), ".last.json");
 
     /// Takes this minute's reading, or throws TooSoonException. "Same" are the entries signed in to the same account.
     /// The sign-in is one OmniGraft itself reads with, given as a hash, never itself.
@@ -123,6 +127,14 @@ public sealed class ReadGate(string root, Func<DateTimeOffset>? now = null)
     internal void Forget(Account account)
     {
         try { Files.Retry(() => { File.Delete(PathOf(account)); return true; }); }
+        catch (DirectoryNotFoundException) { }
+        ForgetAnswer(account, null);
+    }
+
+    /// The limits last read, but not when that was. Entries that share an allowance only have to be read again.
+    internal void ForgetAnswer(Account account, string? whose)
+    {
+        try { Files.Retry(() => { File.Delete(AnswerOf(account, null)); if (whose is not null) File.Delete(AnswerOf(account, whose)); return true; }); }
         catch (DirectoryNotFoundException) { }
     }
 

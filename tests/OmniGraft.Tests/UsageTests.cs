@@ -174,7 +174,7 @@ public sealed class UsageTests : IDisposable
     public void Antigravity_limits_carry_their_group() => Assert.Equal(
         [new Limit("Gemini weekly", 50, new(2026, 12, 29, 8, 48, 35, TimeSpan.Zero), Week) { Covers = "Gemini Models" }, new Limit("Gemini 5-hour", 25, null, FiveHours) { Covers = "Gemini Models" },
          new Limit("Claude and GPT weekly", 100, null, Week) { Covers = "Claude and GPT models" }],
-        Usage.ParseAntigravity(AntigravityAnswer));
+        Usage.ParseAntigravity(AntigravityAnswer).Limits);
 
     [Theory]
     [InlineData("")]
@@ -201,11 +201,11 @@ public sealed class UsageTests : IDisposable
     [Fact]
     public async Task Antigravity_output_is_read_with_input_closed()
     {
-        var limits = await Usage.AskAntigravityAsync(Script($$"""
+        var report = await Usage.AskAntigravityAsync(Script($$"""
             [void][Console]::In.ReadToEnd()
             [Console]::Out.Write('{{AntigravityAnswer.ReplaceLineEndings(" ")}}')
             """), TimeSpan.FromSeconds(60), () => { }, default);
-        Assert.Equal(3, limits.Count);
+        Assert.Equal(3, report.Limits.Count);
     }
 
     [Fact]

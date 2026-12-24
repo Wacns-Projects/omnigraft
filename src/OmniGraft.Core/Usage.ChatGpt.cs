@@ -125,12 +125,15 @@ public static partial class Usage
                 foreach (var limit in CodexWindows(other.Value, ((JsonElement?)other.Value).Field("limitName").Text() ?? other.Name))
                     // Choices and notifications go by the name. Sorted by id, so that the names stay the same when the order doesn't.
                     found.Add(found.Any(f => f.Name == limit.Name) ? limit with { Name = $"{limit.Name} ({Tidy(other.Name)})" } : limit);
+        // A script mustn't take one that can't be read for a limit there isn't.
+        var unread = new[] { "primary", "secondary" }.Select(n => limits.Field(n)).Where(w => w is not null && w.Field("usedPercent").Number() is null).Select(w => DurationName(MinutesOf(w))).ToList();
         var personal = limits.Field("individualLimit");
         if (personal.Field("remainingPercent").Number() is { } left)
             found.Add(new("Personal spending", Math.Clamp(left, 0, 100), personal.Field("resetsAt").Date(), Extra: true));
+        else if (personal is not null) unread.Add("Personal spending");
         return found.Count > 0 ? new(found, ChatGptPlan(limits.Field("planType").Text()), ParseSavedResets(result.Field("rateLimitResetCredits")))
         {
-            Spending = ParseCredits(limits.Field("credits")), Allowance = result.Field("accountId").Text(),
+            Spending = ParseCredits(limits.Field("credits")), Allowance = result.Field("accountId").Text(), Unread = unread,
             Stopped = limits.Field("rateLimitReachedType").Text() switch
             {
                 "workspace_owner_credits_depleted" or "workspace_member_credits_depleted" => "The workspace has no credits left.",
@@ -146,12 +149,14 @@ public static partial class Usage
         {
             var window = limits.Field(name);
             if (window.Field("usedPercent").Number() is not { } used) continue;
-            var minutes = window.Field("windowDurationMins").Number() ?? window.Field("durationMinutes").Number();
+            var minutes = MinutesOf(window);
             var length = DurationName(minutes);
             yield return LimitFromUsed(of is null ? length : $"{Tidy(of)} {(length == "Weekly" || length == "Usage" ? length.ToLowerInvariant() : length)}", used, window.Field("resetsAt").Date(),
                 minutes is > 0 and < 1_000_000 ? TimeSpan.FromMinutes(minutes.Value) : null) with { Extra = of is not null, Covers = of is null ? null : Tidy(of) };
         }
     }
+
+    private static double? MinutesOf(JsonElement? window) => window.Field("windowDurationMins").Number() ?? window.Field("durationMinutes").Number();
 
     /// Codex gives some limits no name but an id such as code_review.
     private static string Tidy(string name)

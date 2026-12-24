@@ -303,6 +303,7 @@ public sealed class AccountStore(string root)
     {
         var index = IndexOf(list, provider, name);
         var account = list[index];
+        var whose = account.Provider == Provider.ChatGpt ? SignIn.Read(account).Allowance : null;
         if (account.LimitsOnly && deleteData) throw new GraftException(Account.OnlyRead);
         // Not even looked at in another tool's folder, where it could get in the way.
         if (!account.LimitsOnly && IsOpen(account))
@@ -337,6 +338,7 @@ public sealed class AccountStore(string root)
         // Nothing would show them again, not even a new account of this name.
         if (!IsCountedAnyway(account)) new TokenLog(Root).Forget(account);
         new LimitHistory(Root).Forget(account);
+        new ReadGate(Root).ForgetAnswer(account, whose);
         list.RemoveAt(index);
         return account;
     });

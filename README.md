@@ -44,6 +44,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See credits and extra spending, where Claude or ChatGPT reports them.
 - Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
 - Check every limit from a small panel near the clock.
+- Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
 - Be told when a limit is low, used up or back.
 
 <picture>
@@ -197,6 +198,9 @@ letters, digits, `-` and `_`.
 | `omnigraft list` | Shows every account, and which are open and signed in |
 | `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
+| `omnigraft usage --watch` | Keeps the limits open in the terminal and up to date until Ctrl+C |
+| `omnigraft check claude work --least 20` | For scripts: returns 0 when at least 20% of each general limit is left, 3 when it is less and 4 when that isn't known |
+| `omnigraft statusline --setup` | Shows the lines to add to the settings of Claude Code or `agy`, to see your limits at the bottom of their terminal |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
@@ -310,7 +314,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   service asked for that, so that the app and the command together read it at most once a minute.
   Entries signed in to the same ChatGPT account have such a file together. It is named by a code
   made from the account's ID and email address, and says which entry's sign-in was used last.
-  It holds the same for each Claude sign-in for about a day, under a short code made from its access token, never the
+  The last limits read of each account are there too, with short codes in place of the person and the sign-in, for the command.
+  The folder holds the times for each Claude sign-in as well, for about a day, under a short code made from its access token, never the
   token itself.
 - To read Claude usage, OmniGraft uses the access token Claude already saved on
   your PC and sends it only to `api.anthropic.com`. It never uses or changes the

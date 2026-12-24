@@ -44,8 +44,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.1 | The commands | Done |
 | 0.5.2 | A browser for each account | Done |
 | 0.5.3 | Sign in from the window | Done |
+| 0.5.4 | Limits in the terminal | Done |
 | 0.5 | Claude extras | 21 |
-| 0.6 | Widgets and smarter alerts | 17 |
+| 0.6 | Widgets and smarter alerts | 15 |
 | 0.7 | Account care and moving to another PC | 52 |
 | 0.8 | The app itself | 42 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -349,6 +350,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Other ways to finish a sign-in**: For ChatGPT, copy the link or use a short code.
 - [x] **Sign in again on the same account**: Renews the login and keeps the entry's name and files. For ChatGPT it also says when somebody else signed in.
 
+## 0.5.4: Limits in the terminal
+
+- [x] **Limits in Claude Code's status line**: Shows limits, pace and the cost of the session at the bottom of the Claude Code or agy terminal. `omnigraft statusline --setup` shows the lines to add to their settings, which OmniGraft never edits for this.
+- [x] **Limits that refresh in a terminal**: `omnigraft usage --watch` keeps a view of the limits open and up to date.
+- [x] **Stop scripts when quota is low**: `omnigraft check` tells your scripts by its exit code whether an account has enough left, too little, or that it isn't known.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -386,11 +393,9 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Edge panel with usage rings**: Shows a slim panel at a chosen screen edge with a ring per account, details on hover, and its own size and look.
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
 - [ ] **Shortcut key to show usage**: A key combination opens or refreshes the usage view from anywhere.
-- [ ] **Limits in Claude Code's status line**: Shows limits, pace and cost at the bottom of the Claude Code or agy terminal.
-- [ ] **Limits that refresh in a terminal**: Keeps a view of the limits open in a terminal and refreshes it.
+- [ ] **Set up the status line from the window**: Shows the lines to copy for each account without a terminal, and also works for agy when OmniGraft's folder has a space in its name.
 - [ ] **Ask an assistant about your usage**: Lets Claude or Codex look up your usage figures.
 - [ ] **Service status**: Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages.
-- [ ] **Stop scripts when quota is low**: A command that tells your scripts to stop when an account has too little left.
 - [ ] **Run your own command on a limit event**: Starts a command you choose when a limit runs low or comes back.
 
 ## 0.7: Account care and moving to another PC

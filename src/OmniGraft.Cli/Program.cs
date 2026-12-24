@@ -10,6 +10,13 @@ if (args is ["hook", ..])
     return 0;
 }
 
+// Claude Code and agy call this for the line at the bottom. A person who types it gets the lines for the settings below.
+if (args is ["statusline"] && Console.IsInputRedirected)
+{
+    await StatusLine.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput());
+    return 0;
+}
+
 // OmniGraft starts this for itself.
 if (args is [ConsoleHelper.Command])
 {
@@ -58,7 +65,17 @@ static async Task<int> Dispatch(string[] args)
         case "open": return Open(Read(rest, "omnigraft open <app> <name>", 2, 2));
         case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
         case "login": return Login(Read(rest, "omnigraft login <app> <name>", 2, 2));
-        case "usage": return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json]", 0, 2, "--json"));
+        case "usage":
+            var every = TakeNumber(ref rest, "--every", "minutes", 60);
+            return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json|--watch [--every <minutes>]]", 0, 2, "--json", "--watch"), every);
+        case "check":
+            var (least, age, limit) = (TakeNumber(ref rest, "--least", "percent", 100), TakeNumber(ref rest, "--max-age", "minutes", 1440), TakeValue(ref rest, "--limit", "the name of a limit"));
+            const string how = "omnigraft check <app> <name> --least <percent> [--limit <name>] [--max-age <minutes>]";
+            return await Check(Read(rest, how, 2, 2), least ?? throw new UsageError($"Usage: {how}"), limit, TimeSpan.FromMinutes(age ?? 10));
+        case "statusline":
+            Read(rest, "omnigraft statusline [--setup]", 0, 0, "--setup");
+            Console.WriteLine(StatusLine.Setup(Environment.ProcessPath!, Store().All()));
+            return 0;
         case "tokens":
             var file = TakeValue(ref rest, "--out", "a file name");
             var (from, to) = (TakeDate(ref rest, "--from"), TakeDate(ref rest, "--to"));
@@ -94,6 +111,14 @@ static List<string> TakeValues(ref string[] args, string option, string what)
         args = [.. args[..at], .. args[(at + 2)..]];
     }
     return values;
+}
+
+static int? TakeNumber(ref string[] args, string option, string of, int most)
+{
+    var what = $"a whole number of {of} from 1 to {most}";
+    if (TakeValue(ref args, option, what) is not { } text) return null;
+    return int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) && number >= 1 && number <= most
+        ? number : throw new UsageError($"{option} needs {what}, not '{text}'.");
 }
 
 static DateTime? TakeDate(ref string[] args, string option)
@@ -264,18 +289,35 @@ static int Login(Input input)
     }
 }
 
-static async Task<int> ShowUsage(Input input)
+static async Task<int> ShowUsage(Input input, int? every)
 {
-    IReadOnlyList<Account> accounts = input.Words.Length switch
+    if (input.Has("--watch") && input.Has("--json")) throw new UsageError("--watch can't be combined with --json.");
+    if (every is not null && !input.Has("--watch")) throw new UsageError("--every works only with --watch.");
+    IReadOnlyList<Account> Listed() => input.Words.Length switch
     {
         0 => Store().All().Where(a => !a.Paused).ToList(),
         1 => Store().All().Where(a => !a.Paused && a.Provider == App(input.Words[0])).ToList(),
         _ => [Chosen(input)],
     };
+    var accounts = Listed();
     if (accounts.Count == 0)
     {
         if (input.Has("--json")) WriteJson(Array.Empty<object>());
         else Console.WriteLine("Usage checks are off for these accounts. Name one to check it anyway.");
+        return 0;
+    }
+    if (input.Has("--watch"))
+    {
+        using var stop = new CancellationTokenSource();
+        try { await WatchView.RunAsync(Listed, every ?? 5, Title, stop); }
+        // One that was cut short may still be saving a sign-in.
+        finally
+        {
+            stop.Cancel();
+            var ending = Usage.FinishAsync();
+            if (await Task.WhenAny(ending, Task.Delay(1500)) != ending) Console.Error.WriteLine("Waiting up to a minute for a check to end. Ctrl+C again ends it now, which can cost a sign-in that is being renewed.");
+            await ending;
+        }
         return 0;
     }
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
@@ -313,6 +355,24 @@ static async Task<int> ShowUsage(Input input)
     // One that took too long may still be saving a sign-in.
     await Usage.FinishAsync();
     return readings.All(r => r.Error is not null) ? 1 : 0;
+}
+
+/// 0 is said only for figures that are known. The other two answers have codes of their own, so that a script can tell them from a mistake.
+static async Task<int> Check(Input input, int least, string? limit, TimeSpan longest)
+{
+    var account = Chosen(input);
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var answer = await ReadUsage(account, Store().All(), timeout.Token);
+    var now = DateTimeOffset.UtcNow;
+    var reading = answer.Error is null ? LastReading.From(answer.Usage, now) : LastReading.Of(account, new(Store().Root));
+    var check = QuotaCheck.Of(reading, least, limit, longest, answer.Error, now);
+    await Usage.FinishAsync();
+    switch (check.Result)
+    {
+        case Quota.Enough: Console.WriteLine($"{Title(account)} has at least {least}% left: {check.Why}"); return 0;
+        case Quota.TooLow: Console.WriteLine($"{Title(account)} has less than {least}% left: {check.Why}"); return 3;
+        default: Console.Error.WriteLine($"It isn't known whether {Title(account)} has {least}% left. {check.Why}"); return 4;
+    }
 }
 
 static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<string> models, List<string> projects)
@@ -789,11 +849,7 @@ static void WriteJson<T>(T value) =>
 
 static void WriteTable(string[] header, IEnumerable<string[]> body)
 {
-    // An email address or a note can come from a file of somebody else, and hold codes that repaint the terminal.
-    var rows = body.Prepend(header).Select(r => r.Select(AccountFile.Plain).ToArray()).ToList();
-    var widths = header.Select((_, column) => rows.Max(r => r[column].Length)).ToArray();
-    foreach (var row in rows)
-        Console.WriteLine(string.Join("  ", row.Select((cell, column) => cell.PadRight(widths[column]))).TrimEnd());
+    foreach (var line in Table.Lines(header, body)) Console.WriteLine(line);
 }
 
 internal static partial class Output

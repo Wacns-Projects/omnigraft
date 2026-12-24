@@ -1,8 +1,10 @@
+using System.Text.Json;
+
 namespace OmniGraft.Core;
 
 public static partial class Usage
 {
-    private static async Task<IReadOnlyList<Limit>> ReadAntigravityAsync(Account account, Action take, CancellationToken cancel)
+    private static async Task<UsageReport> ReadAntigravityAsync(Account account, Action take, CancellationToken cancel)
     {
         var start = AntigravityStart(account, Apps.Cli(Provider.Antigravity));
         // Links the person's folders before agy can make its own in their place.
@@ -26,7 +28,7 @@ public static partial class Usage
     // Programs that answered /usage as a question, which spends quota. They aren't asked again until they are updated.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Exe, DateTime Saved), bool> TooOld = new();
 
-    internal static async Task<IReadOnlyList<Limit>> AskAntigravityAsync(System.Diagnostics.ProcessStartInfo start,
+    internal static async Task<UsageReport> AskAntigravityAsync(System.Diagnostics.ProcessStartInfo start,
         TimeSpan timeout, Action take, CancellationToken cancel)
     {
         var program = (start.FileName, File.GetLastWriteTimeUtc(start.FileName));
@@ -48,22 +50,26 @@ public static partial class Usage
     private static GraftException CannotReport() =>
         new("This version of the Antigravity command can't report usage. Update it, then try again.");
 
-    internal static IReadOnlyList<Limit> ParseAntigravity(string output)
+    internal static UsageReport ParseAntigravity(string output)
     {
         if (JsonFields.Parse(output) is not { } answer || answer.Field("status").Text() != "SUCCESS")
             throw new GraftException("Antigravity couldn't report usage. Check that this account is signed in.");
         if (AnsweredAsQuestion(output)) throw CannotReport();
 
-        var limits = new List<Limit>();
+        var (limits, unread) = (new List<Limit>(), new List<string>());
         foreach (var group in answer.Field("command").Field("data").Field("groups").Items())
         foreach (var bucket in group.Field("buckets").Items())
+        {
+            var name = AntigravityName(group.Field("name").Text(), bucket.Field("window").Text());
             if (bucket.Field("remaining_fraction").Number() is { } left)
-                limits.Add(new(AntigravityName(group.Field("name").Text(), bucket.Field("window").Text()),
+                limits.Add(new(name,
                     Math.Clamp(left * 100, 0, 100), bucket.Field("reset_time").Date(), bucket.Field("window").Text() switch
                     {
                         "5h" => TimeSpan.FromHours(5), "weekly" => TimeSpan.FromDays(7), _ => null,
                     }) { Covers = group.Field("name").Text() });
-        return limits.Count > 0 ? limits : throw new GraftException("Antigravity didn't report any limits for this account.");
+            else if (bucket.ValueKind == JsonValueKind.Object && bucket.Field("disabled") is not { ValueKind: JsonValueKind.True }) unread.Add(name);
+        }
+        return limits.Count > 0 ? new(limits) { Unread = unread } : throw new GraftException("Antigravity didn't report any limits for this account.");
     }
 
     private static string AntigravityName(string? group, string? window)
