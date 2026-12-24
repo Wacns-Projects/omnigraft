@@ -4,15 +4,15 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         Title="Other folders" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Styles.xaml" />
+    <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="The folders of your accounts are always counted. Here you can add other .claude and .codex folders on this PC, such as those of an old PC. OmniGraft only reads the token counts in their chats, and changes nothing in them. A folder inside Linux on Windows (WSL) works too, while that Linux is running." />
-        <TextBlock Style="{StaticResource Quiet}" Margin="0,0,0,12" Text="Don’t add a copy of a folder that is counted already. The chats in both would count twice." />
+                   Text="The folders of your accounts are always counted. Here you can add other .claude and .codex folders on this PC, such as those of an old PC. Don’t add a copy of a folder that is counted already. The chats in both would count twice." />
+        <TextBlock Style="{StaticResource Quiet}" Margin="0,0,0,12" Text="OmniGraft only reads the token counts in their chats, and changes nothing in them. A folder inside Linux on Windows (WSL) works too, while that Linux is running." />
         <WrapPanel>
           <Button x:Name="AddButton" Content="_Add a folder…" Click="Add" Margin="0,2,12,2" AutomationProperties.Name="Add a folder" />
           <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
@@ -21,11 +21,12 @@
         <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Folders you added">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:PlaceLine}">
-              <StackPanel Margin="0,16,0,0">
+              <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+              <StackPanel>
                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
                 <TextBlock Text="{Binding Folder}" Style="{StaticResource Quiet}" />
                 <TextBlock Text="{Binding State}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}" />
-                <WrapPanel Margin="0,4,0,0">
+                <WrapPanel Margin="0,8,0,0">
                   <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="170" MaxLength="40" Margin="0,2,8,2" AutomationProperties.Name="{Binding NameSpoken}" />
                   <Button x:Name="RemoveButton" Content="Remove…" Click="Remove" Margin="0,2,12,2" AutomationProperties.Name="{Binding RemoveSpoken}" />
@@ -33,6 +34,7 @@
                              Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
                 </WrapPanel>
               </StackPanel>
+              </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

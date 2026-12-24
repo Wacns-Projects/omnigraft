@@ -12,7 +12,7 @@ namespace OmniGraft.App;
 internal sealed class ActivityGrid : FrameworkElement
 {
     private const double Smallest = 9, Largest = 14, Gap = 2, Names = 18, Between = 6;
-    private static readonly double[] Strengths = [0, 0.3, 0.5, 0.75, 1];
+    private static readonly double[] Strengths = [0, 0.4, 0.6, 0.8, 1];
 
     /// <summary>Where the squares go in a given width.</summary>
     internal readonly record struct Places(int Weeks, int Columns, double Side)
@@ -150,6 +150,8 @@ internal sealed class ActivityGrid : FrameworkElement
         // The gaps answer the mouse too.
         drawing.DrawRectangle(Brushes.Transparent, null, new(RenderSize));
         var (empty, today, chosen) = (new Pen(Track, 1), new Pen(Mark, 1), new Pen(Mark, 2));
+        // In full strength also around a day with little use, which stands out from days without that way.
+        var used = new Pen(Fill, 1);
         for (var i = 0; i < days.Count; i++)
         {
             if (days[i].Level < 0) continue;
@@ -161,6 +163,7 @@ internal sealed class ActivityGrid : FrameworkElement
                 drawing.PushOpacity(Strengths[days[i].Level]);
                 drawing.DrawRoundedRectangle(Fill, null, place, 2, 2);
                 drawing.Pop();
+                drawing.DrawRoundedRectangle(null, used, inner, 1.5, 1.5);
             }
             if (i == days.Count - 1) drawing.DrawRoundedRectangle(null, today, inner, 1.5, 1.5);
         }

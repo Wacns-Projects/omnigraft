@@ -102,12 +102,63 @@ public sealed class SubscriptionsTests
         Subscription[] list = [Made("Ended", -4, renews: false), Made("Yearly", 300, every: Every.Year, price: new(120, "EUR")), Made("Monthly", 0, price: new(20, "USD")), Made("Ends", 40, renews: false), Made("Free", 0, every: Every.Year)];
         var lines = SubscriptionText.Lines(list, Today, s => "", s => "").ToList();
         Assert.Equal(["Free: Renews today", "Monthly: Renews today, $20.00 a month", "Ends: Ends 23 June", "Yearly: Renews 10 March 2031, 120.00 EUR a year", "Ended: Ended 10 May"], lines.Select(l => $"{l.Name}: {l.About}"));
-        var months = SubscriptionText.Months(list, Today).ToList();
-        Assert.Equal(12 + 3, months.Count);
-        Assert.Equal(["May 2030: 14 May: Free renews", "14 May: Monthly renews, $20.00", "June 2030: 14 June: Monthly renews, $20.00", "23 June: Ends ends"], months.Take(4).Select(m => m.ToString()));
-        Assert.Equal(12, months.Count(m => m.Heading.Length > 0));
-        Assert.Equal(["Those that renew cost about 10.00 EUR a month, or 120.00 EUR a year.", "Those that renew cost about $20.00 a month, or $240.00 a year.", "One has no price, so it isn’t counted."], SubscriptionText.Totals(list));
-        Assert.Empty(SubscriptionText.Totals([]));
+        var months = SubscriptionText.Columns(list, Today, 12);
+        Assert.Equal(12, months.Count);
+        Assert.Equal(12 + 3, months.Sum(m => m.Payments.Count));
+        Assert.Equal(["May 2030, from today: $20.00, 2 dates", "June 2030: $20.00, 2 dates", "July 2030: $20.00, 1 date"], months.Take(3).Select(m => m.ToString()));
+        Assert.Equal(["14 May: Free, No price", "14 May: Monthly, $20.00", "14 June: Monthly, $20.00", "23 June: Ends ends"], months.Take(2).SelectMany(m => m.Payments).Select(p => p.ToString()));
+        Assert.Equal([true, true, false], months.Take(3).Select(m => m.IsMarked));
+        Assert.Equal([new("10.00 EUR", "120.00 EUR a year"), new CostFigure("$20.00", "$240.00 a year")], SubscriptionText.Costs(list));
+        Assert.Equal("On average, for those that renew. One has no price, so it isn’t counted.", SubscriptionText.CostNote(list));
+        Assert.Equal(("Today", "Free\nMonthly, $20.00"), SubscriptionText.Next(list, Today));
+        Assert.Equal("3 renew, 1 ends, 1 has ended", SubscriptionText.Kinds(list, Today));
+        Assert.Empty(SubscriptionText.Costs([]));
+        Assert.Empty(SubscriptionText.Columns([], Today, 12));
+    }
+
+    [Fact]
+    public void Currencies_are_never_added_up_in_the_months()
+    {
+        // 5 May 2031 is still within the 12 months, which makes a 13th column.
+        Subscription[] list = [Made("Dollars", 22, price: new(20, "USD")), Made("Euros", 22, price: new(400, "EUR"), every: Every.Year), Made("Small", 30, price: new(1, "USD"), every: Every.Year)];
+        var months = SubscriptionText.Columns(list, Today, 7);
+        Assert.Equal(13, months.Count);
+        Assert.Equal("May 2031, until 13 May: $20.00, 1 date", months[^1].ToString());
+        Assert.Equal("400.00 EUR and $21.00", months[1].Sums);
+        // Each has columns of its own, up to its own highest month, which is named at the start of every row.
+        Assert.All(months, m => Assert.Equal(2, m.Bars.Count));
+        Assert.Equal([56.0, 56], months[1].Bars.Select(b => b.Height));
+        Assert.Equal((0.0, 56 * 20 / 21.0), (months[2].Bars[0].Height, months[2].Bars[1].Height), (a, b) => a.Item1 == b.Item1 && Math.Abs(a.Item2 - b.Item2) < 0.01);
+        Assert.Equal([0, 7], Enumerable.Range(0, 13).Where(i => months[i].Bars[0].Top == "Highest: 400.00 EUR"));
+        Assert.All(months, m => Assert.False(m.IsMarked));
+    }
+
+    [Fact]
+    public void Plans_without_a_price_or_a_renewal_say_so()
+    {
+        Subscription[] free = [Made("Free", 1)];
+        Assert.Equal("No plan that renews has a price.", SubscriptionText.CostNote(free));
+        Assert.Equal(("15 May", "Tomorrow: Free"), SubscriptionText.Next(free, Today));
+        Assert.All(SubscriptionText.Columns(free, Today, 12), m => Assert.Empty(m.Bars));
+        Subscription[] ending = [Made("Ends", 1, renews: false, price: new(20, "USD"))];
+        Assert.Equal("No plan renews by itself.", SubscriptionText.CostNote(ending));
+        Assert.Equal(("None", "No plan renews by itself."), SubscriptionText.Next(ending, Today));
+        var many = Enumerable.Range(1, 5).Select(i => Made($"Plan {i}", 1)).ToList();
+        Assert.Equal("Tomorrow: Plan 1\nPlan 2\nand 3 more", SubscriptionText.Next(many, Today).For);
+        var month = SubscriptionText.Columns(Enumerable.Range(1, 10).Select(i => Made($"Plan {i}", 1)).ToList(), Today, 12)[0];
+        Assert.EndsWith("\nand 2 more", month.Tip);
+    }
+
+    [Fact]
+    public void Plans_are_grouped_by_app_and_those_without_an_account_come_last()
+    {
+        Subscription[] list = [Made("Own", 1), Made("Gpt", 2), Made("Late", 9), Made("Soon", 3)];
+        (Provider?, string) Of(Subscription s) => s.Name switch { "Own" => (null, "O"), "Gpt" => (Provider.ChatGpt, "W"), _ => (Provider.Claude, "D") };
+        var lines = SubscriptionText.Grouped(list, Today, Enum.GetValues<Provider>(), s => "", Of, s => "");
+        Assert.Equal(["Claude|Soon|D|False", "|Late|D|True", "ChatGPT|Gpt|W|True", "No account|Own|O|True"], lines.Select(l => $"{l.Heading}|{l.Name}|{l.Letter}|{l.IsLast}"));
+        Assert.Equal(("Renews 17 May", "in 3 days"), (lines[0].When, lines[0].Soon));
+        // With no other group, the heading only says what the list is.
+        Assert.Equal("Plans", Assert.Single(SubscriptionText.Grouped([list[0]], Today, Enum.GetValues<Provider>(), s => "", Of, s => "")).Heading);
     }
 
     [Theory]

@@ -1,0 +1,141 @@
+using System.Collections;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+
+namespace OmniGraft.App;
+
+/// <summary>One category of the settings, with its cards.</summary>
+internal sealed class SettingCategory : StackPanel
+{
+    public string Title { get; set; } = "";
+    public string Icon { get; set; } = "";
+    /// A list shows this, and a screen reader reads it.
+    public override string ToString() => Title;
+}
+
+/// <summary>A few lines that belong together, under a heading.</summary>
+internal sealed class SettingCard : ItemsControl
+{
+    public static readonly DependencyProperty HeadingProperty = DependencyProperty.Register(nameof(Heading), typeof(string), typeof(SettingCard), new("")),
+        NoteProperty = DependencyProperty.Register(nameof(Note), typeof(string), typeof(SettingCard), new(""));
+
+    public string Heading { get => (string)GetValue(HeadingProperty); set => SetValue(HeadingProperty, value); }
+    /// What holds for all of its lines, below them.
+    public string Note { get => (string)GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+}
+
+/// <summary>One setting: its name and a short explanation, its control as the content, and what needs the whole width below them.
+/// A new one is this, inside a SettingCard of its category in SettingsPage.xaml:
+/// &lt;local:SettingLine Text="_Name" Note="Short explanation" IsEnabled="{Binding …}">&lt;CheckBox Style="{StaticResource Switch}" IsChecked="{Binding …}" />&lt;/local:SettingLine>
+/// The name and the explanation are also told to a screen reader, unless the control has its own.</summary>
+internal sealed class SettingLine : ContentControl
+{
+    public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(SettingLine), new("")),
+        NoteProperty = DependencyProperty.Register(nameof(Note), typeof(string), typeof(SettingLine), new("")),
+        BelowProperty = DependencyProperty.Register(nameof(Below), typeof(object), typeof(SettingLine), new(null, (d, e) => ((SettingLine)d).BelowChanged(e.OldValue, e.NewValue))),
+        ControlProperty = DependencyProperty.Register(nameof(Control), typeof(FrameworkElement), typeof(SettingLine), new(null, (d, _) => ((SettingLine)d).Join()));
+
+    private FrameworkElement? words;
+    private bool pressed;
+
+    /// With the letter that Alt goes with.
+    public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
+    public string Note { get => (string)GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+    public object? Below { get => GetValue(BelowProperty); set => SetValue(BelowProperty, value); }
+    /// The control that the name belongs to. Only needed when the content is more than that control.
+    public FrameworkElement? Control { get => (FrameworkElement?)GetValue(ControlProperty); set => SetValue(ControlProperty, value); }
+
+    private FrameworkElement? Named => Control ?? Content as System.Windows.Controls.Control;
+
+    public override void OnApplyTemplate()
+    {
+        base.OnApplyTemplate();
+        words = GetTemplateChild("Words") as FrameworkElement;
+        Join();
+    }
+
+    private void Join()
+    {
+        if (GetTemplateChild("NameLabel") is not Label label || Named is not { } control) return;
+        label.Target = control;
+        if (Unset(control, AutomationProperties.NameProperty)) AutomationProperties.SetName(control, Text.Replace("_", ""));
+        if (Unset(control, AutomationProperties.HelpTextProperty)) control.SetBinding(AutomationProperties.HelpTextProperty, new Binding(nameof(Note)) { Source = this });
+    }
+
+    // Not by its local value: in a template of data, what is written there isn't one.
+    private static bool Unset(FrameworkElement control, DependencyProperty property) => DependencyPropertyHelper.GetValueSource(control, property).BaseValueSource == BaseValueSource.Default;
+
+    // The name of a switch belongs to what can be clicked, as with any checkbox.
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { base.OnMouseLeftButtonDown(e); pressed = words?.IsMouseOver == true; }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        if (pressed && words?.IsMouseOver == true) Toggle();
+        pressed = false;
+    }
+
+    internal void Toggle()
+    {
+        if (Named is not CheckBox { IsEnabled: true } box) return;
+        box.Focus();
+        box.SetCurrentValue(ToggleButton.IsCheckedProperty, box.IsChecked != true);
+        box.RaiseEvent(new(ButtonBase.ClickEvent, box));
+    }
+
+    // Part of the page like the content is, so that bindings in it find their names and their model.
+    private void BelowChanged(object? old, object? now) { RemoveLogicalChild(old); AddLogicalChild(now); }
+    protected override IEnumerator LogicalChildren
+    {
+        get
+        {
+            var inside = base.LogicalChildren;
+            while (inside.MoveNext()) yield return inside.Current;
+            if (Below is { } below) yield return below;
+        }
+    }
+}
+
+/// <summary>Puts the second part at the right of the first one, or below it where that leaves too little room for the words.</summary>
+internal sealed class BesideOrBelow : Panel
+{
+    private const double Gap = 16, Words = 180;
+    private bool isBelow;
+
+    protected override Size MeasureOverride(Size room)
+    {
+        var (words, control) = (InternalChildren[0], InternalChildren[1]);
+        var endless = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        words.Measure(endless);
+        control.Measure(endless);
+        // Boxes to choose from stand in one column, also beside a short name. Something small may stay beside one.
+        var needs = control.DesiredSize.Width > Words ? Words : Math.Min(words.DesiredSize.Width, Words);
+        isBelow = control.DesiredSize.Width > 0 && room.Width - control.DesiredSize.Width - Gap < needs;
+        if (isBelow) control.Measure(new(room.Width, double.PositiveInfinity));
+        var beside = control.DesiredSize.Width > 0 && !isBelow ? control.DesiredSize.Width + Gap : 0;
+        words.Measure(new(Math.Max(0, room.Width - beside), double.PositiveInfinity));
+        var (first, second) = (words.DesiredSize, control.DesiredSize);
+        var width = double.IsInfinity(room.Width) ? first.Width + beside : room.Width;
+        return new(width, isBelow ? first.Height + Gap / 2 + second.Height : Math.Max(first.Height, second.Height));
+    }
+
+    protected override Size ArrangeOverride(Size room)
+    {
+        var (words, control) = (InternalChildren[0], InternalChildren[1]);
+        var (first, second) = (words.DesiredSize, control.DesiredSize);
+        if (isBelow)
+        {
+            words.Arrange(new(0, 0, room.Width, first.Height));
+            control.Arrange(new(0, first.Height + Gap / 2, Math.Min(second.Width, room.Width), second.Height));
+            return room;
+        }
+        var beside = second.Width > 0 ? second.Width + Gap : 0;
+        words.Arrange(new(0, (room.Height - first.Height) / 2, Math.Max(0, room.Width - beside), first.Height));
+        control.Arrange(new(Math.Max(0, room.Width - second.Width), (room.Height - second.Height) / 2, second.Width, second.Height));
+        return room;
+    }
+}

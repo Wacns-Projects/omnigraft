@@ -58,7 +58,7 @@ Choose **Show** to get the window back, or
 **…** > **Quit** to stop it completely. While OmniGraft runs, each open extra
 ChatGPT account also has an icon near the clock with the same two choices.
 
-**Close** in OmniGraft stops an account completely, without hiding it first.
+**…** > **Close** in OmniGraft stops an account completely, without hiding it first.
 
 ## Usage cannot be read
 
@@ -69,7 +69,7 @@ ChatGPT account also has an icon near the clock with the same two choices.
 - **ChatGPT:** the `codex` command must be installed and the account signed in with
   a ChatGPT plan, not an API key.
 - **Antigravity:** the `agy` command must be installed, up to date and signed in. For
-  an extra account, choose **Refresh** once after you sign in. Until then OmniGraft
+  an extra account, choose **Refresh usage** once after you sign in. Until then OmniGraft
   may not be able to tell that you did, and does not ask by itself.
 
 ## accounts.json can't be read

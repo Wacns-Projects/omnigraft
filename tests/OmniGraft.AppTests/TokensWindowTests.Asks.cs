@@ -299,7 +299,7 @@ public sealed partial class TokensWindowTests
         Agent One(string id) => new(home, id, AgentState.Idle, DateTimeOffset.Now) { IsOnScreen = true, Chat = new(home, id, @"X:\b\" + id, id, @"X:\shop", DateTimeOffset.Now) };
         backend.Sessions = _ => [One("a"), One("b")];
         var model = new AgentsModel(backend, () => [home], () => DateTimeOffset.Now, default);
-        var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        var window = new PageWindow(new AgentsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
         window.Show();
         async Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         await Eventually(() => model.Rows.Count == 2);
@@ -317,10 +317,10 @@ public sealed partial class TokensWindowTests
         // Files go to the session they are dropped on, and next to a session to the chosen one.
         var list = (ListBox)window.FindName("List");
         var last = (DependencyObject)list.ItemContainerGenerator.ContainerFromItem(model.Rows[1]);
-        Assert.Same(model.Rows[1], window.RowAt(Inside<TextBlock>(last).First()));
-        Assert.Same(model.Rows[0], window.RowAt(said));
-        Assert.Equal([@"C:\x.txt"], AgentsWindow.FilesIn(new DataObject(DataFormats.FileDrop, new[] { @"C:\x.txt" })));
-        Assert.Empty(AgentsWindow.FilesIn(new DataObject("text")));
+        Assert.Same(model.Rows[1], window.PageAs<AgentsPage>().RowAt(Inside<TextBlock>(last).First()));
+        Assert.Same(model.Rows[0], window.PageAs<AgentsPage>().RowAt(said));
+        Assert.Equal([@"C:\x.txt"], AgentsPage.FilesIn(new DataObject(DataFormats.FileDrop, new[] { @"C:\x.txt" })));
+        Assert.Empty(AgentsPage.FilesIn(new DataObject("text")));
         DragEventArgs Drag(RoutedEvent its, UIElement on, DragDropEffects allowed)
         {
             var args = (DragEventArgs)Activator.CreateInstance(typeof(DragEventArgs), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance, null,

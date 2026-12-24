@@ -8,16 +8,49 @@ internal sealed record SubscriptionLine(Subscription Subscription, string About,
 {
     public string Name => Subscription.Name;
     public string Note => Subscription.Note ?? "";
+    /// The app of its account. Null when it has none in the list.
+    public Provider? App { get; init; }
+    /// For the colour of its square.
+    public Provider Provider => App ?? default;
+    public bool HasApp => App is not null;
+    /// On its square: the account's, or the plan's own.
+    public string Letter { get; init; } = "";
+    /// Over the first one of each app.
+    public string Heading { get; init; } = "";
+    public bool IsFirst => Heading.Length > 0;
+    public bool IsLast { get; init; }
+    public string Price => Subscription.Price is { } price ? Wording.Money(price) : "No price";
+    public string Per => Subscription.Price is null ? "" : Subscription.Every == Every.Year ? "a year" : "a month";
+    /// The date and how far away it is, on two lines.
+    public string When { get; init; } = "";
+    public string Soon { get; init; } = "";
     public string EditSpoken => $"Edit {Name}";
     public string RemoveSpoken => $"Remove {Name}";
     /// What a screen reader calls the item in the list.
     public override string ToString() => string.Join(", ", new[] { Name, About, Account, Note }.Where(t => t.Length > 0));
 }
 
-/// <summary>One renewal or end. The first of each month carries the month's name.</summary>
-internal sealed record MonthLine(string Heading, string Text)
+/// <summary>What the plans of one currency cost.</summary>
+internal sealed record CostFigure(string Month, string Year);
+
+/// <summary>What is paid in one month in one currency. Height is in pixels.</summary>
+internal sealed record MonthBar(double Height, double Room, string Top);
+
+/// <summary>One renewal or end of the chosen month.</summary>
+internal sealed record PaymentLine(string Day, string Name, string Price)
 {
-    public override string ToString() => Heading.Length > 0 ? $"{Heading}: {Text}" : Text;
+    public override string ToString() => $"{Day}: {Name}{(Price.Length > 0 ? ", " + Price : "")}";
+}
+
+/// <summary>One month of the year ahead.</summary>
+internal sealed record MonthColumn(DateOnly Month, string Name, string Short, string Sums, IReadOnlyList<MonthBar> Bars, IReadOnlyList<PaymentLine> Payments, bool IsMarked)
+{
+    private const int Most = 8;
+    /// Under the mouse. The whole month is below the columns once it is chosen.
+    public string Tip => string.Join("\n", new[] { $"{Name}: {(Sums.Length > 0 ? Sums : "nothing to pay")}" }.Concat(Payments.Take(Most).Select(p => p.ToString()))
+        .Concat(Payments.Count > Most ? [$"and {Payments.Count - Most} more"] : []));
+    /// What a screen reader calls it.
+    public override string ToString() => $"{Name}: {(Sums.Length > 0 ? Sums : "nothing to pay")}{(Payments.Count > 0 ? $", {SubscriptionText.Count(Payments.Count, "date")}" : "")}";
 }
 
 /// <summary>The list of subscriptions in words. Its months are those of the Gregorian calendar, which plans go by.</summary>
@@ -27,31 +60,95 @@ internal static class SubscriptionText
         list.OrderBy(s => s.HasEnded(today)).ThenBy(s => s.NextFrom(today)).ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(s => new SubscriptionLine(s, About(s, today, Wording.Dates), account(s), answer(s)));
 
-    /// The next 12 months, without those in which nothing happens.
-    public static IEnumerable<MonthLine> Months(IEnumerable<Subscription> list, DateOnly today)
+    /// By app, in the person's own order. Those of no account come last.
+    public static IReadOnlyList<SubscriptionLine> Grouped(IEnumerable<Subscription> list, DateOnly today, IReadOnlyList<Provider> order, Func<Subscription, string> account, Func<Subscription, (Provider? App, string Letter)> app, Func<Subscription, string> answer)
     {
-        var dates = Wording.Dates;
-        var month = "";
-        foreach (var (day, one) in list.SelectMany(s => s.Days(today, today.AddMonths(12).AddDays(-1)).Select(d => (d, s))).OrderBy(d => d.d).ThenBy(d => d.s.Name, StringComparer.CurrentCultureIgnoreCase))
+        var lines = new List<SubscriptionLine>();
+        foreach (var group in Lines(list, today, account, answer).GroupBy(l => app(l.Subscription).App).OrderBy(g => g.Key is { } its ? order.TakeWhile(p => p != its).Count() : int.MaxValue))
         {
-            var (name, before) = (Wording.Capital(day.ToDateTime(default).ToString("Y", dates)), month);
-            month = name;
-            yield return new(name == before ? "" : name, $"{day.ToDateTime(default).ToString("M", dates)}: {one.Name} "
-                + (!one.Renews ? "ends" : one.Price is { } price ? $"renews, {Wording.Money(price)}" : "renews"));
+            var its = group.ToList();
+            lines.AddRange(its.Select((line, i) => line with
+            {
+                App = group.Key, Letter = app(line.Subscription).Letter, IsLast = i == its.Count - 1, When = When(line.Subscription, today, Wording.Dates), Soon = Away(line.Subscription.NextFrom(today), today),
+                Heading = i > 0 ? "" : group.Key is { } known ? Providers.Label(known) : "No account",
+            }));
         }
+        // Alone, it says nothing.
+        return lines is [{ App: null, Heading: var none } only, ..] ? [only with { Heading = "Plans" }, .. lines.Skip(1)] : lines;
     }
 
-    public static IEnumerable<string> Totals(IReadOnlyList<Subscription> list)
+    public static string Count(int count, string thing) => $"{count} {thing}{(count == 1 ? "" : "s")}";
+
+    /// Empty for a day that is over, and for today, which the date says itself.
+    private static string Away(DateOnly day, DateOnly today) => (day.DayNumber - today.DayNumber) switch { <= 0 => "", 1 => "tomorrow", var days => $"in {days} days" };
+
+    /// One for each currency, as they can't be added up.
+    public static IReadOnlyList<CostFigure> Costs(IEnumerable<Subscription> list) =>
+        Subscriptions.Yearly(list).Select(y => new CostFigure(Wording.Money(y with { Amount = y.Amount / 12 }), $"{Wording.Money(y)} a year")).ToList();
+
+    /// What the figure leaves out.
+    public static string CostNote(IReadOnlyList<Subscription> list)
     {
-        foreach (var year in Subscriptions.Yearly(list))
-            yield return $"Those that renew cost about {Wording.Money(year with { Amount = year.Amount / 12 })} a month, or {Wording.Money(year)} a year.";
-        if (list.Count(s => s is { Renews: true, Price: null }) is > 0 and var free) yield return free == 1 ? "One has no price, so it isn’t counted." : $"{free} have no price, so they aren’t counted.";
+        var free = list.Count(s => s is { Renews: true, Price: null });
+        return list.All(s => !s.Renews) ? "No plan renews by itself." : free == list.Count(s => s.Renews) ? "No plan that renews has a price." : "On average, for those that renew."
+            + (free == 0 ? "" : free == 1 ? " One has no price, so it isn’t counted." : $" {free} have no price, so they aren’t counted.");
     }
+
+    /// The day of the next payment, and for what.
+    public static (string Day, string For) Next(IReadOnlyList<Subscription> list, DateOnly today)
+    {
+        var renewing = list.Where(s => s.Renews).OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (renewing.Count == 0) return ("None", "No plan renews by itself.");
+        var day = renewing.Min(s => s.NextFrom(today));
+        var its = renewing.Where(s => s.NextFrom(today) == day).ToList();
+        var names = string.Join("\n", its.Take(2).Select(s => s.Price is { } price ? $"{s.Name}, {Wording.Money(price)}" : s.Name)) + (its.Count > 2 ? $"\nand {its.Count - 2} more" : "");
+        return (day == today ? "Today" : Wording.Capital(Wording.Day(day, today, Wording.Dates)), Away(day, today) is { Length: > 0 } away ? $"{Wording.Capital(away)}: {names}" : names);
+    }
+
+    public static string Kinds(IReadOnlyList<Subscription> list, DateOnly today)
+    {
+        var (renew, ended) = (list.Count(s => s.Renews), list.Count(s => s.HasEnded(today)));
+        var ends = list.Count - renew - ended;
+        return string.Join(", ", new[] { (renew, renew == 1 ? "renews" : "renew"), (ends, ends == 1 ? "ends" : "end"), (ended, ended == 1 ? "has ended" : "have ended") }.Where(k => k.Item1 > 0).Select(k => $"{k.Item1} {k.Item2}"));
+    }
+
+    /// The next 12 months as columns. They begin and end within a month, so there are 13 when something happens in the last days.
+    /// Every currency has columns of its own, from zero to its highest month.
+    public static IReadOnlyList<MonthColumn> Columns(IReadOnlyList<Subscription> list, DateOnly today, int across)
+    {
+        var (dates, last) = (Wording.Dates, today.AddMonths(12).AddDays(-1));
+        var days = list.SelectMany(s => s.Days(today, last).Select(d => (Day: d, One: s))).OrderBy(d => d.Day).ThenBy(d => d.One.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToLookup(d => new DateOnly(d.Day.Year, d.Day.Month, 1));
+        if (days.Count == 0) return [];
+        var first = new DateOnly(today.Year, today.Month, 1);
+        var months = Enumerable.Range(0, 13).Select(first.AddMonths).Where((m, i) => i < 12 || days.Contains(m)).ToList();
+        List<Money> Sums(DateOnly month) => days[month].Where(d => d.One is { Renews: true, Price: not null }).GroupBy(d => d.One.Price!.Currency!)
+            .Select(c => new Money(c.Sum(d => d.One.Price!.Amount), c.Key)).OrderBy(m => m.Currency, StringComparer.Ordinal).ToList();
+        var paid = months.ToDictionary(m => m, Sums);
+        var currencies = paid.Values.SelectMany(s => s).GroupBy(m => m.Currency!).OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => c.MaxBy(m => m.Amount)!).ToList();
+        var room = currencies.Count > 1 ? 56.0 : 96;
+        return months.Select((month, i) =>
+        {
+            var name = Wording.Capital(month.ToDateTime(default).ToString("Y", dates));
+            // The part of a month that isn't in the 12.
+            var part = i == 0 && today.Day > 1 ? $"{name}, from today" : i == 12 ? $"{name}, until {last.ToDateTime(default).ToString("M", dates)}" : name;
+            return new MonthColumn(month, part, month.ToDateTime(default).ToString("MMM", dates), string.Join(" and ", paid[month].Select(m => Wording.Money(m))),
+                currencies.Select(top => new MonthBar(Height(paid[month].Find(m => m.Currency == top.Currency)?.Amount ?? 0, top.Amount), room, i % across == 0 ? $"Highest: {Wording.Money(top)}" : "")).ToList(),
+                days[month].Select(d => new PaymentLine(d.Day.ToDateTime(default).ToString("M", dates), d.One.Renews ? d.One.Name : $"{d.One.Name} ends",
+                    !d.One.Renews ? "" : d.One.Price is { } price ? Wording.Money(price) : "No price")).ToList(),
+                days[month].Any(d => d.One is { Renews: false } or { Price: null }));
+        }).ToList();
+
+        // A small amount beside a large one is still there to see.
+        double Height(decimal amount, decimal top) => amount == 0 ? 0 : Math.Max(3, (double)(amount / top) * room);
+    }
+
+    private static string When(Subscription s, DateOnly today, DateTimeFormatInfo dates) =>
+        $"{(s.Renews ? "Renews" : s.HasEnded(today) ? "Ended" : "Ends")} {(s.NextFrom(today) is var next && next == today ? "today" : Wording.Day(next, today, dates))}";
 
     private static string About(Subscription s, DateOnly today, DateTimeFormatInfo dates)
     {
-        var next = s.NextFrom(today);
-        var when = $"{(s.Renews ? "Renews" : s.HasEnded(today) ? "Ended" : "Ends")} {(next == today ? "today" : Wording.Day(next, today, dates))}";
+        var when = When(s, today, dates);
         return s.Price is { } price ? $"{when}, {Wording.Money(price)} a {(s.Every == Every.Year ? "year" : "month")}" : when;
     }
 

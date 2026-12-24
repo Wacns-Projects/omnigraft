@@ -144,16 +144,18 @@ public sealed class BudgetTests
     }
 
     [Theory]
-    [InlineData("USD", 1, 80, "USD", 1_000_000, false, "$20.00 of $80.00", 25, false)]
-    [InlineData("USD", 1, 80, "USD", 1_000_000, true, "at least $20.00 of $80.00", 25, false)]
-    [InlineData("EUR", 0.5, 20, "EUR", 2_000_000, false, "20.00 EUR of 20.00 EUR", 100, true)]
+    [InlineData("USD", 1, 80, "USD", 1_000_000, false, "$20.00 of $80.00", 25, false, "$20.00", "25% of $80.00")]
+    [InlineData("USD", 1, 80, "USD", 1_000_000, true, "at least $20.00 of $80.00", 25, false, "$20.00+", "At least 25% of $80.00")]
+    // Not 100% before it is reached.
+    [InlineData("USD", 1, 2001, "USD", 100_000_000, false, "$2,000 of $2,001", 2000 / 2001.0 * 100, false, "$2,000", "99% of $2,001")]
+    [InlineData("EUR", 0.5, 20, "EUR", 2_000_000, false, "20.00 EUR of 20.00 EUR", 100, true, "20.00 EUR", "The budget of 20.00 EUR is reached")]
     // One in US dollars needs no rate.
-    [InlineData("EUR", 0.5, 30, "USD", 3_000_000, false, "$60.00 of $30.00", 100, true)]
-    [InlineData("EUR", 0.5, 30, "GBP", 3_000_000, false, null, 0, false)]
-    public void Only_amounts_with_a_known_rate_are_compared(string currency, double rate, int amount, string of, long tokens, bool mayMiss, string? text, double share, bool reached)
+    [InlineData("EUR", 0.5, 30, "USD", 3_000_000, false, "$60.00 of $30.00", 100, true, "$60.00", "The budget of $30.00 is reached")]
+    [InlineData("EUR", 0.5, 30, "GBP", 3_000_000, false, null, 0, false, "", "")]
+    public void Only_amounts_with_a_known_rate_are_compared(string currency, double rate, int amount, string of, long tokens, bool mayMiss, string? text, double share, bool reached, string spent, string note)
     {
         var choices = new TokenChoices { Currency = currency, Rate = rate, Budget = new(amount, of) };
-        Assert.Equal(text is null ? null : new BudgetState(text, share, reached), Budget.Of(TokenSum.Of([Used(At(5, 2), tokens)], new(choices)), mayMiss, choices));
+        Assert.Equal(text is null ? null : new BudgetState(text, share, reached) { Spent = spent, Note = note }, Budget.Of(TokenSum.Of([Used(At(5, 2), tokens)], new(choices)), mayMiss, choices));
     }
 
     [Fact]

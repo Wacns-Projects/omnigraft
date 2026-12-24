@@ -29,7 +29,7 @@ Renaming an account changes its name in the list, not its folder. An account
 imported from Claude Graft keeps its data where Claude Graft put it, so both tools
 can open it.
 
-A folder added under **Settings > Other folders** stays where it is too, and only its path is in
+A folder added under **Settings > Accounts and files > Other folders** stays where it is too, and only its path is in
 `accounts.json`. See [Claude sign-ins in other folders](#claude-sign-ins-in-other-folders).
 
 OmniGraft uses your user folder and not AppData because Windows gives some apps a
@@ -73,14 +73,14 @@ linked folder is saved in the real one.
 
 ## The commands
 
-**Settings > OmniGraft > Commands…** looks for `claude`, `codex` and `agy` in the folders of the `PATH` and in the places their makers install them to.
+**Settings > Windows and updates > Commands…** looks for `claude`, `codex` and `agy` in the folders of the `PATH` and in the places their makers install them to.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
 The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
 It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
 
 ## A browser for each account
 
-**Open claude.ai as this account** in the **…** menu starts your installed Edge or Chrome with a data folder only for that account. You sign in there once yourself.
+**Open claude.ai as this account** under **…** starts your installed Edge or Chrome with a data folder only for that account. You sign in there once yourself.
 The app keeps its own sign-in, so signing in or out in one doesn't change the other.
 
 - The folder holds a live web sign-in. Whoever can use your Windows account can open the page as that account.
@@ -91,7 +91,7 @@ The app keeps its own sign-in, so signing in or out in one doesn't change the ot
 
 ## Signing in from OmniGraft
 
-**ChatGPT.** **Sign in…** in the **…** menu of an added account asks Codex's own app server for a sign-in (`account/login/start`, which OpenAI documents), with the
+**ChatGPT.** **Sign in…** under **…** beside an added account asks Codex's own app server for a sign-in (`account/login/start`, which OpenAI documents), with the
 account's folder. Codex gives a link to ChatGPT's page, or a page and a short code. Codex talks to ChatGPT and saves the login. OmniGraft never sees your password.
 
 - Only `https` pages of `chatgpt.com` and `openai.com` are opened. The link and the code are never logged or saved. If you copy one, it is kept out of the clipboard's history.
@@ -155,7 +155,7 @@ From that log it uses only the time, the kind of entry and whether it is about C
 - While the PC is locked it opens nothing and offers **Open again** instead. It does the same when an account that wasn't open before lists the same conversations.
 - If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
 - It works only while OmniGraft is running, and not for the older `.exe` install of Claude. Work and terminals inside Claude don't come back.
-- Turn it off under **Settings > Claude**.
+- Turn it off under **Settings > Accounts and files**.
 
 The version under the Claude heading comes from Windows' list of installed apps. OmniGraft asks no server for it.
 
@@ -291,16 +291,16 @@ before you remove OmniGraft. For `agy` it has no lines when OmniGraft's folder h
 
 ### Claude sign-ins in other folders
 
-Some tools keep a Claude sign-in in a folder of their own, such as `.claude-work`. **Settings > Other folders**
+Some tools keep a Claude sign-in in a folder of their own, such as `.claude-work`. **Settings > Accounts and files > Other folders**
 finds folders in your user folder whose names begin with `.claude`, and you can choose any other one.
 OmniGraft goes by the files in it: `.credentials.json` of Claude Code, or `config.json` and `Local State` of the Claude app.
 An added folder shows in the list as "Limits only, from another folder", and `omnigraft usage` and `omnigraft list` show it too.
-Its chats count under **Tokens and cost**, like those of any account.
+Its chats count under **Usage and cost**, like those of any account.
 
 OmniGraft only reads there. It has no Open button, terminal, shortcut or Start menu entry for such an account, doesn't look
 whether it is open, and never signs in there. The `open`, `close`, `run`, `login` and `shortcut` commands refuse
 it, and so does `remove --delete-data`. Removing it takes it off the list, with its past limits and token counts, and leaves the folder as it is.
-If you added the same folder under **Tokens and cost** too, its counts stay. When the sign-in has expired, use the
+If you added the same folder under **Usage and cost** too, its counts stay. When the sign-in has expired, use the
 tool the folder belongs to once.
 
 Only folders on this PC are taken, as for counting chats. Refused are a folder that is the same as, inside or around one
@@ -313,7 +313,7 @@ ChatGPT and Antigravity sign-ins can't be added, because their commands would ru
 
 ## Moving accounts in a file
 
-**Settings > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
+**Settings > Accounts and files > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
 
 - It is a text file (JSON) with the app, name, group, note, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
   of other tools aren't either.
@@ -327,7 +327,7 @@ ChatGPT and Antigravity sign-ins can't be added, because their commands would ru
   with its login. OmniGraft can't notice a `codex` you started in another way, or whether another PC still uses the login.
   An account whose login another one here uses too goes without it. Signing out in one place can end it in the other.
 
-**Import** and `omnigraft import <file>` take such a file, or the `auth.json` in which Codex keeps a ChatGPT login.
+**Import** beside it and `omnigraft import <file>` take such a file, or the `auth.json` in which Codex keeps a ChatGPT login.
 
 - Everything in the file is checked first, and you see it before anything is added. All chosen accounts are added or none.
 - Nothing in the file is taken for a folder, program or server. A login is written anew from only the parts Codex needs, and
@@ -338,7 +338,7 @@ ChatGPT and Antigravity sign-ins can't be added, because their commands would ru
   Older logins don't say whether they are the same one. Then it isn't ticked, and the window says that the login here would be lost. For Claude and Antigravity, OmniGraft can't tell whether two entries are the same account.
 - The email address is what the file says; OmniGraft can't check it. Import only files you made.
 - An imported login's limits are checked only once you say that you don't use it anywhere else, by the tick in the window or later
-  under **Details > Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
+  under **…**, **Group and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
 - Delete the file afterwards. The Recycle Bin, backups and cloud folders can keep copies of it.
 - If the PC loses power during an import, an account can be listed without its login. Import the file again to add it.
 
@@ -346,16 +346,16 @@ ChatGPT and Antigravity sign-ins can't be added, because their commands would ru
 
 **Subscriptions** is a list you type in yourself: a name, a price, whether it is paid each month or
 year, the next renewal or last day, and a note. Nothing in it is read from a service or checked with
-one. From these dates the window lists what renews or ends in each of the next 12 months. The totals
+one. From these dates it shows what is paid in each of the next 12 months. Choose a month to see what renews or ends in it. The totals
 cover only plans that renew. Each currency has its own, because OmniGraft knows no exchange rates.
 
 A plan that renews on the 31st does so on the last day of a shorter month, and on the 31st again after
 that. If you choose an account for a plan, its line in the account list says "In your own list", so it
 can't be mistaken for what ChatGPT says about until when a plan is paid. The two can differ. A plan
-that has ended shows only in the window. Removing an account keeps the plan in the list, without
+that has ended shows only on this page. Removing an account keeps the plan in the list, without
 the account.
 
-## Tokens and cost
+## Usage and cost
 
 OmniGraft counts tokens from the records the tools already keep:
 
@@ -372,7 +372,7 @@ The usual folders of Claude Code and Codex count as the default accounts, also w
 
 With **More > Other folders** you can add `.claude` and `.codex` folders that belong to no account here, such as
 those of an old PC. They are counted like an account, also by `omnigraft tokens` and for the budget, but
-are in no list of accounts, and nothing opens them or reads their limits. (To show limits, add the folder under **Settings** instead.) Only their chats, and how long Claude Code keeps those, are read, never a sign-in.
+are in no list of accounts, and nothing opens them or reads their limits. (To show limits, add the folder under **Settings > Accounts and files** instead.) Only their chats, and how long Claude Code keeps those, are read, never a sign-in.
 OmniGraft takes only folders on this PC. A network drive or another path that begins with `\\` is
 refused before anything is read. A folder inside Linux on Windows (WSL) works while that Linux runs, such as `\\wsl$\Ubuntu\home\me\.claude`.
 Looking into it would start Linux, so OmniGraft first asks Windows with `wsl --list --running`, which starts nothing, and else shows the last counts.
@@ -386,8 +386,8 @@ The list is kept in `tokens.json`.
 The first count reads everything, which can take a minute if there are many gigabytes. It uses the processor cores that
 other programs leave free, up to twelve. It looks five times a second how many that is, and gives cores back when
 your programs need more. On a busy PC it goes on with up to four.
-After that only new records are read. Records are read when you open **Tokens and cost** or choose
-**Refresh** there, when a limit resets while it is open, when you run `omnigraft tokens` and, only if you
+After that only new records are read. Records are read when you open **Usage and cost** or choose
+**Count new chats** there (F5), when a limit resets while it is open, when you run `omnigraft tokens` and, only if you
 type a budget, in the background as told below. The counts are kept in `tokens` in OmniGraft's
 folder, so they stay when a tool deletes its old chats. They hold times, model names,
 project folders and numbers. **More > Start over** forgets them and counts again, and removing an
@@ -408,34 +408,35 @@ Claude Code and Codex are never touched, and your prices, currency, budget and l
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
 
-**Filter** narrows all figures, the calendar and the exported file to the models and projects
+**Filter** in **Overview** narrows all figures, the calendar and the exported file to the models and projects
 you tick. The lists hold everything the chosen accounts ever used, and what another account
 used leaves the filter when you change the account. A filter is not saved, so
 the window always opens with everything. In the command, `--model` takes a name as `--by-model`
 shows it, and `--project` takes a folder's name or full path. A folder's name counts every folder
 of that name.
 
-**Since each limit last reset** counts from the start of each limit's current window, whatever
+**Since each limit last reset**, in the tab **Limits**, counts from the start of each limit's current window, whatever
 period is chosen, and follows the chosen account and filter. The start is the reset time the service
 last reported, less the length of the window. A limit is left out when either is unknown, when its
 reset has passed and it was not read again, when you hid it, or when it covers only one kind of work.
-Opening **Tokens and cost** never reads a limit. If a limit has reset since the last count, new
-records are counted by themselves while it is open. The tokens are not turned into a share of the
+Opening **Usage and cost** never reads a limit. If a limit has reset since the last count, new
+records are counted by themselves while it is open. The bar of each limit shows what is left, or used, as OmniGraft last read it, and says "as of" with the time when that is old. It says
+"Not known" where that window was never read. The tokens are not turned into a share of the
 limit: the limit also counts use on other devices and in the apps, and Claude Code inside an extra
 Claude window may be counted under Default. They can also be another person's: the chat records don't
 say who was signed in, so everyone who used the account on this PC since then is counted. A Claude
 limit can be read with the app's sign-in, while most of the tokens are Claude Code's, which may be
 signed in as somebody else.
 
-**Compared with your plans** sets the estimated API price of each account's last 30 days beside what its
+**Compared with your plans**, in the tab **Plans and budget**, sets the estimated API price of each account's last 30 days beside what its
 plan costs a month. The price is the one you typed under **Subscriptions**, for a plan with that account
 chosen and that has not ended. A yearly price is divided by 12, and several plans of one account
 are added up. The card follows the chosen account, but not the period or the filter, because a plan is paid by the month and
 for every model. Different currencies are never added up: a plan is compared only if its price is in US dollars or
 in the currency you show costs in, at the rate you typed. It says "at least" when a model has no known
-price or chats may be missing. Use on other devices and in the apps' own chats is not counted.
+price or chats may be missing. Every account is given in percent of its plan price, with a bar on the same scale. The mark is the price itself, and a bar beyond 300% ends in an arrow. Use on other devices and in the apps' own chats is not counted.
 
-**Budget for this month** is one amount for all accounts, models and projects, from the 1st of the calendar month by
+**Budget for this month**, in the same tab, is one amount for all accounts, models and projects, from the 1st of the calendar month by
 your PC's clock. It is off until you type an amount, and an empty box takes it away. The estimated API price is
 compared with it, which is not a bill, and reaching it stops nothing. With **Tell me when the budget is
 reached** ticked, as it is at first, OmniGraft counts new chats in the background about once an hour while it runs. This
@@ -445,7 +446,7 @@ box not ticked, nothing is counted in the background. The amount is in the curre
 change the currency later, a budget in the old one is still compared if that was US dollars. Otherwise there is
 no rate for it, so type it again. It is kept in `tokens.json`.
 
-The calendar shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
+The calendar in the tab **Activity** shows the 53 weeks up to today, whatever period is chosen, and follows the chosen
 account and filter. A streak is days in a row with at least one reply, by your PC's clock, and it still counts
 as going on until a day has passed without any. The four strengths of colour are quarters of the
 days with use, by price or by tokens. If chats may be missing from part of the year, the window
@@ -462,7 +463,7 @@ kept: 1, 10 or 100 million or 1 billion tokens, 7, 30 or 100 days in a row, 100 
 records couldn't be read, the picture says so.
 OmniGraft keeps no copy: it goes only to the file you choose or to the clipboard.
 
-Split by chat, the window can open a chat and list its replies with the time, model and
+Under **Chats**, **Overview** can open a chat and list its replies with the time, model and
 tokens of each. A chat is named by its project and time, because its text is never kept.
 Its agents' replies are included, and what an advisor model used has a line of its own.
 Older versions of Codex saved only a running total, so one line there can stand for several
@@ -497,7 +498,7 @@ them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_u
   as long as the original is still there and the copy wasn't continued in Codex.
 - **Antigravity:** `conversation_summaries.db` and the texts under `brain`, in `.gemini` of each account's home folder.
 
-Folders added under **Tokens and cost > More > Other folders** are included. Helper agents that a conversation started aren’t in the list, but open from that conversation.
+Folders added under **Usage and cost > More > Other folders** are included. Helper agents that a conversation started aren’t in the list, but open from that conversation.
 Their records can be far larger than the conversations, so a search reads them only when you press **Search helper agents too**. That works for those of Claude.
 
 Every file is opened only for reading, so a tool can go on writing to it. For the list, it reads only as much of a
@@ -540,7 +541,7 @@ with the title, account name, folder and dates, and say what was left out. The w
 OmniGraft on a PC that has it. Links can come from anywhere, so one only ever shows a conversation. It can't run, change or send anything, and
 OmniGraft refuses everything that isn't exactly in this form.
 
-Windows opens these links with the installed OmniGraft while **Settings > Show conversations** is on. The entry is
+Windows opens these links with the installed OmniGraft while **Settings > Conversations > Show conversations** is on. The entry is
 `HKEY_CURRENT_USER\Software\Classes\omnigraft`, and it is removed when you turn that off or uninstall OmniGraft. An unpacked copy doesn't add it. There,
 use `omnigraft chat <link>` or `omnigraft chat <app> <id>`. If OmniGraft is open already, the link is handed to it through a
 pipe that only programs of your Windows user can use.
@@ -576,10 +577,10 @@ writes to the conversation and uses that account's limits. **Copy command** give
   so it adds to the record where it is: the tokens still count for the account that holds it. Claude Code may keep what it needs to
   rewind files in the other account's folder, where OmniGraft doesn't look when it copies or deletes the conversation.
 
-These windows save nothing from a conversation, except a file you ask for with **Save as** and copies you ask for with **Keep a copy**. `settings.json` keeps only how the list is grouped and whether **Settings > Show conversations** is on.
-When it is off, the button is gone and open windows close.
+Reading and searching save nothing from a conversation, except a file you ask for with **Save as** and copies you ask for with **Keep a copy**. `settings.json` keeps only how the list is grouped and whether **Settings > Conversations > Show conversations** is on.
+When it is off, **Conversations** and **Agents** are gone from the menu and open conversations close.
 
-**Organise** pins, renames, tags or hides the chosen conversations. This is kept in `conversations.json` in OmniGraft's folder, by app and ID, so copies of a conversation in two
+**Arrange**, in the bar below the list, pins, renames, tags or hides the chosen conversations. This is kept in `conversations.json` in OmniGraft's folder, by app and ID, so copies of a conversation in two
 accounts share it. The apps' own records aren't changed, so the apps still show their own titles. Hidden conversations are still in the search, which says how many it left out; choose **Hidden**
 under **Show** to see them. A file that can't be read is never written over.
 
@@ -588,16 +589,16 @@ When all messages of a Claude conversation are also in another one of the accoun
 
 Claude Code deletes conversations that were not used for 30 days, or as long as `cleanupPeriodDays` in its settings says. It does so when it starts.
 It keeps those that were begun or last continued in the Claude app, unless `desktopSessionCleanupPeriodDays` is set. In the last week before that, the list says when, and a button
-under it keeps copies. **Organise > Keep a copy** does the same for any Claude or ChatGPT conversation. Antigravity's can't be kept this way.
+above it keeps copies. **Copy and save > Keep a copy** does the same for any Claude or ChatGPT conversation. Antigravity's can't be kept this way.
 
 - Copies are plain text in `kept` in OmniGraft's folder, with the helper agents and long results of a conversation. Windows stores them compressed where the disk can. The originals and the settings of Claude Code aren't changed for this.
-- When the original is gone, the copy takes its place in the list. It can be read and searched, but not continued. It isn't counted under **Tokens and cost** again.
+- When the original is gone, the copy takes its place in the list. It can be read and searched, but not continued. It isn't counted under **Usage and cost** again.
 - A conversation that went on after it was copied needs a new copy, which replaces the old one.
-- **Settings > Keep copies of conversations before Claude Code deletes them** is off at first. When it is on, OmniGraft looks every six hours while it runs and copies what is deleted within ten days, except the copies described above.
-- **Organise > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
+- **Settings > Conversations > Keep copies of conversations before Claude Code deletes them** is off at first. When it is on, OmniGraft looks every six hours while it runs and copies what is deleted within ten days, except the copies described above.
+- **Delete > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
 - No copy is made when less than 1 GB would be left on the disk.
 
-**Organise > Delete** removes conversations of Claude and ChatGPT from the PC, and **Show > Deleted** can restore them. OmniGraft can't do this for Antigravity yet; delete those in its app.
+**Delete** removes conversations of Claude and ChatGPT from the PC, and **Show > Deleted** can restore them. OmniGraft can't do this for Antigravity yet; delete those in its app.
 
 - First everything is copied to `deleted` in OmniGraft's folder and compared: the record, its helper agents, long results, the earlier versions of files Claude Code saved, and the entry in the Claude app's list. Then all of it is held so that no program can change it, compared again, and removed. If one file can't be removed, the others are put back.
 - A conversation that is open in Claude Code, or listed by a Claude app that is open, is refused. So is one where that can't be told, and one with a link to another folder in it.
@@ -607,17 +608,17 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - This is no secure erase. The prompts you typed stay in Claude Code's `history.jsonl`, what it noted in a project's memory stays, and deleted conversations take up room until you choose **Delete for good**, which moves them to the Recycle Bin. When the bin can't take one, it stays.
 - Removing an account with its files moves its deleted conversations to the Recycle Bin.
 
-**Organise > Copy to another account** copies conversations of Claude or ChatGPT into another account of the same app.
+**Copy and save > Copy to another account** copies conversations of Claude or ChatGPT into another account of the same app.
 
 - The original is only read. The copy is compared with it, and nothing that is there already is written over. From then on they are two conversations.
-- Whoever goes on with the copy sends its text to that account. **Tokens and cost** counts it for both accounts.
+- Whoever goes on with the copy sends its text to that account. **Usage and cost** counts it for both accounts.
 - An open conversation is refused, and so is one of ChatGPT that begins in another conversation.
 - Newer versions of Codex can mark a conversation with the ChatGPT account that made it, and then list it only there. Such a one isn't copied to an account with another sign-in, on this PC or from a file.
 - What a Claude conversation began with, before Claude Code shortened it, is copied too.
 - Claude Code finds the copy with `claude --resume`. The Claude app doesn't list it.
 - Codex's own program puts the copy in ChatGPT's list.
 
-**Organise > Save for another PC** puts conversations of Claude or ChatGPT into one file, and **Import > Add conversations from another PC** there adds them to an account you choose.
+**Copy and save > Save for another PC** puts conversations of Claude or ChatGPT into one file, and **Import > Add conversations from another PC** there adds them to an account you choose.
 
 - The file ends in `.omnigraft-chats` and is a ZIP. It has everything that was said and done, which can include passwords or keys, and it isn't encrypted.
 - What the agent was allowed to do without asking is left out when the file is made and again when it is added, and so are notes the tools keep for themselves and, for Claude, the sign-in's owner. A ChatGPT conversation made by a newer Codex keeps the IDs of the ChatGPT user and account that made it, because Codex lists it only for them. A conversation of Codex starts again with read-only access and asks before anything else, whatever it could do before. Earlier versions of files aren't in it, so Claude Code can't rewind files there.
@@ -626,9 +627,9 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 - Only add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it.
 - The folder of the project may not be on that PC. **Resume in another folder** lets you choose one.
 
-**Organise > Show in ChatGPT again** is there for conversations that are archived or that say **not in ChatGPT's list**. Codex's own program puts them back in it.
+**Copy and save > Show in ChatGPT again** is there for conversations that are archived or that say **not in ChatGPT's list**. Codex's own program puts them back in it.
 
-**Import > Open an export** in the conversation list opens the file claude.ai or chatgpt.com sends when you ask for your data (in their settings): the ZIP, or the `conversations.json` in it. Several parts of one export can be opened at once.
+**Import > Open an export** in **Conversations** opens the file claude.ai or chatgpt.com sends when you ask for your data (in their settings): the ZIP, or the `conversations.json` in it. Several parts of one export can be opened at once.
 
 - Only `conversations.json` and `conversations-000.json` and so on are read, never the files with your name, email and sign-ins. Nothing is sent, and your file isn't changed.
 - OmniGraft writes each conversation as plain text to `exports` in its own folder, so your file isn't needed any more. The conversations can be read and searched, but not continued.
@@ -639,8 +640,9 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 
 ## Agents
 
-The **Agents** window lists the sessions of Claude Code and Codex that are open now, those that wait for you first. It only reads files the tools write by
+**Agents** lists the sessions of Claude Code and Codex that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
 themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing. It looks again every two seconds while it is open.
+The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, or when conversations are turned off.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
   or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A command that still runs in the
@@ -665,11 +667,11 @@ setting is changed, and Windows ends the request when OmniGraft closes. `powercf
 
 **Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
 a terminal can't be chosen from outside. For Codex it is the terminal of the program that has the session open. When that isn't known, the window is only found when all `codex` programs are in the same one.
-`omnigraft agents` prints the same list. The window and its button are off when **Settings > Show conversations** is off.
+`omnigraft agents` prints the same list. **Agents** is gone from the menu when **Settings > Conversations > Show conversations** is off.
 
 ### Messages to Codex
 
-For a session of Codex that is open in a terminal, the Agents window has a box for a message. OmniGraft hands it over with Codex's own command, `codex queue`, run with the program and
+For a session of Codex that is open in a terminal, **Agents** has a box for a message. OmniGraft hands it over with Codex's own command, `codex queue`, run with the program and
 the account of that session. Nothing is typed into another window. Codex takes the message as the next prompt when its turn is over, so it uses the account's limits and can do what the
 session may do. After Esc in Codex it waits until you have written something there yourself.
 
@@ -689,13 +691,13 @@ This was tried with Codex 0.163 and a made-up server, not with a signed-in accou
 
 ### Files in messages
 
-Drop files on a session in the Agents window, paste files you copied, or use **Add a file…**. Only the place of each file goes into the message, such as `"C:\my files\plan.pdf"`, and nothing is sent until you send it.
+Drop files on a session under **Agents**, paste files you copied, or use **Add a file…**. Only the place of each file goes into the message, such as `"C:\my files\plan.pdf"`, and nothing is sent until you send it.
 OmniGraft doesn't open the files. Codex or Claude Code reads them itself, and may ask for permission first or refuse, such as for a file outside the project.
 When OmniGraft runs as administrator, Windows doesn't let you drop files from other programs on it. Pasting and the button still work.
 
 ### Messages to Claude Code
 
-Off until you turn it on for an account under **Settings > Agents > Answer agents here**. The Agents window then has the same box for its sessions that are open in a terminal.
+Off until you turn it on for an account under **Settings > Agents > Answer agents here**. **Agents** then has the same box for its sessions that are open in a terminal.
 
 - **What is changed:** one entry (a `SessionStart` hook) is added to `settings.json` in the `.claude` folder of that account, after you saw it, and is taken out like the one for answering, described below.
 - **What it does:** with each session that opens in a terminal, Claude Code starts a small program of OmniGraft, which stays until the session ends and needs about 35 MB of memory. It hands your text to the inbox that
@@ -726,7 +728,7 @@ closed, and at once when the time of one of Claude Code's small files changed, w
   error; when its record grew by 500 MB within an hour or the disk has less than 2 GB left; and when its tokens within an hour are worth more than an amount, at API prices.
   A notification names the file, word or number and never the whole command. A file, a word and the size are told once in a conversation. The others can come again, the cost once an hour at most. What helper agents do isn't looked at.
 
-**Stop** in the Agents window ends a session of Claude Code and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
+**Stop** under **Agents** ends a session of Claude Code and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
 OmniGraft checks that the program is still the same one. It isn't there for Codex, because one program of it can have several sessions.
 
 ### Answering Claude Code from outside
@@ -762,7 +764,7 @@ other tools can only be answered in Codex.
   isn't saved or sent anywhere.
 - **When it asks here:** only for a session that a terminal shows, when its record has that very command or patch open, and not while you are using its window. When an automatic reviewer decides in the session, nothing is shown, because an
   answer from here would skip it. This is looked at once more right before your answer goes out. When the terminal is closed, the window goes too,
-  because Codex's server can go on without it. It also needs **Show conversations** in Settings, because OmniGraft otherwise doesn't look which session asks.
+  because Codex's server can go on without it. It also needs **Settings > Conversations > Show conversations**, because OmniGraft otherwise doesn't look which session asks.
 - **What Codex doesn't say:** the folder, the shell, and whether a command runs outside the sandbox, with network access or with more folders. The window says so. Assume that it does, or answer in Codex, which can say more.
 - **Which session a terminal shows** is told from its title. While conversations of one project have no names, they look the same there, so nothing is shown
   when more than one can be meant, when the terminal was opened during the turn, or when a helper asks after the turn has ended. `/rename` in Codex gives a

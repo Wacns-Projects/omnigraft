@@ -26,6 +26,8 @@ internal partial class TrayPanel : Window
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = 470 * TextSize.Scale;
+        SayNothing();
+        model.UsageShown += SayNothing;
         Deactivated += (_, _) => Leave();
         SizeChanged += (_, _) => Place();
         DpiChanged += (_, _) => Place();
@@ -51,9 +53,18 @@ internal partial class TrayPanel : Window
         if (close) { Leave(); return; }
         anchor = NearIcon();
         model.ShowUsage();
+        SayNothing();
         Show();
         Place();
         Activate();
+    }
+
+    /// Why there is no account here, or an empty panel would look broken.
+    private void SayNothing()
+    {
+        Nothing.Text = !model.ShowsList || model.Groups.Any(g => g.ShowsInPanel) ? "" : model.HidesEverything ? "Every app is hidden. Choose in Settings which ones to show."
+            : "Usage checks are off for every account. Turn them on in an account’s details.";
+        Nothing.Visibility = Nothing.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// The mouse, when it is on the taskbar. Otherwise the icon was chosen from the keyboard or from

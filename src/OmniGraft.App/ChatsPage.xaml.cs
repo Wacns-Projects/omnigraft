@@ -1,0 +1,535 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Every past conversation on this PC, and the search in them.</summary>
+internal partial class ChatsPage : AppPage
+{
+    public static readonly DependencyProperty IsNarrowProperty =
+        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(ChatsPage));
+
+    private readonly ChatsModel model;
+    /// The keyboard's place went while another window was in use.
+    private bool lost;
+    /// What the list shows now.
+    private (string, string?, GroupBy) asked;
+
+    /// Shows a conversation. With a place, it was found there by these words; otherwise they are empty.
+    public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
+
+    public ChatsPage(ChatsModel model)
+    {
+        DataContext = this.model = model;
+        asked = Asked;
+        (ChoosePackage, ChooseNewPackage) = (AskForPackage, AskForNewPackage);
+        (ChooseExport, Confirm) = (AskForExport, (title, text) => MessageBox.Show(Host, text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
+        (Title, Wanted, Least) = ("Conversations", new(720, 760), new(360, 380));
+        InitializeComponent();
+        // Its picture has no letter to underline.
+        AccessKeyManager.Register("R", RefreshButton);
+        SizeChanged += (_, _) => Fit();
+        FilterButton.Checked += (_, _) => Fit();
+        FilterButton.Unchecked += (_, _) => Fit();
+        model.PropertyChanged += (_, e) =>
+        {
+            // Open when something is left out, so that it is clear why. It can be closed again, and the line under it says it then.
+            if (e.PropertyName is nameof(ChatsModel.Account) or nameof(ChatsModel.View)) { if (LeftOut.Length > 0 && LeftOut != FilterText.Text) FilterButton.IsChecked = true; Fit(); }
+        };
+        Loaded += async (_, _) => await model.LoadAsync();
+        Activated += (_, _) => model.LookAgain();
+        model.Shown += KeepPlace;
+        model.Shown += Fit;
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Search) or nameof(ChatsModel.Account) or nameof(ChatsModel.Group)) ShowStart(); };
+        // Windows tells a screen reader only when asked to.
+        model.Told += () => Say(model.EmptyText.Length > 0 ? EmptyText : StatusText);
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Kept)) ShowKept(); };
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.ExportAnswer) && model.ExportAnswer.Length > 0) Say(ExportText); };
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(ChatsModel.Problem) && model.Problem.Length > 0) Say(ProblemText); };
+        // Later, because Windows is still handing over the keyboard here, or a click gives it a place of its own.
+        Activated += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (!lost || !IsActive) return;
+            lost = false;
+            if (Held is not UIElement { IsVisible: true } held || held == Host || IsInList(held)) FindPlace();
+        });
+        // The page lives as long as the app, so an old answer would stand here for days, and new conversations would never come.
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) model.ForgetAnswers();
+            else Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ComeBack);
+        };
+        model.Showing += () => anchor = isComingBack ? FirstOnScreen() : null;
+        model.Shown += () => { if (anchor is { } place) Return(place); };
+        Closed += (_, _) => { helpers?.Close(); model.Close(); };
+    }
+
+    public Task<Chat?> FindAsync(ChatLink link) => model.FindAsync(link);
+
+    /// Large text on a small screen would leave no room for a row, so the space around the rest goes to the list.
+    private void Fit()
+    {
+        var (width, isShort) = (ActualWidth, ActualHeight < 420);
+        IsNarrow = width < 620;
+        var isTiny = width < 380;
+        TitleRow.Margin = isShort ? new(24, 8, 24, 6) : new(24, 18, 24, 14);
+        TitleText.FontSize = isTiny ? 18 : 24;
+        ImportArrow.Visibility = isTiny ? Visibility.Collapsed : Visibility.Visible;
+        Footer.Padding = isShort ? new(24, 6, 24, 6) : new(24, 12, 24, 12);
+        // The search gets a line of its own. With hardly any height it takes the place of the title, which the menu shows too.
+        var isAlone = IsNarrow && isShort && !isTiny;
+        (var row, var column, var span, SearchPart.MaxWidth, SearchPart.Margin) = !IsNarrow ? (0, 1, 1, 640, new Thickness(24, 0, 16, 0))
+            : isAlone ? (0, 0, 2, double.PositiveInfinity, new Thickness(0, 0, 8, 0)) : (1, 0, 3, double.PositiveInfinity, new Thickness(0, isShort ? 6 : 12, 0, 0));
+        TitleText.Visibility = isAlone ? Visibility.Collapsed : Visibility.Visible;
+        (StatusText.TextWrapping, StatusText.MaxWidth) = isShort ? (model.IsIncomplete ? TextWrapping.Wrap : TextWrapping.NoWrap, Math.Max(100, width - 48 - (model.KeepText.Length > 0 ? 250 : 0) - (model.IsSearching ? 70 : model.CanSearchHelpers ? 190 : 0))) : (TextWrapping.Wrap, double.PositiveInfinity);
+        StatusText.MaxHeight = isShort ? 34 : double.PositiveInfinity;
+        Grid.SetRow(SearchPart, row);
+        Grid.SetColumn(SearchPart, column);
+        Grid.SetColumnSpan(SearchPart, span);
+        FilterButton.Visibility = IsNarrow ? Visibility.Visible : Visibility.Collapsed;
+        var closed = IsNarrow && FilterButton.IsChecked != true;
+        Boxes.Visibility = closed ? Visibility.Collapsed : Visibility.Visible;
+        FilterText.Text = LeftOut;
+        FilterText.Visibility = closed && LeftOut.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowButtons();
+    }
+
+    /// Which conversations the choices leave.
+    private string LeftOut => string.Join(", ", new[] { model.AccountChoices.Skip(1).FirstOrDefault(a => a.Key == model.Account).Value, model.ViewChoices.Skip(1).FirstOrDefault(v => v.Key == model.View).Value }.Where(n => n is { Length: > 0 })) is { Length: > 0 } names ? $"Only {names}." : "";
+
+    public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+
+    /// The answer stands where it was asked for: above for those that are deleted soon, otherwise beside the buttons for the chosen ones.
+    private void ShowKept()
+    {
+        var (here, other) = isKeepingEnding ? (KeptAboveText, KeptText) : (KeptText, KeptAboveText);
+        (here.Text, other.Text) = (model.Kept, "");
+        if (model.Kept.Length > 0) Say(here);
+    }
+    private bool isKeepingEnding;
+
+    /// It has to be on screen before it can be read out.
+    private void Say(UIElement text) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (text.IsVisible) MainWindow.Announce(text); });
+
+    private (string, string?, GroupBy) Asked => (model.Search, model.Account, model.Group);
+
+    /// Other rows begin at the first one, or at the chosen one. The list would stay as far down as it was, and the newest wouldn't be seen.
+    private void ShowStart()
+    {
+        // The box of accounts is only being filled anew.
+        if (model.Account is null || asked == Asked) return;
+        asked = Asked;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if ((model.Selected ?? model.Rows.FirstOrDefault()) is { } row) List.ScrollIntoView(row);
+        });
+    }
+
+    private bool isComingBack;
+    private (ChatRow Row, double Top)? anchor;
+
+    private async void ComeBack()
+    {
+        if (!IsVisible || isComingBack) return;
+        isComingBack = true;
+        try { await model.LoadIfOldAsync(); }
+        finally { isComingBack = false; }
+    }
+
+    /// Where the person was reading. Nothing at the very top, where new ones may come in above.
+    private (ChatRow, double)? FirstOnScreen()
+    {
+        if (!IsVisible) return null;
+        List.UpdateLayout();
+        if (ChatWindow.Parts<ScrollViewer>(List).FirstOrDefault() is not { VerticalOffset: > 0 }) return null;
+        return ChatWindow.Parts<ListBoxItem>(List).Where(i => i.IsVisible && i.DataContext is ChatRow).Select(i => ((ChatRow)i.DataContext, Top: i.TranslatePoint(default, List).Y, i.ActualHeight))
+            .Where(i => i.Top + i.ActualHeight > 0).OrderBy(i => i.Top).Select(i => ((ChatRow, double)?)(i.Item1, i.Top)).FirstOrDefault();
+    }
+
+    /// New ones above would push it down.
+    private void Return((ChatRow Row, double Top) place)
+    {
+        if (!model.Rows.Contains(place.Row)) return;
+        List.UpdateLayout();
+        if (List.ItemContainerGenerator.ContainerFromItem(place.Row) is null) { List.ScrollIntoView(place.Row); List.UpdateLayout(); }
+        if (List.ItemContainerGenerator.ContainerFromItem(place.Row) is not ListBoxItem item || ChatWindow.Parts<ScrollViewer>(List).FirstOrDefault() is not { } scroller) return;
+        scroller.ScrollToVerticalOffset(scroller.VerticalOffset + item.TranslatePoint(default, List).Y - place.Top);
+    }
+
+    /// The menu of the main window is a list too. A row that was taken out already has no list.
+    private bool IsInList(IInputElement? held) => held == List || held is ListBoxItem item && ItemsControl.ItemsControlFromItemContainer(item) is var its && (its is null || its == List);
+
+    /// A row or button that goes away would take the keyboard's place in the window with it.
+    private void KeepPlace()
+    {
+        var held = Held;
+        // The list itself takes the keyboard from a row that is made anew.
+        var inList = IsInList(held);
+        if (!inList && held != StopButton && held != KeepButton && held != ClearButton && held != HelpersButton) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            // A place chosen meanwhile is left alone. Without one, the window still names the old one, the list or itself.
+            if (Held is { } now && now != held && now != List && now != Host) return;
+            if (inList ? model.Rows.Count > 0 && (model.Selected is null ? List.IsFocused : Held is ListBoxItem { IsVisible: true } row && row.DataContext == model.Selected)
+                : ((UIElement)held!).IsVisible) return;
+            // Taking the keyboard would bring this window in front of the one in use.
+            if (!IsActive) lost = true;
+            else if (inList) FindPlace();
+            else if (held == HelpersButton && StopButton.IsVisible) StopButton.Focus();
+            else SearchBox.Focus();
+        });
+    }
+
+    public override void TakeKeyboard() => SearchBox.Focus();
+
+    private void FindPlace()
+    {
+        if (model.Selected is null || !FocusRow()) SearchBox.Focus();
+    }
+
+    /// A row that isn't on screen has no part of the window until it is scrolled to.
+    private bool FocusRow()
+    {
+        if (model.Selected is not { } row) return false;
+        // Before it is laid out, a new list puts scrolling off until later.
+        List.UpdateLayout();
+        List.ScrollIntoView(row);
+        List.UpdateLayout();
+        return List.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item && item.Focus();
+    }
+
+    private void Find(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }
+
+    private async void SearchKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Down or Key.Enter)) return;
+        e.Handled = true;
+        if (e.Key == Key.Enter) { await model.SearchNowAsync(); return; }
+        if (model.Rows.Count == 0) return;
+        model.Selected ??= model.Rows[0];
+        FocusRow();
+    }
+
+    private void ListKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        if (Keyboard.Modifiers == ModifierKeys.Control && model.Selected is { Helpers.Count: > 0 } row) OpenHelpers(row);
+        else Open(null);
+    }
+
+    private void Open(object sender, RoutedEventArgs e) => Open(null);
+
+    private void OpenRow(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        // At the place that was pressed, when it is one of those found.
+        var pressed = e.OriginalSource switch { FrameworkElement part => part.DataContext, FrameworkContentElement part => part.DataContext, _ => null };
+        Open((pressed as HitLine)?.Place);
+        e.Handled = true;
+    }
+
+    private void Open(StepPlace? place) { if (model.Selected is { } row) Open(row, place); }
+
+    private void Open(ChatRow row, StepPlace? place)
+    {
+        if (row.Chat.Deleted is not null) return;
+        place ??= row.Hits.Count > 0 ? row.Hits[0].Place : null;
+        OpenChat(row.Chat, place is null ? "" : model.Search.Trim(), place);
+    }
+
+    /// Those selected, or the one the model names.
+    private List<ChatRow> Chosen => List.SelectedItems.Count > 0 ? List.SelectedItems.Cast<ChatRow>().ToList() : model.Selected is { } row ? [row] : [];
+
+    private void ShowChosen(object sender, SelectionChangedEventArgs e) => ShowButtons();
+
+    private void ShowButtons()
+    {
+        var its = Chosen;
+        var isDeleted = its.Any(r => r.Chat.Deleted is not null);
+        ChosenText.Text = its.Count switch { 0 => "Nothing is selected", 1 => ChatModel.OneLine(its[0].Title, 300), var many => $"{many:N0} conversations selected" };
+        ChosenText.ToolTip = its.Count == 1 ? its[0].Title : "Hold Ctrl or Shift to select several";
+        ChosenText.FontWeight = its.Count == 0 ? FontWeights.Normal : FontWeights.SemiBold;
+        ChosenText.SetResourceReference(TextBlock.ForegroundProperty, its.Count == 0 ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
+        // With very many chosen, making the whole menu for this would take long.
+        SortButton.IsEnabled = its.Count > 0 && !isDeleted;
+        CopyButton.IsEnabled = its.Count > 0 && !isDeleted && (its.Any(r => !r.Chat.HasCopy && KeptChats.CanKeep(r.Chat)) || its.Any(r => ChatCopies.CanShow(r.Chat)) || its.All(r => ChatPackages.CanPack(r.Chat)));
+        DeleteButton.IsEnabled = isDeleted || its.Any(r => r.Chat.HasCopy || DeletedChats.CanDelete(r.Chat));
+        static Visibility If(bool shows) => shows ? Visibility.Visible : Visibility.Collapsed;
+        var isTight = ActualWidth < 580;
+        (OpenButton.Visibility, RestoreButton.Visibility) = (If(!isDeleted), If(isDeleted));
+        SortButton.Visibility = CopyButton.Visibility = If(!isTight && !isDeleted);
+        (DeleteButton.Visibility, MoreButton.Visibility) = (If(!isTight), If(isTight));
+    }
+
+    private async void Restore(object sender, RoutedEventArgs e) => await model.RestoreAsync(Chosen.Select(r => r.Chat).ToList());
+
+    private void ShowSorting(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        ShowSorting(sender, (RoutedEventArgs)e);
+    }
+
+    private void ShowSorting(object sender, RoutedEventArgs e)
+    {
+        var its = Chosen;
+        if (its.Count == 0) return;
+        var button = sender as Button;
+        var actions = Actions(its).Where(a => button?.Tag is not string { Length: > 0 } group || a.Group == group).ToList();
+        if (button == DeleteButton && actions is [var only]) { only.Do(); return; }
+        if (actions.Count == 0) return;
+        var menu = MenuOf(actions);
+        // The keyboard asks for it without a place, and then it belongs under the row.
+        var byMouse = e is ContextMenuEventArgs { CursorLeft: >= 0 };
+        menu.PlacementTarget = byMouse ? List : button ?? List.ItemContainerGenerator.ContainerFromItem(its[0]) as UIElement ?? List;
+        menu.Placement = byMouse ? PlacementMode.MousePoint : button is not null ? PlacementMode.Top : PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu SortMenu(IReadOnlyList<ChatRow> its) => MenuOf(Actions(its));
+
+    private static ContextMenu MenuOf(IReadOnlyList<ChatAction> actions)
+    {
+        var menu = new ContextMenu { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
+        MenuItem Item(ChatAction action)
+        {
+            var item = new MenuItem { Header = action.Label };
+            if (action.Icon.Length > 0)
+            {
+                var icon = new TextBlock { Text = action.Icon };
+                icon.SetResourceReference(StyleProperty, "Glyph");
+                item.Icon = icon;
+            }
+            foreach (var choice in action.Choices) item.Items.Add(Item(choice));
+            if (action.Choices.Count == 0) item.Click += (_, _) => action.Do();
+            return item;
+        }
+        foreach (var group in actions.GroupBy(a => a.Group))
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            foreach (var action in group) menu.Items.Add(Item(action));
+        }
+        return menu;
+    }
+
+    /// Everything that can be done with these conversations, in the order of the menu. A new one needs a group, and is then in the menu and under the button of that group.
+    internal IReadOnlyList<ChatAction> Actions(IReadOnlyList<ChatRow> its)
+    {
+        var all = its.Select(r => r.Chat).ToList();
+        if (all.Any(c => c.Deleted is not null)) return ForDeleted(all.Where(c => c.Deleted is not null).ToList());
+        var actions = new List<ChatAction>();
+        void Add(string group, string icon, string text, Action act) => actions.Add(new(group, icon, text, act));
+        var (pin, hide, many) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1 ? $" {its.Count:N0} conversations" : "");
+
+        if (its.Count == 1) Add(ChatAction.Open, "\uE8A7", "_Open", () => Open(its[0], null));
+
+        Add(ChatAction.Arrange, pin ? "\uE718" : "\uE77A", (pin ? "_Pin" : "Un_pin") + many, () => model.Sort(its, n => n with { Pinned = pin }));
+        // Of several, one name would say nothing.
+        if (its.Count == 1) Add(ChatAction.Arrange, "\uE8AC", "_Rename…", () => NameDialog.RenameChat(Host, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog());
+        Add(ChatAction.Arrange, "\uE8EC", $"_Tags{(many.Length > 0 ? " of" + many : "")}…", () => NameDialog.TagChats(Host, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog());
+        Add(ChatAction.Arrange, hide ? "\uED1A" : "\uE7B3", (hide ? "_Hide" : "S_how again") + many, () => model.Sort(its, n => n with { Hidden = hide }));
+
+        if (its.Any(r => !r.Chat.HasCopy && KeptChats.CanKeep(r.Chat))) Add(ChatAction.Save, "\uE74E", its.Count > 1 ? $"_Keep copies of{many}" : "_Keep a copy", async () => await model.KeepAsync(all));
+        if (model.TargetsFor(all) is { Count: > 0 } targets)
+            // An underscore in a name would be taken for a key.
+            actions.Add(new(ChatAction.Save, "\uE8C8", many.Length > 0 ? $"_Copy{many} to another account" : "_Copy to another account", () => { })
+                { Choices = targets.Select(target => new ChatAction(ChatAction.Save, "", ChatsModel.TitleOf(target).Replace("_", "__") + "…", async () => await CopyAsync(all, target))).ToList() });
+        if (all.All(ChatPackages.CanPack)) Add(ChatAction.Save, "\uE792", many.Length > 0 ? $"Sa_ve{many} for another PC…" : "Sa_ve for another PC…", async () => await SaveForAnotherPcAsync(all));
+        if (all.Count(ChatCopies.CanShow) is > 0 and var lost) Add(ChatAction.Save, "\uE8BD", its.Count > 1 ? $"Show {Many(lost)} in Chat_GPT again" : "Show in Chat_GPT again", async () => await model.ShowInAppAsync(all));
+
+        if (all.Where(c => c.HasCopy).ToList() is { Count: > 0 } copies)
+            Add(ChatAction.Delete, "\uE74D", copies.Count > 1 ? $"_Delete {copies.Count:N0} kept copies…" : "_Delete the kept copy…", async () =>
+            {
+                var last = copies.Count(c => c.IsKeptCopy);
+                var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{copies.Count:N0} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{last:N0} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
+                if (MessageBox.Show(Host, text, "Delete copy", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.ForgetKeptAsync(copies);
+            });
+        if (all.Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(ChatAction.Delete, "\uE74D", chats.Count > 1 ? $"_Delete {chats.Count:N0} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
+        return actions;
+    }
+
+    private static string Many(int count) => count == 1 ? "1 conversation" : $"{count:N0} conversations";
+    private static string NameOf(IReadOnlyList<Chat> chats) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(chats[0].Title, 80) : "Without a title")}”";
+
+    /// Replaced by tests too.
+    internal Func<string?> ChoosePackage { get; set; }
+    internal Func<string?> ChooseNewPackage { get; set; }
+    private const string PackageFilter = "Conversations from OmniGraft|*" + ChatPackages.Ending;
+
+    private string? AskForPackage() => new Microsoft.Win32.OpenFileDialog { Title = "Choose the file from the other PC", Filter = PackageFilter } is var dialog && dialog.ShowDialog(Host) == true ? dialog.FileName : null;
+    private string? AskForNewPackage() => new Microsoft.Win32.SaveFileDialog { Title = "Save for another PC", Filter = PackageFilter, FileName = $"Conversations {DateTime.Now:yyyy-MM-dd}{ChatPackages.Ending}" } is var dialog && dialog.ShowDialog(Host) == true ? dialog.FileName : null;
+
+    private async Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats)
+    {
+        if (Confirm("Save for another PC", $"Save {NameOf(chats)} in a file for another PC?\n\nThe file has everything that was said and done in {(chats.Count == 1 ? "it" : "them")}, which can include passwords or keys. It isn’t encrypted, so keep it safe and delete it when it isn’t needed any more. Uploaded pictures and earlier versions of files may be missing from it.") && ChooseNewPackage() is { } file)
+            await model.SaveForAnotherPcAsync(chats, file);
+    }
+
+    private async Task AddFromAnotherPcAsync(Account target)
+    {
+        if (ChoosePackage() is not { } file || await model.LookAtAsync(file) is not { } all) return;
+        var its = all.Where(c => c.App == target.Provider).ToList();
+        var app = Providers.Label(target.Provider);
+        if (its.Count == 0) { model.TellOfImport($"This file has no conversations of {app}. Choose an account of {Providers.Label(all[0].App)} for it."); return; }
+        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(c.Title, 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {its.Count - 5:N0} more" : "");
+        var others = all.Count - its.Count;
+        if (Confirm("Add conversations", $"Add {Many(its.Count)} to {ChatsModel.TitleOf(target)}?\n\n{names}\n\nOnly add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it. What it was allowed to do without asking isn’t taken over.\n\nUsage and cost counts {(its.Count == 1 ? "it" : "them")} on this PC too." + (others > 0 ? $"\n\n{Many(others)} of another app {(others == 1 ? "isn’t" : "aren’t")} added to this account." : "")))
+            await model.AddFromAnotherPcAsync(file, target);
+    }
+
+    private async Task CopyAsync(IReadOnlyList<Chat> chats, Account target)
+    {
+        var (it, its) = chats.Count == 1 ? ("it", "its") : ("them", "their");
+        if (Confirm(chats.Count == 1 ? "Copy conversation" : "Copy conversations", $"Copy {NameOf(chats)} to {ChatsModel.TitleOf(target)}?\n\nWhoever goes on with {it} there sends {its} text to that account. The originals stay as they are, and what is added to one isn’t added to the other.\n\nUsage and cost counts {(chats.Count == 1 ? "it" : "them")} for both accounts."))
+            await model.CopyAsync(chats, target);
+    }
+
+    private async Task DeleteAsync(IReadOnlyList<Chat> chats)
+    {
+        if (await model.NotesOnDeletingAsync(chats) is not { } notes) return;
+        var one = chats.Count == 1;
+        var (claude, codex) = (chats.Any(c => c.Home.Provider == Provider.Claude), chats.Any(c => c.Home.Provider == Provider.ChatGpt));
+        var place = claude && codex ? "Claude Code, Codex and the lists of their apps" : codex ? "Codex and ChatGPT’s list" : "Claude Code and the Claude app’s list";
+        var text = $"Delete {NameOf(chats)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {(claude && codex ? "Claude Code and Codex" : codex ? "Codex" : "Claude Code")}.";
+        if (Confirm(one ? "Delete conversation" : "Delete conversations", string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
+    }
+
+    private IReadOnlyList<ChatAction> ForDeleted(IReadOnlyList<Chat> chats)
+    {
+        var many = chats.Count > 1 ? $" {chats.Count:N0} conversations" : "";
+        var actions = new List<ChatAction> { new(ChatAction.Open, "\uE7A7", "_Restore" + many, async () => await model.RestoreAsync(chats)) };
+        if (chats.Any(c => c.Deleted is { IsWhole: false })) actions.Add(new(ChatAction.Delete, "\uE74D", "_Finish deleting", async () => await model.FinishDeletingAsync(chats)));
+        if (chats.All(c => c.Deleted is { IsWhole: true })) actions.Add(new(ChatAction.Delete, "\uE74D", many.Length > 0 ? $"_Delete{many} for good…" : "_Delete for good…", async () =>
+        {
+            if (Confirm("Delete for good", $"Move {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nOmniGraft can’t restore {(many.Length > 0 ? "them" : "it")} after that.")) await model.ForgetDeletedAsync(chats);
+        }));
+        return actions;
+    }
+
+    /// Replaced by tests, which can't answer a dialog.
+    internal Func<IReadOnlyList<string>> ChooseExport { get; set; }
+    internal Func<string, string, bool> Confirm { get; set; }
+
+    private IReadOnlyList<string> AskForExport()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose the ZIP or conversations.json from claude.ai or ChatGPT", Filter = "Exports|*.zip;*.json|All files|*.*", Multiselect = true };
+        return dialog.ShowDialog(Host) == true ? dialog.FileNames : [];
+    }
+
+    private async Task OpenExportAsync() { if (ChooseExport() is { Count: > 0 } files) await model.OpenExportAsync(files); }
+
+    private void ShowExports(object sender, RoutedEventArgs e)
+    {
+        var menu = ExportsMenu();
+        (menu.PlacementTarget, menu.Placement) = (ExportsButton, PlacementMode.Bottom);
+        menu.IsOpen = true;
+    }
+
+    internal ContextMenu ExportsMenu()
+    {
+        var menu = new ContextMenu { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
+        var open = new MenuItem { Header = "_Open an export of claude.ai or ChatGPT…" };
+        open.Click += async (_, _) => await OpenExportAsync();
+        menu.Items.Add(open);
+        var add = new MenuItem { Header = "_Add conversations from another PC to" };
+        foreach (var target in model.Receivers)
+        {
+            var item = new MenuItem { Header = ChatsModel.TitleOf(target).Replace("_", "__") + "…" };
+            item.Click += async (_, _) => await AddFromAnotherPcAsync(target);
+            add.Items.Add(item);
+        }
+        if (add.Items.Count > 0) menu.Items.Add(add);
+        foreach (var export in model.Exports)
+        {
+            var remove = new MenuItem { Header = $"Remove “{export.Name}”…" };
+            remove.Click += async (_, _) =>
+            {
+                if (Confirm("Remove export", $"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
+            };
+            menu.Items.Add(remove);
+        }
+        return menu;
+    }
+
+    private async void KeepEnding(object sender, RoutedEventArgs e) { isKeepingEnding = true; try { await model.KeepEndingAsync(); } finally { isKeepingEnding = false; } }
+
+    private HelpersWindow? helpers;
+
+    private void OpenHelpers(object sender, RoutedEventArgs e) => OpenHelpers((ChatRow)((FrameworkElement)sender).DataContext);
+
+    internal void OpenHelpers(ChatRow row)
+    {
+        helpers?.Close();
+        var (list, placeIn) = model.ListHelpers(row);
+        var words = model.Search.Trim();
+        helpers = new(list) { Owner = Host, OpenChat = (chat, _, _) => OpenChat(chat, words, placeIn(chat)) };
+        helpers.Closed += (sender, _) => { if (helpers == sender) helpers = null; };
+        helpers.Show();
+    }
+
+    private async void SearchHelpers(object sender, RoutedEventArgs e) => await model.SearchHelpersAsync();
+    private void Stop(object sender, RoutedEventArgs e) => model.Stop();
+    private async void Refresh(object sender, RoutedEventArgs e) => await model.LoadAsync();
+
+    private void ClearSearch(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Focus();
+        model.Search = "";
+    }
+
+    private void LeaveSearchOrClose(object sender, RoutedEventArgs e)
+    {
+        if (model.Search.Length > 0) ClearSearch(sender, e);
+        else (Host as PageWindow)?.Close();
+    }
+}
+
+/// <summary>Writes a place that was found, with the words in bold.</summary>
+internal static class Marked
+{
+    public static readonly DependencyProperty HitProperty =
+        DependencyProperty.RegisterAttached("Hit", typeof(HitLine), typeof(Marked), new(null, (text, e) => Write((TextBlock)text, (HitLine?)e.NewValue)));
+    public static HitLine? GetHit(DependencyObject text) => (HitLine?)text.GetValue(HitProperty);
+    public static void SetHit(DependencyObject text, HitLine? hit) => text.SetValue(HitProperty, hit);
+
+    private static void Write(TextBlock block, HitLine? hit)
+    {
+        block.Inlines.Clear();
+        if (hit is null) return;
+        block.Inlines.Add($"{hit.Label}: ");
+        foreach (var (text, isWord) in Split(hit.Text, hit.Words))
+        {
+            var run = new Run(text);
+            if (isWord)
+            {
+                run.FontWeight = FontWeights.SemiBold;
+                run.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+            }
+            block.Inlines.Add(run);
+        }
+    }
+
+    internal static IEnumerable<(string Text, bool IsWord)> Split(string text, IReadOnlyList<string> words)
+    {
+        var from = 0;
+        while (from < text.Length)
+        {
+            // The first one, and the longest of those that begin there.
+            var next = words.Select(w => (At: text.IndexOf(w, from, StringComparison.OrdinalIgnoreCase), w.Length)).Where(n => n.At >= 0)
+                .OrderBy(n => n.At).ThenByDescending(n => n.Length).FirstOrDefault((At: text.Length, Length: 0));
+            if (next.At > from) yield return (text[from..next.At], false);
+            if (next.Length > 0) yield return (text.Substring(next.At, next.Length), true);
+            from = next.At + next.Length;
+        }
+    }
+}

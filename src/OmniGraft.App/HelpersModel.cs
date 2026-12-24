@@ -4,7 +4,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A helper agent in the list. What it used comes later.</summary>
-internal sealed class HelperRow(Chat chat, string heading, string time) : Observable
+internal sealed class HelperRow(Chat chat, string heading, string time, bool isFirst, bool isLast) : TalkRow
 {
     private string used = "Counting…";
 
@@ -12,7 +12,9 @@ internal sealed class HelperRow(Chat chat, string heading, string time) : Observ
     public string Key { get; } = HelpersModel.KeyOf(chat);
     public string Title { get; } = ChatModel.OneLine(chat.Title, 300) is { Length: > 0 } title ? title : HelpersModel.Untitled;
     /// Over the first one of a workflow, otherwise "".
-    public string Heading => heading;
+    public override string Heading => heading;
+    public override bool IsFirst => isFirst;
+    public override bool IsLast => isLast;
     public string Detail => string.Join(" · ", new[] { ChatModel.OneLine(chat.Helper?.Kind ?? "", 100), time, used }.Where(p => p.Length > 0));
     public string Spoken => string.Join(", ", new[] { Title, heading, Detail.Replace(" · ", ", ") }.Where(p => p.Length > 0));
     public override string ToString() => Spoken;
@@ -74,7 +76,7 @@ internal sealed class HelpersModel : Observable
         foreach (var group in shown.GroupBy(h => h.Helper!.Workflow.Length > 0 ? h.Helper.Call : "").OrderBy(g => g.Key.Length > 0))
             foreach (var (helper, i) in group.Select((h, i) => (h, i)))
             {
-                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({group.Count():N0})" : "", ChatsModel.TimeOf(helper.Last, now));
+                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({group.Count():N0})" : "", ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
                 if (uses.TryGetValue(row.Key, out var use)) row.Show(use);
                 rows.Add(row);
             }

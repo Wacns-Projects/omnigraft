@@ -14,9 +14,9 @@ namespace OmniGraft.AppTests;
 
 public sealed partial class TokensWindowTests
 {
-    private static ChatsWindow Shown(ChatsModel model, double width, double height, Action<Chat, string, StepPlace?>? open = null)
+    private static PageWindow Shown(ChatsModel model, double width, double height, Action<Chat, string, StepPlace?>? open = null)
     {
-        var window = new ChatsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = open ?? ((_, _, _) => { }) };
+        var window = new PageWindow(new ChatsPage(model) { OpenChat = open ?? ((_, _, _) => { }) }) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
         window.Show();
         (window.Width, window.Height) = (width, height);
         SetActiveWindow(new WindowInteropHelper(window).Handle);
@@ -29,6 +29,8 @@ public sealed partial class TokensWindowTests
         var main = new MainModel(new DemoBackend());
         await main.LoadAsync();
         var model = main.Chats();
+        // The rows below are of apps whose conversations can be kept.
+        model.Group = GroupBy.Project;
         var window = Shown(model, 700, 700);
         await Until(window, () => model.Rows.Count > 5);
         var list = (ListBox)window.FindName("List");
@@ -36,14 +38,14 @@ public sealed partial class TokensWindowTests
         list.SelectedItems.Clear();
         foreach (var row in its) list.SelectedItems.Add(row);
         await Settle(window);
-        MenuItem Item(string text) => window.SortMenu(list.SelectedItems.Cast<ChatRow>().ToList()).Items.Cast<MenuItem>().Single(i => ((string)i.Header).Contains(text));
-        Assert.Equal(["_Pin 2 conversations", "_Tags of 2 conversations…", "_Hide 2 conversations", "_Keep copies of 2 conversations"], window.SortMenu(its).Items.Cast<MenuItem>().Select(i => i.Header));
+        MenuItem Item(string text) => window.PageAs<ChatsPage>().SortMenu(list.SelectedItems.Cast<ChatRow>().ToList()).Items.OfType<MenuItem>().Single(i => ((string)i.Header).Contains(text));
+        Assert.Equal(["_Pin 2 conversations", "_Tags of 2 conversations…", "_Hide 2 conversations", "_Keep copies of 2 conversations"], window.PageAs<ChatsPage>().SortMenu(its).Items.OfType<MenuItem>().Select(i => i.Header));
         Item("_Pin").RaiseEvent(new(MenuItem.ClickEvent));
         await Settle(window);
         Assert.Equal(its.Select(r => r.Chat.Key).Order(), model.Rows.Take(2).Select(r => r.Chat.Key).Order());
         Assert.StartsWith("Pinned (2)", model.Rows[0].Heading);
         var before = model.Rows.Count;
-        window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == "_Hide").RaiseEvent(new(MenuItem.ClickEvent));
+        window.PageAs<ChatsPage>().SortMenu([model.Rows[0]]).Items.OfType<MenuItem>().Single(i => (string)i.Header == "_Hide").RaiseEvent(new(MenuItem.ClickEvent));
         await Settle(window);
         Assert.Equal(before - 1, model.Rows.Count);
         var box = (ComboBox)window.FindName("ViewBox");
@@ -67,16 +69,16 @@ public sealed partial class TokensWindowTests
         var model = main.Chats();
         var window = Shown(model, 700, 700);
         await Until(window, () => model.Rows.Count == 1);
-        MenuItem Item(string text) => window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == text);
+        MenuItem Item(string text) => window.PageAs<ChatsPage>().SortMenu([model.Rows[0]]).Items.OfType<MenuItem>().Single(i => (string)i.Header == text);
         Assert.Contains("not in ChatGPT’s list", model.Rows[0].Detail);
         var target = Item("_Copy to another account").Items.Cast<MenuItem>().First();
         var asked = "";
-        window.Confirm = (_, text) => { asked = text; return false; };
+        window.PageAs<ChatsPage>().Confirm = (_, text) => { asked = text; return false; };
         target.RaiseEvent(new(MenuItem.ClickEvent));
         Assert.StartsWith("Copy “Trip” to ChatGPT: ", asked);
         Assert.Contains("sends its text to that account", asked);
         Assert.Empty(backend.Copied);
-        window.Confirm = (_, _) => true;
+        window.PageAs<ChatsPage>().Confirm = (_, _) => true;
         target.RaiseEvent(new(MenuItem.ClickEvent));
         await Until(window, () => model.Kept.StartsWith("1 conversation is copied"));
         Assert.StartsWith(id + " to ", Assert.Single(backend.Copied));
@@ -100,16 +102,16 @@ public sealed partial class TokensWindowTests
         var window = Shown(model, 700, 700);
         await Until(window, () => model.Rows.Count == 1);
         var asked = "";
-        window.Confirm = (_, text) => { asked = text; return true; };
-        window.ChooseNewPackage = () => @"X:\trip.omnigraft-chats";
-        window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == "Sa_ve for another PC…").RaiseEvent(new(MenuItem.ClickEvent));
+        window.PageAs<ChatsPage>().Confirm = (_, text) => { asked = text; return true; };
+        window.PageAs<ChatsPage>().ChooseNewPackage = () => @"X:\trip.omnigraft-chats";
+        window.PageAs<ChatsPage>().SortMenu([model.Rows[0]]).Items.OfType<MenuItem>().Single(i => (string)i.Header == "Sa_ve for another PC…").RaiseEvent(new(MenuItem.ClickEvent));
         await Until(window, () => model.Kept.Contains("trip.omnigraft-chats"));
         Assert.Contains("isn’t encrypted", asked);
         Assert.Equal(@"1 in X:\trip.omnigraft-chats", Assert.Single(backend.Copied));
         await Settle(window);
 
-        void Add() => ((MenuItem)window.ExportsMenu().Items[1]!).Items.Cast<MenuItem>().First(i => ((string)i.Header).StartsWith("Claude")).RaiseEvent(new(MenuItem.ClickEvent));
-        window.ChoosePackage = () => @"X:\trip.omnigraft-chats";
+        void Add() => ((MenuItem)window.PageAs<ChatsPage>().ExportsMenu().Items[1]!).Items.Cast<MenuItem>().First(i => ((string)i.Header).StartsWith("Claude")).RaiseEvent(new(MenuItem.ClickEvent));
+        window.PageAs<ChatsPage>().ChoosePackage = () => @"X:\trip.omnigraft-chats";
         backend.Packed = [new(Provider.ChatGpt, id, "Other", "", default, null, [])];
         Add();
         await Until(window, () => model.ExportAnswer.Length > 0);
@@ -139,29 +141,28 @@ public sealed partial class TokensWindowTests
         var model = main.Chats();
         var window = Shown(model, 700, 700);
         await Until(window, () => model.Rows.Count == 1);
-        void Choose(string text) => window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Single(i => (string)i.Header == text).RaiseEvent(new(MenuItem.ClickEvent));
+        void Choose(string text) => window.PageAs<ChatsPage>().SortMenu([model.Rows[0]]).Items.OfType<MenuItem>().Single(i => (string)i.Header == text).RaiseEvent(new(MenuItem.ClickEvent));
         var asked = "";
-        window.Confirm = (_, text) => { asked = text; return false; };
+        window.PageAs<ChatsPage>().Confirm = (_, text) => { asked = text; return false; };
         Choose("_Delete…");
         await Until(window, () => asked.Length > 0);
         Assert.Contains("“Trip”", asked);
         Assert.EndsWith("goes on from this one.", asked);
         Assert.Empty(backend.Deleted);
-        window.Confirm = (_, _) => true;
+        window.PageAs<ChatsPage>().Confirm = (_, _) => true;
         Choose("_Delete…");
-        await Until(window, () => model.Kept.StartsWith("1 conversation is deleted"));
-        await Settle(window);
+        // The list is read again after the answer.
+        await Until(window, () => model.Kept.StartsWith("1 conversation is deleted") && model.ViewChoices.Any(c => c.Key == ChatsModel.Deleted));
         model.View = ChatsModel.Deleted;
-        await Settle(window);
-        Assert.Equal(["_Restore", "_Delete for good…"], window.SortMenu([model.Rows[0]]).Items.Cast<MenuItem>().Select(i => i.Header));
+        await Until(window, () => model.Rows.Count == 1);
+        Assert.Equal(["_Restore", "_Delete for good…"], window.PageAs<ChatsPage>().SortMenu([model.Rows[0]]).Items.OfType<MenuItem>().Select(i => i.Header));
         Choose("_Restore");
-        await Until(window, () => model.Kept == "1 conversation is back.");
+        await Until(window, () => model.Kept == "1 conversation is back." && model.Rows is [{ Chat.Deleted: null }]);
         Assert.Empty(backend.Deleted);
-        await Settle(window);
         Choose("_Delete…");
         await Until(window, () => backend.Deleted.Count == 1 && model.ViewChoices.Any(c => c.Key == ChatsModel.Deleted));
         model.View = ChatsModel.Deleted;
-        await Settle(window);
+        await Until(window, () => model.Rows.Count == 1);
         Choose("_Delete for good…");
         await Until(window, () => model.Kept.Contains("Recycle Bin"));
         Assert.Empty(backend.Deleted);
@@ -180,26 +181,26 @@ public sealed partial class TokensWindowTests
         var model = main.Chats();
         var window = Shown(model, 400, 700);
         await Until(window, () => model.EmptyText.Length > 0);
-        void Open() => window.ExportsMenu().Items.Cast<MenuItem>().First().RaiseEvent(new(MenuItem.ClickEvent));
+        void Open() => window.PageAs<ChatsPage>().ExportsMenu().Items.Cast<MenuItem>().First().RaiseEvent(new(MenuItem.ClickEvent));
         // Nothing chosen changes nothing.
-        window.ChooseExport = () => [];
+        window.PageAs<ChatsPage>().ChooseExport = () => [];
         Open();
         await Settle(window);
         Assert.Equal("", model.ExportAnswer);
-        window.ChooseExport = () => [@"X:\data.zip"];
+        window.PageAs<ChatsPage>().ChooseExport = () => [@"X:\data.zip"];
         Open();
         await Until(window, () => model.Rows.Count == 1);
         var answer = (TextBlock)window.FindName("ExportText");
         Assert.True(answer.IsVisible);
         Assert.StartsWith("Opened 1 conversation", answer.Text);
 
-        MenuItem Remove() => window.ExportsMenu().Items.Cast<MenuItem>().Single(i => ((string)i.Header).StartsWith("Remove"));
-        window.Confirm = (_, _) => false;
+        MenuItem Remove() => window.PageAs<ChatsPage>().ExportsMenu().Items.Cast<MenuItem>().Single(i => ((string)i.Header).StartsWith("Remove"));
+        window.PageAs<ChatsPage>().Confirm = (_, _) => false;
         Remove().RaiseEvent(new(MenuItem.ClickEvent));
         await Settle(window);
         Assert.Single(backend.Opened);
         var asked = "";
-        window.Confirm = (_, text) => { asked = text; return true; };
+        window.PageAs<ChatsPage>().Confirm = (_, text) => { asked = text; return true; };
         Remove().RaiseEvent(new(MenuItem.ClickEvent));
         await Until(window, () => model.Exports.Count == 0);
         Assert.Contains(export.Name, asked);
@@ -258,7 +259,7 @@ public sealed partial class TokensWindowTests
             if (height > 0) (window.MinHeight, window.Height) = (0, height);
             T Find<T>(string name) => (T)window.FindName(name);
             var (root, list, box, open) = (Find<FrameworkElement>("Root"), Find<ListBox>("List"), Find<TextBox>("SearchBox"), Find<Button>("OpenButton"));
-            await Until(window, () => model.Rows.Count == 40 && model.Status.StartsWith("40 "));
+            await Until(window, () => model.Rows.Count == 40 && model.Status.Contains("40 "));
             void Fits()
             {
                 foreach (var part in Inside<FrameworkElement>(root).Where(p => p is ButtonBase or ComboBox or TextBox or TextBlock { Text.Length: > 0 } && p.IsVisible && p.ActualWidth > 0))
@@ -324,7 +325,7 @@ public sealed partial class TokensWindowTests
         var place = backend.ReadChat(chat, new Progress<double>(), default).Steps[^1].Place;
         async Task<ChatModel> Reader()
         {
-            var reader = Assert.Single(main.OwnedWindows.OfType<ChatWindow>());
+            var reader = Assert.Single(main.Readers);
             var read = (ChatModel)reader.DataContext;
             await Until(reader, () => read.IsReady);
             await SettleReader(reader);
@@ -341,35 +342,33 @@ public sealed partial class TokensWindowTests
         Assert.Equal((true, "discount"), (shown.Lost.Length > 0, shown.Words));
         await main.OpenLinkAsync(ChatLink.To(chat, place)!);
         Assert.Equal((place, "", "discount"), ((await Reader()).Selected!.Step.Place, shown.Lost, shown.Words));
-        main.OwnedWindows.OfType<ChatWindow>().Single().Close();
+        main.Readers.Single().Close();
         await main.OpenLinkAsync(ChatLink.To(chat, place)! with { Offset = 999_999 });
         Assert.NotEqual("", (await Reader()).Lost);
 
         // Turned off, so a link shows nothing either.
         model.ShowConversations = false;
         await main.OpenLinkAsync(ChatLink.To(chat)!);
-        Assert.Empty(main.OwnedWindows);
+        Assert.Empty(main.Readers);
         Assert.Contains("turned off", model.Message);
         main.Close();
     });
 
     [Fact]
-    public void The_button_opens_the_list_and_one_window_for_each_conversation() => OnWindowThread(async () =>
+    public void The_menu_opens_the_list_and_one_window_for_each_conversation() => OnWindowThread(async () =>
     {
         var model = new MainModel(new DemoBackend());
         await model.LoadAsync();
         var main = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
         main.Show();
         await Settle(main);
-        var button = Inside<Button>(main).Single(b => b.Content is "_Conversations");
-        void Click() => button.RaiseEvent(new(ButtonBase.ClickEvent));
-        Click();
-        var list = Assert.Single(main.OwnedWindows.OfType<ChatsWindow>());
-        Click();
-        Assert.Same(list, Assert.Single(main.OwnedWindows.OfType<ChatsWindow>()));
+        bool IsInMenu() => main.Menu.Items.Cast<MenuPlace>().Any(p => p.Place == Place.Conversations);
+        var list = Assert.IsType<ChatsPage>(main.Go(Place.Conversations));
+        main.Go(Place.Accounts);
+        Assert.Same(list, main.Go(Place.Conversations));
         var chats = (ChatsModel)list.DataContext;
-        await Until(list, () => chats.Rows.Count == 40);
-        List<ChatWindow> Readers() => main.OwnedWindows.OfType<ChatWindow>().ToList();
+        await Until(main, () => chats.Rows.Count == 40);
+        List<ChatWindow> Readers() => main.Readers.ToList();
 
         chats.Selected = chats.Rows[0];
         var open = (Button)list.FindName("OpenButton");
@@ -381,7 +380,7 @@ public sealed partial class TokensWindowTests
 
         // The same one again, now at the words that were looked for.
         chats.Search = "discount";
-        await Until(list, () => chats.Rows.Any(r => r.Chat.Key == read.Chat.Key && r.Hits.Count > 0) && !chats.IsSearching);
+        await Until(main, () => chats.Rows.Any(r => r.Chat.Key == read.Chat.Key && r.Hits.Count > 0) && !chats.IsSearching);
         chats.Selected = chats.Rows.First(r => r.Chat.Key == read.Chat.Key);
         open.RaiseEvent(new(ButtonBase.ClickEvent));
         Assert.Same(reader, Assert.Single(Readers()));
@@ -402,15 +401,15 @@ public sealed partial class TokensWindowTests
         // Without the feature, nothing of a conversation stays on screen.
         model.ShowConversations = false;
         await Settle(main);
-        Assert.Empty(main.OwnedWindows);
-        Assert.False(button.IsVisible);
-        Click();
-        Assert.Empty(main.OwnedWindows);
+        Assert.Empty(main.Readers);
+        Assert.False(IsInMenu());
+        Assert.IsType<AccountsPage>(main.Page);
+        main.ShowAgents();
+        Assert.IsType<AccountsPage>(main.Page);
         model.ShowConversations = true;
         await Settle(main);
-        Assert.True(button.IsVisible);
-        Click();
-        Assert.Single(main.OwnedWindows.OfType<ChatsWindow>());
+        Assert.True(IsInMenu());
+        Assert.NotSame(list, Assert.IsType<ChatsPage>(main.Go(Place.Conversations)));
         main.Close();
     });
 

@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-                    xmlns:local="clr-namespace:OmniGraft.App">
+                    xmlns:local="clr-namespace:OmniGraft.App"
+                    xmlns:core="clr-namespace:OmniGraft.Core;assembly=OmniGraft.Core">
   <BooleanToVisibilityConverter x:Key="Shown" />
   <local:TextToVisibility x:Key="HasText" />
 
@@ -8,6 +9,80 @@
     <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
+  <!-- The words of a page, from large to small. DESIGN.md says when to use which. -->
+  <Style x:Key="PageTitle" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+  </Style>
+  <Style x:Key="PageHeader" TargetType="DockPanel">
+    <Setter Property="Margin" Value="24,18,24,14" />
+  </Style>
+  <Style x:Key="GroupHeading" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+  </Style>
+  <!-- One number that answers a question, with its name above it. -->
+  <Style x:Key="Figure" TargetType="TextBlock">
+    <Setter Property="FontSize" Value="24" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,1" />
+    <!-- A cost can end in the letters of its currency. -->
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style x:Key="PaneHeading" TargetType="TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,20,0,4" />
+    <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
+  </Style>
+
+  <!-- The colour of an app, for anything that has a Provider. Its name always stands beside it. -->
+  <Style x:Key="AppTile" TargetType="Border">
+    <Setter Property="Background" Value="{DynamicResource AntigravityBrush}" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Claude}">
+        <Setter Property="Background" Value="{DynamicResource ClaudeBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.ChatGpt}">
+        <Setter Property="Background" Value="{DynamicResource ChatGptBrush}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="AppLetter" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource OnAppBrush}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- One line of a list of things to do. -->
+  <Style x:Key="ListButton" TargetType="Button">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Back" CornerRadius="4" Padding="8,7" Background="Transparent">
+            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
   </Style>
 
   <!-- The picture on a small button. It fades with a button that is off. -->

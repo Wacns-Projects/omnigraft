@@ -144,6 +144,7 @@ internal static class Program
         void Dress()
         {
             app.ThemeMode = model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System };
+            AppColours.Dress(app);
             Forms.Application.SetColorMode(model.Theme switch
             {
                 Theme.Light => Forms.SystemColorMode.Classic, Theme.Dark => Forms.SystemColorMode.Dark, _ => Forms.SystemColorMode.System,
@@ -152,6 +153,8 @@ internal static class Program
         if (options.Theme is { } theme) model.Theme = theme == "light" ? Theme.Light : Theme.Dark;
         Dress();
         model.ThemeChanged += Dress;
+        // Windows can change between light, dark and high contrast while OmniGraft runs. WPF takes that over a moment later.
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => AppColours.Dress(app));
         if (options.Screenshot is { } picture)
         {
             app.DispatcherUnhandledException += (_, e) =>
@@ -162,7 +165,7 @@ internal static class Program
             };
             app.Dispatcher.BeginInvoke(async () =>
             {
-                await Screenshot.Take(model, Path.GetFullPath(picture), options.View);
+                await Screenshot.Take(model, Path.GetFullPath(picture), options.View, options.Size);
                 app.Shutdown();
             });
             return app.Run();
@@ -222,7 +225,8 @@ internal sealed class Session
             model.SaveSettings();
             tray.Tell("OmniGraft is still running", "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
         };
-        model.Alert += tray.Tell;
+        // What it is about is on that page. An update is told on every page.
+        model.Alert += (title, text) => tray.Tell(title, text, "", () => { Show(); window.GoTo(title == MainModel.BudgetReached ? Place.Usage : Place.Accounts); });
         model.AgentAlerts.Told += (title, text, agents) => tray.Tell(title, text, model.Settings.AgentSound, async () =>
         {
             // One session has a window of its own to go to. For more, or when it isn't found, there is the list.
@@ -235,12 +239,12 @@ internal sealed class Session
         model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus); };
 
-        model.ClaudeUpdates.Told += () => { if (!Watching || !model.ShowsClaudeUpdate) tray.Tell("OmniGraft", model.ClaudeUpdates.Text); };
+        model.ClaudeUpdates.Told += () => { if (!SeesAccounts || !model.ShowsClaudeUpdate) tray.Tell("OmniGraft", model.ClaudeUpdates.Text, "", ShowAccounts); };
 
         model.ReadyToUpdate += Quit;
 
         Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
-        model.RefreshAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.RefreshState); };
+        model.RefreshAnswered += () => { if (!SeesAccounts) tray.Tell("OmniGraft", model.RefreshState, "", ShowAccounts); };
         Every(TimeSpan.FromMinutes(1), model.WatchBudgetAsync);
         Every(TimeSpan.FromMinutes(1), model.KeepOldChatsAsync);
         Every(TimeSpan.FromMinutes(1), () => model.CheckForUpdateAsync());
@@ -294,6 +298,11 @@ internal sealed class Session
     }
 
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
+
+    /// Some news stands only on that page.
+    private bool SeesAccounts => Watching && window.Page is AccountsPage;
+
+    private void ShowAccounts() { Show(); window.GoTo(Place.Accounts); }
 
     private async Task Start()
     {
@@ -391,31 +400,36 @@ internal static class Screenshot
         else model.ClaudeUpdates.Show(DemoBackend.Newest, extra.Where(r => r.IsOpen == true).Select(r => r.Account).ToList(), [], new(Account.Default(Provider.Claude), new(1, model.Now, null)));
     }
 
-    public static async Task Take(MainModel model, string path, string? view)
+    public static async Task Take(MainModel model, string path, string? view, System.Windows.Size? size = null)
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         ShowUpdate(model, view);
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), "agent-settings" => SettingsWindow.AtAgents(model),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
-            "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "commands" => new CommandsDialog(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
+            "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);
         var root = (FrameworkElement)window.FindName("Root");
-        var scroller = window.FindName("Scroller") as System.Windows.Controls.ScrollViewer;
+        if (size is { } wanted) (window.Width, window.Height) = (wanted.Width, wanted.Height);
+        var page = (window as MainWindow)?.Page;
         window.Show();
+        if (view == "account" && page is AccountsPage accounts) accounts.Choose(model.Rows.First(r => r.Note.Length > 0));
+        var scroller = page?.FindName("Scroller") as System.Windows.Controls.ScrollViewer;
+        // At the size asked for, the picture is what a person sees.
+        if (size is not null) scroller = null;
         // The window counts by itself.
-        while (window is TokensWindow { DataContext: TokensModel { CanCount: false } } or ChatsWindow { DataContext: ChatsModel { Rows.Count: 0 } } or AgentsWindow { DataContext: AgentsModel { Rows.Count: 0 } }) await Task.Delay(50);
+        while (page?.DataContext is TokensModel { CanCount: false } or ChatsModel { Rows.Count: 0 } or AgentsModel { Rows.Count: 0 }) await Task.Delay(50);
         // Tall enough for the whole list, so nothing is cut off.
         for (var i = 0; i < 3; i++)
         {
             await Task.Delay(200);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            if (view is null or "tokens" or "subscriptions") window.Height = window.ActualHeight + Math.Ceiling(scroller!.ScrollableHeight * TextSize.Scale);
+            if (scroller is not null) window.Height = window.ActualHeight + Math.Ceiling(scroller.ScrollableHeight * TextSize.Scale);
         }
         // Windows makes no window higher than the screen.
-        if (view is null or "tokens" or "subscriptions" && scroller!.ScrollableHeight > 0)
+        if (scroller is { ScrollableHeight: > 0 })
         {
             window.Content = null;
             window.Content = new System.Windows.Controls.ScrollViewer { Content = root, VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Hidden };
@@ -426,6 +440,8 @@ internal static class Screenshot
         Picture.Save(Picture.Render(root, new(root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale), Sharpness), path);
         window.Close();
     }
+
+    private static MainWindow Shown(MainWindow window, Place place) { window.Go(place); return window; }
 
     private static ChatModel DemoChat()
     {

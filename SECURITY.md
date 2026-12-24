@@ -32,7 +32,7 @@ Windows user can fake such a question, or an answer to one. It could change the 
 Antigravity sign-ins for extra accounts are kept in a file and not in Windows
 Credential Manager. Do not share, sync or upload `%USERPROFILE%\.omnigraft`.
 
-A file from **Settings > Export** with ChatGPT logins is encrypted (AES-256-GCM, with a key made from the password by
+A file from **Settings > Accounts and files > Export** with ChatGPT logins is encrypted (AES-256-GCM, with a key made from the password by
 PBKDF2-SHA256 in 600,000 rounds). Whoever has the file can try passwords as often as they like, so use the one OmniGraft
 suggests or one just as hard to guess. Import only files you made: a login somebody else gives you is their account, and
 they can see what is done in it.

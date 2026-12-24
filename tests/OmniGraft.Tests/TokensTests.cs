@@ -363,6 +363,8 @@ public sealed class TokensTests : IDisposable
         Assert.Contains("\"m-1\"", File.ReadAllText(chat));
         // Another copy of OmniGraft knows it too.
         Assert.Equal(TokenLog.IsOff, Assert.Throws<GraftException>(() => new TokenLog(root).Update(claude)).Message);
+        // The page by the name it has in the menu.
+        Assert.EndsWith("under Usage and cost.", TokenLog.IsOff);
         Assert.Single(Directory.GetFiles(folder));
         // Nor while the file can't be read, which may say so.
         var choices = Path.Combine(root, "tokens.json");

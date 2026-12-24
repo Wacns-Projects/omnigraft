@@ -383,7 +383,7 @@ public sealed partial class TokensWindowTests
         {
             var model = new AgentsModel(new DemoBackend(), () => new DemoBackend().Accounts(), () => DateTimeOffset.Now, default) { Awake = new(new DemoBackend(), () => [], () => DateTimeOffset.Now, _ => { }, default) };
             var opened = new List<Chat>();
-            var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, _, _) => opened.Add(c), Width = width, Height = height };
+            var window = new PageWindow(new AgentsPage(model) { OpenChat = (c, _, _) => opened.Add(c) }) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = height };
             window.Show();
             await Until(window, () => model.Rows.Count == 4);
             await Settle(window);
@@ -422,7 +422,7 @@ public sealed partial class TokensWindowTests
         Agent One(string id, AgentState state) => new(home, id, state, null);
         var backend = new FakeBackend { Sessions = _ => [One("a", AgentState.Working), One("b", AgentState.Idle)] };
         var model = new AgentsModel(backend, () => [home], () => DateTimeOffset.Now, default);
-        var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        var window = new PageWindow(new AgentsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
         window.Show();
         await Until(window, () => model.Rows.Count == 2);
         await Settle(window);
@@ -491,7 +491,7 @@ public sealed partial class TokensWindowTests
         var backend = new DemoBackend();
         var model = new ChatsModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
         var opened = new List<(Chat Chat, string Words, StepPlace? Place)>();
-        var window = new ChatsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, OpenChat = (c, words, place) => opened.Add((c, words, place)) };
+        var window = new PageWindow(new ChatsPage(model) { OpenChat = (c, words, place) => opened.Add((c, words, place)) }) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
         window.Show();
         await Until(window, () => model.Rows.Count > 0);
         var button = (Button)window.FindName("HelpersButton");

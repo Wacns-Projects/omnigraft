@@ -10,7 +10,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
-  <img src="docs/images/window-light.png" alt="The OmniGraft window, listing example Claude and ChatGPT accounts with the usage left on each">
+  <img src="docs/images/window-light.png" alt="The OmniGraft window, with its menu at the left and a list of example accounts, grouped by app, with what each has left">
 </picture>
 
 > [!IMPORTANT]
@@ -49,10 +49,10 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
-  <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with a bar for each limit of each account">
+  <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with the example accounts sorted by app and what is left of each limit">
 </picture>
 
-**Tokens and cost**
+**Usage and cost**
 - Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
@@ -71,7 +71,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
-  <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account, the cost beside the plan prices, a budget, the tokens since each limit last reset and a calendar of the last year">
+  <img src="docs/images/tokens-light.png" width="800" alt="The page Usage and cost with example figures: the estimated price, tokens and budget, a chart of the days split by app, and where the use went">
 </picture>
 
 **Updates of Claude**
@@ -85,7 +85,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
 
 **Conversations**
-- List the past conversations of Claude Code, Codex and Antigravity on this PC in one window, by project, date or app.
+- List the past conversations of Claude Code, Codex and Antigravity on this PC in one list, by date, project or app.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
 - Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
 - Resume a conversation in a terminal as the account whose folder holds it, also in another folder, or copy the command that does it.
@@ -100,7 +100,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">
-  <img src="docs/images/conversations-light.png" width="600" alt="The Conversations window, listing example conversations by project, each with its account and time">
+  <img src="docs/images/conversations-light.png" width="800" alt="The page Conversations, listing example conversations by date, each with its account and time">
 </picture>
 
 **Working agents**
@@ -286,17 +286,17 @@ variables saved for your PC, so Claude Code inside it may use a saved
   added, and you can turn the check off.
 - To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
-  in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **More > Other folders**, only
-  on this PC, and changes nothing in them. This happens when you open **Tokens and cost**, when a limit resets while
+  in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **Usage and cost > More > Other folders**, only
+  on this PC, and changes nothing in them. This happens when you open **Usage and cost**, when a limit resets while
   it is open and when you run `omnigraft tokens`. If you type a budget for the month, it also happens in
-  the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. **More > Erase and stop counting** deletes
+  the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. **Usage and cost > More > Erase and stop counting** deletes
   the counts, and OmniGraft then counts nothing until you turn it on again.
   Prices, the exchange rate, the budget you type and the folders you add are kept in `.omnigraft\tokens.json`.
 - **Conversations** reads the titles, folders and text of the conversations that Claude Code, Codex and Antigravity keep on this PC.
-  It does so only while its windows are open, only on this PC, and changes nothing. No list, search or text of them is saved or
+  It reads them when you open that page, **Agents** or a conversation, while **Keep the PC awake** waits for agents, and for the alerts, answers and copies you turn on in **Settings**. It reads only on this PC, and changes nothing unless you ask. No list, search or text of them is saved or
   written in a log, unless you save a conversation yourself with **Save as**; only how the list is grouped is remembered. What you copy goes to the Windows clipboard, whose
-  history may keep it. Turn off **Settings > Show conversations** to remove the button and close these windows.
-  **Tokens and cost** still reads the same files for its counts, as described above.
+  history may keep it. Turn off **Settings > Conversations > Show conversations** to take **Conversations** and **Agents** out of the menu and close open conversations.
+  **Usage and cost** still reads the same files for its counts, as described above.
   While this is on, the installed app also tells Windows, for your user only, that it opens `omnigraft://` links. A link only shows a conversation that is
   on this PC.
   **Resume in a terminal** starts the tool's own command, which works with its service as usual and adds to the conversation.
@@ -324,7 +324,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
   `plan-usage-history.json` for the one in use. It never shows or sends which one that is. It
   saves a short code made from it, to notice when you change to another one. An account can
   have two of them, the app's and Claude Code's, and you can choose which one is used.
-- Under **Settings > Other folders** it can also show the limits of Claude sign-ins that other tools keep
+- Under **Settings > Accounts and files > Other folders** it can also show the limits of Claude sign-ins that other tools keep
   in folders of their own. It looks for `.claude…` folders in your user folder only when you open that
   window, and reads the sign-in in a folder only when you add it and to check its usage. The access token is used in the
   same way, only to ask `api.anthropic.com`. When you add a folder, its token is compared on this PC with those of your

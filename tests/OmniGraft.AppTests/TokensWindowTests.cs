@@ -105,8 +105,9 @@ public sealed partial class TokensWindowTests
             var needed = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontFamily = text.FontFamily, TextWrapping = TextWrapping.Wrap };
             needed.Measure(new(text.ActualWidth, double.PositiveInfinity));
             Assert.InRange(needed.DesiredSize.Height, 1, text.ActualHeight + 1);
-            var all = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "_Conversations" or "Check _now").Append<FrameworkElement>(text).Select(Box).ToList();
-            Assert.Equal(6, all.Count);
+            var all = Inside<ListBoxItem>(window.Menu).Concat<FrameworkElement>(Inside<Button>(window.Updates).Where(b => b.IsVisible)).Append(text).Append(window.PagePart).Select(Box).ToList();
+            // The places of the menu, the button, the answer and the page.
+            Assert.Equal(6 + 3, all.Count);
             foreach (var one in all)
             {
                 Assert.True(one.Left >= 0 && one.Right <= root.ActualWidth + 0.5 && one.Bottom <= root.ActualHeight + 0.5, $"{one} is outside {root.ActualWidth}x{root.ActualHeight}");
@@ -139,10 +140,13 @@ public sealed partial class TokensWindowTests
                 (model.Layout, model.Rings) = (layout, rings);
                 await Task.Delay(100);
                 await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                var list = (FrameworkElement)window.FindName("List");
+                var list = window.Accounts.List;
                 var shown = Inside<Button>(list).Where(b => b.IsVisible).ToList();
-                Assert.True(shown.Count >= 16, $"{layout}: {shown.Count} buttons");
-                Assert.Equal(layout == Layout.Lines ? 8 : layout == Layout.FoldPlenty ? 5 : 0, shown.Count - 16);
+                // Without the two of the offer to import, which is below the accounts.
+                var count = shown.Count(b => b.DataContext is not MainModel);
+                Assert.True(count >= 16, $"{layout}: {count} buttons");
+                Assert.Equal(2, shown.Count - count);
+                Assert.Equal(layout == Layout.Lines ? 8 : layout == Layout.FoldPlenty ? 5 : 0, count - 16);
                 // In every layout, also where the account takes one line.
                 var shared = Assert.Single(Inside<TextBlock>(list), t => t.IsVisible && t.Text == "Same account as “Default”.");
                 Assert.InRange(shared.TransformToAncestor(list).TransformBounds(new(0, 0, shared.ActualWidth, 1)).Right, 1, list.ActualWidth + 0.5);
@@ -172,12 +176,16 @@ public sealed partial class TokensWindowTests
             var model = new MainModel(new DemoBackend());
             await model.LoadAsync();
             await model.RefreshAsync();
-            var window = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+            var window = new PageWindow(new SettingsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
             window.Show();
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var page = window.PageAs<SettingsPage>();
+            page.Choose(page.Limits);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             var content = (FrameworkElement)((ScrollViewer)window.FindName("Scroller")).Content;
             var box = Assert.Single(Inside<CheckBox>(content), b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Show limits once"));
-            var text = Assert.Single(Inside<AccessText>(box));
+            var line = Assert.Single(Inside<SettingLine>(content), l => l.Content == box);
+            var text = Assert.Single(Inside<TextBlock>(line), t => t.Text == "When several ChatGPT entries use the same account. For Claude and Antigravity, OmniGraft can’t tell.");
             Assert.InRange(text.TransformToAncestor(content).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
             Assert.True(text.ActualHeight > text.FontSize * 2);
             var laptop = model.Rows.Single(r => r.Name == "laptop");
@@ -291,7 +299,7 @@ public sealed partial class TokensWindowTests
             var (inPanel, content) = ((FrameworkElement)panel.FindName("Root"), panel.Content);
             panel.Content = null;
             var host = new Window { Left = -20_000, Top = 0, Width = panel.Width, Resources = panel.Resources, DataContext = model, Content = content, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
-            foreach (var (window, root) in new[] { (main, (FrameworkElement)main.FindName("List")), (host, inPanel) })
+            foreach (var (window, root) in new[] { (main, (FrameworkElement)main.Accounts.List), (host, inPanel) })
             {
                 window.Show();
                 await Task.Delay(100);
@@ -607,8 +615,9 @@ public sealed partial class TokensWindowTests
         Assert.True(Says("Claude updated itself and closed “studio”."));
         window.Close();
 
-        var settings = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        var settings = new PageWindow(new SettingsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
         settings.Show();
+        settings.PageAs<SettingsPage>().Choose(settings.PageAs<SettingsPage>().AccountsAndFiles);
         await settings.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         var choice = Inside<CheckBox>(settings).Single(b => AutomationProperties.GetName(b) == "Open my accounts again when an update of Claude closed them");
         Assert.True(choice.IsChecked);
@@ -655,12 +664,12 @@ public sealed partial class TokensWindowTests
     {
         var model = new MainModel(new DemoBackend());
         await model.LoadAsync();
-        var window = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+        var window = new PageWindow(new SettingsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
         window.Show();
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         var icon = (ComboBox)window.FindName("TrayChoice");
         var before = icon.Items.Count;
-        var claude = Inside<CheckBox>(window).Single(b => b.Content is "_Claude");
+        var claude = Inside<CheckBox>(window).Single(b => AutomationProperties.GetName(b) == "Show Claude");
         claude.IsChecked = false;
         claude.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.Equal(before - 3, icon.Items.Count);
@@ -731,7 +740,7 @@ public sealed partial class TokensWindowTests
         {
             var model = new MainModel(new DemoBackend());
             await model.LoadAsync();
-            var window = new SettingsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+            var window = new PageWindow(new SettingsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
             window.Show();
             var list = (ItemsControl)window.FindName("AppList");
             async Task<(string Arrow, string App)> Press(string arrow, int line)
@@ -749,7 +758,8 @@ public sealed partial class TokensWindowTests
             // It is now the last one, so that arrow is off.
             Assert.Equal(("UpButton", "Move Claude up"), await Press("DownButton", 1));
             Assert.Equal([Provider.ChatGpt, Provider.Antigravity, Provider.Claude], model.Settings.AppOrder);
-            Assert.Equal(["C_hatGPT", "Antigra_vity", "_Claude"], Inside<CheckBox>(list).Select(b => b.Content));
+            Assert.Equal(["Show ChatGPT", "Show Antigravity", "Show Claude"], Inside<CheckBox>(list).Select(AutomationProperties.GetName));
+            Assert.Equal(["C_hatGPT", "Antigra_vity", "_Claude"], Inside<AccessText>(list).Select(t => t.Text));
             Assert.StartsWith("The lowest limit of ChatGPT", ((KeyValuePair<string, string>)((ComboBox)window.FindName("TrayChoice")).Items[2]).Value);
             Assert.All(Inside<Button>(list), b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 1, list.ActualWidth + 0.5));
             window.Close();
@@ -769,7 +779,7 @@ public sealed partial class TokensWindowTests
         var backend = new DemoBackend();
         var all = backend.Accounts().ToList();
         var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default);
-        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         async Task Settle()
         {
@@ -794,12 +804,16 @@ public sealed partial class TokensWindowTests
 
         window.MinWidth = 0;
         window.Width = 304; // Half of a small screen at the largest text size.
-        await Settle();
-        foreach (var text in Inside<TextBlock>(window).Where(t => t.IsVisible && t.Text.Length > 0))
+        foreach (var tab in new[] { "OverviewTab", "PlansTab", "LimitsTab", "ActivityTab" })
         {
-            var needs = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontWeight = text.FontWeight, FontFamily = text.FontFamily };
-            needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (text.TextWrapping == TextWrapping.NoWrap) Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
+            await Choose(window, tab);
+            await Settle();
+            foreach (var text in Inside<TextBlock>(window).Where(t => t.IsVisible && t.Text.Length > 0))
+            {
+                var needs = new TextBlock { Text = text.Text, FontSize = text.FontSize, FontWeight = text.FontWeight, FontFamily = text.FontFamily };
+                needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (text.TextWrapping == TextWrapping.NoWrap) Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
+            }
         }
         window.Close();
     });
@@ -817,7 +831,7 @@ public sealed partial class TokensWindowTests
             var backend = new DemoBackend();
             var all = backend.Accounts().ToList();
             var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default) { Split = SplitBy.Chat };
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width };
             window.Show();
             async Task Settle()
             {
@@ -826,11 +840,19 @@ public sealed partial class TokensWindowTests
             }
             async Task Until(Func<bool> done) { while (!done()) await Task.Delay(20); await Settle(); }
             await Settle();
-            var (back, split) = ((Button)window.FindName("BackButton"), (ComboBox)window.FindName("SplitChoice"));
+            var (back, split) = ((Button)window.FindName("BackButton"), (ListBoxItem)((ListBox)window.FindName("SplitChoice")).SelectedItem);
             IInputElement Focused() => FocusManager.GetFocusedElement(window);
             string Chat() => ((TokenLine)Assert.IsType<Hyperlink>(Focused()).DataContext).Chat;
             List<Hyperlink> Links() => Inside<TextBlock>(window).Where(t => t is { Name: "Linked", IsVisible: true }).Select(t => t.Inlines.OfType<Hyperlink>().Single()).ToList();
             var links = Links();
+            // The first few, and all of them when asked for.
+            var many = (Button)window.FindName("ManyButton");
+            Assert.Equal((TokensModel.FewLines, true), (links.Count, model.Lines.Count > links.Count));
+            many.Focus();
+            many.RaiseEvent(new(ButtonBase.ClickEvent));
+            await Settle();
+            Assert.Equal((many, "S_how fewer"), (Focused(), many.Content));
+            links = Links();
             Assert.Equal(model.Lines.Count, links.Count);
             Assert.All(links, l => Assert.True(l.Focusable && KeyboardNavigation.GetIsTabStop(l)));
             Assert.StartsWith("Show the replies of ", System.Windows.Automation.AutomationProperties.GetName(links[2]));
@@ -906,7 +928,7 @@ public sealed partial class TokensWindowTests
         var backend = new DemoBackend();
         var all = backend.Accounts().ToList();
         var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default) { Split = SplitBy.Chat };
-        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         var search = new TextBox();
         var other = new Window { Content = search, Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
@@ -940,7 +962,7 @@ public sealed partial class TokensWindowTests
         await Settle();
         ((UIElement)window.FindName("SplitChoice")).Focus();
         await Settle();
-        Assert.Same(window.FindName("SplitChoice"), Keyboard.FocusedElement);
+        Assert.Same(((ListBox)window.FindName("SplitChoice")).SelectedItem, Keyboard.FocusedElement);
         now = Link(2);
         now.Focus();
 
@@ -959,7 +981,7 @@ public sealed partial class TokensWindowTests
         InOther();
         Use(window);
         await Settle();
-        Assert.Same(window.FindName("SplitChoice"), Keyboard.FocusedElement);
+        Assert.Same(((ListBox)window.FindName("SplitChoice")).SelectedItem, Keyboard.FocusedElement);
         other.Close();
         window.Close();
     });
@@ -970,7 +992,7 @@ public sealed partial class TokensWindowTests
         var (backend, start) = (new HeldUp(), DateTimeOffset.Now.AddHours(-1));
         var account = Account.Default(Provider.Claude);
         var model = new TokensModel(backend, () => [account], () => DateTimeOffset.Now, default, () => [new(account, "5-hour", start, start.AddHours(5))]);
-        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         var search = new TextBox();
         var other = new Window { Content = search, Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
@@ -1028,7 +1050,7 @@ public sealed partial class TokensWindowTests
     {
         var backend = new DemoBackend();
         var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default) { Split = SplitBy.Chat };
-        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         while (!model.CanCount) await Task.Delay(20);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -1040,7 +1062,7 @@ public sealed partial class TokensWindowTests
         {
             if (e.PropertyName is not "" || list.ItemContainerGenerator.ContainerFromIndex(2) is not { } row || VisualTreeHelper.GetChildrenCount(row) > 0) return;
             undrawn++;
-            window.FindPlace();
+            window.PageAs<TokensPage>().FindPlace();
             Assert.Equal(chat, ((TokenLine)Assert.IsType<Hyperlink>(FocusManager.GetFocusedElement(window)).DataContext).Chat);
         };
         await model.CountAsync();
@@ -1060,7 +1082,7 @@ public sealed partial class TokensWindowTests
         {
             var backend = new DemoBackend();
             var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
-            var window = new TokensWindow(model) { Left = -20_000, Top = top, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = top, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width };
 #pragma warning disable WPF0001 // The calendar of the app's own look is larger.
             window.ThemeMode = ThemeMode.Light;
 #pragma warning restore WPF0001
@@ -1136,12 +1158,13 @@ public sealed partial class TokensWindowTests
         {
             var (backend, time) = (new DemoBackend(), DateTimeOffset.Now);
             var model = new TokensModel(backend, backend.Accounts, () => time, default);
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
             window.Show();
             async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             while (!model.CanCount) await Task.Delay(20);
             await Settle();
             var (calendar, text, scroller) = ((ActivityGrid)window.FindName("Calendar"), (TextBlock)window.FindName("DayText"), (ScrollViewer)window.FindName("Scroller"));
+            await Choose(window, "ActivityTab");
             Assert.True(calendar.IsVisible);
             var places = ActivityGrid.Places.In(calendar.ActualWidth, model.Year!.Count);
             Assert.All(Enumerable.Range(0, model.Year.Count).Select(places.Of), r => Assert.True(r.Right <= calendar.ActualWidth + 0.5 && r.Bottom <= calendar.ActualHeight + 0.5));
@@ -1152,7 +1175,7 @@ public sealed partial class TokensWindowTests
             var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(calendar);
             Assert.Equal((model.YearText, true), (peer.GetName(), peer.IsKeyboardFocusable()));
             Assert.Empty(Inside<UIElement>(calendar));
-            ((UIElement)window.FindName("SplitChoice")).Focus();
+            ((UIElement)window.FindName("AccountChoice")).Focus();
             for (var i = 0; i < 200 && FocusManager.GetFocusedElement(window) != calendar; i++) ((UIElement)FocusManager.GetFocusedElement(window)).MoveFocus(new(FocusNavigationDirection.Next));
             Assert.Same(calendar, FocusManager.GetFocusedElement(window));
 
@@ -1211,7 +1234,7 @@ public sealed partial class TokensWindowTests
             var backend = new ManyProjects();
             var all = backend.Accounts().ToList();
             var model = new TokensModel(backend, () => all, () => DateTimeOffset.Now, default);
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
 #pragma warning disable WPF0001 // The boxes of the app's own look are larger.
             window.ThemeMode = ThemeMode.Light;
 #pragma warning restore WPF0001
@@ -1282,7 +1305,7 @@ public sealed partial class TokensWindowTests
                 needs.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Assert.True(text.ActualWidth + 1 >= needs.DesiredSize.Width, $"“{text.Text}” is cut off");
             }
-            Assert.InRange(root.ActualHeight - scroller.ActualHeight, 1, root.ActualHeight / 2);
+            Assert.InRange(root.ActualHeight - scroller.ActualHeight, 0, root.ActualHeight / 2);
 
             // At the end of a list the wheel moves the window.
             scroller.ScrollToTop();
@@ -1312,6 +1335,8 @@ public sealed partial class TokensWindowTests
 
     [Theory]
     [InlineData(304, 1)]
+    [InlineData(450, 1)]
+    [InlineData(1000, 2.25)]
     [InlineData(304, 1, "IDR")]
     [InlineData(720, 1)]
     [InlineData(580, 2)]
@@ -1331,19 +1356,26 @@ public sealed partial class TokensWindowTests
             var model = main.Tokens();
             model.Period = Period.Own;
             model.OwnFrom = model.OwnTo = DateTime.Today.AddYears(-2);
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
             window.Show();
             while (!model.CanCount) await Task.Delay(20);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await Choose(window, "LimitsTab");
             var (card, root) = ((Border)window.FindName("ResetCard"), (FrameworkElement)window.FindName("Root"));
             Assert.True(model.IsEmpty && card.IsVisible);
-            Assert.Contains(Inside<TextBlock>(card), t => t.Text.Contains("whoever was signed in"));
+            Assert.Contains(Inside<TextBlock>(card), t => t.Text.Contains("whoever was signed in") && t.Text.Contains("The line across it is where even use would be."));
             Assert.Contains(model.SinceReset, l => l.Price == (currency == "USD" ? "$0.00" : "0.00 IDR"));
-            // A bar would look like the part of the limit that is used.
-            Assert.DoesNotContain(Inside<ProgressBar>(card), b => b.IsVisible);
+            // Each limit has its own bar, which is not about the tokens.
+            var bars = Inside<ProgressBar>(card).Where(b => b.IsVisible).ToList();
+            Assert.Equal(model.SinceReset.Select(l => (l.Read!.Bar, $"{l.Name} limit, {l.LimitText}")), bars.Select(b => (b.Value, System.Windows.Automation.AutomationProperties.GetName(b))));
+            Assert.All(bars, b => Assert.InRange(b.TransformToAncestor(root).TransformBounds(new(b.RenderSize)).Right, 100, root.ActualWidth));
             var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
-            Assert.All(model.SinceReset, l => Assert.Contains(texts, t => t.Text == l.Name));
-            // Without the bar, which has the whole line as its name, the number has to say what it is.
+            // The limits stand below the name of their account. A screen reader hears both on the line itself.
+            Assert.Equal(model.SinceReset.Select(l => l.Owner).Distinct(), model.LimitGroups.Select(g => g.Name));
+            Assert.All(model.LimitGroups, g => Assert.Contains(texts, t => t.Text == g.Name));
+            Assert.Equal(model.SinceReset.Select(l => l.Name), texts.Where(t => t.DataContext is TokenLine line && t.Text == line.Limit).Select(System.Windows.Automation.AutomationProperties.GetName));
+            // Beside a limit, the number has to say what it is.
+            Assert.All(model.SinceReset, l => Assert.Contains(texts, t => t.Text == l.LimitText));
             var spoken = texts.Select(t => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(t).GetName()).ToList();
             Assert.All(model.SinceReset, l => Assert.Contains($"{l.Tokens} tokens", spoken));
             foreach (var text in texts)
@@ -1360,6 +1392,8 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
+    [InlineData(450, 1)]
+    [InlineData(1000, 2.25)]
     [InlineData(304, 1)]
     [InlineData(720, 1)]
     [InlineData(580, 2)]
@@ -1374,19 +1408,26 @@ public sealed partial class TokensWindowTests
             await main.LoadAsync();
             var model = main.Tokens();
             var opened = 0;
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale, OpenSubscriptions = () => opened++ };
+            var window = new PageWindow(new TokensPage(model) { OpenSubscriptions = () => opened++ }) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
             window.Show();
             while (!model.CanCount) await Task.Delay(20);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            await Choose(window, "PlansTab");
             var (card, button) = ((Border)window.FindName("PlanCard"), (Button)window.FindName("PlansButton"));
             Assert.Equal(3, model.Plans.Count);
-            Assert.All(model.Plans, p => Assert.EndsWith(" the plan price", p.Result));
+            Assert.All(model.Plans, p => Assert.EndsWith("% of the plan price", p.Result));
+            // One bar for each, all as wide and at the same place, or their marks wouldn't stand below each other.
+            var bars = Inside<PlanBar>(card).Where(b => b.IsVisible).ToList();
+            Assert.Equal(model.Plans.Select(p => p.Spoken), bars.Select(b => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(b).GetName()));
+            Assert.Equal(model.Plans.Select(p => (object)p.Spoken), bars.Select(b => b.ToolTip));
+            var place = Assert.Single(bars.Select(b => b.TransformToAncestor(card).TransformBounds(new(b.RenderSize))).Select(r => (Math.Round(r.Left, 1), Math.Round(r.Right, 1))).Distinct());
+            Assert.InRange(place.Item2 - place.Item1, 100, card.ActualWidth);
             Assert.Contains("ChatGPT: work", model.PlansNote);
             var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
-            Assert.All(model.Plans.SelectMany(p => new[] { p.Name, p.Result, p.Detail }).Append(model.PlansNote), t => Assert.Contains(texts, shown => shown.Text == t));
+            Assert.All(model.Plans.SelectMany(p => new[] { p.Name, p.Result, p.Detail }).Append(model.PlansNote).Append(model.PlansScale), t => Assert.Contains(texts, shown => shown.Text == t));
             foreach (var part in texts.Append<FrameworkElement>(button))
                 Assert.InRange(part.TransformToAncestor(card).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, card.ActualWidth);
-            Assert.All(texts.Where(t => !button.IsAncestorOf(t)), t => Assert.Equal(TextWrapping.Wrap, t.TextWrapping));
+            Assert.All(texts.Where(t => !button.IsAncestorOf(t) && !((UIElement)window.FindName("Filters")).IsAncestorOf(t)), t => Assert.Equal(TextWrapping.Wrap, t.TextWrapping));
             button.RaiseEvent(new(ButtonBase.ClickEvent));
             Assert.Equal(1, opened);
             window.Close();
@@ -1408,7 +1449,7 @@ public sealed partial class TokensWindowTests
             var backend = new DemoBackend();
             backend.ChangeTokenChoices(c => c with { Budget = null });
             var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, MinWidth = 0, Width = width, Height = 360 * scale };
             window.Show();
             async Task Settled()
             {
@@ -1416,6 +1457,7 @@ public sealed partial class TokensWindowTests
                 await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             }
             await Settled();
+            await Choose(window, "PlansTab");
             T Named<T>(string name) => (T)window.FindName(name);
             var (card, box, answer, month) = (Named<Border>("BudgetCard"), Named<TextBox>("BudgetBox"), Named<TextBlock>("BudgetAnswer"), Named<TextBlock>("MonthText"));
             var (bar, bell) = (Named<ProgressBar>("MonthBar"), Named<CheckBox>("BudgetBell"));
@@ -1452,7 +1494,7 @@ public sealed partial class TokensWindowTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public void The_bottom_bar_leaves_most_of_the_smallest_window_to_the_figures(double scale) => OnWindowThread(async () =>
+    public void The_top_of_the_page_leaves_most_of_the_smallest_window_to_the_figures(double scale) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;
         TextSize.Scale = scale;
@@ -1461,14 +1503,14 @@ public sealed partial class TokensWindowTests
             var backend = new HeldUp();
             backend.Gate.Reset();
             var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
             (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
             window.Show();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-            var (bar, root) = ((Border)window.FindName("Bar"), (FrameworkElement)window.FindName("Root"));
+            var (bar, root, scroller) = ((FrameworkElement)window.FindName("Header"), (FrameworkElement)window.FindName("Root"), (FrameworkElement)window.FindName("Scroller"));
             void Fits()
             {
-                Assert.InRange(bar.ActualHeight, 1, root.ActualHeight / 3);
+                Assert.InRange(root.ActualHeight - scroller.ActualHeight, 0, root.ActualHeight / 3);
                 var buttons = Inside<Button>(bar).ToList();
                 Assert.Equal(3, buttons.Count);
                 Assert.All(buttons, b => Assert.InRange(b.TransformToAncestor(root).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 0, root.ActualWidth));
@@ -1865,7 +1907,7 @@ public sealed partial class TokensWindowTests
     {
         var backend = new DemoBackend();
         var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default) { Period = Period.Own };
-        var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+        var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
         window.Show();
         async Task Settle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         while (!model.CanCount) await Task.Delay(20);

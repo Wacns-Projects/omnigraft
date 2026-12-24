@@ -25,7 +25,7 @@ public sealed partial class TokensWindowTests
             var backend = new FakeBackend { EraseProblem = new GraftException("Counting is off, but 12 files couldn't be erased. Try again.") };
             backend.Tokens["work"] = [new(DateTimeOffset.Now, "claude-opus-5-6", @"C:\work\shop", "a", 0, 0, 0, 0, 1000)];
             var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
-            var window = new TokensWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
+            var window = new PageWindow(new TokensPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false };
             (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
             window.Show();
             SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(window).Handle);
@@ -41,7 +41,7 @@ public sealed partial class TokensWindowTests
             var asked = "";
             async Task Erase(bool sure)
             {
-                window.Confirm = text => { asked = text; return sure; };
+                window.PageAs<TokensPage>().Confirm = text => { asked = text; return sure; };
                 erase.RaiseEvent(new(MenuItem.ClickEvent));
                 await Settled();
             }
@@ -52,6 +52,7 @@ public sealed partial class TokensWindowTests
                 for (var i = 0; i < 1000 && model.IsOff && !on.IsKeyboardFocused; i++) await Task.Delay(10);
                 await Settled();
             }
+            await Choose(window, "PlansTab");
             budget.Focus();
             await Erase(sure: false);
             Assert.Equal((model.EraseQuestion, false, false, true), (asked, model.IsOff, card.IsVisible, model.HasUse));
@@ -61,7 +62,7 @@ public sealed partial class TokensWindowTests
             Assert.StartsWith("Counting is off, but 12 files", model.State);
             void Fits()
             {
-                Assert.InRange(Named<Border>("Bar").ActualHeight, 1, Named<FrameworkElement>("Root").ActualHeight / 2);
+                Assert.InRange(Named<FrameworkElement>("Scroller").ActualHeight, Named<FrameworkElement>("Root").ActualHeight / 2, double.MaxValue);
                 foreach (var part in Inside<TextBlock>(card).Where(t => t.IsVisible).Concat<FrameworkElement>([on]))
                     Assert.InRange(part.TransformToAncestor(card).TransformBounds(new(0, 0, part.ActualWidth, 1)).Right, 1, card.ActualWidth);
             }

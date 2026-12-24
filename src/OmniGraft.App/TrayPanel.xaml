@@ -7,47 +7,142 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="Styles.xaml" />
+        <ResourceDictionary Source="Cards.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <DataTemplate DataType="{x:Type local:AccountRow}">
-        <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
-          <DockPanel Margin="0,0,0,2">
-            <Button DockPanel.Dock="Right" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" Padding="10,2" Visibility="{Binding CanOpen, Converter={StaticResource Shown}}"
-                    FontSize="12" AutomationProperties.Name="{Binding PanelActionSpoken}" />
-            <WrapPanel VerticalAlignment="Center">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,8,0" />
-              <TextBlock Text="{Binding PlanText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
-            </WrapPanel>
-          </DockPanel>
-          <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
-          <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
-          <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
-          <TextBlock Text="{Binding ShortNote}" Style="{StaticResource Quiet}" Visibility="{Binding ShortNote, Converter={StaticResource HasText}}" />
-        </StackPanel>
+        <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Padding="12,8" Background="Transparent"
+                Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto" />
+              <ColumnDefinition Width="132" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Width="32" Height="32" CornerRadius="8" Margin="0,0,10,0" VerticalAlignment="Center" Style="{StaticResource AppTile}">
+              <TextBlock Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <WrapPanel>
+                <Ellipse Width="8" Height="8" Margin="0,1,5,0" VerticalAlignment="Center" Fill="{DynamicResource SystemFillColorSuccessBrush}"
+                         Visibility="{Binding ShowsOpen, Converter={StaticResource Shown}}" />
+                <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxHeight="32" />
+              </WrapPanel>
+              <!-- The first limit beside it can be a pinned one, so this tells that another is low. -->
+              <Border CornerRadius="4" Padding="6,0" Margin="0,3,0,0" HorizontalAlignment="Left" BorderThickness="1" Visibility="{Binding Badge, Converter={StaticResource HasText}}">
+                <Border.Style>
+                  <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsUrgent}" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                        <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding Badge}" FontSize="12" />
+              </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+              <ContentControl Content="{Binding Tightest}" ContentTemplate="{StaticResource CardLimit}" Focusable="False">
+                <ContentControl.Style>
+                  <Style TargetType="ContentControl">
+                    <Style.Triggers>
+                      <Trigger Property="Content" Value="{x:Null}">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </Trigger>
+                    </Style.Triggers>
+                  </Style>
+                </ContentControl.Style>
+              </ContentControl>
+              <ItemsControl x:Name="Others" ItemsSource="{Binding OtherLimits}" Focusable="False" Margin="0,0,0,4">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:LimitRow}">
+                    <DockPanel Margin="0,4,0,0">
+                      <TextBlock DockPanel.Dock="Bottom" Text="{Binding Resets}" Style="{StaticResource Quiet}" Visibility="{Binding Resets, Converter={StaticResource HasText}}" />
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding LeftText}" FontSize="12" Margin="8,0,0,0">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsLow}" Value="True">
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                      <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding Age}" Style="{StaticResource Quiet}" Visibility="{Binding Age, Converter={StaticResource HasText}}" />
+              <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
+              <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
+              <DockPanel x:Name="Note" Visibility="{Binding ShortNote, Converter={StaticResource HasText}}">
+                <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                           AutomationProperties.Name="Problem" Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
+                <TextBlock Text="{Binding ShortNote}" Style="{StaticResource Quiet}" />
+              </DockPanel>
+            </StackPanel>
+            <Button x:Name="OpenButton" Grid.Column="3" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" MinWidth="64" Margin="12,0,0,0" VerticalAlignment="Center"
+                    AutomationProperties.Name="{Binding PanelActionSpoken}" />
+          </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+          <!-- Below the name it says so already. -->
+          <DataTrigger Binding="{Binding SignIn.SignedIn}" Value="False">
+            <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding OtherLimits.Count}" Value="0">
+            <Setter TargetName="Others" Property="Visibility" Value="Collapsed" />
+          </DataTrigger>
+          <!-- Its place stays, so that the bars of all rows are as long. -->
+          <DataTrigger Binding="{Binding CanOpen}" Value="False">
+            <Setter TargetName="OpenButton" Property="Visibility" Value="Hidden" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
       </DataTemplate>
       <DataTemplate DataType="{x:Type local:AppGroup}">
-        <StackPanel Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
-          <TextBlock Text="{Binding Label}" Style="{StaticResource Quiet}" FontWeight="SemiBold" Margin="0,4,0,6" AutomationProperties.HeadingLevel="Level2" />
-          <!-- Each app has its own columns, so a long name in one doesn't narrow the bars of the others. -->
-          <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Grid.IsSharedSizeScope="True" />
+        <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
+          <DockPanel Margin="2,0,0,6">
+            <Border DockPanel.Dock="Left" Style="{StaticResource AppDot}" />
+            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level2" />
+          </DockPanel>
+          <!-- Which row is the last one shown isn't known, so the line below it is cut off. -->
+          <Border Style="{StaticResource Card}" Padding="0">
+            <Grid ClipToBounds="True">
+              <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,0,0,-1" AutomationProperties.Name="{Binding Label}" />
+            </Grid>
+          </Border>
         </StackPanel>
       </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
   <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
     <DockPanel x:Name="Root" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
-      <DockPanel DockPanel.Dock="Bottom" Margin="16,8,16,16" LastChildFill="False">
-        <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
-        <Button Click="ShowMain" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="Open OmniGraft">
-          <AccessText Text="_Open OmniGraft" />
-        </Button>
-        <Button Content="_Refresh" Click="Refresh" Margin="8,0,0,0" />
-        <TextBlock Text="{Binding RefreshState}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" />
-      </DockPanel>
-      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-        <StackPanel Margin="16,12,16,0">
-          <TextBlock Text="{Binding OnScreen, StringFormat=On screen: {0}}" TextTrimming="CharacterEllipsis" Margin="0,0,0,8" Visibility="{Binding OnScreen, Converter={StaticResource HasText}}" ToolTip="{Binding OnScreen}" />
-          <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Visibility="{Binding LoadError, Converter={StaticResource HasText}}" />
+      <Border DockPanel.Dock="Bottom" Padding="16,12" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+        <DockPanel>
+          <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
+          <Button Click="ShowMain" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="Open OmniGraft">
+            <AccessText Text="_Open OmniGraft" />
+          </Button>
+          <Button Content="_Refresh" Click="Refresh" Margin="8,0,12,0" />
+          <TextBlock Text="{Binding RefreshState}" Style="{StaticResource Quiet}" VerticalAlignment="Center" TextAlignment="Right" />
+        </DockPanel>
+      </Border>
+      <!-- Takes the keyboard and the finger, so that every limit can be reached without a mouse. -->
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" PanningMode="VerticalOnly" AutomationProperties.Name="Accounts">
+        <StackPanel Margin="16,14,16,0">
+          <TextBlock Text="{Binding OnScreen, StringFormat=On screen: {0}}" TextTrimming="CharacterEllipsis" Margin="2,0,0,12" Visibility="{Binding OnScreen, Converter={StaticResource HasText}}" ToolTip="{Binding OnScreen}" />
+          <TextBlock Text="Loading accounts…" Style="{StaticResource Quiet}" Margin="2,8,0,20" Visibility="{Binding ShowsLoading, Converter={StaticResource Shown}}" />
+          <StackPanel Margin="2,0,0,16" Visibility="{Binding LoadError, Converter={StaticResource HasText}}">
+            <TextBlock Text="The account list can’t be shown" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Margin="0,4,0,0" />
+          </StackPanel>
+          <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Margin="2,8,0,20" Visibility="Collapsed" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
         </StackPanel>
       </ScrollViewer>

@@ -1,0 +1,91 @@
+# How OmniGraft looks, and where things go
+
+The rules for every window and every new feature. [docs/design.md](docs/design.md) explains how the app works inside.
+
+## Every feature has a place
+
+Decide the place before building. A feature without a fitting group gets a new group, never a loose button.
+
+| Place | What belongs there |
+|---|---|
+| **Accounts** | The accounts, what they have left, opening them |
+| **Usage and cost** | What was used and what it costs: tokens, prices, budget, past limits |
+| **Conversations** | Past conversations: find, read, keep, copy, export |
+| **Agents** | Sessions that are open now, and answering them |
+| **Subscriptions** | The person's own list of plans and payments |
+| **Settings** | Choices that are made once, in categories |
+
+- **Something to do with one account** goes in the list in `AccountsPage.MakeActions`, with a group: Open, Limits, Account, Arrange or Remove. It is then in the menu and in the details pane by itself.
+- **A choice** goes in one category of Settings, on a line with a name, a short explanation and its control on the right.
+- **A new page** needs a question of its own that people ask often. Otherwise it is a tab, a card or a dialog of an existing page.
+- **A dialog** is for one task that is finished and closed. Never for looking something up often.
+
+## What stands where
+
+- The page title is at the top left. What is done with the whole page is at the top right, with at most one button in the accent colour.
+- A row shows only what helps to choose: name, state, figures, and the one thing done most often. All else is in the details beside it.
+- What changes how a figure must be read, such as that it is old or another person's, stays with the figure.
+- The result of an action stands beside its control, not in a strip at the top.
+- Things that can't be undone come last in their group, and ask first.
+- Two levels of boxes at most: page, then card. Inside a card, lines and space separate things.
+
+## Sizes
+
+- Space: 4, 8, 12, 16, 24. Pages have 24 at the sides, cards 16 inside, groups 24 between them.
+- Text: page title 24, the figures a page is about 24, group heading 16, everything else 14, quiet text 12. All but quiet text and body are semi-bold. No capitals for labels.
+- Styles are in `Styles.xaml`: `PageHeader`, `PageTitle`, `GroupHeading`, `Figure`, `PaneHeading`, `Quiet`, `Glyph`, `AppTile`, `AppLetter`, `ListButton`, `PlainBar`, `UsageBar`. Use them, and those below, before making a new one.
+- Every page works from 360 to 1600 wide, before the text size counts, and with text at 225 %. Below 760 the menu shows only pictures.
+
+## Shared styles by subject
+
+A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` and `Choice`, stand for something else in another file, so don't join two that share a name.
+
+| File | Style or control | When to use it |
+|---|---|---|
+| `SettingStyles.xaml`, `SettingLine.cs` | `SettingCategory`, `SettingCard` | A subject of Settings, and a group of choices in it. The card has a heading and can have a note |
+| | `SettingLine` | One choice: a name with its key, a short note, and the control on the right. `Below` is for what needs the full width |
+| | `Switch` (a check box) | A choice that is on or off and counts at once. It also says On or Off |
+| | `Choice` | One of a few values, on a settings line. `TokensPage.xaml` has one of its own for its filters |
+| `Cards.xaml` | `Card` | A group in a dialog, in the panel near the clock or under Subscriptions |
+| | `CardRow`, `CardRowLine` | A list whose rows look like one card together |
+| | `AppDot` | A small square in the colour of the app, beside its name |
+| `UsageStyles.xaml` | `Tabs`, `Tab` | Parts of one page that answer different questions |
+| | `Switch` (a list) | The same thing seen in one of a few ways, such as by account or by model |
+| | `Card`, `Row` | A part of a tab, and a line in it |
+| | `FigurePart` | A big figure (`Figure`) with its name. At most four in a row |
+| | `AppDot`, `AppBar`, `BudgetBar` | The app in a legend or list, a share in its colour, and what is used of the budget |
+| | `PlanBar` (`PlanBar.cs`) | A value compared with a mark at 100 %, in the colour of the app. A bar beyond the scale ends in an arrow |
+| | `Nothing`, `NothingTitle`, `NothingHint` | A page or tab without content: what is missing, and what to do |
+| `Talks.xaml` | `TalkItem`, `TalkHeading`, `TalkTile` | A long list of conversations or sessions, in groups that look like cards |
+| | `ButtonWord` | The word on a button in the accent colour, or beside a picture, so that its key works and it fades when the button is off |
+| | `MenuArrow` | The arrow on a button that opens a menu |
+
+## Colours
+
+- Windows' own Fluent colours, by name (`DynamicResource`), so that light, dark and high contrast follow the person. No fixed colour in XAML.
+- One colour for each app, the same everywhere: `ClaudeBrush`, `ChatGptBrush`, `AntigravityBrush`, with `OnAppBrush` for text on them. They are checked for the common kinds of colour blindness. They are for squares and marks, never for text.
+- The accent colour is for the chosen place, the main button and plain bars. Amber, red and green only tell a state, always with a word.
+- A button that stands in the same place in every row does the same kind of thing in each. What stops or removes something is under **…**.
+- A colour never stands alone: a name, a word or a picture says the same.
+
+## Charts
+
+- First the question, then the form. One number is a number, not a chart.
+- Columns for days, bars for comparing, one axis, from zero. Parts of a column by app in the fixed order Claude, ChatGPT, Antigravity, with a gap of 2 between them.
+- Things compared with each other use one unit and one scale. A mark across a bar is explained in words above the bars.
+- In a calendar, used days have an outline in the accent colour, and empty ones a quiet one.
+- More than one colour needs a legend. Every mark tells its value under the mouse and to a screen reader. Only the highest or the last value is written beside it.
+
+## Keyboard, screen reader and movement
+
+- Everything works with the keyboard. Ctrl+1 to Ctrl+6 open the places of the menu, F5 reads again, Escape closes what was opened last.
+- Buttons with only a picture have a name and a tooltip. Titles have their heading level. News is read out once.
+- Movement only shows what changed, lasts at most a quarter of a second, and stops when Windows' animations are off.
+
+## Before a visible change is finished
+
+1. It has its place and group above.
+2. Look at pictures of it: light and dark, 1180, 860 and 450 wide, and text at 225 %.
+3. Go through it with the keyboard alone.
+4. Empty, loading, failed, one and very many: each has been looked at.
+5. Update this file when a rule or shared style changes.

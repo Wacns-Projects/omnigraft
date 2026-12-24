@@ -44,6 +44,13 @@ internal partial class ChatWindow : Window
         MinHeight = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         Root.SizeChanged += (_, _) => (Head.MaxHeight, Foot.MaxHeight, FindBox.Width) = (Math.Max(80, Root.ActualHeight * 0.4), Math.Max(50, Root.ActualHeight * 0.25), Math.Clamp(Root.ActualWidth - 110, 100, 200));
+        Root.SizeChanged += (_, _) =>
+        {
+            var isWide = Root.ActualWidth >= 480;
+            DockPanel.SetDock(HelpersButton, isWide ? Dock.Right : Dock.Bottom);
+            HelpersButton.Margin = isWide ? new(16, 0, 0, 0) : new(0, 0, 0, 10);
+            ResumeText.Margin = new(isWide ? 100 : 0, 2, 0, 6);
+        };
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is "") ShowRows();

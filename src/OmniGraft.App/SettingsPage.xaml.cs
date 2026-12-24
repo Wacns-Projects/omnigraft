@@ -1,0 +1,158 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>One app, to show or hide and to move.</summary>
+internal sealed class AppLine(MainModel model, Provider app) : Observable
+{
+    public Provider App => app;
+    /// With the letter that Alt goes with.
+    public string Label => app switch { Provider.Claude => "_Claude", Provider.ChatGpt => "C_hatGPT", _ => "Antigra_vity" };
+    public bool Shown { get => model.Shows(app); set => model.Show(app, value); }
+    public bool CanGoUp => model.Settings.AppOrder[0] != app;
+    public bool CanGoDown => model.Settings.AppOrder[^1] != app;
+    public string ShowSpoken => $"Show {Providers.Label(app)}";
+    public string UpSpoken => $"Move {Providers.Label(app)} up";
+    public string DownSpoken => $"Move {Providers.Label(app)} down";
+    public void Moved() => Changed("");
+}
+
+/// <summary>One category in the list of them.</summary>
+internal sealed record CategoryLine(SettingCategory Part)
+{
+    public string Title => Part.Title;
+    public string Icon => Part.Icon;
+    public override string ToString() => Title;
+}
+
+/// <summary>Every choice the person can make. Each one is saved as it is made.</summary>
+internal partial class SettingsPage : AppPage
+{
+    private readonly MainModel model;
+    private readonly ObservableCollection<AppLine> apps;
+
+    public SettingsPage(MainModel model)
+    {
+        this.model = model;
+        DataContext = model;
+        (Title, Wanted, Least) = ("Settings", new(860, 760), new(360, 320));
+        InitializeComponent();
+        Closed += (_, _) => Keep();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) { ShowTrayChoices(); return; }
+            Keep();
+            LogProblem.Text = "";
+        };
+        SizeChanged += (_, _) => Fit();
+        CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
+        CategoryList.SelectedIndex = 0;
+        AppList.ItemsSource = apps = new(model.Settings.AppOrder.Select(a => new AppLine(model, a)));
+    }
+
+    /// The category on screen.
+    internal SettingCategory Category => ((CategoryLine)CategoryList.SelectedItem).Part;
+
+    internal void Choose(SettingCategory category) => CategoryList.SelectedItem = CategoryList.Items.Cast<CategoryLine>().First(c => c.Part == category);
+
+    private void CategoryChosen(object sender, SelectionChangedEventArgs e)
+    {
+        // The choices inside a category send this event up as well.
+        if (((Selector)sender).SelectedItem is not CategoryLine chosen) return;
+        Keep();
+        CategoryList.SelectedItem = CategoryChoice.SelectedItem = chosen;
+        foreach (var part in Categories.Children.OfType<SettingCategory>()) part.Visibility = part == chosen.Part ? Visibility.Visible : Visibility.Collapsed;
+        Scroller.ScrollToTop();
+    }
+
+    private bool IsNarrow => CategoryChoice.Visibility == Visibility.Visible;
+
+    private void Fit()
+    {
+        var narrow = ActualWidth < 720;
+        if (narrow == IsNarrow) return;
+        var hadKeyboard = (narrow ? (UIElement)CategoryList : CategoryChoice).IsKeyboardFocusWithin;
+        CategoryChoice.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        CategoryList.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        if (hadKeyboard) { UpdateLayout(); TakeKeyboard(); }
+    }
+
+    public override void TakeKeyboard()
+    {
+        if (IsNarrow) CategoryChoice.Focus();
+        else if (CategoryList.ItemContainerGenerator.ContainerFromItem(CategoryList.SelectedItem) is ListBoxItem item) item.Focus();
+        else CategoryList.Focus();
+    }
+
+    private void GoToAgents(object sender, RoutedEventArgs e) => GoTo(Agents);
+    private void GoToConversations(object sender, RoutedEventArgs e) => GoTo(Conversations);
+    private void GoTo(SettingCategory category) { Choose(category); TakeKeyboard(); }
+
+    /// The box in use hands over its text only when the keyboard leaves it.
+    private void Keep()
+    {
+        (Held as System.Windows.Controls.TextBox)?.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();
+    }
+
+    private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = Host }.ShowDialog();
+
+    private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = Host }.ShowDialog();
+
+    private void ShowSignIns(object sender, RoutedEventArgs e) { new SignInsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
+
+    private void ShowCommands(object sender, RoutedEventArgs e) => new CommandsDialog(model) { Owner = Host }.ShowDialog();
+
+    private void ExportAccounts(object sender, RoutedEventArgs e) => new ExportAccountsDialog(model) { Owner = Host }.ShowDialog();
+    private void ImportAccounts(object sender, RoutedEventArgs e) { new ImportAccountsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
+
+    private void Up(object sender, RoutedEventArgs e) => Move(sender, up: true);
+    private void Down(object sender, RoutedEventArgs e) => Move(sender, up: false);
+
+    private void Move(object sender, bool up)
+    {
+        var line = (AppLine)((FrameworkElement)sender).DataContext;
+        var from = apps.IndexOf(line);
+        model.MoveApp(line.App, up);
+        var at = model.Settings.AppOrder.IndexOf(line.App);
+        apps.Move(from, at);
+        foreach (var app in apps) app.Moved();
+        MovedLine.FocusArrow(AppList, at, up);
+    }
+
+    /// Accounts of an app that is hidden can't be chosen for the icon, and the others are listed in the order of the apps.
+    private void AppsChanged(object sender, RoutedEventArgs e) => ShowTrayChoices();
+
+    /// The page stays while accounts come, go and get other names.
+    private void ShowTrayChoices()
+    {
+        TrayChoice.ItemsSource = model.TrayChoices;
+        TrayChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+    }
+
+    /// The page as it opens for the settings of agents.
+    public static SettingsPage AtAgents(MainModel model)
+    {
+        var page = new SettingsPage(model);
+        page.Choose(page.Agents);
+        return page;
+    }
+
+    private void ChooseSound(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media") };
+        if (dialog.ShowDialog(Host) == true) model.AgentSound = dialog.FileName;
+    }
+
+    private async void ShowLog(object sender, RoutedEventArgs e)
+    {
+        LogProblem.Text = await model.ShowUsageLogAsync();
+        if (LogProblem.Text.Length > 0) MainWindow.Announce(LogProblem);
+    }
+}

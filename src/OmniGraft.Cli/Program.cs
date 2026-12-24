@@ -677,7 +677,7 @@ static int ImportFile(string file, bool yes)
     if (chosen.Any(o => !o.HasLogin)) Console.WriteLine("Open each one without a login and sign in once.");
     if (hasLogin)
     {
-        Console.WriteLine("A login works in one place only, so don't use it anywhere else any more. Once you have stopped, turn on checking its limits in OmniGraft's window, under Details.");
+        Console.WriteLine("A login works in one place only, so don't use it anywhere else any more. Once you have stopped, turn on checking its limits in OmniGraft's window, under … and Group and note.");
         Console.WriteLine(left.Any(o => o.HasLogin) ? "Keep the file: it still has a login that wasn't imported." : "Now delete the file: it still holds the login, also in the Recycle Bin and in backups.");
     }
     return 0;

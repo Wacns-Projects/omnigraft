@@ -62,6 +62,8 @@ internal sealed partial class MainModel : Observable
 
     /// Raised with a title and text when a limit runs low, the budget is reached or there is an update.
     public event Action<string, string>? Alert;
+
+    internal const string BudgetReached = "Token budget reached";
     /// Raised after looking at which accounts are open.
     public event Action? Polled;
     /// Raised when there is something new to tell the person.
@@ -107,7 +109,12 @@ internal sealed partial class MainModel : Observable
     private IReadOnlyList<WindowStart> Windows() =>
         (from row in AllRows from shown in row.Chosen where !shown.Limit.Extra
          let start = Forecast.Started(shown.Limit, now()) where start is not null
-         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100)).ToList();
+         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100)
+         {
+             // Its reset is told already. Without a text that counts down, the same reading stays the same.
+             Read = LimitRow.From(shown.Limit, Settings, now(), row.LastSuccess, shown.Label) with { Resets = "" },
+             AsOf = row.LastSuccess is { } read && (!row.IsCurrent || IsOld(now() - read)) ? $" as of {Wording.At(read, now())}" : "",
+         }).ToList();
 
     public ObservableCollection<AppGroup> Groups { get; }
     public ClaudeUpdates ClaudeUpdates { get; }
@@ -147,7 +154,11 @@ internal sealed partial class MainModel : Observable
     /// Raised when the person asked for a refresh and there is something to say about it.
     public event Action? RefreshAnswered;
 
-    public string ImportOffer => string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
+    /// Until OmniGraft is started again.
+    public void PutImportOff() { importPutOff = true; Changed(nameof(ImportOffer)); }
+    private bool importPutOff;
+
+    public string ImportOffer => importPutOff ? "" : string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
         $"{g.Key} has {(g.Count() == 1 ? "an account that isn’t" : $"{g.Count()} accounts that aren’t")} listed here: {string.Join(", ", g.Select(i => i.Name))}."));
 
     public int AlertBelow { get => Settings.AlertBelow; set => Choose(() => Settings.AlertBelow = value); }
@@ -419,7 +430,7 @@ internal sealed partial class MainModel : Observable
     public event Action? UpdateAnswered;
     /// Downloaded, so that only a restart is left.
     public bool UpdateIsReady => newVersion is not null && readyVersion == newVersion;
-    public string UpdateAction => UpdateIsReady ? "_Restart now" : "_Install and restart";
+    public string UpdateAction => UpdateIsReady ? "Restart now" : "Install and restart";
     public string UpdateActionName => UpdateIsReady ? "Restart OmniGraft to install the update" : "Install the update and restart OmniGraft";
     public bool CanUpdate => !updating && !checking;
     public bool CanCheck => CanUpdate;
@@ -836,7 +847,7 @@ internal sealed partial class MainModel : Observable
             {
                 Forget(row);
                 row.UsageNote = account.LimitsOnly ? "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
-                    : $"{(row.CanSignInHere ? "Usage shows here once you sign in: open this account, or choose “Sign in” in its … menu." : "Usage shows here once you open this account and sign in.")} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
+                    : $"{(row.CanSignInHere ? "Usage shows here once you sign in: open this account, or choose “Sign in” under …." : "Usage shows here once you open this account and sign in.")} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
             // "Sign in first" is no longer true.
@@ -1206,7 +1217,7 @@ internal sealed partial class MainModel : Observable
         row.Chosen = Listing.Choose(row.RawLimits, row.Account.Provider, Settings);
         if (row.ListedAt is not null)
         {
-            (row.Limits, row.Outlook, row.ReadWith, row.Age) = ([], "", "", "");
+            (row.Limits, row.Outlook, row.Soon, row.ReadWith, row.Age) = ([], "", "", "", "");
             return;
         }
         row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.LastSuccess, l.Label) with { IsPinned = l.Pinned }).ToList();
@@ -1214,6 +1225,7 @@ internal sealed partial class MainModel : Observable
         var lines = !row.IsCurrent ? [] : row.Chosen.Where(_ => Settings.ShowPace)
             .Select(l => (Name: l.Label, End: Forecast.RunsOut(l.Limit, row.LastSuccess ?? now()))).Where(l => l.End > now())
             .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
+        var soon = lines.ToList();
         // Once one has expired, only a new reading can say how many are left.
         if (row.SavedResets is { } saved && !(saved.FirstExpires <= now()))
             lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
@@ -1226,6 +1238,7 @@ internal sealed partial class MainModel : Observable
             lines.Add("This account has no 5-hour limit.");
         if (row.RawLimits.Count > 0 && row.Chosen.Count == 0) lines.Add("Every limit of this account is hidden. Choose in Settings which ones to show.");
         row.Outlook = string.Join("\n", lines);
+        row.Soon = string.Join("\n", soon.Concat(lines.Where(l => l == row.Stopped || l.StartsWith("Every limit", StringComparison.Ordinal))).Distinct());
         row.ReadWith = row.RawLimits.Count > 0 ? Wording.ReadWith(row.Source, row.Account.ReadFrom) : "";
         row.Age = Age(row);
     }
@@ -1243,7 +1256,7 @@ internal sealed partial class MainModel : Observable
     {
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
         (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
-        (row.Plan, row.Outlook, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", false, false);
+        (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
         (row.AtWork, row.IsOutdated) = (false, false);
     }
 
@@ -1317,9 +1330,9 @@ internal sealed partial class MainModel : Observable
             if (state is not { Reached: true } || !IsDue(choices)) return;
             Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
             SaveSettings();
-            Alert?.Invoke("Token budget reached", $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.");
+            Alert?.Invoke(BudgetReached, $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.");
         }
-        // Tokens and cost says what is wrong with a file, and the next look tries again.
+        // Usage and cost says what is wrong with a file, and the next look tries again.
         catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }
         finally { counting = false; }
     }
@@ -1354,7 +1367,7 @@ internal sealed partial class MainModel : Observable
     public async Task CloseAsync(AccountRow row)
     {
         if (row.Busy) return;
-        row.Busy = true;
+        (row.Closes, row.Busy) = (true, true);
         ClaudeUpdates.Closes(row.Account);
         try
         {
@@ -1367,19 +1380,19 @@ internal sealed partial class MainModel : Observable
                     break;
                 case CloseResult.StillOpen:
                     ClaudeUpdates.StaysOpen(row.Account);
-                    Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its … menu.", true);
+                    Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit under … beside it.", true);
                     break;
             }
         }
         catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
-        finally { row.Busy = false; }
+        finally { (row.Closes, row.Busy) = (false, false); }
         await PollAsync();
     }
 
     public async Task QuitAsync(AccountRow row)
     {
         if (row.Busy) return;
-        row.Busy = true;
+        (row.Closes, row.Busy) = (true, true);
         ClaudeUpdates.Closes(row.Account);
         try
         {
@@ -1387,7 +1400,7 @@ internal sealed partial class MainModel : Observable
             Say("");
         }
         catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
-        finally { row.Busy = false; }
+        finally { (row.Closes, row.Busy) = (false, false); }
         await PollAsync();
     }
 

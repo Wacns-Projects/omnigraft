@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         Title="Export accounts" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Styles.xaml" />
+    <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <StackPanel DockPanel.Dock="Bottom" Margin="24,12,24,24">
@@ -20,7 +20,8 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <TextBlock TextWrapping="Wrap" Text="Saves accounts in a file, for OmniGraft on another PC. Your usual account of each app isn’t in it: sign in to that app there." />
-        <ItemsControl x:Name="List" Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="Accounts to export">
+        <TextBlock Text="Accounts" Style="{StaticResource GroupHeading}" Margin="0,20,0,4" />
+        <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Accounts to export">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:ExportLine}">
               <CheckBox IsChecked="{Binding Chosen}" Checked="ChoiceChanged" Unchecked="ChoiceChanged" AutomationProperties.Name="{Binding Name}">
@@ -29,7 +30,8 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <CheckBox x:Name="WithLogins" Margin="0,12,0,0" Checked="ChoiceChanged" Unchecked="ChoiceChanged" AutomationProperties.Name="Include the logins of ChatGPT, behind a password">
+        <TextBlock Text="Logins" Style="{StaticResource GroupHeading}" Margin="0,20,0,4" />
+        <CheckBox x:Name="WithLogins" Checked="ChoiceChanged" Unchecked="ChoiceChanged" AutomationProperties.Name="Include the logins of ChatGPT, behind a password">
           <AccessText Text="Include the _logins of ChatGPT, behind a password" TextWrapping="Wrap" />
         </CheckBox>
         <StackPanel x:Name="PasswordPart" Margin="28,4,0,0" Visibility="Collapsed">
@@ -39,7 +41,10 @@
             <TextBox x:Name="PasswordBox" FontFamily="Consolas" MaxLength="200" AutomationProperties.Name="Password" />
           </DockPanel>
           <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="Write it down, or type one of your own. OmniGraft doesn’t keep it, and without it the file can’t be opened." />
-          <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="This moves a login and is no backup: it works in one place only. Here, the limits of these accounts aren’t checked any more. Don’t open them here again, also not in a terminal, and don’t sign out, which can end the login on the other PC too." />
+          <DockPanel Margin="0,12,0,0">
+            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,2,12,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Caution" />
+            <TextBlock TextWrapping="Wrap" Text="This moves a login and is no backup: it works in one place only. Here, the limits of these accounts aren’t checked any more. Don’t open them here again, also not in a terminal, and don’t sign out, which can end the login on the other PC too." />
+          </DockPanel>
         </StackPanel>
         <TextBlock x:Name="Note" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
