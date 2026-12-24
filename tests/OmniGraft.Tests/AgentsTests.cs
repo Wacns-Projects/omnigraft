@@ -229,6 +229,38 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void ANewTurnBetweenTwoLooksCanBeOfAnotherProgram()
+    {
+        var account = Of(Provider.ChatGpt);
+        var file = Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        running[70] = running[71] = now.AddHours(-1);
+        var holder = 70;
+        var titled = Titled(_ => holder, _ => "shop");
+        Assert.Equal(70, Assert.Single(titled.Look([account], default)).Terminal);
+        // It was at work both times, and the first program still runs.
+        holder = 71;
+        now += TimeSpan.FromSeconds(2);
+        File.AppendAllText(file, Line("event_msg", new { type = "task_complete" }) + Line("event_msg", new { type = "task_started" }));
+        Assert.Equal((AgentState.Working, 71), Assert.Single(titled.Look([account], default)) is var one ? (one.State, one.Terminal) : default);
+    }
+
+    [Fact]
+    public void OneThatAsksLongAfterItsTurnIsFoundAtTheFirstLook()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_complete"));
+        Codex(account, 2, Turn("task_complete"));
+        codex.Add(now.AddHours(-1));
+        running[70] = now.AddHours(-1);
+        now += AgentWatch.Finished + TimeSpan.FromMinutes(1);
+        var asked = 0;
+        var titled = Titled(path => { asked++; return path.Contains(Id(1)) ? 70 : 0; }, _ => Needed);
+        for (var i = 0; i < 3; i++) Assert.Equal((Id(1), AgentState.Waiting), Assert.Single(titled.Look([account], default)) is var one ? (one.Id, one.State) : default);
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
     public void ATitleThatCantBeReadChangesNothing()
     {
         var account = Of(Provider.ChatGpt);

@@ -28,6 +28,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public DateTimeOffset? Started { get; init; }
     /// The program its terminal belongs to, or 0. It can have other sessions too, so it is only good for finding the window and is never ended.
     public int Terminal { get; init; }
+    /// When the last turn began, or null when that is too far back.
+    internal DateTimeOffset? Began { get; init; }
     /// What it would be if it didn't wait, when that is known: a turn can go on meanwhile, or be over already.
     public AgentState? Otherwise { get; init; }
     /// With the folder, because a copy of the conversation can be open as another account.
@@ -55,7 +57,7 @@ public sealed class AgentWatch
     private readonly Func<string, int?> holderOf;
     private readonly Func<int, string?> titleOf;
     /// The program that has a session of Codex open, or 0. Asking takes a moment, so it is done again only when that may have changed.
-    private readonly Dictionary<string, (int Holder, DateTimeOffset? Start, bool Works, DateTimeOffset? Written)> holders = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (int Holder, DateTimeOffset? Start, bool Works, DateTimeOffset? Began, DateTimeOffset? Written)> holders = new(StringComparer.OrdinalIgnoreCase);
     /// Since when a session of Codex waits, as its title doesn't say.
     private readonly Dictionary<string, DateTimeOffset> waits = [];
     private readonly Dictionary<string, (DateTimeOffset At, Dictionary<string, Chat> Chats)> lists = [];
@@ -168,9 +170,10 @@ public sealed class AgentWatch
             // Helpers aren't among the chats.
             if (!chats.TryGetValue(file.FullName, out var chat)) continue;
             var end = EndOf(chat);
-            // One that is known to be open can still ask something, such as for a helper.
-            if (end.Works is not { } works || !works && now() - end.At > Finished && !(holders.TryGetValue(LockOf(account, chat.Id), out var its) && its.Holder > 0)) continue;
-            found.Add(new(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc });
+            if (end.Works is not { } works) continue;
+            var agent = new Agent(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc, Began = end.Began };
+            // One that is still open can ask something long after its turn, such as for a helper.
+            if (works || !(now() - end.At > Finished) || HolderOf(LockOf(account, chat.Id), agent, cancel) > 0) found.Add(agent);
         }
         return WithTitles(account, found, cancel);
     }
@@ -203,14 +206,14 @@ public sealed class AgentWatch
     {
         var works = agent.State != AgentState.Idle;
         // Nobody can go on with it without writing, and another program can only do so with a new turn.
-        if (holders.TryGetValue(file, out var known) && (known.Holder > 0 ? startOf(known.Holder) == known.Start && (known.Works || !works) : known.Written == agent.Written))
+        if (holders.TryGetValue(file, out var known) && (known.Holder > 0 ? startOf(known.Holder) == known.Start && (known.Works || !works) && (agent.Began ?? known.Began) == known.Began : known.Written == agent.Written))
         {
-            holders[file] = known with { Works = works };
+            holders[file] = known with { Works = works, Written = agent.Written };
             return known.Holder;
         }
         cancel.ThrowIfCancellationRequested();
         if (holderOf(file) is not { } holder) return known.Holder;
-        holders[file] = (holder, holder > 0 ? startOf(holder) : null, works, agent.Written);
+        holders[file] = (holder, holder > 0 ? startOf(holder) : null, works, agent.Began, agent.Written);
         return holder;
     }
 
@@ -236,7 +239,7 @@ public sealed class AgentWatch
     }
 
     /// <summary>What the last lines of a record say. Works is null when no turn begins or ends in them.</summary>
-    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At);
+    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At, DateTimeOffset? Began = null);
 
     private End EndOf(Chat chat)
     {
@@ -251,7 +254,7 @@ public sealed class AgentWatch
             if (end.Steps.Count == 0 && file.Length > Tails[0]) end = Read(chat, Tails[1]);
             // Only Codex records say when a turn begins and ends. When none did in what was added since, it is as it was.
             if (chat.Home.Provider == Provider.ChatGpt && end.Works is null)
-                if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At };
+                if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At, Began = was.Began };
                 else foreach (var more in Tails.Skip(1).TakeWhile(_ => end.Works is null)) if (file.Length > Tails[0]) end = Read(chat, more);
             ends[chat.File] = (file.Length, file.LastWriteTimeUtc, end);
             return end;
@@ -261,7 +264,7 @@ public sealed class AgentWatch
 
     private static End Read(Chat chat, int tail)
     {
-        var (last, works, at) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null);
+        var (last, works, at, began) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null, (DateTimeOffset?)null);
         var steps = ChatReader.For(chat.Home).Steps(new(chat.File));
         using var stream = ChatFiles.Open(chat.File, out var raw);
         var cut = stream.Length > tail;
@@ -276,7 +279,10 @@ public sealed class AgentWatch
                 var entry = parsed.RootElement;
                 if (chat.Home.Provider == Provider.ChatGpt && entry.Field("type").Text() == "event_msg"
                     && entry.Field("payload").Field("type").Text() switch { "task_started" or "turn_started" => true, "task_complete" or "turn_complete" or "turn_aborted" => false, _ => (bool?)null } is { } now)
+                {
                     (works, at) = (now, entry.Field("timestamp").Date());
+                    if (now) began = at;
+                }
                 foreach (var step in steps(entry)) if (Words(step) is { Length: > 0 } words)
                 {
                     last.Enqueue(words);
@@ -285,7 +291,7 @@ public sealed class AgentWatch
             }
             return true;
         }, default);
-        return new(last.ToList(), works, at);
+        return new(last.ToList(), works, at, began);
     }
 
     /// What it does, not what came back from it.
