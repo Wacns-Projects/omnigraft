@@ -59,8 +59,25 @@
                             <TextBlock Text="{Binding Shown}" TextWrapping="Wrap" />
                           </CheckBox>
                           <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" Margin="28,0,0,0" Visibility="{Binding About, Converter={StaticResource HasText}}" />
-                          <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="28,4,0,0" Visibility="{Binding Preview, Converter={StaticResource HasText}}">
-                            <TextBlock Text="{Binding Preview}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" />
+                          <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Margin="28,4,0,0" Visibility="{Binding Preview, Converter={StaticResource HasText}}">
+                            <!-- A drawing falls apart when its lines wrap. -->
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="PassWheelOn" PreviewKeyDown="PassKeyOn"
+                                          AutomationProperties.Name="{Binding Shown, StringFormat=Sketch of {0}}">
+                              <ScrollViewer.Style>
+                                <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                                  <Setter Property="Focusable" Value="True" />
+                                  <!-- Room for the bar. -->
+                                  <Setter Property="Padding" Value="8,6,8,18" />
+                                  <Style.Triggers>
+                                    <Trigger Property="ScrollableWidth" Value="0">
+                                      <Setter Property="Focusable" Value="False" />
+                                      <Setter Property="Padding" Value="8,6" />
+                                    </Trigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </ScrollViewer.Style>
+                              <TextBlock Text="{Binding Preview}" FontFamily="Cascadia Mono, Consolas" />
+                            </ScrollViewer>
                           </Border>
                         </StackPanel>
                       </DataTemplate>

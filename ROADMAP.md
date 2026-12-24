@@ -32,7 +32,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.9 | One conversation, several accounts | Done |
 | 0.4.10 | Answers from outside the app | Done |
 | 0.4.11 | Limits without interrupting Antigravity | Done |
-| 0.4.12 | Exact word from Codex | 1 |
+| 0.4.12 | Exact word from Codex | Done |
 | 0.4.13 | More from running agents | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -285,7 +285,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 ## 0.4.12: Exact word from Codex
 
 - [x] **Exact word on whether Codex waits**: Reads it from the title Codex gives its terminal, because its records don't say when it waits for you. Changes no settings.
-- [ ] **Wide sketches in questions**: Shows the drawing that comes with a choice at its full width, to scroll sideways, where lines now wrap.
+- [x] **Wide sketches in questions**: Shows the drawing that comes with a choice at its full width, to scroll sideways.
 
 ## 0.4.13: More from running agents
 

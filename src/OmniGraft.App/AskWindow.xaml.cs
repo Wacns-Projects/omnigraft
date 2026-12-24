@@ -74,6 +74,23 @@ internal partial class AskWindow : Window
         if (seen >= Scroller.ExtentHeight - 1) model.SeenAll();
     }
 
+    /// A wide sketch scrolls only sideways, so what goes up and down is for the window around it.
+    private void PassWheelOn(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) == 0) { Scroller.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent }); return; }
+        var sketch = (ScrollViewer)sender;
+        sketch.ScrollToHorizontalOffset(sketch.HorizontalOffset - e.Delta / 2.0);
+    }
+
+    private void PassKeyOn(object sender, KeyEventArgs e)
+    {
+        Action? scroll = e.Key switch { Key.Up => Scroller.LineUp, Key.Down => Scroller.LineDown, Key.PageUp => Scroller.PageUp, Key.PageDown => Scroller.PageDown, _ => null };
+        if (scroll is null) return;
+        scroll();
+        e.Handled = true;
+    }
+
     private void Allow(object sender, RoutedEventArgs e) => model.Allow();
     private void Deny(object sender, RoutedEventArgs e) => model.Deny();
     private void HandBack(object sender, RoutedEventArgs e) => model.HandBack();
