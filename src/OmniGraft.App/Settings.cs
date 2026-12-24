@@ -106,8 +106,14 @@ internal sealed class Settings
     public bool AwakeForAgents { get; set; }
     /// How the list of conversations is grouped. Nothing else about it is saved.
     public GroupBy GroupChats { get; set; } = GroupBy.Date;
-    /// What the icon by the clock shows: "" for the logo, LowestLimit, or one account's key.
+    /// What the icon by the clock shows: "" for the logo, LowestLimit, one account's key, or SeveralAccounts.
     public string TrayShows { get; set; } = "";
+    public const string SeveralAccounts = "several";
+    public TrayStyle TrayStyle { get; set; }
+    /// The service's own name of the limit it shows, or "" for the one with the least left.
+    public string TrayLimit { get; set; } = "";
+    /// The keys of the accounts that have an icon each. None stands for the first ones in the list.
+    public List<string> TrayAccounts { get; set; } = [];
     /// The small window with limits: whether it is on screen, whether it stays above others, where it was, and its limits. None stands for the lowest of each account.
     public bool ShowMini { get; set; }
     public bool MiniOnTop { get; set; } = true;
@@ -149,6 +155,9 @@ internal sealed class Settings
         settings.Dictation = DictationSettings.Checked(settings.Dictation);
         LowUsage.MoveMarks(settings);
         settings.BudgetTold ??= "";
+        settings.TrayLimit ??= "";
+        settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
+        if (!Enum.IsDefined(settings.TrayStyle)) settings.TrayStyle = TrayStyle.Number;
         settings.Installing ??= "";
         settings.AgentSound ??= "";
         settings.WarnOfWords ??= "";

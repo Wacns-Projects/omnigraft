@@ -39,6 +39,13 @@ Decide the place before building. A feature without a fitting group gets a new g
 - A message goes away by itself after 8 seconds. What would be lost with it, such as words that couldn't be typed, stays until the person copies or closes it.
 - What takes longer than usual says so, says what happens next, and can be cancelled. Escape is taken from other apps only for as long as is usual.
 
+## The icons by the clock
+
+- One icon at first, and at most four. Several each have a letter of their own, which the words under the mouse explain.
+- A bar has an outline and a ring a thin circle for the whole, so that the part is seen without its colour. Red only adds to that.
+- Only nothing looks empty and only everything looks full. Without a figure of now there is no bar or ring at all.
+- They are drawn for 16, 20, 24 and 32 pixels, on the colour of the taskbar, which has a light and a dark of its own.
+
 ## Sizes
 
 - Space: 4, 8, 12, 16, 24. Pages have 24 at the sides, cards 16 inside, groups 24 between them.

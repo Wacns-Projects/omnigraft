@@ -36,6 +36,7 @@
             <local:SettingLine Text="Icon by the cloc_k shows">
               <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
             </local:SettingLine>
+            <local:TrayIconBox x:Name="TrayIconBox" />
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
           </local:SettingCard>
           <local:SettingCard Heading="Mini window">

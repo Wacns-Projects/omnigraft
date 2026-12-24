@@ -291,10 +291,11 @@ internal sealed partial class MainModel : Observable
     public string? TrayShows { get => Settings.TrayShows; set { if (value is not null) Choose(() => Settings.TrayShows = value); } }
     public IReadOnlyList<Choice<string>> TrayChoices =>
     [
-        new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The lowest limit of all accounts"),
-        .. Rows.Select(r => new Choice<string>(Key(r.Account), "The lowest limit of " + r.FullName)),
+        new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The account with the least left"),
+        .. Rows.Select(r => new Choice<string>(Key(r.Account), r.FullName)),
+        new(Settings.SeveralAccounts, "Several accounts, an icon each"),
         // Removed, or its app isn't installed just now. Without an entry the box would be blank.
-        .. Settings.TrayShows is not ("" or Settings.LowestLimit) and var key && Rows.All(r => Key(r.Account) != key)
+        .. Settings.TrayShows is not ("" or Settings.LowestLimit or Settings.SeveralAccounts) and var key && Rows.All(r => Key(r.Account) != key)
             ? [new Choice<string>(key, "An account that isn’t listed")] : Array.Empty<Choice<string>>(),
     ];
 
@@ -340,14 +341,6 @@ internal sealed partial class MainModel : Observable
     /// Accounts whose figures are current, the one with the least left first.
     public IReadOnlyList<AccountRow> Lowest =>
         Rows.Where(r => r.IsCurrent && r.Usable is not null && r.ListedAt is null).OrderBy(r => r.Usable).ToList();
-
-    /// The percentage for the icon by the clock, or null for the logo.
-    public double? TrayLeft => Settings.TrayShows switch
-    {
-        "" => null,
-        Settings.LowestLimit => Lowest.FirstOrDefault()?.Usable,
-        var key => Rows.FirstOrDefault(r => r.IsCurrent && Key(r.Account) == key)?.Usable,
-    };
 
     internal static string Key(Account account) => account.DataDir ?? Providers.Key(account.Provider) + " default";
 

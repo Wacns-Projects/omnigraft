@@ -1,0 +1,35 @@
+<UserControl x:Class="OmniGraft.App.TrayIconBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingLine x:Name="AccountsLine" Text="Accounts with an icon">
+      <Button x:Name="AccountsButton" Content="Choose…" Click="ChooseAccounts" AutomationProperties.Name="Choose the accounts with an icon by the clock" />
+    </local:SettingLine>
+    <local:SettingLine Text="Limit of the icon" IsEnabled="{Binding TrayHasLimit}">
+      <ComboBox x:Name="LimitChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayLimit}" />
+    </local:SettingLine>
+    <local:SettingLine Text="Draw it as" IsEnabled="{Binding TrayHasLimit}">
+      <ComboBox x:Name="StyleChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayStyle}" />
+    </local:SettingLine>
+    <local:SettingLine x:Name="PreviewLine" Text="How it looks now">
+      <local:SettingLine.Below>
+        <ItemsControl x:Name="Preview" Focusable="False" Margin="0,4,0,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:TrayPreview}">
+              <DockPanel Margin="0,4,0,0">
+                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="4" BorderThickness="1" Background="{Binding Back}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                  <Image Source="{Binding Picture}" Width="16" Height="16" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" SnapsToDevicePixels="True" UseLayoutRounding="True" />
+                </Border>
+                <TextBlock Text="{Binding Words}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </local:SettingLine.Below>
+    </local:SettingLine>
+  </StackPanel>
+</UserControl>

@@ -10,26 +10,37 @@ namespace OmniGraft.App;
 internal sealed class Tray : IDisposable
 {
     private readonly Forms.NotifyIcon icon;
+    /// For more accounts than one. Windows Forms numbers icons as they are made, and Windows remembers by number which ones the person keeps in sight.
+    /// So they are made only once several are wanted, or the icons of open accounts would get other numbers for everybody, and then all at the start.
+    private Forms.NotifyIcon[] more = [];
+    private readonly Action<Forms.NotifyIcon> listen;
     private readonly MainModel model;
     private readonly System.Drawing.Icon logo;
     /// What a click on the notification on screen does. Null for showing OmniGraft.
     private Action? clicked;
-    private (string Text, int Colour, System.Drawing.Size Size)? drawn;
+    private readonly Dictionary<Forms.NotifyIcon, (TrayIcon? Icon, TrayInk Ink, System.Drawing.Size Size)> drawn = [];
+
+    internal IReadOnlyList<Forms.NotifyIcon> All => [icon, .. more];
 
     public Tray(MainModel model, Action show, TrayPanel panel, Action quit)
     {
         this.model = model;
-        using var picture = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/OmniGraft.ico")).Stream;
+        using var picture = Application.GetResourceStream(new Uri("pack://application:,,,/OmniGraft;component/Assets/OmniGraft.ico")).Stream;
         logo = new System.Drawing.Icon(picture, Forms.SystemInformation.SmallIconSize);
         icon = new Forms.NotifyIcon
         {
             Icon = logo,
             Text = "OmniGraft", ContextMenuStrip = new Forms.ContextMenuStrip(), Visible = true,
         };
-        icon.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Toggle(); };
-        icon.MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Pressed(); };
-        // The first click opened the panel, and the second took it away again.
-        icon.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
+        listen = each =>
+        {
+            each.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Toggle(); };
+            each.MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Pressed(); };
+            // The first click opened the panel, and the second took it away again.
+            each.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
+        };
+        listen(icon);
+        MakeMore();
         model.UsageShown += Update;
         model.AgentAlerts.OnScreenChanged += Update;
         icon.BalloonTipClicked += (_, _) => { if (clicked is { } its) its(); else show(); };
@@ -38,34 +49,59 @@ internal sealed class Tray : IDisposable
         icon.ContextMenuStrip.Opening += (_, e) => { Fill(icon.ContextMenuStrip.Items, model, show, quit); e.Cancel = false; };
     }
 
-    /// Shows the chosen percentage, and the lowest limits when the mouse is on the icon.
-    public void Update()
+    private void MakeMore()
     {
-        icon.Text = Hint(model.Lowest, model.OnScreen);
-        (string, int, System.Drawing.Size)? wanted = null;
-        if (model.TrayLeft is { } left)
-            // Rounded the same way as in the window.
-            wanted = ($"{(model.ShowUsed ? 100 - Math.Floor(left) : Math.Floor(left)):0}", TrayPicture.Colour(left < model.RedBelow).ToArgb(),
-                Forms.SystemInformation.SmallIconSize);
-        if (wanted == drawn) return;
-        var old = icon.Icon;
-        icon.Icon = wanted is var (text, colour, size) ? TrayPicture.Draw(text, System.Drawing.Color.FromArgb(colour), size) : logo;
-        if (old != logo) old?.Dispose();
-        drawn = wanted;
+        if (!model.HasSeveralIcons || more.Length > 0) return;
+        more = [.. Enumerable.Range(1, MainModel.MostTrayIcons - 1).Select(_ => new Forms.NotifyIcon { ContextMenuStrip = icon.ContextMenuStrip })];
+        foreach (var each in more) listen(each);
     }
 
-    /// Windows allows 127 characters.
-    internal static string Hint(IEnumerable<AccountRow> lowest, string onScreen = "")
+    /// Shows the chosen limits, and says them in words when the mouse is on an icon.
+    public void Update()
     {
-        var text = onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) : "OmniGraft";
-        foreach (var row in lowest)
+        MakeMore();
+        var wanted = model.TrayIcons;
+        icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "");
+        Draw(icon, wanted.FirstOrDefault());
+        for (var i = 0; i < more.Length; i++)
         {
-            var line = $"\n{Providers.Label(row.Account.Provider)} {row.TrayText}";
-            if (text.Length + line.Length > 127) break;
-            text += line;
+            if (wanted.ElementAtOrDefault(i + 1) is not { } its) { more[i].Visible = false; continue; }
+            more[i].Text = Hint(its);
+            Draw(more[i], its);
+            more[i].Visible = true;
+        }
+    }
+
+    private void Draw(Forms.NotifyIcon icon, TrayIcon? wanted)
+    {
+        // Only what can be seen, so that it isn't drawn again for a new text.
+        var key = (wanted is null or { IsLogo: true } ? null : wanted with { Words = "", Row = null }, TrayInk.Now, Forms.SystemInformation.SmallIconSize);
+        if (drawn.TryGetValue(icon, out var last) && last == key) return;
+        var old = icon.Icon;
+        icon.Icon = key.Item1 is { } its ? TrayPicture.Draw(its, key.Now, key.SmallIconSize) : logo;
+        if (old != logo) old?.Dispose();
+        drawn[icon] = key;
+    }
+
+    /// For an icon that stands for one account: what it shows, and every limit of that account.
+    internal static string Hint(TrayIcon its, string onScreen = "") =>
+        Fit(onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) + "\n" + its.Words : its.Words, its.Shown is null || its.Row!.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
+
+    private static string Fit(string text, IEnumerable<string> lines)
+    {
+        if (text.Length > 127) return text[..126] + "…";
+        foreach (var line in lines)
+        {
+            if (text.Length + line.Length + 1 > 127) break;
+            text += "\n" + line;
         }
         return text;
     }
+
+    /// Windows allows 127 characters.
+    internal static string Hint(IEnumerable<AccountRow> lowest, string onScreen = "", string shown = "") =>
+        Fit(onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) : "OmniGraft",
+            lowest.Select(r => $"{Providers.Label(r.Account.Provider)} {r.TrayText}").Where(l => !shown.StartsWith(l, StringComparison.OrdinalIgnoreCase)).Prepend(shown).Where(l => l.Length > 0));
 
     public void Tell(string title, string text) => Tell(title, text, "", null);
 
@@ -156,10 +192,13 @@ internal sealed class Tray : IDisposable
     public void Dispose()
     {
         model.UsageShown -= Update;
-        icon.Visible = false;
         icon.ContextMenuStrip?.Dispose();
-        if (icon.Icon != logo) icon.Icon?.Dispose();
-        icon.Dispose();
+        foreach (var each in more.Prepend(icon))
+        {
+            each.Visible = false;
+            if (each.Icon != logo) each.Icon?.Dispose();
+            each.Dispose();
+        }
         logo.Dispose();
     }
 }
