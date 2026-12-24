@@ -299,7 +299,9 @@ public sealed class AgentAlertsTests
         Assert.Empty(told);
         isAsking = asks;
         if (answered) { backend.Sessions = _ => [One("a", AgentState.Working)]; await later.LookAsync(); }
-        await Task.Delay(1000);
+        // A busy PC can take much longer.
+        for (var i = 0; i < 200 && told.Count < count; i++) await Task.Delay(100);
+        if (count == 0) await Task.Delay(1000);
         Assert.Equal(count, told.Count);
     }
 
