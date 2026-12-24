@@ -101,9 +101,72 @@ internal partial class AgentsWindow : Window
 
     private void MessageKey(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control || e.Key == Key.Insert && Keyboard.Modifiers == ModifierKeys.Shift)
+        {
+            // Copied files have no text, so the box itself would do nothing.
+            if (model.CanTakeFiles(model.Selected) && FilesIn(CopiedNow()) is { Count: > 0 } files) { e.Handled = true; AddHere(files); }
+            return;
+        }
         if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Control) return;
         e.Handled = true;
         Send(sender, e);
+    }
+
+    private static IDataObject? CopiedNow()
+    {
+        // Another program can be using the clipboard.
+        try { return Clipboard.ContainsText() ? null : Clipboard.GetDataObject(); }
+        catch (System.Runtime.InteropServices.ExternalException) { return null; }
+    }
+
+    internal static IReadOnlyList<string> FilesIn(IDataObject? data)
+    {
+        try { return data?.GetDataPresent(DataFormats.FileDrop) == true && data.GetData(DataFormats.FileDrop) is string[] files ? files : []; }
+        catch (System.Runtime.InteropServices.ExternalException) { return []; }
+    }
+
+    private void AddHere(IReadOnlyList<string> files) { if (model.Selected is { } row) Add(row, files, MessageBoxText.CaretIndex); }
+
+    /// The caret goes behind them, where one goes on typing.
+    private void Add(AgentRow row, IReadOnlyList<string> files, int? at)
+    {
+        var end = model.AddFiles(row, files, at);
+        MessageBoxText.Focus();
+        MessageBoxText.CaretIndex = Math.Min(end, MessageBoxText.Text.Length);
+    }
+
+    private void ChooseFile(object sender, RoutedEventArgs e)
+    {
+        var row = model.Selected;
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Add files to the message", Multiselect = true };
+        // Another session can have been chosen by itself meanwhile, such as when this one ended.
+        if (dialog.ShowDialog(this) == true && row is not null && model.Selected == row) AddHere(dialog.FileNames);
+    }
+
+    /// The session under the mouse, or else the chosen one.
+    internal AgentRow? RowAt(object? source)
+    {
+        var at = source as DependencyObject;
+        while (at is not null and not ListBoxItem) at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at);
+        var row = (at as ListBoxItem)?.Content as AgentRow ?? model.Selected;
+        return model.CanTakeFiles(row) ? row : null;
+    }
+
+    /// Never a move, after which the other program could delete the file.
+    private void FilesOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        e.Handled = true;
+        e.Effects = RowAt(e.OriginalSource) is null ? DragDropEffects.None
+            : (e.AllowedEffects & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : e.AllowedEffects & DragDropEffects.Link;
+    }
+
+    private void FilesDropped(object sender, DragEventArgs e)
+    {
+        FilesOver(sender, e);
+        if (!e.Handled || e.Effects == DragDropEffects.None || RowAt(e.OriginalSource) is not { } row || FilesIn(e.Data) is not { Count: > 0 } files) return;
+        Activate();
+        Add(row, files, null);
     }
 
     private string said = "";

@@ -439,6 +439,37 @@ public sealed class AgentsModelTests
     }
 
     [Fact]
+    public async Task ThePlacesOfFilesGoIntoTheMessage()
+    {
+        var (a, b) = (One("a", AgentState.Working), One("b", AgentState.Working));
+        var sent = new List<string>();
+        var model = new AgentsModel(backend, () => [Home], () => now, default) { WhyNotSay = _ => new Dictionary<string, string> { [a.Key] = "" }, Say = (agent, text) => { sent.Add(text); return Task.FromResult<AgentMessage>(new ClaudeMessage(agent, text, "1") { Sent = now }); } };
+        backend.Sessions = _ => [a, b];
+        await model.LookAsync();
+        AgentRow Row(string id) => model.Rows.Single(r => r.Agent.Id == id);
+        model.Selected = Row("b");
+        // It takes none.
+        Assert.False(model.CanTakeFiles(Row("b")));
+        model.AddFiles(Row("b"), [@"C:\x.txt"]);
+        Assert.Equal("", model.Message);
+        // Dropped on the other one, which is chosen then.
+        model.AddFiles(Row("a"), [@"C:\x.txt", @"C:\my files\y.txt"], 7);
+        Assert.Equal((Row("a"), "C:\\x.txt \"C:\\my files\\y.txt\" "), (model.Selected, model.Message));
+        model.Message = "Read and fix it";
+        model.AddFiles(Row("a"), [@"C:\x.txt"], 4);
+        Assert.Equal(@"Read C:\x.txt and fix it", model.Message);
+        model.Message = "Read";
+        model.AddFiles(Row("a"), [@"C:\x.txt"]);
+        Assert.Equal(@"Read C:\x.txt ", model.Message);
+        model.AddFiles(Row("a"), [new('x', AgentsModel.LongestMessage)]);
+        Assert.Equal(@"Read C:\x.txt ", model.Message);
+        Assert.Contains("too much", model.MessageStatus);
+        Assert.Empty(sent);
+        await model.SendAsync();
+        Assert.Single(sent);
+    }
+
+    [Fact]
     public async Task OneThatClaudeHasReadLetsTheNextOneGo()
     {
         var a = One("a", AgentState.Working);

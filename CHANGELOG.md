@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.17
+
+- In the **Agents** window you can drop files on a session, paste them or choose them with **Add a file…**. That puts their places into the message, so
+  that Codex or Claude Code can read them. Nothing is sent before you send it.
+- Fixed: a missing comma in a text about a message whose end isn't known.
+
 ## 0.4.16
 
 - The **Agents** window can also send a message to a session of Claude Code that is open in a terminal. Claude reads it at its next step or when its

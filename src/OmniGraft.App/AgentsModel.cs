@@ -192,6 +192,28 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             ShowMessage();
         }
     }
+    public const int LongestMessage = 8000;
+
+    public bool CanTakeFiles(AgentRow? row) => row is { IsGone: false } && TakesMessages(row.Agent);
+
+    /// Puts the places of files into the message for that session, as words of their own. Nothing is read or sent. Hands back where they end.
+    public int AddFiles(AgentRow row, IReadOnlyList<string> files, int? at = null)
+    {
+        if (files.Count == 0 || !CanTakeFiles(row)) return at ?? 0;
+        if (Selected != row) (Selected, at) = (row, null);
+        var text = Message;
+        var place = Math.Clamp(at ?? text.Length, 0, text.Length);
+        var words = string.Join(" ", files.Select(f => f.Any(char.IsWhiteSpace) ? $"\"{f}\"" : f));
+        if (place > 0 && !char.IsWhiteSpace(text[place - 1])) words = " " + words;
+        if (place == text.Length || !char.IsWhiteSpace(text[place])) words += " ";
+        var talk = Messages.Of(row.Agent);
+        var fits = text.Length + words.Length <= LongestMessage;
+        if (fits) (talk.Problem, talk.Draft) = ("", text.Insert(place, words));
+        else talk.Problem = "That is too much for one message, so nothing was added.";
+        ShowMessage();
+        return fits ? place + words.Length : place;
+    }
+
     /// One at a time, because only when one was taken it is known what became of it. One of which nothing is known doesn't stand in the way for ever.
     public bool CanSend => !Messages.IsBusy && Talk is { Waiting: null } && !(Talk.Unsure is { Message: ClaudeMessage unsure } && !unsure.IsSilent(now())) && CanWrite && WhyNot(Selected!.Agent) is null && Message.Trim().Length > 0;
     public bool CanTakeBack => !Messages.IsBusy && Talk?.Waiting is { IsTaken: false, Message: CodexMessage };
@@ -219,7 +241,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             MessageState.Waiting => agent.State == AgentState.Waiting ? "Claude Code has it. Claude reads it after you have answered in its window." : "Claude Code has it, and Claude reads it at the next step or when this turn is over.",
             MessageState.Started => "Claude has read your message.",
             MessageState.Held => "Claude Code holds your message back, because of crossSessionInbound in its settings. Claude hasn’t seen it.",
-            MessageState.Lost when claude.IsUnsure => "It isn’t known whether Claude read your message, because its record is gone the terminal shows another conversation now, or a hook dropped a message. Look there before you send it again.",
+            MessageState.Lost when claude.IsUnsure => "It isn’t known whether Claude read your message, because its record is gone, the terminal shows another conversation now, or a hook dropped a message. Look there before you send it again.",
             MessageState.Lost when claude.IsDropped => "Claude Code dropped your message before Claude read it. It is in the box again.",
             MessageState.Lost => "The session ended before Claude read your message. It is in the box again.",
             _ => claude.IsSilent(now()) ? "It was handed over, but Claude Code’s record doesn’t show it. Look in its window before you send it again." : "Handed over to Claude Code…",

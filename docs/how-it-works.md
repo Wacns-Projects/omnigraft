@@ -614,6 +614,12 @@ session may do. After Esc in Codex it waits until you have written something the
 
 This was tried with Codex 0.163 and a made-up server, not with a signed-in account.
 
+### Files in messages
+
+Drop files on a session in the Agents window, paste files you copied, or use **Add a file…**. Only the place of each file goes into the message, such as `"C:\my files\plan.pdf"`, and nothing is sent until you send it.
+OmniGraft doesn't open the files. Codex or Claude Code reads them itself, and may ask for permission first or refuse, such as for a file outside the project.
+When OmniGraft runs as administrator, Windows doesn't let you drop files from other programs on it. Pasting and the button still work.
+
 ### Messages to Claude Code
 
 Off until you turn it on for an account under **Settings > Agents > Answer Claude Code here**. The Agents window then has the same box for its sessions that are open in a terminal.
