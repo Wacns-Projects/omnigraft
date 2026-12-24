@@ -187,6 +187,10 @@ internal sealed class Session
     private readonly MainWindow window;
     private readonly Tray tray;
     private readonly TrayPanel panel;
+
+    /// The main window with its dialogs, and the panel by the clock. Whoever uses one of them needn't be told about limits.
+    internal static bool ShowsLimits(Window one, Window main, Window panel) => one == main || one == panel || one.Owner == main;
+
     private readonly Task loaded;
     private bool quitting;
     private AskWindow? question;
@@ -231,7 +235,7 @@ internal sealed class Session
         };
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
-        model.IsInFront = () => app.Windows.OfType<Window>().Any(w => w.IsActive && (w == window || w.Owner == window));
+        model.IsInFront = () => app.Windows.OfType<Window>().Any(w => w.IsActive && ShowsLimits(w, window, panel));
         // What it is about is on that page. An update is told on every page.
         model.Alert += (title, text) =>
         {

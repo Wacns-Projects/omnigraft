@@ -84,6 +84,18 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void The_panel_by_the_clock_counts_as_OmniGraft_in_front() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        var (main, other, panel) = (new System.Windows.Window { Left = -20_000, ShowActivated = false }, new System.Windows.Window(), new TrayPanel(model, () => { }));
+        main.Show();
+        var dialog = new System.Windows.Window { Owner = main };
+        Assert.Equal((true, true, true, false), (Session.ShowsLimits(main, main, panel), Session.ShowsLimits(panel, main, panel), Session.ShowsLimits(dialog, main, panel), Session.ShowsLimits(other, main, panel)));
+        main.Close();
+    });
+
+    [Fact]
     public void An_account_that_is_not_listed_keeps_its_icon_only_while_there_is_a_place() => OnWindowThread(async () =>
     {
         var model = new MainModel(new DemoBackend());
