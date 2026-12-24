@@ -140,6 +140,27 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void A_wide_sketch_keeps_its_lines_and_scrolls_sideways() => OnWindowThread(async () =>
+    {
+        var wide = string.Join("\n", Enumerable.Repeat("+" + new string('-', 150) + "+", 40));
+        var options = new[] { new { label = "Wide", preview = wide }, new { label = "Small", preview = "[ok]" } };
+        var window = new AskWindow(AskModel.Of(AskModelTests.Request("AskUserQuestion", new { questions = new[] { new { question = "Which layout?", options } } }), "work")!, 0);
+        window.Show();
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        var all = (ScrollViewer)window.FindName("Scroller");
+        var sketches = Inside<ScrollViewer>(all).Where(s => s != all && s.Content is TextBlock).ToList();
+        Assert.Equal([true, false], sketches.Select(s => s.ScrollableWidth > 0));
+        Assert.Equal([true, false], sketches.Select(s => s.Focusable));
+        Assert.All(sketches, s => Assert.Equal(TextWrapping.NoWrap, ((TextBlock)s.Content).TextWrapping));
+        // What is over a sketch when the wheel turns must not stop the window.
+        sketches[0].RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.True(all.VerticalOffset > 0);
+        Assert.Equal(0, sketches[0].HorizontalOffset);
+        window.Close();
+    });
+
+    [Fact]
     public void A_question_takes_no_keyboard_and_goes_on_beside_a_dialog() => OnWindowThread(async () =>
     {
         var text = new TextBox();

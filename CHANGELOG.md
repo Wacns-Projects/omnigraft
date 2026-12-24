@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.12
+
+- OmniGraft now knows when Codex in a terminal waits for a permission or an answer, in the **Agents** window, `omnigraft agents`,
+  notifications and dots. It reads the title of the terminal and changes no settings. In the ChatGPT app it can’t be told.
+- **Go to its window** also finds the right one when Codex runs in several.
+- A wide sketch in a question of Claude Code keeps its lines, and scrolls sideways.
+
 ## 0.4.11
 
 - Fixed: checking the limits of Antigravity could interrupt a conversation of its command that waited for your permission,
