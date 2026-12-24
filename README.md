@@ -43,7 +43,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
   often they are read.
 - See credits and extra spending, where Claude or ChatGPT reports them.
 - Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
-- Check every limit from a small panel near the clock.
+- Check every limit from a small panel near the clock, also with a shortcut key of your choice, or keep a small window with them on screen.
 - Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
 - Be told when a limit is low, used up or back, at levels you choose for each account, or when you use it too fast.
 - Hold notifications back in quiet hours, choose their sound, or run a program of your own.

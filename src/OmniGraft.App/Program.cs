@@ -208,6 +208,10 @@ internal sealed class Session
         // The demo's accounts aren't real, so nothing by the clock should stand for them.
         var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
         model.Polled += accounts.Update;
+        var key = new HotKey(panel.ToggleByKey);
+        model.UsageKey.Start(key.Take);
+        Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); return Task.CompletedTask; });
+        app.Exit += (_, _) => key.Dispose();
         app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); };
         app.SessionEnding += (_, _) => { quitting = true; model.ClaudeUpdates.Stop(); };
         app.DispatcherUnhandledException += (_, e) =>
@@ -277,6 +281,7 @@ internal sealed class Session
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(Show), null, Timeout.Infinite, executeOnlyOnce: false);
         if (!background) Show();
+        MiniWindow.Follow(model, () => quitting);
         loaded = model.LoadAsync();
         _ = Start();
         if (pipe is not null)
@@ -416,6 +421,7 @@ internal static class Screenshot
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         ShowUpdate(model, view);
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
+            "usage-settings" => ShownAt(new(model), p => p.Look), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.

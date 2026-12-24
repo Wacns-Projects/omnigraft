@@ -47,8 +47,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.4 | Limits in the terminal | Done |
 | 0.5.5 | One window, sorted by subject | Done |
 | 0.5.6 | Smarter alerts | Done |
+| 0.5.7 | Limits always in sight | Done |
 | 0.5 | Claude extras | 21 |
-| 0.6 | Widgets and smarter alerts | 12 |
+| 0.6 | Widgets and smarter alerts | 10 |
 | 0.7 | Account care and moving to another PC | 53 |
 | 0.8 | The app itself | 44 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -381,6 +382,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Alert sounds, mute and quiet times**: Chooses and plays a sound of Windows, mutes every sound, and holds notifications back in your quiet hours to show them afterwards.
 - [x] **Run your own program on a limit event**: Starts a program you choose each time OmniGraft tells you something about a limit. Off until you choose one.
 
+## 0.5.7: Limits always in sight
+
+- [x] **Small floating usage window**: Keeps a small window with the lowest or chosen limits on screen. It can be moved, resized and pinned above other windows.
+- [x] **Shortcut key to show usage**: A key combination of your choice shows the limits by the clock from any program and hides them again. Off at first.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -412,10 +418,8 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Own sound files, and quiet while you look**: Takes a sound file of your own for notifications about limits, and holds them back while OmniGraft is in front.
 - [ ] **Tray icon styles and contents** *(partly there)*: Adds bars and rings to the logo and the percentage, and lets you choose the limit or show an icon for several accounts.
 - [ ] **Usage of the app in front on the taskbar**: Shows the account you are using, its limits and its chat title beside the clock, or in the tray icon.
-- [ ] **Small floating usage window**: Keeps a small always-visible window with chosen limits, which can be pinned and resized.
 - [ ] **Edge panel with usage rings**: Shows a slim panel at a chosen screen edge with a ring per account, details on hover, and its own size and look.
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
-- [ ] **Shortcut key to show usage**: A key combination opens or refreshes the usage view from anywhere.
 - [ ] **Set up the status line from the window**: Shows the lines to copy for each account without a terminal, and also works for agy when OmniGraft's folder has a space in its name.
 - [ ] **Ask an assistant about your usage**: Lets Claude or Codex look up your usage figures.
 - [ ] **Service status**: Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages.

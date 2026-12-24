@@ -23,7 +23,7 @@
       <!-- A new category only needs to be added here. How a line is made is told in SettingLine.cs. -->
       <Grid x:Name="Categories" MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,0,24,0">
         <local:SettingCategory x:Name="Look" Title="Look" Icon="&#xE790;">
-          <local:SettingCard Heading="Theme and icon">
+          <local:SettingCard Heading="Light or dark">
             <local:SettingLine Text="_Theme">
               <ComboBox x:Name="ThemeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">
                 <ComboBoxItem Content="Same as Windows" Tag="{x:Static local:Theme.System}" />
@@ -31,8 +31,19 @@
                 <ComboBoxItem Content="Dark" Tag="{x:Static local:Theme.Dark}" />
               </ComboBox>
             </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="By the clock">
             <local:SettingLine Text="Icon by the cloc_k shows">
               <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
+            </local:SettingLine>
+            <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
+          </local:SettingCard>
+          <local:SettingCard Heading="Mini window">
+            <local:SettingLine Text="Keep a small window with limits on screen" Note="Also in the menu of the icon by the clock">
+              <CheckBox x:Name="MiniChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowMini}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Limits in the mini window" Note="The lowest of each account, unless you choose others">
+              <Button Content="Choose…" Click="ChooseMiniLimits" AutomationProperties.Name="Choose the limits in the mini window" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Accounts">

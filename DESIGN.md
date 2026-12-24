@@ -14,6 +14,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 | **Agents** | Sessions that are open now, and answering them |
 | **Subscriptions** | The person's own list of plans and payments |
 | **Settings** | Choices that are made once, in categories |
+| **Mini window** | A few limits that stay on screen beside other programs. Nothing to do there but choose them |
 
 - **Something to do with one account** goes in the list in `AccountsPage.MakeActions`, with a group: Open, Limits, Account, Arrange or Remove. It is then in the menu and in the details pane by itself.
 - **A choice** goes in one category of Settings, on a line with a name, a short explanation and its control on the right.

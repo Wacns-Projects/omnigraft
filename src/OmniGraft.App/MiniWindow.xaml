@@ -1,0 +1,81 @@
+<Window x:Class="OmniGraft.App.MiniWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        x:Name="Self" Title="Usage" SizeToContent="Height" ShowInTaskbar="False" ShowActivated="False" WindowStartupLocation="Manual"
+        Topmost="{Binding MiniOnTop}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- The time of a reset has room only in a wide window. Otherwise it is in the hint. -->
+      <DataTemplate DataType="{x:Type local:LimitRow}">
+        <Grid Margin="0,2" ToolTip="{Binding Spoken}" Background="Transparent" Loaded="LineCame" Unloaded="LineWent">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" SharedSizeGroup="MiniName" />
+            <ColumnDefinition Width="*" MinWidth="30" />
+            <ColumnDefinition Width="Auto" SharedSizeGroup="MiniLeft" />
+            <ColumnDefinition Width="Auto" SharedSizeGroup="MiniResets" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Text="{Binding Name}" FontSize="12" MaxWidth="{Binding NameWidth, ElementName=Self}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+          <ProgressBar Grid.Column="1" Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}" AutomationProperties.Name="{Binding Spoken}" />
+          <TextBlock Grid.Column="2" Text="{Binding LeftText}" FontSize="12" Margin="10,0,0,0">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsLow}" Value="True">
+                    <Setter Property="FontWeight" Value="SemiBold" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+          <TextBlock Grid.Column="3" Text="{Binding Resets}" Style="{StaticResource Quiet}" Margin="10,0,0,0" TextWrapping="NoWrap"
+                     Visibility="{Binding IsWide, ElementName=Self, Converter={StaticResource Shown}}" />
+        </Grid>
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type local:MiniAccount}">
+        <StackPanel Margin="0,0,0,12">
+          <DockPanel Margin="0,0,0,4">
+            <Border DockPanel.Dock="Left" Width="20" Height="20" CornerRadius="5" Margin="0,0,8,0" Style="{StaticResource AppTile}">
+              <TextBlock Text="{Binding Letter}" FontSize="12" Style="{StaticResource AppLetter}" />
+            </Border>
+            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" AutomationProperties.HeadingLevel="Level2" />
+          </DockPanel>
+          <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
+          <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" AutomationProperties.HelpText="{Binding Details}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+        </StackPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+    <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="12,0,8,8">
+      <Button x:Name="ChooseButton" DockPanel.Dock="Right" Click="ChooseLimits" Width="32" Height="28" Padding="0" Margin="4,0,0,0" ToolTip="Choose limits" AutomationProperties.Name="Choose the limits in this window">
+        <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" />
+      </Button>
+      <ToggleButton x:Name="PinButton" DockPanel.Dock="Right" IsChecked="{Binding MiniOnTop}" Width="32" Height="28" Padding="0" ToolTip="Keep above other windows" AutomationProperties.Name="Keep above other windows">
+        <TextBlock>
+          <TextBlock.Style>
+            <Style TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+              <Setter Property="Text" Value="&#xE718;" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding MiniOnTop}" Value="True">
+                  <Setter Property="Text" Value="&#xE841;" />
+                  <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </ToggleButton>
+    </DockPanel>
+    <!-- By itself, Tab passes a list by, and nothing in it takes the keyboard. -->
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="True" AutomationProperties.Name="Limits">
+      <StackPanel Margin="12,12,12,0">
+        <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Margin="0,0,0,8" />
+        <ItemsControl x:Name="List" Focusable="False" Grid.IsSharedSizeScope="True" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>
