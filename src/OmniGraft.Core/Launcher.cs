@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using System.Text;
 
 namespace OmniGraft.Core;
 
@@ -33,6 +34,13 @@ public static class Launcher
 
     public static LaunchPlan CliPlan(Account account, string exe, IReadOnlyList<string> args) =>
         new(exe, args, account.IsDefault ? Unredirected() : Isolated(account));
+
+    /// In a terminal, Codex starts a server in the background by itself and talks to it through a file in the account's folder. Windows allows that file's
+    /// path fewer than 108 bytes. When it has more, Codex gives up after some seconds, so it is told to do without. A version that doesn't know this setting ignores it.
+    internal static IReadOnlyList<string> ForTerminal(Account account, IReadOnlyList<string> args) =>
+        account is { IsDefault: false, Provider: Provider.ChatGpt, HomeDir: { } home }
+        && Encoding.UTF8.GetByteCount(Path.Combine(home, "app-server-control", "app-server-control.sock")) >= 108
+            ? ["-c", "features.daemon_auto_start=false", .. args] : args;
 
     /// In a terminal that belongs to one account, variables that lead to its folders would
     /// send every other account, the default included, to the same place.
@@ -236,7 +244,7 @@ public static class Launcher
         var exe = Apps.Cli(account.Provider);
         Prepare(account);
         using var login = LoginUse.Share(account);
-        var start = StartInfo(CliPlan(account, exe, args));
+        var start = StartInfo(CliPlan(account, exe, ForTerminal(account, args)));
         start.WorkingDirectory = Environment.CurrentDirectory;
         ConsoleCancelEventHandler leaveToChild = (_, e) => e.Cancel = true;
         Console.CancelKeyPress += leaveToChild;

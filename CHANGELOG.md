@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.14
+
+- Fixed: Codex closed by itself after some seconds in Windows Terminal when the name of its account was long. Its background server can’t
+  work in a folder with such a long path, so OmniGraft now starts Codex without it there.
+- Known: when you start `codex` normally, it often runs in that background server. OmniGraft then can’t see yet that it waits for you, and
+  offers no box for messages. `codex --no-daemon` works without the server.
+
 ## 0.4.13
 
 - The **Agents** window can send a message to a session of Codex that is open in a terminal. Codex starts on it when its turn is over. You see

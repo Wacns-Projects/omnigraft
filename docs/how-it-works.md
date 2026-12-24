@@ -577,7 +577,9 @@ themselves and the title of Codex's terminal, changes no setting of theirs, send
   `thread-writer-locks` open, without opening it, and looks at the title of that one's console. It uses nothing else from there and saves no title. A small process of OmniGraft
   (`omnigraft consoles`) does it, because Windows ends every program that is in a console when that is closed. It ends when it isn't used for a minute.
   Without such a title, Codex can still be waiting: for an answer to a plan or to a question left open at the end of a turn, in the ChatGPT app, with a title you changed in Codex's settings,
-  or when the session runs in a server of Codex or as administrator. It then counts as before. This was tried with Codex 0.163 in Windows Terminal and in the older console window. A finished one stays in the list for an hour, or for as long as it asks. One that has written
+  when Codex runs as administrator, or when the session runs in Codex's background server. It then counts as before. Codex 0.163 uses that server by itself when you start `codex` in Windows Terminal,
+  and `codex --no-daemon` works without it. OmniGraft can't look into it yet, so such a session gets no box for messages either, and stays in the list for a while after its terminal was closed.
+  This was tried with `codex --no-daemon` 0.163 in Windows Terminal and in the older console window. A finished one stays in the list for an hour, or for as long as it asks. One that has written
   nothing for an hour in the middle of a turn is listed as "State unknown", because it may have been closed.
 - **Antigravity** isn't listed yet. Its list of conversations has a state, but OmniGraft hasn't been tried with one that is at work.
 
