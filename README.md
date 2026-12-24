@@ -45,7 +45,8 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
 - Check every limit from a small panel near the clock.
 - Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
-- Be told when a limit is low, used up or back.
+- Be told when a limit is low, used up or back, at levels you choose for each account, or when you use it too fast.
+- Hold notifications back in quiet hours, choose their sound, or run a program of your own.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
@@ -281,6 +282,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - A file you export has the names, groups and notes of your accounts, and anyone who has it can read them. ChatGPT
   logins go into it only if you ask, and then the whole file is encrypted with your password. OmniGraft sends the file
   nowhere and doesn't keep the password.
+- If you choose a program of your own under **Settings > Notifications**, OmniGraft starts it each time it tells you something about a limit,
+  and hands it the name of the account and the figures. What it does with them is up to that program.
 - To check for updates, the installed app asks GitHub for this project's releases. As
   with any download, GitHub sees your IP address. Nothing about you or your accounts is
   added, and you can turn the check off.

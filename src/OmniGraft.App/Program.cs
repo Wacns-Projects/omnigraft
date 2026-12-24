@@ -225,13 +225,23 @@ internal sealed class Session
             model.SaveSettings();
             tray.Tell("OmniGraft is still running", "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
         };
+        model.PlaySound = Tray.Play;
         // What it is about is on that page. An update is told on every page.
-        model.Alert += (title, text) => tray.Tell(title, text, "", () => { Show(); window.GoTo(title == MainModel.BudgetReached ? Place.Usage : Place.Accounts); });
-        model.AgentAlerts.Told += (title, text, agents) => tray.Tell(title, text, model.Settings.AgentSound, async () =>
+        model.Alert += (title, text) =>
         {
-            // One session has a window of its own to go to. For more, or when it isn't found, there is the list.
-            if (agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
-        });
+            var about = model.AlertIsAbout;
+            tray.Tell(title, text, WindowsSounds.PathOf(model.Settings.LimitSound), () => { Show(); if (about == Place.Agents) window.ShowAgents(); else window.GoTo(about); });
+        };
+        Every(TimeSpan.FromSeconds(15), () => { model.TellHeld(); return Task.CompletedTask; });
+        model.AgentAlerts.Told += (title, text, agents) =>
+        {
+            if (model.HoldsBack(title, text, keep: false, Place.Agents)) return;
+            tray.Tell(title, text, model.Settings.AgentSound, async () =>
+            {
+                // One session has a window of its own to go to. For more, or when it isn't found, there is the list.
+                if (agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
+            });
+        };
         Every(TimeSpan.FromSeconds(4), model.AgentAlerts.LookAsync);
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
         var signal = new SessionSignal();
@@ -294,7 +304,7 @@ internal sealed class Session
         if (current is null || quitting) return;
         question = new(current, model.Asks.Others);
         question.Show();
-        Tray.Play(model.Settings.AgentSound);
+        Tray.Play(model.Heard(model.Settings.AgentSound));
     }
 
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
@@ -405,13 +415,19 @@ internal static class Screenshot
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         ShowUpdate(model, view);
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);
         var root = (FrameworkElement)window.FindName("Root");
+        // Windows keeps a window about as small as the screen, unless it is told a larger size in answer to WM_GETMINMAXINFO.
+        if (size is not null) System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle()).AddHook((nint _, int message, nint _, nint sizes, ref bool _) =>
+        {
+            if (message == 0x24) { Marshal.WriteInt32(sizes, 32, 10_000); Marshal.WriteInt32(sizes, 36, 10_000); }
+            return 0;
+        });
         if (size is { } wanted) (window.Width, window.Height) = (wanted.Width, wanted.Height);
         var page = (window as MainWindow)?.Page;
         window.Show();
@@ -439,6 +455,13 @@ internal static class Screenshot
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         Picture.Save(Picture.Render(root, new(root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale), Sharpness), path);
         window.Close();
+    }
+
+    private static MainWindow ShownAt(MainWindow window, Func<SettingsPage, SettingCategory> category)
+    {
+        var page = (SettingsPage)window.Go(Place.Settings);
+        page.Choose(category(page));
+        return window;
     }
 
     private static MainWindow Shown(MainWindow window, Place place) { window.Go(place); return window; }

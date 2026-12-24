@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.6
+
+- Choose at which levels you are told that a limit is low, for every account and for each, and apart for 5-hour and longer limits. You can have several, such as below 50%, 20% and 5%.
+  They are under **Settings > Notifications > Levels…**. Until you choose there, the one level you set before counts for all.
+- OmniGraft can also tell you when you use a limit too fast to last until its reset, when at least half of a weekly limit is left on its last day,
+  and 2 days before a saved reset of ChatGPT expires. All three are off at first.
+- Quiet hours hold notifications back and show them together afterwards, with the time they are from. Nothing makes a sound meanwhile.
+- Choose the sound of notifications among those of Windows and play it, or mute every sound of OmniGraft.
+- Run a program of your own each time OmniGraft tells you something about a limit. It is off until you choose one, and finds in environment variables what happened.
+- A click on a notification that was held back opens the page it is about.
+
 ## 0.5.5
 
 - Everything is in one window now, sorted by subject. The menu at the left has **Accounts**, **Usage and cost**, **Conversations**, **Agents**, **Subscriptions** and **Settings**.

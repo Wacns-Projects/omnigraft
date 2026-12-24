@@ -100,7 +100,7 @@ public sealed partial class TokensWindowTests
             passed.Add(AutomationProperties.GetName(at));
             at.MoveFocus(new(FocusNavigationDirection.Next));
         }
-        Assert.Equal(["Notifications", "Tell me when a limit is low", "Tell me when it is used up", "Tell me when a used-up limit is back", "Show the settings of agents"], passed);
+        Assert.Equal(["Notifications", "Tell me when a limit is low", "Levels for each account and kind of limit", "Tell me when a limit is used up", "Tell me when a used-up limit is back"], passed);
         window.Close();
     });
 

@@ -98,7 +98,7 @@ public class AppTests
             Write("""{ "AlertBelow": 20, "CheckForUpdates": false, "ToldAboutTray": true, "Alerted": { "a|Weekly": null } }""");
             var old = Settings.Load(folder);
             Assert.Equal((20, false, true, Theme.System, true, ""), (old.AlertBelow, old.CheckForUpdates, old.ToldAboutTray, old.Theme, old.ShowPace, old.TrayShows));
-            Assert.True(old.Alerted.ContainsKey("a|Weekly"));
+            Assert.True(old.Alerted.ContainsKey("a|Weekly|below 20"));
             Write("""{ "AlertBelow": 5, "Theme": "Purple", "ShowUsed": "yes", "HideEmails": true, "TrayShows": null, "GroupChats": 7, "ShowConversations": 1 }""");
             var bad = Settings.Load(folder);
             Assert.Equal((5, Theme.System, false, true, ""), (bad.AlertBelow, bad.Theme, bad.ShowUsed, bad.HideEmails, bad.TrayShows));
@@ -503,9 +503,9 @@ public class AppTests
         try
         {
             Assert.Equal(10, Settings.Load(folder).AlertBelow);
-            new Settings { AlertBelow = 20, ToldAboutTray = true, Alerted = { ["a|Weekly"] = Now } }.Save(folder);
+            new Settings { AlertBelow = 20, ToldAboutTray = true, Alerted = { ["a|Weekly|below 20"] = Now } }.Save(folder);
             var read = Settings.Load(folder);
-            Assert.Equal((20, true, Now), (read.AlertBelow, read.ToldAboutTray, read.Alerted["a|Weekly"]));
+            Assert.Equal((20, true, Now), (read.AlertBelow, read.ToldAboutTray, read.Alerted["a|Weekly|below 20"]));
             File.WriteAllText(Path.Combine(folder, "settings.json"), "{ oops");
             Assert.Equal(10, Settings.Load(folder).AlertBelow);
             File.WriteAllText(Path.Combine(folder, "settings.json"), """{ "AlertBelow": 73, "Alerted": null }""");

@@ -67,16 +67,13 @@ internal sealed class Tray : IDisposable
         return text;
     }
 
-    public void Tell(string title, string text)
-    {
-        clicked = null;
-        icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None);
-    }
+    public void Tell(string title, string text) => Tell(title, text, "", null);
 
-    /// The sound is as in Settings.AgentSound.
-    public void Tell(string title, string text, string sound, Action click)
+    /// The sound is as in Settings.AgentSound, and left out while it should be quiet.
+    public void Tell(string title, string text, string sound, Action? click)
     {
         clicked = click;
+        sound = model.Heard(sound);
         // Without a way to be quiet, the usual sound is better than no notification.
         if (sound.Length == 0 || !Quietly(icon, title, text)) { icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None); return; }
         Play(sound);

@@ -20,6 +20,15 @@ public static class Forecast
     public static bool Lasts(Limit limit, DateTimeOffset now) =>
         Passed(limit, now) >= TooEarly && limit.Remaining is > 0 and < 100 && RunsOut(limit, now) is null;
 
+    /// Whether it is worth a warning that the limit runs out before its reset: not for the first questions in a window, and not when it nearly lasts.
+    public static bool IsTooFast(Limit limit, DateTimeOffset now) =>
+        limit.Remaining <= 80 && Passed(limit, now) >= 0.1 && limit.Resets - RunsOut(limit, now) >= limit.Window / 10;
+
+    /// Whether at least half is left shortly before the reset: a day for a week, less for a shorter window. A 5-hour limit always resets soon, so that says nothing.
+    public static bool IsMuchLeft(Limit limit, DateTimeOffset now) =>
+        limit is { Extra: false, Remaining: >= 50, Window: { } window } && window >= TimeSpan.FromDays(1) && Started(limit, now) is not null
+        && limit.Resets - now <= (window / 7 < TimeSpan.FromDays(1) ? window / 7 : TimeSpan.FromDays(1));
+
     /// The percentage that would be left if the limit were used evenly up to its reset.
     public static double? EvenPace(Limit limit, DateTimeOffset now) => (1 - Passed(limit, now)) * 100;
 

@@ -192,13 +192,14 @@ internal sealed class FakeBackend : IBackend
     public string? Organisation { get; set; }
     /// Of the 5-hour limit, in percent.
     public double Left { get; set; } = 6;
+    public SavedResets? Saved { get; set; }
     /// By account, in place of the two that everyone has.
     public Dictionary<string, List<Limit>> Limits { get; } = [];
     public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
     {
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
-        return UsageProblem is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan) { Source = Source, Who = Source == LimitSource.App ? Organisation : null, Allowance = Allowance };
+        return UsageProblem is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = Source, Who = Source == LimitSource.App ? Organisation : null, Allowance = Allowance };
     }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
@@ -273,6 +274,10 @@ internal sealed class FakeBackend : IBackend
     public List<string> LogLines { get; } = [];
     public void LogUsage(string line) { lock (LogLines) LogLines.Add(line); }
     public void ShowUsageLog() => throw new GraftException("Nothing has been written yet.");
+    /// The events the person's program was started for. None is really started.
+    public List<LimitEvent> LimitEvents { get; } = [];
+    public Func<int?> CommandEnds { get; set; } = () => 0;
+    public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) { lock (LimitEvents) LimitEvents.Add(what); return Task.FromResult(CommandEnds()); }
     public Settings LoadSettings() => settings;
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }

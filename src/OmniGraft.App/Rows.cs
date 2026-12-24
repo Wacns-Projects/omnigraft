@@ -159,6 +159,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string? Shares => account.Paused ? null : signIn?.Allowance ?? Allowance;
     public AccountRow? SharesWith { get; set; }
     /// The entry for the same account that shows the limits in place of this one.
+    /// The entry whose levels count for the account that both use. Only one of them is read, so without this it would depend on which.
+    public AccountRow? LevelsAt { get; set; }
     public AccountRow? ListedAt { get => listedAt; set { if (listedAt != value) { listedAt = value; Changed(""); } } }
     /// Which other entries are signed in to the same account, when its limits are listed once.
     public string SharedText { get => sharedText; set { if (sharedText != value) { sharedText = value; Changed(""); } } }

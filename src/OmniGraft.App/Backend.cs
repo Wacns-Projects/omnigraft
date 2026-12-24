@@ -207,6 +207,8 @@ internal interface IBackend
     void ShowUsageLog();
 
     Settings LoadSettings();
+    /// Runs the person's own program, as in LimitCommand.
+    Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel);
     void SaveSettings(Settings settings);
     /// Whether Windows opens links to conversations with this app.
     void OfferLinks(bool on);
@@ -547,6 +549,7 @@ internal sealed class LiveBackend : IBackend
         Process.Start(new ProcessStartInfo(Log.Place) { UseShellExecute = true })?.Dispose();
     }
 
+    public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) => LimitCommand.RunAsync(program, arguments, what, cancel);
     public Settings LoadSettings() => Settings.Load(store.Root);
     public void SaveSettings(Settings settings) => settings.Save(store.Root);
 

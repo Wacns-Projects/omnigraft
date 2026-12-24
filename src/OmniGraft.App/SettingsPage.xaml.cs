@@ -47,7 +47,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); return; }
+            if (IsVisible) { ShowTrayChoices(); _ = model.LookForCommandAsync(); return; }
             Keep();
             LogProblem.Text = "";
         };
@@ -102,6 +102,10 @@ internal partial class SettingsPage : AppPage
     }
 
     private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = Host }.ShowDialog();
+
+    private void ShowLevels(object sender, RoutedEventArgs e) => new LevelsDialog(model) { Owner = Host }.ShowDialog();
+    private void ShowCommand(object sender, RoutedEventArgs e) => new CommandDialog(model) { Owner = Host }.ShowDialog();
+    private void TrySound(object sender, RoutedEventArgs e) => model.TryLimitSound();
 
     private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = Host }.ShowDialog();
 

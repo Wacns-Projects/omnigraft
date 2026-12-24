@@ -45,6 +45,25 @@ internal sealed class Settings
     public int AmberBelow { get; set; } = 30;
     public bool AlertWhenUsedUp { get; set; } = true;
     public bool AlertWhenBack { get; set; } = true;
+    /// Levels of their own for accounts, and for limits of a day or more.
+    public List<OwnLevel> OwnLevels { get; set; } = [];
+    public bool AlertWhenTooFast { get; set; }
+    public bool AlertWhenMuchLeft { get; set; }
+    public bool AlertBeforeExpiry { get; set; }
+    /// The sound of the other notifications: "" for that of Windows, Silent, or one of WindowsSounds.
+    public string LimitSound { get; set; } = "";
+    public bool MuteSounds { get; set; }
+    /// Minutes after midnight.
+    public bool QuietAtNight { get; set; }
+    public int QuietFrom { get; set; } = 22 * 60;
+    public int QuietTo { get; set; } = 7 * 60;
+    /// Notifications that wait for the end of the quiet hours.
+    public List<HeldNotice> Held { get; set; } = [];
+    /// The person's own program for limit events. It is chosen in the window only: no file, link or option brings one.
+    public bool RunsCommand { get; set; }
+    public string CommandProgram { get; set; } = "";
+    /// One on each line.
+    public string CommandArguments { get; set; } = "";
     /// Both off at first, because they read the records of the sessions all the time.
     public bool AlertWhenAgentWaits { get; set; }
     public bool AlertWhenAgentIsDone { get; set; }
@@ -116,10 +135,19 @@ internal sealed class Settings
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
         if (!AmberChoices.Contains(settings.AmberBelow)) settings.AmberBelow = 30;
+        LowUsage.MoveMarks(settings);
         settings.BudgetTold ??= "";
         settings.Installing ??= "";
         settings.AgentSound ??= "";
         settings.WarnOfWords ??= "";
+        settings.OwnLevels = (settings.OwnLevels ?? []).Where(l => l is { Account: not null } && Levels.Choices.Contains(l.Below)).ToList();
+        if (settings.LimitSound is null || !WindowsSounds.IsKnown(settings.LimitSound)) settings.LimitSound = "";
+        // The window offers every half hour.
+        if (settings.QuietFrom is < 0 or >= 1440 || settings.QuietFrom % 30 != 0) settings.QuietFrom = 22 * 60;
+        if (settings.QuietTo is < 0 or >= 1440 || settings.QuietTo % 30 != 0) settings.QuietTo = 7 * 60;
+        settings.Held = (settings.Held ?? []).Where(h => h is { Title: not null, Text: not null } && Enum.IsDefined(h.About) && h.Times?.Contains(null!) != true).ToList();
+        settings.CommandProgram ??= "";
+        settings.CommandArguments ??= "";
         settings.WarnOfCost = Math.Clamp(settings.WarnOfCost, 0, 1000);
         settings.HiddenApps = (settings.HiddenApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         // An app that OmniGraft got since then comes last.

@@ -34,8 +34,8 @@ public sealed partial class TokensWindowTests
         Assert.Null(await model.RenameAsync(row, "office"));
         page.Visibility = Visibility.Visible;
         await Idle(window);
-        Assert.Equal(model.TrayChoices, page.TrayChoice.Items.Cast<KeyValuePair<string, string>>());
-        Assert.Contains(page.TrayChoice.Items.Cast<KeyValuePair<string, string>>(), c => c.Value.EndsWith("office"));
+        Assert.Equal(model.TrayChoices, page.TrayChoice.Items.Cast<Choice<string>>());
+        Assert.Contains(page.TrayChoice.Items.Cast<Choice<string>>(), c => c.Value.EndsWith("office"));
         Assert.Equal(MainModel.Key(row.Account), model.TrayShows);
         Assert.Equal(model.TrayShows, page.TrayChoice.SelectedValue);
         window.Close();

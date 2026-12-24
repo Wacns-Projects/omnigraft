@@ -29,6 +29,9 @@ Anyone who can sign in to your Windows account can use them too.
 **Settings > Agents > Answer agents here** lets you allow what an agent wants to run. A program running as your
 Windows user can fake such a question, or an answer to one. It could change the settings of Claude Code or Codex just as well.
 
+**Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
+`.omnigraft\settings.json`, which a program running as your Windows user could change.
+
 Antigravity sign-ins for extra accounts are kept in a file and not in Windows
 Credential Manager. Do not share, sync or upload `%USERPROFILE%\.omnigraft`.
 

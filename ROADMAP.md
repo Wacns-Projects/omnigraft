@@ -46,8 +46,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.3 | Sign in from the window | Done |
 | 0.5.4 | Limits in the terminal | Done |
 | 0.5.5 | One window, sorted by subject | Done |
+| 0.5.6 | Smarter alerts | Done |
 | 0.5 | Claude extras | 21 |
-| 0.6 | Widgets and smarter alerts | 15 |
+| 0.6 | Widgets and smarter alerts | 12 |
 | 0.7 | Account care and moving to another PC | 53 |
 | 0.8 | The app itself | 44 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -372,6 +373,14 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Smaller windows in groups**: Those for limits, prices, folders, import, export and answers have headings and cards. The long explanations for answering agents are folded.
 - [x] **A tidier panel near the clock**: Accounts stand under their app, with the tightest or pinned limit first.
 
+## 0.5.6: Smarter alerts
+
+- [x] **Several alert levels, per account**: Sets own warning levels for each account and for 5-hour and longer limits, and more than one if you like.
+- [x] **Alerts for using too fast or too little**: Warns when the current pace will use up a limit early, or when at least half of a weekly limit is left on its last day. Off at first.
+- [x] **Alert before a saved reset expires**: Tells you 2 days ahead that a limit reset saved by ChatGPT will be lost. Off at first.
+- [x] **Alert sounds, mute and quiet times**: Chooses and plays a sound of Windows, mutes every sound, and holds notifications back in your quiet hours to show them afterwards.
+- [x] **Run your own program on a limit event**: Starts a program you choose each time OmniGraft tells you something about a limit. Off until you choose one.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -398,11 +407,9 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.6: Widgets and smarter alerts
 
-- [ ] **Several alert levels, per account** *(partly there)*: Sets own warning levels for each account and for the 5-hour and weekly limits.
-- [ ] **Alerts for using too fast or too little**: Warns when the current pace will use up a limit early, or when much is left shortly before a reset.
-- [ ] **Alert before a saved reset or sign-in expires**: Warns ahead of a saved limit reset or an account's sign-in running out.
+- [ ] **Alert before a sign-in expires**: Warns ahead of an account's sign-in running out. The apps renew short ones themselves, so only for a real end.
 - [ ] **Alerts by message service**: Sends limit alerts through a messaging service.
-- [ ] **Alert sounds, mute and quiet times**: Chooses and tests sounds, mutes them, and holds alerts for the window in front or during quiet hours.
+- [ ] **Own sound files, and quiet while you look**: Takes a sound file of your own for notifications about limits, and holds them back while OmniGraft is in front.
 - [ ] **Tray icon styles and contents** *(partly there)*: Adds bars and rings to the logo and the percentage, and lets you choose the limit or show an icon for several accounts.
 - [ ] **Usage of the app in front on the taskbar**: Shows the account you are using, its limits and its chat title beside the clock, or in the tray icon.
 - [ ] **Small floating usage window**: Keeps a small always-visible window with chosen limits, which can be pinned and resized.
@@ -412,7 +419,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Set up the status line from the window**: Shows the lines to copy for each account without a terminal, and also works for agy when OmniGraft's folder has a space in its name.
 - [ ] **Ask an assistant about your usage**: Lets Claude or Codex look up your usage figures.
 - [ ] **Service status**: Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages.
-- [ ] **Run your own command on a limit event**: Starts a command you choose when a limit runs low or comes back.
 
 ## 0.7: Account care and moving to another PC
 
@@ -426,7 +432,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Recycle bin for deleted accounts**: Bring back an account you deleted by mistake.
 - [ ] **Notice the same account added twice** *(partly there)*: Says so for Claude too. ChatGPT entries already say when they share one allowance, and a ChatGPT login isn't imported a second time.
 - [ ] **Tell workspaces of one login apart** *(partly there)*: Keeps personal and team workspaces under one email as separate, clearly marked accounts and warns if the login lands in the wrong one.
-- [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks and choosing its Claude sign-in are already there.
+- [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks, choosing its Claude sign-in and its own alert levels are already there.
 - [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
 - [ ] **Act on several accounts at once**: Select many accounts to refresh, tag, turn off or delete them, or clear out those in a certain state.
 - [ ] **Icon, colour and initials for each account** *(partly there)*: Pick a colour, picture or initials so accounts are easy to tell apart.

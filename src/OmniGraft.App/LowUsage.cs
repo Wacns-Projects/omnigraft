@@ -2,10 +2,10 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-internal enum UsageAlert { Low, UsedUp, Back }
+internal enum UsageAlert { Low, UsedUp, Back, TooFast, MuchLeft }
 
 /// <summary>Decides when to speak up about a limit: once per account, limit and reset window
-/// for each of low, used up and back again.</summary>
+/// for each of low, used up, back again, used too fast and much left.</summary>
 internal static class LowUsage
 {
     // Services report the same reset a few seconds apart on each read.
@@ -13,39 +13,82 @@ internal static class LowUsage
     /// Less than this could be a rounding difference between two readings.
     private const double TrulyBack = 5;
 
-    private const string UsedUpMark = "|used up";
+    private const string UsedUpMark = "|used up", TooFastMark = "|too fast", MuchLeftMark = "|much left", SavedResetMark = "|saved reset", LevelMark = "|below ";
+    private static readonly int[] Percentages = Levels.Choices.SelectMany(Levels.Of).Distinct().ToArray();
 
-    public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now)
+    public static UsageAlert? Check(Settings settings, string account, Limit limit, DateTimeOffset now, IReadOnlyList<int>? levels = null)
     {
-        if (settings.AlertBelow == 0) return null;
+        levels ??= General(settings);
+        if (levels.Count == 0) return null;
         var usedUp = account + "|" + limit.Name + UsedUpMark;
-        var low = Due(settings, account, limit, now) ? UsageAlert.Low : (UsageAlert?)null;
+        var low = Due(settings, account, limit, now, levels) ? UsageAlert.Low : (UsageAlert?)null;
         if (limit.Remaining <= 0)
         {
             if (Told(settings, usedUp, limit, now)) return null;
             settings.Alerted[usedUp] = limit.Resets;
             return settings.AlertWhenUsedUp ? UsageAlert.UsedUp : low;
         }
-        if (limit.Remaining < TrulyBack || !settings.Alerted.Remove(usedUp)) return low;
-        return settings.AlertWhenBack ? UsageAlert.Back : low;
+        if (limit.Remaining >= TrulyBack && settings.Alerted.Remove(usedUp) && settings.AlertWhenBack) return UsageAlert.Back;
+        return low ?? Pace(settings, account + "|" + limit.Name, limit, now, levels);
     }
 
-    public static bool Due(Settings settings, string account, Limit limit, DateTimeOffset now)
+    private static UsageAlert? Pace(Settings settings, string key, Limit limit, DateTimeOffset now, IReadOnlyList<int> levels)
     {
-        var key = account + "|" + limit.Name;
-        if (settings.AlertBelow == 0) return false;
-        if (limit.Remaining >= settings.AlertBelow)
-        {
-            // Without a reset time, a recovery is the only sign of a new window.
-            if (settings.Alerted.TryGetValue(key, out var alerted) && alerted is null) settings.Alerted.Remove(key);
-            return false;
-        }
+        // Below the last level, that it runs out is no news.
+        if (settings.AlertWhenTooFast && Forecast.IsTooFast(limit, now) && limit.Remaining >= levels[^1] && Tell(settings, key + TooFastMark, limit, now)) return UsageAlert.TooFast;
+        return settings.AlertWhenMuchLeft && Forecast.IsMuchLeft(limit, now) && Tell(settings, key + MuchLeftMark, limit, now) ? UsageAlert.MuchLeft : null;
+    }
+
+    private static readonly TimeSpan BeforeExpiry = TimeSpan.FromDays(2);
+
+    /// Whether to say that a saved reset expires soon: once for each date.
+    public static bool Expires(Settings settings, string account, SavedResets? saved, DateTimeOffset now) =>
+        settings.AlertBeforeExpiry && saved is { Count: > 0, FirstExpires: { } end } && end > now && end - now <= BeforeExpiry
+        && Tell(settings, account + SavedResetMark, new("", 0, end), now);
+
+    /// Marks it, unless that was told before.
+    private static bool Tell(Settings settings, string key, Limit limit, DateTimeOffset now)
+    {
         if (Told(settings, key, limit, now)) return false;
         settings.Alerted[key] = limit.Resets;
-        // A used-up limit is kept longer: that it is back may only be seen once the PC is on again.
-        foreach (var old in settings.Alerted.Where(a => a.Value < now - TimeSpan.FromDays(a.Key.EndsWith(UsedUpMark) ? 30 : 1)).Select(a => a.Key).ToList())
-            settings.Alerted.Remove(old);
         return true;
+    }
+
+    private static int[] General(Settings settings) => settings.AlertBelow == 0 ? [] : [settings.AlertBelow];
+
+    /// Levels are percentages, the highest first. Falling past several at once is told once.
+    /// Marks every percentage above what is left, also those that aren't levels now: once told that 4% is left, nobody needs to hear that it is below 20%.
+    public static bool Due(Settings settings, string account, Limit limit, DateTimeOffset now, IReadOnlyList<int>? levels = null)
+    {
+        levels ??= General(settings);
+        string Key(int level) => account + "|" + limit.Name + LevelMark + level;
+        var all = Percentages.Union(levels).ToList();
+        // Without a reset time, a recovery is the only sign of a new window.
+        foreach (var key in all.Where(l => limit.Remaining >= l).Select(Key))
+            if (settings.Alerted.TryGetValue(key, out var alerted) && alerted is null) settings.Alerted.Remove(key);
+        if (!levels.Any(l => limit.Remaining < l && !Told(settings, Key(l), limit, now))) return false;
+        foreach (var level in all.Where(l => limit.Remaining < l)) Tell(settings, Key(level), limit, now);
+        Clean(settings, now);
+        return true;
+    }
+
+    /// Before there were several levels, a mark didn't say which one it was for. It was the one in Settings.
+    public static void MoveMarks(Settings settings)
+    {
+        string[] others = [UsedUpMark, TooFastMark, MuchLeftMark, SavedResetMark];
+        foreach (var (key, resets) in settings.Alerted.Where(a => !others.Any(a.Key.EndsWith) && !a.Key[Math.Max(a.Key.LastIndexOf('|'), 0)..].StartsWith(LevelMark, StringComparison.Ordinal)).ToList())
+        {
+            settings.Alerted.Remove(key);
+            foreach (var level in Percentages.Where(p => settings.AlertBelow > 0 && p >= settings.AlertBelow)) settings.Alerted.TryAdd(key + LevelMark + level, resets);
+        }
+    }
+
+    /// Forgets what is over, and says whether there was any. A used-up limit is kept longer: that it is back may only be seen once the PC is on again.
+    public static bool Clean(Settings settings, DateTimeOffset now)
+    {
+        var old = settings.Alerted.Where(a => a.Value < now - TimeSpan.FromDays(a.Key.EndsWith(UsedUpMark) ? 30 : 1)).Select(a => a.Key).ToList();
+        foreach (var key in old) settings.Alerted.Remove(key);
+        return old.Count > 0;
     }
 
     private static bool Told(Settings settings, string key, Limit limit, DateTimeOffset now) =>
