@@ -51,6 +51,11 @@ public sealed class AwakeTests
         Assert.Equal(1, backend.Awake);
         await Look(One(AgentState.Idle), One(AgentState.Waiting), One(AgentState.Unknown));
         Assert.Equal((0, "No agent is working, so the PC can go to sleep."), (backend.Awake, awake.Status));
+        // It asks, and may go on meanwhile.
+        await Look(One(AgentState.Waiting) with { Otherwise = AgentState.Working });
+        Assert.Equal(1, backend.Awake);
+        await Look(One(AgentState.Waiting) with { Otherwise = AgentState.Unknown });
+        Assert.Equal(0, backend.Awake);
         // One that is stuck.
         await Look(One(AgentState.Working, now - Awake.Silent));
         Assert.Equal(0, backend.Awake);

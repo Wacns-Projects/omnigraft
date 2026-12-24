@@ -43,11 +43,12 @@ public static class SessionWindow
         return ids.Order().ToList();
     }
 
-    /// Codex doesn't record its process. When all that run are in one window, it is that one.
+    /// Codex doesn't record its process. When it isn't known otherwise and all that run are in one window, it is that one.
     public static nint? Find(Agent agent)
     {
         if (agent.Process > 0) return Of(agent.Process, Parents());
         var parents = Parents();
+        if (agent.Terminal > 0 && Of(agent.Terminal, parents) is { } its) return its;
         return CodexProcesses().Select(id => Of(id, parents)).Distinct().ToList() is [{ } only] ? only : null;
     }
 
@@ -60,6 +61,8 @@ public static class SessionWindow
     [DllImport("kernel32.dll")] private static extern bool SetConsoleCtrlHandler(ConsoleEvent handler, bool add);
     private static nint? OfConsole(int process)
     {
+        // Safer than to join the console ourselves, which would end us if it were closed just then.
+        if (ConsoleHelper.Shared is { } helper) return helper.Ask(process) is { Window: not 0 and var found } && IsShown(found) ? found : null;
         lock (Console)
         {
             // One of our own, such as in a command, would have to be given up for it.

@@ -26,13 +26,19 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public int Process { get; init; }
     /// When that began, so that another one with its number is told apart. Null when the session's file doesn't say so itself.
     public DateTimeOffset? Started { get; init; }
+    /// The program its terminal belongs to, or 0. It can have other sessions too, so it is only good for finding the window and is never ended.
+    public int Terminal { get; init; }
+    /// When the last turn began, or null when that is too far back.
+    internal DateTimeOffset? Began { get; init; }
+    /// What it would be if it didn't wait, when that is known: a turn can go on meanwhile, or be over already.
+    public AgentState? Otherwise { get; init; }
     /// With the folder, because a copy of the conversation can be open as another account.
     public string Key => $"{Home.Provider}/{Files.Full(TokenRecords.Home(Home)).ToUpperInvariant()}/{Id}";
 }
 
 /// <summary>Looks at which sessions of Claude Code and Codex are open. It only reads what the tools write by themselves, and asks nothing of them.
-/// Claude Code has a small file for each. Codex has none, so its sessions are told from the ends of its records, which don't say when one waits
-/// for a permission. Used by one thread at a time.</summary>
+/// Claude Code has a small file for each. Codex has none, so its sessions are told from the ends of its records. When one waits is
+/// said only by the title that Codex gives its terminal. Used by one thread at a time.</summary>
 public sealed class AgentWatch
 {
     /// One of Codex that has finished stays this long, because nothing tells whether it is still open.
@@ -48,6 +54,12 @@ public sealed class AgentWatch
     private readonly Func<int, DateTimeOffset?> startOf;
     private readonly Func<IReadOnlyList<DateTimeOffset>> codexStarts;
     private readonly Func<DateTimeOffset> now;
+    private readonly Func<string, int?> holderOf;
+    private readonly Func<int, string?> titleOf;
+    /// The program that has a session of Codex open, or 0. Asking takes a moment, so it is done again only when that may have changed.
+    private readonly Dictionary<string, (int Holder, DateTimeOffset? Start, bool Works, DateTimeOffset? Began, DateTimeOffset? Written)> holders = new(StringComparer.OrdinalIgnoreCase);
+    /// Since when a session of Codex waits, as its title doesn't say.
+    private readonly Dictionary<string, DateTimeOffset> waits = [];
     private readonly Dictionary<string, (DateTimeOffset At, Dictionary<string, Chat> Chats)> lists = [];
     /// What a list didn't have, such as helpers. Looking for it again would find nothing.
     private readonly HashSet<string> missing = new(StringComparer.OrdinalIgnoreCase);
@@ -57,11 +69,12 @@ public sealed class AgentWatch
     private readonly Dictionary<string, (long Length, DateTime Written, End End)> ends = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> looked = new(StringComparer.OrdinalIgnoreCase);
 
-    public AgentWatch() : this(StartOf, CodexStarts, () => DateTimeOffset.Now) { }
+    public AgentWatch() : this(StartOf, CodexStarts, () => DateTimeOffset.Now, FileHolder.Of, process => ConsoleHelper.Shared?.Ask(process)?.Title) { }
 
     /// Tests say which processes there are.
-    internal AgentWatch(Func<int, DateTimeOffset?> startOf, Func<IReadOnlyList<DateTimeOffset>> codexStarts, Func<DateTimeOffset> now) =>
-        (this.startOf, this.codexStarts, this.now) = (startOf, codexStarts, now);
+    internal AgentWatch(Func<int, DateTimeOffset?> startOf, Func<IReadOnlyList<DateTimeOffset>> codexStarts, Func<DateTimeOffset> now,
+        Func<string, int?>? holderOf = null, Func<int, string?>? titleOf = null) =>
+        (this.startOf, this.codexStarts, this.now, this.holderOf, this.titleOf) = (startOf, codexStarts, now, holderOf ?? (_ => null), titleOf ?? (_ => null));
 
     /// Those that wait first, then those at work, each with the latest first.
     public IReadOnlyList<Agent> Look(IReadOnlyList<Account> accounts, CancellationToken cancel)
@@ -143,12 +156,12 @@ public sealed class AgentWatch
     private List<Agent> OfCodex(Account account, IReadOnlyList<DateTimeOffset> starts, CancellationToken cancel)
     {
         // No Codex runs, so nothing of it does.
-        if (starts.Count == 0) return [];
+        if (starts.Count == 0) return WithTitles(account, [], cancel);
         // While Codex has a file open, the list of a folder goes on naming its old time, so each is asked itself.
         var recent = TokenRecords.Files(account).Where(f => { f.File.Refresh(); return f.File.Exists; }).Where(f => f.File.Name.EndsWith(".jsonl") && f.File.LastWriteTimeUtc > now().UtcDateTime - TimeSpan.FromDays(1)
             // What was cut off when Codex ended is still open in its record.
             && starts.Any(s => s.UtcDateTime <= f.File.LastWriteTimeUtc)).Select(f => f.File).ToList();
-        if (recent.Count == 0) return [];
+        if (recent.Count == 0) return WithTitles(account, [], cancel);
         // A new record may not have been readable yet, so one that has grown to twice its size is looked for again. Helpers are never found, however often.
         var chats = ChatsOf(account, recent.Select(f => (f.FullName, $"{System.Numerics.BitOperations.Log2((ulong)f.Length)}")), cancel);
         var found = new List<Agent>();
@@ -157,10 +170,51 @@ public sealed class AgentWatch
             // Helpers aren't among the chats.
             if (!chats.TryGetValue(file.FullName, out var chat)) continue;
             var end = EndOf(chat);
-            if (end.Works is not { } works || !works && now() - end.At > Finished) continue;
-            found.Add(new(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc });
+            if (end.Works is not { } works) continue;
+            var agent = new Agent(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc, Began = end.Began };
+            // One that is still open can ask something long after its turn, such as for a helper.
+            if (works || !(now() - end.At > Finished) || HolderOf(LockOf(account, chat.Id), agent, cancel) > 0) found.Add(agent);
         }
-        return found;
+        return WithTitles(account, found, cancel);
+    }
+
+    /// While Codex needs the person, it says so in the title of its terminal. That holds for a permission and for a question, also of a helper after
+    /// the turn has ended, and for a question that doesn't stop the work. No such title proves nothing: it can be turned off or not be there.
+    internal static bool Asks(string? title) => title is not null && Signs.Any(s => title.StartsWith(s, StringComparison.Ordinal) && title.Length > s.Length);
+    // Not only the words, which can be the name of the folder. The dot is the same sign while it blinks.
+    private static readonly string[] Signs = ["[ ! ] Action Required | ", "[ . ] Action Required | "];
+
+    private List<Agent> WithTitles(Account account, List<Agent> found, CancellationToken cancel)
+    {
+        var all = found.Select(a => a with { Terminal = HolderOf(LockOf(account, a.Id), a, cancel) }).ToList();
+        var asking = new HashSet<string>();
+        foreach (var its in all.Where(a => a.Terminal > 0).GroupBy(a => a.Terminal))
+            // A title that can't be read just now says nothing, so it stays as it was.
+            if (titleOf(its.Key) is not { } title) asking.UnionWith(its.Select(a => a.Key).Where(waits.ContainsKey));
+            // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
+            else if (Asks(title)) asking.Add(its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).First().Key);
+        var mine = new Agent(account, "", default, null).Key;
+        foreach (var gone in waits.Keys.Where(k => k.StartsWith(mine, StringComparison.Ordinal) && !asking.Contains(k)).ToList()) waits.Remove(gone);
+        foreach (var key in asking) waits.TryAdd(key, now().ToUniversalTime());
+        return all.Where(a => asking.Contains(a.Key) || a.State != AgentState.Idle || now() - a.Since <= Finished)
+            .Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = "a permission or an answer", Otherwise = a.State }).ToList();
+    }
+
+    private static string LockOf(Account account, string id) => Path.Combine(TokenRecords.Home(account), "thread-writer-locks", $"{id}.lock");
+
+    private int HolderOf(string file, Agent agent, CancellationToken cancel)
+    {
+        var works = agent.State != AgentState.Idle;
+        // Nobody can go on with it without writing, and another program can only do so with a new turn.
+        if (holders.TryGetValue(file, out var known) && (known.Holder > 0 ? startOf(known.Holder) == known.Start && (known.Works || !works) && (agent.Began ?? known.Began) == known.Began : known.Written == agent.Written))
+        {
+            holders[file] = known with { Works = works, Written = agent.Written };
+            return known.Holder;
+        }
+        cancel.ThrowIfCancellationRequested();
+        if (holderOf(file) is not { } holder) return known.Holder;
+        holders[file] = (holder, holder > 0 ? startOf(holder) : null, works, agent.Began, agent.Written);
+        return holder;
     }
 
     /// It is written anew again and again, and a look can come in the middle of that.
@@ -185,7 +239,7 @@ public sealed class AgentWatch
     }
 
     /// <summary>What the last lines of a record say. Works is null when no turn begins or ends in them.</summary>
-    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At);
+    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At, DateTimeOffset? Began = null);
 
     private End EndOf(Chat chat)
     {
@@ -200,7 +254,7 @@ public sealed class AgentWatch
             if (end.Steps.Count == 0 && file.Length > Tails[0]) end = Read(chat, Tails[1]);
             // Only Codex records say when a turn begins and ends. When none did in what was added since, it is as it was.
             if (chat.Home.Provider == Provider.ChatGpt && end.Works is null)
-                if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At };
+                if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At, Began = was.Began };
                 else foreach (var more in Tails.Skip(1).TakeWhile(_ => end.Works is null)) if (file.Length > Tails[0]) end = Read(chat, more);
             ends[chat.File] = (file.Length, file.LastWriteTimeUtc, end);
             return end;
@@ -210,7 +264,7 @@ public sealed class AgentWatch
 
     private static End Read(Chat chat, int tail)
     {
-        var (last, works, at) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null);
+        var (last, works, at, began) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null, (DateTimeOffset?)null);
         var steps = ChatReader.For(chat.Home).Steps(new(chat.File));
         using var stream = ChatFiles.Open(chat.File, out var raw);
         var cut = stream.Length > tail;
@@ -225,7 +279,10 @@ public sealed class AgentWatch
                 var entry = parsed.RootElement;
                 if (chat.Home.Provider == Provider.ChatGpt && entry.Field("type").Text() == "event_msg"
                     && entry.Field("payload").Field("type").Text() switch { "task_started" or "turn_started" => true, "task_complete" or "turn_complete" or "turn_aborted" => false, _ => (bool?)null } is { } now)
+                {
                     (works, at) = (now, entry.Field("timestamp").Date());
+                    if (now) began = at;
+                }
                 foreach (var step in steps(entry)) if (Words(step) is { Length: > 0 } words)
                 {
                     last.Enqueue(words);
@@ -234,7 +291,7 @@ public sealed class AgentWatch
             }
             return true;
         }, default);
-        return new(last.ToList(), works, at);
+        return new(last.ToList(), works, at, began);
     }
 
     /// What it does, not what came back from it.

@@ -100,7 +100,7 @@ public sealed class AgentsModelTests
         model.Selected = model.Rows[1];
         Assert.False(model.CanOpen);
         await model.GoAsync();
-        Assert.StartsWith("Codex doesn’t record", model.Problem);
+        Assert.StartsWith("It isn’t known which window", model.Problem);
         backend.ShowingSession = a => a.Id == "b";
         await model.GoAsync();
         Assert.Equal("", model.Problem);

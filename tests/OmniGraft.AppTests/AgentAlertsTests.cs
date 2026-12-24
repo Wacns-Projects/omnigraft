@@ -40,6 +40,18 @@ public sealed class AgentAlertsTests
     }
 
     [Fact]
+    public async Task AnEndIsNotToldAgainAfterAHelperAsked()
+    {
+        await Look(One("a", AgentState.Working), One("b", AgentState.Working));
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Waiting) with { Otherwise = AgentState.Working });
+        await Look(One("a", AgentState.Waiting) with { Otherwise = AgentState.Idle }, One("b", AgentState.Waiting) with { Otherwise = AgentState.Working });
+        Assert.Equal(2, told.Count);
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Idle));
+        Assert.Equal(("Claude has finished", 1), (told[^1].Title, told[^1].Count));
+        Assert.Equal(3, told.Count);
+    }
+
+    [Fact]
     public async Task SeveralAreToldTogether()
     {
         await Look(One("a", AgentState.Working), One("b", AgentState.Working));
@@ -287,7 +299,9 @@ public sealed class AgentAlertsTests
         Assert.Empty(told);
         isAsking = asks;
         if (answered) { backend.Sessions = _ => [One("a", AgentState.Working)]; await later.LookAsync(); }
-        await Task.Delay(1000);
+        // A busy PC can take much longer.
+        for (var i = 0; i < 200 && told.Count < count; i++) await Task.Delay(100);
+        if (count == 0) await Task.Delay(1000);
         Assert.Equal(count, told.Count);
     }
 

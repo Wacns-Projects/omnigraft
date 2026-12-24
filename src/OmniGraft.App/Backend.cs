@@ -210,6 +210,7 @@ internal sealed class LiveBackend : IBackend
     private static string StartCommand => $"\"{Environment.ProcessPath}\" --background";
     private readonly AccountStore store = new(AccountStore.DefaultRoot);
     public string HookProgram { get; } = Path.Combine(AppContext.BaseDirectory, "cli", "omnigraft.exe");
+    public LiveBackend() => ConsoleHelper.Shared ??= File.Exists(HookProgram) ? new(HookProgram) : null;
     private HookFile Hooks => hooks ??= new(store, HookProgram, HookFile.InstanceOf(store.Root));
     private HookFile? hooks;
     public HookLook HookOf(Account account) => Hooks.Look(account);
