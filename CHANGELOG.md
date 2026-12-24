@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.16
+
+- The **Agents** window can also send a message to a session of Claude Code that is open in a terminal. Claude reads it at its next step or when its
+  turn is over, and the window shows when it has. Off until you turn it on for an account under **Settings > Agents > Answer Claude Code here**.
+- A session that may work without asking you for permission gets no message, unless you allowed that in the settings of Claude Code.
+- Screen readers now say the name of the box for messages.
+
 ## 0.4.15
 
 - OmniGraft now also knows that Codex waits for you when it runs in its background server, as it often does when you start `codex` normally.

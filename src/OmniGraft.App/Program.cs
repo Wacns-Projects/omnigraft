@@ -103,9 +103,10 @@ internal static class Program
     {
         try
         {
+            using var ends = HookListen.EndAll(new LiveBackend().HookProgram);
             var left = new LiveBackend().RemoveHooks();
             if (left.Count > 0) File.WriteAllLines(Path.Combine(AccountStore.DefaultRoot, "hooks left behind.txt"),
-                ["OmniGraft couldn't take its entry out of these settings files. Open each, and delete the part about PermissionRequest that names omnigraft.exe.", .. left.Select(l => $"{l.File}: {l.Problem}")]);
+                ["OmniGraft couldn't take its entry out of these settings files. Open each, and delete the parts about PermissionRequest and SessionStart that name omnigraft.exe.", .. left.Select(l => $"{l.File}: {l.Problem}")]);
         }
         // The rest still has to be tidied up.
         catch (Exception e) when (e is not OutOfMemoryException) { }
@@ -183,7 +184,7 @@ internal sealed class Session
     private readonly Task loaded;
     private bool quitting;
     private AskWindow? question;
-    private string? asksAt;
+    private string? asksAt, saysAt;
 
     public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link)
     {
@@ -263,7 +264,8 @@ internal sealed class Session
             var links = new LinkPipe(pipe, l => app.Dispatcher.BeginInvoke(() => OpenAsync(l)));
             app.Exit += (_, _) => { links.Dispose(); model.Asks.Dispose(); };
             model.Asks.Changed += ShowQuestion;
-            asksAt = HookCall.PipeName(HookFile.InstanceOf(AccountStore.DefaultRoot));
+            var instance = HookFile.InstanceOf(AccountStore.DefaultRoot);
+            (asksAt, saysAt) = (HookCall.PipeName(instance), HookListen.PipeName(instance));
             model.OfferLinks();
         }
         if (link is not null) _ = OpenAsync(link);
@@ -289,7 +291,7 @@ internal sealed class Session
     {
         await loaded;
         model.SayIfUpdateFailed();
-        if (asksAt is not null) _ = model.Asks.StartAsync(asksAt);
+        if (asksAt is not null) _ = model.Asks.StartAsync(asksAt, saysAt);
         model.StayAwake();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
     }

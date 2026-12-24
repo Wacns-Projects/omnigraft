@@ -75,20 +75,26 @@ internal sealed class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
-    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages };
+    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WhyNotSay = Asks.WhyNotSay, Say = async (agent, text) => await Asks.SayAsync(agent, text) };
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public Asks Asks { get; }
     /// The accounts of Claude whose permissions can be answered here, one for each folder.
     public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(HookFile.IdOf).ToList();
-    public Task<HookLook> HookOfAsync(Account account) => Task.Run(() => backend.HookOf(account));
+    public Task<HookLook> HookOfAsync(Account account, HookKind kind) => Task.Run(() => backend.HookOf(account, kind));
     /// Hands back why it didn't work, or "".
-    public async Task<string> SetHookAsync(Account account, bool on)
+    public async Task<string> SetHookAsync(Account account, HookKind kind, bool on)
     {
-        try { await Task.Run(() => backend.SetHook(account, on)); await Asks.StartAsync(); return ""; }
+        try
+        {
+            await Task.Run(() => backend.SetHook(account, kind, on));
+            if (kind == HookKind.Say && !on) await Asks.EndSaysAsync(account);
+            await Asks.StartAsync();
+            return "";
+        }
         catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, "The settings of Claude Code couldn’t be changed."); }
     }
-    public string HookLines(Account account) => backend.HookLines(account);
+    public string HookLines(Account account, HookKind kind) => backend.HookLines(account, kind);
     /// After a restart, as it was chosen.
     public void StayAwake() { if (Settings.AwakeForAgents && ShowConversations) Awake.Choice = Awake.WhileWorking; }
     /// One conversation. With a place, it opens where these words were found.

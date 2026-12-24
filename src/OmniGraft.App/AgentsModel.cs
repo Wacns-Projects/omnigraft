@@ -31,10 +31,10 @@ internal sealed class AgentRow(Agent agent) : Observable
     public string Warning { get; private set; } = "";
     public string WarningText => Warning.Length > 0 ? $"Have a look: {Warning}." : "";
 
-    public void Show(Agent agent, bool isFirst, DateTimeOffset now, string warning, bool isGone = false)
+    public void Show(Agent agent, bool isFirst, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false)
     {
         (Agent, Warning, IsGone) = (agent, warning, isGone);
-        HadBox |= agent.IsOnScreen;
+        HadBox |= takesMessages;
         Title = agent.Chat?.Title is { Length: > 0 } title ? title : "Without a title";
         Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
         Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
@@ -81,6 +81,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             var all = accounts();
             var found = await Task.Run(() => backend.Agents(all, closed.Token), closed.Token);
             if (closed.IsCancellationRequested) return;
+            var why = await Task.Run(() => WhyNotSay(found), closed.Token);
+            if (closed.IsCancellationRequested) return;
+            reach = why;
             Show(found);
             await FollowAsync();
         }
@@ -107,7 +110,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             while (at < Rows.Count && Rows[at].Agent.Key != agents[i].Key) at++;
             if (at == Rows.Count) Rows.Insert(i, new(agents[i]));
             else if (at != i) Rows.Move(at, i);
-            Rows[i].Show(agents[i], i == 0 || i == open.Count || agents[i - 1].State != agents[i].State, now(), WarningOf(agents[i].Key), i >= open.Count);
+            Rows[i].Show(agents[i], i == 0 || i == open.Count || agents[i - 1].State != agents[i].State, now(), WarningOf(agents[i].Key), i >= open.Count, TakesMessages(agents[i]));
         }
         Selected = chosen is not null && Rows.Contains(chosen) ? chosen : Rows.FirstOrDefault();
         ShowChosen();
@@ -162,8 +165,21 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public AgentMessages Messages { get; init; } = new();
     private AgentTalk? Talk => Selected is { } row ? Messages.Find(row.Agent.Key) : null;
 
-    /// Only Codex takes messages from outside, and only for the one on screen it is known where they show.
-    public bool CanWrite => Selected?.Agent is { Home.Provider: Provider.ChatGpt, IsOnScreen: true };
+    /// Why each session of Claude Code can be sent nothing now, or "", by its key, for the accounts that have it turned on. Asked on another thread.
+    public Func<IReadOnlyList<Agent>, IReadOnlyDictionary<string, string>> WhyNotSay { get; init; } = _ => new Dictionary<string, string>();
+    public Func<Agent, string, Task<AgentMessage>> Say { get; init; } = (_, _) => throw new GraftException("Messages to Claude Code are turned off.");
+    private IReadOnlyDictionary<string, string> reach = new Dictionary<string, string>();
+
+    /// For Codex only the one on screen, because of others it isn't known where messages show.
+    private bool TakesMessages(Agent agent) => agent.Home.Provider == Provider.Claude ? reach.ContainsKey(agent.Key) : agent is { Home.Provider: Provider.ChatGpt, IsOnScreen: true };
+    private string? WhyNot(Agent agent) => agent.Home.Provider != Provider.Claude ? CodexMessage.WhyNot(agent)
+        : reach.TryGetValue(agent.Key, out var why) ? why.Length > 0 ? why : null : "OmniGraft can’t send anything to this session now.";
+    private static bool IsClaude(Agent? agent) => agent?.Home.Provider == Provider.Claude;
+    /// Said under the box.
+    public string MessageNote => IsClaude(Selected?.Agent)
+        ? "Claude reads it as a message from another session, at the next step or when its turn is over, and may act on it with the rights this session has. It can’t answer a question or a permission. It uses this account."
+        : "Codex starts on it when its turn is over, with the rights this session has. It uses this account.";
+    public bool CanWrite => Selected?.Agent is { } agent && TakesMessages(agent);
     /// It stays for one that can take none just now, so that it doesn't go away under what is being typed or known.
     public bool HasMessages => Selected is { HadBox: true } or { IsGone: true } || Talk is not null;
     public string Message
@@ -176,9 +192,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             ShowMessage();
         }
     }
-    /// One at a time, because Codex answers each in a turn of its own and only then it is known what became of it.
-    public bool CanSend => !Messages.IsBusy && Talk is { Waiting: null } && CanWrite && CodexMessage.WhyNot(Selected!.Agent) is null && Message.Trim().Length > 0;
-    public bool CanTakeBack => !Messages.IsBusy && Talk?.Waiting is { IsTaken: false };
+    /// One at a time, because only when one was taken it is known what became of it. One of which nothing is known doesn't stand in the way for ever.
+    public bool CanSend => !Messages.IsBusy && Talk is { Waiting: null } && !(Talk.Unsure is { Message: ClaudeMessage unsure } && !unsure.IsSilent(now())) && CanWrite && WhyNot(Selected!.Agent) is null && Message.Trim().Length > 0;
+    public bool CanTakeBack => !Messages.IsBusy && Talk?.Waiting is { IsTaken: false, Message: CodexMessage };
     /// What became of the last one, and why none can be sent.
     public string MessageStatus
     {
@@ -189,7 +205,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             if (talk?.Doing is { Length: > 0 } doing) return doing;
             if (talk?.Problem is { Length: > 0 } problem) return problem;
             if (talk?.Waiting is { } waiting) return SaidOf(waiting, agent);
-            var why = CanWrite ? CodexMessage.WhyNot(agent) ?? "" : Message.Trim().Length > 0 ? "Codex can take no message for this session now. What you wrote is kept until OmniGraft closes." : "";
+            var why = CanWrite ? WhyNot(agent) ?? "" : Message.Trim().Length > 0 ? $"{(IsClaude(agent) ? "Claude Code" : "Codex")} can take no message for this session now. What you wrote is kept until OmniGraft closes." : "";
             return string.Join(" ", new[] { talk?.Sent is [.., var last] ? SaidOf(last, agent) : "", why }.Where(t => t.Length > 0));
         }
     }
@@ -198,6 +214,16 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     {
         var since = now() - (agent.State == AgentState.Idle && agent.Since > sent.At ? agent.Since.Value : sent.At);
         var problem = sent.Message.Problem;
+        if (sent.Message is ClaudeMessage claude) return claude.State switch
+        {
+            MessageState.Waiting => agent.State == AgentState.Waiting ? "Claude Code has it. Claude reads it after you have answered in its window." : "Claude Code has it, and Claude reads it at the next step or when this turn is over.",
+            MessageState.Started => "Claude has read your message.",
+            MessageState.Held => "Claude Code holds your message back, because of crossSessionInbound in its settings. Claude hasn’t seen it.",
+            MessageState.Lost when claude.IsUnsure => "It isn’t known whether Claude read your message, because its record is gone the terminal shows another conversation now, or a hook dropped a message. Look there before you send it again.",
+            MessageState.Lost when claude.IsDropped => "Claude Code dropped your message before Claude read it. It is in the box again.",
+            MessageState.Lost => "The session ended before Claude read your message. It is in the box again.",
+            _ => claude.IsSilent(now()) ? "It was handed over, but Claude Code’s record doesn’t show it. Look in its window before you send it again." : "Handed over to Claude Code…",
+        };
         return sent.Message.State switch
         {
             MessageState.Waiting when sent.IsTaken => "Codex doesn’t have it waiting any more.",
@@ -219,7 +245,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         foreach (var name in new[] { nameof(CanGo), nameof(CanOpen), nameof(CanStop) }) Changed(name);
         ShowMessage();
     }
-    private void ShowMessage() { foreach (var name in new[] { nameof(CanWrite), nameof(HasMessages), nameof(Message), nameof(CanSend), nameof(MessageStatus), nameof(CanTakeBack) }) Changed(name); }
+    private void ShowMessage() { foreach (var name in new[] { nameof(CanWrite), nameof(HasMessages), nameof(Message), nameof(CanSend), nameof(MessageStatus), nameof(MessageNote), nameof(CanTakeBack) }) Changed(name); }
 
     private async Task FollowAsync()
     {
@@ -231,7 +257,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
                 var looked = await Task.Run(() => backend.LookAt(before));
                 // It can have been taken back meanwhile.
                 if (its.Message != before) continue;
-                if (before.State == MessageState.Waiting && (looked.State == MessageState.Unknown || its.IsTaken && looked.State == MessageState.Waiting))
+                if (before is CodexMessage && before.State == MessageState.Waiting && (looked.State == MessageState.Unknown || its.IsTaken && looked.State == MessageState.Waiting))
                 {
                     // Codex takes it out of its list a moment before it is in the record.
                     if (now() - (its.Missing ??= now()) < TimeSpan.FromSeconds(30)) continue;
@@ -257,19 +283,19 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         ShowMessage();
         try
         {
-            if (await Task.Run(() => backend.MayBeUnseen(agent)))
+            if (!IsClaude(agent) && await Task.Run(() => backend.MayBeUnseen(agent)))
             {
                 if (closed.IsCancellationRequested || !Confirm("Codex has other conversations open here too, such as after /new, with helper agents or in its background server. If the terminal shows another one now, Codex starts on your message without you seeing it.\n\nSend it all the same?")) { talk.GiveBack(text); return; }
                 // It can have ended with a plan, or be closed, while that was asked. The reason shows by itself then.
                 agent = Rows.FirstOrDefault(r => r.Agent.Key == agent.Key)?.Agent ?? talk.Agent;
                 if (CodexMessage.WhyNot(agent) is not null) { talk.GiveBack(text); return; }
             }
-            talk.Add(await Task.Run(() => backend.SendMessageAsync(agent, text)), now());
+            talk.Add(await Task.Run(() => IsClaude(agent) ? Say(agent, text) : backend.SendMessageAsync(agent, text)), now());
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             talk.GiveBack(text);
-            talk.Problem = App.Problem.Describe(e, "Codex didn’t take the message.");
+            talk.Problem = App.Problem.Describe(e, $"{(IsClaude(agent) ? "Claude Code" : "Codex")} didn’t take the message.");
         }
         finally
         {
@@ -280,8 +306,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
 
     public async Task TakeBackAsync()
     {
-        if (!CanTakeBack || Talk is not { Waiting: { } its } talk) return;
-        var sent = its.Message;
+        if (!CanTakeBack || Talk is not { Waiting: { Message: CodexMessage sent } its } talk) return;
         (talk.Doing, talk.Problem, Problem) = ("Taking it back…", "", "");
         ShowMessage();
         try

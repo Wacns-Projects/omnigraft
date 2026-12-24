@@ -16,7 +16,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       usage-log.txt                       a log of usage checks, only if you turn it on
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       tokens\                             token counts, without any text
-      hooks\                              the settings of Claude Code as they were before OmniGraft's entry, until it is taken out
+      hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
@@ -567,7 +567,7 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 ## Agents
 
 The **Agents** window lists the sessions of Claude Code and Codex that are open now, those that wait for you first. It only reads files the tools write by
-themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message to Codex, and saves nothing. It looks again every two seconds while it is open.
+themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing. It looks again every two seconds while it is open.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
   or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A command that still runs in the
@@ -613,6 +613,22 @@ session may do. After Esc in Codex it waits until you have written something the
   Codex would start on it without showing it. When Codex ended with a plan, nothing can be sent until you have gone on there, also after a "no" to it.
 
 This was tried with Codex 0.163 and a made-up server, not with a signed-in account.
+
+### Messages to Claude Code
+
+Off until you turn it on for an account under **Settings > Agents > Answer Claude Code here**. The Agents window then has the same box for its sessions that are open in a terminal.
+
+- **What is changed:** one entry (a `SessionStart` hook) is added to `settings.json` in the `.claude` folder of that account, after you saw it, and is taken out like the one for answering, described below.
+- **What it does:** with each session that opens in a terminal, Claude Code starts a small program of OmniGraft, which stays until the session ends and needs about 35 MB of memory. It hands your text to the inbox that
+  Claude Code has for messages of other sessions. The key of that inbox never leaves this program, not even to OmniGraft's window. It ends at once in scripts (`claude -p`) and in the Claude app, whose sessions have no box.
+- **What Claude sees:** the text, with the note that another Claude session sent it. Claude reads it at its next step or when the turn is over. It may act on it with the permissions the session has, but it can't answer a question, a plan or a
+  permission. It uses the account's limits, and goes to Anthropic like anything else you write there. OmniGraft doesn't save it, and forgets it when it closes. Claude Code keeps it in the conversation.
+- **What became of it** is read from the conversation's record, because Claude Code gives no answer. When the session ends before Claude read it, it goes back into the box. It can't be taken back before that. When nothing shows for ten seconds, or the terminal shows another conversation meanwhile, the window says so. OmniGraft never sends anything again by itself.
+- **When nothing is sent:** to a session that may work without asking you for permission (`bypassPermissions`), or when OmniGraft can't be sure, such as with `--settings` or `--agent`. If you want it all the same, set `crossSessionInbound` to `"accept"` in
+  `settings.json` of the account. Any other word there, or in the settings of the project or your organisation, keeps messages out. Nothing is sent either to a conversation that is open in two terminals, or when only one of Claude Code and OmniGraft runs as administrator.
+- **Which sessions:** those that began after you turned it on. After an update of OmniGraft, sessions that were open can be reached again once you closed and resumed them. Updating and uninstalling end the small programs, and never the sessions.
+
+This was tried with Claude Code 2.1.334 and a made-up server, not with a signed-in account.
 
 ### Alerts from agents
 

@@ -428,10 +428,12 @@ static int Hooks(Input input)
     var hooks = new HookFile(store, Environment.ProcessPath!, HookFile.InstanceOf(store.Root));
     if (input.Words.Length == 0)
     {
-        var all = store.All().Where(a => a is { Provider: Provider.Claude, LimitsOnly: false }).Select(a => (Account: a, Look: hooks.Look(a))).ToList();
-        WriteTable(["NAME", "ANSWERS IN OMNIGRAFT", "FILE"], all.Select(a => new[] { a.Account.Name, a.Look.State switch { HookState.Off => "off", HookState.On => a.Look.AllOff ? "on, but hooks are turned off" : "on", HookState.Elsewhere => "changed, or leads to another place", _ => a.Look.Problem ?? "can't be read" }, HookFile.FileOf(a.Account) }));
+        var all = store.All().Where(a => a is { Provider: Provider.Claude, LimitsOnly: false }).Select(a => (Account: a, Look: hooks.Look(a), Say: hooks.Look(a, HookKind.Say))).ToList();
+        static string Said(HookLook look) => look.State switch { HookState.Off => "off", HookState.On => look.AllOff ? "on, but hooks are turned off" : "on", HookState.Elsewhere => "changed, or leads to another place", _ => look.Problem ?? "can't be read" };
+        WriteTable(["NAME", "ANSWERS IN OMNIGRAFT", "MESSAGES", "FILE"], all.Select(a => new[] { a.Account.Name, Said(a.Look), Said(a.Say), HookFile.FileOf(a.Account) }));
         return 0;
     }
+    using var ends = HookListen.EndAll(Environment.ProcessPath!);
     var left = hooks.RemoveAll();
     Console.WriteLine(left.Count == 0 ? "No settings of Claude Code have an entry of this OmniGraft any more." : "The entry is still in these files:");
     foreach (var (file, problem) in left) Console.WriteLine($"  {file}: {problem}");

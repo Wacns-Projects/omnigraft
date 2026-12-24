@@ -36,7 +36,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.13 | Messages to Codex | Done |
 | 0.4.14 | Codex in long folders | Done |
 | 0.4.15 | Codex’s background server | Done |
-| 0.4.16 | More from running agents | 4 |
+| 0.4.16 | Messages to Claude Code | Done |
+| 0.4.17 | More from running agents | 3 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -305,9 +306,13 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Know when Codex waits there**: Finds the terminals of the account and reads their titles. It never connects to that server, because Codex would then name OmniGraft in its own requests.
 - [x] **Send messages to sessions there**: Only when a terminal of the account can be told to show the session. Asks first when it may show another one.
 
-## 0.4.16: More from running agents
+## 0.4.16: Messages to Claude Code
 
-- [ ] **Send a message to a running session of Claude Code**: Hands over a text. Claude is told that it comes from another session. It can't answer a question of Claude's, but Claude may act on it with the permissions the session has.
+- [x] **Send a message to a running session of Claude Code**: Hands over a text, when you turn that on for the account. Claude is told that it comes from another session. It can't answer a question of Claude's, but Claude may act on it with the permissions the session has.
+- [x] **No messages to sessions that skip permissions**: Unless you allowed them in the settings of Claude Code.
+
+## 0.4.17: More from running agents
+
 - [ ] **Hand a file to a running session**: Drops the place of a file into the message.
 - [ ] **Allow or deny Codex from outside the app**: The small window for permissions of Codex too, when you turn that on. Codex offers no way to answer its questions and plans.
 - [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done.

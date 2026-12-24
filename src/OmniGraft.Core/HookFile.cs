@@ -7,6 +7,10 @@ using System.Text.Unicode;
 
 namespace OmniGraft.Core;
 
+/// <summary>Ask: Claude Code asks OmniGraft when it waits for a permission. Say: it starts a small program of ours with each session, which
+/// hands over the messages a person writes in OmniGraft.</summary>
+public enum HookKind { Ask, Say }
+
 /// <summary>Elsewhere means that our entry starts a program in another place, or isn't written as it is now.</summary>
 public enum HookState { Off, On, Elsewhere, Unreadable }
 
@@ -16,8 +20,7 @@ public sealed record HookLook(HookState State, string? Problem = null, bool AllO
 /// <summary>A settings file that our entry may still be in, and why.</summary>
 public sealed record HookLeft(string File, string Problem);
 
-/// <summary>Our one entry in the settings.json of Claude Code, which has it ask OmniGraft when it waits for a permission.
-/// Every other byte of the file stays as it is.</summary>
+/// <summary>Our entries in the settings.json of Claude Code, one of each kind at most. Every other byte of the file stays as it is.</summary>
 /// <param name="program">The full path of omnigraft.exe.</param>
 /// <param name="instance">16 hex digits that tell this copy of OmniGraft from others.</param>
 /// <param name="check">Throws when the program is in a place it must not be started from. Tests have their own.</param>
@@ -32,8 +35,9 @@ public sealed class HookFile(AccountStore store, string program, string instance
     private readonly string instance = instance.Length == 16 && instance.All(char.IsAsciiHexDigit) ? instance : throw new ArgumentException("16 hex digits are needed.", nameof(instance));
     private readonly Lock gate = new();
     private string Own => Path.Combine(store.Root, "hooks");
-    private string NoteOf(string home) => Path.Combine(Own, HomeId(home) + ".json");
-    private string BackupOf(string home) => Path.Combine(Own, HomeId(home) + ".backup");
+    private string Kept(string home, HookKind kind) => Path.Combine(Own, HomeId(home) + (kind == HookKind.Say ? ".say" : ""));
+    private string NoteOf(string home, HookKind kind) => Kept(home, kind) + ".json";
+    private string BackupOf(string home, HookKind kind) => Kept(home, kind) + ".backup";
 
     /// Tests change the file just before it is written.
     internal Action? BeforeWrite { get; init; }
@@ -47,13 +51,13 @@ public sealed class HookFile(AccountStore store, string program, string instance
     public static string FileOf(Account account) => FileIn(TokenRecords.Home(account));
     private static string FileIn(string home) => Path.Combine(Files.Full(home), "settings.json");
 
-    public HookLook Look(Account account)
+    public HookLook Look(Account account, HookKind kind = HookKind.Ask)
     {
         try
         {
             var home = HomeOf(account);
             RefuseLinks(account, home);
-            if (Load(home) is not { } text) return new(HookState.Off);
+            if (Load(home, kind) is not { } text) return new(HookState.Off);
             return new(text.Count == 0 ? HookState.Off : text.IsRight(program) ? HookState.On : HookState.Elsewhere, AllOff: text.AllOff);
         }
         catch (GraftException e) { return new(HookState.Unreadable, e.Message); }
@@ -61,30 +65,30 @@ public sealed class HookFile(AccountStore store, string program, string instance
     }
 
     /// The entry as it would be in a file with nothing else, to show it before it is added.
-    public string Lines(Account account)
+    public string Lines(Account account, HookKind kind = HookKind.Ask)
     {
         var home = HomeOf(account);
-        return Encoding.UTF8.GetString(HookText.With(null, FileIn(home), program, instance, HomeId(home)).Bytes);
+        return Encoding.UTF8.GetString(HookText.With(null, FileIn(home), program, instance, HomeId(home), kind).Bytes);
     }
 
     /// Adds the entry. One that is there already is put right.
-    public void Add(Account account) => Write(account, Aim.Add);
+    public void Add(Account account, HookKind kind = HookKind.Ask) => Write(account, kind, Aim.Add);
 
     /// Puts an entry right that leads to another place. Never adds one.
-    public void Repair(Account account) => Write(account, Aim.Repair);
+    public void Repair(Account account, HookKind kind = HookKind.Ask) => Write(account, kind, Aim.Repair);
 
     /// False when there was none.
-    public bool Remove(Account account) => Change(HomeOf(account), Aim.Remove);
+    public bool Remove(Account account, HookKind kind = HookKind.Ask) => Change(HomeOf(account), kind, Aim.Remove);
 
     /// For an account that leaves the list. Settings that can't be read, and show no sign of the entry, don't stand in the way.
     internal static void Leave(AccountStore store, Account account)
     {
         if (Refusal(account) is not null) return;
         var hooks = new HookFile(store, "", InstanceOf(store.Root));
-        if (hooks.MayHold(Files.Full(TokenRecords.Home(account)))) hooks.Remove(account);
+        if (hooks.MayHold(Files.Full(TokenRecords.Home(account))) && hooks.RemoveKinds(HomeOf(account)) is { } e) throw e;
     }
 
-    /// Takes the entry out for every account, and for folders that had one and are no longer in the list. Hands back those that failed.
+    /// Takes the entries out for every account, and for folders that had one and are no longer in the list. Hands back those that failed.
     public IReadOnlyList<HookLeft> RemoveAll()
     {
         try { return RemoveAll(store.All()); }
@@ -96,19 +100,28 @@ public sealed class HookFile(AccountStore store, string program, string instance
         var left = new List<HookLeft>();
         foreach (var home in accounts.Where(a => Refusal(a) is null).Select(a => Files.Full(TokenRecords.Home(a))).Concat(Noted()).Distinct(StringComparer.OrdinalIgnoreCase).ToList())
         {
-            try { Change(home, Aim.Remove); }
             // Many files can't be read for a reason that has nothing to do with us.
-            catch (GraftException e) { if (MayHold(home)) left.Add(new(FileIn(home), e.Message)); }
+            if (RemoveKinds(home) is { } e && MayHold(home)) left.Add(new(FileIn(home), e.Message));
         }
         return left;
     }
 
-    private void Write(Account account, Aim aim)
+    /// What is wrong with the list of one event doesn't keep the other entry in. Hands back the first thing that went wrong.
+    private GraftException? RemoveKinds(string home)
+    {
+        GraftException? first = null;
+        foreach (var kind in Enum.GetValues<HookKind>())
+            try { Change(home, kind, Aim.Remove); }
+            catch (GraftException e) { first ??= e; }
+        return first;
+    }
+
+    private void Write(Account account, HookKind kind, Aim aim)
     {
         var home = HomeOf(account);
         RefuseLinks(account, home);
         (check ?? HookProgram.Require)(program);
-        Change(home, aim);
+        Change(home, kind, aim);
     }
 
     private static string? Refusal(Account account) =>
@@ -129,21 +142,21 @@ public sealed class HookFile(AccountStore store, string program, string instance
     }
 
     /// Whether something was changed.
-    private bool Change(string home, Aim aim)
+    private bool Change(string home, HookKind kind, Aim aim)
     {
         lock (gate)
         {
             var file = FileIn(home);
             try
             {
-                var changed = Try(home, file, aim);
-                if (aim == Aim.Remove) Forget(home);
+                var changed = Try(home, file, kind, aim);
+                if (aim == Aim.Remove) Forget(home, kind);
                 return changed;
             }
             catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException)
             {
                 // What was kept for an entry that never came to be isn't needed.
-                try { Forget(home); }
+                try { Forget(home, kind); }
                 catch (Exception other) when (other is GraftException or IOException or UnauthorizedAccessException) { }
                 if (e is GraftException) throw;
                 throw new GraftException($"{file} couldn't be changed. {e.Message}");
@@ -151,36 +164,49 @@ public sealed class HookFile(AccountStore store, string program, string instance
         }
     }
 
-    private bool Try(string home, string file, Aim aim)
+    private bool Try(string home, string file, HookKind kind, Aim aim)
     {
         for (var attempt = 0; attempt <= Restarts; attempt++)
         {
             var before = Files.Retry(() => Read(file));
-            var text = before is null ? null : new HookText(before, file, instance, HomeId(home));
+            var text = before is null ? null : new HookText(before, file, instance, HomeId(home), kind);
             var found = text?.Count ?? 0;
             if (aim == Aim.Remove ? found == 0 : found > 0 && text!.IsRight(program)) return false;
             if (aim == Aim.Repair && found == 0) throw new GraftException("The entry of OmniGraft isn't in these settings any more. Turn this on again.");
             if (before is not null && File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly)) throw new GraftException($"{file} is read-only, so nothing was changed.");
-            var note = ReadNote(home);
+            var note = ReadNote(home, kind);
             byte[]? after;
             if (aim == Aim.Remove) after = text!.Without(note?.Made ?? HookMade.Nothing, note?.Blank ?? "");
             else if (found > 0)
             {
                 after = text!.Repaired(program);
-                if (note is null) Keep(home, before, new(file, HookMade.Nothing, ""));
+                if (note is null) Keep(home, kind, before, new(file, HookMade.Nothing, ""));
             }
             else
             {
-                (after, var made, var blank) = HookText.With(before, file, program, instance, HomeId(home));
-                Keep(home, before, new(file, made, blank));
+                (after, var made, var blank) = HookText.With(before, file, program, instance, HomeId(home), kind);
+                Keep(home, kind, before, new(file, made, blank));
             }
             BeforeWrite?.Invoke();
-            if (Replace(file, before, after)) return true;
+            if (!Replace(file, before, after)) continue;
+            if (aim == Aim.Remove && note is not null) PassOn(home, kind, note);
+            return true;
         }
         throw new GraftException($"Another program keeps changing {file}, so OmniGraft left it alone. Try again in a moment.");
     }
 
-    private HookText? Load(string home) => FileIn(home) is var file && Files.Retry(() => Read(file)) is { } bytes ? new(bytes, file, instance, HomeId(home)) : null;
+    /// What was made for this entry stays for one of another kind, which has to take it away in its turn. Of two that made the same, only the first
+    /// saw what was between the brackets.
+    private void PassOn(string home, HookKind from, Note note)
+    {
+        var to = from == HookKind.Ask ? HookKind.Say : HookKind.Ask;
+        if (ReadNote(home, to) is not { Made: >= HookMade.List } its || note.Made < its.Made || note.Made == its.Made && note.Blank.Length == 0) return;
+        if (File.Exists(BackupOf(home, from))) Files.WriteAtomic(BackupOf(home, to), File.ReadAllBytes(BackupOf(home, from)), isPrivate: true);
+        else File.Delete(BackupOf(home, to));
+        Files.WriteAtomic(NoteOf(home, to), JsonSerializer.Serialize(its with { Made = note.Made, Blank = note.Blank }));
+    }
+
+    private HookText? Load(string home, HookKind kind) => FileIn(home) is var file && Files.Retry(() => Read(file)) is { } bytes ? new(bytes, file, instance, HomeId(home), kind) : null;
 
     /// Null when there is no file.
     private static byte[]? Read(string file)
@@ -235,31 +261,31 @@ public sealed class HookFile(AccountStore store, string program, string instance
     }
 
     /// The bytes as they were before our entry, for the person to go back to if anything is wrong.
-    private void Keep(string home, byte[]? before, Note note)
+    private void Keep(string home, HookKind kind, byte[]? before, Note note)
     {
         Directory.CreateDirectory(Own);
-        if (before is null) File.Delete(BackupOf(home));
+        if (before is null) File.Delete(BackupOf(home, kind));
         // The settings can hold keys.
-        else Files.WriteAtomic(BackupOf(home), before, isPrivate: true);
-        Files.WriteAtomic(NoteOf(home), JsonSerializer.Serialize(note));
+        else Files.WriteAtomic(BackupOf(home, kind), before, isPrivate: true);
+        Files.WriteAtomic(NoteOf(home, kind), JsonSerializer.Serialize(note));
     }
 
     /// Deletes what was kept, once the entry is surely gone. The settings can hold keys, so no copy of them stays behind.
-    private void Forget(string home)
+    private void Forget(string home, HookKind kind)
     {
         // The note last, because it leads back here if this fails.
-        string[] kept = [BackupOf(home), NoteOf(home)];
-        if (!kept.Any(File.Exists) || Load(home) is { Count: > 0 }) return;
+        string[] kept = [BackupOf(home, kind), NoteOf(home, kind)];
+        if (!kept.Any(File.Exists) || Load(home, kind) is { Count: > 0 }) return;
         try { foreach (var file in kept) Files.Retry(() => { File.Delete(file); return true; }); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The entry is gone, but a copy of the earlier settings is left in {Own}. Delete it yourself. {e.Message}"); }
     }
 
     /// Null when there is none. Without it, empty brackets can stay behind in the settings, which do no harm.
-    private Note? ReadNote(string home)
+    private Note? ReadNote(string home, HookKind kind)
     {
         try
         {
-            return JsonSerializer.Deserialize<Note>(Files.Retry(() => File.ReadAllText(NoteOf(home)))) is { Path: not null, Blank: not null } note
+            return JsonSerializer.Deserialize<Note>(Files.Retry(() => File.ReadAllText(NoteOf(home, kind)))) is { Path: not null, Blank: not null } note
                 && Files.Same(note.Path, FileIn(home)) && note.Blank.All(c => c is ' ' or '\t' or '\r' or '\n') ? note : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return null; }
@@ -273,7 +299,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
         {
             try
             {
-                if (JsonSerializer.Deserialize<Note>(File.ReadAllText(file))?.Path is { } path && Path.IsPathFullyQualified(path) && Path.GetDirectoryName(path) is { } home && Files.Same(NoteOf(home), file)) homes.Add(home);
+                if (JsonSerializer.Deserialize<Note>(File.ReadAllText(file))?.Path is { } path && Path.IsPathFullyQualified(path) && Path.GetDirectoryName(path) is { } home && Enum.GetValues<HookKind>().Any(k => Files.Same(NoteOf(home, k), file))) homes.Add(home);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { }
         }
@@ -282,7 +308,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
 
     private bool MayHold(string home)
     {
-        if (File.Exists(NoteOf(home)) || File.Exists(BackupOf(home))) return true;
+        if (Enum.GetValues<HookKind>().Any(k => File.Exists(NoteOf(home, k)) || File.Exists(BackupOf(home, k)))) return true;
         try { return File.ReadAllText(FileIn(home)).Contains(HomeId(home), StringComparison.OrdinalIgnoreCase); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
@@ -300,9 +326,10 @@ internal sealed class HookText
     /// <summary>One of our entries. List is the array its group is in.</summary>
     private sealed record Entry(Node Group, Node Handlers, Node Handler);
 
-    private const string Hooks = "hooks", Event = "PermissionRequest";
+    private const string Hooks = "hooks";
     private readonly byte[] bytes;
     private readonly string file, instance, home;
+    private readonly HookKind kind;
     private readonly Node root;
     private readonly Node? hooks, list;
     private readonly List<Entry> ours = [];
@@ -311,9 +338,9 @@ internal sealed class HookText
     public bool AllOff => root.Inside.LastOrDefault(n => n.Name == "disableAllHooks")?.Kind == JsonTokenType.True;
 
     /// Throws when anything in it isn't as expected, so that nothing is changed.
-    public HookText(byte[] bytes, string file, string instance, string home)
+    public HookText(byte[] bytes, string file, string instance, string home, HookKind kind)
     {
-        (this.bytes, this.file, this.instance, this.home) = (bytes, file, instance, home);
+        (this.bytes, this.file, this.instance, this.home, this.kind) = (bytes, file, instance, home, kind);
         try
         {
             if (!Utf8.IsValid(bytes)) throw new JsonException();
@@ -325,7 +352,7 @@ internal sealed class HookText
             reader.Read();
             if (root.Kind != JsonTokenType.StartObject) throw new JsonException();
             hooks = Only(root, Hooks, JsonTokenType.StartObject);
-            list = hooks is null ? null : Only(hooks, Event, JsonTokenType.StartArray);
+            list = hooks is null ? null : Only(hooks, Event(kind), JsonTokenType.StartArray);
             foreach (var group in list?.Inside ?? [])
             {
                 if (group.Kind != JsonTokenType.StartObject) throw Unexpected();
@@ -369,35 +396,41 @@ internal sealed class HookText
         && its.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String
         && Path.GetFileName(command.GetString()!).Equals("omnigraft.exe", StringComparison.OrdinalIgnoreCase)
         && its.TryGetProperty("args", out var args) && args.ValueKind == JsonValueKind.Array && args.EnumerateArray().All(a => a.ValueKind == JsonValueKind.String)
-        && args.EnumerateArray().Select(a => a.GetString()).SequenceEqual(Arguments(instance, home), StringComparer.OrdinalIgnoreCase);
+        && args.EnumerateArray().Select(a => a.GetString()).SequenceEqual(Arguments(kind, instance, home), StringComparer.OrdinalIgnoreCase);
 
-    private static string[] Arguments(string instance, string home) => ["hook", "claude", instance, home];
-    private static object Handler(string program, string instance, string home) => new { type = "command", command = Files.Full(program), args = Arguments(instance, home), timeout = 600 };
+    private static string Event(HookKind kind) => kind == HookKind.Say ? "SessionStart" : "PermissionRequest";
+    /// One program serves a session until it ends, also after /clear, so it is only started with a session.
+    private static string Matcher(HookKind kind) => kind == HookKind.Say ? "startup|resume" : "*";
+    private static string[] Arguments(HookKind kind, string instance, string home) => kind == HookKind.Say ? ["hook", "listen", "claude", instance, home] : ["hook", "claude", instance, home];
+    /// Without "async", Claude Code would wait for the program that stays.
+    private static object Handler(string program, string instance, string home, HookKind kind) => kind == HookKind.Say
+        ? new { type = "command", command = Files.Full(program), args = Arguments(kind, instance, home), async = true, timeout = 600 }
+        : new { type = "command", command = Files.Full(program), args = Arguments(kind, instance, home), timeout = 600 };
 
     /// Whether there is one of ours, as it would be written now.
     public bool IsRight(string program)
     {
         if (Count != 1) return false;
-        var (its, wanted) = (Value(ours[0].Handler), JsonSerializer.SerializeToElement(Handler(program, instance, home)));
+        var (its, wanted) = (Value(ours[0].Handler), JsonSerializer.SerializeToElement(Handler(program, instance, home, kind)));
         return its.EnumerateObject().Count() == wanted.EnumerateObject().Count() && wanted.EnumerateObject().All(w => its.TryGetProperty(w.Name, out var value)
             && (w.Name switch { "command" => Files.Same(value.GetString()!, w.Value.GetString()!), "args" => true, _ => JsonElement.DeepEquals(value, w.Value) }));
     }
 
     /// With our entry as the last one. Blank is what was between the brackets that were empty until now.
-    public static (byte[] Bytes, HookMade Made, string Blank) With(byte[]? before, string file, string program, string instance, string home)
+    public static (byte[] Bytes, HookMade Made, string Blank) With(byte[]? before, string file, string program, string instance, string home, HookKind kind)
     {
-        var text = new HookText(before ?? "{}\n"u8.ToArray(), file, instance, home);
-        object[] groups = [new { matcher = "*", hooks = new[] { Handler(program, instance, home) } }];
+        var text = new HookText(before ?? "{}\n"u8.ToArray(), file, instance, home, kind);
+        object[] groups = [new { matcher = Matcher(kind), hooks = new[] { Handler(program, instance, home, kind) } }];
         var (made, place) = before is null ? (HookMade.File, text.root) : text.hooks is null ? (HookMade.Hooks, text.root) : text.list is null ? (HookMade.List, text.hooks) : (HookMade.Nothing, text.list);
         var blank = place.Inside.Count > 0 ? "" : Encoding.UTF8.GetString(text.bytes, place.Start + 1, place.End - place.Start - 2);
         var after = made switch
         {
             HookMade.Nothing => text.Append(place, null, groups[0]),
-            HookMade.List => text.Append(place, Event, groups),
-            _ => text.Append(place, Hooks, new Dictionary<string, object> { [Event] = groups }),
+            HookMade.List => text.Append(place, Event(kind), groups),
+            _ => text.Append(place, Hooks, new Dictionary<string, object> { [Event(kind)] = groups }),
         };
         // Taking it out again must give what was there.
-        var check = new HookText(after, file, instance, home);
+        var check = new HookText(after, file, instance, home, kind);
         if (!check.IsRight(program) || !(check.Without(made, blank) is { } back ? before is not null && back.AsSpan().SequenceEqual(before) : before is null)) throw Unsure(file);
         return (after, made, blank);
     }
@@ -411,7 +444,7 @@ internal sealed class HookText
         while (text.Count > 0)
         {
             if (text.CutLast(made, blank) is not { } next) return null;
-            text = new(next, file, instance, home);
+            text = new(next, file, instance, home, kind);
         }
         return text.bytes;
     }
@@ -426,7 +459,7 @@ internal sealed class HookText
     }
 
     /// Nothing was added to the group but handlers.
-    private bool IsAsMade(Node group) => group.Inside.Count == 2 && group.Inside.Any(n => n.Name == "matcher" && n.Kind == JsonTokenType.String && Value(n).GetString() == "*");
+    private bool IsAsMade(Node group) => group.Inside.Count == 2 && group.Inside.Any(n => n.Name == "matcher" && n.Kind == JsonTokenType.String && Value(n).GetString() == Matcher(kind));
 
     /// Takes one comma along. What is left empty gets back what was in it.
     private byte[] Cut(Node place, Node node, string blank)
@@ -441,10 +474,10 @@ internal sealed class HookText
     public byte[] Repaired(string program)
     {
         var text = this;
-        while (text.Count > 1) text = new(text.CutLast(HookMade.Nothing, "")!, file, instance, home);
+        while (text.Count > 1) text = new(text.CutLast(HookMade.Nothing, "")!, file, instance, home, kind);
         var node = text.ours[0].Handler;
-        var after = text.Splice(node.Start, node.End, text.Write(Handler(program, instance, home), text.IndentBefore(node.From)));
-        return new HookText(after, file, instance, home).IsRight(program) ? after : throw Unsure(file);
+        var after = text.Splice(node.Start, node.End, text.Write(Handler(program, instance, home, kind), text.IndentBefore(node.From)));
+        return new HookText(after, file, instance, home, kind).IsRight(program) ? after : throw Unsure(file);
     }
 
     private byte[] Append(Node place, string? name, object value)

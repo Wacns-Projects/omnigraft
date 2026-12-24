@@ -73,7 +73,7 @@ public sealed class AgentsModelTests
     public async Task AMessageGoesToTheChosenSessionAndIsFollowed()
     {
         var sent = new List<(string Id, string Text)>();
-        backend.Sending = (agent, text) => { sent.Add((agent.Id, text)); return Task.FromResult(new CodexMessage(agent, text, "1") { State = MessageState.Waiting }); };
+        backend.Sending = (agent, text) => { sent.Add((agent.Id, text)); return Task.FromResult<AgentMessage>(new CodexMessage(agent, text, "1") { State = MessageState.Waiting }); };
         backend.Sessions = _ => [OfCodex("a"), OfCodex("b", AgentState.Working), One("c", AgentState.Idle), OfCodex("d") with { HasPlan = true }, OfCodex("e") with { IsOnScreen = false }];
         await model.LookAsync();
         Assert.Equal([true, true, false, true, false], model.Rows.Select(r => { model.Selected = r; return model.CanWrite; }));
@@ -201,7 +201,7 @@ public sealed class AgentsModelTests
     public async Task NothingIsSentTwiceFromTwoWindows()
     {
         var (sent, going) = (0, new TaskCompletionSource());
-        backend.Sending = async (agent, text) => { sent++; await going.Task; return new(agent, text, "1") { State = MessageState.Waiting }; };
+        backend.Sending = async (agent, text) => { sent++; await going.Task; return new CodexMessage(agent, text, "1") { State = MessageState.Waiting }; };
         backend.Sessions = _ => [OfCodex("a"), OfCodex("b")];
         await model.LookAsync();
         model.Message = "Go on";
@@ -319,7 +319,7 @@ public sealed class AgentsModelTests
     public async Task APlanThatCameWhileAskingStopsTheMessage()
     {
         var sent = 0;
-        backend.Sending = (agent, text) => CodexMessage.WhyNot(agent) is { } why ? throw new GraftException(why) : Task.FromResult(new CodexMessage(agent, text, $"{++sent}"));
+        backend.Sending = (agent, text) => CodexMessage.WhyNot(agent) is { } why ? throw new GraftException(why) : Task.FromResult<AgentMessage>(new CodexMessage(agent, text, $"{++sent}"));
         backend.Unseen = true;
         backend.Sessions = _ => [OfCodex("a")];
         await model.LookAsync();
@@ -396,5 +396,64 @@ public sealed class AgentsModelTests
         await model.LookAsync();
         await model.LookAsync();
         Assert.Empty(model.Rows);
+    }
+
+    [Fact]
+    public async Task AMessageToClaudeCodeIsSentOnceAndComesBackWhenTheSessionEnds()
+    {
+        var reach = new Dictionary<string, string>();
+        var sent = new List<string>();
+        var model = new AgentsModel(backend, () => [Home], () => now, default) { WhyNotSay = _ => new Dictionary<string, string>(reach), Say = (agent, text) => { sent.Add(text); return Task.FromResult<AgentMessage>(new ClaudeMessage(agent, text, "1") { Sent = now }); } };
+        var a = One("a", AgentState.Working);
+        backend.Sessions = _ => [a];
+        await model.LookAsync();
+        Assert.False(model.HasMessages);
+        reach[a.Key] = "This session may work without asking.";
+        await model.LookAsync();
+        model.Message = "Hello";
+        Assert.Equal((true, false, "This session may work without asking."), (model.HasMessages, model.CanSend, model.MessageStatus));
+        reach[a.Key] = "";
+        await model.LookAsync();
+        backend.Unseen = true;
+        await model.SendAsync();
+        Assert.Equal(["Hello"], sent);
+        Assert.Equal("", model.Message);
+        // It isn't known yet whether it came, so a second one waits.
+        model.Message = "More";
+        Assert.Equal((false, false), (model.CanSend, model.CanTakeBack));
+        now = now.AddSeconds(11);
+        Assert.True(model.CanSend);
+        Assert.Contains("before you send it again", model.MessageStatus);
+        backend.LookingAt = m => m with { State = MessageState.Waiting };
+        await model.LookAsync();
+        Assert.Equal((false, false), (model.CanSend, model.CanTakeBack));
+        Assert.StartsWith("Claude Code has it", model.MessageStatus);
+        backend.Sessions = _ => [];
+        reach.Clear();
+        backend.LookingAt = m => m with { State = MessageState.Lost };
+        await model.LookAsync();
+        await model.LookAsync();
+        Assert.Equal("Hello\n\nMore", model.Message);
+        Assert.Contains("ended before Claude read", model.MessageStatus);
+        Assert.Single(sent);
+    }
+
+    [Fact]
+    public async Task OneThatClaudeHasReadLetsTheNextOneGo()
+    {
+        var a = One("a", AgentState.Working);
+        var model = new AgentsModel(backend, () => [Home], () => now, default) { WhyNotSay = _ => new Dictionary<string, string> { [a.Key] = "" }, Say = (agent, text) => Task.FromResult<AgentMessage>(new ClaudeMessage(agent, text, "1") { Sent = now }) };
+        backend.Sessions = _ => [a];
+        await model.LookAsync();
+        model.Message = "One";
+        await model.SendAsync();
+        backend.LookingAt = m => m with { State = MessageState.Held };
+        await model.LookAsync();
+        model.Message = "Two";
+        Assert.StartsWith("Claude Code holds", model.MessageStatus);
+        backend.LookingAt = m => m with { State = MessageState.Started };
+        await model.LookAsync();
+        Assert.Equal((true, "Claude has read your message."), (model.CanSend, model.MessageStatus));
+        Assert.Contains("another session", model.MessageNote);
     }
 }

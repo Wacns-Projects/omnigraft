@@ -4,25 +4,16 @@ using System.Text.RegularExpressions;
 
 namespace OmniGraft.Core;
 
-/// <summary>What became of a message. Unknown: it was handed over, and is neither in Codex's list nor in the record now. Lost: it stayed so.</summary>
-public enum MessageState { Unknown, Waiting, Started, Answered, Failed, Stopped, TakenBack, Lost }
-
 /// <summary>A message for a session of Codex that is open in a terminal, left with Codex's own "codex queue". Codex takes it as the next prompt when
 /// its turn is over. What becomes of it is read from Codex's list of waiting ones and from the session's record, so nothing more is asked of Codex.</summary>
-public sealed partial record CodexMessage(Agent Agent, string Text, string Id)
+public sealed partial record CodexMessage(Agent Agent, string Text, string Id) : AgentMessage(Agent, Text, Id)
 {
-    public const int Longest = 8000;
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
-    public MessageState State { get; init; }
-    /// Codex's own words when it couldn't answer.
-    public string Problem { get; init; } = "";
-    /// How far the record was read.
-    internal long Read { get; init; }
     /// The last turn that began with a waiting message, and whether that was this one.
     internal string? Turn { get; init; }
     internal bool IsMine { get; init; }
-    public bool IsOver => State is MessageState.Answered or MessageState.Failed or MessageState.Stopped or MessageState.TakenBack or MessageState.Lost;
+    public override bool IsOver => State is MessageState.Answered or MessageState.Failed or MessageState.Stopped or MessageState.TakenBack or MessageState.Lost;
 
     /// Why none can be left for that session, or null. Only the one on screen gets any: Codex would also start on a message for a conversation
     /// that was left with /new, or on a server without a window, where nobody sees what it does.
@@ -49,8 +40,7 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id)
     public static async Task<CodexMessage> SendAsync(Agent agent, string text)
     {
         if (WhyNot(agent) is { } why) throw new GraftException(why);
-        text = text.Trim().ReplaceLineEndings("\n");
-        if (text.Length is 0 or > Longest || text.Contains('\0')) throw new GraftException($"A message can have 1 to {Longest} letters.");
+        text = Tidy(text);
         var read = new FileInfo(agent.Chat!.File).Length;
         // The very program that has the session open, because another version could change the list for its own needs.
         var exe = ProgramOf(agent.Terminal) ?? throw new GraftException("Codex has closed this session.");
@@ -77,8 +67,7 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id)
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }
 
-    /// The same message as it is now.
-    public CodexMessage Look()
+    public override AgentMessage Look()
     {
         if (IsOver || Id.Length == 0) return this;
         var isWaiting = IsWaiting();

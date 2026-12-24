@@ -3,9 +3,9 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A message that was sent, with when.</summary>
-internal sealed class SentMessage(CodexMessage message, DateTimeOffset at)
+internal sealed class SentMessage(AgentMessage message, DateTimeOffset at)
 {
-    public CodexMessage Message { get; set; } = message;
+    public AgentMessage Message { get; set; } = message;
     public DateTimeOffset At { get; } = at;
     /// Since when it is neither in Codex's list nor in the record.
     public DateTimeOffset? Missing { get; set; }
@@ -28,8 +28,10 @@ internal sealed class AgentTalk(Agent agent)
     public List<SentMessage> Sent { get; } = [];
 
     public SentMessage? Waiting => Sent.Find(m => m.Message.State == MessageState.Waiting);
+    /// Sent, and it isn't known yet whether Claude Code has it, or its settings hold it back. Another one meanwhile could come twice.
+    public SentMessage? Unsure => Sent.Find(m => m.Message is ClaudeMessage { State: MessageState.Unknown or MessageState.Held });
     /// Something of the person's is still here, so its session is shown even when it isn't open any more.
-    public bool IsInUse => Doing.Length > 0 || Draft.Trim().Length > 0 || Waiting is not null;
+    public bool IsInUse => Doing.Length > 0 || Draft.Trim().Length > 0 || Waiting is not null || Unsure is not null;
     public bool IsOver => !IsInUse && Sent.All(m => m.Message.IsOver);
 
     public void Listed(Agent now)
@@ -39,7 +41,7 @@ internal sealed class AgentTalk(Agent agent)
         Agent = now;
     }
 
-    public void Add(CodexMessage message, DateTimeOffset at)
+    public void Add(AgentMessage message, DateTimeOffset at)
     {
         Sent.RemoveAll(m => m.Message.IsOver);
         Sent.Add(new(message, at));

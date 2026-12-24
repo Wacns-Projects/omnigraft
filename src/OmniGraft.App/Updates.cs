@@ -70,20 +70,30 @@ internal sealed class Updates(IVelopackLocator? locator = null)
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.
     private static void StopIfInUse()
     {
-        // Those of the hook were handed back just now, and need a moment to end.
-        for (var wait = 0; wait < 10 && InUse(Path.Combine(AppContext.BaseDirectory, "cli")); wait++) Thread.Sleep(100);
-        if (InUse(Path.Combine(AppContext.BaseDirectory, "cli")))
-            throw new GraftException("The omnigraft command is still running in a terminal. Finish there and close it, then install the update.");
+        var folder = Path.Combine(AppContext.BaseDirectory, "cli");
+        // First those of a person, because nothing starts the ones that stay with sessions again if there is no update then.
+        // Those that asked something were handed back just now, and need a moment to end.
+        if (IsStillInUse(process => !CommandLine.IsHook(process), 10)) throw InTerminal();
+        // New ones end at once for as long as this is held.
+        using var ends = HookListen.EndAll(Path.Combine(folder, "omnigraft.exe"));
+        if (IsStillInUse(null, 20)) throw InTerminal();
+
+        bool IsStillInUse(Func<int, bool>? which, int waits)
+        {
+            for (var wait = 0; wait < waits && InUse(folder, which); wait++) Thread.Sleep(100);
+            return InUse(folder, which);
+        }
+        static GraftException InTerminal() => new GraftException("The omnigraft command is still running in a terminal. Finish there and close it, then install the update.");
     }
 
-    internal static bool InUse(string folder)
+    internal static bool InUse(string folder, Func<int, bool>? which = null)
     {
         var start = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
         var found = false;
         foreach (var process in Process.GetProcessesByName("omnigraft"))
             using (process)
             {
-                try { found |= process.MainModule?.FileName.StartsWith(start, StringComparison.OrdinalIgnoreCase) == true; }
+                try { found |= process.MainModule?.FileName.StartsWith(start, StringComparison.OrdinalIgnoreCase) == true && which?.Invoke(process.Id) != false; }
                 catch (Exception e) when (e is Win32Exception or InvalidOperationException) { } // It ended, or belongs to someone else.
             }
         return found;
