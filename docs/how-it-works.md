@@ -584,10 +584,11 @@ a terminal can't be chosen from outside. Codex doesn't record which program a se
 ### Alerts from agents
 
 All of these are off until you choose them under **Settings > Agents**. While one is on, OmniGraft looks at the same files every four seconds, also when its window is
-closed. How things are at the first look isn't told, only what changes after it.
+closed, and at once when the time of one of Claude Code's small files changed, which it looks for every second. How things are at the first look isn't told, only what changes after it.
 
 - **Notifications** say that a session waits for you or has finished, but not while you are using its window: it is in front, and something was typed or clicked within the
   last two minutes. For a window with several sessions you are told all the same, because nothing says which of them you see. A click on one goes to that window. They show the title of the conversation.
+  When Claude Code can be answered in OmniGraft, you get that window and not a notification too.
 - **Dots on the taskbar**: red while a session waits, green when one has finished and you haven't been at its window since. The dot is on the window the session runs in. A
   program can have only one, so an app that sets its own can replace it. They are taken away when OmniGraft closes.
 - **The conversation on screen** shows when the mouse is on the icon by the clock, and in the panel that opens from it. Nothing records which of several

@@ -225,6 +225,9 @@ internal sealed class Session
             if (agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
         });
         Every(TimeSpan.FromSeconds(4), model.AgentAlerts.LookAsync);
+        // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
+        var signal = new SessionSignal();
+        Every(TimeSpan.FromSeconds(1), async () => { if (model.SignalAccounts is { Count: > 0 } all && await Task.Run(() => signal.HasChanged(all))) await model.AgentAlerts.LookAsync(); });
         model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus); };
 
