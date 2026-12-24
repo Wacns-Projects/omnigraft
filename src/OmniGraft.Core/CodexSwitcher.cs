@@ -9,7 +9,7 @@ namespace OmniGraft.Core;
 public static class CodexSwitcher
 {
     /// Source is what an account made from this one remembers, so it is offered once.
-    public sealed record Login(Provider Provider, string Name, string Source, string? AccountId = null, string? File = null);
+    public sealed record Login(Provider Provider, string Name, string Source, string? AccountId = null, string? File = null, bool FromEmail = false);
 
     private sealed record Entry(string? Id, string? Provider, string? DisplayName, string? Email, string? AccountID);
     private sealed record State(List<Entry?>? Accounts, string? ActiveAccountID, string? ActiveAntigravityAccountID);
@@ -43,10 +43,11 @@ public static class CodexSwitcher
             var active = provider == Provider.Antigravity ? state.ActiveAntigravityAccountID : state.ActiveAccountID;
             if (provider is null || entry.Id.Equals(active, StringComparison.OrdinalIgnoreCase)) continue;
             var name = string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.Email ?? "" : entry.DisplayName;
+            var tellsEmail = SentNames.TellsEmail(name, entry.Email);
             // An address would make a long name that shows up in folders and shortcuts.
             name = name.Split('@')[0].Trim();
             found.Add(new(provider.Value, name.Length > 0 ? name : Providers.Key(provider.Value), "codex-switcher:" + entry.Id,
-                entry.AccountID, LoginFile(Path.GetDirectoryName(file)!, provider.Value, entry.Id)));
+                entry.AccountID, LoginFile(Path.GetDirectoryName(file)!, provider.Value, entry.Id), tellsEmail));
         }
         return found;
     }

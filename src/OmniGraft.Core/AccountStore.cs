@@ -106,9 +106,10 @@ public sealed class AccountStore(string root)
         All().FirstOrDefault(a => a.Provider == provider && Named(a, name))
         ?? throw new GraftException($"No {Providers.Label(provider)} account called '{name}'. Run 'omnigraft list' to see them.");
 
-    public Account Add(Provider provider, string name, string? source = null) => Locked(list =>
+    /// <param name="fromEmail">See Account.NameFromEmail.</param>
+    public Account Add(Provider provider, string name, string? source = null, bool fromEmail = false) => Locked(list =>
     {
-        var account = Make(list, provider, name, source);
+        var account = Make(list, provider, name, source) with { NameFromEmail = fromEmail };
         list.Add(account);
         return account;
     });
@@ -169,7 +170,7 @@ public sealed class AccountStore(string root)
                     }
                     else
                     {
-                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom };
+                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom, NameFromEmail = offer.IsRenamed ? false : offer.NameFromEmail };
                         made.Add(account);
                         list.Add(account);
                     }
@@ -238,7 +239,7 @@ public sealed class AccountStore(string root)
     });
 
     /// Uses another tool's data folder where it is.
-    public Account Import(Provider provider, string name, string dataDir) => Locked(list =>
+    public Account Import(Provider provider, string name, string dataDir, bool fromEmail = false) => Locked(list =>
     {
         if (list.Any(a => Files.Same(a.DataDir!, dataDir)))
             throw new GraftException($"{dataDir} is already in the list.");
@@ -246,7 +247,7 @@ public sealed class AccountStore(string root)
         name = CheckName(list, provider, name);
         var account = new Account
         {
-            Provider = provider, Name = name, Created = DateTimeOffset.UtcNow, Imported = true,
+            Provider = provider, Name = name, Created = DateTimeOffset.UtcNow, Imported = true, NameFromEmail = fromEmail,
             DataDir = Files.Full(dataDir),
             HomeDir = Path.Combine(Profiles, Providers.Key(provider), name + "-" + Guid.NewGuid().ToString("N")[..6], "home"),
         };
@@ -292,7 +293,8 @@ public sealed class AccountStore(string root)
         var index = IndexOf(list, provider, from);
         var old = list[index];
         list.RemoveAt(index);
-        var renamed = old with { Name = CheckName(list, provider, to) };
+        // From now on it is the person's own.
+        var renamed = old with { Name = CheckName(list, provider, to), NameFromEmail = false };
         list.Insert(index, renamed);
         return renamed;
     });

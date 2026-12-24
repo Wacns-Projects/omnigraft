@@ -28,7 +28,7 @@ public static class HookListen
     private const int Version = 1;
 
     public static string PipeName(string instance) => $"OmniGraft.App.{instance.ToUpperInvariant()}.Say";
-    /// Tells every one that runs from this file to end, also those that aren't connected. Another OmniGraft in the same folder has the same.
+    /// Tells every one that runs from this file to end, also those that aren't connected, and every "omnigraft mcp" of it. Another OmniGraft in the same folder has the same.
     public static string EndName(string program) => $@"Local\OmniGraft.Say.End.{HookFile.HomeId(program)}";
 
     /// Ends them all, and those that begin before this is disposed.
@@ -45,7 +45,7 @@ public static class HookListen
     }
 
     /// The one that comes first makes it. Made in a session that runs as administrator, it would otherwise be closed to all others of the person.
-    private static EventWaitHandle EndOf(string program)
+    internal static EventWaitHandle EndOf(string program)
     {
         using var me = WindowsIdentity.GetCurrent();
         var rights = new EventWaitHandleSecurity();

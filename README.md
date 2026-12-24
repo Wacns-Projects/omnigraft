@@ -207,6 +207,7 @@ letters, digits, `-` and `_`.
 | `omnigraft usage --watch` | Keeps the limits open in the terminal and up to date until Ctrl+C |
 | `omnigraft check claude work --least 20` | For scripts: returns 0 when at least 20% of each general limit is left, 3 when it is less and 4 when that isn't known |
 | `omnigraft statusline --setup` | Shows the lines to add to the settings of Claude Code or `agy`, to see your limits at the bottom of their terminal |
+| `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
@@ -321,6 +322,8 @@ variables saved for your PC, so Claude Code inside it may use a saved
   dates, notes and the account each is for. Nothing in it is read from a service or sent anywhere.
 - A picture of your usage holds no account names, emails, projects or folders. It is saved only
   where you choose, or copied to the clipboard, and OmniGraft sends it nowhere.
+- If you connect Claude or Codex to OmniGraft, they send the figures they look up to their makers. It is off until you
+  add it there.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
   the next start. Past limits are kept for 90 days in `.omnigraft\history`, to draw them, and older ones are
   removed once a day while OmniGraft runs. A line holds the time,

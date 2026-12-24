@@ -91,6 +91,7 @@ internal sealed class FakeBackend : IBackend
     private Dictionary<string, HookLook> HooksOf(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? CodexHooks : kind == HookKind.Ask ? Hooks : SayHooks;
     public Exception? HookProblem { get; set; }
     public string HookProgram => Environment.ProcessPath!;
+    public IReadOnlyList<SentName> NamesSent() => SentNames.Of(Accounts());
     public HookLook HookOf(Account account, HookKind kind) => HooksOf(account, kind).GetValueOrDefault(account.Name) ?? new(HookState.Off);
     public void SetHook(Account account, HookKind kind, bool on) { if (HookProblem is { } e) throw e; HooksOf(account, kind)[account.Name] = new(on ? HookState.On : HookState.Off) { Trust = on && account.Provider == Provider.ChatGpt ? HookTrust.NeedsReview : null }; }
     public string HookLines(Account account, HookKind kind) => "{ entry }";

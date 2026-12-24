@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.6.1
+
+- Claude Code, the Claude app and Codex can look up your limits, tokens and costs in OmniGraft when you ask them, such as which account has the most left. **Settings > Agents > Asking about your usage** shows how. It is off until you add it there.
+  It only reads what was saved last, and the public status pages of the services. The assistant sends what it reads to its maker, with the names of your accounts, which the window lists first, but without IDs, folders or conversations. A name that may come from an email address is sent as a number until you rename the account.
+  After an update of OmniGraft, reconnect in Claude Code under `/mcp`, and close and reopen Codex or the Claude app.
+
 ## 0.6.0
 
 - The mark on the limit bars is now explained in words above them: on **Accounts**, in the panel by the clock, on **Usage and cost** and in the window of a limit. Screen readers also hear where even use would be on each bar.

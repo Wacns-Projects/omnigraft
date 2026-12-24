@@ -4,7 +4,11 @@ using System.Text.Json;
 namespace OmniGraft.Core;
 
 /// <summary>An account's replies. Before Whole some may be missing, because the app had deleted chats that were never counted.</summary>
-public sealed record TokenCount(IReadOnlyList<TokenUse> Uses, DateTimeOffset Whole);
+public sealed record TokenCount(IReadOnlyList<TokenUse> Uses, DateTimeOffset Whole)
+{
+    /// Until when everything is in it, or null when it was never counted. It can be up to a day too early when nothing new was found.
+    public DateTimeOffset? Counted { get; init; }
+}
 
 /// <summary>Counts each account's tokens and remembers them, so that only what is new has to be read. The counts of
 /// a chat stay after the app deletes it. They are kept in the tokens folder: times, models, folder names and numbers.
@@ -46,6 +50,13 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
 
     /// What was counted before, without looking for more.
     public TokenCount Saved(Account account) => Result(Load(PathOf(account)));
+
+    /// The same for somebody who may change nothing. A damaged file stays where it is, and null says that it, or one in use, can't be read.
+    public TokenCount? Look(Account account)
+    {
+        try { return Result(Load(PathOf(account), putAside: false)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException) { return null; }
+    }
 
     /// Counts what is new and returns everything. Progress goes from 0 to 1. Waits for another count to end.
     public TokenCount Update(Account account, IProgress<double>? progress = null, CancellationToken cancel = default)
@@ -113,8 +124,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
             }
             finally { lock (known) SaveFor(account, path, index); }
         }
-        // Finding nothing new is a count too, but not worth a write each time.
-        else if (known.Count > 0 && (unnamed.Count > 0 || index.Counted is not { } saved || started - saved > TimeSpan.FromDays(1)))
+        // Finding nothing new, or nothing at all, is a count too, but not worth a write each time.
+        else if (unnamed.Count > 0 || index.Counted is not { } saved || started - saved > TimeSpan.FromDays(1))
         {
             index.Counted = started;
             SaveFor(account, path, index);
@@ -225,7 +236,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         return TokenRecords.Hash(bytes.AsSpan(0, stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false)));
     }
 
-    private static TokenCount Result(Index index) => new(Distinct(index.Files), index.Whole);
+    private static TokenCount Result(Index index) => new(Distinct(index.Files), index.Whole) { Counted = index.Counted };
 
     /// A reply counts once, wherever and however often it was saved. A later copy can have the fuller count.
     private static List<TokenUse> Distinct(Dictionary<string, Entry> known)
@@ -241,7 +252,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
 
     private const string Damaged = ".damaged";
 
-    private static Index Load(string path)
+    private static Index Load(string path, bool putAside = true)
     {
         byte[] bytes;
         // Any other failure goes up: starting afresh would lose the counts of chats that are gone.
@@ -273,6 +284,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         // Damaged, or from a newer version: it is counted again, and the old one is put aside.
         catch (Exception e) when (e is IOException or IndexOutOfRangeException or ArgumentException or OverflowException or FormatException)
         {
+            if (!putAside) throw new FormatException();
             File.Move(path, path + Damaged, overwrite: true);
             return new();
         }

@@ -165,6 +165,8 @@ internal class DemoBackend : IBackend
     public IDisposable KeepAwake() => new CancellationTokenSource();
     private readonly HashSet<string> hooks = ["workAsk", "workSay", Account.DefaultName + "Say", "Codex/work", "Codex/research"];
     private static string HookKey(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? $"Codex/{account.Name}" : account.Name + kind;
+    // As if this one had been imported.
+    public IReadOnlyList<SentName> NamesSent() { lock (gate) return [.. accounts.Select(a => new SentName(a.Provider, a.Name == "studio" ? "account 3" : a.Name, a.Name))]; }
     public string HookProgram => @"C:\Users\you\AppData\Local\OmniGraft\current\cli\omnigraft.exe";
     public HookLook HookOf(Account account, HookKind kind) => new(hooks.Contains(HookKey(account, kind)) ? HookState.On : HookState.Off) { Trust = account.Provider != Provider.ChatGpt ? null : account.Name == "work" ? HookTrust.Trusted : HookTrust.NeedsReview };
     public void SetHook(Account account, HookKind kind, bool on) { if (on) hooks.Add(HookKey(account, kind)); else hooks.Remove(HookKey(account, kind)); }

@@ -533,6 +533,28 @@ public sealed class AccountFileTests : IDisposable
         Assert.Equal((expected, "me@example.com"), Assert.Single(Look(there, path: Lone(Auth("acc", "r"), name))) is var o ? (o.Name, o.Email) : default);
 
     [Fact]
+    public void ANameMadeFromAnAddressIsNotedAndTheNoteGoesAlong()
+    {
+        bool? Noted(string file, string? typed = null)
+        {
+            var offer = Assert.Single(Look(there, path: Lone(Auth("acc", "r", "jo.doe@example.com"), file)));
+            if (typed is not null) (offer.Name, offer.Name) = ("x", typed);
+            var added = Assert.Single(Add(there, [offer]));
+            there.Remove(Provider.ChatGpt, added.Name, true);
+            return added.NameFromEmail;
+        }
+        Assert.Equal([true, true, false, false, true], new[] { Noted("jo@example.com.json"), Noted("jo-doe.json"), Noted("client.json"), Noted("jo-doe.json", "jo"), Noted("jo-doe.json", "jo-doe") });
+
+        here.Add(Provider.ChatGpt, "jo", fromEmail: true);
+        here.Add(Provider.ChatGpt, "shop");
+        Save();
+        Assert.Equal([true, false], Add(there, Look(there)).Select(a => a.NameFromEmail));
+        // Without the note nobody knows, as with a file from before.
+        File.WriteAllText(file, Whole(One()));
+        Assert.Null(Assert.Single(Add(there, Look(there))).NameFromEmail);
+    }
+
+    [Fact]
     public void OnlyWhatCodexNeedsIsWritten()
     {
         var auth = Auth("acc", "r", more: ""","login_owner_id":"one","oauth_provenance":{"issuer":"https://auth.openai.com","client_id":"app_EMoamEEZ73f0CkXaXp7hrann","x":1},"x":"no" """,

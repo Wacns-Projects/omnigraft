@@ -73,7 +73,7 @@ internal sealed class Updates(IVelopackLocator? locator = null)
         var folder = Path.Combine(AppContext.BaseDirectory, "cli");
         // First those of a person, because nothing starts the ones that stay with sessions again if there is no update then.
         // Those that asked something were handed back just now, and need a moment to end.
-        if (IsStillInUse(process => !CommandLine.IsHook(process), 10)) throw InTerminal();
+        if (IsStillInUse(process => !CommandLine.EndsWhenAsked(process), 10)) throw InTerminal();
         // New ones end at once for as long as this is held.
         using var ends = HookListen.EndAll(Path.Combine(folder, "omnigraft.exe"));
         if (IsStillInUse(null, 20)) throw InTerminal();

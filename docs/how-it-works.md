@@ -18,7 +18,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       tokens\                             token counts, without any text
       hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
       checks\                             when each account was last asked for, and for how long it waits
-      checks\<app>-<code>.last.json       the last limits read of an account, for the omnigraft command
+      checks\<app>-<code>.last.json       the last limits and plan read of an account, for the omnigraft command
       speech\                             the speech model for dictation, only after you downloaded it
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
@@ -316,7 +316,7 @@ Google's public status pages cover only the edition of Antigravity for enterpris
 ### Limits in a terminal and in scripts
 
 Each time the app or the `omnigraft` command has read an account, it saves the answer in `checks\<app>-<code>.last.json`. So the command can show limits without
-asking again. The file holds the time, the limits with what is left and when they reset, which sign-in was used, and short codes of the person and the sign-in.
+asking again. The file holds the time, the plan, the limits with what is left and when they reset, which sign-in was used, and short codes of the person and the sign-in.
 No email address, name of yours or token is in it. The answer isn't used when somebody else is signed in now, or when nobody can tell who is.
 Entries signed in to the same ChatGPT account share the file. Removing an account deletes it.
 
@@ -336,6 +336,36 @@ The window also reads that file to say whether a status line is there already. O
 before you remove OmniGraft. `agy` hands its command to `cmd`, where quotes can get lost. So for a folder with a space or another unusual sign in its path,
 the line goes to the folder with `cd` first. That doesn't work for such a folder on the network. Codex has no documented way to run a program for its line,
 so for a ChatGPT account the window shows how to turn on Codex's own limits.
+
+### Asking Claude or Codex about your usage
+
+Claude Code, the Claude app or Codex can look up your figures in OmniGraft when you ask, such as "which account has the most left?". They run `omnigraft mcp`, which speaks the
+[Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) over its input and output. It opens no window and no port, and ends when they close its input, or when OmniGraft is updated or removed.
+It is off until you add it. **Settings > Agents > Asking about your usage** and `omnigraft mcp --setup` show the line for [Claude Code](https://code.claude.com/docs/en/mcp) and
+[Codex](https://learn.chatgpt.com/docs/extend/mcp) and the text for the [Claude app](https://modelcontextprotocol.io/docs/develop/connect-local-servers). OmniGraft never edits their settings for it.
+Each account has settings of its own, so add it where you want to ask. If you moved OmniGraft's folder or the usual one of Claude Code or Codex with
+`OMNIGRAFT_HOME`, `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, the line names those folders too, so that the right accounts are found.
+
+**An assistant sends what it reads to its maker**: Anthropic for Claude, OpenAI for Codex. That holds for all your accounts, also those of the other maker.
+
+| It can look up | From |
+|---|---|
+| `get_limits`: what is left of each limit, when it resets, the plan | The newest reading that the app or the command saved, with its time |
+| `get_tokens`: tokens and estimated cost of today, 7 days, 30 days or everything, by account, app, model or day | The last count, with its time for each account |
+| `get_service_faults`: faults that Anthropic and OpenAI report | Their public status pages, at most every 10 minutes for each session, and not when you turned that off in **Settings** |
+
+- **What it gets:** names of accounts and of folders you added to the counts, plans, percentages, times, models and sums. The window and `omnigraft mcp --setup` list the names as they are sent.
+- **Names:** one that you typed is sent as it is, so rename the account if it says too much. One that OmniGraft made from an email address, or from the part before the @, is sent as a number,
+  such as "account 2", until you rename the account. For accounts imported before 0.6.1 this wasn't noted, so every name that could come from an address is a number too. The name of a folder is one as well, until you change it.
+- **What it never gets:** your accounts' email addresses and IDs, folders and names of projects, conversations and their titles, your groups and notes, or anything of a sign-in. A model whose name could be a path or an address is "another model".
+- **What it can't do:** open, switch, sign in, change or run anything. It asks no service about your accounts and never uses a sign-in to do so. It does look at the accounts' saved sign-ins on this PC, to tell whether the last reading
+  is still about whoever is signed in, and whether a name comes from an email address. Sign-ins in folders you added only for their tokens are never opened.
+- **When it isn't certain:** some sign-ins don't say whose they are, such as Claude Code's own. Their figures are given with the remark that they may be of another sign-in. Figures that are surely of somebody else are left out.
+  A cost without a known price is left out too, and a sum with such a part is called "at least".
+- **After an update of OmniGraft**, sessions that were open can't look anything up any more. In Claude Code, open `/mcp` and choose **Reconnect**. Close Codex or the Claude app and open it again.
+- **Newer figures:** choose **Refresh** in OmniGraft for limits, and open **Usage and cost** for tokens. An assistant can't cause a reading, so asking it often costs your accounts nothing here.
+- **To take it out:** `claude mcp remove omnigraft --scope user`, `codex mcp remove omnigraft`, or delete the part `omnigraft` in the Claude app's file. For another account, use its own terminal,
+  or `omnigraft run claude work mcp remove omnigraft --scope user`. Do it everywhere before you remove OmniGraft.
 
 ### Claude sign-ins in other folders
 

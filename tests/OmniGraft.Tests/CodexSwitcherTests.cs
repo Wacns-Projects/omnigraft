@@ -30,9 +30,9 @@ public sealed class CodexSwitcherTests : IDisposable
             """);
         Assert.Equal(
         [
-            new(Provider.ChatGpt, "jo.work", "codex-switcher:B"),
+            new(Provider.ChatGpt, "jo.work", "codex-switcher:B", FromEmail: true),
             new(Provider.ChatGpt, "Old entry", "codex-switcher:C"),
-            new(Provider.Antigravity, "lab", "codex-switcher:E"),
+            new(Provider.Antigravity, "lab", "codex-switcher:E", FromEmail: true),
         ], CodexSwitcher.Find(_root));
     }
 

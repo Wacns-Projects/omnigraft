@@ -17,6 +17,16 @@ if (args is ["statusline"] && Console.IsInputRedirected)
     return 0;
 }
 
+// Claude Code, the Claude app or Codex starts this and asks. A person who types it gets how to connect them.
+if (args is ["mcp"] && Console.IsInputRedirected)
+{
+    var output = Console.OpenStandardOutput();
+    // Only messages may go there.
+    Console.SetOut(TextWriter.Null);
+    await Mcp.ServeAsync(Console.OpenStandardInput(), output);
+    return 0;
+}
+
 // OmniGraft starts this for itself.
 if (args is [ConsoleHelper.Command])
 {
@@ -76,6 +86,10 @@ static async Task<int> Dispatch(string[] args)
         case "statusline":
             Read(rest, "omnigraft statusline [--setup]", 0, 0, "--setup");
             Console.WriteLine(StatusLine.Setup(Environment.ProcessPath!, Store().All()));
+            return 0;
+        case "mcp":
+            Read(rest, "omnigraft mcp [--setup]", 0, 0, "--setup");
+            Console.WriteLine(McpSetup.Text(Environment.ProcessPath!, Store().All(), SentNames.All(Store().Root), McpSetup.Variables()));
             return 0;
         case "tokens":
             var file = TakeValue(ref rest, "--out", "a file name");
@@ -616,7 +630,7 @@ static int Import(Input input)
             continue;
         }
         var name = ClaudeGraft.AccountName(profile.Name, saved.Where(a => a.Provider == Provider.Claude).Select(a => a.Name));
-        Console.WriteLine($"Imported '{profile.Name}' as {Title(store.Import(Provider.Claude, name, profile.DataDir))}.");
+        Console.WriteLine($"Imported '{profile.Name}' as {Title(store.Import(Provider.Claude, name, profile.DataDir, profile.FromEmail))}.");
     }
     Console.WriteLine("Imported profiles stay where Claude Graft keeps them, and both tools can open them.");
     return 0;
@@ -732,7 +746,7 @@ static int ImportSwitcher(bool withLogins)
         else
         {
             var name = ClaudeGraft.AccountName(login.Name, saved.Where(a => a.Provider == login.Provider).Select(a => a.Name));
-            account = store.Add(login.Provider, name, login.Source);
+            account = store.Add(login.Provider, name, login.Source, login.FromEmail);
             Console.WriteLine($"Added '{login.Name}' as {Title(account)}.");
         }
         if (!withLogins) continue;
