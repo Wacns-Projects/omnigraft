@@ -158,7 +158,8 @@ public sealed class CommandsTests : IDisposable
         // Signs that would begin another command or be replaced, if the path were part of the line.
         var file = _temp.File("@echo ran [%~1] [%npm_config_prefix%] [%USERPROFILE%]", "a & b %PATHEXT%", "agy.cmd");
         var said = Run(Commands.Updating(new(Provider.Antigravity, file, CommandSource.Maker), Environment.SystemDirectory));
-        Assert.Contains($"ran [update] [] [{_temp.At("home")}]", said);
+        // Only npm's own copies get a folder for npm. The PC can have one of its own.
+        Assert.Contains($"ran [update] [{Environment.GetEnvironmentVariable("npm_config_prefix")}] [{_temp.At("home")}]", said);
         // What 'pause' says is in the language of Windows, but it is always there.
         Assert.True(said.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length > 1);
     }
