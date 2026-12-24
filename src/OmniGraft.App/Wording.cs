@@ -38,6 +38,9 @@ internal static class Wording
             : $"Resets in {left.Days} d {left.Hours} h";
     }
 
+    public static string Version(ClaudeVersions? claude) => claude is null ? ""
+        : $"Version {ClaudeVersions.Short(claude.Installed)}" + (claude.Waiting is { } waits ? $". Claude has downloaded {ClaudeVersions.Short(waits)} and installs it when it restarts." : "");
+
     /// How long a limit runs, in the largest unit that fits. Empty when that isn't known.
     public static string Length(TimeSpan? length)
     {

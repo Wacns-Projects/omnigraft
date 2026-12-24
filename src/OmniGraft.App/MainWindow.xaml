@@ -184,6 +184,9 @@
                    AutomationProperties.HeadingLevel="Level2" />
         <TextBlock Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="2,0,0,8"
                    Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
+        <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" Margin="2,-4,0,8" HorizontalAlignment="Left"
+                   ToolTip="Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."
+                   Visibility="{Binding Version, Converter={StaticResource HasText}}" />
         <TextBlock Text="{Binding Together}" Style="{StaticResource Quiet}" Margin="2,-4,0,8"
                    Visibility="{Binding Together, Converter={StaticResource HasText}}" />
         <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"

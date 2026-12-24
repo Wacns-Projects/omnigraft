@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Xml.Linq;
 
@@ -103,17 +104,45 @@ public static class Apps
     private static Desktop? Packaged(string[] families)
     {
         foreach (var family in families)
-        foreach (var folder in PackageFolders(family))
-        {
-            try
-            {
-                if (FromManifest(folder, File.ReadAllText(Path.Combine(folder, "AppxManifest.xml")), family) is { } app
-                    && File.Exists(app.Exe)) return app;
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException) { }
-        }
+        foreach (var name in NewestFirst(PackageNames(family)))
+            if (PackageFolder(name) is { } folder && InFolder(folder, family) is { } app) return app;
         return null;
     }
+
+    /// The app of a package whose files can be seen.
+    internal static Desktop? InFolder(string folder, string family)
+    {
+        try
+        {
+            return FromManifest(folder, File.ReadAllText(Path.Combine(folder, "AppxManifest.xml")), family) is { } app && File.Exists(app.Exe) ? app : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException) { return null; }
+    }
+
+    /// What a program says of its version, which can be more than numbers. Null when it says nothing.
+    public static string? VersionOf(string exe)
+    {
+        // A packaged program can carry Chromium's version instead.
+        if (PackageOf(exe)?.Split('_') is [_, var packaged, ..]) return packaged;
+        try { return FileVersionInfo.GetVersionInfo(exe).ProductVersion?.Trim() is { Length: > 0 } version ? version : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// The full name of the package a program is in: Name_version_processor_resource_publisher.
+    internal static string? PackageOf(string exe)
+    {
+        var parts = exe.Split('\\');
+        var store = Array.FindIndex(parts, p => p.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
+        // The links to packaged programs are in a folder of that name too.
+        return store >= 0 && store + 1 < parts.Length && parts[store + 1] is var name && name.Split('_').Length == 5 ? name : null;
+    }
+
+    internal static Version? PackageVersion(string name) =>
+        name.Split('_') is [_, var text, ..] && Version.TryParse(text, out var version)
+            // Without this, 19.5 would come before 19.5.0.0.
+            ? new(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0)) : null;
+
+    internal static IEnumerable<string> NewestFirst(IEnumerable<string> names) => names.OrderByDescending(PackageVersion);
 
     public static Desktop? FromManifest(string folder, string manifest, string family)
     {
@@ -128,22 +157,25 @@ public static class Apps
     private static extern int GetPackagesByPackageFamily(string family, ref uint count, nint[]? names, ref uint length, char[]? buffer);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetPackagePathByFullName(string name, ref uint length, char[]? path);
+    private const int InsufficientBuffer = 122;
 
-    private static IEnumerable<string> PackageFolders(string family)
+    /// The packages that are installed for this person.
+    private static IEnumerable<string> PackageNames(string family)
     {
         uint count = 0, length = 0;
-        const int insufficientBuffer = 122;
-        if (GetPackagesByPackageFamily(family, ref count, null, ref length, null) != insufficientBuffer) yield break;
+        if (GetPackagesByPackageFamily(family, ref count, null, ref length, null) != InsufficientBuffer) yield break;
         var names = new nint[count];
         var buffer = new char[length];
         if (GetPackagesByPackageFamily(family, ref count, names, ref length, buffer) != 0) yield break;
-        foreach (var name in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries).Take((int)count))
-        {
-            uint size = 0;
-            if (GetPackagePathByFullName(name, ref size, null) != insufficientBuffer) continue;
-            var path = new char[size];
-            if (GetPackagePathByFullName(name, ref size, path) == 0) yield return new string(path, 0, (int)size - 1);
-        }
+        foreach (var name in new string(buffer).Split('\0', StringSplitOptions.RemoveEmptyEntries).Take((int)count)) yield return name;
+    }
+
+    private static string? PackageFolder(string name)
+    {
+        uint size = 0;
+        if (GetPackagePathByFullName(name, ref size, null) != InsufficientBuffer) return null;
+        var path = new char[size];
+        return GetPackagePathByFullName(name, ref size, path) == 0 ? new(path, 0, (int)size - 1) : null;
     }
 
     public static void Activate(string appUserModelId, string arguments)

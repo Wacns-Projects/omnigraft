@@ -17,6 +17,8 @@ internal interface IBackend
 {
     IReadOnlyList<Account> Accounts();
     bool Installed(Provider provider);
+    /// Null when the version can't be read. Asked again and again.
+    ClaudeVersions? ClaudeVersions();
     IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
     SignIn ReadSignIn(Account account);
     Task<UsageReport> ReadUsage(Account account, CancellationToken cancel);
@@ -242,6 +244,7 @@ internal sealed class LiveBackend : IBackend
     }
 
     public bool Installed(Provider provider) => Apps.FindDesktop(provider) is not null;
+    public ClaudeVersions? ClaudeVersions() => ClaudeApp.Versions();
 
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)
     {
