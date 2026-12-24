@@ -121,6 +121,10 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public DateTimeOffset? LastRead { get; set; }
     /// The last reading was refused because the omnigraft command had just read it.
     public bool HeldBack { get; set; }
+    /// The last look left it alone, because a conversation of Antigravity was at work.
+    public bool AtWork { get; set; }
+    /// And that has gone on for so long that the figures say little about now.
+    public bool IsOutdated { get; set; }
     public DateTimeOffset? LastSuccess { get => lastSuccess; set { if (lastSuccess != value) { lastSuccess = value; Changed(""); } } }
     private DateTimeOffset? lastSuccess;
     public IReadOnlyList<Limit> RawLimits { get; set; } = [];
@@ -200,7 +204,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public double? Usable => IsCurrent && Stopped is not null && LowestLeft is not null ? 0 : LowestLeft;
     public DateTimeOffset? SoonestReset => Main.Min(l => l.Resets);
     /// Read by this run of OmniGraft, and the last reading worked.
-    public bool IsCurrent => !usageFailed && !Restored;
+    public bool IsCurrent => !usageFailed && !Restored && !IsOutdated;
     public bool HasPlenty => IsCurrent && LowestLeft is not null && Standing is not (Standing.Low or Standing.UsedUp);
 
     public Standing Standing { get => standing; set { if (standing != value) { standing = value; Changed(""); } } }

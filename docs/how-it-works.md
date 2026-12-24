@@ -155,6 +155,11 @@ They can't read the saved logins.
   `agy` could otherwise start a sign-in. A version of `agy` too old to know the
   command answers it as a question, which uses a little quota, so OmniGraft does not
   ask it again until it is updated or OmniGraft is restarted.
+  Starting `agy`, even only for this, can take back a permission that a conversation in the same home folder waits for, or
+  go on with one that was cut short. That was seen with version 1.5.20. So OmniGraft first looks in `.gemini/antigravity-cli`,
+  at the state in `conversation_summaries.db` and at the state of each step in `conversations`, and doesn't start `agy` while
+  one is working or waiting, or when it can't tell. It reads only those states, never text. A conversation that was cut short
+  stops the check until you go on with it. The Antigravity app is not looked at, as it hasn't been tried.
 
 Limits are read every 10 minutes and when you open the window, or as you choose in
 **Settings**. Accounts that are open are read every 3 minutes, unless you turn that off. An

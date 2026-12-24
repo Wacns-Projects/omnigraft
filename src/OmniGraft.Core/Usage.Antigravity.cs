@@ -7,8 +7,12 @@ public static partial class Usage
         var start = AntigravityStart(account, Apps.Cli(Provider.Antigravity));
         // Links the person's folders before agy can make its own in their place.
         Launcher.Prepare(account);
+        AntigravityWork.RefuseIfAny(AntigravityData(start));
         return await AskAntigravityAsync(start, CommandTimeout, take, cancel);
     }
+
+    /// Where the command that is about to start keeps its conversations.
+    internal static string AntigravityData(System.Diagnostics.ProcessStartInfo start) => Path.Combine(start.Environment["USERPROFILE"] ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini");
 
     // "/usage" must reach agy exactly as written: a shell such as Git Bash turns it into a file path,
     // and agy would then spend quota answering it as a question.
