@@ -140,6 +140,7 @@ internal sealed class FakeBackend : IBackend
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
             .Concat(ChatGpts.Keys.Select(n => Made(n) with { Provider = Provider.ChatGpt, Paused = n == PausedChatGpt }))
+            .Concat(SignedOutChatGpts.Except(ChatGpts.Keys).Select(n => Made(n) with { Provider = Provider.ChatGpt }))
             .Where(a => a.Name != Hidden).ToList();
     public bool NewIsImported { get; set; }
     public bool SignedOut { get; set; }
@@ -305,7 +306,23 @@ internal sealed class FakeBackend : IBackend
         Exported.Add((file, string.Join(",", accounts.Select(a => a.Name)), password));
         return new(accounts.Count, password is null ? [] : ["work"]);
     }
-    public Account Add(Provider provider, string name) => throw new NotSupportedException();
+    /// Only for ChatGPT, whose extra accounts are those in ChatGpts and SignedOutChatGpts.
+    public Account Add(Provider provider, string name)
+    {
+        if (provider != Provider.ChatGpt) throw new NotSupportedException();
+        SignedOutChatGpts.Add(name);
+        return Made(name) with { Provider = provider };
+    }
+    public List<string> SignedOutChatGpts { get; } = [];
+    public bool CanSignIn { get; set; }
+    /// What a sign-in does until it returns.
+    public Func<Account, bool, IProgress<SignInStep>, CancellationToken, Task> SigningIn { get; set; } = (_, _, _, _) => Task.CompletedTask;
+    public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel) => SigningIn(account, withCode, show, cancel);
+    public List<string> Pages { get; } = [];
+    public Exception? PageProblem { get; set; }
+    public void OpenPage(SignInStep step) { if (PageProblem is { } e) throw e; Pages.Add(step.Link); }
+    public List<string> CommandSignIns { get; } = [];
+    public void SignInToCommand(Account account) => CommandSignIns.Add(account.Name);
     public Account Import(string name, Offer offer) => imported = Made(name);
     public List<string> SignIns { get; } = [];
     public IReadOnlyList<string> FindSignIns() => SignIns;

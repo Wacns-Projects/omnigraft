@@ -43,7 +43,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.0 | Updates of Claude | Done |
 | 0.5.1 | The commands | Done |
 | 0.5.2 | A browser for each account | Done |
-| 0.5 | Claude extras | 23 |
+| 0.5.3 | Sign in from the window | Done |
+| 0.5 | Claude extras | 21 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
 | 0.8 | The app itself | 42 |
@@ -342,13 +343,17 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Own web browser profile for each account**: Opens your Edge or Chrome with a data folder only for that account, with its own cookies, history and extensions.
 - [x] **Open claude.ai as the right account**: Opens claude.ai or chatgpt.com there. You sign in once yourself.
 
+## 0.5.3: Sign in from the window
+
+- [x] **Add an account by signing in through the browser**: For ChatGPT, one button opens the browser and waits until you signed in. You can cancel while it waits. For Claude Code a button opens its own sign-in in a terminal.
+- [x] **Other ways to finish a sign-in**: For ChatGPT, copy the link or use a short code.
+- [x] **Sign in again on the same account**: Renews the login and keeps the entry's name and files. For ChatGPT it also says when somebody else signed in.
+
 ## 0.5: Claude extras
 
+- [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
 - [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
 - [ ] **List usage by account or by Claude** *(partly there)*: Shows every Claude account once, or each Claude with all the accounts it uses. ChatGPT accounts are already listed once.
-- [ ] **Add an account by signing in through the browser** *(partly there)*: One button opens the browser, waits for you to sign in, and saves the account; you can cancel while it waits.
-- [ ] **Other ways to finish a sign-in**: Copy the sign-in link, choose the browser, use a short code, or paste the answer back when the browser does not return.
-- [ ] **Sign in again on the same account** *(partly there)*: Renews an expired login, or changes the login on an entry, while keeping its name and files.
 - [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked, or uses an emailed code to avoid the problem.
 - [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
 - [ ] **Install a newer Claude with one button**: Installs a version that Claude has downloaded, or gets a new one. All accounts have to close for it, so it needs a trial on a separate PC first.

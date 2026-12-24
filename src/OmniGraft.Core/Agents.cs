@@ -374,9 +374,12 @@ public sealed class AgentWatch
     }
 
     /// The server writes down its number when it begins, in one of two files.
-    private static IReadOnlyList<int> ServersOf(Account account) => new[] { "daemon.pid", "app-server.pid" }
-        .Select(f => JsonFields.ReadFile(Path.Combine(TokenRecords.Home(account), "app-server-daemon", f))?.Field("pid").Number())
-        .Where(n => n is > 0 and < int.MaxValue).Select(n => (int)n!).ToList();
+    internal static IEnumerable<(int Id, string File)> ServerFilesOf(Account account) => new[] { "daemon.pid", "app-server.pid" }
+        .Select(f => Path.Combine(TokenRecords.Home(account), "app-server-daemon", f))
+        .Select(f => (Id: JsonFields.ReadFile(f)?.Field("pid").Number(), File: f))
+        .Where(s => s.Id is > 0 and < int.MaxValue).Select(s => ((int)s.Id!, s.File));
+
+    private static IReadOnlyList<int> ServersOf(Account account) => ServerFilesOf(account).Select(s => s.Id).ToList();
 
     internal static string LockOf(Account account, string id) => LockOf(TokenRecords.Home(account), id);
     internal static string LockOf(string home, string id) => Path.Combine(home, "thread-writer-locks", $"{id}.lock");

@@ -256,6 +256,8 @@ internal partial class MainWindow : Window
         await model.DoAsync(b => b.CreateShortcut(row.Account), $"A shortcut to “{row.Name}” is on your desktop.", "The shortcut couldn’t be created.");
     }
 
+    private void SignIn(object sender, RoutedEventArgs e) => new BrowserSignInDialog(this, new(model, Row(sender))).ShowDialog();
+
     private async void OpenTerminal(object sender, RoutedEventArgs e)
     {
         var account = Row(sender).Account;

@@ -5,7 +5,7 @@ namespace OmniGraft.App;
 
 /// <summary>What the window and the tray menu show. Used from the UI thread only;
 /// everything slow runs elsewhere and comes back through await.</summary>
-internal sealed class MainModel : Observable
+internal sealed partial class MainModel : Observable
 {
     private static readonly TimeSpan ReadAtMostEvery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ReadGivesUpAfter = TimeSpan.FromSeconds(90);
@@ -620,6 +620,9 @@ internal sealed class MainModel : Observable
             LoadError = Problem.Describe(e, "The account list can’t be read.");
             return;
         }
+        // Without an answer, a new ChatGPT account is opened as before.
+        try { CanSignIn = await Task.Run(() => backend.CanSignIn); }
+        catch (Exception) { CanSignIn = false; }
         // An unreadable Claude Graft folder only means there is nothing to offer.
         try { imports = await Task.Run(backend.ToImport); }
         catch (Exception) { imports = []; }
@@ -800,7 +803,8 @@ internal sealed class MainModel : Observable
     /// Without service, only looks on this PC whether the account is signed in.
     private async Task<bool?> ReadUsageAsync(AccountRow row, bool asked = false, bool service = true)
     {
-        if (row.Reading) return null;
+        // While somebody signs in, nothing else may use that login, whichever entry it is asked for.
+        if (row.Reading || row.SigningIn || Same(row).Any(r => r.SigningIn)) return null;
         row.Reading = true;
         var (tried, lastRead, note, before, wasAtWork) = (row.LastTried, row.LastRead, "", row.LastSuccess, row.AtWork);
         TaskCompletionSource<bool?>? asking = null;
@@ -832,7 +836,7 @@ internal sealed class MainModel : Observable
             {
                 Forget(row);
                 row.UsageNote = account.LimitsOnly ? "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
-                    : $"Usage shows here once you open this account and sign in. {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
+                    : $"{(row.CanSignInHere ? "Usage shows here once you sign in: open this account, or choose “Sign in” in its … menu." : "Usage shows here once you open this account and sign in.")} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
             // "Sign in first" is no longer true.
@@ -1390,22 +1394,31 @@ internal sealed class MainModel : Observable
     /// Adds an account and opens it for signing in. Returns what is wrong, or null.
     public async Task<string?> AddAsync(Provider provider, string name)
     {
-        Account account;
-        try { account = await Task.Run(() => backend.Add(provider, name)); }
-        catch (Exception e) { return Problem.Describe(e, "The account couldn’t be added."); }
-        // It would seem lost in a hidden app.
-        Show(provider, true);
-        await LoadAsync();
-        if (Rows.FirstOrDefault(r => r.Account.DataDir == account.DataDir) is not { } row) return null;
-        _ = ReadUsageAsync(row);
+        var (added, problem) = await AddOnlyAsync(provider, name);
+        if (added is not { } row) return problem;
+        var account = row.Account;
         if (row.Installed)
         {
-            var added = $"Added “{account.Name}”. Sign in once in the {Providers.Label(provider)} window that opens. {SignIn.Caution(provider)}".TrimEnd();
-            Say(added);
-            _ = OpenAsync(row, added);
+            var said = $"Added “{account.Name}”. Sign in once in the {Providers.Label(provider)} window that opens. {SignIn.Caution(provider)}".TrimEnd();
+            Say(said);
+            _ = OpenAsync(row, said);
         }
         else Say($"Added “{account.Name}”. {Providers.Label(provider)} for Windows isn’t installed, so for now only a terminal can use it.");
         return null;
+    }
+
+    /// Adds an account and leaves it closed. Neither a row nor a problem means that the list couldn't be read.
+    public async Task<(AccountRow? Row, string? Problem)> AddOnlyAsync(Provider provider, string name)
+    {
+        Account account;
+        try { account = await Task.Run(() => backend.Add(provider, name)); }
+        catch (Exception e) { return (null, Problem.Describe(e, "The account couldn’t be added.")); }
+        // It would seem lost in a hidden app.
+        Show(provider, true);
+        await LoadAsync();
+        var row = Rows.FirstOrDefault(r => r.Account.DataDir == account.DataDir);
+        if (row is not null) _ = ReadUsageAsync(row);
+        return (row, null);
     }
 
     /// Accounts that can be saved in a file, in their order.

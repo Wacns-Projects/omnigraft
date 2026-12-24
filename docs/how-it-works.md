@@ -88,6 +88,23 @@ The app keeps its own sign-in, so signing in or out in one doesn't change the ot
   Without it the browser would try an empty one to find out. Windows counts that as a failed sign-in, and some PCs lock you out after a few.
 - The default account has no such browser, because your usual one is for it.
 
+## Signing in from OmniGraft
+
+**ChatGPT.** **Sign in…** in the **…** menu of an added account asks Codex's own app server for a sign-in (`account/login/start`, which OpenAI documents), with the
+account's folder. Codex gives a link to ChatGPT's page, or a page and a short code. Codex talks to ChatGPT and saves the login. OmniGraft never sees your password.
+
+- Only `https` pages of `chatgpt.com` and `openai.com` are opened. The link and the code are never logged or saved. If you copy one, it is kept out of the clipboard's history.
+- Nothing else can use the account's login meanwhile, and the ChatGPT window of the account has to be closed first.
+- The same goes for the background server that Codex can start from a terminal, because it could write the old login back. OmniGraft names the command that ends it.
+- The old login stays until the new one is finished, also when you cancel. Afterwards OmniGraft compares the account and the email address with those before, and
+  says when they differ. If one of them isn't known, it says nothing about that.
+- Codes may have to be allowed first in ChatGPT's security settings, or by the admin of a workspace.
+
+**Claude.** **Sign in to Claude Code…** opens a terminal with `omnigraft login claude <name>`, which runs Claude Code's official sign-in. OmniGraft can't see how that ends.
+The Claude app has its own sign-in: open the account and sign in there.
+
+**Antigravity** has no sign-in from OmniGraft. Open the account.
+
 ## Environment variables
 
 These are removed when OmniGraft starts an extra account, or a desktop app, because
