@@ -50,10 +50,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.7 | Limits always in sight | Done |
 | 0.5.8 | Faults of the services | Done |
 | 0.5.9 | Dictation | Done |
+| 0.6.0 | Clearer bars, icons and sounds | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 10 |
 | 0.7 | Account care and moving to another PC | 53 |
-| 0.8 | The app itself | 44 |
+| 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -399,6 +400,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Offline speech**: Recognises speech on the PC, with a model of 60 or 190 MB that is downloaded only when you ask for it.
 - [x] **Copy dictated words to the clipboard**: Leaves the words on the clipboard as well as typing them. Off until you turn it on.
 
+## 0.6.0: Clearer bars, icons and sounds
+
+- [x] **Explain the mark on the bars in words**: Says above the bars what the mark is, on Accounts, in the panel by the clock, on Usage and in the window of a limit. Screen readers hear its value on each bar.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -492,7 +497,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
-- [ ] **Explain the mark on the bars in words**: Says on Accounts and in the panel near the clock, not only under the mouse, that the mark shows where even use would be.
 - [ ] **Size and grouping of the tray panel**
 - [ ] **Search the settings**: Finds a setting by typing a word of it.
 - [ ] **Sidebar and choice of visible pages** *(partly there)*: Hide or reorder the pages and tray items you do not use. The menu at the side is there.

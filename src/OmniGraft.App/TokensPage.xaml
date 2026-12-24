@@ -87,7 +87,7 @@
           <Grid Grid.Row="1" Grid.ColumnSpan="3" Margin="0,4,0,4" Visibility="{Binding IsRead, Converter={StaticResource Shown}}">
             <ProgressBar Style="{StaticResource UsageBar}" DataContext="{Binding Read}" Value="{Binding Bar, Mode=OneWay, FallbackValue=0}"
                          ToolTip="{Binding DataContext.LimitSpoken, RelativeSource={RelativeSource AncestorType=Grid}}" AutomationProperties.Name="{Binding DataContext.LimitSpoken, RelativeSource={RelativeSource AncestorType=Grid}}" />
-            <Grid DataContext="{Binding Read}" Visibility="{Binding ShowsPace, Converter={StaticResource Shown}, FallbackValue=Collapsed}" ToolTip="Even use would be here by now">
+            <Grid DataContext="{Binding Read}" Visibility="{Binding ShowsPace, Converter={StaticResource Shown}, FallbackValue=Collapsed}" Background="Transparent" ToolTip="{Binding EvenUse}">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="{Binding BeforePace}" />
                 <ColumnDefinition Width="Auto" />
@@ -456,12 +456,12 @@
             <StackPanel>
               <Border x:Name="PlanCard" Style="{StaticResource Card}">
                 <StackPanel>
-                  <TextBlock Text="Compared with your plans" Style="{StaticResource GroupHeading}" />
-                  <TextBlock Text="Always the last 30 days on this PC, whoever was signed in, with every model and project. Use on other devices and in the apps’ own chats isn’t counted." Style="{StaticResource Quiet}" Margin="0,4,0,12" />
+                  <TextBlock Text="Your use compared with your plans" Style="{StaticResource GroupHeading}" />
+                  <TextBlock Text="What the tokens of the last 30 days would cost through the API, beside what you pay for the plan. It counts every model and project on this PC, whoever was signed in, but not use on other devices or in the apps’ own chats." Style="{StaticResource Quiet}" Margin="0,4,0,12" />
                   <!-- In the card, because the budget below is for every account. -->
                   <Decorator x:Name="PlansFilters" />
-                  <TextBlock Text="{Binding PlansScale}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding PlansScale, Converter={StaticResource HasText}}" />
-                  <ItemsControl ItemsSource="{Binding Plans}" Focusable="False" AutomationProperties.Name="Compared with your plans">
+                  <ContentControl x:Name="PlansKey" Content="{Binding PlansMark}" Focusable="False" Margin="0,4,0,-8" />
+                  <ItemsControl ItemsSource="{Binding Plans}" Focusable="False" AutomationProperties.Name="Your use compared with your plans">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="{x:Type local:PlanLine}">
                         <Border Style="{StaticResource Row}">
@@ -548,9 +548,10 @@
               <Decorator x:Name="LimitsFilters" />
               <Border x:Name="ResetCard" Style="{StaticResource Card}" Margin="0,4,0,16" Visibility="{Binding HasReset, Converter={StaticResource Shown}}">
                 <StackPanel Grid.IsSharedSizeScope="True">
-                  <TextBlock Text="Since each limit last reset" Style="{StaticResource GroupHeading}" />
-                  <TextBlock Text="{Binding LimitsNote}" Style="{StaticResource Quiet}" Margin="0,4,0,4" />
-                  <ItemsControl ItemsSource="{Binding LimitGroups}" Focusable="False" AutomationProperties.Name="Since each limit last reset">
+                  <TextBlock Text="What was used since each limit last reset" Style="{StaticResource GroupHeading}" />
+                  <TextBlock Text="{Binding LimitsNote}" Style="{StaticResource Quiet}" Margin="0,4,0,12" />
+                  <ContentControl x:Name="LimitsKey" Content="{Binding LimitsMark}" Focusable="False" Margin="0,0,0,-8" />
+                  <ItemsControl ItemsSource="{Binding LimitGroups}" Focusable="False" AutomationProperties.Name="What was used since each limit last reset">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="{x:Type local:LimitGroup}">
                         <Border Style="{StaticResource Row}">

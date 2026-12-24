@@ -1363,11 +1363,12 @@ public sealed partial class TokensWindowTests
             await Choose(window, "LimitsTab");
             var (card, root) = ((Border)window.FindName("ResetCard"), (FrameworkElement)window.FindName("Root"));
             Assert.True(model.IsEmpty && card.IsVisible);
-            Assert.Contains(Inside<TextBlock>(card), t => t.Text.Contains("whoever was signed in") && t.Text.Contains("The line across it is where even use would be."));
+            Assert.Contains(Inside<TextBlock>(card), t => t.Text.Contains("whoever was signed in") && t.Text.Contains("which is not a bill"));
+            Assert.Equal("Where even use would be by now. A bar ending before it means faster use.", Assert.Single(Inside<TextBlock>((ContentControl)window.FindName("LimitsKey"))).Text);
             Assert.Contains(model.SinceReset, l => l.Price == (currency == "USD" ? "$0.00" : "0.00 IDR"));
             // Each limit has its own bar, which is not about the tokens.
             var bars = Inside<ProgressBar>(card).Where(b => b.IsVisible).ToList();
-            Assert.Equal(model.SinceReset.Select(l => (l.Read!.Bar, $"{l.Name} limit, {l.LimitText}")), bars.Select(b => (b.Value, System.Windows.Automation.AutomationProperties.GetName(b))));
+            Assert.Equal(model.SinceReset.Select(l => (l.Read!.Bar, $"{l.Name} limit, {l.LimitText}, {l.Read.EvenUse.Replace("Even", "even")}")), bars.Select(b => (b.Value, System.Windows.Automation.AutomationProperties.GetName(b))));
             Assert.All(bars, b => Assert.InRange(b.TransformToAncestor(root).TransformBounds(new(b.RenderSize)).Right, 100, root.ActualWidth));
             var texts = Inside<TextBlock>(card).Where(t => t.IsVisible && t.Text.Length > 0).ToList();
             // The limits stand below the name of their account. A screen reader hears both on the line itself.

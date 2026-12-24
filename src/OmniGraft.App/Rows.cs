@@ -33,18 +33,20 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
         return new(Wording.Capital(label ?? limit.Name), settings.ShowUsed ? 100 - left : left,
             settings.ShowUsed ? Wording.Used(left) : Wording.Left(left),
             limit.Resets is null ? Wording.NoReset(left) : settings.ShowCountdown ? Wording.ResetsIn(limit.Resets, now) : Wording.Resets(limit.Resets, now),
-            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed, IsExtra = limit.Extra };
+            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed, IsExtra = limit.Extra, EvenUse = pace is { } even ? MarkKey.EvenUse(even, settings.ShowUsed) : "" };
     }
 
     /// Inside a ring there is only room for the number.
     public string Short => ShowsUsed ? $"{100 - Math.Floor(Remaining):0}%" : $"{Math.Floor(Remaining):0}%";
     public string Caption => $"{Name} {(ShowsUsed ? "used" : "left")}";
-    private bool ShowsUsed { get; init; }
+    public bool ShowsUsed { get; private init; }
     public bool IsExtra { get; private init; }
     /// The person keeps it at the top.
     public bool IsPinned { get; init; }
 
     public bool ShowsPace => Pace is not null;
+    /// Where the mark is, in words, for the mouse and for a screen reader.
+    public string EvenUse { get; private init; } = "";
     public GridLength BeforePace => new(Pace ?? 0, GridUnitType.Star);
     public GridLength AfterPace => new(100 - (Pace ?? 0), GridUnitType.Star);
 
@@ -52,6 +54,9 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     public override string ToString() => Spoken;
     public string LeftText => IsLow ? "Low: " + Left : Left;
     public string Spoken => string.Join(", ", new[] { Name + " limit", LeftText, Resets }.Where(t => t.Length > 0));
+    /// For a bar that has the mark.
+    public string SpokenWithMark => Spoken + SpokenMark;
+    public string SpokenMark => ShowsPace ? $", {char.ToLowerInvariant(EvenUse[0])}{EvenUse[1..]}" : "";
 }
 
 internal sealed class AccountRow(Account account, bool installed) : Observable

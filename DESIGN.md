@@ -52,6 +52,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 
 | File | Style or control | When to use it |
 |---|---|---|
+| `Styles.xaml`, `MarkKey.cs` | `MarkKey` | What the mark on the bars below it is. Put it in a `ContentControl`; without one, nothing is shown |
 | `SettingStyles.xaml`, `SettingLine.cs` | `SettingCategory`, `SettingCard` | A subject of Settings, and a group of choices in it. The card has a heading and can have a note |
 | | `SettingLine` | One choice: a name with its key, a short note, and the control on the right. `Below` is for what needs the full width |
 | | `Switch` (a check box) | A choice that is on or off and counts at once. It also says On or Off |
@@ -82,7 +83,9 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 
 - First the question, then the form. One number is a number, not a chart.
 - Columns for days, bars for comparing, one axis, from zero. Parts of a column by app in the fixed order Claude, ChatGPT, Antigravity, with a gap of 2 between them.
-- Things compared with each other use one unit and one scale. A mark across a bar is explained in words above the bars.
+- Things compared with each other use one unit and one scale. A mark across a bar is explained in words above the bars, once for each place and only while a mark is on screen: a small picture of it, what it is, and what a bar on the other side of it means (`MarkKey`). Never again in each row. Under the mouse and to a screen reader, each bar says where its own mark is.
+- The mark on a limit always has the same words: **even use**. That a limit runs out early is said by the sentence about its pace, not by the mark.
+- Say whether more is good or bad where it isn't plain, and that an estimated price is not a bill.
 - In a calendar, used days have an outline in the accent colour, and empty ones a quiet one.
 - More than one colour needs a legend. Every mark tells its value under the mouse and to a screen reader. Only the highest or the last value is written beside it.
 

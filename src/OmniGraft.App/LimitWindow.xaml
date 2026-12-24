@@ -19,6 +19,7 @@
         <ComboBox x:Name="LimitBox" HorizontalAlignment="Stretch" SelectedValuePath="Key" DisplayMemberPath="Value" SelectionChanged="Choose" AutomationProperties.Name="Limit" />
         <TextBlock x:Name="Gone" TextWrapping="Wrap" Margin="0,16,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
         <StackPanel x:Name="Known" Margin="0,12,0,0">
+          <ContentControl x:Name="BarKey" Focusable="False" />
           <ContentControl x:Name="Figure" ContentTemplate="{StaticResource CardLimit}" Focusable="False" />
           <ItemsControl x:Name="Lines" Focusable="False" AutomationProperties.Name="About this limit">
             <ItemsControl.ItemTemplate>

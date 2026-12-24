@@ -458,7 +458,7 @@ the window always opens with everything. In the command, `--model` takes a name 
 shows it, and `--project` takes a folder's name or full path. A folder's name counts every folder
 of that name.
 
-**Since each limit last reset**, in the tab **Limits**, counts from the start of each limit's current window, whatever
+**What was used since each limit last reset**, in the tab **Limits**, counts from the start of each limit's current window, whatever
 period is chosen, and follows the chosen account and filter. The start is the reset time the service
 last reported, less the length of the window. A limit is left out when either is unknown, when its
 reset has passed and it was not read again, when you hid it, or when it covers only one kind of work.
@@ -471,13 +471,13 @@ say who was signed in, so everyone who used the account on this PC since then is
 limit can be read with the app's sign-in, while most of the tokens are Claude Code's, which may be
 signed in as somebody else.
 
-**Compared with your plans**, in the tab **Plans and budget**, sets the estimated API price of each account's last 30 days beside what its
+**Your use compared with your plans**, in the tab **Plans and budget**, sets the estimated API price of each account's last 30 days beside what its
 plan costs a month. The price is the one you typed under **Subscriptions**, for a plan with that account
 chosen and that has not ended. A yearly price is divided by 12, and several plans of one account
 are added up. The card follows the chosen account, but not the period or the filter, because a plan is paid by the month and
 for every model. Different currencies are never added up: a plan is compared only if its price is in US dollars or
 in the currency you show costs in, at the rate you typed. It says "at least" when a model has no known
-price or chats may be missing. Every account is given in percent of its plan price, with a bar on the same scale. The mark is the price itself, and a bar beyond 300% ends in an arrow. Use on other devices and in the apps' own chats is not counted.
+price or chats may be missing. Every account is given in percent of its plan price, with a bar on the same scale. The mark is the price itself, as the line above the bars says, and a bar beyond 300% ends in an arrow. Use on other devices and in the apps' own chats is not counted.
 
 **Budget for this month**, in the same tab, is one amount for all accounts, models and projects, from the 1st of the calendar month by
 your PC's clock. It is off until you type an amount, and an empty box takes it away. The estimated API price is

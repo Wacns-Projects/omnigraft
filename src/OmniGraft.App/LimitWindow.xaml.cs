@@ -88,7 +88,8 @@ internal partial class LimitWindow : Window
         }
         Gone.Text = "";
         // The reset has a line of its own below.
-        Figure.Content = LimitRow.From(shown.Limit!, model.Settings, model.Now, row.LastSuccess, shown.Label) with { Resets = "" };
+        var figure = LimitRow.From(shown.Limit!, model.Settings, model.Now, row.LastSuccess, shown.Label) with { Resets = "" };
+        (BarKey.Content, Figure.Content) = (MarkKey.For([figure]), figure);
         var lines = LimitDetail.Lines(row, shown.Limit!, shown.Label, model.Settings, model.Now).ToList();
         // A screen reader would lose its place in lines that are made again.
         if (Lines.ItemsSource is not List<DetailLine> old || !old.SequenceEqual(lines)) Lines.ItemsSource = lines;
