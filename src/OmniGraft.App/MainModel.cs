@@ -533,7 +533,7 @@ internal sealed class MainModel : Observable
         if (Settings.Installing is not { Length: > 0 } version) return;
         RememberInstalling("");
         if (!System.Version.TryParse(version, out var wanted) || System.Version.Parse(VersionNumber) >= wanted) return;
-        SayUpdate($"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Try again, or restart the PC first.", true);
+        SayUpdate($"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.", true);
         installFailed = true;
     }
 

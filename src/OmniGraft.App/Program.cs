@@ -27,6 +27,9 @@ internal static class Program
         try { options = Options.Parse(args); }
         catch (GraftException e) { return Fail(e.Message, args.Contains("--screenshot")); }
 
+        // A picture's file name counts from where the command was typed.
+        if (!options.Demo) Launcher.LeaveFolder();
+
         if (options.Open is { } open)
         {
             try

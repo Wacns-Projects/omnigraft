@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.19
+
+- Fixed: an update of OmniGraft couldn't be installed while Claude was open, if OmniGraft had opened it. Such a Claude held on to OmniGraft's program folder.
+  To get this version, quit the Claude accounts that are open once, also from their icons by the clock, and then press **Restart now** in OmniGraft.
+- The message about an update that failed says what to do.
+
 ## 0.4.18
 
 - When Codex in a terminal asks to run a command or change files, a small window of OmniGraft can show it, and you allow it once or deny it there.
