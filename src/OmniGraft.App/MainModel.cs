@@ -55,6 +55,7 @@ internal sealed partial class MainModel : Observable
         ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question) };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
+        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = UsageKey.IsDictationKey };
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
@@ -83,6 +84,7 @@ internal sealed partial class MainModel : Observable
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public Asks Asks { get; }
+    public Dictation Dictation { get; }
     /// The accounts whose permissions can be answered here, those of Claude first, and one for each folder.
     public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(a => (a.Provider, HookFile.IdOf(a))).OrderBy(a => a.Provider != Provider.Claude).ToList();
     public Task<HookLook> HookOfAsync(Account account, HookKind kind) => Task.Run(() => backend.HookOf(account, kind));

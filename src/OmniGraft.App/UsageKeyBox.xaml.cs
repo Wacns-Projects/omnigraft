@@ -11,6 +11,9 @@ internal partial class UsageKeyBox : UserControl
 {
     public UsageKeyBox() => InitializeComponent();
 
+    private void Entered(object sender, KeyboardFocusChangedEventArgs e) => ((UsageKey)DataContext).Choosing = Announce;
+    private void Left(object sender, KeyboardFocusChangedEventArgs e) => ((UsageKey)DataContext).Choosing = null;
+
     private void KeyPressed(object sender, KeyEventArgs e)
     {
         var key = e.Key switch { Key.System => e.SystemKey, Key.DeadCharProcessed => e.DeadCharProcessedKey, _ => e.Key };

@@ -20,6 +20,15 @@
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
     <InternalsVisibleTo Include="OmniGraft.AppTests" />
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- Recognises speech. -->
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
     <ProjectReference Include="..\OmniGraft.Core\OmniGraft.Core.csproj" />
   </ItemGroup>
+  <!-- OmniGraft is for x64 only, and the package brings its libraries for all of Windows. -->
+  <Target Name="LeaveOutOtherProcessors" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <None Remove="@(None)" Condition="$([System.String]::new('%(None.TargetPath)').Replace('\', '/').StartsWith('runtimes/win-x86/')) or $([System.String]::new('%(None.TargetPath)').Replace('\', '/').StartsWith('runtimes/win-arm64/'))" />
+    </ItemGroup>
+  </Target>
 </Project>

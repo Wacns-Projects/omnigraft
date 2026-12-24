@@ -38,7 +38,7 @@ public sealed partial class TokensWindowTests
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetKeyboardState(byte[] keys);
 
     /// On a thread with windows, which xUnit doesn't have.
-    private static void OnWindowThread(Func<Task> action, string? culture = null)
+    internal static void OnWindowThread(Func<Task> action, string? culture = null, int minutes = 1)
     {
         Exception? problem = null;
         var done = new ManualResetEventSlim();
@@ -72,7 +72,7 @@ public sealed partial class TokensWindowTests
         }) { IsBackground = true };
         if (culture is not null) thread.CurrentCulture = new(culture);
         thread.Start();
-        Assert.True(done.Wait(TimeSpan.FromMinutes(1)));
+        Assert.True(done.Wait(TimeSpan.FromMinutes(minutes)));
         if ((shown ?? problem) is { } failed) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(failed);
     }
 

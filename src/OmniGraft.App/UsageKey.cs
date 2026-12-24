@@ -14,6 +14,8 @@ internal sealed class UsageKey(Settings settings, Action save) : Observable
     /// When something is, the last one stays.
     private Func<KeyCombination?, string?> take = _ => null;
     private bool works;
+    /// Reads State out. Set while the box for the combination has the keyboard.
+    public Action? Choosing { get; set; }
 
     public string Text => IsOn ? settings.UsageKey : "None";
     public bool IsOn => settings.UsageKey.Length > 0;
@@ -47,6 +49,15 @@ internal sealed class UsageKey(Settings settings, Action save) : Observable
         (settings.UsageKey, works) = (key.ToString(), true);
         save();
         State = Works;
+    }
+
+    /// Windows gives the key for dictation to nobody else, so the box doesn't see it. False when no combination is being chosen.
+    public bool IsDictationKey(string name)
+    {
+        if (Choosing is not { } tell) return false;
+        State = $"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key." + (works ? $" {settings.UsageKey} still works." : "");
+        tell();
+        return true;
     }
 
     public void TurnOff()

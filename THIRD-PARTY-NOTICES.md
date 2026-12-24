@@ -158,6 +158,53 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## Whisper.net and whisper.cpp
+
+<https://github.com/sandrohanea/whisper.net>, which contains
+<https://github.com/ggml-org/whisper.cpp>
+
+Turn speech into text on the PC, for dictation.
+
+```text
+MIT License
+
+Copyright (c) 2024 sandrohanea
+Copyright (c) 2023-2026 The ggml authors
+Copyright 2024 Mozilla Foundation (llamafile, in ggml)
+Copyright (c) 2023 Jeffrey Quesnelle and Bowen Peng (YaRN, in ggml)
+Copyright (c) 1999-2022, Arm Limited. (optimized-routines, in ggml)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+The speech models aren’t part of OmniGraft. The app downloads one from
+<https://huggingface.co/ggerganov/whisper.cpp> when you ask for it. They are
+Whisper by OpenAI, under the MIT licence, copyright (c) 2022 OpenAI, in the form
+of whisper.cpp.
+
+## Microsoft Visual C++ Runtime
+
+Released copies include msvcp140.dll, vcruntime140.dll, vcruntime140_1.dll and
+vcomp140.dll by Microsoft Corporation, which whisper.cpp needs. They may be passed
+on, unchanged, under the licence terms of Visual Studio, which list them as distributable code:
+<https://learn.microsoft.com/visualstudio/releases/2026/redistribution>.
+
 ## .NET
 
 Released copies include the .NET runtime and the Windows Desktop runtime, which are
@@ -170,11 +217,14 @@ Included in OmniGraft:
 
 | Package | Version | Licence | Copyright |
 |---|---|---|---|
+| Microsoft.Extensions.AI.Abstractions (needed by Whisper.net) | 11.1.0 | MIT | Microsoft Corporation |
 | System.Drawing.Common | 10.0.16 | MIT | Microsoft Corporation |
 | System.Management | 10.0.16 | MIT | Microsoft Corporation |
 | System.CodeDom (needed by System.Management) | 10.0.16 | MIT | Microsoft Corporation |
 | System.Security.Cryptography.ProtectedData | 10.0.16 | MIT | Microsoft Corporation |
 | Velopack | 1.2.161 | MIT | Velopack Ltd. |
+| Whisper.net | 1.9.6 | MIT | Sandro Hanea |
+| Whisper.net.Runtime | 1.9.6 | MIT | Sandro Hanea, the ggml authors |
 | ZstdSharp.Port | 0.9.1 | MIT | Oleg Stepanischev |
 
 Used only to test OmniGraft, and not included in it:

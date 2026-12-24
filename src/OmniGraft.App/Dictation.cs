@@ -1,0 +1,433 @@
+using System.Runtime.InteropServices;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+internal enum DictationStage { Idle, Starting, Listening, Writing, Told }
+
+/// <summary>Types what the person says while they hold a key. Used from the UI thread only. Neither the sound nor the words are written to
+/// a file or a log, and no message of an error has them in it.</summary>
+internal sealed class Dictation(DictationSettings settings, Action save) : Observable, IDisposable
+{
+    public const string WrongProcessor = "This PC’s processor isn’t supported. Recognising speech needs one with AVX2.";
+    internal static readonly TimeSpan Longest = TimeSpan.FromMinutes(2), Shortest = TimeSpan.FromSeconds(0.3), Look = TimeSpan.FromMilliseconds(30),
+        StaysLoaded = TimeSpan.FromMinutes(5), StaysTold = TimeSpan.FromSeconds(8), KeysMayStay = TimeSpan.FromSeconds(10), MayBeMissing = TimeSpan.FromSeconds(1);
+    /// Few enough that little lands in the wrong place when the person changes windows meanwhile.
+    internal const int PieceLength = 40;
+    /// Shift, Ctrl, Alt and both Windows keys. What is typed while one is held can be a command.
+    private static readonly int[] modifiers = [0x10, 0x11, 0x12, 0x5B, 0x5C];
+
+    /// Replaced by tests.
+    internal Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
+    internal Func<TimeSpan> Clock { get; init; } = () => TimeSpan.FromMilliseconds(Environment.TickCount64);
+    internal Func<bool> IsSupported { get; set; } = () => Recogniser.IsSupported;
+    /// After this the words are shown, and not typed: by then the person may be somewhere else, which not every program tells. Nothing is given up,
+    /// because a slow or busy PC needs longer. On a busy one, a short sentence once took 35 seconds, and half a minute of speech 72.
+    internal Func<TimeSpan, TimeSpan> Patience { get; init; } = spoken => TimeSpan.FromSeconds(30) + 2 * spoken;
+
+    /// How long opening or closing the microphone may take, and how long closing it is waited for after Escape.
+    internal TimeSpan MicrophoneMayTake { get; init; } = TimeSpan.FromSeconds(10);
+    internal TimeSpan CancelMayTake { get; init; } = TimeSpan.FromSeconds(2);
+
+    private IDictationDesk? desk;
+    private IMicrophone? microphone;
+    private IRecogniser? recogniser;
+    private SpeechModels? models;
+    private CancellationTokenSource? current, downloading;
+    private CancellationTokenSource idle = new(), hiding = new();
+    private string modelNote = "";
+    private bool keyWorks, askedMetered, areCopied, isLate, disposed;
+    /// Words of the time before that are nowhere else yet.
+    private string left = "";
+    private int percent;
+    /// Done when what earlier downloads left is gone.
+    internal Task Tidied { get; private set; } = Task.CompletedTask;
+
+    /// Without this, as in the demo, nothing is listened to, typed or downloaded.
+    public void Start(IDictationDesk desk, IMicrophone microphone, IRecogniser recogniser, SpeechModels models)
+    {
+        (this.desk, this.microphone, this.recogniser, this.models) = (desk, microphone, recogniser, models);
+        desk.KeyPressed += async () => await HoldAsync();
+        desk.EscapePressed += Cancel;
+        Tidied = Task.Run(models.RemoveParts);
+        Renew();
+    }
+
+    // What Settings shows.
+
+    public bool CanTurnOn => IsSupported();
+    public bool On { get => settings.On && CanTurnOn; set { settings.On = value; Chosen(); } }
+    public IEnumerable<string> Keys => DictationSettings.Keys.Select(k => k.Name);
+    /// A list without the saved choice hands back null.
+    public string? Key { get => settings.Key; set { if (value is null) return; settings.Key = value; Chosen(); } }
+    public IReadOnlyList<KeyValuePair<string, string>> Languages => DictationSettings.Languages;
+    public string? Language { get => settings.Language; set { if (value is null) return; settings.Language = value; Chosen(); } }
+    public IReadOnlyList<SpeechModel> Models => SpeechModel.All;
+    public string? ModelId { get => settings.Model; set { if (value is null) return; settings.Model = value; (modelNote, askedMetered) = ("", false); Chosen(); } }
+    public bool AlsoCopy { get => settings.AlsoCopy; set { settings.AlsoCopy = value; Chosen(); } }
+
+    private SpeechModel Model => SpeechModel.All.First(m => m.Id == settings.Model);
+    private bool HasModel => models?.IsThere(Model) == true;
+    public bool IsDownloading => downloading is not null;
+    public bool CanChooseModel => !IsDownloading;
+    public string ModelButton => IsDownloading ? "Cancel" : HasModel ? "Remove" : askedMetered ? "Download anyway" : "Download";
+    public string ModelButtonSpoken => IsDownloading ? "Cancel the download" : HasModel ? "Remove the speech model from this PC" : $"{ModelButton} the speech model, {Model.Size}";
+    public int Percent => percent;
+    /// Whether it is here, in the words that stand beside the button.
+    public string ModelTitle => IsDownloading ? "Downloading" : HasModel ? "On this PC" : "Not on this PC";
+    public string ModelState => IsDownloading ? $"{percent}% of {Model.Size} from huggingface.co" : modelNote.Length > 0 ? modelNote
+        : HasModel ? $"It takes {Model.Size}." : $"Download gets {Model.Size} from huggingface.co.";
+    /// Beside the switch: whether it works now, and if not, why.
+    public string State => !CanTurnOn ? WrongProcessor : !settings.On ? "" : IsDownloading ? "Not ready yet. The speech model is being downloaded."
+        : desk is null ? "Dictation doesn’t work in the demo."
+        : !HasModel ? "Not ready yet. Download the speech model first."
+        : !keyWorks ? $"{settings.Key} is already in use by another program. Choose another key."
+        : $"Ready. Hold {settings.Key}, speak, then let go.";
+    /// A check mark when it is ready, and a sign for a notice when something is missing.
+    public string StateSign => State.StartsWith("Ready", StringComparison.Ordinal) ? "\uE73E" : "\uE946";
+
+    private void Chosen()
+    {
+        save();
+        Renew();
+    }
+
+    /// Takes the key when everything is there for it. Another program may have given it back meanwhile.
+    public void Renew()
+    {
+        var on = On && HasModel && !disposed;
+        keyWorks = desk?.TakeKey(on ? DictationSettings.Keys.First(k => k.Name == settings.Key).Key : null) == true && on;
+        if (!on)
+        {
+            Cancel();
+            _ = recogniser?.UnloadAsync();
+        }
+        Changed("");
+    }
+
+    /// The button beside the model: downloads it, stops that, or removes the model.
+    public async Task ChangeModelAsync()
+    {
+        if (downloading is not null) { downloading.Cancel(); return; }
+        if (models is null) { modelNote = "Nothing is downloaded in the demo."; Changed(""); return; }
+        var model = Model;
+        if (HasModel)
+        {
+            Cancel();
+            if (recogniser is not null) await recogniser.UnloadAsync();
+            try { models.Remove(model); modelNote = "It was removed from this PC."; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { modelNote = Problem.Describe(e, "It couldn’t be removed."); }
+            Renew();
+            return;
+        }
+        if (!askedMetered && models.Metered())
+        {
+            (askedMetered, modelNote) = (true, $"Your connection is metered, so {model.Size} may cost money.");
+            Changed("");
+            return;
+        }
+        using var stop = downloading = new();
+        (percent, modelNote, askedMetered) = (0, "", false);
+        Changed("");
+        try
+        {
+            await models.DownloadAsync(model, new Progress<int>(p => { if (p == percent) return; percent = p; Changed(nameof(ModelState)); Changed(nameof(Percent)); }), stop.Token);
+        }
+        catch (OperationCanceledException) { modelNote = "The download was cancelled."; }
+        catch (Exception e) when (e is not OutOfMemoryException) { modelNote = Problem.Describe(e, "The download didn’t work."); }
+        downloading = null;
+        Renew();
+    }
+
+    // What the bar shows.
+
+    public DictationStage Stage { get; private set; }
+    /// While it listens.
+    public string LetGo => $"Let go of {settings.Key} when you have finished";
+    /// Above the words, if there are any left.
+    public string Message { get; private set; } = "";
+    /// What couldn't be typed.
+    public string Words { get; private set; } = "";
+    public bool CanCancel => Stage is DictationStage.Starting or DictationStage.Listening or DictationStage.Writing;
+    /// Escape belongs to the other programs again when it takes long.
+    public string CancelText => isLate ? "Cancel" : "Cancel (Esc)";
+    public bool HasWords => Words.Length > 0;
+    /// All of it for a screen reader, with a way to copy that needs no mouse.
+    public string Spoken => $"{Message} {Words}" + (HasWords && !areCopied ? " To copy them, open the menu of OmniGraft’s icon by the clock." : "");
+    /// Raised when there is something to read out. Not while it listens, or the microphone would hear it.
+    public event Action? Told;
+
+    private void Show(DictationStage stage, string message = "", string words = "", bool copied = false)
+    {
+        hiding.Cancel();
+        if (left.Length > 0 && (stage is DictationStage.Told or DictationStage.Idle))
+        {
+            message = words.Length > 0 ? message : $"{message} These words from before aren’t copied yet:".TrimStart();
+            (stage, words, copied, left) = (DictationStage.Told, $"{left} {words}".TrimEnd(), false, "");
+        }
+        (Stage, Message, Words, areCopied) = (stage, message, words, copied);
+        Changed("");
+        if (stage != DictationStage.Told) return;
+        Told?.Invoke();
+        // Words that aren't anywhere else stay until the person closes them.
+        if (words.Length == 0 || copied) _ = HideAsync((hiding = new()).Token);
+    }
+
+    private async Task HideAsync(CancellationToken stop)
+    {
+        try { await Wait(StaysTold, stop); }
+        catch (OperationCanceledException) { return; }
+        if (!stop.IsCancellationRequested) Close();
+    }
+
+    public void Cancel() => current?.Cancel();
+    public void Close() { if (Stage == DictationStage.Told) Show(DictationStage.Idle); }
+
+    public void CopyWords()
+    {
+        if (!HasWords) return;
+        var words = Words;
+        var copied = TryCopy(words);
+        Show(DictationStage.Told, copied ? "The words are on the clipboard." : "Another program is using the clipboard. Try again.", words, copied);
+    }
+
+    private bool TryCopy(string words)
+    {
+        try { desk!.Copy(words); return true; }
+        catch (ExternalException) { return false; }
+    }
+
+    /// Told of the key at each press. True when it is being chosen for something else at that moment, so that nobody dictates.
+    public Func<string, bool> IsForAnother { get; set; } = _ => false;
+
+    /// From the press of the key until the words are typed.
+    internal async Task HoldAsync()
+    {
+        if (disposed || !keyWorks || desk is null) return;
+        if (current is null && IsForAnother(settings.Key)) return;
+        if (current is not null)
+        {
+            if (Stage != DictationStage.Writing) return;
+            Show(DictationStage.Writing, isLate ? Late : $"Still writing the last words. Let go of {settings.Key}, and hold it again when they are there.");
+            Told?.Invoke();
+            return;
+        }
+        using var cancel = current = new();
+        idle.Cancel();
+        left = HasWords && !areCopied ? Words : "";
+        try { await HoldAsync(desk, cancel.Token); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+        // What the error says could come from anywhere, so only our own words are shown.
+        catch (Exception e) when (e is not OutOfMemoryException) { Show(DictationStage.Told, e is GraftException ? e.Message : "Something went wrong, so nothing was typed. Try again."); }
+        finally
+        {
+            current = null;
+            isLate = false;
+            desk.TakeEscape(false);
+            if (Stage != DictationStage.Told) Show(DictationStage.Idle);
+            if (!disposed) _ = UnloadLaterAsync((idle = new()).Token);
+        }
+    }
+
+    private async Task UnloadLaterAsync(CancellationToken stop)
+    {
+        try { await Wait(StaysLoaded, stop); }
+        catch (OperationCanceledException) { return; }
+        if (!stop.IsCancellationRequested) await recogniser!.UnloadAsync();
+    }
+
+    private const string AsAdministrator = "This program has more rights than OmniGraft, for example because it runs as administrator. Windows doesn’t let OmniGraft type into it.";
+    private const string InPassword = "This is a box for a password, so nothing is typed into it.";
+    private const string NoText = "The cursor isn’t in a box for text. Click into one first.";
+    private const string NoAnswer = "This program didn’t say in time whether this is a box for a password, so OmniGraft stopped typing.";
+    private const string Late = "This takes longer than usual. The PC may be busy. You can go on with something else: the words will be shown here, and not typed.";
+    private const string TookLong = "This took so long that you may have gone to another place, so nothing was typed.";
+    /// Also true for a headset that takes a while to start.
+    private const string Missing = " The microphone wasn’t on the whole time, so some words may be missing.";
+
+    private async Task HoldAsync(IDictationDesk desk, CancellationToken cancel)
+    {
+        var place = desk.Front();
+        if (place.Window == 0) throw new GraftException("There is no window to type into.");
+        if (!desk.MayTypeInto(place.Window)) throw new GraftException(AsAdministrator);
+        desk.TakeEscape(true);
+        Show(DictationStage.Starting);
+        var model = models!.PathOf(Model);
+        recogniser!.Warm(model);
+        // Beside the rest, or the first words would be missed while the other program thinks about it.
+        var asked = desk.BoxAsync();
+        var (samples, held, isFull) = await ListenAsync(desk, asked, cancel);
+        try
+        {
+            cancel.ThrowIfCancellationRequested();
+            var spoken = TimeSpan.FromSeconds((double)samples.Length / SpeechText.Rate);
+            var isMissing = held - spoken > MayBeMissing;
+            if (spoken < Shortest && isMissing) throw new GraftException("The microphone stopped before it heard anything. Check that it is connected, then try again.");
+            if (spoken < Shortest) throw new GraftException($"Hold {settings.Key} while you speak, and let go when you have finished.");
+            if (SpeechText.IsSilent(samples)) throw new GraftException("Nothing was heard. Check in Windows’ settings that the right microphone is chosen, that it isn’t muted, and that desktop apps may use it.");
+            Show(DictationStage.Writing, isFull ? $"2 minutes are over. Let go of {settings.Key}. Writing…" : "Writing…");
+            var text = SpeechText.Clean(await ReadAsync(desk, model, samples, spoken, cancel));
+            if (text.Length == 0) throw new GraftException("No words were recognised.");
+            await WriteAsync(desk, place, await asked, text, isMissing, cancel);
+        }
+        finally { Array.Clear(samples); }
+    }
+
+    /// Why nothing may be typed into this one, or null.
+    private static string? Refusal(TypingBox box) => box.IsPassword ? InPassword : box.TakesNoText ? NoText : null;
+
+    /// Hands back the sound, how long the key was held, and whether that was as long as it can be.
+    private async Task<(float[] Samples, TimeSpan Held, bool IsFull)> ListenAsync(IDictationDesk desk, Task<TypingBox?> asked, CancellationToken cancel)
+    {
+        var key = DictationSettings.Keys.First(k => k.Name == settings.Key).Key;
+        var recording = await OpenAsync(cancel);
+        float[]? samples = null;
+        var held = TimeSpan.Zero;
+        var began = Clock();
+        try
+        {
+            Show(DictationStage.Listening);
+            while (desk.IsDown(key) && !cancel.IsCancellationRequested && (held = Clock() - began) < Longest)
+            {
+                if (asked is { IsCompletedSuccessfully: true, Result: { } box } && Refusal(box) is not null) break;
+                await Wait(Look, CancellationToken.None);
+            }
+        }
+        finally { samples = await CloseAsync(recording, cancel); }
+        var isFull = held >= Longest;
+        if (cancel.IsCancellationRequested || await asked is not { } at || Refusal(at) is not { } refusal) return (samples, isFull ? Longest : held, isFull);
+        Array.Clear(samples);
+        throw new GraftException(refusal);
+    }
+
+    /// Opening it can take a moment, or hang with a headset that is going away. One that opens after nobody waits any more is closed at once.
+    private async Task<IRecording> OpenAsync(CancellationToken cancel)
+    {
+        var opening = Task.Run(() => microphone!.Start(Longest), CancellationToken.None);
+        try { return await opening.WaitAsync(MicrophoneMayTake, cancel); }
+        catch (Exception e) when (!opening.IsFaulted && e is (OperationCanceledException or TimeoutException))
+        {
+            _ = opening.ContinueWith(o => Array.Clear(o.Result.Stop()), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            if (e is OperationCanceledException) throw;
+            throw new GraftException("The microphone didn’t start in time. Check that it is connected, then try again.");
+        }
+    }
+
+    /// Goes on closing it, also when nobody waits for that any more.
+    private async Task<float[]> CloseAsync(IRecording recording, CancellationToken cancel)
+    {
+        var closing = Task.Run(recording.Stop, CancellationToken.None);
+        try { return await (cancel.IsCancellationRequested ? closing.WaitAsync(CancelMayTake) : closing.WaitAsync(MicrophoneMayTake, cancel)); }
+        catch (Exception e) when (!closing.IsFaulted && e is (OperationCanceledException or TimeoutException))
+        {
+            _ = closing.ContinueWith(c => Array.Clear(c.Result), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            cancel.ThrowIfCancellationRequested();
+            throw new GraftException("The microphone didn’t stop in time, so what you said was lost. Check that it is connected, then try again.");
+        }
+    }
+
+    private async Task<string> ReadAsync(IDictationDesk desk, string model, float[] samples, TimeSpan spoken, CancellationToken cancel)
+    {
+        using var read = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        var reading = recogniser!.ReadAsync(model, samples, settings.Language, cancel);
+        try
+        {
+            if (!reading.IsCompleted && await Task.WhenAny(reading, Wait(Patience(spoken), read.Token)) != reading && !cancel.IsCancellationRequested)
+            {
+                isLate = true;
+                desk.TakeEscape(false);
+                Show(DictationStage.Writing, Late);
+                Told?.Invoke();
+            }
+            // It may need a moment to stop, which nobody has to wait for.
+            return await reading.WaitAsync(cancel);
+        }
+        finally { read.Cancel(); }
+    }
+
+    private async Task WriteAsync(IDictationDesk desk, TypingPlace place, TypingBox? box, string text, bool isMissing, CancellationToken cancel)
+    {
+        var whole = text + SpeechText.After(settings.Language);
+        var (done, problem) = isLate ? (0, TookLong + (Model == SpeechModel.All[0] ? "" : " The fast speech model in Settings needs less time.")) : await TypeAsync(desk, place, box, whole, cancel);
+        var copied = settings.AlsoCopy ? TryCopy(text) : (bool?)null;
+        var missing = isMissing ? Missing : "";
+        if (problem.Length > 0)
+        {
+            var some = done > 0 ? " These words are missing there:" : " These are the words:";
+            Show(DictationStage.Told, problem + missing + some, whole[done..].Trim());
+        }
+        else if (copied == false || isMissing) Show(DictationStage.Told, "The words were typed." + (copied == false ? " They aren’t on the clipboard, because another program is using it." : "") + missing);
+    }
+
+    /// Hands back how much was typed, and why no more.
+    private async Task<(int Done, string Problem)> TypeAsync(IDictationDesk desk, TypingPlace place, TypingBox? box, string text, CancellationToken cancel)
+    {
+        const string moved = "You went to another place, so OmniGraft stopped typing.";
+        if (desk.Front() != place) return (0, moved);
+        var key = DictationSettings.Keys.First(k => k.Name == settings.Key).Key;
+        var done = 0;
+        var looked = false;
+        while (done < text.Length)
+        {
+            for (var since = Clock(); desk.IsDown(key) || modifiers.Any(desk.IsDown); await Wait(Look, cancel))
+            {
+                if (Clock() - since >= KeysMayStay) return (done, "A key was still held down, so OmniGraft stopped typing.");
+                looked = false;
+            }
+            cancel.ThrowIfCancellationRequested();
+            if (desk.Front() != place) return (done, moved);
+            if (!desk.MayTypeInto(place.Window)) return (done, AsAdministrator);
+            if (!looked)
+            {
+                // There was time to go to another box of the same window.
+                if (await desk.BoxAsync() is not { } now) return (done, NoAnswer);
+                if (Refusal(now) is { } refusal) return (done, refusal);
+                if (box?.WasLeftFor(now) == true) return (done, moved);
+                // The first answer may have told nothing yet.
+                if (box is not { IsWhole: false, Id.Length: > 0 }) box = now;
+                // The answer took time too, so the keys and the window are looked at again. Nothing is waited for between that and the typing.
+                looked = true;
+                continue;
+            }
+            var piece = SpeechText.Piece(text, done, PieceLength);
+            var sent = desk.Send(piece);
+            done += sent;
+            if (sent < piece.Length) return (done, "Windows didn’t let OmniGraft type here.");
+            await Wait(TimeSpan.FromMilliseconds(10), cancel);
+            // Meanwhile a click can have gone to another box of the same window, also to one for a password.
+            looked = false;
+        }
+        return (done, "");
+    }
+
+    /// For a picture: while the speech model is being downloaded.
+    internal Dictation ExampleSetup()
+    {
+        (settings.On, downloading, percent) = (true, new(), 40);
+        return this;
+    }
+
+    /// For a picture: when it takes long.
+    internal Dictation ExampleLate()
+    {
+        (Stage, Message, isLate) = (DictationStage.Writing, Late, true);
+        return this;
+    }
+
+    /// For a picture: listening, or with words that couldn't be typed.
+    internal Dictation Example(string words)
+    {
+        (Stage, Message, Words) = words.Length == 0 ? (DictationStage.Listening, "", "") : (DictationStage.Told, AsAdministrator + " These are the words:", words);
+        return this;
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        downloading?.Cancel();
+        Cancel();
+        idle.Cancel();
+        hiding.Cancel();
+        desk?.Dispose();
+    }
+}

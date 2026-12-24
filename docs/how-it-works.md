@@ -19,6 +19,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
       checks\                             when each account was last asked for, and for how long it waits
       checks\<app>-<code>.last.json       the last limits read of an account, for the omnigraft command
+      speech\                             the speech model for dictation, only after you downloaded it
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
       profiles\<app>\<name>\browser       the web browser's data, only after you opened the account's web page
@@ -818,6 +819,25 @@ other tools can only be answered in Codex.
 
 It was tried with Codex 0.163.0 in console windows, with and without its background server, and with a made-up server for the answers of the model. It wasn't tried
 with a signed-in account, in Windows Terminal or next to the ChatGPT app.
+
+## Dictation
+
+Off until you turn it on under **Settings > Dictation**. It is new: it was tried only with English computer voices, not with people or a microphone.
+
+- **Speech model:** Whisper by OpenAI, in the form of whisper.cpp. **Download** gets one file of 60 MB (fast) or 190 MB (accurate) from `huggingface.co`.
+  On a metered connection it asks again. The file is kept only if its checksum is the expected one when it has been downloaded. **Remove** deletes it. That site may hand the download on to another server of its own choice. OmniGraft connects there for nothing else.
+- **Key:** Windows tells OmniGraft when the chosen key is pressed, F9 at first. Escape cancels while it listens and writes. Before it types, OmniGraft looks whether Shift, Ctrl, Alt or the Windows key is still
+  held, and waits for that. It sees no other key. It is always one key alone, so it can’t be the same as the shortcut key for usage, which needs two of Ctrl, Alt and Shift. Other programs don't get the
+  chosen key while dictation is ready. When dictation is off or has no model, they do.
+- **Microphone:** the one chosen in Windows, open only while the key is held and for 2 minutes at most.
+- **Recognising:** on this PC, with the processor, which needs AVX2. The model leaves memory after 5 minutes without use. Sound and words are never written to a file or a log.
+- **Typing:** the words are typed as signs into the box that had the keyboard when you pressed the key. OmniGraft types nothing into a box known to be for a password, onto a button, an entry of a list or a page or box that is only for reading, or into a
+  window with more rights, such as one that runs as administrator. If you went somewhere else, it stops as far as it can tell. Words that weren't typed are shown to copy.
+  Not every program tells what has the keyboard. One that doesn't say that it has no box for text still gets the letters, and may take them as its shortcuts.
+- **A slow or busy PC:** after 30 seconds and twice the length of what you said, OmniGraft goes on, but shows the words to copy when they are ready. You may be somewhere else by then.
+- **Clipboard:** untouched, unless you copy the words or turn on **Also leave the words on the clipboard**. Windows then keeps them out of its clipboard history.
+
+A small bar at the bottom of the main screen says what goes on. It never takes the keyboard. Cancel and copy are also in the menu of the icon by the clock.
 
 ## Safety
 

@@ -149,6 +149,14 @@ internal partial class SettingsPage : AppPage
         return page;
     }
 
+    /// The page as it opens for dictation.
+    public static SettingsPage AtDictation(MainModel model)
+    {
+        var page = new SettingsPage(model);
+        page.Choose(page.Dictating);
+        return page;
+    }
+
     private void ChooseSound(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media") };

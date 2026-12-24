@@ -20,6 +20,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 - **A choice** goes in one category of Settings, on a line with a name, a short explanation and its control on the right.
 - **A new page** needs a question of its own that people ask often. Otherwise it is a tab, a card or a dialog of an existing page.
 - **A dialog** is for one task that is finished and closed. Never for looking something up often.
+- **The bar over other apps** is only for something the person does in another app at that moment, such as dictation. News belongs in a notification.
 
 ## What stands where
 
@@ -29,6 +30,14 @@ Decide the place before building. A feature without a fitting group gets a new g
 - The result of an action stands beside its control, not in a strip at the top.
 - Things that can't be undone come last in their group, and ask first.
 - Two levels of boxes at most: page, then card. Inside a card, lines and space separate things.
+
+## The bar over other apps
+
+- One at a time, at the bottom middle of the main screen, 380 to 460 wide before the text size counts. It is there only while something goes on or has to be read.
+- It never takes the keyboard, not even when it is clicked. So what it is needed for, such as cancel and copy, is also in the menu of the icon by the clock, and a screen reader is told what it says.
+- From left to right: a picture for the state, the state in a word or a short sentence, one button. Only the microphone being on gets the full disc in the accent colour.
+- A message goes away by itself after 8 seconds. What would be lost with it, such as words that couldn't be typed, stays until the person copies or closes it.
+- What takes longer than usual says so, says what happens next, and can be cancelled. Escape is taken from other apps only for as long as is usual.
 
 ## Sizes
 
