@@ -29,6 +29,7 @@ internal static partial class WatchView
         using var plain = isScreen ? null : Plain();
         List<Line> shown = [new("Reading the limits...")];
         var footer = $"An account is asked again after {(every == 1 ? "a minute" : $"{every} minutes")}. Ctrl+C ends.";
+        Task? reading = null;
         try
         {
             if (isScreen) Draw(shown, footer);
@@ -37,7 +38,9 @@ internal static partial class WatchView
                 var isNew = false;
                 if (Environment.TickCount64 >= next)
                 {
-                    var lines = await Task.Run(async () => Lines(await LookAsync(), title)).WaitAsync(stop.Token);
+                    var look = Task.Run(async () => Lines(await LookAsync(), title));
+                    reading = look;
+                    var lines = await look.WaitAsync(stop.Token);
                     (isNew, shown, next) = (!lines.SequenceEqual(shown), lines, Environment.TickCount64 + 60_000);
                 }
                 if (isScreen && (isNew || size != (Console.WindowWidth, Console.WindowHeight))) { Draw(shown, footer); size = (Console.WindowWidth, Console.WindowHeight); }
@@ -60,9 +63,20 @@ internal static partial class WatchView
                 Console.Write("\e[?25h\e[?1049l");
                 foreach (var line in shown) Console.WriteLine(line.Text);
             }
+            stop.Cancel();
+            var ending = EndedAsync(reading, Usage.FinishAsync);
+            if (await Task.WhenAny(ending, Task.Delay(1500)) != ending) Console.Error.WriteLine("Waiting up to a minute for a check to end. Ctrl+C again ends it now, which can cost a sign-in that is being renewed.");
+            await ending;
         }
 
         async Task<IReadOnlyList<WatchedLimits>> LookAsync() => await watch.LookAsync(accounts());
+    }
+
+    /// A command that was cut short may still be saving a sign-in. Only when the reading is over is it known which ones have to finish.
+    internal static async Task EndedAsync(Task? reading, Func<Task> finish)
+    {
+        if (reading is not null) await reading.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await finish();
     }
 
     internal static List<Line> Lines(IReadOnlyList<WatchedLimits> all, Func<Account, string> title)

@@ -309,15 +309,7 @@ static async Task<int> ShowUsage(Input input, int? every)
     if (input.Has("--watch"))
     {
         using var stop = new CancellationTokenSource();
-        try { await WatchView.RunAsync(Listed, every ?? 5, Title, stop); }
-        // One that was cut short may still be saving a sign-in.
-        finally
-        {
-            stop.Cancel();
-            var ending = Usage.FinishAsync();
-            if (await Task.WhenAny(ending, Task.Delay(1500)) != ending) Console.Error.WriteLine("Waiting up to a minute for a check to end. Ctrl+C again ends it now, which can cost a sign-in that is being renewed.");
-            await ending;
-        }
+        await WatchView.RunAsync(Listed, every ?? 5, Title, stop);
         return 0;
     }
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));

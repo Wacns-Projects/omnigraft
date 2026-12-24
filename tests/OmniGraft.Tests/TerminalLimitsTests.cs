@@ -400,4 +400,20 @@ public sealed class TerminalLimitsTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel) =>
             Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
     }
+
+    [Fact]
+    public async Task Ending_the_watch_waits_for_a_reading_that_is_still_going_on()
+    {
+        var finished = 0;
+        Task Finish() { finished++; return Task.CompletedTask; }
+        await WatchView.EndedAsync(null, Finish);
+        Assert.Equal(1, finished);
+        var reading = new TaskCompletionSource();
+        var ended = WatchView.EndedAsync(reading.Task, Finish);
+        Assert.Equal(1, finished);
+        // How it ended doesn't matter any more.
+        reading.SetException(new OperationCanceledException());
+        await ended.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(2, finished);
+    }
 }
