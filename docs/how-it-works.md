@@ -295,6 +295,21 @@ For the **shortcut key**, OmniGraft asks Windows for that one combination and se
 program has the combination, OmniGraft says so. If that happens at the start, it tries again every minute. Ctrl and Alt together are the same as AltGr, so a combination that types a sign on one of your keyboards isn't taken.
 Windows only knows those that are meant for every program: one that a program uses only in its own window, such as Ctrl+Shift+T in a browser, no longer works there.
 
+### Faults of the services
+
+Anthropic and OpenAI each have a public page that tells of faults. OmniGraft reads `https://status.claude.com/api/v2/incidents/unresolved.json` for Claude and
+`https://status.openai.com/api/v2/incidents.json` for ChatGPT, and shows what isn't over under the name of the app in the list of accounts.
+
+- **When:** at most every 10 minutes, only while the list is on screen, and only for an app that has an account in it. Without a connection it tries again a minute later.
+- **What is sent:** a plain request with the name OmniGraft and no sign-in, cookie or anything about you or your accounts. As with any page, the maker sees your IP address.
+- **What is shown:** the gravest fault, since when, and how many more there are. Left out are planned maintenance and faults only in Claude at other companies, for governments, in the Claude Console or in the API.
+  OpenAI's answer doesn't name the parts, so faults of its API are shown too. The title says what is affected.
+  An answer older than 30 minutes is taken away. A page that can't be read is not mentioned.
+- **The link** always opens the maker's own status page in your browser, never an address from the answer.
+- **Turn it off** under **Settings > Limits > Faults of the services**. It is on at first. `omnigraft status` asks only when you run it, whatever is chosen there.
+
+Google's public status pages cover only the edition of Antigravity for enterprises, so there is nothing to show for it.
+
 ### Limits in a terminal and in scripts
 
 Each time the app or the `omnigraft` command has read an account, it saves the answer in `checks\<app>-<code>.last.json`. So the command can show limits without

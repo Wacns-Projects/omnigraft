@@ -112,6 +112,9 @@ internal partial class MainWindow : Window
     private Place at;
     internal AccountsPage Accounts => (AccountsPage)PageOf(Place.Accounts);
 
+    /// The list of accounts is on screen, and not another page.
+    internal bool ShowsAccounts => Accounts.IsVisible && WindowState != WindowState.Minimized;
+
     private void Fit()
     {
         IsRail = ActualWidth / TextSize.Scale < 760;

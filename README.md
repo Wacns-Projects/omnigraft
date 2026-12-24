@@ -45,6 +45,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
 - Check every limit from a small panel near the clock, also with a shortcut key of your choice, or keep a small window with them on screen.
 - Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
+- See when Anthropic or OpenAI reports a fault, with a link to its status page.
 - Be told when a limit is low, used up or back, at levels you choose for each account, or when you use it too fast.
 - Hold notifications back in quiet hours, choose their sound, or run a program of your own.
 
@@ -216,6 +217,7 @@ letters, digits, `-` and `_`.
 | `omnigraft export my-accounts` | Saves your accounts in a file for another PC. `--with-logins` takes ChatGPT logins along behind a password; stop using those accounts here afterwards |
 | `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
 | `omnigraft commands` | Lists every copy of `claude`, `codex` and `agy`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
+| `omnigraft status` | Shows whether Anthropic or OpenAI reports a fault. Add `--json` for other programs |
 | `omnigraft doctor` | Checks what is installed and what OmniGraft can find |
 | `omnigraft help` | Shows every command and option |
 
@@ -287,6 +289,10 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - To check for updates, the installed app asks GitHub for this project's releases. As
   with any download, GitHub sees your IP address. Nothing about you or your accounts is
   added, and you can turn the check off.
+- To show faults of the services, it reads the public pages `status.claude.com` and `status.openai.com`, at most every 10 minutes and only while
+  the list of accounts is on screen and has an account of that app. No sign-in and nothing about you or your accounts is sent; as with any page, its
+  maker sees your IP address. This is on at first. Turn it off under **Settings > Limits > Faults of the services**.
+  `omnigraft status` also reads them, each time you run it, whatever is chosen there.
 - To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **Usage and cost > More > Other folders**, only

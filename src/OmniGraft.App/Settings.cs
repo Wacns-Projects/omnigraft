@@ -82,6 +82,8 @@ internal sealed class Settings
     public const string Silent = "none";
     /// Opens the accounts again that an update of Claude closed.
     public bool ReopenAfterUpdate { get; set; } = true;
+    /// Reads the makers' public status pages.
+    public bool ShowFaults { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }

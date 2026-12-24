@@ -20,6 +20,17 @@ Only the latest version gets security fixes.
 - OmniGraft changing or signing out a `default` account.
 - Deleting or writing files outside OmniGraft's own folder.
 
+## What OmniGraft connects to
+
+- `api.anthropic.com`, to read Claude's limits with the access token Claude saved. No other address gets it.
+- GitHub, to look for and download new versions. You can turn that off in **Settings**.
+- `status.claude.com` and `status.openai.com`, public pages that tell of faults of the services. No sign-in and nothing about you or your accounts
+  is sent. This is on at first and only while the list of accounts is on screen. Turn it off under **Settings > Limits > Faults of the services**.
+  `omnigraft status` also reads them, each time you run it, whatever is chosen there.
+
+For ChatGPT and Antigravity it runs their own commands, `codex` and `agy`, which contact their services themselves.
+Other programs that you start from OmniGraft, such as an app, a browser or the update of a command, make connections of their own.
+
 ## What OmniGraft does not protect against
 
 Accounts are kept apart so they can be used side by side. This is not a security

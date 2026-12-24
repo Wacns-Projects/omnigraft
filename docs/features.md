@@ -292,7 +292,7 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 
 | Feature | What it does | In 0.1.4 | Plan | Apps that have it | Note |
 |---|---|---|---|---|---|
-| Service status | Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages. | No | 0.6 | [Token Monitor], [OpenUsage], [CodexBar], [CodexManager], [TokenTracker], [hamed-elfayome/Claude-Usage-Tracker] | Reads public status pages. One original does not offer it for Antigravity, so check that a page exists. |
+| Service status | Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages. | No | 0.5.8, 0.6 | [Token Monitor], [OpenUsage], [CodexBar], [CodexManager], [TokenTracker], [hamed-elfayome/Claude-Usage-Tracker] | From 0.5.8 for Claude and ChatGPT, on at first, from status.claude.com and status.openai.com, without a sign-in. Missing: Antigravity, as Google’s public pages cover only its edition for enterprises. |
 | Limits of other AI apps | Shows limits or use of Copilot, Cursor, Grok, Gemini, local models and many others. | No | 0.14 | [Cockpit Tools], [Token Monitor], [CloudCLI], [OpenUsage], [Codenotch], [CodexBar], [CodeBurn], [Quotio], [TokenTracker], [hamed-elfayome/Claude-Usage-Tracker] | Apps we do not run; many need cookies or other tools' sign-ins, and local models have no accounts. |
 | Balances and custom usage queries | Shows prepaid balances of API services, figures from account-sharing servers, or results of own scripts. | No | 0.9, 0.14, 0.17 | [CC Switch], [cc-switch-cli], [Token Monitor], [Codeg], [Codex-X], [Codenotch], [CodexBar], [CodexManager], [TokenTracker], [OpenUsage] | Stores API keys, may run others' code or depends on shared accounts; our accounts are subscriptions. |
 
@@ -662,7 +662,7 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 | Donate button and reminder | A link to support the maker, sometimes shown once after an update. | No | 0.8 | **[Claude Graft]**, [hamed-elfayome/Claude-Usage-Tracker] | Whose page it opens is still to be chosen. Prefer a quiet link to a pop-up. |
 | Demo mode and test window | Shows made-up accounts and rare situations without touching real ones. | Partly | 0.8 | **[Claude Graft]**, [Codenotch], [Louis-CFM/coucou] | A demo exists but only through a start option. Updates and errors cannot be staged in it. |
 | Clear messages you can copy | The app says when something worked, failed or is loading, and the error text can be copied. | Partly | 0.8 | [Codex Auth Helper], [Codex-X] | Messages are shown in plain words but cannot be copied. |
-| Service status | Shows when Claude or ChatGPT itself has an outage, with a link to its status page. | No | 0.6 | [Token Monitor], [CodexBar], [CodexManager], [TokenTracker], [hamed-elfayome/Claude-Usage-Tracker] | Uses public status pages and no login. One compared app notes it has no status page for Antigravity. Mention the new connection in the privacy text. |
+| Service status | Shows when Claude or ChatGPT itself has an outage, with a link to its status page. | No | 0.5.8, 0.6 | [Token Monitor], [CodexBar], [CodexManager], [TokenTracker], [hamed-elfayome/Claude-Usage-Tracker] | From 0.5.8 for Claude and ChatGPT, on at first, from status.claude.com and status.openai.com, without a sign-in. Missing: Antigravity, as Google’s public pages cover only its edition for enterprises. |
 
 ### Diagnostics and storage
 

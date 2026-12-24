@@ -68,6 +68,7 @@ static async Task<int> Dispatch(string[] args)
         case "usage":
             var every = TakeNumber(ref rest, "--every", "minutes", 60);
             return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json|--watch [--every <minutes>]]", 0, 2, "--json", "--watch"), every);
+        case "status": return await ShowStatus(Read(rest, "omnigraft status [<app>] [--json]", 0, 1, "--json"));
         case "check":
             var (least, age, limit) = (TakeNumber(ref rest, "--least", "percent", 100), TakeNumber(ref rest, "--max-age", "minutes", 1440), TakeValue(ref rest, "--limit", "the name of a limit"));
             const string how = "omnigraft check <app> <name> --least <percent> [--limit <name>] [--max-age <minutes>]";
@@ -287,6 +288,21 @@ static int Login(Input input)
             Console.WriteLine($"Run '{Command("open", account)}' and sign in inside the app, or run '{Command("run", account)}' and sign in when it asks.");
             return 0;
     }
+}
+
+static async Task<int> ShowStatus(Input input)
+{
+    // An app that is named needs no account.
+    List<Provider> apps = input.Words.Length == 1 ? [App(input.Words[0])]
+        : [.. Store().All().Where(a => !a.IsDefault || Apps.FindDesktop(a.Provider) is not null || Apps.FindCli(a.Provider) is not null).Select(a => a.Provider).Distinct()];
+    var answers = await Task.WhenAll(apps.Select(async a => (App: a, Page: ServiceStatus.PageOf(a), Faults: await ServiceStatus.ReadAsync(a, default))));
+    if (input.Has("--json"))
+        WriteJson(answers.Select(a => new { app = Providers.Key(a.App), page = a.Page, read = a.Faults is not null, faults = a.Faults?.Select(f => new { title = f.Title, impact = f.Impact, since = f.Since, mayBeFixed = f.MayBeFixed }) }));
+    else
+        foreach (var (text, isProblem) in StatusView.Lines([.. answers.Select(a => (a.App, a.Faults))]))
+            (isProblem ? Console.Error : Console.Out).WriteLine(text);
+    var pages = answers.Where(a => a.Page is not null).ToList();
+    return pages.Count > 0 && pages.All(a => a.Faults is null) ? 1 : 0;
 }
 
 static async Task<int> ShowUsage(Input input, int? every)

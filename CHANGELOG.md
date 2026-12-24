@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.8
+
+- See when Anthropic or OpenAI reports a fault, so that you know it isn't your account. A line under **Claude** or **ChatGPT** in the list of accounts says what is wrong and since when, with a link to the status page.
+- For that, OmniGraft reads the public pages status.claude.com and status.openai.com every 10 minutes, only while the list is on screen and has an account of that app.
+  Nothing about you or your accounts is sent. Turn it off under **Settings > Limits > Faults of the services**.
+- `omnigraft status` shows the same in a terminal, and with `--json` for other programs. It asks each time you run it, whatever is chosen in Settings.
+- Antigravity is left out: Google's public status pages cover only its edition for enterprises.
+
 ## 0.5.7
 
 - Keep a small window with your limits on screen while you work in other programs. Turn it on under **Settings > Look > Mini window** or with a right click on the icon by the clock.

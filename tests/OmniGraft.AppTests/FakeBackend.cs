@@ -289,6 +289,11 @@ internal sealed class FakeBackend : IBackend
     public int UpdateChecks { get; private set; }
     public bool Installing { get; private set; }
     public int Looks { get; private set; }
+    /// Null for a page that can't be read.
+    public IReadOnlyList<ServiceFault>? Faults { get; set; } = [];
+    public List<Provider> FaultReads { get; } = [];
+    public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) { lock (FaultReads) FaultReads.Add(app); return FaultsError is { } error ? Task.FromException<IReadOnlyList<ServiceFault>?>(error) : Task.FromResult(Faults); }
+    public Exception? FaultsError { get; set; }
     public Task<string?> NewestVersion() { Looks++; return Task.FromResult(NewVersion); }
     public Task<string?> FindUpdate() { UpdateChecks++; return CheckAnswer?.Task ?? Task.FromResult(NewVersion); }
     public TaskCompletionSource<string?>? CheckAnswer { get; set; }

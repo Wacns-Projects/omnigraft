@@ -164,6 +164,11 @@
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
+          <local:SettingCard x:Name="FaultsCard" Heading="Faults of the services" Note="{Binding FaultsNote, Mode=OneTime}">
+            <local:SettingLine Text="Show when Claude or ChatGPT reports a fault" Note="In the list of accounts, below the name of the app">
+              <CheckBox x:Name="FaultsChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowFaults}" AutomationProperties.HelpText="{Binding Note, ElementName=FaultsCard}" />
+            </local:SettingLine>
+          </local:SettingCard>
         </local:SettingCategory>
         <local:SettingCategory x:Name="Notifications" Title="Notifications" Icon="&#xEA8F;">
           <local:SettingCard x:Name="AlertsHeading" Heading="Low and used-up limits">

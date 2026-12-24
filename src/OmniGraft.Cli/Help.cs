@@ -60,6 +60,8 @@ internal static class Help
               --max-age <minutes>            How old the figures may be when they can't be read now, 10 if you don't say
           statusline --setup                 Show how to get your limits, their pace and the cost of a session at the bottom
                                              of Claude Code or agy, which then run this command
+          status [<app>] [--json]            Show whether Anthropic or OpenAI reports a fault, from status.claude.com and
+                                             status.openai.com. Nothing about you or your accounts is sent
           tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API.
                                              Folders added in the window count too, by the name they have there.
                                              One with the same name as an account counts together with it

@@ -198,6 +198,16 @@ internal partial class AccountsPage : AppPage
         if (row.Answer.Length > 0 && Host?.OwnedWindows.OfType<LimitWindow>().Any() != true) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => MainWindow.Announce(row == chosen && !text.IsVisible ? Pane.Saying(row.Answer) ?? text : text));
     }
 
+    private async void ShowFaultPage(object sender, RoutedEventArgs e)
+    {
+        // Never an address that came with the answer.
+        var group = (AppGroup)((FrameworkContentElement)sender).DataContext;
+        if (ServiceStatus.PageOf(group.Provider) is not { } page) return;
+        try { await Task.Run(() => News.OpenPage(page)); }
+        // Stands beside the link until the fault is shown again, a minute later at most.
+        catch (Exception ex) when (ex is not OutOfMemoryException) { group.Fault = $"The page couldn’t be opened. It is at {page}"; }
+    }
+
     private void UpdateNoteChanged(object? sender, DataTransferEventArgs e)
     {
         // The other changes of the group come here as well, every minute at least.

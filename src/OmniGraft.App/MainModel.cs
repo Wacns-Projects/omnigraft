@@ -58,6 +58,7 @@ internal sealed partial class MainModel : Observable
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
+        Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
         OrderGroups();
     }
 
@@ -117,6 +118,7 @@ internal sealed partial class MainModel : Observable
 
     public ObservableCollection<AppGroup> Groups { get; }
     public ClaudeUpdates ClaudeUpdates { get; }
+    public Faults Faults { get; }
     /// Whether what came of an update of Claude has its place in the list now.
     public bool ShowsClaudeUpdate => ShowsList && Groups.First(g => g.Provider == Provider.Claude).ShowsGroup;
     /// Every account of the apps that are shown.
@@ -247,6 +249,8 @@ internal sealed partial class MainModel : Observable
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
     public bool ReopenAfterUpdate { get => Settings.ReopenAfterUpdate; set => Choose(() => Settings.ReopenAfterUpdate = value); }
+    public bool ShowFaults { get => Settings.ShowFaults; set { Choose(() => Settings.ShowFaults = value); Faults.Show(); } }
+    public static string FaultsNote => Faults.Note;
     public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
     public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); if (!value) Awake.Choice = Awake.No; } }
     public bool KeepOldChats { get => Settings.KeepOldChats; set { Choose(() => Settings.KeepOldChats = value); keptLast = null; if (value) _ = KeepOldChatsAsync(); else KeepState = ""; } }
