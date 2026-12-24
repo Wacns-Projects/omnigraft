@@ -39,7 +39,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.16 | Messages to Claude Code | Done |
 | 0.4.17 | Files for running sessions | Done |
 | 0.4.18 | Answers for Codex | Done |
-| 0.4.19 | Agents of Antigravity | 1 |
+| 0.4.19 | Updates while Claude is open | Done |
+| 0.4.20 | Agents of Antigravity | 1 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -321,7 +322,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Allow or deny Codex from outside the app**: The small window for commands and changed files of Codex too, in sessions that a terminal shows, when you turn that on. Codex offers no way to answer its questions, plans and network access.
 
-## 0.4.19: Agents of Antigravity
+## 0.4.19: Updates while Claude is open
+
+- [x] **Install an update while accounts are open**: Claude no longer holds on to OmniGraft's program folder when OmniGraft opens it. A Claude that an older version opened has to be closed once.
+
+## 0.4.20: Agents of Antigravity
 
 Needs a trial first with Antigravity's command in a terminal where someone is signed in. Without that it can't be told for sure whether a session is open and waits.
 

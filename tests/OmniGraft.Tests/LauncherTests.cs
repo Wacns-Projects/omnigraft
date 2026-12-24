@@ -47,6 +47,27 @@ public sealed class LauncherTests : IDisposable
     }
 
     [Fact]
+    public void Leaving_the_folder_frees_it_and_keeps_the_place_of_the_accounts()
+    {
+        var (folder, home) = (Environment.CurrentDirectory, Environment.GetEnvironmentVariable("OMNIGRAFT_HOME"));
+        var program = _temp.Folder("program");
+        try
+        {
+            Environment.CurrentDirectory = program;
+            Environment.SetEnvironmentVariable("OMNIGRAFT_HOME", "accounts");
+            Assert.Throws<IOException>(() => Directory.Move(program, program + "2"));
+            Launcher.LeaveFolder();
+            Assert.Equal((Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.Combine(program, "accounts")), (Environment.CurrentDirectory, AccountStore.DefaultRoot));
+            Directory.Move(program, program + "2");
+        }
+        finally
+        {
+            Environment.CurrentDirectory = folder;
+            Environment.SetEnvironmentVariable("OMNIGRAFT_HOME", home);
+        }
+    }
+
+    [Fact]
     public void A_folder_added_for_its_limits_is_left_out_while_the_usual_Claude_uses_it()
     {
         Set("CLAUDE_CONFIG_DIR", null);

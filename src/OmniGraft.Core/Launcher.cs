@@ -160,6 +160,7 @@ public static class Launcher
         var plan = DesktopPlan(account, app);
         if (plan.AppUserModelId is { } id)
         {
+            LeaveFolder();
             Apps.Activate(id, ActivationArguments(plan));
             return;
         }
@@ -168,6 +169,19 @@ public static class Launcher
         start.Environment["ELECTRON_NO_ATTACH_CONSOLE"] = "1";
         KeepOutputToOurselves();
         using var process = Start(start);
+    }
+
+    /// Windows hands the folder we are in to the programs we open, and nobody can move or delete it while they run.
+    /// In our own folder that kept an open Claude from letting an update of OmniGraft in.
+    public static void LeaveFolder()
+    {
+        // A place that counts from the folder we are in has to stay the same one.
+        if (Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is { Length: > 0 }) Environment.SetEnvironmentVariable("OMNIGRAFT_HOME", Files.Full(AccountStore.DefaultRoot));
+        try { Environment.CurrentDirectory = RealHome; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+        {
+            Environment.CurrentDirectory = Environment.SystemDirectory;
+        }
     }
 
     /// Starts a program that lives on after this one, such as OmniGraft's window from its command.
