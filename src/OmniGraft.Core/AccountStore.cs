@@ -315,7 +315,9 @@ public sealed class AccountStore(string root)
                 throw new GraftException($"A conversation of '{account.Name}' is open in Claude Code as '{user.Name}'. Close it, then try again.");
             if (ChatResume.UserOf(account, all, isUnclear: true) is { } unclear)
                 throw new GraftException($"A conversation of '{account.Name}' may be open in Claude Code as '{unclear.Name}', so nothing was deleted. Close Claude Code there, then try again.");
-            string[] folders = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
+            // The folder of its browser is ours for an imported account too.
+            // It goes first, because it holds a live web sign-in and the rest may fail.
+            string[] folders = [OwnBrowser.FolderOf(account), .. account.Imported ? Array.Empty<string>() : [account.DataDir!], account.HomeDir!];
             // All of them first, so that a refusal deletes nothing.
             foreach (var folder in folders)
                 if (!IsOwn(folder, account, list))
@@ -348,7 +350,7 @@ public sealed class AccountStore(string root)
     }
 
     // Always the same name, so that removing again finds what an interrupted removal left.
-    private static string Aside(string folder) => Files.Full(folder) + ".removing";
+    internal static string Aside(string folder) => Files.Full(folder) + ".removing";
 
     /// Windows won't rename a folder while a file in it is open, so a command still running as
     /// the account is noticed here, before anything is deleted.
@@ -369,7 +371,7 @@ public sealed class AccountStore(string root)
         {
             foreach (var folder in moved) Files.Retry(() => { Directory.Move(Aside(folder), folder); return true; });
             throw new GraftException($"Some files of '{account.Name}' are in use, so nothing was deleted. "
-                + $"Close {Providers.Label(account.Provider)} and any command using this account, then try again.");
+                + $"Close {Providers.Label(account.Provider)}{(OwnBrowser.Left(account).Count > 0 ? ", its own browser" : "")} and any command using this account, then try again.");
         }
     }
 
@@ -381,7 +383,7 @@ public sealed class AccountStore(string root)
         if (!Files.IsInside(folder, Profiles)) return false;
         var parts = Path.GetRelativePath(Profiles, folder).Split(Path.DirectorySeparatorChar);
         if (parts.Length != 3 || !parts[0].Equals(Providers.Key(account.Provider), StringComparison.OrdinalIgnoreCase)
-            || !parts[1].All(IsWordCharacter) || parts[2].ToLowerInvariant() is not ("data" or "home")) return false;
+            || !parts[1].All(IsWordCharacter) || parts[2].ToLowerInvariant() is not ("data" or "home" or OwnBrowser.FolderName)) return false;
         if (list.Any(a => !ReferenceEquals(a, account) && (Files.Same(a.DataDir!, folder) || Files.Same(a.HomeDir!, folder)))) return false;
         return !Files.IsLink(Profiles) && !Files.IsLink(Path.Combine(Profiles, parts[0]))
             && !Files.IsLink(Path.Combine(Profiles, parts[0], parts[1]));

@@ -2,22 +2,29 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
-  <StackPanel x:Name="Root" Margin="24,16,24,24">
-    <TextBlock x:Name="Question" TextWrapping="Wrap" FontWeight="SemiBold" />
-    <TextBlock x:Name="Explanation" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
-    <StackPanel x:Name="Choices" Margin="0,12,0,0">
-      <RadioButton x:Name="Keep" IsChecked="True" GroupName="Files" Checked="ChoiceChanged">
-        <TextBlock TextWrapping="Wrap" Text="Keep its files, including the sign-in" />
-      </RadioButton>
-      <RadioButton x:Name="Delete" GroupName="Files" Margin="0,4,0,0" Checked="ChoiceChanged">
-        <TextBlock TextWrapping="Wrap" Text="Delete its files for good, including the sign-in, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin" />
-      </RadioButton>
+  <!-- With large text this can be taller than the screen, and the buttons must stay in reach. -->
+  <Grid x:Name="Root" Background="Transparent">
+    <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock x:Name="Question" TextWrapping="Wrap" FontWeight="SemiBold" />
+        <TextBlock x:Name="Explanation" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+        <StackPanel x:Name="Choices" Margin="0,12,0,0">
+          <RadioButton x:Name="Keep" IsChecked="True" GroupName="Files" Checked="ChoiceChanged">
+            <TextBlock x:Name="KeepText" TextWrapping="Wrap" Text="Keep its files, including the sign-in" />
+          </RadioButton>
+          <RadioButton x:Name="Delete" GroupName="Files" Margin="0,4,0,0" Checked="ChoiceChanged">
+            <TextBlock x:Name="DeleteText" TextWrapping="Wrap" Text="Delete its files for good, including the sign-in, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin" />
+          </RadioButton>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Margin="24,8,24,24">
+      <TextBlock x:Name="Problem" TextWrapping="Wrap" Visibility="Collapsed" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <Button x:Name="Accept" Content="Remove" Click="AcceptClick" MinWidth="96" />
+        <Button x:Name="Cancel" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="96" Margin="8,0,0,0" />
+      </StackPanel>
     </StackPanel>
-    <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed" FontWeight="SemiBold"
-               AutomationProperties.LiveSetting="Assertive" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
-      <Button x:Name="Accept" Content="Remove" Click="AcceptClick" MinWidth="96" />
-      <Button x:Name="Cancel" Content="Cancel" IsCancel="True" IsDefault="True" MinWidth="96" Margin="8,0,0,0" />
-    </StackPanel>
-  </StackPanel>
+  </Grid>
 </Window>

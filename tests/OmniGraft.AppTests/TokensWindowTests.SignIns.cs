@@ -86,9 +86,14 @@ public sealed partial class TokensWindowTests
         (menu.PlacementTarget, menu.IsOpen) = (Buttons(row)[0], true);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         var shown = menu.Items.OfType<MenuItem>().Where(i => i.Visibility == Visibility.Visible).Select(i => (string)i.Header).ToList();
-        Assert.DoesNotContain(shown, h => h.Contains("terminal") || h.Contains("shortcut") || h.Contains("front") || h.Contains("Quit"));
+        Assert.DoesNotContain(shown, h => h.Contains("claude.ai") || h.Contains("terminal") || h.Contains("shortcut") || h.Contains("front") || h.Contains("Quit"));
         Assert.Contains("_Remove…", shown);
         menu.IsOpen = false;
+        var other = Buttons(model.Rows.First(r => r.Name == "work"))[1];
+        (other.ContextMenu!.PlacementTarget, other.ContextMenu.IsOpen) = (other, true);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.Contains(other.ContextMenu.Items.OfType<MenuItem>(), i => i.IsVisible && (string)i.Header == "O_pen claude.ai as this account");
+        other.ContextMenu.IsOpen = false;
         var remove = new RemoveDialog(window, model, row);
         Assert.Contains("stay as they are", ((TextBlock)remove.FindName("Explanation")).Text);
         Assert.Equal(Visibility.Collapsed, ((FrameworkElement)remove.FindName("Choices")).Visibility);

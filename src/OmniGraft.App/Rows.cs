@@ -69,7 +69,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private bool unfolded, canMove = true;
     private AccountRow? listedAt;
     private string sharedText = "";
-    private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", asked = "", age = "";
+    private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", asked = "", opened = "", age = "";
 
     public Account Account { get => account; set { account = value; Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
@@ -102,9 +102,15 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// The first one shown, so it needs no line above it.
     public bool IsFirst { get => isFirst; set => Set(ref isFirst, value); }
 
-    /// Beside the figures: how a refresh of this account goes, or how old they are.
-    public string ReadNote => asked.Length > 0 ? asked : age;
+    /// Beside the figures: the answer to what the person did, or how old they are.
+    public string ReadNote => Answer.Length > 0 ? Answer : age;
+    /// A refresh clears what was opened, so that is always the later one.
+    public string Answer => opened.Length > 0 ? opened : asked;
+    /// How a refresh of this account goes.
     public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); } } }
+    /// That its web page was opened. Apart from Asked, because it says nothing about the limits.
+    public string Opened { get => opened; set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); } } }
+    public DateTimeOffset? OpenedAt { get; set; }
     public string Age { get => age; set { if (age != value) { age = value; Changed(nameof(ReadNote)); } } }
     public DateTimeOffset? AskedAt { get; set; }
 
@@ -179,6 +185,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// False for a folder of another tool, of which only the limits are shown.
     public bool CanOpen => !account.LimitsOnly;
     public bool OpensApart => IsExtra && CanOpen;
+    public string BrowserAction => $"O_pen {OwnBrowser.Site(account.Provider).Name} as this account";
 
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
         new[] { FullName, Origin, Group, Note, PlanText, hidesEmail ? "" : Identity }.Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase)));

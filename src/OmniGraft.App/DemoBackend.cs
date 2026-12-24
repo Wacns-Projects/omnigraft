@@ -259,6 +259,9 @@ internal class DemoBackend : IBackend
     public string ResumeCommand(Chat chat) => throw new GraftException("The demo has no conversation to continue.");
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => _ => null;
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
+    public bool HasBrowser(Account account) => account.Name == "studio";
+    public bool HasWebSignIn(Account account) => HasBrowser(account);
+    public string OpenBrowser(Account account) => throw new GraftException("The demo doesn't open a browser.");
     public IReadOnlyDictionary<string, Figures> LoadFigures() => new Dictionary<string, Figures>();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> figures) { }
     private readonly Dictionary<string, List<LimitReading>> history = [];

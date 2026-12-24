@@ -2,10 +2,8 @@ using System.ComponentModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using OmniGraft.Core;
-using Forms = System.Windows.Forms;
 
 namespace OmniGraft.App;
 
@@ -54,18 +52,8 @@ internal partial class LimitWindow : Window
         model.UsageShown += UsageShown;
         row.PropertyChanged += RowChanged;
         Closed += (_, _) => { model.UsageShown -= UsageShown; row.PropertyChanged -= RowChanged; lookups++; };
-        Loaded += (_, _) => { LimitBox.Focus(); KeepOnScreen(); };
-        SizeChanged += (_, _) => KeepOnScreen();
-    }
-
-    /// The window grows downwards when it has more to show, so it moves up before its end leaves the screen.
-    private void KeepOnScreen()
-    {
-        if (PresentationSource.FromVisual(this) is not HwndSource { CompositionTarget: { } target } source) return;
-        var area = Forms.Screen.FromHandle(source.Handle).WorkingArea;
-        var (start, end) = (target.TransformFromDevice.Transform(new Point(area.Left, area.Top)), target.TransformFromDevice.Transform(new Point(area.Right, area.Bottom)));
-        MaxHeight = Math.Min(MaxHeight, end.Y - start.Y);
-        if (Top + ActualHeight > end.Y) Top = Math.Max(start.Y, end.Y - ActualHeight);
+        Loaded += (_, _) => { LimitBox.Focus(); OnScreen.Keep(this); };
+        SizeChanged += (_, _) => OnScreen.Keep(this);
     }
 
     private void Choose(object sender, SelectionChangedEventArgs e)

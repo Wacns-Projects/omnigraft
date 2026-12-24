@@ -63,7 +63,7 @@ public static class Launcher
         Environment.GetEnvironmentVariable(variable) is { } folder && Path.IsPathFullyQualified(folder)
             && !Files.IsInside(folder, AccountStore.DefaultRoot) ? folder : null;
 
-    private static Dictionary<string, string?> Clean()
+    internal static Dictionary<string, string?> Clean()
     {
         var env = Unredirected();
         foreach (var name in Overrides) env[name] = null;
@@ -189,6 +189,12 @@ public static class Launcher
     {
         KeepOutputToOurselves();
         Process.Start(new ProcessStartInfo(exe, arguments))?.Dispose();
+    }
+
+    internal static void StartAndLeave(LaunchPlan plan)
+    {
+        KeepOutputToOurselves();
+        Start(StartInfo(plan)).Dispose();
     }
 
     // The app would inherit a pipe that a script reads our output from, and the script would wait until the app closes.

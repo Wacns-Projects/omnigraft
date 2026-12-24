@@ -301,6 +301,7 @@ internal sealed class MainModel : Observable
         ClaudeUpdates.ForgetOldAnswer();
         if (refreshNote.Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh("");
         foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
+        foreach (var row in Rows.Where(r => now() - r.OpenedAt >= ReadAtMostEvery)) (row.Opened, row.OpenedAt) = ("", null);
         foreach (var group in Groups.Where(g => g.IsHidden == Shows(g.Provider))) group.IsHidden = !group.IsHidden;
         foreach (var row in AllRows)
         {
@@ -730,7 +731,7 @@ internal sealed class MainModel : Observable
     public async Task RefreshOneAsync(AccountRow row)
     {
         if (row.Asked == "Refreshing…") return;
-        (row.Asked, row.AskedAt) = ("Refreshing…", now());
+        (row.Asked, row.AskedAt, row.Opened) = ("Refreshing…", now(), "");
         // One under way may only look at the sign-in. If it does read, the next one is refused.
         var before = row.LastSuccess;
         while (row.Reading) await Task.Delay(50);
@@ -1549,7 +1550,7 @@ internal sealed class MainModel : Observable
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
-        Say(row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles && !row.Account.Imported ? $"Removed “{row.Name}” and deleted its files." : $"Removed “{row.Name}” from the list. Its files are still there.");
+        Say(row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
     }
 
@@ -1594,6 +1595,22 @@ internal sealed class MainModel : Observable
         await LoadAsync();
         // Not a refresh, which does nothing while another is running.
         await Task.WhenAll([PollAsync(), .. Rows.Where(r => folders.Contains(r.Account.DataDir)).ToList().Select(r => ReadUsageAsync(r))]);
+    }
+
+    public bool HasBrowser(AccountRow row) => backend.HasBrowser(row.Account);
+
+    public bool HasWebSignIn(AccountRow row) => backend.HasWebSignIn(row.Account);
+
+    /// Returns what is wrong, or nothing. What was opened is said beside the account.
+    public async Task<string?> OpenBrowserAsync(AccountRow row)
+    {
+        try
+        {
+            var browser = await Task.Run(() => backend.OpenBrowser(row.Account));
+            if (row.Asked != "Refreshing…") (row.Opened, row.OpenedAt) = ($"Opened {OwnBrowser.Site(row.Account.Provider).Name} in {browser}.", now());
+            return null;
+        }
+        catch (Exception e) { return Problem.Describe(e, "The browser couldn’t be opened."); }
     }
 
     public async Task DoAsync(Action<IBackend> action, string done, string fallback)

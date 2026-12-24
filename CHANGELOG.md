@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.2
+
+- Open claude.ai or chatgpt.com as one of your added accounts: choose it from the account's **…** menu. Your Edge or Chrome opens with a data folder only for that account,
+  so you sign in there once and stay signed in, apart from your usual browser. For Antigravity it opens the page of the Google Account.
+- `omnigraft web claude work` does the same from a terminal.
+- The folder holds a live web sign-in. OmniGraft never reads it and leaves it out of exports. Removing the account with its files deletes it.
+- An account imported from another app can now also be removed together with what OmniGraft made for it, once it has such a browser. The other app’s files stay.
+
 ## 0.5.1
 
 - **Settings > OmniGraft > Commands…** lists every copy of the commands `claude`, `codex` and `agy` on this PC: its version, how it was installed, and which one Windows and OmniGraft use.

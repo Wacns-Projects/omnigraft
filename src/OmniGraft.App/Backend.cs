@@ -148,6 +148,12 @@ internal interface IBackend
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
     Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts);
     void ShowFolder(Account account);
+    /// Whether its web page was opened in a browser of its own before.
+    bool HasBrowser(Account account);
+    /// Whether a web sign-in may be left on the disk, also after a removal that was interrupted.
+    bool HasWebSignIn(Account account);
+    /// Opens its web page there, and hands back the browser's name.
+    string OpenBrowser(Account account);
 
     IReadOnlyDictionary<string, Figures> LoadFigures();
     void SaveFigures(IReadOnlyDictionary<string, Figures> figures);
@@ -487,6 +493,10 @@ internal sealed class LiveBackend : IBackend
         if (!Directory.Exists(folder)) throw new GraftException($"{folder} is missing.");
         using var process = Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } });
     }
+
+    public bool HasBrowser(Account account) => OwnBrowser.Has(account);
+    public bool HasWebSignIn(Account account) => OwnBrowser.Left(account).Count > 0;
+    public string OpenBrowser(Account account) => OwnBrowser.Open(store, account);
 
     private readonly Updates updates = new();
     public Task<string?> FindUpdate() => updates.FindAsync();

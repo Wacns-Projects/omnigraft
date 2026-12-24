@@ -70,6 +70,7 @@ static async Task<int> Dispatch(string[] args)
         case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));
         case "export": RefuseTypedPassword(rest); return Export(Read(rest, "omnigraft export <file> [<app> [<name>]] [--with-logins]", 1, 3, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
+        case "web": return Web(Read(rest, "omnigraft web <app> <name>", 2, 2));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "resume": return Resume(rest);
@@ -471,10 +472,12 @@ static int Remove(Input input)
     RefuseIfOpen(account);
 
     // An imported account's data folder still belongs to the tool that made it.
-    string[] own = account.Imported ? [account.HomeDir!] : [account.DataDir!, account.HomeDir!];
+    var browser = OwnBrowser.Left(account);
+    var hasBrowser = browser.Count > 0;
+    string[] own = [.. account.Imported ? Array.Empty<string>() : [account.DataDir!], account.HomeDir!, .. browser];
     if (delete)
     {
-        Console.WriteLine($"This deletes the saved sign-in, settings, local history and kept copies of conversations of {Title(account)}, and can't be undone.");
+        Console.WriteLine($"This deletes the saved sign-in, {(hasBrowser ? "the web sign-in in its own browser, " : "")}settings, local history and kept copies of conversations of {Title(account)}, and can't be undone.");
         Console.WriteLine("Conversations you deleted in OmniGraft before go to the Recycle Bin.");
         foreach (var folder in own) Console.WriteLine("  " + folder);
         if (!input.Has("--yes") && !Confirm())
@@ -491,7 +494,7 @@ static int Remove(Input input)
     Console.WriteLine($"Removed {Title(account)} from the list.");
     if (!delete)
     {
-        Console.WriteLine("Its files were kept, including any saved sign-in:");
+        Console.WriteLine($"Its files were kept, including any saved sign-in{(hasBrowser ? " and the live web sign-in in its own browser" : "")}:");
         foreach (var folder in own) Console.WriteLine("  " + folder);
     }
     else Console.WriteLine("Its files were deleted.");
@@ -688,6 +691,19 @@ static int Shortcut(Input input)
     return 0;
 }
 
+static int Web(Input input)
+{
+    var account = Chosen(input);
+    var isNew = !OwnBrowser.Has(account);
+    var browser = OwnBrowser.Open(Store(), account);
+    Console.WriteLine($"Opening {OwnBrowser.Site(account.Provider).Name} as {Title(account)} in {browser}.");
+    if (!isNew) return 0;
+    Console.WriteLine($"Sign in there once yourself. It is apart from your usual browser and keeps its data in {OwnBrowser.FolderOf(account)}.");
+    Console.WriteLine("That folder then holds a live web sign-in: whoever can use your Windows account can open the page as this account. OmniGraft never reads the cookies or passwords in it.");
+    Console.WriteLine($"To delete it, remove the account with its files: {Command("remove", account)} --delete-data");
+    return 0;
+}
+
 static int ShowChat(Input input)
 {
     var link = ChatLink.Parse(input.Words.Length == 1 ? input.Words[0] : $"{ChatLink.Scheme}://{Providers.Key(App(input.Words[0]))}/{input.Words[1]}")
@@ -756,6 +772,7 @@ static int Doctor()
     var store = Store();
     Console.WriteLine($"OmniGraft folder:  {store.Root}{(Directory.Exists(store.Root) ? "" : " (made when you add the first account)")}");
     Console.WriteLine($"Shortcuts:         {(FindLauncher() is { } launcher ? "open " + launcher : "not available, OmniGraft.exe was not found")}");
+    Console.WriteLine($"Browser for 'web': {(OwnBrowser.Installed().FirstOrDefault() is { } browser ? $"{browser.Name}, {browser.Exe}" : "not found, needs Microsoft Edge or Google Chrome")}");
     try { Console.WriteLine($"Accounts file:     fine, {store.Saved().Count} added"); }
     catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException)
     {

@@ -9,7 +9,7 @@ internal partial class RemoveDialog : Window
     private readonly MainModel model;
     private readonly AccountRow row;
 
-    public RemoveDialog(Window owner, MainModel model, AccountRow row)
+    public RemoveDialog(Window? owner, MainModel model, AccountRow row)
     {
         this.model = model;
         this.row = row;
@@ -25,6 +25,14 @@ internal partial class RemoveDialog : Window
                 ? "The folder and the sign-in in it belong to another tool and stay as they are. OmniGraft forgets the limits it has kept, and the token counts unless you also added the folder under Tokens and cost."
                 : "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
         }
+        if (model.HasWebSignIn(row))
+        {
+            var what = row.Account.Imported ? "what OmniGraft made for it" : "its files";
+            KeepText.Text = $"Keep {what}, including {(row.Account.Imported ? "" : "the sign-in and ")}the live web sign-in in its own browser";
+            DeleteText.Text = $"Delete {what} for good, including {(row.Account.Imported ? "Claude Code’s sign-in" : "the sign-in")}, the web sign-in in its own browser, local history and kept copies of conversations. Those under Deleted go to the Recycle Bin";
+            // Or nothing in the window could delete that sign-in.
+            Choices.Visibility = Visibility.Visible;
+        }
         if (row.IsOpen == true)
         {
             Choices.Visibility = Visibility.Collapsed;
@@ -34,7 +42,9 @@ internal partial class RemoveDialog : Window
         }
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
         Loaded += (_, _) => Cancel.Focus();
+        SizeChanged += (_, _) => OnScreen.Keep(this);
     }
 
     private void ChoiceChanged(object sender, RoutedEventArgs e)

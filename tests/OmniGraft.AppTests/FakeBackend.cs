@@ -340,6 +340,12 @@ internal sealed class FakeBackend : IBackend
     public Func<CommandCopy, Task> Updating { get; set; } = _ => throw new NotSupportedException();
     public Task UpdateCommandAsync(CommandCopy copy) => Updating(copy);
     public void OpenTerminal(Account account) => throw new NotSupportedException();
+    public HashSet<string> Browsers { get; } = [];
+    public string? NoBrowser { get; set; }
+    public bool HasBrowser(Account account) => Browsers.Contains(account.Name);
+    public HashSet<string> LeftBrowsers { get; } = [];
+    public bool HasWebSignIn(Account account) => HasBrowser(account) || LeftBrowsers.Contains(account.Name);
+    public string OpenBrowser(Account account) { if (NoBrowser is { } why) throw new GraftException(why); Browsers.Add(account.Name); return "Microsoft Edge"; }
     public Func<Chat, ChatResume> Resuming { get; set; } = c => new(null, c.Folder);
     public ChatResume ResumeOf(Chat chat, string? folder = null) => folder is null ? Resuming(chat) : new(null, folder);
     public List<string?> ResumedIn { get; } = [];
