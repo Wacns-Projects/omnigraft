@@ -45,7 +45,7 @@ internal static class Program
                 return Fail(Problem.Describe(e, $"The {Providers.Label(open.Provider)} account “{open.Name}” couldn’t be opened."), false);
             }
         }
-        if (options.Demo) return Run(options, new DemoBackend(), null, null);
+        if (options.Demo) return Run(options, Screenshot.Backend(options.View), null, null);
 
         Mutex only;
         EventWaitHandle shown;
@@ -206,7 +206,7 @@ internal sealed class Session
         var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
         model.Polled += accounts.Update;
         app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); };
-        app.SessionEnding += (_, _) => quitting = true;
+        app.SessionEnding += (_, _) => { quitting = true; model.ClaudeUpdates.Stop(); };
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true;
@@ -235,6 +235,8 @@ internal sealed class Session
         model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus); };
 
+        model.ClaudeUpdates.Told += () => { if (!Watching || !model.ShowsClaudeUpdate) tray.Tell("OmniGraft", model.ClaudeUpdates.Text); };
+
         model.ReadyToUpdate += Quit;
 
         Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
@@ -248,6 +250,7 @@ internal sealed class Session
         Every(TimeSpan.FromSeconds(15), () => model.Awake.LookAsync());
         // An icon must not outlive its account while nobody looks at the list.
         Every(TimeSpan.FromSeconds(20), () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
+        Every(TimeSpan.FromMinutes(1), () => Watching ? Task.CompletedTask : model.NoticeClaudeAsync());
         // A window that appears while nobody looks at the list still needs its own taskbar button.
         var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };
@@ -361,10 +364,27 @@ internal static class Screenshot
         return model;
     }
 
+    /// The demo's accounts as an update of Claude left them, for the views that are about one.
+    internal static DemoBackend Backend(string? view)
+    {
+        var backend = new DemoBackend { IsUpdated = view is "claude-update" or "claude-closed" };
+        if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
+        return backend;
+    }
+
+    internal static void ShowUpdate(MainModel model, string? view)
+    {
+        if (view is not ("claude-update" or "claude-closed")) return;
+        var extra = model.Rows.Where(r => r is { Account.Provider: Provider.Claude, IsExtra: true }).ToList();
+        if (view == "claude-closed") model.ClaudeUpdates.Show(DemoBackend.Newest, [], extra.Select(r => r.Account).ToList(), null);
+        else model.ClaudeUpdates.Show(DemoBackend.Newest, extra.Where(r => r.IsOpen == true).Select(r => r.Account).ToList(), [], new(Account.Default(Provider.Claude), new(1, model.Now, null)));
+    }
+
     public static async Task Take(MainModel model, string path, string? view)
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+        ShowUpdate(model, view);
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), "agent-settings" => SettingsWindow.AtAgents(model),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.

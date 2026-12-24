@@ -51,6 +51,8 @@ internal sealed class MainModel : Observable
         this.backend = backend;
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
+        ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question) };
+        Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
@@ -107,7 +109,10 @@ internal sealed class MainModel : Observable
          let start = Forecast.Started(shown.Limit, now()) where start is not null
          select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100)).ToList();
 
-    public ObservableCollection<AppGroup> Groups { get; } = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p)));
+    public ObservableCollection<AppGroup> Groups { get; }
+    public ClaudeUpdates ClaudeUpdates { get; }
+    /// Whether what came of an update of Claude has its place in the list now.
+    public bool ShowsClaudeUpdate => ShowsList && Groups.First(g => g.Provider == Provider.Claude).ShowsGroup;
     /// Every account of the apps that are shown.
     public IEnumerable<AccountRow> Rows => Groups.Where(g => !g.IsHidden).SelectMany(g => g.Rows);
     /// Those of hidden apps too, for what isn’t about the list.
@@ -232,6 +237,7 @@ internal sealed class MainModel : Observable
     public bool ShowUsed { get => Settings.ShowUsed; set => Choose(() => Settings.ShowUsed = value); }
     public bool ShowCountdown { get => Settings.ShowCountdown; set => Choose(() => Settings.ShowCountdown = value); }
     public bool ShowPace { get => Settings.ShowPace; set => Choose(() => Settings.ShowPace = value); }
+    public bool ReopenAfterUpdate { get => Settings.ReopenAfterUpdate; set => Choose(() => Settings.ReopenAfterUpdate = value); }
     public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
     public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); if (!value) Awake.Choice = Awake.No; } }
     public bool KeepOldChats { get => Settings.KeepOldChats; set { Choose(() => Settings.KeepOldChats = value); keptLast = null; if (value) _ = KeepOldChatsAsync(); else KeepState = ""; } }
@@ -292,6 +298,7 @@ internal sealed class MainModel : Observable
     public void ShowUsage()
     {
         ForgetOldAnswer();
+        ClaudeUpdates.ForgetOldAnswer();
         if (refreshNote.Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh("");
         foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
         foreach (var group in Groups.Where(g => g.IsHidden == Shows(g.Provider))) group.IsHidden = !group.IsHidden;
@@ -645,9 +652,11 @@ internal sealed class MainModel : Observable
     }
 
     /// Checks which accounts are open, and whether anyone has signed in since.
-    public async Task PollAsync()
+    public Task PollAsync() => TryPollAsync();
+
+    private async Task<bool> TryPollAsync()
     {
-        if (polling || !ShowsList) return;
+        if (polling || !ShowsList) return false;
         polling = true;
         try
         {
@@ -655,7 +664,9 @@ internal sealed class MainModel : Observable
             var accounts = rows.Select(r => r.Account).ToList();
             var claude = await Task.Run(backend.ClaudeVersions);
             Groups.First(g => g.Provider == Provider.Claude).Version = Wording.Version(claude);
+            var look = ClaudeUpdates.BeginLook();
             var open = await Task.Run(() => backend.OpenAccounts(accounts));
+            ClaudeUpdates.See(open, look);
             foreach (var row in rows.Where(r => !r.Busy))
             {
                 var found = open.FirstOrDefault(o => o.Account.Provider == row.Account.Provider && o.Account.DataDir == row.Account.DataDir);
@@ -666,10 +677,28 @@ internal sealed class MainModel : Observable
             Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.
             foreach (var row in Rows.ToList().Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
+            return true;
         }
         // The next check is seconds away, and the last known state is better than none.
-        catch (Exception) { }
+        catch (Exception) { return false; }
         finally { polling = false; }
+    }
+
+    private IReadOnlyList<int> claudes = [];
+
+    /// While nobody looks at the list, it is asked for seldom. A Claude that opens then has to be known before an update can close it,
+    /// and one without a window isn't noticed otherwise. Called every minute.
+    public async Task NoticeClaudeAsync()
+    {
+        if (!Settings.ReopenAfterUpdate || !ShowsList) return;
+        try
+        {
+            var there = await Task.Run(backend.ClaudeProcesses);
+            // One that failed is tried again a minute later.
+            if (!there.SequenceEqual(claudes) && await TryPollAsync()) claudes = there;
+        }
+        // The next look is a minute away.
+        catch (Exception e) when (e is not OutOfMemoryException) { }
     }
 
     /// Reads the accounts whose time has come. Called every minute.
@@ -1308,6 +1337,7 @@ internal sealed class MainModel : Observable
             if (await Task.Run(() => backend.OpenQuestion(row.Account)) is { } question && !ConfirmOpen(question)) return;
             if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said.Length > 0 || warned.Add(row)))
                 Say($"{said} {warning}".TrimStart());
+            if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
             await Task.Run(() => backend.Open(row.Account));
         }
         catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be opened."), true); }
@@ -1320,6 +1350,7 @@ internal sealed class MainModel : Observable
     {
         if (row.Busy) return;
         row.Busy = true;
+        ClaudeUpdates.Closes(row.Account);
         try
         {
             switch (await Task.Run(() => backend.Close(row.Account)))
@@ -1330,11 +1361,12 @@ internal sealed class MainModel : Observable
                     await Task.Run(() => backend.Quit(row.Account));
                     break;
                 case CloseResult.StillOpen:
+                    ClaudeUpdates.StaysOpen(row.Account);
                     Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its … menu.", true);
                     break;
             }
         }
-        catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
+        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
         finally { row.Busy = false; }
         await PollAsync();
     }
@@ -1343,12 +1375,13 @@ internal sealed class MainModel : Observable
     {
         if (row.Busy) return;
         row.Busy = true;
+        ClaudeUpdates.Closes(row.Account);
         try
         {
             await Task.Run(() => backend.Quit(row.Account));
             Say("");
         }
-        catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
+        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
         finally { row.Busy = false; }
         await PollAsync();
     }
@@ -1395,7 +1428,7 @@ internal sealed class MainModel : Observable
                 : $" The login of {Listed(saved.Logins)} is in it. Import it on the other PC, and don’t use {(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more.");
     }
 
-    private static string Listed(IReadOnlyList<string> names) => string.Join(" and ", new[] { string.Join(", ", names.SkipLast(1).Select(n => $"“{n}”")), $"“{names[^1]}”" }.Where(t => t.Length > 0));
+    internal static string Listed(IReadOnlyList<string> names) => string.Join(" and ", new[] { string.Join(", ", names.SkipLast(1).Select(n => $"“{n}”")), $"“{names[^1]}”" }.Where(t => t.Length > 0));
 
     /// What is in a file with accounts, or why it can't be read.
     public async Task<(IReadOnlyList<AccountOffer> Offers, string Problem, bool NeedsPassword)> LookAtAccountsAsync(string file, string? password)
@@ -1480,6 +1513,15 @@ internal sealed class MainModel : Observable
     }
 
     public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles)
+    {
+        if (row.Busy) return $"“{row.Name}” is being opened or closed. Try again in a moment.";
+        // Until it is gone from the list, or an account that comes back after an update could open while its files are deleted.
+        row.Busy = true;
+        try { return await RemoveNowAsync(row, deleteFiles); }
+        finally { row.Busy = false; }
+    }
+
+    private async Task<string?> RemoveNowAsync(AccountRow row, bool deleteFiles)
     {
         try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be removed."); }

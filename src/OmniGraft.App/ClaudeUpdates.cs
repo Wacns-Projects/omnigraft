@@ -1,0 +1,286 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Notices when an update of Claude closes the accounts that are open, opens the extra ones again, and says so under the Claude heading.
+/// Used from the UI thread only.</summary>
+internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, Func<bool> wanted, Func<Account, AccountRow?> rowOf, CancellationToken quitting) : Observable
+{
+    private static readonly TimeSpan LooksEvery = TimeSpan.FromSeconds(3), OpensWithin = TimeSpan.FromSeconds(30), StaysFor = TimeSpan.FromMinutes(5);
+
+    private readonly CancellationTokenSource stop = CancellationTokenSource.CreateLinkedTokenSource(quitting);
+    /// Each is followed once, until it ends.
+    private readonly HashSet<ClaudeMain> known = [];
+    private readonly List<ClaudeRun> followed = [];
+    private readonly HashSet<ClaudeMain> asked = [];
+    private readonly List<ClaudeExit> exits = [];
+    /// The last start of each account that was seen, by its folder.
+    private readonly Dictionary<string, ClaudeRun> starts = [];
+    /// Accounts opened after an update, with its version, so that none is opened twice for one.
+    private readonly HashSet<(string? Folder, Version Version)> opened = [];
+    /// What the last update closed, and which of them stayed closed because of a question, by folder.
+    private IReadOnlyList<Account> together = [];
+    private readonly HashSet<string?> held = [];
+    private IReadOnlyList<ClaudeRun> open = [];
+    private IReadOnlyList<int>? processes;
+    private bool working, mainByHand;
+    private int looks, seen;
+
+    private Version? version;
+    private IReadOnlyList<Account> back = [], closed = [];
+    private ClaudeRun? stray;
+    private string text = "", problem = "";
+    private DateTimeOffset said;
+
+    internal Func<TimeSpan, CancellationToken, Task> Wait { get; set; } = Task.Delay;
+    /// Asks the person whether an account may open beside another one.
+    internal Func<string, bool> Confirms { get; init; } = _ => true;
+    /// Ends when nothing is left to do about what has ended so far.
+    internal Task Settled { get; private set; } = Task.CompletedTask;
+
+    /// Raised when there is something new to tell.
+    public event Action? Told;
+    public string Text { get => text; private set => Set(ref text, value); }
+    public bool CanOpenAgain => closed.Count > 0;
+    public bool HasStray => stray is not null;
+    public bool IsIdle => !working;
+
+    /// When Windows shuts down, which closes Claude too.
+    public void Stop() => stop.Cancel();
+
+    /// Before looking which accounts are open. See needs the number.
+    public int BeginLook() => ++looks;
+
+    /// Which accounts were found open.
+    public void See(IReadOnlyList<OpenAccount> found, int look)
+    {
+        var runs = found.Where(o => o.Main is not null).Select(o => new ClaudeRun(o.Account, o.Main!)).ToList();
+        // An update of the .exe version closes nothing.
+        foreach (var run in runs) if (run.Main.Version is not null && known.Add(run.Main)) _ = FollowAsync(run);
+        foreach (var run in runs)
+            if (!starts.TryGetValue(run.Account.DataDir ?? "", out var last) || last.Main.Started < run.Main.Started) starts[run.Account.DataDir ?? ""] = run;
+        // Windows can take its time, and by then a later look may have been answered.
+        if (look < seen) return;
+        (open, seen) = (runs, look);
+        if (working) return;
+        var came = closed.Where(IsOpen).ToList();
+        var isGone = stray is not null && !open.Any(r => r.Main == stray.Main);
+        // One that was removed from the list can't be opened again.
+        var left = closed.Where(a => !IsOpen(a) && rowOf(a) is not null).ToList();
+        if (left.Count < closed.Count || isGone) Show(version!, [.. back, .. came], left, isGone ? null : stray);
+    }
+
+    private bool IsHeld(Account account) => held.Contains(account.DataDir);
+    private bool IsOpen(Account account) => open.Any(r => ClaudeUpdate.IsSame(r.Account, account));
+
+    private async Task FollowAsync(ClaudeRun run)
+    {
+        followed.Add(run);
+        try
+        {
+            if (await backend.EndOf(run.Main, stop.Token) is not { } at || stop.IsCancellationRequested) return;
+            exits.Add(new(run.Account, run.Main.Version, at, asked.Remove(run.Main)));
+            if (Settled.IsCompleted) Settled = SettleAsync();
+        }
+        catch (OperationCanceledException) { }
+        finally { followed.Remove(run); }
+    }
+
+    /// OmniGraft is about to close it, which must never bring it back.
+    public void Closes(Account account) => asked.UnionWith(followed.Where(r => ClaudeUpdate.IsSame(r.Account, account)).Select(r => r.Main));
+    public void StaysOpen(Account account) => asked.ExceptWith(followed.Where(r => ClaudeUpdate.IsSame(r.Account, account)).Select(r => r.Main));
+    /// A main Claude that the person opens here isn't one that opened by itself.
+    public void OpensByHand(Account account) => mainByHand |= account is { Provider: Provider.Claude, IsDefault: true };
+
+    private async Task SettleAsync()
+    {
+        try { while (exits.Count > 0) await SettleOneAsync(); }
+        catch (OperationCanceledException) { }
+        // Nobody asked for this, and what it couldn't find out is no reason to open anything.
+        catch (Exception) { exits.Clear(); }
+    }
+
+    private async Task SettleOneAsync()
+    {
+        IReadOnlyList<ClaudeExit> ended = [];
+        IReadOnlyList<DateTimeOffset>? installs = [];
+        (Version? Installed, DateTimeOffset Since) here = (null, now());
+        (mainByHand, processes) = (false, null);
+        var (told, toldOfStray) = (false, false);
+        while (wanted())
+        {
+            ended = exits.ToList();
+            // Until the last one has had its time.
+            if (installs is { Count: 0 } || now() - ended.Max(e => e.At) <= ClaudeUpdate.LooksInLogFor)
+            {
+                var since = ended.Min(e => e.At) - ClaudeUpdate.LogBefore;
+                installs = await Task.Run(() => backend.ClaudeInstalls(since), stop.Token);
+            }
+            if (installs is { Count: > 0 })
+            {
+                var installed = (await Task.Run(backend.ClaudeVersions, stop.Token))?.Installed;
+                if (installed != here.Installed) here = (installed, now());
+                // Without knowing what is open, nothing may be opened.
+                if (!await LookAsync())
+                {
+                    if (now() - ended.Max(e => e.At) > ClaudeUpdate.InstallsWithin + ClaudeUpdate.OthersOpenWithin) break;
+                    await Wait(LooksEvery, stop.Token);
+                    continue;
+                }
+            }
+            // The person has chosen a button, which comes first.
+            if (working) { await Wait(LooksEvery, stop.Token); continue; }
+            var tried = ended.Select(e => e.Account).Where(a => here.Installed is { } its && opened.Contains((a.DataDir, its))).ToList();
+            var step = ClaudeUpdate.Next(new(ended, installs, here.Installed, here.Since, open, tried, now()) { Seen = [.. starts.Values] });
+            if (step.Move == UpdateMove.Nothing) break;
+            if (step.Move == UpdateMove.Open)
+            {
+                foreach (var account in step.Open) opened.Add((account.DataDir, here.Installed!));
+                together = step.Together;
+                await OpenAsync(step.Open, byHand: false);
+                continue;
+            }
+            if (step.IsSettled)
+            {
+                var its = mainByHand ? null : step.Stray;
+                var newStray = its is not null && !toldOfStray;
+                if (!told || newStray)
+                {
+                    IReadOnlyList<Account> came = told ? back.Where(IsOpen).ToList() : step.Closed.Where(IsOpen).ToList();
+                    problem = "";
+                    // Not those that were removed from the list meanwhile.
+                    Show(here.Installed!, came, told ? closed : step.Closed.Where(a => !IsOpen(a) && rowOf(a) is not null).ToList(), its);
+                    (told, toldOfStray) = (true, its is not null);
+                    if (Text.Length > 0) Told?.Invoke();
+                }
+            }
+            if (step.Move == UpdateMove.Done) break;
+            await Wait(LooksEvery, stop.Token);
+        }
+        exits.RemoveRange(0, wanted() ? ended.Count : exits.Count);
+    }
+
+    /// Looks which accounts are open, if a Claude began or ended since the last look. False when that can't be told.
+    private async Task<bool> LookAsync(bool again = false)
+    {
+        try
+        {
+            var there = await Task.Run(backend.ClaudeProcesses, stop.Token);
+            if (!again && processes is not null && there.SequenceEqual(processes)) return true;
+            var (accounts, look) = (Accounts(), BeginLook());
+            See(await Task.Run(() => backend.OpenAccounts(accounts), stop.Token), look);
+            processes = there;
+            return true;
+        }
+        catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { processes = null; return false; }
+    }
+
+    private List<Account> Accounts() => [Account.Default(Provider.Claude), .. followed.Where(r => !r.Account.IsDefault).Select(r => r.Account)
+        .Concat(exits.Where(e => !e.Account.IsDefault).Select(e => e.Account)).Concat(closed).DistinctBy(a => a.DataDir).Select(a => rowOf(a)?.Account ?? a)];
+
+    /// Opens them, and waits until they are there. Those that were just open together may be so again. Beside any other one there can be a question,
+    /// which is asked only when the person is here, by hand. Otherwise the account stays closed.
+    private async Task OpenAsync(IReadOnlyList<Account> accounts, bool byHand)
+    {
+        var begun = false;
+        foreach (var account in accounts)
+        {
+            held.Remove(account.DataDir);
+            if (!byHand && await Task.Run(() => backend.IsLocked, stop.Token)) continue;
+            // Claude itself or another tool may have been quicker.
+            if (!await LookAsync(again: true) || IsOpen(account)) continue;
+            stop.Token.ThrowIfCancellationRequested();
+            if (!byHand && !wanted()) return;
+            // It can have been removed meanwhile.
+            if (rowOf(account) is not { } row) continue;
+            // The person is opening it.
+            if (row.Busy) { begun = true; continue; }
+            row.Busy = true;
+            try
+            {
+                if (await Task.Run(() => backend.OpenQuestion(row.Account, together), stop.Token) is { } question && !(byHand && Confirms(question)))
+                {
+                    held.Add(account.DataDir);
+                    continue;
+                }
+                await Task.Run(() => backend.Open(row.Account), stop.Token);
+                begun = true;
+            }
+            catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { problem = Problem.Describe(e, $"{row.FullName} couldn’t be opened."); }
+            finally { row.Busy = false; }
+        }
+        for (var until = now() + OpensWithin; begun && !(await LookAsync() && accounts.All(a => IsOpen(a) || IsHeld(a))) && now() < until;) await Wait(TimeSpan.FromSeconds(1), stop.Token);
+    }
+
+    public async Task OpenAgainAsync()
+    {
+        if (working || closed.Count == 0) return;
+        Work($"Opening {Named(closed)}…");
+        problem = "";
+        try { await OpenAsync(closed, byHand: true); }
+        catch (OperationCanceledException) { }
+        finally { working = false; }
+        var came = closed.Where(IsOpen).ToList();
+        if (closed.Any(a => !IsOpen(a) && !IsHeld(a)) && problem.Length == 0) problem = "It didn’t open. Try again, or open Claude yourself.";
+        Show(version!, [.. back, .. came], closed.Except(came).ToList(), stray);
+    }
+
+    public async Task CloseStrayAsync()
+    {
+        if (working || stray is not { } its) return;
+        Work("Closing your main Claude…");
+        Closes(its.Account);
+        var ended = false;
+        try { ended = await Task.Run(() => backend.AskToEnd(its.Main)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        finally { working = false; }
+        if (!ended) StaysOpen(its.Account);
+        problem = ended ? "" : "It is still open. Check its window.";
+        Show(version!, back, closed, ended ? null : its);
+    }
+
+    public void KeepStray()
+    {
+        if (working) return;
+        problem = "";
+        Show(version!, back, closed, null);
+    }
+
+    private void Work(string what)
+    {
+        (working, Text) = (true, what);
+        Changed(nameof(IsIdle));
+    }
+
+    internal void Show(Version version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, ClaudeRun? stray)
+    {
+        if (closed.Count == 0 && stray is null) problem = "";
+        (this.version, this.back, this.closed, this.stray, said) = (version, back, closed, stray, now());
+        Text = Say();
+        Changed(nameof(CanOpenAgain));
+        Changed(nameof(HasStray));
+        Changed(nameof(IsIdle));
+    }
+
+    private string Say()
+    {
+        if (back.Count == 0 && closed.Count == 0 && stray is null) return "";
+        static string Are(IReadOnlyList<Account> accounts) => accounts.Count == 1 ? "is" : "are";
+        var said = back.Count == 0 && closed.Count > 0 ? $"Claude updated itself and closed {Named(closed)}."
+            : $"Claude updated itself to {ClaudeVersions.Short(version!)}."
+                + (back.Count == 0 ? "" : $" {Named(back)} {Are(back)} open again.")
+                + (closed.Count == 0 ? "" : $" {Named(closed)} {Are(closed)} still closed.");
+        var kept = closed.Where(IsHeld).ToList();
+        return said + (stray is null ? "" : " Your main Claude opened too.")
+            + (kept.Count == 0 ? "" : $" {Named(kept)} {(kept.Count == 1 ? "wasn’t" : "weren’t")} opened, because another Claude with some of the same conversations was open.")
+            + (problem.Length == 0 ? "" : " " + problem);
+    }
+
+    private string Named(IReadOnlyList<Account> accounts) => MainModel.Listed(accounts.Select(a => rowOf(a)?.Name ?? a.Name).ToList());
+
+    /// One with a button stays until it is answered.
+    public void ForgetOldAnswer()
+    {
+        if (text.Length > 0 && !working && !CanOpenAgain && !HasStray && now() - said >= StaysFor) Text = "";
+    }
+}

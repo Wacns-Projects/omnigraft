@@ -227,4 +227,55 @@ public class RunningTests
         }
         finally { if (!process.HasExited) process.Kill(); process.WaitForExit(); }
     }
+
+    private static Process Window(string closing)
+    {
+        var script = "Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; " + closing
+            + "; $f.Add_FormClosed({ [Windows.Forms.Application]::Exit() }); $f.Show(); [Windows.Forms.Application]::Run()";
+        var start = new ProcessStartInfo("powershell.exe") { CreateNoWindow = true, UseShellExecute = false };
+        foreach (var argument in new[] { "-NoProfile", "-STA", "-Command", script }) start.ArgumentList.Add(argument);
+        return Process.Start(start)!;
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("$f.Add_FormClosing({ $_.Cancel = $true })", false)]
+    public void AskingToEndNeverStopsAProgram(string closing, bool ends)
+    {
+        using var process = Window(closing);
+        try
+        {
+            WaitForWindow(process);
+            Thread.Sleep(500);
+            // Another program that got its number.
+            Assert.True(Running.AskToEnd(process.Id, Running.StartOf(process).AddSeconds(-1), TimeSpan.FromSeconds(1)));
+            Assert.False(process.WaitForExit(1000));
+            Assert.Equal(ends, Running.AskToEnd(process.Id, Running.StartOf(process), TimeSpan.FromSeconds(ends ? 20 : 3)));
+            Assert.Equal(ends, process.HasExited);
+        }
+        finally { if (!process.HasExited) process.Kill(); process.WaitForExit(); }
+        Assert.True(Running.AskToEnd(process.Id, DateTimeOffset.Now, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public async Task TheEndOfAProgramIsToldWithItsTime()
+    {
+        using var process = Process.Start(new ProcessStartInfo("ping", "-n 60 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        var (id, started) = (process.Id, Running.StartOf(process));
+        try
+        {
+            using var enough = new CancellationTokenSource();
+            var given = Running.EndOf(id, started, enough.Token);
+            enough.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => given);
+            Assert.NotNull(await Running.EndOf(id, started.AddSeconds(-1), default));
+            var end = Running.EndOf(id, started, default);
+            await Task.Delay(300);
+            Assert.False(end.IsCompleted);
+            process.Kill();
+            process.WaitForExit();
+            Assert.Equal(new DateTimeOffset(process.ExitTime), await end.WaitAsync(TimeSpan.FromSeconds(30)));
+        }
+        finally { if (!process.HasExited) process.Kill(); }
+    }
 }

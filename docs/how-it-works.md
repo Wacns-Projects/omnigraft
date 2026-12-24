@@ -107,6 +107,21 @@ ChatGPT gives its icon near the clock a fixed ID, so Windows shows that icon for
 one copy, and the others have none. While OmniGraft runs, it adds an icon of its own
 for each open extra ChatGPT account.
 
+## Updates of Claude
+
+All accounts use the same Claude program. When Claude updates itself, Windows closes every open account, and only your main one comes back.
+OmniGraft remembers which accounts are open. When one ends, it looks in Windows' log of app installs for an update of Claude at that moment.
+It opens an account again only if it finds one and the new version is installed. After an ordinary quit, a sign-out or a failed update it opens nothing.
+From that log it uses only the time, the kind of entry and whether it is about Claude. Nothing of it is kept or shown.
+
+- It waits 10 seconds, and up to 90 when Claude or Claude Graft may open an account by itself.
+- While the PC is locked it opens nothing and offers **Open again** instead. It does the same when an account that wasn't open before lists the same conversations.
+- If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
+- It works only while OmniGraft is running, and not for the older `.exe` install of Claude. Work and terminals inside Claude don't come back.
+- Turn it off under **Settings > Claude**.
+
+The version under the Claude heading comes from Windows' list of installed apps. OmniGraft asks no server for it.
+
 ## ChatGPT's sandbox
 
 ChatGPT can run commands as two restricted Windows users, `CodexSandboxOffline` and

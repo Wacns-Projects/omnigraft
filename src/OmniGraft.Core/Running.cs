@@ -47,7 +47,9 @@ public static class Running
     }
 
     /// The main process holding an account's profile, if it is open.
-    public static int? Find(Account account, IEnumerable<Entry> processes, Apps.Desktop? app)
+    public static int? Find(Account account, IEnumerable<Entry> processes, Apps.Desktop? app) => FindEntry(account, processes, app)?.Id;
+
+    public static Entry? FindEntry(Account account, IEnumerable<Entry> processes, Apps.Desktop? app)
     {
         // Whether another tool has its folder open is no business of ours, nor is closing it.
         if (app is null || account.LimitsOnly) return null;
@@ -61,7 +63,7 @@ public static class Running
             var folder = CommandLine.Option(args, "--user-data-dir");
             if (account.IsDefault ? folder is null : folder is not null
                 && Path.IsPathFullyQualified(folder) && Files.Same(folder, account.DataDir!))
-                return process.Id;
+                return process;
         }
         return null;
     }
@@ -192,17 +194,7 @@ public static class Running
     {
         try
         {
-            var windows = new List<nint>();
-            EnumWindows((window, _) =>
-            {
-                GetWindowThreadProcessId(window, out var owner);
-                if (owner == process.Id) windows.Add(window);
-                return true;
-            }, 0);
-            const uint queryEnd = 0x11, end = 0x16, abortIfHung = 2;
-            const nint closeApp = 1;
-            foreach (var window in windows) SendMessageTimeout(window, queryEnd, 0, closeApp, abortIfHung, 1000, out _);
-            foreach (var window in windows) SendMessageTimeout(window, end, 1, closeApp, abortIfHung, 1000, out _);
+            TellToEnd(process, evenIfRefused: true);
             if (process.WaitForExit(wait)) return;
             // Its helpers end by themselves when they lose it.
             process.Kill();
@@ -211,6 +203,54 @@ public static class Running
         catch (InvalidOperationException) { return; } // It closed in between.
         catch (Win32Exception) { }
         throw new GraftException("Windows wouldn't let OmniGraft stop it. It may be running as administrator.");
+    }
+
+    /// What Windows says to a program that it needs closed, for an update as an example. Its windows can refuse.
+    private static void TellToEnd(Process process, bool evenIfRefused)
+    {
+        var windows = new List<nint>();
+        EnumWindows((window, _) =>
+        {
+            GetWindowThreadProcessId(window, out var owner);
+            if (owner == process.Id) windows.Add(window);
+            return true;
+        }, 0);
+        const uint queryEnd = 0x11, end = 0x16, abortIfHung = 2;
+        const nint closeApp = 1;
+        var refused = false;
+        foreach (var window in windows) refused |= SendMessageTimeout(window, queryEnd, 0, closeApp, abortIfHung, 1000, out var agrees) != 0 && agrees == 0;
+        if (refused && !evenIfRefused) return;
+        foreach (var window in windows) SendMessageTimeout(window, end, 1, closeApp, abortIfHung, 1000, out _);
+    }
+
+    /// Asks a program to end, and says whether it has. It is never stopped, and another one that got its number is left alone.
+    public static bool AskToEnd(int id, DateTimeOffset started, TimeSpan wait)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            if (StartOf(process) != started) return true;
+            TellToEnd(process, evenIfRefused: false);
+            return process.WaitForExit(wait);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return true; } // It has ended.
+        catch (Win32Exception) { return false; } // It runs as administrator.
+    }
+
+    internal static DateTimeOffset StartOf(Process process) => new(process.StartTime);
+
+    /// When the program ended, once it has. Windows tells it, so nothing is asked again and again. Null when it can't be watched.
+    public static async Task<DateTimeOffset?> EndOf(int id, DateTimeOffset started, CancellationToken cancel)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            if (StartOf(process) != started) return DateTimeOffset.Now;
+            await process.WaitForExitAsync(cancel).ConfigureAwait(false);
+            return new(process.ExitTime);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return DateTimeOffset.Now; } // Since it was seen.
+        catch (Win32Exception) { return null; }
     }
 
     private delegate bool WindowSeen(nint window, nint data);

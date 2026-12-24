@@ -205,6 +205,12 @@
         <Button x:Name="AnswersButton" Content="Answer agents here…" Click="ShowAnswers" HorizontalAlignment="Left" Margin="0,6" AutomationProperties.HelpText="Allow or deny what Claude Code and Codex ask for in a window of OmniGraft, and send messages to sessions of Claude Code. Off until you turn it on for an account" ToolTip="Allow or deny what Claude Code and Codex ask for in a window of OmniGraft, and send messages to sessions of Claude Code" />
         <TextBlock x:Name="AgentsNote" Text="For Claude Code and Codex, by looking every few seconds at their records and at the title of Codex’s terminal. In the ChatGPT app it can’t be told when Codex waits. You aren’t told that a session waits or has finished while you are using its window, unless that window has several." Style="{StaticResource Quiet}" TextWrapping="Wrap" />
 
+        <TextBlock Text="Claude" Style="{StaticResource Heading}" />
+        <CheckBox IsChecked="{Binding ReopenAfterUpdate}" AutomationProperties.Name="Open my accounts again when an update of Claude closed them"
+                  ToolTip="While OmniGraft is running. Work and terminals inside Claude don’t come back." AutomationProperties.HelpText="While OmniGraft is running. Work and terminals inside Claude don’t come back.">
+          <AccessText Text="Open my accounts again when an update of Claude closed them" TextWrapping="Wrap" />
+        </CheckBox>
+
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />
         <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" />
         <CheckBox Content="Check for updates automaticall_y" IsChecked="{Binding ChecksForUpdates}" />

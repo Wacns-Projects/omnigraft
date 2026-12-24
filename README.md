@@ -73,6 +73,10 @@ change account. OmniGraft also shows how much of each account's limits is left.
   <img src="docs/images/tokens-light.png" width="600" alt="The Tokens and cost window, with totals, a chart for each day, a list by account, the cost beside the plan prices, a budget, the tokens since each limit last reset and a calendar of the last year">
 </picture>
 
+**Updates of Claude**
+- See which version of Claude is installed.
+- Have your accounts opened again when Claude updated itself and closed them.
+
 **Conversations**
 - List the past conversations of Claude Code, Codex and Antigravity on this PC in one window, by project, date or app.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
