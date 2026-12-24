@@ -229,6 +229,32 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void ASessionIsOnScreenOnlyWhenItsTitleSaysSo()
+    {
+        var account = Of(Provider.ChatGpt);
+        var file = Codex(account, 1, Turn("task_complete"));
+        Codex(account, 2, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        running[70] = now.AddHours(-1);
+        string? title = null;
+        var titled = Titled(_ => 70, _ => title);
+        Assert.All(titled.Look([account], default), a => Assert.False(a.IsOnScreen));
+        title = "shop";
+        Assert.Equal([Id(2)], titled.Look([account], default).Where(a => a.IsOnScreen).Select(a => a.Id));
+        // A plan counts only when it was the last thing.
+        File.AppendAllText(file, Line("event_msg", new { type = "task_started" }) + Line("event_msg", new { type = "item_completed", item = new { type = "Plan", text = "1. Look" } }));
+        Assert.False(First().HasPlan);
+        File.AppendAllText(file, Line("event_msg", new { type = "task_complete" }));
+        Assert.True(First().HasPlan);
+        File.AppendAllText(file, Line("event_msg", new { type = "token_count" }));
+        Assert.True(First().HasPlan);
+        File.AppendAllText(file, Line("event_msg", new { type = "task_started" }) + Line("event_msg", new { type = "task_complete" }));
+        Assert.False(First().HasPlan);
+
+        Agent First() => titled.Look([account], default).Single(a => a.Id == Id(1));
+    }
+
+    [Fact]
     public void ANewTurnBetweenTwoLooksCanBeOfAnotherProgram()
     {
         var account = Of(Provider.ChatGpt);

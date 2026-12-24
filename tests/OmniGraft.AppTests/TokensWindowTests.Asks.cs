@@ -161,6 +161,75 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void A_message_is_written_and_sent_from_the_window() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var home = new Account { Provider = Provider.ChatGpt, Name = "work", DataDir = @"X:\a", HomeDir = @"X:\b" };
+        Agent One(string id) => new(home, id, AgentState.Idle, DateTimeOffset.Now) { IsOnScreen = true, Chat = new(home, id, @"X:\b\" + id, id, @"X:\shop", DateTimeOffset.Now) };
+        backend.Sessions = _ => [One("a"), One("b")];
+        var model = new AgentsModel(backend, () => [home], () => DateTimeOffset.Now, default);
+        var window = new AgentsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        window.Show();
+        async Task Idle() => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        await Eventually(() => model.Rows.Count == 2);
+        await Idle();
+        var (part, box, send, back, said) = ((FrameworkElement)window.FindName("MessagePart"), (TextBox)window.FindName("MessageBoxText"), (Button)window.FindName("SendButton"), (Button)window.FindName("TakeBackButton"), (TextBlock)window.FindName("MessageText"));
+        Assert.Equal((true, false, false), (part.IsVisible, send.IsEnabled, back.IsVisible));
+        box.Text = "Go on";
+        box.CaretIndex = 2;
+        await model.LookAsync();
+        await Idle();
+        Assert.Equal((2, true), (box.CaretIndex, send.IsEnabled));
+        send.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Eventually(() => back.IsVisible);
+        Assert.Equal(("", "Left for Codex."), (box.Text, said.Text));
+        // The session goes while something is typed.
+        box.Text = "More";
+        backend.Sessions = _ => [One("b")];
+        await model.LookAsync();
+        await Idle();
+        Assert.Equal((true, true, "More"), (part.IsVisible, back.IsVisible, box.Text));
+        Assert.Equal("a", ((AgentRow)((ListBox)window.FindName("List")).SelectedItem).Agent.Id);
+        // The first one comes back while the next is typed, and the caret stays where it was.
+        backend.LookingAt = m => m with { State = MessageState.Failed, Problem = "Limit" };
+        window.Activate();
+        box.Focus();
+        box.CaretIndex = 3;
+        var typing = box.IsKeyboardFocused;
+        await model.LookAsync();
+        await Idle();
+        Assert.Equal("Go on\n\nMore", box.Text);
+        if (typing) Assert.Equal(box.Text.Length - 1, box.CaretIndex);
+        // With nothing of it left, another one is chosen, and the keyboard isn't in the box for that one.
+        model.Selected = model.Rows[0];
+        await Idle();
+        Assert.Equal(("", ""), (box.Text, said.Text));
+        box.Focus();
+        typing = box.IsKeyboardFocused;
+        backend.Sessions = _ => [One("c")];
+        await model.LookAsync();
+        await Idle();
+        Assert.Equal("c", model.Selected!.Agent.Id);
+        Assert.False(box.IsKeyboardFocused);
+        if (typing) Assert.True(((ListBox)window.FindName("List")).IsKeyboardFocusWithin);
+        // The same when the session was closed while another window had the keyboard.
+        box.Focus();
+        typing = box.IsKeyboardFocused;
+        var other = new Window { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false };
+        other.Show();
+        other.Activate();
+        await Idle();
+        backend.Sessions = _ => [One("d")];
+        await model.LookAsync();
+        other.Close();
+        window.Activate();
+        await Idle();
+        Assert.False(box.IsKeyboardFocused);
+        if (typing && window.IsActive) Assert.True(((ListBox)window.FindName("List")).IsKeyboardFocusWithin);
+        window.Close();
+    });
+
+    [Fact]
     public void A_question_takes_no_keyboard_and_goes_on_beside_a_dialog() => OnWindowThread(async () =>
     {
         var text = new TextBox();

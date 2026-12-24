@@ -567,7 +567,7 @@ under it keeps copies. **Organise > Keep a copy** does the same for any Claude o
 ## Agents
 
 The **Agents** window lists the sessions of Claude Code and Codex that are open now, those that wait for you first. It only reads files the tools write by
-themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing and saves nothing. It looks again every two seconds while it is open.
+themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message to Codex, and saves nothing. It looks again every two seconds while it is open.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
   or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A command that still runs in the
@@ -589,6 +589,25 @@ setting is changed, and Windows ends the request when OmniGraft closes. `powercf
 **Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
 a terminal can't be chosen from outside. For Codex it is the terminal of the program that has the session open. When that isn't known, the window is only found when all `codex` programs are in the same one.
 `omnigraft agents` prints the same list. The window and its button are off when **Settings > Show conversations** is off.
+
+### Messages to Codex
+
+For a session of Codex that is open in a terminal, the Agents window has a box for a message. OmniGraft hands it over with Codex's own command, `codex queue`, run with the program and
+the account of that session. Nothing is typed into another window. Codex takes the message as the next prompt when its turn is over, so it uses the account's limits and can do what the
+session may do. After Esc in Codex it waits until you have written something there yourself.
+
+- **Where the text goes:** to Codex, and from there to OpenAI like anything else you write to it. It is kept in Codex's list `queue_1.sqlite` until it is taken, and while the command runs, about a
+  second, other programs of yours can see it. OmniGraft doesn't save it, and forgets it when it closes.
+- **What is asked of the account:** `codex queue` itself asks OpenAI for the list of models and checks the account, as Codex does whenever it begins.
+- **What became of it** is read from that list and from the conversation's record: whether it still waits, or Codex started, answered, was stopped or couldn't. At a usage limit
+  Codex drops the message, so OmniGraft puts it back into the box. It does the same when the message is in neither for 30 seconds.
+- **One at a time:** the next message can be sent when Codex has taken the last one. When the session is closed first, Codex keeps the message and starts on it when the conversation is opened again.
+  The session stays in the window for as long as a message waits or something you wrote is in its box.
+- **Take back** asks Codex to remove a message that still waits, through its app server, also after the session was closed.
+- **When there is no box:** in the ChatGPT app, or when no terminal is known to show the session. When its terminal has other conversations open too, such as after `/new`, OmniGraft asks first, because
+  Codex would start on it without showing it. When Codex ended with a plan, nothing can be sent until you have gone on there, also after a "no" to it.
+
+This was tried with Codex 0.163 and a made-up server, not with a signed-in account.
 
 ### Alerts from agents
 

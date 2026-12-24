@@ -66,6 +66,11 @@ internal interface IBackend
     IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel);
     /// Ends a session and what it started, and says whether it was there.
     StopResult StopSession(Agent agent);
+    /// Its terminal may show another conversation.
+    bool MayBeUnseen(Agent agent);
+    Task<CodexMessage> SendMessageAsync(Agent agent, string text);
+    CodexMessage LookAt(CodexMessage message);
+    Task<bool> TakeBackAsync(CodexMessage message);
     /// The window a session runs in, if it is found. It takes a moment.
     nint? WindowOf(Agent agent);
     IReadOnlyList<int> CodexProcesses();
@@ -331,6 +336,10 @@ internal sealed class LiveBackend : IBackend
         }
     }
     public StopResult StopSession(Agent agent) => AgentWatch.Stop(agent);
+    public bool MayBeUnseen(Agent agent) => CodexMessage.MayBeUnseen(agent);
+    public Task<CodexMessage> SendMessageAsync(Agent agent, string text) => CodexMessage.SendAsync(agent, text);
+    public CodexMessage LookAt(CodexMessage message) => message.Look();
+    public Task<bool> TakeBackAsync(CodexMessage message) => message.TakeBackAsync();
     public nint? WindowOf(Agent agent) => SessionWindow.Find(agent);
     public IReadOnlyList<int> CodexProcesses() => SessionWindow.CodexProcesses();
     public (nint Window, bool IsUsed) Front() => SessionWindow.Front();

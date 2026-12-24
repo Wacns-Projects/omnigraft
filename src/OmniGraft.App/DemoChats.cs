@@ -74,7 +74,7 @@ internal static class DemoChats
             (Of(Provider.Claude, false, 0), AgentState.Working, 12, "", ["Look at why the stock tests fail", "Read: tests/stock.test.js", "Bash: npm test -- stock", "Two tests expect the old date. I change those first.", "Edit: tests/stock.test.js"]),
             (Of(Provider.ChatGpt, true, 0), AgentState.Working, 1, "", ["Send the report on the first of the month", "shell: dotnet test"]),
             (Of(Provider.Claude, true, 0), AgentState.Idle, 23, "", ["The total is right again, and all 43 tests pass."]),
-        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Process = i + 1, Started = now.AddHours(-1) }).ToList();
+        }.Where(a => a.Chat is not null).Select((a, i) => new Agent(a.Chat!.Home, a.Chat.Id, a.State, now.AddMinutes(-a.Minutes)) { WaitingFor = a.For, Folder = a.Chat.Folder, Chat = a.Chat, Steps = a.Steps, Process = a.Chat.Home.Provider == Provider.ChatGpt ? 0 : i + 1, Started = now.AddHours(-1), IsOnScreen = a.Chat.Home.Provider == Provider.ChatGpt }).ToList();
     }
 
     public static ChatText Read(Chat chat) => new(Steps(chat).Select(s => s.Text.Length > 4000 ? s with { Text = s.Text[..4000], IsCut = true } : s).ToList(), StartsMidway: false)

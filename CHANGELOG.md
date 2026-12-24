@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.13
+
+- The **Agents** window can send a message to a session of Codex that is open in a terminal. Codex starts on it when its turn is over. You see
+  when it has started, has answered or couldn’t, such as at a usage limit, and can take the message back before that.
+
 ## 0.4.12
 
 - OmniGraft now knows when Codex in a terminal waits for a permission or an answer, in the **Agents** window, `omnigraft agents`,
