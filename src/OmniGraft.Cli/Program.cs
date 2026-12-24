@@ -10,6 +10,13 @@ if (args is ["hook", ..])
     return 0;
 }
 
+// OmniGraft starts this for itself.
+if (args is [ConsoleHelper.Command])
+{
+    await ConsoleHelper.ServeAsync(Console.OpenStandardInput(), Console.OpenStandardOutput());
+    return 0;
+}
+
 try
 {
     return await Dispatch(args);
@@ -150,6 +157,7 @@ static int List(Input input)
 static int Agents(Input input)
 {
     var all = Store().All();
+    using var consoles = ConsoleHelper.Shared = new(Environment.ProcessPath!);
     var agents = new AgentWatch().Look(all.Concat(TokenPlaces.Accounts(TokenChoices.Load(Store().Root), all)).ToList(), default);
     static string Name(AgentState state) => state switch { AgentState.Waiting => "waiting", AgentState.Working => "working", AgentState.Idle => "finished", _ => "unknown" };
     if (input.Has("--json"))

@@ -51,7 +51,7 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
             var all = accounts();
             var found = await Task.Run(() => backend.Agents(all, quit), quit);
             if (choice != WhileWorking) return;
-            var working = found.Count(a => a.State == AgentState.Working && now() - (a.Written ?? a.Since) < Silent);
+            var working = found.Count(a => (a.State == AgentState.Working || a.Otherwise == AgentState.Working) && now() - (a.Written ?? a.Since) < Silent);
             Keep(working > 0);
             if (choice == WhileWorking) Status = working switch { 0 => "No agent is working, so the PC can go to sleep.", 1 => "The PC stays awake while 1 agent works.", _ => $"The PC stays awake while {working} agents work." };
         }

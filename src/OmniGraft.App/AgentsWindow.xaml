@@ -84,7 +84,7 @@
         <WrapPanel>
           <Button x:Name="GoButton" Content="_Go to its window" Click="Go" IsEnabled="{Binding HasSelected}" Margin="0,2,8,2" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session" />
           <Button x:Name="OpenButton" Content="_Open conversation" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,2,12,2" ToolTip="Read what the selected session did (Ctrl+Enter)" AutomationProperties.Name="Open the conversation of the selected session" />
-          <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,2,12,2" ToolTip="End the selected session and the commands it runs. Not for Codex, which doesn’t record its program" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
+          <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,2,12,2" ToolTip="End the selected session and the commands it runs. Not for Codex, whose program can have several sessions" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
         </WrapPanel>
         <WrapPanel Margin="0,8,0,0">
@@ -99,7 +99,7 @@
           </ComboBox>
           <TextBlock x:Name="AwakeText" Text="{Binding Awake.Status}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
         </WrapPanel>
-        <TextBlock Text="In a terminal with several tabs, choose the tab yourself. Codex doesn’t record when it waits for you, and sessions of Antigravity aren’t listed yet." Style="{StaticResource Quiet}" Margin="0,6,0,0" />
+        <TextBlock Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. Sessions of Antigravity aren’t listed yet." Style="{StaticResource Quiet}" Margin="0,6,0,0" />
       </StackPanel>
       </ScrollViewer>
     </Border>

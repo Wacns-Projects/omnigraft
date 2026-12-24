@@ -105,7 +105,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         string? codex = null;
         nint WindowOf(Agent agent)
         {
-            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : codex ??= string.Join(' ', backend.CodexProcesses()));
+            var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : agent.Terminal > 0 ? $"in {agent.Terminal}" : codex ??= string.Join(' ', backend.CodexProcesses()));
             if (windows.TryGetValue(key, out var its) && (now - its.Found).Duration() < UntilFoundAgain) return its.Window;
             var window = backend.WindowOf(agent) ?? 0;
             windows[key] = (window, now);
@@ -177,7 +177,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         // It can be answered and ask the next thing between two looks.
         AgentState.Waiting => was?.State != AgentState.Waiting || was.WaitingFor != agent.WaitingFor || was.Since < agent.Since,
         // A turn that was silent for long counts as unknown, and can still end.
-        AgentState.Idle => was is { State: not AgentState.Idle }, _ => false,
+        // One of Codex can have ended before, and waited only for a helper.
+        AgentState.Idle => was is { State: not AgentState.Idle, Otherwise: not AgentState.Idle }, _ => false,
     };
 
     private static string NameOf(Agent agent) => agent.Chat?.Title is { Length: > 0 } title ? ChatModel.OneLine(title, 80) : ChatsModel.NameOf(agent.Folder) is { Length: > 0 } folder ? folder : "A session without a title";

@@ -53,7 +53,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public ObservableCollection<AgentRow> Rows { get; } = [];
     public AgentRow? Selected { get; set { Set(ref field, value); Changed(nameof(CanOpen)); Changed(nameof(CanStop)); Changed(nameof(HasSelected)); } }
     public bool HasSelected => Selected is not null;
-    /// Codex doesn't record the program of a session.
+    /// A program of Codex can have several sessions, so ending it could end more than the chosen one.
     public bool CanStop => Selected?.Agent is { Process: > 0, Started: not null };
     public bool CanOpen => Selected?.Agent.Chat is not null;
     /// How many are in each state. What went wrong stays until the next thing is tried.
@@ -120,7 +120,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         var shown = false;
         try { shown = await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
-        if (!shown) Problem = agent.Process == 0 ? "Codex doesn’t record which window a session is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
+        if (!shown) Problem = agent.Process == 0 ? "It isn’t known which window this session of Codex is in, and more than one is open or none was found." : "Its window wasn’t found. It may run without one.";
     }
 
     public Func<string, bool> Confirm { get; set; } = _ => false;
