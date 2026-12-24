@@ -175,7 +175,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     private static bool IsNews(Agent agent, Agent? was) => agent.State switch
     {
         // It can be answered and ask the next thing between two looks.
-        AgentState.Waiting => was?.State != AgentState.Waiting || was.WaitingFor != agent.WaitingFor || was.Since < agent.Since,
+        // For Codex the words only say how sure that is.
+        AgentState.Waiting => was?.State != AgentState.Waiting || agent.Home.Provider != Provider.ChatGpt && was.WaitingFor != agent.WaitingFor || was.Since < agent.Since,
         // A turn that was silent for long counts as unknown, and can still end.
         // One of Codex can have ended before, and waited only for a helper.
         AgentState.Idle => was is { State: not AgentState.Idle, Otherwise: not AgentState.Idle }, _ => false,

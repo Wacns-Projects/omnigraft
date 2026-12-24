@@ -28,6 +28,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public DateTimeOffset? Started { get; init; }
     /// The program its terminal belongs to, or 0. It can have other sessions too, so it is only good for finding the window and is never ended.
     public int Terminal { get; init; }
+    /// For Codex: the server in the background that runs it, or 0 when its terminal does so itself. It can go on without a terminal.
+    public int Server { get; init; }
     /// For Codex: it is the one that its terminal shows. False also when that isn't known.
     public bool IsOnScreen { get; init; }
     /// For Codex: its last turn ended with a plan, which it asks about.
@@ -40,6 +42,9 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public string Key => $"{Home.Provider}/{Files.Full(TokenRecords.Home(Home)).ToUpperInvariant()}/{Id}";
 }
 
+/// <summary>The programs that use an account of Codex, and those of them that run sessions.</summary>
+internal sealed record CodexUsers(IReadOnlyList<int> All, IReadOnlyList<int> Running);
+
 /// <summary>Looks at which sessions of Claude Code and Codex are open. It only reads what the tools write by themselves, and asks nothing of them.
 /// Claude Code has a small file for each. Codex has none, so its sessions are told from the ends of its records. When one waits is
 /// said only by the title that Codex gives its terminal. Used by one thread at a time.</summary>
@@ -51,7 +56,7 @@ public sealed class AgentWatch
     internal static readonly TimeSpan Doubtful = TimeSpan.FromHours(1);
     private static readonly TimeSpan KeptAfterAProblem = TimeSpan.FromMinutes(1), MayBeWithHelpers = TimeSpan.FromMinutes(10);
     private const int MostSteps = 5;
-    private static readonly TimeSpan ListsAgain = TimeSpan.FromMinutes(5), ListsNew = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ListsAgain = TimeSpan.FromMinutes(5), ListsNew = TimeSpan.FromSeconds(5), UsersAgain = TimeSpan.FromSeconds(10), NamesAgain = TimeSpan.FromMinutes(1);
     /// Most turns begin within the first of these. A longer look is only taken when it has to be.
     private static readonly int[] Tails = [256 << 10, 4 << 20, 64 << 20];
 
@@ -60,6 +65,11 @@ public sealed class AgentWatch
     private readonly Func<DateTimeOffset> now;
     private readonly Func<string, int?> holderOf;
     private readonly Func<int, string?> titleOf;
+    private readonly Func<Account, CodexUsers?> usersOf;
+    private readonly Func<Account, IReadOnlyList<int>> serversOf;
+    /// The last title of each terminal. When it can't be read for a moment, it is still that one.
+    private readonly Dictionary<int, (DateTimeOffset Start, string Title)> titles = [];
+    private readonly Dictionary<string, (string Stamp, DateTimeOffset At, CodexUsers Users)> users = [];
     /// The program that has a session of Codex open, or 0. Asking takes a moment, so it is done again only when that may have changed.
     private readonly Dictionary<string, (int Holder, DateTimeOffset? Start, bool Works, DateTimeOffset? Began, DateTimeOffset? Written)> holders = new(StringComparer.OrdinalIgnoreCase);
     /// Since when a session of Codex waits, as its title doesn't say.
@@ -67,24 +77,29 @@ public sealed class AgentWatch
     private readonly Dictionary<string, (DateTimeOffset At, Dictionary<string, Chat> Chats)> lists = [];
     /// What a list didn't have, such as helpers. Looking for it again would find nothing.
     private readonly HashSet<string> missing = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Name, DateTimeOffset At)> renamed = [];
     /// What was read last, for a moment in which a file can't be.
     private readonly Dictionary<string, JsonElement> abouts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (DateTimeOffset At, IReadOnlyList<Agent> Agents)> last = [];
     private readonly Dictionary<string, (long Length, DateTime Written, End End)> ends = new(StringComparer.OrdinalIgnoreCase);
+    private string codexRuns = "";
     private readonly HashSet<string> looked = new(StringComparer.OrdinalIgnoreCase);
 
-    public AgentWatch() : this(StartOf, CodexStarts, () => DateTimeOffset.Now, FileHolder.Of, process => ConsoleHelper.Shared?.Ask(process)?.Title) { }
+    public AgentWatch() : this(StartOf, CodexStarts, () => DateTimeOffset.Now, FileHolder.Of,
+        // A program without a window can have a console all the same, with its own path for a title.
+        process => ConsoleHelper.Shared?.Ask(process) is { Window: not 0, Title: var title } ? title : null, UsersOf, ServersOf) { }
 
     /// Tests say which processes there are.
     internal AgentWatch(Func<int, DateTimeOffset?> startOf, Func<IReadOnlyList<DateTimeOffset>> codexStarts, Func<DateTimeOffset> now,
-        Func<string, int?>? holderOf = null, Func<int, string?>? titleOf = null) =>
-        (this.startOf, this.codexStarts, this.now, this.holderOf, this.titleOf) = (startOf, codexStarts, now, holderOf ?? (_ => null), titleOf ?? (_ => null));
+        Func<string, int?>? holderOf = null, Func<int, string?>? titleOf = null, Func<Account, CodexUsers?>? usersOf = null, Func<Account, IReadOnlyList<int>>? serversOf = null) =>
+        (this.startOf, this.codexStarts, this.now, this.holderOf, this.titleOf, this.usersOf, this.serversOf) = (startOf, codexStarts, now, holderOf ?? (_ => null), titleOf ?? (_ => null), usersOf ?? (_ => null), serversOf ?? (_ => []));
 
     /// Those that wait first, then those at work, each with the latest first.
     public IReadOnlyList<Agent> Look(IReadOnlyList<Account> accounts, CancellationToken cancel)
     {
         var (found, seen) = (new List<Agent>(), new HashSet<string>(StringComparer.OrdinalIgnoreCase));
         var starts = codexStarts();
+        codexRuns = string.Join(',', starts.Select(s => s.UtcTicks).Order());
         looked.Clear();
         foreach (var account in accounts)
         {
@@ -191,23 +206,169 @@ public sealed class AgentWatch
     private List<Agent> WithTitles(Account account, List<Agent> found, CancellationToken cancel)
     {
         var all = found.Select(a => a with { Terminal = HolderOf(LockOf(account, a.Id), a, cancel) }).ToList();
-        var (asking, shown) = (new HashSet<string>(), new HashSet<string>());
-        foreach (var its in all.Where(a => a.Terminal > 0).GroupBy(a => a.Terminal))
-            // A title that can't be read just now says nothing, so it stays as it was.
-            if (titleOf(its.Key) is not { } title) asking.UnionWith(its.Select(a => a.Key).Where(waits.ContainsKey));
-            else
+        var (asking, shown, unsure, moved) = (new HashSet<string>(), new HashSet<string>(), new HashSet<string>(), new Dictionary<string, (int Server, int Terminal)>());
+        foreach (var its in all.Where(a => a.Terminal > 0).GroupBy(a => a.Terminal).ToList())
+            if (TitleOf(its.Key) is { } title)
             {
-                // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
-                var top = its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).First().Key;
+                var top = OnTop(its);
                 shown.Add(top);
                 if (Asks(title)) asking.Add(top);
             }
+            // What else has no title, such as the ChatGPT app, says nothing.
+            else if (serversOf(account).Contains(its.Key)) InServer(its.Key, its.ToList());
+        all = all.Select(a => moved.TryGetValue(a.Key, out var its) ? a with { Server = its.Server, Terminal = its.Terminal } : a).ToList();
         var mine = new Agent(account, "", default, null).Key;
         foreach (var gone in waits.Keys.Where(k => k.StartsWith(mine, StringComparison.Ordinal) && !asking.Contains(k)).ToList()) waits.Remove(gone);
         foreach (var key in asking) waits.TryAdd(key, now().ToUniversalTime());
         return all.Where(a => asking.Contains(a.Key) || a.State != AgentState.Idle || now() - a.Since <= Finished)
-            .Select(a => a with { IsOnScreen = shown.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = "a permission or an answer", Otherwise = a.State }).ToList();
+            .Select(a => a with { IsOnScreen = shown.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = unsure.Contains(a.Key) ? "a permission or an answer, here or in another session" : "a permission or an answer", Otherwise = a.State }).ToList();
+
+        // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
+        static string OnTop(IEnumerable<Agent> its) => its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).First().Key;
+
+        // Started in a terminal, Codex runs its sessions in a server that all terminals of the account share. Only its terminals have titles, and which
+        // session each shows is told from the project in them, and from the name of the conversation when it has one.
+        void InServer(int server, List<Agent> its)
+        {
+            foreach (var agent in its) moved[agent.Key] = (server, 0);
+            if (TerminalsOf(account, server) is not { } ids) { asking.UnionWith(its.Select(a => a.Key).Where(waits.ContainsKey)); return; }
+            var terminals = ids.Select(id => (Id: id, Title: TitleOf(id))).Where(t => t.Title is not null).Select(t => (t.Id, Asks: Asks(t.Title), Said: PartsOf(t.Title!))).ToList();
+            var projects = its.ToLookup(a => Cut(ProjectOf(a.Folder)), StringComparer.OrdinalIgnoreCase);
+            foreach (var project in terminals.GroupBy(t => t.Said.Project, StringComparer.OrdinalIgnoreCase))
+            {
+                var left = project.ToList();
+                // Others that a terminal has open are from before /new, or from one that was closed.
+                if (left is [var only]) foreach (var agent in projects[project.Key]) moved[agent.Key] = (server, only.Id);
+                var here = projects[project.Key].ToList();
+                // The title can be one the person chose, without the project. Then it is one of those that no other terminal shows.
+                if (here.Count == 0)
+                {
+                    Wait(its.Where(a => terminals.All(t => !IsIn(a, t.Said.Project))).ToList(), left.Count(t => t.Asks));
+                    continue;
+                }
+                var (named, lost) = (new HashSet<string>(), 0);
+                foreach (var same in project.Where(t => t.Said.Name.Length > 0).GroupBy(t => t.Said.Name))
+                {
+                    left.RemoveAll(t => t.Said.Name == same.Key);
+                    var called = here.Where(a => IsCalled(a, same.Key)).ToList();
+                    named.UnionWith(called.Select(a => a.Key));
+                    if (called.Count == 0)
+                    {
+                        // Codex names a conversation after its first turn, or the person does, so the names are read again. One that is still unknown can be an old one just opened.
+                        ReadNamesAgain(account, same.Key);
+                        lost += same.Count(t => t.Asks);
+                    }
+                    else if (same.ToList() is [var one] && (called.Count == 1 || project.Count() == 1)) Top(called, one.Id, one.Asks);
+                    else Wait(called, same.Count(t => t.Asks));
+                }
+                var ones = here.Where(a => !named.Contains(a.Key)).ToList();
+                if (left is [var last] && project.Count() == 1) Top(ones, last.Id, last.Asks);
+                else Wait(ones, left.Count(t => t.Asks) + lost, lost > 0);
+            }
+        }
+
+        bool IsIn(Agent agent, string project) => Cut(ProjectOf(agent.Folder)).Equals(project, StringComparison.OrdinalIgnoreCase);
+
+        // One terminal can only show one of these.
+        void Top(List<Agent> ones, int terminal, bool asks)
+        {
+            var top = OnTop(ones);
+            moved[top] = (moved[top].Server, terminal);
+            Show(top, asks);
+            if (asks && ones.Count > 1 && ones.Count(a => a.State != AgentState.Idle) != 1) unsure.Add(top);
+        }
+
+        // Which of these the terminals show isn't known, so none is on screen, and all at work may be the one that waits.
+        void Wait(List<Agent> ones, int askers, bool isOther = false)
+        {
+            if (askers == 0 || ones.Count == 0) return;
+            var working = ones.Where(a => a.State != AgentState.Idle).Select(a => a.Key).ToList();
+            if (working.Count == 0) working = [OnTop(ones)];
+            asking.UnionWith(working);
+            if (isOther || ones.Count > askers) unsure.UnionWith(working);
+        }
+
+        void Show(string key, bool asks)
+        {
+            shown.Add(key);
+            if (asks) asking.Add(key);
+        }
     }
+
+    /// Soon for a name that is new in a title, and seldom for one that stays unknown.
+    private void ReadNamesAgain(Account account, string name)
+    {
+        var home = TokenRecords.Home(account);
+        if (renamed.TryGetValue(home, out var last) && now() - last.At < (last.Name == name ? NamesAgain : UsersAgain)) return;
+        renamed[home] = (name, now());
+        lists.Remove($"{account.Provider}/{home}");
+    }
+
+    private string? TitleOf(int process)
+    {
+        if (startOf(process) is not { } start) return titleOf(process);
+        if (titleOf(process) is { } title) titles[process] = (start, title);
+        return titles.TryGetValue(process, out var last) && last.Start == start ? last.Title : null;
+    }
+
+    /// What Codex writes in a title: the name of the conversation, when it has one, and last the project.
+    internal static (string Name, string Project) PartsOf(string title)
+    {
+        title = Signs.FirstOrDefault(s => title.StartsWith(s, StringComparison.Ordinal)) is { } sign ? title[sign.Length..] : title;
+        // While it works, a turning sign is before it, and another one is there in place of a name that Codex is making.
+        while (title is [>= '\u2800' and <= '\u28FF', ' ', ..]) title = title[2..].TrimStart(' ', '|');
+        return title.LastIndexOf(" | ", StringComparison.Ordinal) is >= 0 and var at ? (title[..at].Trim(), title[(at + 3)..].Trim()) : ("", title.Trim());
+    }
+
+    /// Codex shortens what is too long for a title.
+    private static bool IsCalled(Agent agent, string name) => agent.Chat is { } chat && ClaudeChats.OneLine(chat.Title) is var its
+        && (name.EndsWith("...") ? its.StartsWith(name[..^3].TrimEnd(), StringComparison.Ordinal) : its == name);
+    private static string Cut(string project) => new System.Globalization.StringInfo(project) is { LengthInTextElements: > 24 } much ? much.SubstringByTextElements(0, 21) + "..." : project;
+
+    /// Codex passes over an empty one.
+    private static bool IsRepository(string git) => File.Exists(git) || File.Exists(Path.Combine(git, "HEAD"));
+
+    /// The nearest folder that Git knows, or else the folder itself.
+    internal static string ProjectOf(string folder)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(folder)) return "";
+            var its = new DirectoryInfo(Path.TrimEndingDirectorySeparator(folder));
+            for (var up = its; up is not null; up = up.Parent) if (IsRepository(Path.Combine(up.FullName, ".git"))) return up.Name;
+            return its.Name;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return ""; }
+    }
+
+    /// The programs that use the account and run no session themselves. Asked again when a Codex began or ended, and after some seconds because one takes a moment to begin.
+    private IReadOnlyList<int>? TerminalsOf(Account account, int server)
+    {
+        var (key, time) = (TokenRecords.Home(account), now());
+        if (!users.TryGetValue(key, out var known) || known.Stamp != codexRuns || time - known.At >= UsersAgain)
+        {
+            if (usersOf(account) is not { } found) return null;
+            // Another program began to run sessions, which can be one that the server had until now.
+            if (known.Users is { } old && found.Running.Except(old.Running).Any(p => p != server))
+                foreach (var file in holders.Where(h => h.Value.Holder == server).Select(h => h.Key).ToList()) holders.Remove(file);
+            users[key] = known = (codexRuns, time, found);
+        }
+        return known.Users.All.Except(known.Users.Running).Where(id => id != server).ToList();
+    }
+
+    /// Codex keeps its list of waiting messages open for as long as it runs, and each session's own file where the session runs.
+    private static CodexUsers? UsersOf(Account account)
+    {
+        var (home, locks) = (TokenRecords.Home(account), Path.GetDirectoryName(LockOf(account, "x"))!);
+        var list = Path.Combine(home, "queue_1.sqlite");
+        if (!File.Exists(list)) return new([], []);
+        return FileHolder.All([list]) is { } all && FileHolder.All(Directory.Exists(locks) ? Directory.GetFiles(locks, "*.lock") : []) is { } run ? new(all, run) : null;
+    }
+
+    /// The server writes down its number when it begins, in one of two files.
+    private static IReadOnlyList<int> ServersOf(Account account) => new[] { "daemon.pid", "app-server.pid" }
+        .Select(f => JsonFields.ReadFile(Path.Combine(TokenRecords.Home(account), "app-server-daemon", f))?.Field("pid").Number())
+        .Where(n => n is > 0 and < int.MaxValue).Select(n => (int)n!).ToList();
 
     internal static string LockOf(Account account, string id) => Path.Combine(TokenRecords.Home(account), "thread-writer-locks", $"{id}.lock");
 

@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.15
+
+- OmniGraft now also knows that Codex waits for you when it runs in its background server, as it often does when you start `codex` normally.
+  You can send messages to such a session too. When two terminals are open for one project and it can’t tell which of them waits, it says so.
+- When you close the terminal while a message still waits, OmniGraft says that Codex’s server starts on it all the same.
+
 ## 0.4.14
 
 - Fixed: Codex closed by itself after some seconds in Windows Terminal when the name of its account was long. Its background server can’t

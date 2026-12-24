@@ -141,5 +141,7 @@ public sealed class CodexMessageTests : IDisposable
         using var other = File.Create(Path.Combine(locks, "two.lock"));
         Assert.True(CodexMessage.MayBeUnseen(its));
         Assert.False(CodexMessage.MayBeUnseen(its with { Terminal = 4 }));
+        // In a server, that one has them open.
+        Assert.True(CodexMessage.MayBeUnseen(its with { Terminal = 4, Server = Environment.ProcessId }));
     }
 }

@@ -271,6 +271,246 @@ public sealed class AgentsTests : IDisposable
         Assert.Equal((AgentState.Working, 71), Assert.Single(titled.Look([account], default)) is var one ? (one.State, one.Terminal) : default);
     }
 
+    /// Program 70 is the server of Codex. It has all sessions open, and no title.
+    private AgentWatch Served(Dictionary<int, string?> titles, Func<CodexUsers?>? users = null, Func<string, int?>? holder = null) =>
+        new(id => running.TryGetValue(id, out var start) ? start : null, () => codex, () => now, holder ?? (_ => 70), titles.GetValueOrDefault, _ => users is null ? new([70, .. titles.Keys], [70]) : users(), _ => [69, 70]);
+    private static void Named(Account account, params (int Id, string Name)[] names) => Save(Path.Combine(account.HomeDir!, "session_index.jsonl"), string.Concat(names.Select(n => Json(new { id = Id(n.Id), thread_name = n.Name }))));
+
+    private void InFolder(Account account, int id, string folder, params (string, object)[] lines)
+    {
+        var file = Codex(account, id, lines);
+        File.WriteAllText(file, File.ReadAllText(file).Replace(@"C:\\work\\shop", folder.Replace(@"\", @"\\")));
+    }
+
+    [Fact]
+    public void InAServerTheOnlyTerminalTellsWhetherCodexWaits()
+    {
+        var account = Of(Provider.ChatGpt);
+        var file = Codex(account, 1, Turn("task_started"));
+        Codex(account, 2, Turn("task_complete"));
+        codex.Add(now.AddHours(-1));
+        foreach (var id in new[] { 70, 80 }) running[id] = now.AddHours(-1);
+        // The server's own programs have no title.
+        var titles = new Dictionary<int, string?> { [70] = null, [79] = null, [80] = Needed };
+        var watch = Served(titles);
+        var agents = watch.Look([account], default);
+        Assert.Equal([(Id(1), AgentState.Waiting, true), (Id(2), AgentState.Idle, false)], agents.Select(a => (a.Id, a.State, a.IsOnScreen)));
+        Assert.All(agents, a => Assert.Equal((70, 80), (a.Server, a.Terminal)));
+        Assert.Equal((AgentState?)AgentState.Working, agents[0].Otherwise);
+        // It can't be read for a moment, and is read again.
+        titles[80] = null;
+        Assert.Equal(AgentState.Waiting, watch.Look([account], default)[0].State);
+        titles[80] = "⠋ shop";
+        Assert.Equal((AgentState.Working, true), watch.Look([account], default)[0] is var one ? (one.State, one.IsOnScreen) : default);
+        // The terminal is closed, and the server goes on.
+        titles.Remove(80);
+        codex.Add(now);
+        Assert.Equal((AgentState.Working, false, 70, 0), watch.Look([account], default)[0] is var gone ? (gone.State, gone.IsOnScreen, gone.Server, gone.Terminal) : default);
+    }
+
+    [Fact]
+    public void InAServerTheProjectTellsWhichTerminalShowsWhat()
+    {
+        var account = Of(Provider.ChatGpt);
+        Save(Path.Combine(root, "till", ".git", "HEAD"), "ref: refs/heads/main");
+        // Codex passes over an empty one.
+        Directory.CreateDirectory(Path.Combine(root, "till", "sub", ".git"));
+        Codex(account, 1, Turn("task_started"));
+        InFolder(account, 2, Path.Combine(root, "till", "src"), Turn("task_started"));
+        InFolder(account, 3, @"C:\work\others", Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        var agents = Served(new() { [80] = "⠋ shop", [81] = "[ . ] Action Required | till", [82] = "something of my own" }).Look([account], default).ToDictionary(a => a.Id);
+        Assert.Equal((AgentState.Working, 80, true), Said(1));
+        Assert.Equal((AgentState.Waiting, 81, true), Said(2));
+        Assert.Equal((AgentState.Working, 0, false), Said(3));
+
+        (AgentState, int, bool) Said(int id) => (agents[Id(id)].State, agents[Id(id)].Terminal, agents[Id(id)].IsOnScreen);
+    }
+
+    [Theory]
+    [InlineData("shop", "shop", false)]
+    // All that work there ask.
+    [InlineData(Needed, "[ . ] Action Required | shop", true)]
+    [InlineData("[ ! ] Action Required | mine", "[ . ] Action Required | mine", true)]
+    public void InAServerTwoTerminalsOfOneProjectAreNotMixedUp(string first, string second, bool asks)
+    {
+        var account = Of(Provider.ChatGpt);
+        for (var i = 1; i < 3; i++) Codex(account, i, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        var agents = Served(new() { [80] = first, [81] = second }).Look([account], default);
+        Assert.Equal(asks ? 2 : 0, agents.Count(a => a.State == AgentState.Waiting));
+        Assert.All(agents.Where(a => a.State == AgentState.Waiting), a => Assert.Equal("a permission or an answer", a.WaitingFor));
+        Assert.All(agents, a => Assert.Equal((false, 0), (a.IsOnScreen, a.Terminal)));
+    }
+
+    [Fact]
+    public void InAServerOneOfSeveralThatMayWaitIsNotHidden()
+    {
+        var account = Of(Provider.ChatGpt);
+        for (var i = 1; i < 3; i++) Codex(account, i, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        var agents = Served(new() { [80] = Needed, [81] = "⠋ shop" }).Look([account], default);
+        Assert.All(agents, a => Assert.Equal((AgentState.Waiting, "a permission or an answer, here or in another session"), (a.State, a.WaitingFor)));
+    }
+
+    [Fact]
+    public void InAServerTheNameOfAConversationTellsItApart()
+    {
+        var account = Of(Provider.ChatGpt);
+        for (var i = 1; i < 4; i++) Codex(account, i, Turn(i == 3 ? "task_complete" : "task_started"));
+        codex.Add(now.AddHours(-1));
+        var titles = new Dictionary<int, string?> { [80] = "[ ! ] Action Required | Fix the login | shop", [81] = "⠋ A much longer name of ... | shop" };
+        var watch = Served(titles);
+        Assert.Equal(2, watch.Look([account], default).Count(a => a.WaitingFor.EndsWith("another session")));
+        // They got their names a moment ago, which is noticed.
+        Named(account, (1, "Fix the login"), (2, "A much longer name of a conversation"));
+        watch = Served(titles);
+        var agents = watch.Look([account], default).ToDictionary(a => a.Id);
+        Assert.Equal((AgentState.Waiting, 80, true, "a permission or an answer"), (agents[Id(1)].State, agents[Id(1)].Terminal, agents[Id(1)].IsOnScreen, agents[Id(1)].WaitingFor));
+        Assert.Equal((AgentState.Working, 81, true), (agents[Id(2)].State, agents[Id(2)].Terminal, agents[Id(2)].IsOnScreen));
+        Assert.Equal((0, false), (agents[Id(3)].Terminal, agents[Id(3)].IsOnScreen));
+        Named(account, (1, "Fix the login"), (2, "A much longer name of a conversation"), (3, "Something new"));
+        titles[80] = "Something new | shop";
+        watch.Look([account], default);
+        Assert.Equal([Id(2), Id(3)], watch.Look([account], default).Where(a => a.IsOnScreen).Select(a => a.Id).Order());
+    }
+
+    [Fact]
+    public void InAServerATerminalDoesNotShowASessionOfAnotherProject()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_complete"));
+        // Its terminal was closed, and it works on.
+        InFolder(account, 2, @"C:\work\till", Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        var agents = Served(new() { [80] = Needed }).Look([account], default).ToDictionary(a => a.Id);
+        Assert.Equal((AgentState.Waiting, 80, true), (agents[Id(1)].State, agents[Id(1)].Terminal, agents[Id(1)].IsOnScreen));
+        Assert.Equal((AgentState.Working, 0, false), (agents[Id(2)].State, agents[Id(2)].Terminal, agents[Id(2)].IsOnScreen));
+    }
+
+    [Fact]
+    public void InAServerALongProjectIsRecognized()
+    {
+        var account = Of(Provider.ChatGpt);
+        InFolder(account, 1, @"C:\work\a-project-with-a-long-name", Turn("task_started"));
+        InFolder(account, 2, @"C:\work\till", Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        Assert.Equal([Id(1)], Served(new() { [80] = "[ ! ] Action Required | a-project-with-a-long..." }).Look([account], default).Where(a => a is { State: AgentState.Waiting, IsOnScreen: true }).Select(a => a.Id));
+    }
+
+    [Fact]
+    public void AnotherProgramWithoutATitleIsNotTheServer()
+    {
+        var account = Of(Provider.ChatGpt);
+        // Such as in the ChatGPT app.
+        Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        var one = Assert.Single(Served(new() { [80] = Needed }, holder: _ => 60).Look([account], default));
+        Assert.Equal((AgentState.Working, false, 0, 60), (one.State, one.IsOnScreen, one.Server, one.Terminal));
+    }
+
+    [Fact]
+    public void InAServerANameThatIsNotListedShowsNone()
+    {
+        var account = Of(Provider.ChatGpt);
+        // Left from a closed terminal, while the open one shows an old conversation that has done nothing yet.
+        Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        Named(account, (1, "Tidy up"));
+        var titles = new Dictionary<int, string?> { [80] = "Fix the login | shop" };
+        var watch = Served(titles);
+        Assert.Equal((AgentState.Working, false), Assert.Single(watch.Look([account], default)) is var one ? (one.State, one.IsOnScreen) : default);
+        titles[80] = "[ ! ] Action Required | Fix the login | shop";
+        one = Assert.Single(watch.Look([account], default));
+        Assert.Equal((AgentState.Waiting, false, "a permission or an answer, here or in another session"), (one.State, one.IsOnScreen, one.WaitingFor));
+        // It got that name just now, which is read a minute after the last time.
+        Named(account, (1, "Fix the login"));
+        watch.Look([account], default);
+        now = now.AddMinutes(1);
+        watch.Look([account], default);
+        one = Assert.Single(watch.Look([account], default));
+        Assert.Equal((true, "a permission or an answer"), (one.IsOnScreen, one.WaitingFor));
+    }
+
+    [Fact]
+    public void InAServerOnlySessionsWithTheNameInTheTitleAreMeant()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_complete"));
+        Codex(account, 2, Turn("task_complete"));
+        Codex(account, 3, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        Named(account, (1, "Fix the login"), (2, "Fix the login"), (3, "Tidy up"));
+        var agents = Served(new() { [80] = "[ ! ] Action Required | Fix the login | shop" }).Look([account], default);
+        Assert.Equal(AgentState.Working, agents.Single(a => a.Id == Id(3)).State);
+        Assert.False(agents.Single(a => a.Id == Id(3)).IsOnScreen);
+        Assert.EndsWith("or in another session", Assert.Single(agents, a => a.State == AgentState.Waiting).WaitingFor);
+    }
+
+    [Fact]
+    public void InAServerATerminalWithATitleOfItsOwnShowsNone()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        Assert.Equal((AgentState.Waiting, false), Assert.Single(Served(new() { [80] = "[ ! ] Action Required | gpt" }).Look([account], default)) is var one ? (one.State, one.IsOnScreen) : default);
+    }
+
+    [Fact]
+    public void InAServerAHelperThatAsksIsNotTakenForTheOneAtWork()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_started"));
+        Codex(account, 2, Turn("task_complete"));
+        codex.Add(now.AddHours(-1));
+        Assert.EndsWith("or in another session", Served(new() { [80] = Needed, [81] = "shop" }).Look([account], default).Single(a => a.State == AgentState.Waiting).WaitingFor);
+    }
+
+    [Fact]
+    public void ASessionThatLeftTheServerIsNoticed()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_complete"));
+        codex.Add(now.AddHours(-1));
+        running[70] = running[80] = running[90] = now.AddHours(-1);
+        var (holder, users) = (70, new CodexUsers([70, 80], [70]));
+        var watch = Served(new() { [80] = "shop", [90] = "shop" }, () => users, _ => holder);
+        Assert.Equal(80, Assert.Single(watch.Look([account], default)).Terminal);
+        // It goes on with "--no-daemon".
+        (holder, users) = (90, new([70, 80, 90], [70, 90]));
+        codex.Add(now);
+        watch.Look([account], default);
+        Assert.Equal((90, 0, true), Assert.Single(watch.Look([account], default)) is var one ? (one.Terminal, one.Server, one.IsOnScreen) : default);
+    }
+
+    [Theory]
+    [InlineData("shop", "", "shop")]
+    [InlineData("⠋ shop", "", "shop")]
+    [InlineData("⠋ ⠙ | shop", "", "shop")]
+    [InlineData("⠋ Login | part 2 | shop", "Login | part 2", "shop")]
+    [InlineData("[ ! ] Action Required | Fix it | shop", "Fix it", "shop")]
+    public void ATitleHasANameAndAProject(string title, string name, string project) => Assert.Equal((name, project), AgentWatch.PartsOf(title));
+
+    [Fact]
+    public void TheTerminalsOfAServerAreAskedForAgainWhenACodexBeganOrAfterSomeSeconds()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        running[80] = now.AddHours(-1);
+        var (asked, found) = (0, (CodexUsers?)new([70, 80], [70]));
+        var watch = Served(new() { [80] = Needed }, () => { asked++; return found; });
+        Look(1); Look(1);
+        codex.Add(now);
+        Look(2);
+        now += TimeSpan.FromSeconds(11);
+        // When it can't be told, it stays as it was.
+        found = null;
+        Look(3); Look(4);
+
+        void Look(int times) { Assert.Equal(AgentState.Waiting, Assert.Single(watch.Look([account], default)).State); Assert.Equal(times, asked); }
+    }
+
     [Fact]
     public void OneThatAsksLongAfterItsTurnIsFoundAtTheFirstLook()
     {
