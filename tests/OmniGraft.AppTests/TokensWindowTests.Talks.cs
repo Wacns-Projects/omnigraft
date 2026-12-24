@@ -32,8 +32,9 @@ public sealed partial class TokensWindowTests
         }
         // The day stands above, so the row has only the time. A pinned one stands under no day.
         model.Group = GroupBy.Date;
-        var today = model.Rows.SkipWhile(r => !r.Heading.StartsWith("Today")).First();
-        Assert.Equal((today.Time, true), ($"Today {today.When}", model.Rows[0].When == model.Rows[0].Time));
+        // Just after midnight the newest made-up one is from yesterday.
+        var newest = model.Rows.SkipWhile(r => !r.Heading.StartsWith("Today") && !r.Heading.StartsWith("Yesterday")).First();
+        Assert.Equal((newest.Time, true), ($"{(newest.Heading.StartsWith("Today") ? "Today" : "Yesterday")} {newest.When}", model.Rows[0].When == model.Rows[0].Time));
         Assert.Contains(model.Rows, r => r.Warning.StartsWith("Claude Code deletes it in") && !r.Rest.Contains("deletes"));
         window.Close();
     }, "en-US");
