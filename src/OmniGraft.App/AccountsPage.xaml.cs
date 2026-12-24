@@ -66,6 +66,7 @@ internal partial class AccountsPage : AppPage
         new("Open", "\uE7E8", _ => "_Quit…", r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r, "Quit")) await model.QuitAsync(r); }),
         new("Limits", "\uE72C", _ => "Refr_esh usage", r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
         new("Limits", "\uE9D2", _ => "L_imits in detail…", r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
+        new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly, r => new StatusLineDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
         new("Account", "\uE8EC", _ => "_Group and note…", _ => true, r => new DetailsDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => NameDialog.Rename(Host, model, r).ShowDialog()),

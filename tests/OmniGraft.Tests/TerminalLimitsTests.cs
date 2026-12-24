@@ -271,7 +271,8 @@ public sealed class TerminalLimitsTests : IDisposable
         var spaced = StatusLine.Setup(@"C:\Users\A 'b\omnigraft.exe", accounts);
         Assert.Contains("""  "command": "'C:/Users/A '\\''b/omnigraft.exe' statusline" """.TrimEnd(), spaced);
         Assert.Contains("""  "command": "& 'C:\\Users\\A ''b\\omnigraft.exe' statusline" """.TrimEnd(), spaced);
-        Assert.Contains("Not possible here", spaced);
+        Assert.Contains("""  "command": "cd /d C:\\Users\\A 'b&& .\\omnigraft.exe statusline" """.TrimEnd(), spaced);
+        Assert.Contains("Not possible here", StatusLine.Setup(@"\\server\a b\omnigraft.exe", accounts));
     }
 
     /// Runs the real command, with no way out to the internet.

@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.6.0
+
+- The mark on the limit bars is now explained in words above them: on **Accounts**, in the panel by the clock, on **Usage and cost** and in the window of a limit. Screen readers also hear where even use would be on each bar.
+- **Plans and budget** and **Limits** say more clearly what their bars, marks and prices mean.
+- Set up the status line without a terminal: **Status line in the terminal…** in an account's menu shows the lines to copy and where they go, and says when the account has one already. OmniGraft doesn't change the settings itself.
+  It also works in `agy` now when OmniGraft's folder has a space in its name.
+- The icon by the clock can show a letter with a bar or a ring instead of the percentage, and you choose which limit it shows. Up to four accounts can have an icon each. **Settings > Look > By the clock** shows how it looks.
+  Windows puts new icons behind the arrow beside the clock. Drag them onto the taskbar to keep them in sight. If you turn on several, it may do the same once with the icons of open ChatGPT accounts.
+- Choose a sound file of your own for notifications about limits, the budget and new versions: **Settings > Notifications > Sound**. It must be a .wav file, and at most 30 seconds of it are played.
+- Notifications about limits can wait while you use OmniGraft. They come when you use another program, or after 5 minutes. It is off at first: **Settings > Notifications > While you use OmniGraft**.
+- When a sound file is gone or broken, also one for agents, you now hear Windows' notification sound instead of nothing. Muting stops a sound that is playing.
+
 ## 0.5.9
 
 - New: dictate into other programs. Hold a key, speak and let go, and the words are typed where the cursor is. It is off until you turn it on under **Settings > Dictation**.

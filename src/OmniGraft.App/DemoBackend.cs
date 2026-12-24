@@ -268,6 +268,13 @@ internal class DemoBackend : IBackend
     public string ResumeCommand(Chat chat) => throw new GraftException("The demo has no conversation to continue.");
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => _ => null;
     public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
+    /// A folder with a space in its name shows how that is written.
+    public bool IsInSpacedFolder { get; init; }
+    public StatusLineSetup? StatusLineOf(Account account) => StatusLineSetup.FileOf(account) is not { } file ? null
+        : StatusLineSetup.Of(account.Provider, account.IsDefault ? account.Provider == Provider.Claude ? @"C:\Users\you\.claude\settings.json" : @"C:\Users\you\.gemini\antigravity-cli\settings.json" : file,
+            account.Name switch { "work" => StatusLineState.Other, "studio" => StatusLineState.Ours, _ => StatusLineState.None },
+            IsInSpacedFolder ? HookProgram.Replace("you", "Your Name") : HookProgram, new(), true, DateTimeOffset.Now);
+    public void ShowStatusLineFile(Account account) => ShowFolder(account);
     public bool HasBrowser(Account account) => account.Name == "studio";
     public bool HasWebSignIn(Account account) => HasBrowser(account);
     public string OpenBrowser(Account account) => throw new GraftException("The demo doesn't open a browser.");

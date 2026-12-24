@@ -1,0 +1,82 @@
+<Window x:Class="OmniGraft.App.StatusLineDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Cards.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Step" TargetType="TextBlock" BasedOn="{StaticResource GroupHeading}">
+        <Setter Property="Margin" Value="0,24,0,4" />
+      </Style>
+      <Style x:Key="Answer" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="AutomationProperties.LiveSetting" Value="Assertive" />
+      </Style>
+      <Style x:Key="Line" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+        <Setter Property="IsReadOnly" Value="True" />
+        <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock x:Name="Intro" TextWrapping="Wrap" />
+        <StackPanel x:Name="ExamplePart" Visibility="Collapsed">
+          <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+            <StackPanel>
+              <TextBlock Text="Example, with made-up figures" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="Example" FontFamily="Cascadia Mono, Consolas" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <TextBlock x:Name="State" Text="Looking at the settings…" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="More" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+
+        <StackPanel x:Name="FilePart" Visibility="Collapsed">
+          <TextBlock x:Name="FileHeading" Style="{StaticResource Step}" />
+          <TextBlock x:Name="FileHelp" TextWrapping="Wrap" />
+          <TextBox x:Name="FileBox" Style="{StaticResource Line}" AutomationProperties.Name="Settings file of this account" />
+          <WrapPanel Margin="0,6,0,0">
+            <Button x:Name="ShowButton" Content="_Show in its folder" Click="ShowFile" Margin="0,2,8,2" AutomationProperties.Name="Show the settings file in its folder" />
+            <Button x:Name="CopyFileButton" Content="Copy _path" Click="CopyFile" Margin="0,2,12,2" AutomationProperties.Name="Copy the path of the settings file" />
+            <TextBlock x:Name="FileAnswer" Style="{StaticResource Answer}" />
+          </WrapPanel>
+        </StackPanel>
+
+        <StackPanel x:Name="TextPart" Visibility="Collapsed">
+          <TextBlock x:Name="TextHeading" Style="{StaticResource Step}" />
+          <TextBlock x:Name="TextHelp" TextWrapping="Wrap" />
+          <ItemsControl x:Name="Texts" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:StatusLineBlock}">
+                <StackPanel Margin="0,0,0,8">
+                  <TextBlock Text="{Binding When, Mode=OneTime}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.HeadingLevel="Level3" Visibility="{Binding When, Converter={StaticResource HasText}}" />
+                  <TextBox x:Name="TextBox" Text="{Binding Text, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Text, ElementName=TextHelp}" />
+                  <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="CopyButton" Content="Copy" Click="CopyText" MinWidth="80" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopySpoken}" />
+                    <TextBlock x:Name="CopyAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
+                  </WrapPanel>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <StackPanel x:Name="LastPart" Visibility="Collapsed">
+          <TextBlock x:Name="LastHeading" Style="{StaticResource Step}" />
+          <TextBlock x:Name="LastHelp" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock x:Name="Note" Style="{StaticResource Quiet}" Margin="0,16,0,8" Visibility="Collapsed" />
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -104,48 +103,38 @@ public static class StatusLine
         return store.Saved().Concat(store.All()).FirstOrDefault(a => a.Provider == Provider.Claude && Files.Same(TokenRecords.Home(a), home)) is { } account ? LastReading.Of(account, new(store.Root)) : null;
     }
 
+    /// The line with made-up figures, made like the real one and in the person's currency.
+    internal static string Example(Provider app, TokenChoices choices, DateTimeOffset now)
+    {
+        static string At(DateTimeOffset at) => at.ToString("O", CultureInfo.InvariantCulture);
+        var said = app == Provider.Antigravity
+            ? $$$"""{"product":"antigravity","cost":{"total_usd":0.42},"quota":{"gemini-5h":{"remaining_fraction":0.64,"reset_time":"{{{At(now.AddHours(2))}}}"},"gemini-weekly":{"remaining_fraction":0.71,"reset_time":"{{{At(now.AddDays(4))}}}"} } }"""
+            : $$$"""{"cost":{"total_cost_usd":1.84},"rate_limits":{"five_hour":{"used_percentage":36,"resets_at":"{{{At(now.AddHours(2))}}}"},"seven_day":{"used_percentage":29,"resets_at":"{{{At(now.AddDays(4))}}}"} } }""";
+        return Text(JsonFields.Parse(said)!.Value, () => null, choices, null, now);
+    }
+
     /// What to add to the settings by hand. OmniGraft never does it.
     /// <param name="program">The full path of omnigraft.exe.</param>
     public static string Setup(string program, IReadOnlyList<Account> accounts)
     {
-        // Claude Code uses Git Bash when there is one and otherwise PowerShell, and agy uses cmd. Only a path of plain signs means the same to all.
-        var isPlain = program.All(c => char.IsLetterOrDigit(c) || c is ':' or '\\' or '.' or '_' or '-');
-        var forward = program.Replace('\\', '/');
         var text = new StringBuilder("""
             Claude Code and agy, the command of Antigravity, can show your limits, their pace and the cost of the session at the bottom of the terminal.
             OmniGraft doesn't change their settings for it. Add the lines yourself, inside the outermost braces of the file, with a comma
             between them and what is before or after. If the file has a "statusLine" already, replace that one.
-
-            Claude Code
-            """.ReplaceLineEndings("\n"));
-        Files(Provider.Claude, a => Path.Combine(TokenRecords.Home(a), "settings.json"));
-        if (isPlain) Lines(forward + " statusline");
-        else
-        {
-            text.Append("\n  With Git for Windows installed:");
-            Lines($"'{forward.Replace("'", "'\\''")}' statusline");
-            text.Append("\n  Without it:");
-            Lines($"& {Commands.Quoted(program)} statusline");
-        }
-        text.Append("\nagy");
-        Files(Provider.Antigravity, a => Path.Combine(a.HomeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini", "antigravity-cli", "settings.json"));
-        if (isPlain) Lines(program + " statusline");
-        else text.Append("\n  Not possible here: the folder of OmniGraft has a space or another sign in its name that agy may not understand.\n");
+            """.ReplaceLineEndings("\n")).Append('\n');
+        Part("Claude Code", Provider.Claude);
+        Part("agy", Provider.Antigravity);
         return text.Append("\nTake the lines out again before you remove OmniGraft.").ToString().ReplaceLineEndings();
 
-        void Files(Provider app, Func<Account, string> file)
+        void Part(string name, Provider app)
         {
             var its = accounts.Where(a => a.Provider == app && !a.LimitsOnly).ToList();
-            var width = its.Max(a => a.Name.Length);
-            text.Append(string.Concat(its.Select(a => $"\n  {a.Name.PadRight(width)}  {file(a)}"))).Append('\n');
+            var width = its.Select(a => a.Name.Length).DefaultIfEmpty().Max();
+            text.Append($"\n{name}").Append(string.Concat(its.Select(a => $"\n  {a.Name.PadRight(width)}  {StatusLineSetup.FileOf(a)}"))).Append('\n');
+            var commands = StatusLineSetup.Commands(app, program, hasGitBash: true);
+            foreach (var (when, command) in commands)
+                text.Append(when.Length > 0 ? $"\n  {when}:" : "").Append("\n  ").Append(StatusLineSetup.Lines(command, StatusLineState.Unreadable).ReplaceLineEndings("\n  ")).Append('\n');
+            if (commands.Count == 0) text.Append("\n  Not possible here: OmniGraft is in a folder of the network with a space or another unusual sign in its path, where the shell of agy can't go.\n");
         }
-        void Lines(string command) => text.Append($$"""
-
-              "statusLine": {
-                "type": "command",
-                "command": {{JsonSerializer.Serialize(command, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping })}}
-              }
-
-            """.ReplaceLineEndings("\n"));
     }
 }
