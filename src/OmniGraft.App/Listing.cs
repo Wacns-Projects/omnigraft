@@ -79,6 +79,8 @@ internal static class Listing
             // The first in the person's order, unless only another one has figures.
             var shown = fit.FirstOrDefault(r => r.IsCurrent && r.Chosen.Count > 0) ?? fit.FirstOrDefault(r => r.Chosen.Count > 0) ?? fit.FirstOrDefault();
             row.ListedAt = settings.ListOnce && shown != row ? shown : null;
+            // Always the first in the person's order. What is searched for, or has figures yet, must not change what is told.
+            row.LevelsAt = same.FirstOrDefault() is { } first && first != row ? first : null;
             row.SharedText = !settings.ListOnce || same.Count < 2 ? "" : shown != row ? $"Same account as “{shown!.Name}”."
                 : $"Also used by {string.Join(" and ", same.Where(r => r != row).Select(r => $"“{r.Name}”"))}.";
         }

@@ -186,6 +186,29 @@ public sealed class SharedAccountTests
     }
 
     [Fact]
+    public async Task The_levels_of_one_entry_count_whichever_is_read_also_when_both_show_their_limits()
+    {
+        var model = await Loaded();
+        model.ListOnce = false;
+        List<string> told = [];
+        model.Alert += (title, text) => told.Add(text);
+        model.ChooseLevel(MainModel.LinkTo(Row(model, "first")), false, "0");
+        model.ChooseLevel(MainModel.LinkTo(Row(model, "second")), false, "50");
+        async Task Read(string name, double left)
+        {
+            backend.Left = left;
+            clock.Now += TimeSpan.FromMinutes(2);
+            await model.RefreshOneAsync(Row(model, name));
+        }
+        await Read("second", 45);
+        await Read("first", 44);
+        Assert.DoesNotContain(told, t => t.Contains("5-hour"));
+        model.ChooseLevel(MainModel.LinkTo(Row(model, "first")), false, "50");
+        await Read("second", 43);
+        Assert.Contains(told, t => t.Contains("5-hour"));
+    }
+
+    [Fact]
     public async Task The_limits_show_at_an_entry_that_is_on_screen()
     {
         backend.Open.Add("second");
@@ -296,7 +319,7 @@ public sealed class SharedAccountTests
     [InlineData("second")]
     public async Task What_one_entry_told_before_is_known_to_both(string name)
     {
-        var (model, alerts) = await Told("5-hour", AppTests.Now.AddHours(3), name);
+        var (model, alerts) = await Told("5-hour|below 10", AppTests.Now.AddHours(3), name);
         backend.Left = 5;
         await model.RefreshOneAsync(Row(model, "first"));
         clock.Now = clock.Now.AddMinutes(2);

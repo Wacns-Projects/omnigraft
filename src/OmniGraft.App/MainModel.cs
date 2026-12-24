@@ -62,8 +62,6 @@ internal sealed partial class MainModel : Observable
 
     /// Raised with a title and text when a limit runs low, the budget is reached or there is an update.
     public event Action<string, string>? Alert;
-
-    internal const string BudgetReached = "Token budget reached";
     /// Raised after looking at which accounts are open.
     public event Action? Polled;
     /// Raised when there is something new to tell the person.
@@ -181,10 +179,10 @@ internal sealed partial class MainModel : Observable
     public bool AlertsAboutAgents => ShowConversations && (AlertWhenAgentWaits || AlertWhenAgentIsDone || Guard is not null);
     /// A list without the saved choice hands back null.
     public string? AgentSound { get => Settings.AgentSound; set { if (value is not null) Choose(() => Settings.AgentSound = value); } }
-    public IReadOnlyList<KeyValuePair<string, string>> SoundChoices =>
+    public IReadOnlyList<Choice<string>> SoundChoices =>
     [
         new("", "Windows’ notification sound"), new(Settings.Silent, "None"),
-        .. Settings.AgentSound is not ("" or Settings.Silent) and var file ? [new KeyValuePair<string, string>(file, System.IO.Path.GetFileName(file))] : Array.Empty<KeyValuePair<string, string>>(),
+        .. Settings.AgentSound is not ("" or Settings.Silent) and var file ? [new Choice<string>(file, System.IO.Path.GetFileName(file))] : Array.Empty<Choice<string>>(),
     ];
     public AgentAlerts AgentAlerts { get; }
     /// The accounts whose sessions are watched for a change, which are none while nobody wants to know.
@@ -195,7 +193,6 @@ internal sealed partial class MainModel : Observable
         try { return await Task.Run(() => backend.ShowSession(agent)); }
         catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     }
-    public bool AlertsAtAll => Settings.AlertBelow != 0;
     public int RefreshEvery { get => Settings.RefreshEvery; set => Choose(() => Settings.RefreshEvery = value); }
     public bool OpenOnesMoreOften { get => Settings.OpenOnesMoreOften; set => Choose(() => Settings.OpenOnesMoreOften = value); }
     public bool RefreshesByTime => Settings.RefreshEvery > 0;
@@ -285,13 +282,13 @@ internal sealed partial class MainModel : Observable
 
     /// A list without the saved choice hands back null.
     public string? TrayShows { get => Settings.TrayShows; set { if (value is not null) Choose(() => Settings.TrayShows = value); } }
-    public IReadOnlyList<KeyValuePair<string, string>> TrayChoices =>
+    public IReadOnlyList<Choice<string>> TrayChoices =>
     [
         new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The lowest limit of all accounts"),
-        .. Rows.Select(r => new KeyValuePair<string, string>(Key(r.Account), "The lowest limit of " + r.FullName)),
+        .. Rows.Select(r => new Choice<string>(Key(r.Account), "The lowest limit of " + r.FullName)),
         // Removed, or its app isn't installed just now. Without an entry the box would be blank.
         .. Settings.TrayShows is not ("" or Settings.LowestLimit) and var key && Rows.All(r => Key(r.Account) != key)
-            ? [new KeyValuePair<string, string>(key, "An account that isn’t listed")] : Array.Empty<KeyValuePair<string, string>>(),
+            ? [new Choice<string>(key, "An account that isn’t listed")] : Array.Empty<Choice<string>>(),
     ];
 
     private void Choose(Action change)
@@ -470,8 +467,8 @@ internal sealed partial class MainModel : Observable
             if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
             if (checkAsked) { UpdateAnswered?.Invoke(); return; }
-            if (ready) Alert?.Invoke($"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.");
-            else Alert?.Invoke($"OmniGraft {found} is available", "Open OmniGraft to install it.");
+            if (ready) Tell($"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
+            else Tell($"OmniGraft {found} is available", "Open OmniGraft to install it.", keep: false);
         }
         // Nobody asked, and the next check is hours away.
         catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
@@ -1228,8 +1225,7 @@ internal sealed partial class MainModel : Observable
         var soon = lines.ToList();
         // Once one has expired, only a new reading can say how many are left.
         if (row.SavedResets is { } saved && !(saved.FirstExpires <= now()))
-            lines.Add($"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT."
-                + (saved.FirstExpires is { } end ? $" {(saved.Count == 1 ? "It" : "The first")} expires {Wording.When(end, now())}." : ""));
+            lines.Add(SavedText(saved));
         lines.AddRange(Wording.Spending(row.Spending));
         if (row.IsCurrent && row.Stopped is { } stopped) lines.Insert(0, stopped);
         if (row.SharesWith is { } other && !Settings.ListOnce) lines.Add($"Uses the same allowance as “{other.Name}”.");
@@ -1276,19 +1272,11 @@ internal sealed partial class MainModel : Observable
             // After its reset, one that some entry lacks may be over: that one can have told so while the other's checks were off.
             if (had.All(h => h.Told) || had.Any(h => h.Told && !(h.Resets <= now()))) Settings.Alerted.TryAdd(shared + mark, had.Max(h => h.Resets));
         }
-        var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now()))).ToList();
-        if (moved || known != Settings.Alerted.Count || due.Any(d => d.Alert is not null)) SaveSettings();
-        var app = Providers.Label(row.Account.Provider);
-        foreach (var (limit, label, alert) in due)
-        {
-            var name = $"{(row.ListedAt ?? row).Name}: {Wording.Capital(label)} limit";
-            var resets = Wording.Resets(limit.Resets, now());
-            if (alert == UsageAlert.Low) Alert?.Invoke($"{app} usage is low", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}. {resets}".TrimEnd());
-            if (alert == UsageAlert.UsedUp) Alert?.Invoke($"{app} limit used up", $"{name}. {resets}".TrimEnd());
-            if (alert == UsageAlert.Back)
-                Alert?.Invoke($"{app} limit is back", $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}."
-                    + string.Concat(row.Chosen.Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")));
-        }
+        moved |= LowUsage.Clean(Settings, now());
+        var link = LinkTo(row.LevelsAt ?? row);
+        var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now(), Levels.Of(Levels.Holds(Settings, link, Levels.IsLong(l.Limit)))))).ToList();
+        var expires = LowUsage.Expires(Settings, account, row.SavedResets, now());
+        TellAbout(row, due, expires, moved || known != Settings.Alerted.Count);
     }
 
     private bool counting;
@@ -1330,7 +1318,7 @@ internal sealed partial class MainModel : Observable
             if (state is not { Reached: true } || !IsDue(choices)) return;
             Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
             SaveSettings();
-            Alert?.Invoke(BudgetReached, $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.");
+            Tell("Token budget reached", $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.", keep: true, Place.Usage);
         }
         // Usage and cost says what is wrong with a file, and the next look tries again.
         catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }

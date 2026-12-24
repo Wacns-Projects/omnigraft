@@ -340,6 +340,7 @@ internal class DemoBackend : IBackend
 
     public void LogUsage(string line) { }
     public void ShowUsageLog() { }
+    public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) => Task.FromResult<int?>(0);
     public Settings LoadSettings() => settings;
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }

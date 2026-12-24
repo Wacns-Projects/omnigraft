@@ -268,6 +268,23 @@ account's checks turned off.
 If `codex` or `agy` takes too long, OmniGraft stops waiting but gives it a minute to
 finish, so that a sign-in it is renewing is not lost.
 
+### Notifications about limits
+
+**Settings > Notifications** has all choices. OmniGraft tells you something only after it has read an account, and once for each limit until its reset.
+
+- **Levels:** the level in Settings counts for every limit, unless you choose others under **Levels…**. The choice for an account goes before the one for every account.
+  When several entries use one account, the levels of one of them count, and **Levels…** says which.
+  5-hour limits and those of a day or longer have levels of their own. With several, a fall past two at once is told once. With **Never**, nothing is told about that limit.
+- **Too fast** means that, at the pace since the window began, the limit would run out well before its reset. Nothing is said in the first tenth of a window or while more than 80% is left.
+  **Much left** means at least half of a weekly or longer limit on its last day. **A saved reset of ChatGPT** is told 2 days before it expires.
+- **Quiet hours** hold back notifications about limits, the budget, agents and new versions. Afterwards they come together, with the time each is from. They wait in `settings.json`, where the names of
+  your accounts are in their text, so they come after a restart too. Those about agents can name a conversation and are never saved, so they are lost when OmniGraft quits. Answers to something you just did are shown at once, without a sound.
+- **A program of your own** is started directly, without a shell and with your rights, also in quiet hours. Several events start it one after another, but the next one waits no longer than a minute. It must be an `.exe` with its whole path. For a script, choose the program that runs it.
+  It can be chosen only in the window. It finds what happened in `OMNIGRAFT_EVENT` (`low`, `used-up`, `back`, `too-fast`, `much-left`, `reset-expires` or `test`), `OMNIGRAFT_APP`, `OMNIGRAFT_ACCOUNT`,
+  `OMNIGRAFT_LIMIT`, `OMNIGRAFT_LEFT`, `OMNIGRAFT_RESETS` and `OMNIGRAFT_EXPIRES`. One that isn't known is missing. In names, any sign that a shell could take for a command becomes `_`.
+  It must end by itself: OmniGraft waits a minute for its exit code and never ends it, and a console program has no window to close. How it went stands beside **Program…** in Settings.
+  Events that still wait for their turn when you quit OmniGraft are not handed over later.
+
 ### Limits in a terminal and in scripts
 
 Each time the app or the `omnigraft` command has read an account, it saves the answer in `checks\<app>-<code>.last.json`. So the command can show limits without
