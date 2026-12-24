@@ -29,7 +29,7 @@ public static class HookCall
     private const int LongestSent = 6 * Longest + (1 << 16);
     /// Claude Code ends the command after 600 seconds.
     public const int Seconds = 600;
-    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300);
+    internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300), WhileBusy = TimeSpan.FromSeconds(5);
     private const int Version = 1;
 
     public static string PipeName(string instance) => $"OmniGraft.App.{instance}.Ask";
@@ -48,7 +48,7 @@ public static class HookCall
             if (Request(asked.RootElement, home) is not { } request) return;
 
             using var pipe = new NamedPipeClientStream(".", PipeName(instance), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-            using (var soon = new CancellationTokenSource(ToConnect)) await pipe.ConnectAsync(soon.Token);
+            await ConnectAsync(pipe, PipeName(instance));
             // Before a word is said.
             if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var server) || !IsProgram((int)server, app)) return;
             using var late = new CancellationTokenSource(patience);
@@ -56,6 +56,21 @@ public static class HookCall
             if (await ReceiveAsync(pipe, late.Token) is { } answer && Decision(request, ReadAnswer(answer)) is { } decision) { await output.WriteAsync(decision); await output.FlushAsync(); }
         }
         catch (Exception e) when (e is not OutOfMemoryException) { }
+    }
+
+    /// The app takes one after the other, and is slower on a busy PC. When it doesn't run, Claude Code isn't held up.
+    private static async Task ConnectAsync(NamedPipeClientStream pipe, string name)
+    {
+        try
+        {
+            using var soon = new CancellationTokenSource(ToConnect);
+            await pipe.ConnectAsync(soon.Token);
+        }
+        catch (OperationCanceledException) when (WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastPInvokeError() != 2)
+        {
+            using var later = new CancellationTokenSource(WhileBusy);
+            await pipe.ConnectAsync(later.Token);
+        }
     }
 
     private static async Task<byte[]?> ReadAllAsync(Stream input)
@@ -208,6 +223,7 @@ public static class HookCall
 
     [StructLayout(LayoutKind.Sequential)] private struct Basic { public nint Exit, Block, Affinity, Priority, Id, Parent; }
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(SafeHandle process, int what, out Basic about, int size, out int written);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool WaitNamedPipe(string name, uint milliseconds);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeServerProcessId(SafeHandle pipe, out uint process);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeClientProcessId(SafeHandle pipe, out uint process);
 }

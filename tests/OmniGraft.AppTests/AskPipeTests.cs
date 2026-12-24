@@ -143,6 +143,27 @@ public sealed class AskPipeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_busy_app_is_waited_for_and_one_that_does_not_run_is_not()
+    {
+        Session("waiting");
+        var name = HookCall.PipeName(instance);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal("", await Call(Asked()));
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, HookCall.WhileBusy);
+        // Its only place is taken for longer than the command waits for an app that may not be there.
+        var taken = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        var other = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await other.ConnectAsync(Wait, default);
+        var call = Call(Asked());
+        await Task.Delay(HookCall.ToConnect * 3);
+        Assert.False(call.IsCompleted);
+        other.Dispose();
+        taken.Dispose();
+        using var pipe = Pipe(new HookAnswer(HookDecision.Allow));
+        Assert.Contains("allow", await call);
+    }
+
+    [Fact]
     public async Task All_open_questions_are_handed_back_at_once_and_new_ones_still_come()
     {
         Session("waiting");
