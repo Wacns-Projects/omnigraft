@@ -169,6 +169,7 @@ If an `omnigraft` command is running in a terminal, finish it before you update.
 2. Choose **Add account**, pick the app and give the account a name, such as `work`.
 3. Open it, and sign in inside the window that appears. **For Claude, use your email address
    and the code it emails you**, not Google or company sign-in. [Limits](#limits) says why.
+   For ChatGPT you can also choose **Add and sign in**, which uses your browser.
 
 ### The `omnigraft` command
 

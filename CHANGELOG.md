@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.3
+
+- Sign in to an added ChatGPT account from OmniGraft: choose **Sign in…** in its **…** menu, or **Add and sign in** when you add one. Your browser opens ChatGPT's own page.
+  You can copy the link for another browser, use a short code, or cancel at any time. This needs Codex, which the ChatGPT app brings along.
+- **Sign in again…** renews the sign-in and keeps the account's name, chats and settings. The old one stays until the new one is finished, and OmniGraft says when it was somebody else who signed in.
+- For Claude, **Sign in to Claude Code…** opens a terminal with Claude Code's own sign-in. The Claude app has a sign-in of its own, so open the account for that.
+
 ## 0.5.2
 
 - Open claude.ai or chatgpt.com as one of your added accounts: choose it from the account's **…** menu. Your Edge or Chrome opens with a data folder only for that account,

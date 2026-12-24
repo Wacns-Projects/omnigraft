@@ -1,0 +1,201 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>How a sign-in ended. Neither done nor a text means that it was cancelled.</summary>
+internal sealed record SignInEnd(bool Done, string Text, bool IsAnother = false);
+
+internal sealed partial class MainModel
+{
+    /// Codex uses one place on this PC for the answer of the browser, so a second sign-in could cancel the first.
+    private readonly SemaphoreSlim signInTurn = new(1);
+
+    /// Whether an extra ChatGPT account can be signed in from here.
+    public bool CanSignIn { get; private set; }
+
+    public async Task<SignInEnd> SignInAsync(AccountRow row, bool withCode, IProgress<SignInStep> show, CancellationToken cancel)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, quitting.Token);
+        var (account, problem, hasTurn) = (row.Account, (string?)null, false);
+        SignIn? before = null, after = null;
+        try
+        {
+            await signInTurn.WaitAsync(stop.Token);
+            hasTurn = row.SigningIn = true;
+            // A check of its limits uses the same login.
+            while (row.Reading) await Task.Delay(50, stop.Token);
+            before = await Task.Run(() => backend.ReadSignIn(account));
+            await Task.Run(() => backend.SignInAsync(account, withCode, show, stop.Token));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { problem = ""; }
+        catch (Exception e) { problem = Problem.Describe(e, "The sign-in didn’t work."); }
+        finally
+        {
+            if (before is not null) after = await Task.Run(() => backend.ReadSignIn(account));
+            if (hasTurn)
+            {
+                row.SigningIn = false;
+                signInTurn.Release();
+            }
+        }
+        // Without both, nothing is said about who it is.
+        var isAnother = before?.Allowance is { } old && after?.Allowance is { } now && old != now;
+        // It may have been finished at the moment it was cancelled or failed.
+        if (problem is not null && !isAnother && !(before is { SignedIn: false } && after is { SignedIn: true }))
+        {
+            if (after != before) _ = ReadUsageAsync(row);
+            return new(false, problem);
+        }
+        if (after is { SignedIn: false }) return new(false, "Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window.");
+        _ = RefreshOneAsync(row);
+        return new(true, isAnother ? "Signed in, but as another account than before. Its earlier figures are no longer shown."
+            : after?.Email is { Length: > 0 } email && !HideEmails ? $"Signed in as {email}." : "Signed in.", isAnother);
+    }
+
+    /// Returns what is wrong, or null.
+    public async Task<string?> OpenPageAsync(SignInStep step)
+    {
+        try { await Task.Run(() => backend.OpenPage(step)); }
+        // Windows' own words hold the link.
+        catch (Exception) { return "The browser couldn’t be opened. " + (step.Code is null ? "Copy the link instead." : "Open a browser yourself and type the address above."); }
+        return null;
+    }
+
+    public async Task<string?> SignInToCommandAsync(AccountRow row)
+    {
+        try { await Task.Run(() => backend.SignInToCommand(row.Account)); }
+        catch (Exception e) { return Problem.Describe(e, "The terminal couldn’t be opened."); }
+        return null;
+    }
+}
+
+/// <summary>Signs one account in. ChatGPT with its page in the browser or a short code, Claude Code in a terminal. The link and
+/// the code are only ever here and on screen.</summary>
+internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<string>? copy = null) : Observable
+{
+    private readonly Action<string> copy = copy ?? (text => System.Windows.Clipboard.SetDataObject(ExportAccountsDialog.Secret(text), copy: true));
+    private readonly bool wasSignedIn = row.SignIn?.SignedIn == true;
+    private CancellationTokenSource? attempt;
+    private Task running = Task.CompletedTask;
+    private SignInStep? step;
+    /// What to do once the link or the code is there: what was pressed last.
+    private Func<SignInStep, Task>? then;
+    private bool withCode, isStarting, isDone, isAnother;
+    private string status = "";
+
+    /// Claude Code signs in in a terminal. Nothing is waited for.
+    public bool InTerminal { get; } = row.Account.Provider == Provider.Claude;
+    public string Title => InTerminal ? $"Sign in to Claude Code as “{row.Name}”" : $"Sign in to “{row.Name}”";
+    public string Intro => InTerminal
+        ? "A terminal opens and signs in Claude Code for this account. The Claude app has a sign-in of its own: open the account for that.\n\n"
+            + "If the browser doesn’t come back, copy the link from the terminal and paste the code there. OmniGraft can’t see how the sign-in ends, or whether it is for the same person as before."
+        : "Your browser opens ChatGPT’s own sign-in page. OmniGraft doesn’t see your password." + (wasSignedIn ? " The name, chats and settings of this account stay. The old sign-in stays until the new one is finished." : "");
+
+    public string Status { get => status; private set => Set(ref status, value); }
+    public string Code => step?.Code ?? "";
+    public string CodeHelp => step?.Code is null ? "" : $"Open {step.Address} and type this code there. Only type it on that page, and give it to nobody.";
+    public string CloseText => isDone || InTerminal ? "Close" : "Cancel";
+
+    public string MainAction => InTerminal ? "_Open terminal" : isDone ? "_Sign in again" : !withCode ? "_Open browser" : step is null && !isStarting ? "_Get a code" : "_Open page";
+    public string MainSpoken => MainAction.Replace("_", "");
+    public string CopyAction => withCode ? "_Copy code" : "_Copy link";
+    public string SwitchAction => withCode ? "_Use the browser instead" : "_Use a code instead";
+    public bool HasMain => !isDone || isAnother;
+    public bool HasCopy => !InTerminal && !isDone && !(withCode && step is null);
+    public bool HasSwitch => !InTerminal && !isDone;
+    /// Nothing is left to press but Close.
+    public bool IsOver => isDone && !isAnother;
+
+    private void Update(string say)
+    {
+        // Emptied first, so that the same words are read out again.
+        Status = "";
+        Status = say;
+        Changed("");
+    }
+
+    /// The first button.
+    public async Task OpenAsync()
+    {
+        if (InTerminal)
+        {
+            Update(await model.SignInToCommandAsync(row) ?? "Finish the sign-in in the terminal, then choose Refresh usage in the account’s … menu.");
+            return;
+        }
+        if (step is { } known) await OpenPageAsync(known);
+        else if (isStarting) Then(OpenPageAsync, withCode ? "The page opens as soon as the code is there." : "The browser opens as soon as the link is there.");
+        else await StartAsync(withCode ? null : OpenPageAsync);
+    }
+
+    public async Task CopyAsync()
+    {
+        if (step is { } known) Copy(known);
+        else if (isStarting) Then(CopyLater, "The link is copied as soon as it is there.");
+        else await StartAsync(CopyLater);
+    }
+
+    private Task CopyLater(SignInStep its)
+    {
+        Copy(its);
+        return Task.CompletedTask;
+    }
+
+    private void Then(Func<SignInStep, Task> what, string say)
+    {
+        then = what;
+        Update("Starting… " + say);
+    }
+
+    public Task SwitchAsync()
+    {
+        withCode = !withCode;
+        return StartAsync(withCode ? null : OpenPageAsync);
+    }
+
+    /// Codex ends a moment later, without anybody waiting for it.
+    public void Cancel() => attempt?.Cancel();
+
+    private const string Waiting = "Waiting for you to finish in the browser…";
+
+    private async Task OpenPageAsync(SignInStep its)
+    {
+        var problem = await model.OpenPageAsync(its);
+        // It may be over by now.
+        if (step == its) Update(problem ?? Waiting);
+    }
+
+    private void Copy(SignInStep its)
+    {
+        try { copy(its.Code ?? its.Link); }
+        // Another program can be holding the clipboard.
+        catch (Exception) { Update("It couldn’t be copied. Try again."); return; }
+        Update(its.Code is null ? "Link copied. Open it in a browser on this PC, and don’t share it." : "Code copied. " + Waiting);
+    }
+
+    private async Task StartAsync(Func<SignInStep, Task>? first)
+    {
+        attempt?.Cancel();
+        var mine = attempt = new();
+        var (last, ended) = (running, new TaskCompletionSource());
+        running = ended.Task;
+        (step, then, isStarting, isDone, isAnother) = (null, first, true, false, false);
+        Update("Starting…");
+        try
+        {
+            await last;
+            // The one before was finished after all, or the window was closed.
+            if (isDone || mine.IsCancellationRequested) return;
+            var end = await model.SignInAsync(row, withCode, new Progress<SignInStep>(async its =>
+            {
+                if (attempt != mine || mine.IsCancellationRequested || !isStarting) return;
+                (step, isStarting) = (its, false);
+                Update(its.Code is null ? Waiting : "The code is ready. " + Waiting);
+                if (then is not null) await then(its);
+            }), mine.Token);
+            if (!end.Done && attempt != mine) return;
+            (step, isStarting, isDone, isAnother) = (null, false, end.Done, end.IsAnother);
+            Update(end.Text);
+        }
+        finally { ended.SetResult(); }
+    }
+}

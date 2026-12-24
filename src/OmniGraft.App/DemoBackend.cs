@@ -242,6 +242,15 @@ internal class DemoBackend : IBackend
     public void Quit(Account account) => Close(account);
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
+    public bool CanSignIn => true;
+    /// Nobody can finish it.
+    public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel)
+    {
+        show.Report(withCode ? new(new("https://auth.openai.com/codex/device"), "DEMO-12345") : new(new("https://auth.openai.com/demo"), null));
+        return Task.Delay(Timeout.Infinite, cancel);
+    }
+    public void OpenPage(SignInStep step) { }
+    public void SignInToCommand(Account account) => OpenTerminal(account);
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => app switch
     {
         Provider.Claude =>

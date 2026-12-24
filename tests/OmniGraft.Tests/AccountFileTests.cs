@@ -294,7 +294,7 @@ public sealed class AccountFileTests : IDisposable
             Save();
         }
         Save(Password, replace: true);
-        using (LoginUse.Alone(work, Soon)) Assert.Contains("being moved", Assert.Throws<GraftException>(() => LoginUse.Share(work)).Message);
+        using (LoginUse.Alone(work, Soon)) Assert.Contains("being changed", Assert.Throws<GraftException>(() => LoginUse.Share(work)).Message);
         Assert.Null(LoginUse.Share(Account.Default(Provider.ChatGpt)));
     }
 

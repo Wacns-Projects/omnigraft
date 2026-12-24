@@ -133,6 +133,14 @@ internal interface IBackend
     void Quit(Account account);
     void CreateShortcut(Account account);
     void OpenTerminal(Account account);
+    /// Whether SignInAsync has the command it needs.
+    bool CanSignIn { get; }
+    /// Signs a ChatGPT account in, and shows what the person needs for it. Asked on another thread. Afterwards, also when it failed or was cancelled, the sign-in has to be read again.
+    Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel);
+    /// Opens the page in the person's browser. What it throws can hold the link.
+    void OpenPage(SignInStep step);
+    /// Opens a terminal in which Claude Code signs in.
+    void SignInToCommand(Account account);
     /// Every copy of claude, codex or agy on this PC, the one that Windows uses first.
     IReadOnlyList<CommandCopy> FindCommands(Provider app);
     /// Runs the maker's update in a terminal that the person sees, and ends when that is closed.
@@ -438,6 +446,11 @@ internal sealed class LiveBackend : IBackend
     public void OpenTerminal(Account account) =>
         Process.Start(CommandTool.Terminal(Tool(account), account, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), []))?.Dispose();
 
+    public bool CanSignIn => Apps.FindCodexForLimits() is not null;
+    public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel) => Usage.SignInToCodexAsync(account, withCode, show.Report, cancel);
+    public void OpenPage(SignInStep step) => News.OpenPage(step.Link);
+    public void SignInToCommand(Account account) =>
+        Process.Start(CommandTool.SignIn(Tool(account), account, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))?.Dispose();
     /// A copy with accounts of its own, for a trial, keeps to the PATH it was given.
     private static string CommandPath => Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "" ? Commands.SavedPath() : Environment.GetEnvironmentVariable("PATH") ?? "";
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.Find(app, CommandPath);
@@ -574,20 +587,28 @@ internal static class CommandTool
     /// Windows looks for a program without a path in that folder too, so cmd.exe has its whole one.
     /// With a conversation, our own command looks up where its record is, so that no path comes into this text.
     public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null, bool copy = false, Account? signer = null) =>
-        // The pause keeps an error readable; without one the window closes with the command.
-        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {Run(account, more, conversation, copy, signer)} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
+        Terminal(tool, Run(account, more, conversation, copy, signer), folder);
+
+    public static ProcessStartInfo SignIn(string tool, Account account, string folder) => Terminal(tool, Plain("login", Providers.Key(account.Provider), account.Name), folder);
+
+    // The pause keeps an error readable; without one the window closes with the command.
+    private static ProcessStartInfo Terminal(string tool, string run, string folder) =>
+        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {run} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
 
     /// Without the folder the whole line stops, or the tool would start wherever the terminal is.
     public static string ForPowerShell(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null) =>
         $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {Run(account, more, conversation)}";
 
-    /// Only plain words, which mean the same to every terminal.
     private static string Run(Account account, IReadOnlyList<string> more, string? conversation, bool copy = false, Account? signer = null)
     {
         string[] words = conversation is not null ? ["resume", Providers.Key(account.Provider), account.Name, conversation, .. copy ? ["--copy"] : Array.Empty<string>(), .. signer is null ? Array.Empty<string>() : ["--as", signer.Name]] : ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
-        return words.All(w => w.Length > 0 && w.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) ? string.Join(' ', words)
-            : throw new GraftException("The name of this account can’t be used in a command.");
+        return Plain(words);
     }
+
+    /// Only plain words, which mean the same to every terminal.
+    private static string Plain(params string[] words) =>
+        words.All(w => w.Length > 0 && w.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) ? string.Join(' ', words)
+            : throw new GraftException("The name of this account can’t be used in a command.");
 
     private static string Quoted(string text) => Commands.Quoted(text);
 

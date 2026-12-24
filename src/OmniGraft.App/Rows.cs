@@ -115,6 +115,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public DateTimeOffset? AskedAt { get; set; }
 
     public bool Reading { get; set; }
+    public bool SigningIn { get; set; }
     /// Figures from the last time OmniGraft ran.
     public bool Restored { get => restored; set { if (restored != value) { restored = value; Changed(""); } } }
     /// The last time OmniGraft looked, even if there was nothing to ask the service.
@@ -185,6 +186,11 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// False for a folder of another tool, of which only the limits are shown.
     public bool CanOpen => !account.LimitsOnly;
     public bool OpensApart => IsExtra && CanOpen;
+    /// Antigravity has no sign-in outside its own window.
+    public bool SignsIn => OpensApart && account.Provider != Provider.Antigravity;
+    /// In a window of OmniGraft and not in a terminal.
+    public bool CanSignInHere => OpensApart && account.Provider == Provider.ChatGpt;
+    public string SignInAction => account.Provider == Provider.Claude ? "_Sign in to Claude Code…" : signIn?.SignedIn == true ? "_Sign in again…" : "_Sign in…";
     public string BrowserAction => $"O_pen {OwnBrowser.Site(account.Provider).Name} as this account";
 
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>

@@ -650,6 +650,8 @@ public class AppTests
         Assert.Equal($"/d /c \"\"X:\\omnigraft.exe\" resume claude default {AnId} || pause\"", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId).Arguments);
         Assert.EndsWith($"' resume claude default {AnId}", CommandTool.ForPowerShell(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId));
         Assert.Throws<GraftException>(() => CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], "1&calc"));
+        Assert.Equal("/d /c \"\"X:\\omnigraft.exe\" login claude work || pause\"", CommandTool.SignIn(@"X:\omnigraft.exe", made with { Name = "work" }, @"X:\").Arguments);
+        Assert.Throws<GraftException>(() => CommandTool.SignIn(@"X:\omnigraft.exe", made, @"X:\"));
         Assert.Contains($" resume claude default {AnId} --copy ", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId, copy: true).Arguments);
     }
 

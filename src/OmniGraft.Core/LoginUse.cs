@@ -1,7 +1,7 @@
 namespace OmniGraft.Core;
 
 /// <summary>Says to every OmniGraft on this PC that a ChatGPT login is in use. Codex can renew a login whenever it runs, so
-/// whatever OmniGraft starts with one shares this, and moving the login needs it alone. Windows lets go of it when a program ends.
+/// whatever OmniGraft starts with one shares this, and moving the login or signing in again needs it alone. Windows lets go of it when a program ends.
 /// The usual account has none, because nothing is written into its folder.</summary>
 internal static class LoginUse
 {
@@ -15,7 +15,7 @@ internal static class LoginUse
     {
         if (FileOf(account) is not { } file) return null;
         try { return Files.Retry(() => new FileStream(file, FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read)); }
-        catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException($"The login of “{account.Name}” is being moved to or from a file. Try again in a moment."); }
+        catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException($"The login of “{account.Name}” is being changed. Try again in a moment."); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft can’t write in the folder of “{account.Name}”, so it can’t use its login safely."); }
     }
 
@@ -28,6 +28,6 @@ internal static class LoginUse
             {
                 if (DateTime.UtcNow >= until) throw new GraftException($"A terminal or a check of the limits is using the login of “{account.Name}”. Close that terminal, or try again in a minute.");
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft can’t write in the folder of “{account.Name}”, so its login can’t be moved."); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft can’t write in the folder of “{account.Name}”, so its login can’t be changed."); }
     }
 }

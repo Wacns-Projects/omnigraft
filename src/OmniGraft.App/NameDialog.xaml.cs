@@ -11,6 +11,8 @@ namespace OmniGraft.App;
 internal partial class NameDialog : Window
 {
     private readonly Func<string, Task<string?>> save;
+    /// Comes once this window is closed.
+    private Action? next;
 
     private NameDialog(Window owner, string title, string accept, Func<string, Task<string?>>? save)
     {
@@ -18,7 +20,7 @@ internal partial class NameDialog : Window
         Owner = owner;
         Title = title;
         Accept.Content = accept;
-        this.save = save ?? (name => ((MainModel)owner.DataContext).AddAsync(Chosen.Provider, name));
+        this.save = save ?? AddAsync;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
@@ -78,10 +80,27 @@ internal partial class NameDialog : Window
         new ImportAccountsDialog((MainModel)owner.DataContext) { Owner = owner }.ShowDialog();
     }
 
+    private async Task<string?> AddAsync(string name)
+    {
+        var (owner, model) = (Owner, (MainModel)Owner.DataContext);
+        if (!SignsIn) return await model.AddAsync(Chosen.Provider, name);
+        var (row, problem) = await model.AddOnlyAsync(Chosen.Provider, name);
+        if (row is not null) next = () => new BrowserSignInDialog(owner, new(model, row)).ShowDialog();
+        return problem;
+    }
+
+    private bool SignsIn => Chosen.Provider == Provider.ChatGpt && ((MainModel)Owner.DataContext).CanSignIn;
+
     private AppGroup Chosen => (AppGroup)((ComboBoxItem)AppChoice.SelectedItem).Tag;
 
     private void AppChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (SignsIn)
+        {
+            Accept.Content = "Add and sign in";
+            Hint.Text = $"{Chosen.Missing} Next, you sign in with your browser, and the account stays signed in.{(Chosen.Installed ? " You can also cancel that, open the account and sign in there." : "")}".TrimStart();
+            return;
+        }
         Accept.Content = Chosen.Installed ? "Add and open" : "Add";
         Hint.Text = Chosen.Installed
             ? $"{Chosen.Label} opens in a new window: sign in there once, and it stays signed in. {SignIn.Caution(Chosen.Provider)}".TrimEnd()
@@ -96,6 +115,7 @@ internal partial class NameDialog : Window
         if (problem is null)
         {
             Close();
+            next?.Invoke();
             return;
         }
         Problem.Text = problem;
