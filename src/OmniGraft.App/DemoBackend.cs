@@ -142,6 +142,10 @@ internal class DemoBackend : IBackend
     public bool ShowSession(Agent agent) => true;
     public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => [];
     public StopResult StopSession(Agent agent) => StopResult.Failed;
+    public bool MayBeUnseen(Agent agent) => false;
+    public Task<CodexMessage> SendMessageAsync(Agent agent, string text) => Task.FromResult(new CodexMessage(agent, text, "") { State = MessageState.Waiting });
+    public CodexMessage LookAt(CodexMessage message) => message;
+    public Task<bool> TakeBackAsync(CodexMessage message) => Task.FromResult(true);
     public nint? WindowOf(Agent agent) => null;
     public IReadOnlyList<int> CodexProcesses() => [];
     public (nint Window, bool IsUsed) Front() => (0, true);

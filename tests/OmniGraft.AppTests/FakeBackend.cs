@@ -62,6 +62,15 @@ internal sealed class FakeBackend : IBackend
     public List<Agent> Stopped { get; } = [];
     public StopResult StopResult { get; set; }
     public StopResult StopSession(Agent agent) { Stopped.Add(agent); return StopResult; }
+    public bool Unseen { get; set; }
+    public Func<CodexMessage, CodexMessage> LookingAt { get; set; } = m => m;
+    public Func<Agent, string, Task<CodexMessage>> Sending { get; set; } = (agent, text) => Task.FromResult(new CodexMessage(agent, text, "1") { State = MessageState.Waiting });
+    public bool GivenBack { get; set; } = true;
+    public bool MayBeUnseen(Agent agent) => Unseen;
+    public Task<CodexMessage> SendMessageAsync(Agent agent, string text) => Sending(agent, text);
+    public CodexMessage LookAt(CodexMessage message) => LookingAt(message);
+    public Task<bool> TakeBackAsync(CodexMessage message) => TakingBack?.Invoke(message) ?? Task.FromResult(GivenBack);
+    public Func<CodexMessage, Task<bool>>? TakingBack { get; set; }
     /// The windows of sessions, by their id.
     public Dictionary<string, nint> Windows { get; } = [];
     public List<int> Codex { get; } = [];

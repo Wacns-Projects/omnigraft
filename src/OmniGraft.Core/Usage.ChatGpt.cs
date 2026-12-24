@@ -32,10 +32,11 @@ public static partial class Usage
     /// Sends one request to Codex's app server and hands back its result.
     internal delegate Task<JsonElement> Ask(string method, object parameters);
 
-    private static async Task<Ask> GreetAsync(Process process, string? refused, string stopped, CancellationToken stop)
+    private static async Task<Ask> GreetAsync(Process process, string? refused, string stopped, CancellationToken stop, bool tries = false)
     {
         var next = 0;
-        await AskAsync("initialize", new { clientInfo = new { name = "omnigraft", title = "OmniGraft", version = "0.1.0" } });
+        var clientInfo = new { name = "omnigraft", title = "OmniGraft", version = "0.1.0" };
+        await AskAsync("initialize", tries ? new { clientInfo, capabilities = new { experimentalApi = true } } : new { clientInfo });
         await SendAsync(new { method = "initialized", @params = new { } });
         return AskAsync;
 
@@ -60,8 +61,8 @@ public static partial class Usage
     private const string OnlyHere = "features.backend_first_thread_delete";
 
     /// Uses Codex's app server for something about its conversations. When it fails, Codex has ended by then, because until then
-    /// it can still do what it was asked, such as delete.
-    internal static async Task<T> WithCodexAsync<T>(Func<string[], ProcessStartInfo> start, TimeSpan timeout, string refused, Func<Ask, Task<T>> use, Account? user = null)
+    /// it can still do what it was asked, such as delete. Tries: it is something that Codex calls experimental.
+    internal static async Task<T> WithCodexAsync<T>(Func<string[], ProcessStartInfo> start, TimeSpan timeout, string refused, Func<Ask, Task<T>> use, Account? user = null, bool tries = false)
     {
         Task<string>? errors = null;
         var greeted = false;
@@ -78,10 +79,29 @@ public static partial class Usage
 
         Task<T> RunAsync(string[] more) => WithCommandAsync(start(more), timeout, "Codex", async (process, stop) =>
         {
-            var ask = await GreetAsync(process, refused, "The Codex command stopped early. Update it, then try again.", stop);
+            var ask = await GreetAsync(process, refused, "The Codex command stopped early. Update it, then try again.", stop, tries);
             greeted = true;
             return await use(ask);
         }, default, TimeSpan.FromSeconds(15), "answer", e => errors = e, user, untilItEnds: true);
+    }
+
+    /// Runs one command of Codex to its end, with a window for nobody. What it said isn't for showing, because it can name the account.
+    internal static Task<(int Code, string Said, string Error)> RunCodexAsync(Account account, string exe, string[] args, TimeSpan patience, string late)
+    {
+        var errors = Task.FromResult("");
+        // The limit of its own comes first, because only that one can say what it means.
+        return WithCommandAsync(CommandStart(account, exe, args), patience + TimeSpan.FromSeconds(30), "Codex", async (process, stop) =>
+        {
+            process.StandardInput.Close();
+            try
+            {
+                var said = await process.StandardOutput.ReadToEndAsync(CancellationToken.None).WaitAsync(patience, stop);
+                await process.WaitForExitAsync(stop).WaitAsync(patience, stop);
+                return (process.ExitCode, said, await errors.WaitAsync(patience, stop));
+            }
+            catch (TimeoutException) { throw new GraftException(late); }
+            // Or it could still do it after the person was told that it failed and tried again.
+        }, default, TimeSpan.FromSeconds(15), "take the message", e => errors = e, account, untilItEnds: true);
     }
 
     /// The result, if this line answers that request. Log lines, notifications and other answers give null.

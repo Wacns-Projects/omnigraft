@@ -82,11 +82,22 @@
       <ScrollViewer x:Name="Bar" Focusable="False" VerticalScrollBarVisibility="Auto" Padding="24,10">
       <StackPanel>
         <WrapPanel>
-          <Button x:Name="GoButton" Content="_Go to its window" Click="Go" IsEnabled="{Binding HasSelected}" Margin="0,2,8,2" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session" />
+          <Button x:Name="GoButton" Content="_Go to its window" Click="Go" IsEnabled="{Binding CanGo}" Margin="0,2,8,2" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session" />
           <Button x:Name="OpenButton" Content="_Open conversation" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,2,12,2" ToolTip="Read what the selected session did (Ctrl+Enter)" AutomationProperties.Name="Open the conversation of the selected session" />
           <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,2,12,2" ToolTip="End the selected session and the commands it runs. Not for Codex, whose program can have several sessions" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
         </WrapPanel>
+        <StackPanel x:Name="MessagePart" Margin="0,8,0,0" Visibility="{Binding HasMessages, Converter={StaticResource Shown}}">
+          <Label Content="_Message to this session" Target="{Binding ElementName=MessageBoxText}" Padding="0" Margin="0,0,0,4" />
+          <TextBox x:Name="MessageBoxText" Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLines="4" MaxLength="8000" VerticalScrollBarVisibility="Auto" PreviewKeyDown="MessageKey"
+                   AutomationProperties.HelpText="Codex starts on it when its turn is over, and uses this account. Ctrl+Enter sends it" />
+          <WrapPanel Margin="0,6,0,0">
+            <Button x:Name="SendButton" Content="Se_nd" Click="Send" IsEnabled="{Binding CanSend}" MinWidth="80" Margin="0,2,8,2" ToolTip="Leave it for Codex (Ctrl+Enter)" AutomationProperties.Name="Send the message" />
+            <Button x:Name="TakeBackButton" Content="_Take back" Click="TakeBack" Margin="0,2,12,2" Visibility="{Binding CanTakeBack, Converter={StaticResource Shown}}" AutomationProperties.Name="Take the message back" />
+            <TextBlock x:Name="MessageText" Text="{Binding MessageStatus, NotifyOnTargetUpdated=True}" TargetUpdated="MessageSaid" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+          </WrapPanel>
+          <TextBlock Text="Codex starts on it when its turn is over, with the rights this session has. It uses this account." Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+        </StackPanel>
         <WrapPanel Margin="0,8,0,0">
           <Label Content="_Keep the PC awake" Target="{Binding ElementName=AwakeBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
           <ComboBox x:Name="AwakeBox" MinWidth="150" Margin="0,0,12,0" SelectedValuePath="Tag" SelectedValue="{Binding Awake.Choice}" ToolTip="The screen can still turn off, and closing the lid or choosing Sleep still works" AutomationProperties.Name="Keep the PC awake" AutomationProperties.HelpText="The screen can still turn off, and closing the lid or choosing Sleep still works">

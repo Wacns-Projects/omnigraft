@@ -7,16 +7,28 @@ namespace OmniGraft.Core;
 internal static class FileHolder
 {
     /// The number of the process, or 0 when there is none, or more than one. Null when it can't be told now.
-    public static int? Of(string file)
+    public static int? Of(string file) => !File.Exists(file) ? 0 : All([file]) is not { } all ? null : all.Count == 1 ? all[0] : 0;
+
+    /// Those that have any of the files open. Many files take no longer than one.
+    public static IReadOnlyList<int>? All(string[] files)
     {
-        if (!File.Exists(file)) return 0;
+        if (files.Length == 0) return [];
         if (RmStartSession(out var session, 0, new char[33]) != 0) return null;
         try
         {
-            if (RmRegisterResources(session, 1, [file], 0, 0, 0, null) != 0) return null;
-            var found = new Holder[2];
-            var count = (uint)found.Length;
-            return RmGetList(session, out _, ref count, found, out _) switch { 0 => count == 1 ? found[0].Process : 0, 234 => 0, _ => null }; // ERROR_MORE_DATA
+            if (RmRegisterResources(session, (uint)files.Length, files, 0, 0, 0, null) != 0) return null;
+            for (var room = 8; room <= 1024; room *= 4)
+            {
+                var found = new Holder[room];
+                var count = (uint)room;
+                switch (RmGetList(session, out _, ref count, found, out _))
+                {
+                    case 0: return found.Take((int)count).Select(f => f.Process).ToList();
+                    case 234: continue; // ERROR_MORE_DATA
+                    default: return null;
+                }
+            }
+            return null;
         }
         finally { _ = RmEndSession(session); }
     }

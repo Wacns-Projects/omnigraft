@@ -75,7 +75,8 @@ internal sealed class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
-    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key) };
+    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages };
+    private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public Asks Asks { get; }
     /// The accounts of Claude whose permissions can be answered here, one for each folder.

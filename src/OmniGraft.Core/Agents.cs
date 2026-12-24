@@ -28,6 +28,10 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public DateTimeOffset? Started { get; init; }
     /// The program its terminal belongs to, or 0. It can have other sessions too, so it is only good for finding the window and is never ended.
     public int Terminal { get; init; }
+    /// For Codex: it is the one that its terminal shows. False also when that isn't known.
+    public bool IsOnScreen { get; init; }
+    /// For Codex: its last turn ended with a plan, which it asks about.
+    public bool HasPlan { get; init; }
     /// When the last turn began, or null when that is too far back.
     internal DateTimeOffset? Began { get; init; }
     /// What it would be if it didn't wait, when that is known: a turn can go on meanwhile, or be over already.
@@ -171,7 +175,7 @@ public sealed class AgentWatch
             if (!chats.TryGetValue(file.FullName, out var chat)) continue;
             var end = EndOf(chat);
             if (end.Works is not { } works) continue;
-            var agent = new Agent(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc, Began = end.Began };
+            var agent = new Agent(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc, Began = end.Began, HasPlan = !works && end.HasPlan };
             // One that is still open can ask something long after its turn, such as for a helper.
             if (works || !(now() - end.At > Finished) || HolderOf(LockOf(account, chat.Id), agent, cancel) > 0) found.Add(agent);
         }
@@ -187,20 +191,25 @@ public sealed class AgentWatch
     private List<Agent> WithTitles(Account account, List<Agent> found, CancellationToken cancel)
     {
         var all = found.Select(a => a with { Terminal = HolderOf(LockOf(account, a.Id), a, cancel) }).ToList();
-        var asking = new HashSet<string>();
+        var (asking, shown) = (new HashSet<string>(), new HashSet<string>());
         foreach (var its in all.Where(a => a.Terminal > 0).GroupBy(a => a.Terminal))
             // A title that can't be read just now says nothing, so it stays as it was.
             if (titleOf(its.Key) is not { } title) asking.UnionWith(its.Select(a => a.Key).Where(waits.ContainsKey));
-            // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
-            else if (Asks(title)) asking.Add(its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).First().Key);
+            else
+            {
+                // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
+                var top = its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).First().Key;
+                shown.Add(top);
+                if (Asks(title)) asking.Add(top);
+            }
         var mine = new Agent(account, "", default, null).Key;
         foreach (var gone in waits.Keys.Where(k => k.StartsWith(mine, StringComparison.Ordinal) && !asking.Contains(k)).ToList()) waits.Remove(gone);
         foreach (var key in asking) waits.TryAdd(key, now().ToUniversalTime());
         return all.Where(a => asking.Contains(a.Key) || a.State != AgentState.Idle || now() - a.Since <= Finished)
-            .Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = "a permission or an answer", Otherwise = a.State }).ToList();
+            .Select(a => a with { IsOnScreen = shown.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = "a permission or an answer", Otherwise = a.State }).ToList();
     }
 
-    private static string LockOf(Account account, string id) => Path.Combine(TokenRecords.Home(account), "thread-writer-locks", $"{id}.lock");
+    internal static string LockOf(Account account, string id) => Path.Combine(TokenRecords.Home(account), "thread-writer-locks", $"{id}.lock");
 
     private int HolderOf(string file, Agent agent, CancellationToken cancel)
     {
@@ -239,7 +248,7 @@ public sealed class AgentWatch
     }
 
     /// <summary>What the last lines of a record say. Works is null when no turn begins or ends in them.</summary>
-    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At, DateTimeOffset? Began = null);
+    private sealed record End(IReadOnlyList<string> Steps, bool? Works, DateTimeOffset? At, DateTimeOffset? Began = null, bool HasPlan = false);
 
     private End EndOf(Chat chat)
     {
@@ -254,7 +263,7 @@ public sealed class AgentWatch
             if (end.Steps.Count == 0 && file.Length > Tails[0]) end = Read(chat, Tails[1]);
             // Only Codex records say when a turn begins and ends. When none did in what was added since, it is as it was.
             if (chat.Home.Provider == Provider.ChatGpt && end.Works is null)
-                if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At, Began = was.Began };
+                if (before.End is { } was && file.Length >= before.Length && file.Length - before.Length < Tails[0] / 2) end = end with { Works = was.Works, At = was.At, Began = was.Began, HasPlan = end.HasPlan || was.HasPlan };
                 else foreach (var more in Tails.Skip(1).TakeWhile(_ => end.Works is null)) if (file.Length > Tails[0]) end = Read(chat, more);
             ends[chat.File] = (file.Length, file.LastWriteTimeUtc, end);
             return end;
@@ -264,7 +273,7 @@ public sealed class AgentWatch
 
     private static End Read(Chat chat, int tail)
     {
-        var (last, works, at, began) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null, (DateTimeOffset?)null);
+        var (last, works, at, began, plan) = (new Queue<string>(), (bool?)null, (DateTimeOffset?)null, (DateTimeOffset?)null, false);
         var steps = ChatReader.For(chat.Home).Steps(new(chat.File));
         using var stream = ChatFiles.Open(chat.File, out var raw);
         var cut = stream.Length > tail;
@@ -280,9 +289,10 @@ public sealed class AgentWatch
                 if (chat.Home.Provider == Provider.ChatGpt && entry.Field("type").Text() == "event_msg"
                     && entry.Field("payload").Field("type").Text() switch { "task_started" or "turn_started" => true, "task_complete" or "turn_complete" or "turn_aborted" => false, _ => (bool?)null } is { } now)
                 {
-                    (works, at) = (now, entry.Field("timestamp").Date());
+                    (works, at, plan) = (now, entry.Field("timestamp").Date(), plan && !now);
                     if (now) began = at;
                 }
+                else if (chat.Home.Provider == Provider.ChatGpt && entry.Field("payload").Field("item").Field("type").Text() == "Plan") plan = true;
                 foreach (var step in steps(entry)) if (Words(step) is { Length: > 0 } words)
                 {
                     last.Enqueue(words);
@@ -291,7 +301,7 @@ public sealed class AgentWatch
             }
             return true;
         }, default);
-        return new(last.ToList(), works, at, began);
+        return new(last.ToList(), works, at, began, plan);
     }
 
     /// What it does, not what came back from it.

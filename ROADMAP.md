@@ -33,7 +33,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.10 | Answers from outside the app | Done |
 | 0.4.11 | Limits without interrupting Antigravity | Done |
 | 0.4.12 | Exact word from Codex | Done |
-| 0.4.13 | More from running agents | 4 |
+| 0.4.13 | Messages to Codex | Done |
+| 0.4.14 | More from running agents | 3 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -287,10 +288,13 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Exact word on whether Codex waits**: Reads it from the title Codex gives its terminal, because its records don't say when it waits for you. Changes no settings.
 - [x] **Wide sketches in questions**: Shows the drawing that comes with a choice at its full width, to scroll sideways.
 
-## 0.4.13: More from running agents
+## 0.4.13: Messages to Codex
+
+- [x] **Send a message to a running session of Codex**: Leaves a text for a session that is open in a terminal. Codex takes it when its turn is over. Says when it started on it, answered or couldn’t, and can take it back before.
+
+## 0.4.14: More from running agents
 
 - [ ] **Send a message to a running session of Claude Code**: Hands over a text or the place of a file. Claude is told that it comes from another session, so it can't approve anything.
-- [ ] **Send a message to a running session of Codex**: Leaves a text that Codex takes when it is ready, and says when it started on it or couldn't.
 - [ ] **Allow or deny Codex from outside the app**: The small window for permissions of Codex too, when you turn that on. Codex offers no way to answer its questions and plans.
 - [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done.
 

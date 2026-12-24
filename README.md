@@ -96,6 +96,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - See which sessions of Claude Code and Codex work, have finished or wait for you, and go to their window.
 - Be told when one waits or finishes, or does something you want to know of, such as opening a file with keys.
 - Allow, deny or answer what Claude Code asks in a small window, without going to its own. Off until you turn it on.
+- Send a message to a session of Codex that is open in a terminal.
 - Keep the PC awake while they work.
 
 The account you already use in each app is listed as `default`. OmniGraft can open it, but
