@@ -242,7 +242,6 @@ public sealed class HookFileTests : IDisposable
     [Fact]
     public void OtherKindsOfAccountsAreRefused()
     {
-        Refused("only for accounts of Claude", account with { Provider = Provider.ChatGpt });
         Refused("only for accounts of Claude", account with { Provider = Provider.Antigravity });
         Refused(Account.OnlyRead, account with { LimitsOnly = true });
         Refused("only reads", account with { IsPlace = true });

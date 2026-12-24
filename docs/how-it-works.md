@@ -622,7 +622,7 @@ When OmniGraft runs as administrator, Windows doesn't let you drop files from ot
 
 ### Messages to Claude Code
 
-Off until you turn it on for an account under **Settings > Agents > Answer Claude Code here**. The Agents window then has the same box for its sessions that are open in a terminal.
+Off until you turn it on for an account under **Settings > Agents > Answer agents here**. The Agents window then has the same box for its sessions that are open in a terminal.
 
 - **What is changed:** one entry (a `SessionStart` hook) is added to `settings.json` in the `.claude` folder of that account, after you saw it, and is taken out like the one for answering, described below.
 - **What it does:** with each session that opens in a terminal, Claude Code starts a small program of OmniGraft, which stays until the session ends and needs about 35 MB of memory. It hands your text to the inbox that
@@ -658,7 +658,7 @@ OmniGraft checks that the program is still the same one. It isn't there for Code
 
 ### Answering Claude Code from outside
 
-Off until you turn it on for an account under **Settings > Agents > Answer Claude Code here**. When Claude Code then asks for permission, has a question or shows a plan, a small window shows it.
+Off until you turn it on for an account under **Settings > Agents > Answer agents here**. When Claude Code then asks for permission, has a question or shows a plan, a small window shows it.
 It is on top of the others, and takes the keyboard from none.
 
 - **What is changed:** one entry (a `PermissionRequest` hook) is added to `settings.json` in the `.claude` folder of that account, after you saw it. Nothing else in the file changes, and turning this off, removing the account or
@@ -677,6 +677,30 @@ It is on top of the others, and takes the keyboard from none.
 - Any program that runs as you could fake a question or an answer, as it could change the settings itself.
 
 It was tried with Claude Code 2.1.334 in a terminal, and not inside the Claude app.
+
+### Answering Codex from outside
+
+Off until you turn it on for an account under **Settings > Agents > Answer agents here**. When Codex in a terminal then asks to run a command or change files, the same small window shows it. Its questions, plans, network access and
+other tools can only be answered in Codex.
+
+- **What is changed:** one entry (a `PermissionRequest` hook) is added to `hooks.json` in the account's folder of Codex, after you saw it, and is taken out like the one of Claude Code. `config.toml` is never changed.
+- **Codex skips the entry until you trust it**, with `/hooks` in Codex. OmniGraft only reads whether you did, and never does it for you.
+- **What it does:** Codex waits up to 30 seconds for the window. When it closes without an answer, or OmniGraft is closed, Codex asks by itself as always. Unlike Claude Code it doesn't ask in both places at once. What is asked and answered
+  isn't saved or sent anywhere.
+- **When it asks here:** only for a session that a terminal shows, when its record has that very command or patch open, and not while you are using its window. When an automatic reviewer decides in the session, nothing is shown, because an
+  answer from here would skip it. This is looked at once more right before your answer goes out. When the terminal is closed, the window goes too,
+  because Codex's server can go on without it. It also needs **Show conversations** in Settings, because OmniGraft otherwise doesn't look which session asks.
+- **What Codex doesn't say:** the folder, the shell, and whether a command runs outside the sandbox, with network access or with more folders. The window says so. Assume that it does, or answer in Codex, which can say more.
+- **Which session a terminal shows** is told from its title. While conversations of one project have no names, they look the same there, so nothing is shown
+  when more than one can be meant, when the terminal was opened during the turn, or when a helper asks after the turn has ended. `/rename` in Codex gives a
+  conversation a name. Nothing is shown either when you changed the title so that it no longer shows that Codex is working.
+- **An account that is set to never ask** (`approval_policy = "never"`) has nothing to show.
+- After you turn it off, sessions that are open still call OmniGraft until a new conversation begins, and get no answer. An entry of your own behind OmniGraft's in
+  the same group moves up then, and Codex asks you to review that one again.
+- A command that Codex ran without asking could send its own text as a question. Your answer would reach only that command and allow nothing.
+
+It was tried with Codex 0.163.0 in console windows, with and without its background server, and with a made-up server for the answers of the model. It wasn't tried
+with a signed-in account, in Windows Terminal or next to the ChatGPT app.
 
 ## Safety
 

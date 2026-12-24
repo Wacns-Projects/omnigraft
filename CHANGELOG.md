@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.18
+
+- When Codex in a terminal asks to run a command or change files, a small window of OmniGraft can show it, and you allow it once or deny it there.
+  Codex waits up to 30 seconds for that window and then asks by itself. Off until you turn it on for an account under
+  **Settings > Agents > Answer agents here** and trust the entry in Codex. An account that is set to never ask has nothing to show.
+- `omnigraft hooks` also lists Codex, and `omnigraft hooks remove` takes its entries out too.
+
 ## 0.4.17
 
 - In the **Agents** window you can drop files on a session, paste them or choose them with **Add a file…**. That puts their places into the message, so

@@ -11,19 +11,20 @@
       <WrapPanel>
         <Button x:Name="AllowButton" Content="{Binding AllowText}" IsEnabled="{Binding CanAllow}" Click="Allow" MinWidth="96" Margin="0,2,8,2" AutomationProperties.HelpText="{Binding Hint}" />
         <Button x:Name="DenyButton" Content="{Binding DenyText}" IsEnabled="{Binding CanDeny}" Click="Deny" MinWidth="80" Margin="0,2,8,2" Visibility="{Binding HasDeny, Converter={StaticResource Shown}}" />
-        <Button x:Name="BackButton" Content="Answer in Claude" IsCancel="True" Click="HandBack" Margin="0,2,12,2" ToolTip="Closes this window. Claude goes on asking in its own" />
+        <Button x:Name="BackButton" Content="{Binding BackText}" IsCancel="True" IsEnabled="{Binding CanGoBack}" Click="HandBack" Margin="0,2,12,2" ToolTip="{Binding BackTip}" />
         <TextBlock x:Name="HintText" Text="{Binding Hint}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Hint, Converter={StaticResource HasText}}" />
       </WrapPanel>
       <TextBlock x:Name="SeveralText" Text="{Binding SeveralLine}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding SeveralLine, Converter={StaticResource HasText}}" />
-      <TextBlock Text="You can also answer in its own window. The first answer counts." Style="{StaticResource Quiet}" Margin="0,6,0,0" />
+      <TextBlock x:Name="FooterText" Text="{Binding Footer}" Style="{StaticResource Quiet}" Margin="0,6,0,0" Visibility="{Binding Footer, Converter={StaticResource HasText}}" />
       <TextBlock x:Name="OthersText" Style="{StaticResource Quiet}" Visibility="Collapsed" />
     </StackPanel>
     <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" ScrollChanged="Scrolled" AutomationProperties.Name="What Claude asks for">
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" ScrollChanged="Scrolled" AutomationProperties.Name="{Binding ScrollerName}">
         <StackPanel Margin="20,8">
           <StackPanel Margin="0,4,0,8">
             <TextBlock x:Name="AccountText" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.LiveSetting="Assertive" Text="{Binding AccountLine}" TextWrapping="Wrap" FontWeight="SemiBold" />
             <TextBlock Text="{Binding FolderLine}" Style="{StaticResource Quiet}" Visibility="{Binding FolderLine, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding ChatLine}" Style="{StaticResource Quiet}" Visibility="{Binding ChatLine, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding HelperLine}" Style="{StaticResource Quiet}" Visibility="{Binding HelperLine, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding ServerLine}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ServerLine, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding SecretLine}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4,0,0" Visibility="{Binding SecretLine, Converter={StaticResource HasText}}" />
@@ -41,6 +42,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock x:Name="UnknownText" Text="{Binding UnknownLine}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding UnknownLine, Converter={StaticResource HasText}}" />
           <ItemsControl x:Name="QuestionList" ItemsSource="{Binding Questions}" Focusable="False">
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="{x:Type local:AskQuestion}">

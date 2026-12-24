@@ -566,6 +566,7 @@ public class AppTests
         Assert.True(Options.Parse(["--background"]).Background);
         Assert.Equal(2, Options.Parse(["--demo", "--text-scale", "200"]).TextScale);
         Assert.Equal("limit", Options.Parse(["--demo", "--screenshot", "a.png", "--view", "limit"]).View);
+        Assert.Equal("ask-codex", Options.Parse(["--demo", "--screenshot", "a.png", "--view", "ask-codex"]).View);
         foreach (var bad in new string[][] { ["--dmeo"], ["--open", "claude"], ["--open", "word", "a"], ["--theme", "dark"],
                      ["--screenshot", "a.png"], ["--demo", "--theme", "pink"], ["--demo", "--open", "claude", "a"], ["--demo", "--text-scale", "9"] })
             Assert.Throws<GraftException>(() => Options.Parse(bad));

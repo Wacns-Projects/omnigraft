@@ -10,7 +10,11 @@ namespace OmniGraft.App;
 internal enum AskKind { Permission, Questions, Plan }
 
 /// <summary>One part of what is asked for, as it is shown.</summary>
-internal sealed record AskField(string Name, string Text);
+internal sealed record AskField(string Name, string Text)
+{
+    /// A screen reader reads the text itself.
+    public override string ToString() => Name;
+}
 
 /// <summary>One choice of a question. Of a single choice, only one can be on.</summary>
 internal sealed class AskOption(AskQuestion question, string label, string about, string preview) : Observable
@@ -28,6 +32,7 @@ internal sealed class AskOption(AskQuestion question, string label, string about
     public bool IsSingle => !question.IsMultiple;
     public bool IsMultiple => question.IsMultiple;
     public bool IsChosen { get => isChosen; set { Set(ref isChosen, value); question.Chosen(this); } }
+    public override string ToString() => Shown;
 }
 
 internal sealed class AskQuestion
@@ -55,9 +60,11 @@ internal sealed class AskQuestion
         if (!IsMultiple && option.IsChosen) foreach (var other in Options.Where(o => o != option && o.IsChosen)) other.IsChosen = false;
         changed();
     }
+
+    public override string ToString() => Shown;
 }
 
-/// <summary>What Claude Code asks for, and the person's answer. Everything that comes from the agent is shown as it is, with what
+/// <summary>What Claude Code or Codex asks for, and the person's answer. Everything that comes from the agent is shown as it is, with what
 /// can't be seen marked, and nothing can be allowed in the first second or before all of it was on screen.</summary>
 internal sealed class AskModel : Observable
 {
@@ -65,20 +72,31 @@ internal sealed class AskModel : Observable
     internal const int Longest = 200_000;
     private readonly HookRequest request;
     private readonly TaskCompletionSource<HookAnswer> answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly DateTimeOffset? until;
+    private readonly Func<DateTimeOffset> now;
     private bool isUnlocked, isSeen;
+    /// What is said once the person has answered Codex, or null before that.
+    private string? said;
     private string feedback = "";
 
     public AskKind Kind { get; }
-    public string Title => Kind switch { AskKind.Questions => "Claude has a question for you", AskKind.Plan => "Claude has a plan", _ => "Claude asks for permission" };
-    public string Heading => Kind switch { AskKind.Questions => "", AskKind.Plan => "This is what it wants to do:", _ => $"It wants to use {Marked(request.Tool, 200)}:" };
+    private bool IsCodex => request.App == Provider.ChatGpt;
+    private string Who => IsCodex ? "Codex" : "Claude";
+    public string Title => IsCodex ? "Codex asks for permission" : Kind switch { AskKind.Questions => "Claude has a question for you", AskKind.Plan => "Claude has a plan", _ => "Claude asks for permission" };
+    public string Heading => IsCodex ? request.Tool == "Bash" ? "It wants to run this command:" : "It wants to change files with this patch:" : Kind switch { AskKind.Questions => "", AskKind.Plan => "This is what it wants to do:", _ => $"It wants to use {Marked(request.Tool, 200)}:" };
     /// For a screen reader, because the window takes no focus that would make it read the title.
     public string Spoken => string.Join(" ", new[] { Title + ".", AccountLine + ".", Heading }.Where(t => t.Length > 0));
     /// Beside what the agent wrote, and never mixed with it.
     public string AccountLine { get; }
     public string FolderLine { get; }
+    public string ChatLine { get; }
     public string HelperLine { get; }
     public string ServerLine { get; }
     public string SecretLine { get; }
+    /// What Codex doesn't tell. Its own question can say more.
+    public string UnknownLine => !IsCodex ? "" : request.Tool == "Bash"
+        ? "Codex doesn’t say in which folder or shell this runs. It also doesn’t say whether it runs outside the sandbox, with network access or with more folders, so assume that it does."
+        : "Codex doesn’t say which folder the names belong to. It also doesn’t say whether this runs outside the sandbox, with network access or with more folders, so assume that it does.";
     public IReadOnlyList<AskField> Fields { get; } = [];
     public IReadOnlyList<AskQuestion> Questions { get; } = [];
     public bool HasQuestions => Kind == AskKind.Questions;
@@ -87,11 +105,32 @@ internal sealed class AskModel : Observable
 
     public string AllowText => Kind switch { AskKind.Questions => "Send answers", AskKind.Plan => "Approve plan", _ => "Allow once" };
     public string DenyText => Kind == AskKind.Plan ? "Keep planning" : "Deny";
-    public bool CanDeny => isUnlocked;
+    public string BackText => $"Answer in {Who}";
+    public string BackTip => IsCodex ? "Closes this window. Codex then asks in its own" : "Closes this window. Claude goes on asking in its own";
+    public string ScrollerName => $"What {Who} asks for";
+    /// Moves on with each second, so it is never read out by itself.
+    public string Footer => !IsCodex ? "You can also answer in its own window. The first answer counts." : IsAnswered ? ""
+        : until is { } end && (int)Math.Ceiling((end - now()).TotalSeconds) is var left and > 0 ? $"This window closes in {left} {(left == 1 ? "second" : "seconds")}. Codex asks after that." : "This window closes now. Codex asks after that.";
+    public bool HasCountdown => until is not null;
+    public void Tick() => Changed(nameof(Footer));
+    /// When it came.
+    public DateTimeOffset Began { get; }
+    /// Codex was answered. The window stays for a moment to say what came of that.
+    public bool IsAnswered => said is not null;
+    public bool CanGoBack => !IsAnswered;
+    /// It is known what came of it.
+    public bool IsTold { get; private set; }
+    /// Outcome is why the answer wasn't used, or "". Another entry of the person's can still say no, or have Codex ask.
+    public void Tell(string outcome)
+    {
+        (said, IsTold) = (outcome.Length > 0 ? outcome : "Sent. If Codex still asks, answer there.", true);
+        Changed("");
+    }
+    public bool CanDeny => isUnlocked && !IsAnswered;
     public bool HasDeny => Kind != AskKind.Questions;
-    public bool CanAllow => isUnlocked && isSeen && !IsTooLong && !HasFeedback && Questions.All(q => q.Answer.Length > 0);
+    public bool CanAllow => !IsAnswered && isUnlocked && isSeen && !IsTooLong && !HasFeedback && Questions.All(q => q.Answer.Length > 0);
     /// Why the answer isn't possible yet, beside its button.
-    public string Hint => IsTooLong ? "This is too long to show here in full. Answer in Claude." : !isSeen ? "Scroll through all of it first." : Kind switch
+    public string Hint => said is not null ? said : IsTooLong ? $"This is too long to show here in full. {BackText}." : !isSeen ? "Scroll through all of it first." : Kind switch
     {
         AskKind.Questions when !CanAllow && isUnlocked => "Answer each question first.",
         AskKind.Plan when HasFeedback => $"What you wrote goes along with “{DenyText}”. Clear it to approve the plan.",
@@ -112,15 +151,20 @@ internal sealed class AskModel : Observable
         Changed(nameof(SeveralLine));
     }
 
-    private AskModel(HookRequest request, AskKind kind, string account)
+    private AskModel(HookRequest request, AskKind kind, string account, string chat, DateTimeOffset? until, Func<DateTimeOffset>? now)
     {
-        (this.request, Kind) = (request, kind);
+        (this.request, Kind, this.until, this.now) = (request, kind, until, now ?? (() => DateTimeOffset.Now));
+        Began = this.now();
         AccountLine = $"Account: {Marked(account, 100)}";
-        FolderLine = request.Folder.Length > 0 ? $"Folder: {Marked(request.Folder, 300)}" : "";
-        HelperLine = request.Helper.Length > 0 ? $"Asked by a helper agent of the kind “{Marked(request.Helper, 100)}”" : "";
+        // That of the session, and nothing says that the command runs there.
+        FolderLine = !IsCodex && request.Folder.Length > 0 ? $"Folder: {Marked(request.Folder, 300)}" : "";
+        ChatLine = chat.Length > 0 ? $"Conversation: {Marked(chat, 200)}" : "";
+        HelperLine = IsCodex ? request.HelperId.Length > 0 ? "Asked by a helper agent of this session" : "" : request.Helper.Length > 0 ? $"Asked by a helper agent of the kind “{Marked(request.Helper, 100)}”" : "";
         ServerLine = !request.Tool.StartsWith("mcp__") ? "" : request.Server.Length > 0 && request.Source.Length > 0
             ? $"From the MCP server “{Marked(request.Server, 100)}”, set up in: {Marked(request.Source, 100)}" : "From an MCP server. Claude Code doesn’t say where that comes from.";
         if (kind == AskKind.Questions) Questions = Read(request.Input, () => { Changed(nameof(CanAllow)); Changed(nameof(Hint)); })!;
+        else if (IsCodex) Fields = [new(request.Tool == "Bash" ? "Command" : "Patch", request.Input.GetProperty("command").GetString()!),
+            .. request.Input.TryGetProperty("description", out var reason) && reason.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(reason.GetString()) ? new[] { new AskField("Reason, in Codex’s own words", reason.GetString()!) } : []];
         else Fields = kind == AskKind.Plan ? [new("Plan", request.Input.GetProperty("plan").GetString()!)] : request.Input.EnumerateObject().Select(p => new AskField(p.Name, p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : Written(p.Value))).ToList();
         IsTooLong = Fields.Sum(f => (long)f.Text.Length) > Longest;
         var secrets = kind == AskKind.Permission && !IsTooLong ? Fields.SelectMany(f => AgentGuard.SecretsIn(f.Text)).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList() : [];
@@ -129,11 +173,12 @@ internal sealed class AskModel : Observable
     }
 
     /// Null when it is nothing that can be shown and answered faithfully here.
-    public static AskModel? Of(HookRequest request, string account) => request.Tool switch
+    public static AskModel? Of(HookRequest request, string account, string chat = "", DateTimeOffset? until = null, Func<DateTimeOffset>? now = null) => request.Tool switch
     {
-        "AskUserQuestion" => Read(request.Input, () => { }) is null ? null : new(request, AskKind.Questions, account),
-        "ExitPlanMode" => request.Input.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(plan.GetString()) ? new(request, AskKind.Plan, account) : null,
-        _ => new(request, AskKind.Permission, account),
+        _ when request.App == Provider.ChatGpt => request.Tool is "Bash" or "apply_patch" && request.Input.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String ? new(request, AskKind.Permission, account, chat, until, now) : null,
+        "AskUserQuestion" => Read(request.Input, () => { }) is null ? null : new(request, AskKind.Questions, account, chat, until, now),
+        "ExitPlanMode" => request.Input.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(plan.GetString()) ? new(request, AskKind.Plan, account, chat, until, now) : null,
+        _ => new(request, AskKind.Permission, account, chat, until, now),
     };
 
     private static List<AskQuestion>? Read(JsonElement input, Action changed)
@@ -178,7 +223,12 @@ internal sealed class AskModel : Observable
     /// Claude Code goes on asking by itself.
     public void HandBack() => Finish(HookAnswer.None);
 
-    private void Finish(HookAnswer answer) => answered.TrySetResult(answer);
+    private void Finish(HookAnswer answer)
+    {
+        if (!answered.TrySetResult(answer) || !IsCodex || answer.Do == HookDecision.None) return;
+        said = "Sending…";
+        Changed("");
+    }
 
     private bool IsPlanAsShown()
     {

@@ -34,7 +34,7 @@ public sealed class AskPipeTests : IDisposable
     private static string Asked(string tool = "Bash", string input = "{\"command\":\"echo h\u00e9llo\"}", string mode = "default", string more = "") =>
         $"{{\"hook_event_name\":\"PermissionRequest\",\"session_id\":\"s-1\",\"transcript_path\":\"C:\\\\secret.jsonl\",\"cwd\":\"C:\\\\work\",\"permission_mode\":\"{mode}\",\"tool_name\":\"{tool}\",\"tool_input\":{input}{more}}}";
 
-    private AskPipe Pipe(Func<Asked, CancellationToken, Task<HookAnswer>> ask, string? helper = null) => new(HookCall.PipeName(instance), helper ?? Me, id => Task.FromResult(id == HomeId ? home : null), ask);
+    private AskPipe Pipe(Func<Asked, CancellationToken, Task<HookAnswer>> ask, string? helper = null) => new(HookCall.PipeName(instance), helper ?? Me, r => Task.FromResult(r.Home == HomeId ? home : null), ask);
     private AskPipe Pipe(HookAnswer answer) => Pipe((_, _) => Task.FromResult(answer));
 
     private async Task<string> Call(string asked, string? app = null, string? homeId = null, TimeSpan? patience = null)
@@ -214,6 +214,117 @@ public sealed class AskPipeTests : IDisposable
         using var pipe = Pipe(HookAnswer.None);
         for (var until = DateTime.UtcNow + Wait; !pipe.IsTaken && DateTime.UtcNow < until;) await Task.Delay(20);
         Assert.True(pipe.IsTaken);
+    }
+
+    private const string Session1 = "01a00000-0000-7000-8000-000000000001", Helper = "01a00000-0000-7000-8000-000000000002";
+    private const string Allowed = """{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}""";
+
+    /// As Codex writes it, with one call for each command that is at work.
+    private void Record(string reviewer = "user", string id = Session1, params string[] commands)
+    {
+        var lines = commands.Select((c, i) => (object)new { type = "response_item", payload = new { type = "function_call", call_id = $"c{i}", name = "exec_command", arguments = JsonSerializer.Serialize(new { cmd = c }) } })
+            .Prepend(new { type = "turn_context", payload = new { turn_id = "t1", approvals_reviewer = "user" } });
+        if (reviewer != "user") lines = lines.Append(new { type = "event_msg", payload = new { type = "thread_settings_applied", thread_settings = new { approvals_reviewer = reviewer } } });
+        File.WriteAllLines(RecordOf(id), lines.Select(l => JsonSerializer.Serialize(l)));
+    }
+    private string RecordOf(string id) => Path.Combine(home, "sessions", $"rollout-{id}.jsonl");
+
+    private async Task<string> CallOfCodex(string command, string reason = "", string session = Session1, string? helperId = null, TimeSpan? patience = null)
+    {
+        var all = new Dictionary<string, object> { ["session_id"] = session, ["turn_id"] = "t1", ["transcript_path"] = RecordOf(helperId ?? Session1), ["cwd"] = @"C:\work", ["hook_event_name"] = "PermissionRequest",
+            ["model"] = "m", ["permission_mode"] = "default", ["tool_name"] = "Bash", ["tool_input"] = new { command, description = reason } };
+        if (helperId is not null) (all["agent_id"], all["agent_type"]) = (helperId, "worker");
+        using var output = new MemoryStream();
+        await HookCall.RunAsync(["codex", instance, HomeId], new MemoryStream(JsonSerializer.SerializeToUtf8Bytes(all)), output, Me, patience ?? Wait).WaitAsync(Wait * 2);
+        return Encoding.UTF8.GetString(output.ToArray());
+    }
+
+    /// No program of Codex is above this test.
+    private AskPipe PipeOfCodex(Func<Asked, CancellationToken, Task<HookAnswer>> ask, bool isCodex = true, bool isOn = true) =>
+        new(HookCall.PipeName(instance), Me, r => Task.FromResult(isOn && r is { App: Provider.ChatGpt, Home: HomeId } ? home : null), ask, (_, at, session) => isCodex && at == home && session == Session1);
+
+    [Fact]
+    public async Task A_yes_and_a_no_reach_Codex()
+    {
+        Record(commands: ["one", "two"]);
+        Record(id: Helper, commands: ["three"]);
+        var (asked, answer) = (new List<Asked>(), new HookAnswer(HookDecision.Allow));
+        using var pipe = PipeOfCodex((a, _) => { asked.Add(a); return Task.FromResult(answer); });
+        await Ready();
+        var before = DateTimeOffset.UtcNow;
+        Assert.Equal(Allowed, await CallOfCodex("one"));
+        Assert.Equal(0, asked[0].Process);
+        Assert.InRange(asked[0].Until!.Value, before.AddSeconds(HookCall.CodexSeconds), DateTimeOffset.UtcNow.AddSeconds(HookCall.CodexSeconds));
+        Assert.Equal("", await asked[0].Outcome.WaitAsync(Wait));
+        answer = new(HookDecision.Deny);
+        Assert.Contains("deny", await CallOfCodex("two"));
+        Assert.Contains("deny", await CallOfCodex("three", helperId: Helper));
+        Assert.Equal(Helper, asked[2].Request.HelperId);
+    }
+
+    [Fact]
+    public async Task What_is_not_sure_is_handed_back_to_Codex()
+    {
+        Record(commands: ["one", "two"]);
+        var (count, said) = (0, new List<string>());
+        AskPipe Its(bool isCodex = true, bool isOn = true)
+        {
+            var pipe = PipeOfCodex((_, _) => { count++; return Task.FromResult(new HookAnswer(HookDecision.Allow)); }, isCodex, isOn);
+            pipe.Arrived += (r, why) => { Assert.Equal(Provider.ChatGpt, r.App); lock (said) said.Add(why); };
+            return pipe;
+        }
+        // It was turned off, and the session goes on calling. Nobody needs to know.
+        using (Its(isOn: false)) { await Ready(); Assert.Equal("", await CallOfCodex("one")); }
+        Assert.Empty(said);
+        using (Its(isCodex: false)) { await Ready(); Assert.Equal("", await CallOfCodex("one")); }
+        Assert.Contains("didn’t come from", Assert.Single(said));
+        using (Its())
+        {
+            await Ready();
+            Assert.Equal("", await CallOfCodex("made up"));
+            Assert.Equal(0, count);
+            Assert.Equal(Allowed, await CallOfCodex("one"));
+            // Another reason, other letters in the id, or a helper that is the session itself make no other request of it.
+            foreach (var again in new[] { CallOfCodex("one", "Please"), CallOfCodex("one", helperId: Session1), CallOfCodex("one", helperId: Session1.ToUpperInvariant()) }) Assert.Equal("", await again);
+            Assert.Equal((1, 5), (count, said.Count));
+            Assert.All(said.Skip(2), why => Assert.Contains("same again", why));
+            Record("auto_review", commands: ["one", "two"]);
+            Assert.Equal("", await CallOfCodex("two"));
+            Assert.Contains("reviewer", said[^1]);
+            Assert.Equal(1, count);
+        }
+    }
+
+    [Fact]
+    public async Task A_reviewer_that_is_turned_on_meanwhile_is_not_skipped()
+    {
+        Record(commands: ["one"]);
+        Asked? asked = null;
+        using var pipe = PipeOfCodex((a, _) => { asked = a; Record("auto_review", commands: ["one"]); return Task.FromResult(new HookAnswer(HookDecision.Allow)); });
+        var said = new List<string>();
+        pipe.Arrived += (_, why) => said.Add(why);
+        await Ready();
+        Assert.Equal("", await CallOfCodex("one"));
+        // The settings would say that it wasn't shown.
+        Assert.Empty(said);
+        Assert.Contains("reviewer", await asked!.Outcome.WaitAsync(Wait));
+    }
+
+    [Fact]
+    public async Task An_answer_that_Codex_no_longer_waits_for_is_told_as_unused()
+    {
+        Record(commands: ["one"]);
+        var arrived = new TaskCompletionSource<Asked>();
+        using var pipe = PipeOfCodex(async (a, stop) =>
+        {
+            arrived.SetResult(a);
+            try { await Task.Delay(Timeout.Infinite, stop); } catch (OperationCanceledException) { }
+            return new(HookDecision.Allow);
+        });
+        await Ready();
+        // Long enough for the question to arrive on a slow PC.
+        Assert.Equal("", await CallOfCodex("one", patience: TimeSpan.FromSeconds(5)));
+        Assert.Contains("already gone on", await (await arrived.Task.WaitAsync(Wait)).Outcome.WaitAsync(Wait));
     }
 
     [Theory]
