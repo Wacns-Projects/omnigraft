@@ -191,6 +191,14 @@
           <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="3" Margin="0,1,8,0" VerticalAlignment="Center" Style="{StaticResource AppTile}" />
           <TextBlock Text="{Binding Label}" Style="{StaticResource GroupHeading}" />
         </DockPanel>
+        <DockPanel x:Name="FaultLine" Margin="2,-4,0,8" Visibility="{Binding Fault, Converter={StaticResource HasText}}">
+          <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,3,8,0" VerticalAlignment="Top"
+                     Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Fault" />
+          <TextBlock FontSize="12" TextWrapping="Wrap">
+            <Run Text="{Binding Fault, Mode=OneWay}" />
+            <Hyperlink Click="ShowFaultPage" AutomationProperties.Name="{Binding FaultPageSpoken}"><Run Text="{Binding FaultPage, Mode=OneWay}" /></Hyperlink>
+          </TextBlock>
+        </DockPanel>
         <TextBlock Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="2,0,0,8"
                    Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
         <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" Margin="2,-4,0,8" HorizontalAlignment="Left"

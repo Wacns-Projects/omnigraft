@@ -346,6 +346,11 @@ internal class DemoBackend : IBackend
     public bool StartsWithWindows { get; set; }
     public Task<string?> FindUpdate() => Task.FromResult<string?>(null);
     public Task<string?> NewestVersion() => Task.FromResult<string?>(null);
+    /// Only for the view about it.
+    public bool HasFaults { get; init; }
+    public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => Task.FromResult<IReadOnlyList<ServiceFault>?>(!HasFaults ? [] : app == Provider.Claude
+        ? [new("Elevated errors for several models in Claude Code and on claude.ai", "major", DateTimeOffset.Now.AddMinutes(-40), false), new("Slow sign-in", "minor", DateTimeOffset.Now.AddHours(-2), false)]
+        : [new("File uploads fail for some people", "minor", DateTimeOffset.Now.AddHours(-3), true)]);
     public bool Metered => false;
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => Task.CompletedTask;
     public void InstallUpdateAfterExit() { }

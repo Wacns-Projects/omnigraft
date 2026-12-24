@@ -64,7 +64,7 @@ internal static partial class News
             : new NewsText(t)).ToList();
     }
 
-    /// Opens one of the project's own pages in the browser.
+    /// Opens a page in the browser. Only for addresses written in the code.
     public static void OpenPage(string page) => Process.Start(new ProcessStartInfo(page) { UseShellExecute = true })?.Dispose();
 
     [GeneratedRegex(@"\[([^\]]+)\]\([^)]+\)")] private static partial Regex Link();

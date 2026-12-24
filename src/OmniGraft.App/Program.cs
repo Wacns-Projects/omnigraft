@@ -260,6 +260,7 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
         model.RefreshAnswered += () => { if (!SeesAccounts) tray.Tell("OmniGraft", model.RefreshState, "", ShowAccounts); };
         Every(TimeSpan.FromMinutes(1), model.WatchBudgetAsync);
+        Every(TimeSpan.FromMinutes(1), LookForFaults);
         Every(TimeSpan.FromMinutes(1), model.KeepOldChatsAsync);
         Every(TimeSpan.FromMinutes(1), () => model.CheckForUpdateAsync());
         Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
@@ -276,6 +277,7 @@ internal sealed class Session
         app.Exit += (_, _) => watcher.Dispose();
         window.IsVisibleChanged += async (_, _) => await LookAsync();
         window.StateChanged += async (_, _) => await LookAsync();
+        window.Accounts.IsVisibleChanged += async (_, _) => { if (model.ShowsList) await LookForFaults(); };
         panel.IsVisibleChanged += async (_, _) => { if (panel.IsVisible && model.ShowsList) await model.WindowShownAsync(); };
 
         if (shown is not null)
@@ -315,7 +317,7 @@ internal sealed class Session
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
 
     /// Some news stands only on that page.
-    private bool SeesAccounts => Watching && window.Page is AccountsPage;
+    private bool SeesAccounts => window.ShowsAccounts;
 
     private void ShowAccounts() { Show(); window.GoTo(Place.Accounts); }
 
@@ -325,14 +327,17 @@ internal sealed class Session
         model.SayIfUpdateFailed();
         if (asksAt is not null) _ = model.Asks.StartAsync(asksAt, saysAt);
         model.StayAwake();
-        await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
+        await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, LookForFaults(), model.RefreshDueAsync(), model.CheckForUpdateAsync());
     }
 
     private async Task LookAsync()
     {
         // Until the list is there, Start does this.
-        if (Watching && model.ShowsList) await Task.WhenAll(model.PollAsync(), model.WindowShownAsync());
+        if (Watching && model.ShowsList) await Task.WhenAll(model.PollAsync(), model.WindowShownAsync(), LookForFaults());
     }
+
+    /// Only for someone who sees the answer.
+    private Task LookForFaults() => SeesAccounts ? model.Faults.LookAsync() : Task.CompletedTask;
 
     private static void Every(TimeSpan time, Func<Task> action)
     {
@@ -402,7 +407,7 @@ internal static class Screenshot
     /// The demo's accounts as an update of Claude left them, for the views that are about one.
     internal static DemoBackend Backend(string? view)
     {
-        var backend = new DemoBackend { IsUpdated = view is "claude-update" or "claude-closed" };
+        var backend = new DemoBackend { IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         return backend;
     }
@@ -419,9 +424,10 @@ internal static class Screenshot
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+        await model.Faults.LookAsync();
         ShowUpdate(model, view);
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
-            "usage-settings" => ShownAt(new(model), p => p.Look), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
+            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.

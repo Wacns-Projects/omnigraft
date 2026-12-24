@@ -48,6 +48,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.5 | One window, sorted by subject | Done |
 | 0.5.6 | Smarter alerts | Done |
 | 0.5.7 | Limits always in sight | Done |
+| 0.5.8 | Faults of the services | Done |
 | 0.5 | Claude extras | 21 |
 | 0.6 | Widgets and smarter alerts | 10 |
 | 0.7 | Account care and moving to another PC | 53 |
@@ -387,6 +388,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Small floating usage window**: Keeps a small window with the lowest or chosen limits on screen. It can be moved, resized and pinned above other windows.
 - [x] **Shortcut key to show usage**: A key combination of your choice shows the limits by the clock from any program and hides them again. Off at first.
 
+## 0.5.8: Faults of the services
+
+- [x] **Service status**: Shows in the account list when Anthropic or OpenAI reports a fault, with a link to its public status page. `omnigraft status` shows it in a terminal. It can be turned off.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -422,7 +427,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
 - [ ] **Set up the status line from the window**: Shows the lines to copy for each account without a terminal, and also works for agy when OmniGraft's folder has a space in its name.
 - [ ] **Ask an assistant about your usage**: Lets Claude or Codex look up your usage figures.
-- [ ] **Service status**: Shows when Claude, ChatGPT or Google reports a fault, with links to the provider's pages.
+- [ ] **Service status of Antigravity**: Needs a public status page of Google that covers personal accounts. Today's cover only its edition for enterprises.
 
 ## 0.7: Account care and moving to another PC
 

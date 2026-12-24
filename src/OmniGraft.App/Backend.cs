@@ -218,6 +218,8 @@ internal interface IBackend
     Task<string?> FindUpdate();
     /// A quick look at which version is the newest. Null when that can't be seen.
     Task<string?> NewestVersion();
+    /// What the maker's public status page reports. Null when it can't be read.
+    Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel);
     bool Metered { get; }
     Task DownloadUpdate(Action<int> progress, CancellationToken cancel);
     void InstallUpdateAfterExit();
@@ -516,6 +518,7 @@ internal sealed class LiveBackend : IBackend
     private readonly Updates updates = new();
     public Task<string?> FindUpdate() => updates.FindAsync();
     public Task<string?> NewestVersion() => Updates.NewestAsync();
+    public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => ServiceStatus.ReadAsync(app, cancel, throwsOffline: true);
     public bool Metered => Updates.IsMetered();
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
     public void InstallUpdateAfterExit() => updates.InstallAfterExit();

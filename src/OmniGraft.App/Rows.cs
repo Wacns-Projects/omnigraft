@@ -280,7 +280,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 internal sealed class AppGroup(Provider provider) : Observable
 {
     private bool installed = true, isHidden, isWanted = true;
-    private string together = "", version = "";
+    private string together = "", version = "", fault = "";
     private readonly ClaudeUpdates? updates;
 
     public Provider Provider { get; } = provider;
@@ -299,6 +299,10 @@ internal sealed class AppGroup(Provider provider) : Observable
     public string Together { get => together; set => Set(ref together, value); }
     /// Which version of the app is here. Only Claude has this line.
     public string Version { get => version; set => Set(ref version, value); }
+    /// What the maker's status page reports, or "".
+    public string Fault { get => fault; set => Set(ref fault, value); }
+    public string FaultPage => ServiceStatus.PageOf(Provider) is { } page ? new Uri(page).Host : "";
+    public string FaultPageSpoken => $"Open the status page of {ServiceStatus.MakerOf(Provider)}, {FaultPage}";
     /// What came of an update of the app. Only Claude has it.
     public ClaudeUpdates? Updates
     {
