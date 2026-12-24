@@ -20,7 +20,7 @@ internal sealed record Options
     /// The pictures that --view can draw.
     private static readonly string[] Views =
     [
-        "panel", "settings", "agent-settings", "details", "tokens", "prices", "folders", "signins", "export-accounts", "import-accounts", "picture",
+        "panel", "settings", "agent-settings", "details", "browser", "remove", "tokens", "prices", "folders", "signins", "export-accounts", "import-accounts", "picture",
         "news", "limits", "limit", "subscriptions", "commands", "chats", "chat", "helpers", "agents", "answers", "ask", "ask-codex", "ask-question",
         "ask-plan", "claude-update", "claude-closed"
     ];

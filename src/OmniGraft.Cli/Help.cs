@@ -26,6 +26,9 @@ internal static class Help
           open <app> <name>                  Open the app as an account
           close <app> <name> [--quit]        Ask the app to close, or stop it for good
           shortcut <app> <name>              Put a shortcut for an account on the desktop
+          web <app> <name>                   Open claude.ai, chatgpt.com or the Google Account page as an account, in your
+                                             Edge or Chrome with a data folder of its own. Sign in there once. The
+                                             folder then holds a live web sign-in
 
         Conversations
           agents [--json]                    Show which sessions of Claude Code and Codex are open, and whether each is

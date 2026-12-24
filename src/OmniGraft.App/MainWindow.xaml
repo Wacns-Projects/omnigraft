@@ -129,6 +129,7 @@
                   <MenuItem Header="Move do_wn" Click="MoveDown" Visibility="{Binding ShowsMove, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Create _desktop shortcut" Click="CreateShortcut" Visibility="{Binding OpensApart, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Open _terminal as this account" Click="OpenTerminal" Visibility="{Binding OpensApart, Converter={StaticResource Shown}}" />
+                  <MenuItem Header="{Binding BrowserAction}" Click="OpenBrowser" Visibility="{Binding OpensApart, Converter={StaticResource Shown}}" />
                   <MenuItem Header="Show _folder" Click="ShowFolder" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <Separator Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />
                   <MenuItem Header="_Remove…" Click="Remove" Visibility="{Binding IsExtra, Converter={StaticResource Shown}}" />

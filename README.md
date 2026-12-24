@@ -80,6 +80,9 @@ change account. OmniGraft also shows how much of each account's limits is left.
 **The commands**
 - Find every copy of `claude`, `codex` and `agy` on the PC, see which one Windows uses, and update it in a terminal.
 
+**The web**
+- Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
+
 **Conversations**
 - List the past conversations of Claude Code, Codex and Antigravity on this PC in one window, by project, date or app.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
@@ -198,6 +201,7 @@ letters, digits, `-` and `_`.
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
+| `omnigraft web claude work` | Opens claude.ai in a browser only for that account |
 | `omnigraft shortcut chatgpt work` | Puts a shortcut on your desktop |
 | `omnigraft rename chatgpt work client` | Renames an account |
 | `omnigraft remove chatgpt work` | Takes an account off the list and keeps its files |

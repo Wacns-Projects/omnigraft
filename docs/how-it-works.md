@@ -20,6 +20,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       checks\                             when each account was last asked for, and for how long it waits
       profiles\<app>\<name>\data          the desktop app's data
       profiles\<app>\<name>\home          settings and sign-in for the command
+      profiles\<app>\<name>\browser       the web browser's data, only after you opened the account's web page
 
 Set the `OMNIGRAFT_HOME` environment variable to keep all of this somewhere else.
 
@@ -75,6 +76,17 @@ linked folder is saved in the real one.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
 The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
 It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
+
+## A browser for each account
+
+**Open claude.ai as this account** in the **…** menu starts your installed Edge or Chrome with a data folder only for that account. You sign in there once yourself.
+The app keeps its own sign-in, so signing in or out in one doesn't change the other.
+
+- The folder holds a live web sign-in. Whoever can use your Windows account can open the page as that account.
+- OmniGraft never reads what the browser keeps there, and leaves the folder out of exports. Removing the account together with its files deletes it.
+- In a new folder OmniGraft writes one small file, `Local State`, before the browser's first start. It says that your Windows account has a password.
+  Without it the browser would try an empty one to find out. Windows counts that as a failed sign-in, and some PCs lock you out after a few.
+- The default account has no such browser, because your usual one is for it.
 
 ## Environment variables
 

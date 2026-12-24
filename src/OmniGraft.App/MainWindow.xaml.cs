@@ -101,10 +101,10 @@ internal partial class MainWindow : Window
     {
         // Only an answer the person waits for. It has to be on screen before it can be read out.
         // The row's other changes come here as well, and must not repeat it.
-        if (sender is not TextBlock { DataContext: AccountRow row } text || Equals(text.Tag, row.Asked)) return;
-        text.Tag = row.Asked;
+        if (sender is not TextBlock { DataContext: AccountRow row } text || Equals(text.Tag, row.Answer)) return;
+        text.Tag = row.Answer;
         // A window about the limits of this account reads it out itself.
-        if (row.Asked.Length > 0 && !OwnedWindows.OfType<LimitWindow>().Any()) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
+        if (row.Answer.Length > 0 && !OwnedWindows.OfType<LimitWindow>().Any()) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
     }
 
     private void UpdateNoteChanged(object? sender, DataTransferEventArgs e)
@@ -260,6 +260,15 @@ internal partial class MainWindow : Window
     {
         var account = Row(sender).Account;
         await model.DoAsync(b => b.OpenTerminal(account), "", "The terminal couldn’t be opened.");
+    }
+
+    private async void OpenBrowser(object sender, RoutedEventArgs e)
+    {
+        var row = Row(sender);
+        string? problem = null;
+        // The first time, the person should know what the folder will hold.
+        if (model.HasBrowser(row) && (problem = await model.OpenBrowserAsync(row)) is null) return;
+        new BrowserDialog(this, model, row, problem).ShowDialog();
     }
 
     private async void ShowFolder(object sender, RoutedEventArgs e)
