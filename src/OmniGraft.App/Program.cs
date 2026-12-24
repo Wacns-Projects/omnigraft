@@ -21,7 +21,7 @@ internal static class Program
         if (Options.IsLinkMisused(args)) return Fail("This link can’t be opened.", false);
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
-            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
+            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { RemoveHooks(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         Options options;
         try { options = Options.Parse(args); }
@@ -98,6 +98,19 @@ internal static class Program
 
     private static string PipeName => InstanceName(AccountStore.DefaultRoot)[@"Local\".Length..] + ".Link";
 
+    /// First of all, because Claude Code would go on calling a program that is gone. What couldn't be changed is written down for the person.
+    private static void RemoveHooks()
+    {
+        try
+        {
+            var left = new LiveBackend().RemoveHooks();
+            if (left.Count > 0) File.WriteAllLines(Path.Combine(AccountStore.DefaultRoot, "hooks left behind.txt"),
+                ["OmniGraft couldn't take its entry out of these settings files. Open each, and delete the part about PermissionRequest that names omnigraft.exe.", .. left.Select(l => $"{l.File}: {l.Problem}")]);
+        }
+        // The rest still has to be tidied up.
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+    }
+
     private static void ForgetStartup()
     {
         var backend = new LiveBackend();
@@ -169,6 +182,8 @@ internal sealed class Session
     private readonly TrayPanel panel;
     private readonly Task loaded;
     private bool quitting;
+    private AskWindow? question;
+    private string? asksAt;
 
     public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link)
     {
@@ -243,10 +258,26 @@ internal sealed class Session
         if (pipe is not null)
         {
             var links = new LinkPipe(pipe, l => app.Dispatcher.BeginInvoke(() => OpenAsync(l)));
-            app.Exit += (_, _) => links.Dispose();
+            app.Exit += (_, _) => { links.Dispose(); model.Asks.Dispose(); };
+            model.Asks.Changed += ShowQuestion;
+            asksAt = HookCall.PipeName(HookFile.InstanceOf(AccountStore.DefaultRoot));
             model.OfferLinks();
         }
         if (link is not null) _ = OpenAsync(link);
+    }
+
+    /// One window for each question, and one question at a time.
+    private void ShowQuestion()
+    {
+        var current = model.Asks.Current;
+        if (question is not null && question.DataContext == current) { question.SayOthers(model.Asks.Others); return; }
+        var old = question;
+        question = null;
+        old?.Close();
+        if (current is null || quitting) return;
+        question = new(current, model.Asks.Others);
+        question.Show();
+        Tray.Play(model.Settings.AgentSound);
     }
 
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
@@ -255,6 +286,7 @@ internal sealed class Session
     {
         await loaded;
         model.SayIfUpdateFailed();
+        if (asksAt is not null) _ = model.Asks.StartAsync(asksAt);
         model.StayAwake();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, model.RefreshDueAsync(), model.CheckForUpdateAsync());
     }
@@ -302,12 +334,20 @@ internal static class Screenshot
 
     private static async Task<Window> Looked(ImportAccountsDialog dialog) { await dialog.LookAsync(null); return dialog; }
 
+    private static AskModel DemoAsk(string tool, string input)
+    {
+        using var read = System.Text.Json.JsonDocument.Parse(input);
+        var model = AskModel.Of(new("", "", tool, read.RootElement.Clone(), @"C:\Projects\shop", "", "default", "", ""), "work")!;
+        model.Unlock();
+        return model;
+    }
+
     public static async Task Take(MainModel model, string path, string? view)
     {
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), "agent-settings" => SettingsWindow.AtAgents(model),
-            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()),
+            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);

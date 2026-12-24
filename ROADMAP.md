@@ -30,7 +30,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.7 | Moving and restoring conversations | Done |
 | 0.4.8 | Import and export accounts | Done |
 | 0.4.9 | One conversation, several accounts | Done |
-| 0.4.10 | Answers from outside the app | 5 |
+| 0.4.10 | Answers from outside the app | 1 |
+| 0.4.11 | More from running agents | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -271,11 +272,16 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.4.10: Answers from outside the app
 
-- [ ] **Approve or deny from outside the app**: Shows an agent's permission requests in a small window where you can allow or deny them.
-- [ ] **Answer questions and plans from outside the app**: Shows an agent's questions or finished plan in a small window where you can answer.
+- [x] **Approve or deny Claude Code from outside the app**: Shows what it asks permission for in a small window where you can allow or deny it once.
+- [x] **Answer Claude Code's questions and plans from outside the app**: Shows its questions or finished plan in a small window where you can answer.
+- [ ] **Quicker word from Claude Code**: Tells that a session waits or has finished within a moment, not after some seconds.
+
+## 0.4.11: More from running agents
+
+- [ ] **Answer Codex from outside the app**: The small window for permissions and questions of Codex too.
 - [ ] **Send a message to a running session**: Types a message or drops a file into a session that is already open.
-- [ ] **Working agents of Antigravity**: Lists its open sessions too, with whether each works or waits for you.
-- [ ] **Exact word on who is waiting**: Uses the apps' own hooks, when you turn that on, to tell at once whether an agent works or waits for you. Before that, the records alone can leave it open.
+- [ ] **Working agents of Antigravity**: Lists its open sessions too, with whether each works or waits for you, and lets you answer them.
+- [ ] **Exact word on whether Codex waits**: Uses its own hooks, when you turn that on, because its records don't say when it waits for you.
 
 ## 0.5: Claude extras
 

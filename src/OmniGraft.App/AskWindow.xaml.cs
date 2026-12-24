@@ -1,0 +1,87 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace OmniGraft.App;
+
+/// <summary>One question of Claude Code, in the corner of the screen. It takes no keyboard from what the person is at, and each question
+/// gets a window of its own, so that none can take the place of another under the mouse.</summary>
+internal partial class AskWindow : Window
+{
+    internal static readonly TimeSpan Lock = TimeSpan.FromSeconds(1);
+    private readonly AskModel model;
+    /// How far down it was seen without a gap.
+    private double seen;
+
+    public AskWindow(AskModel model, int others)
+    {
+        DataContext = this.model = model;
+        InitializeComponent();
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(480 * TextSize.Scale, area.Width);
+        MaxHeight = Math.Min(620 * TextSize.Scale, area.Height);
+        SizeChanged += (_, _) => (Left, Top) = (Math.Max(area.Left, area.Right - ActualWidth - 12), Math.Max(area.Top, area.Bottom - ActualHeight - 12));
+        SayOthers(others);
+        // Only within this window. Real focus would take the keyboard from another window of ours.
+        FocusManager.SetFocusedElement(this, Scroller);
+        Loaded += (_, _) => MainWindow.Announce(AccountText);
+        // Only from when it can be seen.
+        ContentRendered += (_, _) =>
+        {
+            var timer = new DispatcherTimer { Interval = Lock };
+            timer.Tick += (_, _) => { timer.Stop(); model.Unlock(); };
+            timer.Start();
+            Look();
+            var said = model.Hint;
+            model.PropertyChanged += (_, _) =>
+            {
+                if (model.Hint == said) return;
+                said = model.Hint;
+                if (said.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => MainWindow.Announce(HintText));
+            };
+        };
+    }
+
+    /// A dialog of ours turns off all other windows of ours, but a question can't wait for it.
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var window = new WindowInteropHelper(this).Handle;
+        HwndSource.FromHwnd(window)!.AddHook((nint _, int message, nint enabled, nint _, ref bool _) =>
+        {
+            if (message == 0x000A && enabled == 0) Dispatcher.BeginInvoke(() => EnableWindow(window, true)); // WM_ENABLE
+            return 0;
+        });
+    }
+
+    [DllImport("user32.dll")] private static extern bool EnableWindow(nint window, bool enabled);
+
+    public void SayOthers(int others) => (OthersText.Text, OthersText.Visibility) = ($"{others} more {(others == 1 ? "question waits" : "questions wait")} after this one.", others > 0 ? Visibility.Visible : Visibility.Collapsed);
+
+    private void Scrolled(object sender, ScrollChangedEventArgs e) => Look();
+
+    /// Jumping to the end doesn't count for what was jumped over.
+    private void Look()
+    {
+        if (!IsLoaded || Scroller.ViewportHeight <= 0) return;
+        if (Scroller.VerticalOffset <= seen + 1) seen = Math.Max(seen, Scroller.VerticalOffset + Scroller.ViewportHeight);
+        if (seen >= Scroller.ExtentHeight - 1) model.SeenAll();
+    }
+
+    private void Allow(object sender, RoutedEventArgs e) => model.Allow();
+    private void Deny(object sender, RoutedEventArgs e) => model.Deny();
+    private void HandBack(object sender, RoutedEventArgs e) => model.HandBack();
+
+    /// Closing it is no answer.
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        model.HandBack();
+        base.OnClosing(e);
+    }
+}

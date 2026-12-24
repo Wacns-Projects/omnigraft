@@ -451,4 +451,26 @@ public sealed class HookFileTests : IDisposable
         Assert.Equal("{}", Text);
         Assert.Empty(Kept);
     }
+
+    [Fact]
+    public void An_account_that_leaves_takes_its_entry_along()
+    {
+        var store = new AccountStore(Path.Combine(root, "own"));
+        var leaves = store.Add(Provider.Claude, "leaves");
+        new HookFile(store, Program, HookFile.InstanceOf(store.Root), _ => { }).Add(leaves);
+        Assert.Contains("PermissionRequest", File.ReadAllText(HookFile.FileOf(leaves)));
+        store.Remove(Provider.Claude, "leaves", deleteData: false);
+        Assert.False(File.Exists(HookFile.FileOf(leaves)));
+    }
+
+    [Fact]
+    public void Settings_without_our_entry_do_not_stop_an_account_from_leaving()
+    {
+        var store = new AccountStore(Path.Combine(root, "own"));
+        var file = HookFile.FileOf(store.Add(Provider.Claude, "leaves"));
+        Files.WriteAtomic(file, "{ broken");
+        store.Remove(Provider.Claude, "leaves", deleteData: false);
+        Assert.Equal("{ broken", File.ReadAllText(file));
+        Assert.DoesNotContain(store.All(), a => a.Name == "leaves");
+    }
 }

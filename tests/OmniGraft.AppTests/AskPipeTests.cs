@@ -34,7 +34,7 @@ public sealed class AskPipeTests : IDisposable
     private static string Asked(string tool = "Bash", string input = "{\"command\":\"echo h\u00e9llo\"}", string mode = "default", string more = "") =>
         $"{{\"hook_event_name\":\"PermissionRequest\",\"session_id\":\"s-1\",\"transcript_path\":\"C:\\\\secret.jsonl\",\"cwd\":\"C:\\\\work\",\"permission_mode\":\"{mode}\",\"tool_name\":\"{tool}\",\"tool_input\":{input}{more}}}";
 
-    private AskPipe Pipe(Func<HookRequest, CancellationToken, Task<HookAnswer>> ask, string? helper = null) => new(HookCall.PipeName(instance), helper ?? Me, id => id == HomeId ? home : null, ask);
+    private AskPipe Pipe(Func<Asked, CancellationToken, Task<HookAnswer>> ask, string? helper = null) => new(HookCall.PipeName(instance), helper ?? Me, id => Task.FromResult(id == HomeId ? home : null), ask);
     private AskPipe Pipe(HookAnswer answer) => Pipe((_, _) => Task.FromResult(answer));
 
     private async Task<string> Call(string asked, string? app = null, string? homeId = null, TimeSpan? patience = null)
@@ -56,7 +56,7 @@ public sealed class AskPipeTests : IDisposable
         Session("waiting");
         HookRequest? got = null;
         var answer = new HookAnswer(HookDecision.Allow);
-        using var pipe = Pipe((r, _) => { got = r; return Task.FromResult(answer); });
+        using var pipe = Pipe((r, _) => { got = r.Request; return Task.FromResult(answer); });
         await Ready();
         Assert.Equal("""{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}""", await Call(Asked(more: ",\"agent_type\":\"Explore\",\"mcp_server\":{\"name\":\"files\",\"source\":\"project\"}")));
         Assert.Equal(("s-1", "Bash", @"C:\work", "Explore", "files", "project"), (got!.Session, got.Tool, got.Folder, got.Helper, got.Server, got.Source));

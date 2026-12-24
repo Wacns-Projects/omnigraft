@@ -1,0 +1,229 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+internal enum AskKind { Permission, Questions, Plan }
+
+/// <summary>One part of what is asked for, as it is shown.</summary>
+internal sealed record AskField(string Name, string Text);
+
+/// <summary>One choice of a question. Of a single choice, only one can be on.</summary>
+internal sealed class AskOption(AskQuestion question, string label, string about, string preview) : Observable
+{
+    private bool isChosen;
+    public string Label => label;
+    public string Shown => AskModel.Marked(label);
+    public string About => AskModel.Marked(about);
+    /// A sketch or some code that tells it from the others.
+    /// Its gaps draw something, and wrap where they are too wide for the window.
+    public string Preview => AskModel.Marked(preview, gap: 200);
+    /// Buttons of one group turn each other off, also those that aren't shown because several can be chosen.
+    public string Group { get; } = question.IsMultiple ? Guid.NewGuid().ToString("N") : question.Group;
+    public int Length => label.Length + about.Length + preview.Length;
+    public bool IsSingle => !question.IsMultiple;
+    public bool IsMultiple => question.IsMultiple;
+    public bool IsChosen { get => isChosen; set { Set(ref isChosen, value); question.Chosen(this); } }
+}
+
+internal sealed class AskQuestion
+{
+    private readonly Action changed;
+    public string Text { get; }
+    public string Shown => AskModel.Marked(Text);
+    /// A word or two on what it is about.
+    public string Header { get; }
+    public string Group { get; } = Guid.NewGuid().ToString("N");
+    public bool IsMultiple { get; }
+    public IReadOnlyList<AskOption> Options { get; }
+    public string Hint => IsMultiple ? "You can choose several." : "";
+    /// Claude Code wants several joined like this.
+    public string Answer => string.Join(", ", Options.Where(o => o.IsChosen).Select(o => o.Label));
+
+    public AskQuestion(string text, string header, bool isMultiple, IEnumerable<(string Label, string About, string Preview)> options, Action changed)
+    {
+        (Text, Header, IsMultiple, this.changed) = (text, AskModel.Marked(header, 100), isMultiple, changed);
+        Options = options.Select(o => new AskOption(this, o.Label, o.About, o.Preview)).ToList();
+    }
+
+    public void Chosen(AskOption option)
+    {
+        if (!IsMultiple && option.IsChosen) foreach (var other in Options.Where(o => o != option && o.IsChosen)) other.IsChosen = false;
+        changed();
+    }
+}
+
+/// <summary>What Claude Code asks for, and the person's answer. Everything that comes from the agent is shown as it is, with what
+/// can't be seen marked, and nothing can be allowed in the first second or before all of it was on screen.</summary>
+internal sealed class AskModel : Observable
+{
+    /// More than anybody reads.
+    internal const int Longest = 200_000;
+    private readonly HookRequest request;
+    private readonly TaskCompletionSource<HookAnswer> answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool isUnlocked, isSeen;
+    private string feedback = "";
+
+    public AskKind Kind { get; }
+    public string Title => Kind switch { AskKind.Questions => "Claude has a question for you", AskKind.Plan => "Claude has a plan", _ => "Claude asks for permission" };
+    public string Heading => Kind switch { AskKind.Questions => "", AskKind.Plan => "This is what it wants to do:", _ => $"It wants to use {Marked(request.Tool, 200)}:" };
+    /// For a screen reader, because the window takes no focus that would make it read the title.
+    public string Spoken => string.Join(" ", new[] { Title + ".", AccountLine + ".", Heading }.Where(t => t.Length > 0));
+    /// Beside what the agent wrote, and never mixed with it.
+    public string AccountLine { get; }
+    public string FolderLine { get; }
+    public string HelperLine { get; }
+    public string ServerLine { get; }
+    public string SecretLine { get; }
+    public IReadOnlyList<AskField> Fields { get; } = [];
+    public IReadOnlyList<AskQuestion> Questions { get; } = [];
+    public bool HasQuestions => Kind == AskKind.Questions;
+    public bool IsPlan => Kind == AskKind.Plan;
+    public bool IsTooLong { get; }
+
+    public string AllowText => Kind switch { AskKind.Questions => "Send answers", AskKind.Plan => "Approve plan", _ => "Allow once" };
+    public string DenyText => Kind == AskKind.Plan ? "Keep planning" : "Deny";
+    public bool CanDeny => isUnlocked;
+    public bool HasDeny => Kind != AskKind.Questions;
+    public bool CanAllow => isUnlocked && isSeen && !IsTooLong && !HasFeedback && Questions.All(q => q.Answer.Length > 0);
+    /// Why the answer isn't possible yet, beside its button.
+    public string Hint => IsTooLong ? "This is too long to show here in full. Answer in Claude." : !isSeen ? "Scroll through all of it first." : Kind switch
+    {
+        AskKind.Questions when !CanAllow && isUnlocked => "Answer each question first.",
+        AskKind.Plan when HasFeedback => $"What you wrote goes along with “{DenyText}”. Clear it to approve the plan.",
+        AskKind.Plan => "Once approved, Claude goes on by itself and may change files.",
+        _ => "",
+    };
+    /// What the agent is told when the plan isn't good yet.
+    public string Feedback { get => feedback; set { feedback = value; Changed(nameof(CanAllow)); Changed(nameof(Hint)); } }
+    private bool HasFeedback => !string.IsNullOrWhiteSpace(feedback);
+    public Task<HookAnswer> Answered => answered.Task;
+    /// The person approved, but the plan is another one by now, so Claude Code still waits.
+    public bool CouldNotApprove { get; private set; }
+    /// Claude Code doesn't say which of several it got an answer to.
+    public string SeveralLine { get; private set; } = "";
+    public void IsOneOfSeveral()
+    {
+        SeveralLine = "Claude Code asked several things at once. If you already answered this one there, your answer here changes nothing.";
+        Changed(nameof(SeveralLine));
+    }
+
+    private AskModel(HookRequest request, AskKind kind, string account)
+    {
+        (this.request, Kind) = (request, kind);
+        AccountLine = $"Account: {Marked(account, 100)}";
+        FolderLine = request.Folder.Length > 0 ? $"Folder: {Marked(request.Folder, 300)}" : "";
+        HelperLine = request.Helper.Length > 0 ? $"Asked by a helper agent of the kind “{Marked(request.Helper, 100)}”" : "";
+        ServerLine = !request.Tool.StartsWith("mcp__") ? "" : request.Server.Length > 0 && request.Source.Length > 0
+            ? $"From the MCP server “{Marked(request.Server, 100)}”, set up in: {Marked(request.Source, 100)}" : "From an MCP server. Claude Code doesn’t say where that comes from.";
+        if (kind == AskKind.Questions) Questions = Read(request.Input, () => { Changed(nameof(CanAllow)); Changed(nameof(Hint)); })!;
+        else Fields = kind == AskKind.Plan ? [new("Plan", request.Input.GetProperty("plan").GetString()!)] : request.Input.EnumerateObject().Select(p => new AskField(p.Name, p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : Written(p.Value))).ToList();
+        IsTooLong = Fields.Sum(f => (long)f.Text.Length) > Longest;
+        var secrets = kind == AskKind.Permission && !IsTooLong ? Fields.SelectMany(f => AgentGuard.SecretsIn(f.Text)).Distinct(StringComparer.OrdinalIgnoreCase).Take(5).ToList() : [];
+        SecretLine = secrets.Count > 0 ? $"Names a file that can hold secrets: {Marked(string.Join(", ", secrets), 300)}" : "";
+        Fields = IsTooLong ? [] : Fields.Select(f => new AskField(Marked(f.Name, 100), Marked(f.Text))).ToList();
+    }
+
+    /// Null when it is nothing that can be shown and answered faithfully here.
+    public static AskModel? Of(HookRequest request, string account) => request.Tool switch
+    {
+        "AskUserQuestion" => Read(request.Input, () => { }) is null ? null : new(request, AskKind.Questions, account),
+        "ExitPlanMode" => request.Input.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(plan.GetString()) ? new(request, AskKind.Plan, account) : null,
+        _ => new(request, AskKind.Permission, account),
+    };
+
+    private static List<AskQuestion>? Read(JsonElement input, Action changed)
+    {
+        static string? Text(JsonElement of, string name) => of.ValueKind == JsonValueKind.Object && of.TryGetProperty(name, out var its) && its.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(its.GetString()) ? its.GetString() : null;
+        if (!input.TryGetProperty("questions", out var all) || all.ValueKind != JsonValueKind.Array || all.GetArrayLength() is 0 or > 10) return null;
+        var read = new List<AskQuestion>();
+        foreach (var its in all.EnumerateArray())
+        {
+            if (Text(its, "question") is not { } question || !its.TryGetProperty("options", out var options) || options.ValueKind != JsonValueKind.Array || options.GetArrayLength() is 0 or > 20) return null;
+            var labels = options.EnumerateArray().Select(o => (Label: Text(o, "label") ?? "", About: Text(o, "description") ?? "", Preview: Text(o, "preview") ?? "")).ToList();
+            // Answers go by the words, so those have to be there and differ.
+            if (labels.Any(l => l.Label.Length == 0) || labels.DistinctBy(l => l.Label).Count() < labels.Count || read.Any(r => r.Text == question)) return null;
+            read.Add(new(question, Text(its, "header") ?? "", its.TryGetProperty("multiSelect", out var several) && several.ValueKind == JsonValueKind.True, labels, changed));
+        }
+        return read.Sum(q => q.Text.Length + q.Options.Sum(o => o.Length)) > Longest ? null : read;
+    }
+
+    private static readonly JsonSerializerOptions Spread = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static string Written(JsonElement value) => JsonSerializer.Serialize(value, Spread);
+
+    /// A click that was meant for something else can't answer.
+    public void Unlock() { isUnlocked = true; Changed(""); }
+
+    /// All of it was on screen.
+    public void SeenAll() { if (isSeen) return; isSeen = true; Changed(""); }
+
+    public void Allow()
+    {
+        if (!CanAllow) return;
+        // Claude Code reads the plan from its file again, which somebody else may have changed meanwhile.
+        if (Kind == AskKind.Plan && !IsPlanAsShown()) { CouldNotApprove = true; Finish(HookAnswer.None); return; }
+        Finish(new(HookDecision.Allow, Answers: Kind == AskKind.Questions ? Questions.ToDictionary(q => q.Text, q => q.Answer) : null));
+    }
+
+    public void Deny()
+    {
+        if (!CanDeny || !HasDeny) return;
+        Finish(new(HookDecision.Deny, Kind != AskKind.Plan ? "" : HasFeedback ? $"The user wants to keep planning, and wrote in OmniGraft: {feedback.Trim()}" : "The user wants to keep planning."));
+    }
+
+    /// Claude Code goes on asking by itself.
+    public void HandBack() => Finish(HookAnswer.None);
+
+    private void Finish(HookAnswer answer) => answered.TrySetResult(answer);
+
+    private bool IsPlanAsShown()
+    {
+        if (!request.Input.TryGetProperty("planFilePath", out var its) || its.ValueKind != JsonValueKind.String) return true;
+        var file = its.GetString()!;
+        // Not one on another PC, which would be told who asks.
+        if (!Path.IsPathFullyQualified(file) || file.StartsWith(@"\\") || file.StartsWith("//")) return false;
+        try { return new FileInfo(file).Length <= 4 * Longest && File.ReadAllText(file).ReplaceLineEndings("\n").Trim() == request.Input.GetProperty("plan").GetString()!.ReplaceLineEndings("\n").Trim(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+    }
+
+    /// The text with everything named that couldn't be seen, or that changes how the rest looks. Long gaps are folded, so that nothing hides behind one.
+    internal static string Marked(string text, int longest = int.MaxValue, int gap = 20)
+    {
+        var (all, spaces, tabs) = (new StringBuilder(), 0, false);
+        void Gap()
+        {
+            if (spaces > gap) all.Append($"⟨{spaces} {(tabs ? "spaces and tabs" : "spaces")}⟩"); else if (spaces > 0) all.Append(' ', spaces);
+            (spaces, tabs) = (0, false);
+        }
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var empty = 0;
+            while (i + empty < lines.Length && lines[i + empty].All(c => c is ' ' or '\t')) empty++;
+            if (i > 0) all.Append('\n');
+            if (empty > 3) { all.Append($"⟨{empty} empty lines⟩"); i += empty - 1; continue; }
+            foreach (var rune in lines[i].EnumerateRunes())
+            {
+                if (rune.Value is ' ') { spaces++; continue; }
+                if (rune.Value is '\t') { spaces += 4; tabs = true; continue; }
+                Gap();
+                if (IsHidden(rune)) all.Append($"⟨U+{rune.Value:X4}⟩"); else all.Append(rune);
+            }
+            Gap();
+            if (all.Length > longest) break;
+        }
+        // Names stay on one line, so that they can't look like a line of ours.
+        if (longest == int.MaxValue) return all.ToString();
+        all.Replace('\n', '⏎');
+        return all.Length > longest ? all.ToString(0, char.IsHighSurrogate(all[longest - 2]) ? longest - 2 : longest - 1) + "…" : all.ToString();
+    }
+
+    private static bool IsHidden(Rune rune) => Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator
+            or UnicodeCategory.SpaceSeparator or UnicodeCategory.PrivateUse or UnicodeCategory.OtherNotAssigned or UnicodeCategory.Surrogate
+        // Letters without a shape, half a character, and signs that only change the one before.
+        || rune.Value is 0x115F or 0x1160 or 0x3164 or 0xFFA0 or 0x2800 or 0xFFFD or 0x034F or (>= 0xFE00 and <= 0xFE0E) or (>= 0xE0100 and <= 0xE01EF);
+}

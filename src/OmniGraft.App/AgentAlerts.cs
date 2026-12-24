@@ -14,11 +14,19 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     /// Those that finished and weren't looked at since.
     private readonly HashSet<string> unseen = [];
     /// Finding a window takes a moment, and a session stays in its own. 0 when none was found. One of Codex is told only from all the processes of Codex, so those are in the key.
-    private readonly Dictionary<(string Key, string Processes), (nint Window, int Look)> windows = [];
+    private readonly Dictionary<(string Key, string Processes), (nint Window, DateTimeOffset Found)> windows = [];
     private readonly Dictionary<nint, AgentState> marked = [];
-    private const int LooksUntilFoundAgain = 75;
-    private int looks;
-    private bool looking;
+    /// One whose question is shown in a window of ours needs no notification about it.
+    public Func<Agent, bool> IsAsking { get; init; } = _ => false;
+    /// It can still be on the way, because the command that brings it needs a moment.
+    public Func<Agent, bool> MayAsk { get; init; } = _ => false;
+    public TimeSpan Moment { get; init; } = TimeSpan.FromSeconds(2.5);
+    /// Some looks come right after another, so their number says nothing about the time.
+    private static readonly TimeSpan UntilFoundAgain = TimeSpan.FromMinutes(5);
+    public Func<DateTimeOffset> Now { get; init; } = () => DateTimeOffset.UtcNow;
+    private bool looking, again;
+    /// Those that wait and may be seen to in a window of ours, with when to tell of them otherwise.
+    private readonly Dictionary<string, (Agent Agent, long Due)> held = [];
 
     /// The last warning about each session, by its key. It stays until the session ends.
     private readonly Dictionary<string, string> warnings = [];
@@ -32,8 +40,15 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
 
     public async Task LookAsync()
     {
-        if (looking || quit.IsCancellationRequested) return;
-        if (wanted() == default) { known = null; unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); Name(""); return; }
+        if (quit.IsCancellationRequested) return;
+        // What changed after that look began may not be in it.
+        if (looking) { again = true; return; }
+        do { again = false; await LookOnceAsync(); } while (again && !quit.IsCancellationRequested);
+    }
+
+    private async Task LookOnceAsync()
+    {
+        if (wanted() == default) { known = null; held.Clear(); unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); Name(""); return; }
         looking = true;
         try
         {
@@ -52,12 +67,32 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
                 warnings[its.Key] = string.Join("; ", its.Select(w => w.Text));
                 warned.Add(agent);
             }
-            Tell(look.News.Where(a => a.State == AgentState.Waiting ? wishes.Waits : wishes.Done).ToList(), warned);
+            var news = look.News.Where(a => a.State == AgentState.Waiting ? wishes.Waits : wishes.Done).ToList();
+            var later = news.Where(a => a.State == AgentState.Waiting && (MayAsk(a) || IsAsking(a))).ToList();
+            foreach (var agent in later) held[agent.Key] = (agent, Environment.TickCount64 + (long)Moment.TotalMilliseconds);
+            Tell([.. news.Except(later), .. Due()], warned);
+            if (later.Count > 0) _ = TellLaterAsync();
         }
         catch (OperationCanceledException) { }
         // The next look can go well, and finds what this one missed.
         catch (Exception e) when (e is not OutOfMemoryException) { }
         finally { looking = false; }
+    }
+
+    private async Task TellLaterAsync()
+    {
+        try { await Task.Delay(Moment + TimeSpan.FromMilliseconds(50), quit); }
+        catch (OperationCanceledException) { return; }
+        Tell(Due(), []);
+    }
+
+    /// Those that still wait although no window of ours shows them, or does so no more. One that the person dealt with there stays held until its wait is over.
+    private List<Agent> Due()
+    {
+        foreach (var (key, its) in held.ToList()) if (!wanted().Waits || known?.GetValueOrDefault(key) is not { State: AgentState.Waiting } now || now.Since != its.Agent.Since) held.Remove(key);
+        var due = held.Values.Where(h => h.Due <= Environment.TickCount64 && !IsAsking(h.Agent)).Select(h => h.Agent).ToList();
+        foreach (var agent in due) held.Remove(agent.Key);
+        return due;
     }
 
     /// Name is null when nothing can be said, such as while OmniGraft itself is in front.
@@ -66,14 +101,14 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         // Its turn is over when only a command in the background still runs.
         var agents = backend.Agents(all, quit).Select(a => a.IsBackground ? a with { State = AgentState.Idle } : a).ToList();
         var (front, isUsed) = backend.Front();
-        looks++;
+        var now = Now();
         string? codex = null;
         nint WindowOf(Agent agent)
         {
             var key = (agent.Key, agent.Process > 0 ? $"{agent.Process}" : codex ??= string.Join(' ', backend.CodexProcesses()));
-            if (windows.TryGetValue(key, out var its) && looks - its.Look < LooksUntilFoundAgain) return its.Window;
+            if (windows.TryGetValue(key, out var its) && (now - its.Found).Duration() < UntilFoundAgain) return its.Window;
             var window = backend.WindowOf(agent) ?? 0;
-            windows[key] = (window, looks);
+            windows[key] = (window, now);
             return window;
         }
         bool IsInUse(Agent agent) => isUsed && front != 0 && WindowOf(agent) == front;
@@ -83,7 +118,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         var news = known is null ? [] : agents.Where(a => IsNews(a, known.TryGetValue(a.Key, out var was) ? was : null)).ToList();
         var states = agents.ToDictionary(a => a.Key);
         news.RemoveAll(IsWatched);
-        foreach (var gone in windows.Where(w => !states.ContainsKey(w.Key.Key) || looks - w.Value.Look >= LooksUntilFoundAgain).Select(w => w.Key).ToList()) windows.Remove(gone);
+        foreach (var gone in windows.Where(w => !states.ContainsKey(w.Key.Key) || (now - w.Value.Found).Duration() >= UntilFoundAgain).Select(w => w.Key).ToList()) windows.Remove(gone);
 
         unseen.UnionWith(news.Where(a => a.State == AgentState.Idle).Select(a => a.Key));
         unseen.RemoveWhere(k => !states.TryGetValue(k, out var its) || its.State != AgentState.Idle);

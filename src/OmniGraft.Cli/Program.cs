@@ -63,6 +63,7 @@ static async Task<int> Dispatch(string[] args)
         case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));
         case "export": RefuseTypedPassword(rest); return Export(Read(rest, "omnigraft export <file> [<app> [<name>]] [--with-logins]", 1, 3, "--with-logins"));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
+        case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
         case "agents": return Agents(Read(rest, "omnigraft agents [--json]", 0, 0, "--json"));
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
@@ -410,6 +411,23 @@ static int Rename(Input input)
     Console.WriteLine($"Renamed '{input.Words[1]}' to {Title(renamed)}.");
     if (!renamed.LimitsOnly) Console.WriteLine($"A desktop shortcut with the old name no longer works. To make a new one, run '{Command("shortcut", renamed)}'.");
     return 0;
+}
+
+static int Hooks(Input input)
+{
+    if (input.Words.Length > 0 && !input.Words[0].Equals("remove", StringComparison.OrdinalIgnoreCase)) throw new UsageError("Use: omnigraft hooks [remove]");
+    var store = Store();
+    var hooks = new HookFile(store, Environment.ProcessPath!, HookFile.InstanceOf(store.Root));
+    if (input.Words.Length == 0)
+    {
+        var all = store.All().Where(a => a is { Provider: Provider.Claude, LimitsOnly: false }).Select(a => (Account: a, Look: hooks.Look(a))).ToList();
+        WriteTable(["NAME", "ANSWERS IN OMNIGRAFT", "FILE"], all.Select(a => new[] { a.Account.Name, a.Look.State switch { HookState.Off => "off", HookState.On => a.Look.AllOff ? "on, but hooks are turned off" : "on", HookState.Elsewhere => "changed, or leads to another place", _ => a.Look.Problem ?? "can't be read" }, HookFile.FileOf(a.Account) }));
+        return 0;
+    }
+    var left = hooks.RemoveAll();
+    Console.WriteLine(left.Count == 0 ? "No settings of Claude Code have an entry of this OmniGraft any more." : "The entry is still in these files:");
+    foreach (var (file, problem) in left) Console.WriteLine($"  {file}: {problem}");
+    return left.Count == 0 ? 0 : 1;
 }
 
 static int Remove(Input input)

@@ -49,6 +49,8 @@ internal partial class SettingsWindow : Window
 
     private void ChooseLimits(object sender, RoutedEventArgs e) => new LimitsDialog(model) { Owner = this }.ShowDialog();
 
+    private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = this }.ShowDialog();
+
     private void ShowSignIns(object sender, RoutedEventArgs e) => new SignInsDialog(model) { Owner = this }.ShowDialog();
 
     private void ExportAccounts(object sender, RoutedEventArgs e) => new ExportAccountsDialog(model) { Owner = this }.ShowDialog();

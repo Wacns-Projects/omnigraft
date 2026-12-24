@@ -26,6 +26,9 @@ Accounts are kept apart so they can be used side by side. This is not a security
 barrier: any program running as your Windows user can read every account's files.
 Anyone who can sign in to your Windows account can use them too.
 
+**Settings > Agents > Answer Claude Code here** lets you allow what an agent wants to run. A program running as your
+Windows user can fake such a question, or an answer to one. It could change the settings of Claude Code just as well.
+
 Antigravity sign-ins for extra accounts are kept in a file and not in Windows
 Credential Manager. Do not share, sync or upload `%USERPROFILE%\.omnigraft`.
 
