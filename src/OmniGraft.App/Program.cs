@@ -229,12 +229,14 @@ internal sealed class Session
             model.SaveSettings();
             tray.Tell("OmniGraft is still running", "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
         };
-        model.PlaySound = Tray.Play;
+        model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
+        model.StopSound = () => _ = Sounds.Windows.Stop();
+        model.IsInFront = () => app.Windows.OfType<Window>().Any(w => w.IsActive && (w == window || w.Owner == window));
         // What it is about is on that page. An update is told on every page.
         model.Alert += (title, text) =>
         {
             var about = model.AlertIsAbout;
-            tray.Tell(title, text, WindowsSounds.PathOf(model.Settings.LimitSound), () => { Show(); if (about == Place.Agents) window.ShowAgents(); else window.GoTo(about); });
+            tray.Tell(title, text, model.LimitSoundPath, () => { Show(); if (about == Place.Agents) window.ShowAgents(); else window.GoTo(about); });
         };
         Every(TimeSpan.FromSeconds(15), () => { model.TellHeld(); return Task.CompletedTask; });
         model.AgentAlerts.Told += (title, text, agents) =>
@@ -314,7 +316,7 @@ internal sealed class Session
         if (current is null || quitting) return;
         question = new(current, model.Asks.Others);
         question.Show();
-        Tray.Play(model.Heard(model.Settings.AgentSound));
+        model.PlaySound(model.Heard(model.Settings.AgentSound));
     }
 
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
@@ -430,7 +432,7 @@ internal static class Screenshot
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
-            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
+            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
@@ -476,6 +478,14 @@ internal static class Screenshot
     private static PageWindow Setup(MainModel model) { model.Dictation.ExampleSetup(); return new(SettingsPage.AtDictation(model)); }
 
     private static MainModel Several(MainModel model) { (model.TrayShows, model.TrayStyle) = (Settings.SeveralAccounts, TrayStyle.Ring); return model; }
+
+    /// With a sound file that is gone, and a notification that waits.
+    private static MainModel Held(MainModel model)
+    {
+        (model.Settings.LimitSound, model.Settings.LimitSoundFile, model.QuietInFront, model.IsInFront) = (WindowsSounds.Own, @"C:\Sounds\bell.wav", true, () => true);
+        model.Quiet.Hold("Claude usage is low", "work: 5-hour limit, 6% left.", keep: true, aboutLimit: true);
+        return model;
+    }
 
     private static MainWindow ShownAt(MainWindow window, Func<SettingsPage, SettingCategory> category)
     {

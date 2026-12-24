@@ -59,6 +59,10 @@ internal sealed class Settings
     public int QuietTo { get; set; } = 7 * 60;
     /// Notifications that wait for the end of the quiet hours.
     public List<HeldNotice> Held { get; set; } = [];
+    /// Holds notifications about limits back while OmniGraft is in front.
+    public bool QuietInFront { get; set; }
+    /// The path of the person's own sound for them, also while another one is chosen.
+    public string LimitSoundFile { get; set; } = "";
     /// The person's own program for limit events. It is chosen in the window only: no file, link or option brings one.
     public bool RunsCommand { get; set; }
     public string CommandProgram { get; set; } = "";
@@ -163,6 +167,8 @@ internal sealed class Settings
         settings.WarnOfWords ??= "";
         settings.OwnLevels = (settings.OwnLevels ?? []).Where(l => l is { Account: not null } && Levels.Choices.Contains(l.Below)).ToList();
         if (settings.LimitSound is null || !WindowsSounds.IsKnown(settings.LimitSound)) settings.LimitSound = "";
+        settings.LimitSoundFile ??= "";
+        if (settings.LimitSound == WindowsSounds.Own && settings.LimitSoundFile.Length == 0) settings.LimitSound = "";
         // The window offers every half hour.
         if (settings.QuietFrom is < 0 or >= 1440 || settings.QuietFrom % 30 != 0) settings.QuietFrom = 22 * 60;
         if (settings.QuietTo is < 0 or >= 1440 || settings.QuietTo % 30 != 0) settings.QuietTo = 7 * 60;

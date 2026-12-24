@@ -47,10 +47,11 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); _ = model.LookForCommandAsync(); return; }
+            if (IsVisible) { ShowTrayChoices(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); return; }
             Keep();
             LogProblem.Text = "";
         };
+        model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
         SizeChanged += (_, _) => Fit();
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
         CategoryList.SelectedIndex = 0;
@@ -161,6 +162,20 @@ internal partial class SettingsPage : AppPage
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav", InitialDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media") };
         if (dialog.ShowDialog(Host) == true) model.AgentSound = dialog.FileName;
+    }
+
+    private async void ChooseLimitSound(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Sound (*.wav)|*.wav" };
+        if (dialog.ShowDialog(Host) == true) await TakeSoundAsync(dialog.FileName);
+    }
+
+    internal async Task TakeSoundAsync(string path)
+    {
+        await model.ChooseSoundFileAsync(path);
+        LimitSoundChoice.ItemsSource = model.LimitSoundChoices;
+        LimitSoundChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+        if (model.LimitSoundState.Length > 0) MainWindow.Announce(LimitSoundState);
     }
 
     private async void ShowLog(object sender, RoutedEventArgs e)

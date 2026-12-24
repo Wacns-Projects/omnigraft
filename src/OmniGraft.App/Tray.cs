@@ -112,15 +112,7 @@ internal sealed class Tray : IDisposable
         sound = model.Heard(sound);
         // Without a way to be quiet, the usual sound is better than no notification.
         if (sound.Length == 0 || !Quietly(icon, title, text)) { icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None); return; }
-        Play(sound);
-    }
-
-    /// The sound is as in Settings.AgentSound. It plays on another thread. A file that is gone, or isn't a sound, is left out.
-    public static void Play(string sound)
-    {
-        if (sound == Settings.Silent) return;
-        if (sound.Length == 0) { System.Media.SystemSounds.Asterisk.Play(); return; }
-        _ = Task.Run(() => { try { using var player = new System.Media.SoundPlayer(sound); player.PlaySync(); } catch (Exception) { } });
+        _ = Sounds.Windows.Play(sound);
     }
 
     /// Windows Forms can't show one without a sound, so Windows is asked directly, for the same icon.

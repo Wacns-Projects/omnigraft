@@ -6,6 +6,8 @@ namespace OmniGraft.App;
 /// <summary>The sounds that come with Windows, by file name. A choice of one is never a path.</summary>
 internal static class WindowsSounds
 {
+    /// Stands for the person's own file, whose path is a setting of its own.
+    public const string Own = "own";
     private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Media");
     private static readonly (string File, string Name)[] All =
     [
@@ -14,7 +16,7 @@ internal static class WindowsSounds
         ("Alarm01.wav", "Alarm"), ("Ring01.wav", "Ring"),
     ];
 
-    public static bool IsKnown(string sound) => sound is "" or Settings.Silent || All.Any(s => s.File == sound);
+    public static bool IsKnown(string sound) => sound is "" or Settings.Silent or Own || All.Any(s => s.File == sound);
 
     /// Those that this Windows has, and the chosen one.
     public static IReadOnlyList<Choice<string>> Choices(string chosen) =>
@@ -23,7 +25,7 @@ internal static class WindowsSounds
         .. All.Where(s => s.File == chosen || File.Exists(Path.Combine(Folder, s.File))).Select(s => new Choice<string>(s.File, s.Name)),
     ];
 
-    /// As Tray takes it.
+    /// As Sounds takes it.
     public static string PathOf(string sound) => sound is "" or Settings.Silent ? sound : Path.Combine(Folder, sound);
 
     /// To hear a choice without a notification. The usual sound is the one chosen in Windows, and "" when that is none.
