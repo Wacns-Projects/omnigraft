@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.1
+
+- **Settings > OmniGraft > Commands…** lists every copy of the commands `claude`, `codex` and `agy` on this PC: its version, how it was installed, and which one Windows and OmniGraft use.
+- Update a copy from there. After you agree, a terminal opens and runs the update its maker or package manager offers. OmniGraft never updates by itself.
+- With several copies, it says how to remove one. For a command that is missing, it shows its maker's line to install it.
+- `omnigraft commands` shows the same list in a terminal, and changes nothing.
+
 ## 0.5.0
 
 - When Claude updates itself, it closes all your accounts and comes back only as your main one. OmniGraft now opens the others again, as long as it is running.

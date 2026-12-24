@@ -53,6 +53,8 @@ internal partial class SettingsWindow : Window
 
     private void ShowSignIns(object sender, RoutedEventArgs e) => new SignInsDialog(model) { Owner = this }.ShowDialog();
 
+    private void ShowCommands(object sender, RoutedEventArgs e) => new CommandsDialog(model) { Owner = this }.ShowDialog();
+
     private void ExportAccounts(object sender, RoutedEventArgs e) => new ExportAccountsDialog(model) { Owner = this }.ShowDialog();
     private void ImportAccounts(object sender, RoutedEventArgs e) => new ImportAccountsDialog(model) { Owner = this }.ShowDialog();
 

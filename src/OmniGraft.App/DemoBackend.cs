@@ -242,6 +242,17 @@ internal class DemoBackend : IBackend
     public void Quit(Account account) => Close(account);
     public void CreateShortcut(Account account) { }
     public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
+    public IReadOnlyList<CommandCopy> FindCommands(Provider app) => app switch
+    {
+        Provider.Claude =>
+        [
+            new(app, @"C:\Users\you\AppData\Roaming\npm\claude.cmd", CommandSource.Npm) { IsOnPath = true, WindowsUses = true, Version = "2.1.301" },
+            new(app, @"C:\Users\you\.local\bin\claude.exe", CommandSource.Maker) { IsOnPath = true, OmniGraftUses = true, Version = "2.1.358" },
+        ],
+        Provider.ChatGpt => [new(app, @"C:\Users\you\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", CommandSource.Maker) { IsOnPath = true, WindowsUses = true, OmniGraftUses = true, Version = "0.163.0" }],
+        _ => [],
+    };
+    public Task UpdateCommandAsync(CommandCopy copy) => throw new GraftException("The demo updates nothing.");
     public ChatResume ResumeOf(Chat chat, string? folder = null) => chat.OnlyRead is { } why ? new(why) : chat.Folder.Length > 0 ? new(null, chat.Folder) { Note = ChatResume.NoteOf(chat) } : ChatResume.Of(chat);
     public string? ResumeCaution(Chat chat) => null;
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null) => OpenTerminal(signer ?? chat.Home);

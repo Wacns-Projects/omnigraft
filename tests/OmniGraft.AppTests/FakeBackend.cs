@@ -335,6 +335,10 @@ internal sealed class FakeBackend : IBackend
     public bool Stubborn { get; set; }
     public void Quit(Account account) => Open.Remove(account.Name);
     public void CreateShortcut(Account account) => throw new NotSupportedException();
+    public Dictionary<Provider, IReadOnlyList<CommandCopy>> Commands { get; } = [];
+    public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.GetValueOrDefault(app) ?? [];
+    public Func<CommandCopy, Task> Updating { get; set; } = _ => throw new NotSupportedException();
+    public Task UpdateCommandAsync(CommandCopy copy) => Updating(copy);
     public void OpenTerminal(Account account) => throw new NotSupportedException();
     public Func<Chat, ChatResume> Resuming { get; set; } = c => new(null, c.Folder);
     public ChatResume ResumeOf(Chat chat, string? folder = null) => folder is null ? Resuming(chat) : new(null, folder);

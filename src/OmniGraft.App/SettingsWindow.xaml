@@ -212,6 +212,10 @@
         </CheckBox>
 
         <TextBlock Text="OmniGraft" Style="{StaticResource Heading}" />
+        <DockPanel Style="{StaticResource Line}">
+          <Button x:Name="CommandsButton" DockPanel.Dock="Right" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
+          <TextBlock Text="See and update the commands claude, codex and agy" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+        </DockPanel>
         <CheckBox Content="_Start with Windows" IsChecked="{Binding StartsWithWindows}" />
         <CheckBox Content="Check for updates automaticall_y" IsChecked="{Binding ChecksForUpdates}" />
         <CheckBox IsChecked="{Binding DownloadsUpdates}" IsEnabled="{Binding ChecksForUpdates}"

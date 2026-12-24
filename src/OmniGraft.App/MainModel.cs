@@ -1455,6 +1455,25 @@ internal sealed class MainModel : Observable
                 : offers.All(o => !o.HasLogin) ? "" : " Now delete the file: it still holds the login, also in the Recycle Bin and in backups."));
     }
 
+    public Task<IReadOnlyList<CommandCopy>> FindCommandsAsync(Provider app) => Task.Run(() => backend.FindCommands(app));
+    private readonly Dictionary<Provider, (CommandCopy Copy, Task<string> Ended)> commandUpdates = [];
+    /// The update that still runs in a terminal. The window it was started from may be closed by now.
+    public (CommandCopy Copy, Task<string> Ended)? CommandUpdate(Provider app) => commandUpdates.TryGetValue(app, out var its) && !its.Ended.IsCompleted ? its : null;
+    /// Ends when the person closes the terminal. Hands back why it didn't open, or "".
+    public Task<string> UpdateCommandAsync(CommandCopy copy)
+    {
+        // Two at once could get in each other's way.
+        if (CommandUpdate(copy.App) is { } running) return running.Ended;
+        var ended = RunCommandUpdateAsync(copy);
+        commandUpdates[copy.App] = (copy, ended);
+        return ended;
+    }
+    private async Task<string> RunCommandUpdateAsync(CommandCopy copy)
+    {
+        try { await Task.Run(() => backend.UpdateCommandAsync(copy)); return ""; }
+        catch (Exception e) { return Problem.Describe(e, "The terminal couldn’t be opened."); }
+    }
+
     public Task<IReadOnlyList<string>> FindSignInsAsync() => Task.Run(backend.FindSignIns);
 
     /// Lists another tool's folder, to show the limits of the sign-in in it. Gives the account, or why not.

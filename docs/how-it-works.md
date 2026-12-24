@@ -69,6 +69,13 @@ they are now.
 Git and npm are pointed at your real `.gitconfig` and `.npmrc`. Anything saved in a
 linked folder is saved in the real one.
 
+## The commands
+
+**Settings > OmniGraft > Commands…** looks for `claude`, `codex` and `agy` in the folders of the `PATH` and in the places their makers install them to.
+It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
+The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
+It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
+
 ## Environment variables
 
 These are removed when OmniGraft starts an extra account, or a desktop app, because

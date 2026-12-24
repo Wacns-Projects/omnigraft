@@ -1,0 +1,202 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace OmniGraft.Core;
+
+/// <summary>What put a copy of claude, codex or agy on this PC.</summary>
+public enum CommandSource { Maker, Npm, WinGet, App, Unknown }
+
+/// <summary>One copy of a command. Windows uses the first one on the PATH.</summary>
+public sealed record CommandCopy(Provider App, string File, CommandSource Source)
+{
+    public bool IsOnPath { get; init; }
+    /// What a new terminal runs when only the name is typed.
+    public bool WindowsUses { get; init; }
+    public bool OmniGraftUses { get; init; }
+    public string? Version { get; init; }
+
+    private string Name => Apps.CliName(App);
+
+    /// For PowerShell, or null when only the person can know how it was installed.
+    public string? UpdateLine => Source switch
+    {
+        // The page of Codex gives the installer for this. 'codex update' does the same, but versions before 0.128 would take the word for a question to the model.
+        CommandSource.Maker => App == Provider.ChatGpt ? Commands.InstallLine(App) : (WindowsUses ? Name : $"& \"{File}\"") + " update",
+        CommandSource.Npm => $"npm install -g {NpmFolder} {NewestOfNpm}",
+        CommandSource.WinGet => $"winget upgrade {Commands.WinGetId(App)}",
+        _ => null,
+    };
+
+    // npm would otherwise take the copy in its usual folder, which can be another one.
+    private string NpmFolder => "--prefix " + Commands.Quoted(Path.GetDirectoryName(File)!);
+    private string NewestOfNpm => Commands.NpmPackage(App) + (App == Provider.Claude ? "@latest" : "");
+
+    /// The same for cmd.exe. A path never comes into this text, or a sign in it could begin another command.
+    internal string? UpdateForCmd => Source switch
+    {
+        CommandSource.Maker when App != Provider.ChatGpt => $"\"%{Commands.FileVariable}%\" update",
+        CommandSource.Npm => "npm install -g " + NewestOfNpm,
+        _ => UpdateLine,
+    };
+
+    /// For PowerShell, or null when the maker names no way.
+    public string? RemoveLine => (Source, App) switch
+    {
+        (CommandSource.Maker, Provider.Claude) => "Remove-Item -Path \"$env:USERPROFILE\\.local\\bin\\claude.exe\" -Force\r\nRemove-Item -Path \"$env:USERPROFILE\\.local\\share\\claude\" -Recurse -Force",
+        // From what Google's installer says when agy is there already.
+        (CommandSource.Maker, Provider.Antigravity) => "Remove-Item \"$env:LOCALAPPDATA\\agy\\bin\\agy.exe\" -Force",
+        (CommandSource.Npm, _) => $"npm uninstall -g {NpmFolder} {Commands.NpmPackage(App)}",
+        (CommandSource.WinGet, _) => "winget uninstall " + Commands.WinGetId(App),
+        _ => null,
+    };
+}
+
+/// <summary>Finds every copy of the commands of the makers, and knows the makers' own lines to install and update them.
+/// Nothing is asked on the internet, so whether a version is the newest isn't known here.</summary>
+public static class Commands
+{
+    internal const string FileVariable = "OMNIGRAFT_COMMAND";
+
+    // As on code.claude.com/docs/en/setup, learn.chatgpt.com/docs/codex/cli and github.com/google-antigravity/antigravity-cli, seen on 24 December 2026.
+    public static string InstallLine(Provider app) => app switch
+    {
+        Provider.Claude => "irm https://claude.ai/install.ps1 | iex",
+        Provider.ChatGpt => "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\"",
+        _ => "irm https://antigravity.google/cli/install.ps1 | iex",
+    };
+
+    public static string Page(Provider app) => app switch
+    {
+        Provider.Claude => "https://code.claude.com/docs/en/setup",
+        Provider.ChatGpt => "https://learn.chatgpt.com/docs/codex/cli",
+        _ => "https://antigravity.google/docs/cli/overview",
+    };
+
+    public static string Maker(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", _ => "Google" };
+
+    /// Google has none.
+    internal static string? NpmPackage(Provider app) => app switch { Provider.Claude => "@anthropic-ai/claude-code", Provider.ChatGpt => "@openai/codex", _ => null };
+    // Anthropic names its own. The others are what the public list of WinGet calls them.
+    internal static string WinGetId(Provider app) => app switch { Provider.Claude => "Anthropic.ClaudeCode", Provider.ChatGpt => "OpenAI.Codex", _ => "Google.AntigravityCLI" };
+
+    /// The PATH that a terminal opened now would get. Ours is as old as this program, and an installer may have changed it since.
+    public static string SavedPath() => string.Join(';', new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User }
+        .Select(t => Environment.GetEnvironmentVariable("PATH", t)).Where(p => !string.IsNullOrEmpty(p)));
+
+    /// Every copy, the one that Windows uses first. Programs that don't say their version in a file are asked for it, which takes a moment.
+    public static IReadOnlyList<CommandCopy> Find(Provider app, string path)
+    {
+        var name = Apps.CliName(app);
+        var endings = (Environment.GetEnvironmentVariable("PATHEXT") is { Length: > 0 } set ? set : ".COM;.EXE;.BAT;.CMD").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        // npm puts several files for one command into a folder, so only the one that Windows would take counts.
+        string? In(string folder) => endings.Select(e => Path.Combine(folder, name + e.ToLowerInvariant())).FirstOrDefault(File.Exists);
+
+        var found = new List<CommandCopy>();
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Add(string? file, bool isOnPath)
+        {
+            // Two folders can lead to the same file.
+            if (file is null || !known.Add(Files.Real(file))) return;
+            found.Add(new(app, file, SourceOf(app, file)) { IsOnPath = isOnPath, WindowsUses = isOnPath && found.Count == 0 });
+        }
+
+        foreach (var folder in path.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(f => Environment.ExpandEnvironmentVariables(f.Trim('"', ' '))).Where(Path.IsPathFullyQualified)) Add(In(folder), true);
+        foreach (var folder in new[] { Path.GetDirectoryName(Apps.OwnPlace(app))!, Path.Combine(Apps.Roaming, "npm"), Path.Combine(Apps.Local, "Microsoft", "WinGet", "Links"),
+                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WinGet", "Links") }) Add(In(folder), false);
+
+        // OmniGraft starts the program itself and not the script of npm.
+        var ours = Apps.FindCli(app);
+        bool IsOurs(CommandCopy copy) => ours is not null && (Files.Same(Files.Real(ours), Files.Real(copy.File)) || copy.Source == CommandSource.Npm && Files.IsInside(ours, Path.GetDirectoryName(copy.File)!));
+        if (ours is not null && !found.Any(IsOurs)) Add(ours, false);
+        return found.Select(c => c with { OmniGraftUses = IsOurs(c), Version = VersionOf(c) }).ToList();
+    }
+
+    private static CommandSource SourceOf(Provider app, string file)
+    {
+        bool Within(string part) => file.Contains(part, StringComparison.OrdinalIgnoreCase);
+        if (Files.Same(file, Apps.OwnPlace(app))) return CommandSource.Maker;
+        // First, because Node can come from WinGet, and then npm's commands are in a folder of WinGet.
+        if (PackageFile(app, file) is { } package && File.Exists(package)) return CommandSource.Npm;
+        if (Within(@"\WinGet\Links\") || Within(@"\WinGet\Packages\")) return CommandSource.WinGet;
+        if (Within(@"\WindowsApps\") || app == Provider.ChatGpt && Files.IsInside(file, Path.Combine(Apps.Local, "OpenAI", "Codex", "bin"))) return CommandSource.App;
+        return CommandSource.Unknown;
+    }
+
+    private static string? PackageFile(Provider app, string file) =>
+        NpmPackage(app) is { } package ? Path.Combine(Path.GetDirectoryName(file)!, "node_modules", package.Replace('/', '\\'), "package.json") : null;
+
+    private static string? VersionOf(CommandCopy copy)
+    {
+        try
+        {
+            if (copy.Source == CommandSource.Npm)
+            {
+                using var package = JsonDocument.Parse(File.ReadAllText(PackageFile(copy.App, copy.File)!));
+                return package.RootElement.TryGetProperty("version", out var said) && said.ValueKind == JsonValueKind.String ? Number(said.GetString()) : null;
+            }
+            var real = Files.Real(copy.File);
+            // A helper that only starts another program has a version of its own.
+            if (copy.Source != CommandSource.Unknown && Number(FileVersionInfo.GetVersionInfo(real).ProductVersion) is { } written) return written;
+            // Codex's installer names the folder after the version.
+            if (copy is { App: Provider.ChatGpt, Source: CommandSource.Maker } && Regex.Match(real, @"\\releases\\(\d+\.\d+\.\d+[^\\]*?)-(x86_64|aarch64)-", RegexOptions.IgnoreCase) is { Success: true } named) return named.Groups[1].Value;
+            return IsConsoleProgram(real) ? Ask(copy) : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or Win32Exception) { return null; }
+    }
+
+    /// Windows writes a fourth number that no maker uses, and only zeros when nobody gave one.
+    private static string? Number(string? text) => Regex.Match(text ?? "", @"\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?") is { Success: true, Value: not "0.0.0" } number ? number.Value : null;
+
+    private static string? Ask(CommandCopy copy)
+    {
+        var start = Launcher.StartInfo(Launcher.CliPlan(Account.Default(copy.App), copy.File, ["--version"]));
+        (start.CreateNoWindow, start.RedirectStandardOutput, start.RedirectStandardError, start.RedirectStandardInput) = (true, true, true, true);
+        // Both makers document these. Only looking must not begin an update.
+        start.Environment["DISABLE_AUTOUPDATER"] = "1";
+        start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true";
+        using var process = Process.Start(start);
+        if (process is null) return null;
+        process.StandardInput.Close();
+        var said = process.StandardOutput.ReadToEndAsync();
+        _ = process.StandardError.ReadToEndAsync();
+        if (process.WaitForExit(10_000) && said.Wait(1000)) return process.ExitCode == 0 ? Number(said.Result) : null;
+        try { process.Kill(entireProcessTree: true); } catch (Exception e) when (e is InvalidOperationException or Win32Exception or AggregateException) { }
+        return null;
+    }
+
+    /// A terminal that runs the copy's update and stays open until a key is pressed. Only started after the person agreed.
+    public static ProcessStartInfo Updating(CommandCopy copy, string path)
+    {
+        var line = copy.UpdateForCmd ?? throw new GraftException("OmniGraft doesn’t know how this copy was installed.");
+        // The account that is used without OmniGraft, whatever this was started from.
+        var start = Launcher.StartInfo(Launcher.CliPlan(Account.Default(copy.App), Path.Combine(Environment.SystemDirectory, "cmd.exe"), []));
+        start.Arguments = $"/d /s /c \"{line} & echo. & pause\"";
+        start.Environment["PATH"] = path;
+        start.Environment[FileVariable] = copy.File;
+        // Or cmd would take a program of that name in the current folder.
+        start.Environment["NoDefaultCurrentDirectoryInExePath"] = "1";
+        // npm would otherwise update, or add, the copy in its usual folder.
+        if (copy.Source == CommandSource.Npm) start.Environment["npm_config_prefix"] = Path.GetDirectoryName(copy.File);
+        return start;
+    }
+
+    /// For PowerShell, which takes the curly ones for quotes too.
+    public static string Quoted(string text) => $"'{string.Concat(text.Select(c => c is '\'' or '‘' or '’' or '‚' or '‛' ? $"{c}{c}" : $"{c}"))}'";
+
+    public static bool IsConsoleProgram(string exe)
+    {
+        try
+        {
+            using var reader = new BinaryReader(new FileStream(exe, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            // Scripts are asked about too, and any text could stand at these places.
+            if (reader.ReadUInt16() != 0x5A4D) return false;
+            reader.BaseStream.Position = 0x3C;
+            // Signature and file header are 24 bytes; the subsystem is 68 into the optional header.
+            reader.BaseStream.Position = reader.ReadUInt32() + 24L + 68;
+            return reader.ReadUInt16() == 3;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+}
