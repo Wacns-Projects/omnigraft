@@ -711,7 +711,7 @@ static int Doctor()
 {
     WriteTable(["APP", "DESKTOP APP", "COMMAND"], Enum.GetValues<Provider>().Select(p => new[]
     {
-        Providers.Label(p), Installed(Apps.FindDesktop(p)?.Exe), $"{Apps.CliName(p)}: {Installed(Apps.FindCli(p))}",
+        Providers.Label(p), Installed(Apps.FindDesktop(p)?.Exe) + (p == Provider.Claude && ClaudeApp.Versions()?.Waiting is { } waits ? $" ({waits} downloaded)" : ""), $"{Apps.CliName(p)}: {Installed(Apps.FindCli(p))}",
     }));
     Console.WriteLine();
     var store = Store();
@@ -726,16 +726,7 @@ static int Doctor()
     return 0;
 }
 
-static string Installed(string? exe)
-{
-    if (exe is null) return "not found";
-    // A Store app's folder is Name_version_arch__publisher; its exe can carry Chromium's version instead.
-    var parts = exe.Split('\\');
-    var store = Array.FindIndex(parts, p => p.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
-    if (store >= 0 && store + 1 < parts.Length && parts[store + 1].Split('_') is [_, var packaged, ..]) return "found, " + packaged;
-    try { return FileVersionInfo.GetVersionInfo(exe).ProductVersion is { Length: > 0 } version ? "found, " + version.Trim() : "found"; }
-    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "found"; }
-}
+static string Installed(string? exe) => exe is null ? "not found" : Apps.VersionOf(exe) is { } version ? "found, " + version : "found";
 
 static void WriteJson<T>(T value) =>
     Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));

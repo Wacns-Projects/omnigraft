@@ -653,6 +653,8 @@ internal sealed class MainModel : Observable
         {
             var rows = AllRows.ToList();
             var accounts = rows.Select(r => r.Account).ToList();
+            var claude = await Task.Run(backend.ClaudeVersions);
+            Groups.First(g => g.Provider == Provider.Claude).Version = Wording.Version(claude);
             var open = await Task.Run(() => backend.OpenAccounts(accounts));
             foreach (var row in rows.Where(r => !r.Busy))
             {

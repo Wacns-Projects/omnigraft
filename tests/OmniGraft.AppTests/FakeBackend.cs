@@ -145,6 +145,8 @@ internal sealed class FakeBackend : IBackend
     public string? Email { get; set; }
     public string? Hidden { get; set; }
     public bool Installed(Provider provider) => provider == Provider.Claude || Antigravity && provider == Provider.Antigravity;
+    public ClaudeVersions? Claude { get; set; }
+    public ClaudeVersions? ClaudeVersions() => Claude;
     public HashSet<string> Windowless { get; } = [];
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts) =>
         accounts.Where(a => Open.Contains(a.Name)).Select(a => new OpenAccount(a, Windowless.Contains(a.Name))).ToList();

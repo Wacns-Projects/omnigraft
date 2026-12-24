@@ -1833,6 +1833,24 @@ public class AppTests
     }
 
     [Fact]
+    public async Task The_version_of_Claude_is_shown_and_one_that_waits()
+    {
+        var (model, backend, _) = await Loaded();
+        await model.PollAsync();
+        Assert.Equal("", model.Groups[0].Version);
+        backend.Claude = new(new(19, 39161, 7, 0));
+        await model.PollAsync();
+        Assert.Equal("Version 19.39161.7", model.Groups[0].Version);
+        backend.Claude = backend.Claude with { Waiting = new(19, 56994, 1, 0) };
+        await model.PollAsync();
+        Assert.Equal("Version 19.39161.7. Claude has downloaded 19.56994.1 and installs it when it restarts.", model.Groups[0].Version);
+        Assert.All(model.Groups.Where(g => g.Provider != Provider.Claude), g => Assert.Equal("", g.Version));
+        backend.Claude = null;
+        await model.PollAsync();
+        Assert.Equal("", model.Groups[0].Version);
+    }
+
+    [Fact]
     public async Task An_unreadable_list_is_explained_and_can_be_tried_again()
     {
         var backend = new FakeBackend { ListProblem = new GraftException("accounts.json can't be read.") };

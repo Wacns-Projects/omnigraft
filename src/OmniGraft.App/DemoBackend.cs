@@ -42,6 +42,7 @@ internal class DemoBackend : IBackend
     }
 
     public bool Installed(Provider provider) => provider != Provider.Antigravity || antigravity;
+    public ClaudeVersions? ClaudeVersions() => new(new(19, 39161, 7, 0), new(19, 56994, 1, 0));
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false)).ToList(); }
 
     public SignIn ReadSignIn(Account a) => a.LimitsOnly ? new(true, null) : Id(a) switch
