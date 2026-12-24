@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.10
+
+- **Settings > Agents > Answer Claude Code here** shows what Claude Code asks permission for in a small window, where you
+  can allow it once or deny it. Its questions and plans can be answered there too. It is off until you turn it on for an
+  account, because it adds one entry to the settings of Claude Code. It also still asks in its own window.
+- Every part of a request is shown, with hidden letters named, and **Allow once** works only when you have seen all of it.
+- `omnigraft hooks` shows where that entry is, and `omnigraft hooks remove` takes it out everywhere.
+- When Claude Code asks several things at once, it doesn’t say which of them you answered there. The window then says so.
+- Notifications and dots for Claude Code come after about a second, not after up to four.
+- This was tried with Claude Code in a terminal, not inside the Claude app. Codex and Antigravity can't be answered here yet.
+
 ## 0.4.9
 
 - **Resume as a copy** in a conversation of Claude or ChatGPT begins a new one with everything so far. The old one stays

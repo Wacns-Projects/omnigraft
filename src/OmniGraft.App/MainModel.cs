@@ -53,7 +53,7 @@ internal sealed class MainModel : Observable
         Settings = backend.LoadSettings();
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
-        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk };
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, Now = this.now };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         OrderGroups();
     }
@@ -164,6 +164,8 @@ internal sealed class MainModel : Observable
         .. Settings.AgentSound is not ("" or Settings.Silent) and var file ? [new KeyValuePair<string, string>(file, System.IO.Path.GetFileName(file))] : Array.Empty<KeyValuePair<string, string>>(),
     ];
     public AgentAlerts AgentAlerts { get; }
+    /// The accounts whose sessions are watched for a change, which are none while nobody wants to know.
+    public IReadOnlyList<Account> SignalAccounts => AgentWishes == default ? [] : Counted;
     /// Brings forward the window of a session.
     public async Task<bool> GoToAsync(Agent agent)
     {
