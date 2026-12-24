@@ -577,10 +577,12 @@ themselves and the title of Codex's terminal, changes no setting of theirs, send
   `thread-writer-locks` open, without opening it, and looks at the title of that one's console. It uses nothing else from there and saves no title. A small process of OmniGraft
   (`omnigraft consoles`) does it, because Windows ends every program that is in a console when that is closed. It ends when it isn't used for a minute.
   Without such a title, Codex can still be waiting: for an answer to a plan or to a question left open at the end of a turn, in the ChatGPT app, with a title you changed in Codex's settings,
-  when Codex runs as administrator, or when the session runs in Codex's background server. It then counts as before. Codex 0.163 uses that server by itself when you start `codex` in Windows Terminal,
-  and `codex --no-daemon` works without it. OmniGraft can't look into it yet, so such a session gets no box for messages either, and stays in the list for a while after its terminal was closed.
-  This was tried with `codex --no-daemon` 0.163 in Windows Terminal and in the older console window. A finished one stays in the list for an hour, or for as long as it asks. One that has written
+  or when Codex runs as administrator. It then counts as before. This was tried with Codex 0.163 in Windows Terminal, and with `codex --no-daemon` also in the older console window. A finished one stays in the list for an hour, or for as long as it asks. One that has written
   nothing for an hour in the middle of a turn is listed as "State unknown", because it may have been closed.
+- **Codex's background server:** Codex 0.163 starts one by itself when you run `codex` in Windows Terminal, and it runs the sessions of all terminals of that account. It has no title. OmniGraft then
+  asks Windows which other programs have the account's `queue_1.sqlite` open, which are its terminals, and reads their titles. The server's own number is in the account's `app-server-daemon` folder. The project in the title, and the name of the conversation once it has one, tell which session each
+  shows. When neither does, such as with two for one project and conversations without names, it shows all sessions at work there as waiting and says that it can be another one. A session stays in the list for a while after its
+  terminal was closed, because the server keeps it. OmniGraft never connects to that server: Codex would from then on name OmniGraft in its own requests to OpenAI.
 - **Antigravity** isn't listed yet. Its list of conversations has a state, but OmniGraft hasn't been tried with one that is at work.
 
 **Keep the PC awake** asks Windows not to go to sleep by itself: for some hours, or while a session works. OmniGraft then looks every 15 seconds, also when the window
@@ -605,8 +607,9 @@ session may do. After Esc in Codex it waits until you have written something the
   Codex drops the message, so OmniGraft puts it back into the box. It does the same when the message is in neither for 30 seconds.
 - **One at a time:** the next message can be sent when Codex has taken the last one. When the session is closed first, Codex keeps the message and starts on it when the conversation is opened again.
   The session stays in the window for as long as a message waits or something you wrote is in its box.
+  In Codex's background server it doesn't wait for that: the server starts on it when the turn is over, also without a terminal, and the window says so.
 - **Take back** asks Codex to remove a message that still waits, through its app server, also after the session was closed.
-- **When there is no box:** in the ChatGPT app, or when no terminal is known to show the session. When its terminal has other conversations open too, such as after `/new`, OmniGraft asks first, because
+- **When there is no box:** in the ChatGPT app, or when no terminal is known to show the session, such as with two for one project in the background server whose conversations have no names yet, or with a title you changed so that it doesn't end with the project. When Codex has other conversations open there too, such as after `/new`, OmniGraft asks first, because
   Codex would start on it without showing it. When Codex ended with a plan, nothing can be sent until you have gone on there, also after a "no" to it.
 
 This was tried with Codex 0.163 and a made-up server, not with a signed-in account.

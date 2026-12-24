@@ -93,6 +93,13 @@ public sealed class AgentsModelTests
         now = now.AddSeconds(31);
         await model.LookAsync();
         Assert.StartsWith("It still waits.", model.MessageStatus);
+        // Its terminal was closed, and Codex's server has it.
+        var before = backend.Sessions;
+        backend.Sessions = accounts => [OfCodex("a", AgentState.Working) with { IsOnScreen = false, Server = 7 }, .. before(accounts).Skip(1)];
+        await model.LookAsync();
+        Assert.Contains("server starts on it all the same", model.MessageStatus);
+        backend.Sessions = before;
+        await model.LookAsync();
         backend.LookingAt = m => m with { State = MessageState.Failed, Problem = "You’ve hit your usage limit." };
         await model.LookAsync();
         Assert.Equal(("Go on\n\nMore", "Codex couldn’t answer, and didn’t keep your message. It says: You’ve hit your usage limit.", false), (model.Message, model.MessageStatus, model.CanTakeBack));

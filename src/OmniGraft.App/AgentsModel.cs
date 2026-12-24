@@ -97,7 +97,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         Messages.Listed(open);
         // One that is gone stays as long as something of the person's is with it. Another one must not come under what they are typing.
         var gone = Messages.All.Where(t => (t.IsInUse || chosen is { IsGone: true } && chosen.Agent.Key == t.Agent.Key) && open.All(a => a.Key != t.Agent.Key))
-            .Select(t => t.Agent with { State = AgentState.Unknown, Since = null, WaitingFor = "", Process = 0, Terminal = 0, IsOnScreen = false, HasPlan = false, Steps = [] }).ToList();
+            .Select(t => t.Agent with { State = AgentState.Unknown, Since = null, WaitingFor = "", Process = 0, Terminal = 0, Server = 0, IsOnScreen = false, HasPlan = false, Steps = [] }).ToList();
         IReadOnlyList<Agent> agents = [.. open, .. gone];
         Messages.Shown(agents);
         for (var i = Rows.Count - 1; i >= 0; i--) if (agents.All(a => a.Key != Rows[i].Agent.Key)) Rows.RemoveAt(i);
@@ -201,7 +201,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         return sent.Message.State switch
         {
             MessageState.Waiting when sent.IsTaken => "Codex doesn’t have it waiting any more.",
-            MessageState.Waiting when !CanWrite => "It still waits. Codex takes it when this conversation goes on.",
+            MessageState.Waiting when !CanWrite => agent.Server > 0 && agent.State != AgentState.Idle
+                ? "It still waits. It isn’t known that a terminal shows this session, but Codex’s background server starts on it all the same when this turn is over."
+                : "It still waits. Codex takes it when this conversation goes on.",
             // After a turn that was stopped, it takes none by itself.
             MessageState.Waiting => agent.State != AgentState.Idle ? "Left for Codex, which takes it when this turn is over." : since > TimeSpan.FromSeconds(30) ? "It still waits. Codex takes it after the next thing you write there." : "Left for Codex.",
             MessageState.Started => "Codex has started on your message.", MessageState.Answered => "Codex has answered your message.",
@@ -257,7 +259,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         {
             if (await Task.Run(() => backend.MayBeUnseen(agent)))
             {
-                if (closed.IsCancellationRequested || !Confirm("This terminal has other conversations open too, such as after /new or with helper agents. If it shows another one now, Codex starts on your message without you seeing it.\n\nSend it all the same?")) { talk.GiveBack(text); return; }
+                if (closed.IsCancellationRequested || !Confirm("Codex has other conversations open here too, such as after /new, with helper agents or in its background server. If the terminal shows another one now, Codex starts on your message without you seeing it.\n\nSend it all the same?")) { talk.GiveBack(text); return; }
                 // It can have ended with a plan, or be closed, while that was asked. The reason shows by itself then.
                 agent = Rows.FirstOrDefault(r => r.Agent.Key == agent.Key)?.Agent ?? talk.Agent;
                 if (CodexMessage.WhyNot(agent) is not null) { talk.GiveBack(text); return; }

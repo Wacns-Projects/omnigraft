@@ -41,7 +41,7 @@ public sealed partial record CodexMessage(Agent Agent, string Text, string Id)
         try
         {
             var its = AgentWatch.LockOf(agent.Home, agent.Id);
-            return FileHolder.All(Directory.GetFiles(Path.GetDirectoryName(its)!, "*.lock").Where(f => !Files.Same(f, its)).ToArray())?.Contains(agent.Terminal) != false;
+            return FileHolder.All(Directory.GetFiles(Path.GetDirectoryName(its)!, "*.lock").Where(f => !Files.Same(f, its)).ToArray())?.Contains(agent.Server > 0 ? agent.Server : agent.Terminal) != false;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
     }

@@ -35,7 +35,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.12 | Exact word from Codex | Done |
 | 0.4.13 | Messages to Codex | Done |
 | 0.4.14 | Codex in long folders | Done |
-| 0.4.15 | Codex’s background server | 2 |
+| 0.4.15 | Codex’s background server | Done |
 | 0.4.16 | More from running agents | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -302,8 +302,8 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 Codex often runs its sessions in a server in the background, also when it is started in a terminal.
 
-- [ ] **Know when Codex waits there**: Asks that server on this PC whether a session works, has finished or waits for you.
-- [ ] **Send messages to sessions there**: Only when it is certain that a terminal shows the session, so that nothing runs unseen.
+- [x] **Know when Codex waits there**: Finds the terminals of the account and reads their titles. It never connects to that server, because Codex would then name OmniGraft in its own requests.
+- [x] **Send messages to sessions there**: Only when a terminal of the account can be told to show the session. Asks first when it may show another one.
 
 ## 0.4.16: More from running agents
 

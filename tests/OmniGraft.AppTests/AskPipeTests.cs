@@ -150,17 +150,25 @@ public sealed class AskPipeTests : IDisposable
         var watch = System.Diagnostics.Stopwatch.StartNew();
         Assert.Equal("", await Call(Asked()));
         Assert.InRange(watch.Elapsed, TimeSpan.Zero, HookCall.WhileBusy);
-        // Its only place is taken for longer than the command waits for an app that may not be there.
-        var taken = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        var other = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        await other.ConnectAsync(Wait, default);
-        var call = Call(Asked());
-        await Task.Delay(HookCall.ToConnect * 3);
-        Assert.False(call.IsCompleted);
-        other.Dispose();
-        taken.Dispose();
-        using var pipe = Pipe(new HookAnswer(HookDecision.Allow));
-        Assert.Contains("allow", await call);
+        var said = "";
+        // Between the two apps the place is empty for a moment. On a slow PC the command can look just then, and rightly finds nobody.
+        for (var tries = 0; said.Length == 0 && tries < 5; tries++) said = await WhileTaken();
+        Assert.Contains("allow", said);
+
+        async Task<string> WhileTaken()
+        {
+            // Its only place is taken for longer than the command waits for an app that may not be there.
+            var taken = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            var other = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            await other.ConnectAsync(Wait, default);
+            var call = Call(Asked());
+            await Task.Delay(HookCall.ToConnect * 3);
+            Assert.False(call.IsCompleted);
+            other.Dispose();
+            taken.Dispose();
+            using var pipe = Pipe(new HookAnswer(HookDecision.Allow));
+            return await call;
+        }
     }
 
     [Fact]
