@@ -37,6 +37,8 @@ internal sealed class LimitLine(LimitChoice choice, Action changed, Action<Limit
         }
     }
     public string Heading { get; private set; } = "";
+    /// For the colour beside the heading.
+    public Provider Provider => Choice.App;
     public bool CanGoUp { get; private set; }
     public bool CanGoDown { get; private set; }
     public string ShowSpoken => $"Show the {Name} limit of {Providers.Label(Choice.App)}";

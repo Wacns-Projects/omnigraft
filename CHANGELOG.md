@@ -2,6 +2,24 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.5
+
+- Everything is in one window now, sorted by subject. The menu at the left has **Accounts**, **Usage and cost**, **Conversations**, **Agents**, **Subscriptions** and **Settings**.
+  Ctrl+1 to Ctrl+6 open them, in place of the old Alt letters, and F5 reads the page again. In a narrow window the menu shows only pictures.
+- Choose an account to see its details beside the list, with everything you can do with it in groups. A right click still opens all of it as a menu.
+- The button of an account always opens it or brings it to the front. **Close** is under **…**, so that nobody stops an account by mistake.
+- The offer to import accounts from other tools stands below your accounts, and **Not now** hides it until the next start.
+- Claude, ChatGPT and Antigravity each have a colour, the same everywhere. The name always stands beside it.
+- **Tokens and cost** is now **Usage and cost**, with the tabs **Overview**, **Plans and budget**, **Limits** and **Activity**. The chart splits each column by app.
+  **Plans and budget** compares the accounts with their plan prices on one scale, and **Limits** has a bar for what is left beside what you used.
+- **Conversations** are grouped by date at first. What you can do with the chosen ones is in a bar at the bottom: open, arrange, copy and save, or delete.
+- **Agents** groups the sessions by what they are doing. The menu shows how many wait for you, on every page and also with notifications off.
+- **Subscriptions** shows what you pay a month, the next payment, and the next 12 months as columns. Choose a month to see its payments.
+- **Settings** has seven categories, and a short explanation where one helps. The smaller windows, such as those for limits, prices and folders, are sorted into groups too.
+- The panel near the clock sorts the accounts by app and starts with the tightest limit of each, or the one you pinned.
+- A click on a notification about a limit opens **Accounts**, and one about your budget opens **Usage and cost**.
+- Fixed: the menus in **Conversations** now follow the text size set in Windows.
+
 ## 0.5.4
 
 - See your limits, where they are heading and the cost of the session at the bottom of Claude Code or `agy`. `omnigraft statusline --setup` shows the lines to add to their settings.

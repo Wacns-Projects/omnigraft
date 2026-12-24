@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Styles.xaml" />
+    <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
   <!-- F5, as in the main window. -->
   <Window.CommandBindings>
@@ -35,12 +35,12 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-        <DockPanel Margin="0,12,0,8">
+        <DockPanel Margin="0,12,0,0">
           <Button x:Name="RefreshButton" Content="_Refresh" Click="Refresh" ToolTip="F5" VerticalAlignment="Top" AutomationProperties.Name="Refresh this account’s usage" />
           <TextBlock x:Name="Status" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
-        <StackPanel x:Name="History" Margin="0,8,0,8">
-          <TextBlock Text="History" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8" AutomationProperties.HeadingLevel="Level2" />
+        <StackPanel x:Name="History" Margin="0,24,0,8">
+          <TextBlock Text="History" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
           <Label Content="_Period" Target="{Binding ElementName=PeriodBox}" Padding="0,0,0,6" />
           <ComboBox x:Name="PeriodBox" HorizontalAlignment="Stretch" SelectedValuePath="Key" DisplayMemberPath="Value" SelectionChanged="ChoosePeriod" AutomationProperties.Name="Period of the history" />
           <StackPanel x:Name="Past" Visibility="Collapsed">
@@ -60,7 +60,7 @@
             <Button x:Name="ClearButton" Content="_Clear history…" Click="Clear" VerticalAlignment="Top" Margin="8,0,0,0" />
             <TextBlock x:Name="HistoryStatus" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
-          <ItemsControl x:Name="Spans" Focusable="False" Margin="0,12,0,0" AutomationProperties.Name="From reset to reset, the latest first">
+          <ItemsControl x:Name="Spans" Focusable="False" Margin="0,16,0,0" AutomationProperties.Name="From reset to reset, the latest first">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <TextBlock Text="{Binding Mode=OneWay}" TextWrapping="Wrap" Margin="0,3" />

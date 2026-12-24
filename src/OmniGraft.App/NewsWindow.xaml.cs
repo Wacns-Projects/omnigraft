@@ -30,7 +30,7 @@ internal partial class NewsWindow : Window
         var title = new TextBlock
         {
             Text = current ? $"{version.Version}, this version" : version.Version,
-            FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new(0, 20, 0, 4),
+            FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new(0, 24, 0, 4),
         };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
         Versions.Children.Add(title);

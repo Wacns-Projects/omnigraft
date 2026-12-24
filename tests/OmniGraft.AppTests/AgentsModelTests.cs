@@ -18,12 +18,20 @@ public sealed class AgentsModelTests
         { Folder = @"C:\work\shop", Steps = steps, Process = 7, Started = Noon, Chat = new(Home, id, @"C:\b\" + id, "Chat " + id, @"C:\work\shop", Noon) };
 
     [Fact]
+    public async Task EveryStateHasItsHeadingAndTone()
+    {
+        backend.Sessions = _ => [One("a", AgentState.Waiting), One("w", AgentState.Working), One("i", AgentState.Idle), One("u", AgentState.Unknown)];
+        await model.LookAsync();
+        Assert.Equal([("Waiting for you (1)", "Waiting"), ("Working (1)", "Working"), ("Finished (1)", "Idle"), ("State unknown (1)", "Unknown")], model.Rows.Select(r => (r.Heading, r.Tone)));
+    }
+
+    [Fact]
     public async Task RowsStandUnderTheirStateAndStayTheSameWhenTheyMove()
     {
         backend.Sessions = _ => [One("a", AgentState.Waiting) with { WaitingFor = "permission" }, One("b", AgentState.Working, 90, "one", "two"), One("c", AgentState.Working, 0)];
         Assert.Equal("Looking…", model.Status);
         await model.LookAsync();
-        Assert.Equal(["Waiting for you", "Working", ""], model.Rows.Select(r => r.Heading));
+        Assert.Equal(["Waiting for you (1)", "Working (2)", ""], model.Rows.Select(r => r.Heading));
         Assert.Equal(["5 min", "1 h 30 min", "just now"], model.Rows.Select(r => r.Time));
         Assert.Equal("1 waits for you, 2 are working.", model.Status);
         Assert.Equal("Claude: work · shop · waiting for: permission", model.Rows[0].Detail);
@@ -154,7 +162,7 @@ public sealed class AgentsModelTests
         // Another one doesn't come under what is being typed.
         Assert.Equal(("a", true, "For a", false), (model.Selected!.Agent.Id, model.Selected.IsGone, model.Message, model.CanSend));
         Assert.Contains("is kept", model.MessageStatus);
-        Assert.Equal(("1 has finished.", "Not open any more, or long finished"), (model.Status, model.Rows[1].Heading));
+        Assert.Equal(("1 has finished.", "Not open any more, or long finished (1)"), (model.Status, model.Rows[1].Heading));
         // Also in the next window, and while its text is cleared to write another.
         var next = Another();
         await next.LookAsync();

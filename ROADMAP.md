@@ -45,10 +45,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.2 | A browser for each account | Done |
 | 0.5.3 | Sign in from the window | Done |
 | 0.5.4 | Limits in the terminal | Done |
+| 0.5.5 | One window, sorted by subject | Done |
 | 0.5 | Claude extras | 21 |
 | 0.6 | Widgets and smarter alerts | 15 |
-| 0.7 | Account care and moving to another PC | 52 |
-| 0.8 | The app itself | 42 |
+| 0.7 | Account care and moving to another PC | 53 |
+| 0.8 | The app itself | 44 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -137,7 +138,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 
 ## 0.3.1: Limits and the account list
 
-- [x] **Update status beside the button**: Says beside **Check now** whether there is a new version, how far its download is, or why the check failed.
+- [x] **Update status beside the button**: Says beside **Check for updates** whether there is a new version, how far its download is, or why the check failed.
 - [x] **What's new**: Shows the changes of every version in the app, says so after an update, and links to all releases. It is the same text as the [changelog](CHANGELOG.md).
 - [x] **Sort and filter accounts**: By what is left, when it resets, plan or state.
 - [x] **Hide a whole app**: Leave Claude, ChatGPT or Antigravity out of the list and the checks.
@@ -356,6 +357,21 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Limits that refresh in a terminal**: `omnigraft usage --watch` keeps a view of the limits open and up to date.
 - [x] **Stop scripts when quota is low**: `omnigraft check` tells your scripts by its exit code whether an account has enough left, too little, or that it isn't known.
 
+## 0.5.5: One window, sorted by subject
+
+- [x] **One window with a menu**: Accounts, usage and cost, conversations, agents, subscriptions and settings are pages of one window. Ctrl+1 to Ctrl+6 open them.
+- [x] **Details beside the account list**: Shows what is known about the chosen account and everything you can do with it, in groups.
+- [x] **A colour for each app**: The same on every page, always with the name, and checked for the common kinds of colour blindness.
+- [x] **Usage and cost in tabs**: Overview, plans and budget, limits, and activity. The chart splits each column by app.
+- [x] **Bars for plans and limits**: Compares the accounts with their plan prices on one scale, and shows what is left of each limit beside the tokens and cost.
+- [x] **Close away from Open**: The button of an account always opens or shows it, and closing it is under **…**.
+- [x] **Conversations by date, with one bar for actions**: Opens, arranges, copies, saves or deletes the chosen conversations.
+- [x] **Agents grouped by what they do**: Those that wait for you come first, and the menu shows how many, on every page and also with notifications off.
+- [x] **Subscriptions at a glance**: The cost a month, the next payment, and the next 12 months as columns.
+- [x] **Settings in categories**: Seven subjects, with a short explanation where one helps.
+- [x] **Smaller windows in groups**: Those for limits, prices, folders, import, export and answers have headings and cards. The long explanations for answering agents are folded.
+- [x] **A tidier panel near the clock**: Accounts stand under their app, with the tightest or pinned limit first.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -448,6 +464,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Connection and proxy checks**: Shows your public address, country, trust score and connection speed, and tests a proxy.
 - [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
 - [ ] **Suggest the best account to use next** *(partly there)*: Names one account by what is left and when it resets, and opens it with one click. Labels already mark the one with most left and those that reset soon.
+- [ ] **Best and tightest account at the top**: A strip above the account list tells which account has most left and which one runs out first.
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Split a shared chat**: Makes two conversations of one that both accounts continued.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
@@ -455,9 +472,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
+- [ ] **Explain the mark on the bars in words**: Says on Accounts and in the panel near the clock, not only under the mouse, that the mark shows where even use would be.
 - [ ] **Size and grouping of the tray panel**
-- [ ] **Search the settings**
-- [ ] **Sidebar and choice of visible pages** *(partly there)*: Move between pages from a side menu, and hide or reorder the pages and tray items you do not use.
+- [ ] **Search the settings**: Finds a setting by typing a word of it.
+- [ ] **Sidebar and choice of visible pages** *(partly there)*: Hide or reorder the pages and tray items you do not use. The menu at the side is there.
+- [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
 - [ ] **Remember the last view and window position** *(partly there)*: The window reopens where you left it, with the same filter, and can float on top, be placed on a chosen screen or stay out of the taskbar.
 - [ ] **Keyboard shortcuts and command palette** *(partly there)*: Do things inside the app from the keyboard, or press a shortcut and type what you want to do.
 - [ ] **Shortcut that opens the app from anywhere**: One key combination shows or hides OmniGraft while you work in another program.

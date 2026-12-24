@@ -19,6 +19,7 @@ public sealed class ClaudeUpdatesTests
     private readonly List<(string Name, double After)> launched = [];
     private readonly List<string> told = [];
     private int numbers = 100;
+    private Task? byHand;
     private DateTimeOffset begun;
 
     public ClaudeUpdatesTests()
@@ -47,6 +48,8 @@ public sealed class ClaudeUpdatesTests
         cancel.ThrowIfCancellationRequested();
         clock.Now += time;
         foreach (var due in plan.Where(p => p.After <= (clock.Now - begun).TotalSeconds).ToList()) { plan.Remove(due); due.What(); }
+        // What the person does takes real time, and the clock here would be hours ahead of it on a busy PC.
+        if (byHand is { } its) { byHand = null; await its; }
         await Task.Yield();
     }
 
@@ -532,7 +535,7 @@ public sealed class ClaudeUpdatesTests
     {
         await Opened("work");
         backend.AsksFirst = null;
-        plan.Add((7, () => _ = model.OpenAsync(model.Rows.First())));
+        plan.Add((7, () => byHand = model.OpenAsync(model.Rows.First())));
         await Update();
         Assert.Contains("default", launched.Select(l => l.Name));
         Assert.Equal(["Claude updated itself to 19.56994.1. “work” is open again."], told);

@@ -1,0 +1,312 @@
+<local:AppPage x:Class="OmniGraft.App.SettingsPage" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+        xmlns:local="clr-namespace:OmniGraft.App">
+  <local:AppPage.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="SettingStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </local:AppPage.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+    </DockPanel>
+    <!-- One of these two, by the room there is. -->
+    <ListBox x:Name="CategoryList" DockPanel.Dock="Left" Width="196" Margin="24,0,0,0" Padding="0" Background="Transparent" BorderThickness="0" SelectionChanged="CategoryChosen"
+             AutomationProperties.Name="Categories" ItemContainerStyle="{StaticResource CategoryItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+    <ComboBox x:Name="CategoryChoice" DockPanel.Dock="Top" MinWidth="240" Margin="24,0,24,16" HorizontalAlignment="Left" DisplayMemberPath="Title" SelectionChanged="CategoryChosen"
+              AutomationProperties.Name="Category" Visibility="Collapsed" />
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <!-- A new category only needs to be added here. How a line is made is told in SettingLine.cs. -->
+      <Grid x:Name="Categories" MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,0,24,0">
+        <local:SettingCategory x:Name="Look" Title="Look" Icon="&#xE790;">
+          <local:SettingCard Heading="Theme and icon">
+            <local:SettingLine Text="_Theme">
+              <ComboBox x:Name="ThemeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">
+                <ComboBoxItem Content="Same as Windows" Tag="{x:Static local:Theme.System}" />
+                <ComboBoxItem Content="Light" Tag="{x:Static local:Theme.Light}" />
+                <ComboBoxItem Content="Dark" Tag="{x:Static local:Theme.Dark}" />
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Icon by the cloc_k shows">
+              <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Accounts">
+            <local:SettingLine Text="Show accounts _as">
+              <ComboBox x:Name="LayoutChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Layout}">
+                <ComboBoxItem Content="A list with every limit" Tag="{x:Static local:Layout.Full}" />
+                <ComboBoxItem Content="One line each" Tag="{x:Static local:Layout.Lines}" />
+                <ComboBoxItem Content="One line if plenty is left" Tag="{x:Static local:Layout.FoldPlenty}" />
+                <ComboBoxItem Content="Cards" Tag="{x:Static local:Layout.Cards}" />
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Hide _email addresses">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HideEmails}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Apps in the list" Note="They are listed in this order. One that is left out isn’t checked either.">
+            <ItemsControl x:Name="AppList" Focusable="False" ButtonBase.Click="AppsChanged">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:AppLine}">
+                  <local:SettingLine Text="{Binding Label}" Control="{Binding ElementName=ShownChoice}">
+                    <StackPanel Orientation="Horizontal">
+                      <Button x:Name="UpButton" Width="34" Padding="0" VerticalAlignment="Stretch" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}" ToolTip="{Binding UpSpoken}">
+                        <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />
+                      </Button>
+                      <Button x:Name="DownButton" Width="34" Padding="0" Margin="4,0,0,0" VerticalAlignment="Stretch" Click="Down" IsEnabled="{Binding CanGoDown}" AutomationProperties.Name="{Binding DownSpoken}" ToolTip="{Binding DownSpoken}">
+                        <TextBlock Text="&#xE74B;" Style="{StaticResource Glyph}" />
+                      </Button>
+                      <CheckBox x:Name="ShownChoice" Style="{StaticResource Switch}" Margin="8,0,0,0" IsChecked="{Binding Shown}" AutomationProperties.Name="{Binding ShowSpoken}" />
+                    </StackPanel>
+                  </local:SettingLine>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="Limits" Title="Limits" Icon="&#xE9D9;">
+          <local:SettingCard Heading="How limits are shown">
+            <local:SettingLine Text="Show _limits as">
+              <ComboBox x:Name="AmountChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ShowUsed}">
+                <ComboBoxItem Content="What is left"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="What is used"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Show _resets as">
+              <ComboBox x:Name="ResetChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ShowCountdown}">
+                <ComboBoxItem Content="The time"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="The time remaining"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="_Draw limits as">
+              <ComboBox x:Name="GaugeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Rings}">
+                <ComboBoxItem Content="Bars"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Rings"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Sho_w the pace"
+                         Note="A mark on each bar for even use, and when a limit would run out">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowPace}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Which limits are shown">
+            <local:SettingLine Text="Limits in the list"
+                         Note="Choose, pin, rename and order them">
+              <Button Content="Choose l_imits…" Click="ChooseLimits" AutomationProperties.Name="Choose, pin, rename and order limits" />
+            </local:SettingLine>
+            <local:SettingLine Text="Show the limit with the least left first">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding TightestFirst}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Show limits once"
+                         Note="When several ChatGPT entries use the same account. For Claude and Antigravity, OmniGraft can’t tell.">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ListOnce}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Colours">
+            <local:SettingLine Text="Limits turn a_mber">
+              <ComboBox x:Name="AmberChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding AmberBelow}">
+                <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 30% left"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 50% left"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Limits tur_n red">
+              <ComboBox x:Name="RedChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding RedBelow}">
+                <ComboBoxItem Content="Below 5% left"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 10% left"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Checking">
+            <local:SettingLine Text="Re_fresh usage">
+              <ComboBox x:Name="RefreshChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding RefreshEvery}">
+                <ComboBoxItem Content="Every 5 minutes"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Every 10 minutes"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Every 15 minutes"><ComboBoxItem.Tag><sys:Int32>15</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Every 30 minutes"><ComboBoxItem.Tag><sys:Int32>30</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Every hour"><ComboBoxItem.Tag><sys:Int32>60</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="When I open OmniGraft"><ComboBoxItem.Tag><sys:Int32>-1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Only when I choose Refresh"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Refresh o_pen accounts every 3 minutes" IsEnabled="{Binding RefreshesByTime}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OpenOnesMoreOften}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Keep a history of limits"
+                         Note="On this PC, for 90 days">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepHistory}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Keep a log of usage checks"
+                         Note="On this PC">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepUsageLog}" x:Name="LogChoice" />
+            </local:SettingLine>
+            <local:SettingLine Text="Log of usage checks">
+              <Button Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="LogProblem" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+          </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="Notifications" Title="Notifications" Icon="&#xEA8F;">
+          <local:SettingCard Heading="Limits">
+            <local:SettingLine Text="Tell me when a limit is l_ow">
+              <ComboBox x:Name="AlertChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding AlertBelow}">
+                <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 5% left"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 10% left"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me when it is _used up" IsEnabled="{Binding AlertsAtAll}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenUsedUp}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me when a used-up limit is _back" IsEnabled="{Binding AlertsAtAll}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenBack}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Agents">
+            <local:SettingLine Text="Notifications and warnings about agents"
+                         Note="They are in the category Agents">
+              <Button Content="Show" Click="GoToAgents" AutomationProperties.Name="Show the settings of agents" />
+            </local:SettingLine>
+          </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="Conversations" Title="Conversations" Icon="&#xE8BD;">
+          <local:SettingCard Heading="Conversations" x:Name="ChatsCard"
+                       Note="This is for the pages Conversations and Agents. Conversations are read while one of them is open, while agents keep the PC awake, and for what you choose under Agents. No copy is kept except what you save or keep yourself. Usage and cost reads the same files to count tokens.">
+            <local:SettingLine Text="Show conversations">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowConversations}" x:Name="ChatsChoice" AutomationProperties.HelpText="{Binding Note, ElementName=ChatsCard}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Keep copies of conversations before Claude Code deletes them" IsEnabled="{Binding ShowConversations}"
+                         Note="Claude Code deletes conversations that were not used for 30 days, or as long as its settings say. Copies are plain text in OmniGraft’s folder.">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepOldChats}" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="KeepState" Text="{Binding KeepState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+          </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="Agents" Title="Agents" Icon="&#xE99A;">
+          <local:SettingCard Heading="Conversations are off">
+              <local:SettingCard.Style>
+                <Style TargetType="local:SettingCard" BasedOn="{StaticResource {x:Type local:SettingCard}}">
+                  <Setter Property="Visibility" Value="Collapsed" />
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding ShowConversations}" Value="False"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </local:SettingCard.Style>
+            <local:SettingLine Text="Everything here needs conversations"
+                         Note="Turn on Show conversations in the category Conversations">
+              <Button Content="Show" Click="GoToConversations" AutomationProperties.Name="Show the settings of conversations" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Notifications" x:Name="AgentsHeading"
+                       Note="For Claude Code and Codex, by looking every few seconds at their records and at the title of Codex’s terminal. In the ChatGPT app it can’t be told when Codex waits. You aren’t told that a session waits or has finished while you are using its window, unless that window has several.">
+            <local:SettingLine Text="Tell me when an agent waits f_or me" IsEnabled="{Binding ShowConversations}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenAgentWaits}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me when an agent has finished" IsEnabled="{Binding ShowConversations}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenAgentIsDone}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Sound for agents" IsEnabled="{Binding AlertsAboutAgents}" Control="{Binding ElementName=SoundChoice}">
+              <WrapPanel>
+                <ComboBox x:Name="SoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding SoundChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding AgentSound}" />
+                <Button Content="Choose a file…" Click="ChooseSound" Margin="0,2" AutomationProperties.Name="Choose a sound file" />
+              </WrapPanel>
+            </local:SettingLine>
+            <local:SettingLine Text="Mark the taskbar button of its window" IsEnabled="{Binding ShowConversations}"
+                         Note="Red while an agent waits for you, green when one has finished">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MarkAgents}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Name the conversation on screen at the icon by the clock" IsEnabled="{Binding ShowConversations}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding NameOnScreen}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Warnings">
+            <local:SettingLine Text="Warn when an agent uses a file with passwords or keys" IsEnabled="{Binding ShowConversations}"
+                         Note="Such as .env, id_rsa or credentials.json. You are told afterwards, and nothing is stopped.">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding WarnOfSecrets}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Warn when an agent keeps failing or fills the disk" IsEnabled="{Binding ShowConversations}"
+                         Note="5 commands in a row failed, it stopped with an error, its record grew by 500 MB within an hour, or the disk has less than 2 GB left">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding WarnOfRunaways}" AutomationProperties.HelpText="5 commands in a row failed, it stopped with an error, its record grew by 500 megabytes within an hour, or the disk has less than 2 gigabytes left" />
+            </local:SettingLine>
+            <local:SettingLine Text="Warn when an agent costs" IsEnabled="{Binding ShowConversations}"
+                         Note="Estimated at API prices. This is not a bill.">
+              <ComboBox x:Name="CostChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding WarnOfCost}">
+                <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="$5 or more an hour"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="$20 or more an hour"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="$50 or more an hour"><ComboBoxItem.Tag><sys:Int32>50</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="$100 or more an hour"><ComboBoxItem.Tag><sys:Int32>100</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="Warn when a command or file name contains" IsEnabled="{Binding ShowConversations}" Control="{Binding ElementName=WordsBox}"
+                         Note="One on each line">
+
+              <local:SettingLine.Below>
+                <TextBox x:Name="WordsBox" Margin="0,8,0,4" Text="{Binding WarnOfWords, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" MinLines="2" MaxLines="5" MaxLength="2000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Warn when a command or file name contains, one on each line" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Answering">
+            <local:SettingLine Text="Answer agents here"
+                         Note="Allow or deny what Claude Code and Codex ask for in a window of OmniGraft, and send messages to sessions of Claude Code. Off until you turn it on for an account.">
+              <Button x:Name="AnswersButton" Content="Choose accounts…" Click="ShowAnswers" AutomationProperties.Name="Choose accounts to answer agents here" />
+            </local:SettingLine>
+          </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="AccountsAndFiles" Title="Accounts and files" Icon="&#xE8B7;">
+          <local:SettingCard Heading="Claude">
+            <local:SettingLine Text="Open my accounts again when an update of Claude closed them"
+                         Note="While OmniGraft is running. Work and terminals inside Claude don’t come back.">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ReopenAfterUpdate}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Claude sign-ins in other folders"
+                         Note="Show their limits too">
+              <Button Content="Other folders…" Click="ShowSignIns" AutomationProperties.Name="Show limits of Claude sign-ins in other folders" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Another PC">
+            <local:SettingLine Text="Move accounts to another PC in a file">
+              <WrapPanel>
+                <Button Content="Export…" Click="ExportAccounts" Margin="0,2,8,2" AutomationProperties.Name="Export accounts to a file" />
+                <Button Content="Import…" Click="ImportAccounts" Margin="0,2" AutomationProperties.Name="Import accounts from a file" />
+              </WrapPanel>
+            </local:SettingLine>
+          </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="WindowsAndUpdates" Title="Windows and updates" Icon="&#xE977;">
+          <local:SettingCard Heading="Windows">
+            <local:SettingLine Text="_Start with Windows">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartsWithWindows}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Updates of OmniGraft">
+            <local:SettingLine Text="Check for updates automaticall_y">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ChecksForUpdates}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Download updates by itself" IsEnabled="{Binding ChecksForUpdates}"
+                         Note="And only ask to restart. Not on a metered connection.">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding DownloadsUpdates}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Command-line tools">
+            <local:SettingLine Text="Commands claude, codex and agy"
+                         Note="See and update them">
+              <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
+            </local:SettingLine>
+          </local:SettingCard>
+        </local:SettingCategory>
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</local:AppPage>

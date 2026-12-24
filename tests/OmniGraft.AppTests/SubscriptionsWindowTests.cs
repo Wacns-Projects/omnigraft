@@ -30,12 +30,14 @@ public sealed partial class TokensWindowTests
             var backend = new FakeBackend();
             var model = new MainModel(backend, () => AppTests.Now);
             await model.LoadAsync();
-            var window = new SubscriptionsWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = 360 * scale };
+            var window = new PageWindow(new SubscriptionsPage(model)) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = 360 * scale };
             window.Show();
             await Settle(window);
             T Find<T>(string name) => (T)window.FindName(name);
             var (list, status, root) = (Find<ItemsControl>("List"), Find<TextBlock>("Status"), Find<FrameworkElement>("Root"));
-            Assert.StartsWith("Nothing here yet.", Find<TextBlock>("Intro").Text);
+            Assert.Equal((true, false, false), (Find<FrameworkElement>("Nothing").IsVisible, Find<FrameworkElement>("Figures").IsVisible, Find<FrameworkElement>("Year").IsVisible));
+            Assert.Contains(Inside<TextBlock>(Find<FrameworkElement>("Nothing")), t => t.Text == "Nothing here yet");
+            Assert.StartsWith("Add a plan you pay for", Find<TextBlock>("Intro").Text);
 
             var today = DateOnly.FromDateTime(AppTests.Now.DateTime);
             Subscription Made(string name, int days) => new(Guid.NewGuid(), name, new(20, "USD"), Every.Month, today.AddDays(days)) { Account = MainModel.LinkTo(model.Rows.First()), Note = "A note that takes more than one line where there isn’t much room" };
@@ -45,6 +47,25 @@ public sealed partial class TokensWindowTests
             await model.SaveSubscriptionAsync(Made("Third", 3) with { Next = new(2030, 1, 31) });
             await Settle(window);
             Assert.Equal(3, list.Items.Count);
+            Assert.Equal((false, true, "3"), (Find<FrameworkElement>("Nothing").IsVisible, Find<FrameworkElement>("Figures").IsVisible, Find<TextBlock>("PlanCount").Text));
+
+            // The month that is chosen stays chosen when the list changes, and says what is paid in it.
+            var months = Find<ListBox>("Months");
+            Assert.Equal((today.Month, 3), (((MonthColumn)months.SelectedItem).Month.Month, Find<ItemsControl>("Payments").Items.Count));
+            months.SelectedIndex = 2;
+            var chosen = (MonthColumn)months.SelectedItem;
+            Assert.Equal((chosen.Name, "$60.00"), (Find<TextBlock>("MonthName").Text, Find<TextBlock>("MonthSums").Text));
+            // The arrows go from month to month.
+            var item = (ListBoxItem)months.ItemContainerGenerator.ContainerFromIndex(2);
+            item.Focus();
+            void Arrow(Key key) => ((UIElement)Keyboard.FocusedElement).RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, key) { RoutedEvent = Keyboard.KeyDownEvent });
+            Arrow(Key.Right);
+            Assert.Equal(3, months.SelectedIndex);
+            Arrow(Key.Left);
+            Assert.Equal(2, months.SelectedIndex);
+            await model.SaveSubscriptionAsync(backend.Subscriptions[0] with { Price = new(30, "USD") });
+            await Settle(window);
+            Assert.Equal((chosen.Month, "$70.00"), (((MonthColumn)months.SelectedItem).Month, Find<TextBlock>("MonthSums").Text));
 
             var content = (FrameworkElement)Find<ScrollViewer>("Scroller").Content;
             foreach (var part in Inside<FrameworkElement>(content).Where(e => e is TextBlock or Button && e.IsVisible && e.ActualWidth > 0))
@@ -59,25 +80,25 @@ public sealed partial class TokensWindowTests
 
             // Refused in the question, then by the disk, then removed.
             var question = "";
-            window.Confirm = text => { question = text; return false; };
+            window.PageAs<SubscriptionsPage>().Confirm = text => { question = text; return false; };
             async Task Press(Button button) { button.Focus(); button.RaiseEvent(new(ButtonBase.ClickEvent)); for (var i = 0; i < 20; i++) { await Task.Delay(5); await Settle(window); } }
             await Press(Buttons("RemoveButton")[1]);
             Assert.Contains("doesn’t cancel the subscription itself", question);
             Assert.Equal(3, backend.Subscriptions.Count);
-            window.Confirm = _ => true;
+            window.PageAs<SubscriptionsPage>().Confirm = _ => true;
             backend.SubscriptionsProblem = new GraftException("The disk is full.");
             await Press(Buttons("RemoveButton")[1]);
             Assert.Equal(["", "The disk is full.", ""], list.Items.Cast<SubscriptionLine>().Select(l => l.Answer));
             // A change is answered beside its line, and a new one beside Add.
             Subscription? opened = null;
-            window.OpenDialog = one => { opened = one; return "Mine"; };
+            window.PageAs<SubscriptionsPage>().OpenDialog = one => { opened = one; return "Mine"; };
             await Press(add);
             Assert.Equal((null, "Added “Mine”."), (opened, status.Text));
             Assert.All(list.Items.Cast<SubscriptionLine>(), l => Assert.Equal("", l.Answer));
             await Press(Buttons("EditButton")[0]);
             Assert.Equal((backend.Subscriptions[0], ""), (opened, status.Text));
             Assert.Equal(["Saved.", "", ""], list.Items.Cast<SubscriptionLine>().Select(l => l.Answer));
-            window.OpenDialog = _ => null;
+            window.PageAs<SubscriptionsPage>().OpenDialog = _ => null;
             await Press(Buttons("EditButton")[0]);
             Assert.All(list.Items.Cast<SubscriptionLine>(), l => Assert.Equal("", l.Answer));
             backend.SubscriptionsProblem = null;
@@ -90,6 +111,11 @@ public sealed partial class TokensWindowTests
             backend.SubscriptionsProblem = new GraftException("Can’t be read.");
             await model.LoadSubscriptionsAsync();
             Assert.Equal(("Can’t be read.", false, false), (Find<TextBlock>("ProblemText").Text, add.IsEnabled, list.IsVisible));
+            await Press(Find<Button>("AgainButton"));
+            Assert.Equal("It still can’t be read.", Find<TextBlock>("AgainAnswer").Text);
+            backend.SubscriptionsProblem = null;
+            await Press(Find<Button>("AgainButton"));
+            Assert.Equal((true, true), (add.IsEnabled, list.IsVisible));
             window.Close();
         }
         finally { TextSize.Scale = before; }
@@ -187,7 +213,7 @@ public sealed partial class TokensWindowTests
     [InlineData(440, 2)]
     [InlineData(680, 1)]
     [InlineData(1600, 2)]
-    public void The_buttons_at_the_bottom_of_the_main_window_wrap(double width, double scale) => OnWindowThread(async () =>
+    public void The_menu_and_the_buttons_below_it_fit_the_main_window(double width, double scale) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;
         TextSize.Scale = scale;
@@ -199,12 +225,13 @@ public sealed partial class TokensWindowTests
             window.Show();
             await Settle(window);
             var root = (FrameworkElement)window.FindName("Root");
-            var buttons = Inside<Button>(root).Where(b => b.IsVisible && b.Content is "_Settings" or "T_okens and cost" or "S_ubscriptions" or "_Conversations" or "Check _now")
+            var buttons = Inside<ListBoxItem>(window.Menu).Concat<FrameworkElement>(Inside<Button>(window.Updates).Where(b => b.IsVisible))
                 .Select(b => b.TransformToAncestor(root).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight))).ToList();
-            Assert.Equal(5, buttons.Count);
-            // A button without enough room keeps its size and is cut off by the panel around it.
-            var panel = Inside<WrapPanel>(root).Single(p => p.Children.OfType<Button>().Any(b => b.Content is "S_ubscriptions"));
-            Assert.All(panel.Children.OfType<Button>(), b => Assert.InRange(b.TransformToAncestor(panel).Transform(new(b.ActualWidth, 0)).X, 1, panel.ActualWidth + 0.5));
+            Assert.Equal(6 + 1, buttons.Count);
+            // Without enough room they keep their size and are cut off by the panel around them.
+            Assert.All(Inside<ListBoxItem>(window.Menu), i => Assert.InRange(i.TransformToAncestor(window.Menu).Transform(new(i.ActualWidth, 0)).X, 1, window.Menu.ActualWidth + 0.5));
+            var panel = window.UpdateButtons;
+            Assert.All(panel.Children.OfType<FrameworkElement>(), b => Assert.InRange(b.TransformToAncestor(panel).Transform(new(b.ActualWidth, 0)).X, 1, panel.ActualWidth + 0.5));
             foreach (var one in buttons)
             {
                 Assert.InRange(one.Right, 0, root.ActualWidth + 0.5);

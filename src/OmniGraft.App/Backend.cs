@@ -410,7 +410,7 @@ internal sealed class LiveBackend : IBackend
         // Windows keeps a copy.
         return TaskbarBadge.Set(window, dot?.Handle ?? 0, state == AgentState.Waiting ? "An agent waits for you" : "An agent has finished");
     }
-    public IDisposable KeepAwake() => new PowerRequest("OmniGraft keeps the PC awake, as chosen in its Agents window");
+    public IDisposable KeepAwake() => new PowerRequest("OmniGraft keeps the PC awake, as chosen on its Agents page");
 
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => AccountFile.Look(store, file, password);
     public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere) => AccountFile.Add(store, offers, onlyHere);

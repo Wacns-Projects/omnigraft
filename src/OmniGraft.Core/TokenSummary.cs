@@ -11,6 +11,9 @@ public sealed record TokenSum(long Input, long CacheRead, long CacheWrite, long 
     /// The part of what was sent that came from the cache, from 0 to 1. Null when nothing was sent.
     public double? Reused => Input + CacheRead + CacheWrite is > 0 and var sent ? (double)CacheRead / sent : null;
 
+    public static TokenSum operator +(TokenSum a, TokenSum b) => new(a.Input + b.Input, a.CacheRead + b.CacheRead, a.CacheWrite + b.CacheWrite, a.Output + b.Output,
+        a.Cost + b.Cost, a.Saved + b.Saved, a.Unpriced + b.Unpriced, a.Replies + b.Replies);
+
     public static TokenSum Of(IEnumerable<TokenUse> uses, PriceTable? own = null)
     {
         long input = 0, read = 0, write = 0, output = 0, unpriced = 0;

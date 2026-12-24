@@ -40,7 +40,7 @@ public sealed class ChatsModelTests
         // The project with the newest chat comes first.
         Assert.Equal(["New", "Middle", "Old"], Titles(model));
         Assert.Equal(["site (1)", "shop (2)", ""], model.Rows.Select(r => r.Heading));
-        Assert.Equal("3 conversations. 2 copies of Claude chats in ChatGPT are left out. 1 conversation couldn’t be read.", model.Status);
+        Assert.Equal("1 conversation couldn’t be read. 3 conversations. 2 copies of Claude chats in ChatGPT are left out.", model.Status);
         Assert.Equal("Claude: work · main · archived", model.Rows[1].Detail);
         Assert.StartsWith("Middle, Claude work, shop, today ", model.Rows[1].Spoken);
         Assert.EndsWith(", archived", model.Rows[1].Spoken);
@@ -514,11 +514,11 @@ public sealed class ChatsModelTests
         var main = new MainModel(new DemoBackend());
         await main.LoadAsync();
         var first = main.Chats();
-        Assert.Equal(GroupBy.Project, first.Group);
-        (first.Group, first.Search) = (GroupBy.Date, "discount");
+        Assert.Equal(GroupBy.Date, first.Group);
+        (first.Group, first.Search) = (GroupBy.Project, "discount");
         first.Close();
         var second = main.Chats();
-        Assert.Equal((GroupBy.Date, GroupBy.Date, ""), (second.Group, main.Settings.GroupChats, second.Search));
+        Assert.Equal((GroupBy.Project, GroupBy.Project, ""), (second.Group, main.Settings.GroupChats, second.Search));
         second.Close();
     }
 
@@ -533,7 +533,7 @@ public sealed class ChatsModelTests
         await model.LoadAsync();
         model.Search = "total";
         await Until(() => !model.IsSearching);
-        Assert.Equal("1 conversation found. 2 conversations couldn’t be searched to the end.", model.Status);
+        Assert.Equal("2 conversations couldn’t be searched to the end. 1 conversation found.", model.Status);
         backend.Searching = null;
         await model.SearchNowAsync();
         Assert.Equal("Nothing found for “total”. Helper agents aren’t searched. 2 conversations couldn’t be searched to the end.", model.EmptyText);

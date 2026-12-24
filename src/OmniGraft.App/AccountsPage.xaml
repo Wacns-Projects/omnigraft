@@ -1,0 +1,347 @@
+<local:AppPage x:Class="OmniGraft.App.AccountsPage" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        x:Name="Main">
+  <local:AppPage.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+    <DataTemplate DataType="{x:Type local:AccountRow}">
+      <Border x:Name="Line" Padding="16,12" BorderThickness="0,1,0,0" Background="Transparent" MouseLeftButtonUp="ChooseRow" ContextMenuOpening="ShowMenu"
+              BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+        <!-- The menu is made for the account when it is asked for. -->
+        <Border.ContextMenu><ContextMenu /></Border.ContextMenu>
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="NameColumn" Width="190" />
+            <ColumnDefinition x:Name="UsageColumn" Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <Rectangle x:Name="Mark" Grid.RowSpan="3" Grid.ColumnSpan="3" Width="3" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Margin="-14,0,0,0"
+                     Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" IsHitTestVisible="False" />
+
+          <DockPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top" Style="{StaticResource AppTile}">
+              <TextBlock Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
+            </Border>
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+              <DockPanel>
+                <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,6,5,0" VerticalAlignment="Top" Fill="{DynamicResource SystemFillColorSuccessBrush}"
+                         Visibility="{Binding ShowsOpen, Converter={StaticResource Shown}}" />
+                <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" />
+              </DockPanel>
+              <TextBlock x:Name="NoteText" Text="{Binding Note}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}"
+                         Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+              <WrapPanel x:Name="Details">
+                <Border CornerRadius="4" Padding="6,1" Margin="0,4,6,0" BorderThickness="1" Visibility="{Binding Badge, Converter={StaticResource HasText}}">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsUrgent}" Value="True">
+                          <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                          <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <TextBlock Text="{Binding Badge}" FontSize="12" TextWrapping="Wrap" ToolTip="{Binding BadgeHelp}" AutomationProperties.HelpText="{Binding BadgeHelp}" />
+                </Border>
+                <Border CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="6,2" Margin="0,4,0,0" Visibility="{Binding Group, Converter={StaticResource HasText}}">
+                  <TextBlock Text="{Binding Group}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                </Border>
+              </WrapPanel>
+            </StackPanel>
+          </DockPanel>
+
+          <StackPanel x:Name="UsagePanel" Grid.Column="1" VerticalAlignment="Center">
+            <ContentControl x:Name="OneLimit" Content="{Binding Tightest}" Focusable="False" Visibility="Collapsed">
+              <ContentControl.Style>
+                <Style TargetType="ContentControl">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsTight, ElementName=Main}" Value="True">
+                      <Setter Property="ContentTemplate" Value="{StaticResource CardLimit}" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </ContentControl.Style>
+            </ContentControl>
+            <StackPanel x:Name="EveryLimit">
+              <ItemsControl ItemsSource="{Binding Limits}" Focusable="False">
+                <ItemsControl.Style>
+                  <Style TargetType="ItemsControl">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DataContext.ShowsCards, ElementName=Main}" Value="True">
+                        <Setter Property="ItemTemplate" Value="{StaticResource CardLimit}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding IsTight, ElementName=Main}" Value="True">
+                        <Setter Property="ItemTemplate" Value="{StaticResource CardLimit}" />
+                      </DataTrigger>
+                      <DataTrigger Binding="{Binding DataContext.Rings, ElementName=Main}" Value="True">
+                        <Setter Property="ItemTemplate" Value="{StaticResource RingLimit}" />
+                        <Setter Property="ItemsPanel">
+                          <Setter.Value><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter.Value>
+                        </Setter>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ItemsControl.Style>
+              </ItemsControl>
+              <TextBlock Text="{Binding Soon}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                         Visibility="{Binding Soon, Converter={StaticResource HasText}}" />
+            </StackPanel>
+            <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                       Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
+            <!-- On one line too, as the figures may be another person's. -->
+            <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0"
+                       Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
+            <DockPanel Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
+                         Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
+                         Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
+              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" />
+            </DockPanel>
+            <TextBlock Text="{Binding ReadNote, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="NoteChanged" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding ReadNote, Converter={StaticResource HasText}}" />
+          </StackPanel>
+
+          <StackPanel x:Name="RowButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="16,0,0,0">
+            <Button Margin="0,0,6,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="Fold" AutomationProperties.Name="{Binding FoldSpoken}"
+                    Visibility="{Binding CanFold, Converter={StaticResource Shown}}">
+              <TextBlock x:Name="FoldIcon" Text="&#xE70E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" />
+            </Button>
+            <Button x:Name="OpenButton" Content="{Binding Action}" MinWidth="76" Click="Open" IsEnabled="{Binding Installed}"
+                    AutomationProperties.Name="{Binding ActionSpoken}" />
+            <local:DetailsButton Tag="Details" IsOpen="{Binding IsChosen}" Style="{DynamicResource {x:Type Button}}" Margin="6,0,0,0" Width="34" Padding="0" VerticalAlignment="Stretch" Click="ToggleDetails"
+                    AutomationProperties.Name="{Binding MenuSpoken}" ToolTip="Details, and everything you can do with this account">
+              <TextBlock Text="&#xE712;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            </local:DetailsButton>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <DataTemplate.Triggers>
+        <!-- Its place stays, so that the bars of all rows are as long. -->
+        <DataTrigger Binding="{Binding CanOpen}" Value="False">
+          <Setter TargetName="OpenButton" Property="Visibility" Value="Hidden" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsFirst}" Value="True">
+          <Setter TargetName="Line" Property="BorderThickness" Value="0" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsNarrow, ElementName=Main}" Value="True">
+          <Setter TargetName="NameColumn" Property="Width" Value="*" />
+          <Setter TargetName="UsageColumn" Property="Width" Value="0" />
+          <Setter TargetName="UsagePanel" Property="Grid.Row" Value="1" />
+          <Setter TargetName="UsagePanel" Property="Grid.Column" Value="0" />
+          <Setter TargetName="UsagePanel" Property="Grid.ColumnSpan" Value="3" />
+          <Setter TargetName="UsagePanel" Property="Margin" Value="0,8,0,0" />
+        </DataTrigger>
+        <!-- Three buttons beside the name would leave no room for it. -->
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding IsTight, ElementName=Main}" Value="True" />
+            <Condition Binding="{Binding CanFold}" Value="True" />
+          </MultiDataTrigger.Conditions>
+          <Setter TargetName="RowButtons" Property="Grid.Row" Value="2" />
+          <Setter TargetName="RowButtons" Property="Grid.Column" Value="0" />
+          <Setter TargetName="RowButtons" Property="Grid.ColumnSpan" Value="3" />
+          <Setter TargetName="RowButtons" Property="Margin" Value="0,8,0,0" />
+        </MultiDataTrigger>
+        <DataTrigger Binding="{Binding DataContext.ShowsCards, ElementName=Main}" Value="True">
+          <Setter TargetName="NameColumn" Property="Width" Value="*" />
+          <Setter TargetName="UsageColumn" Property="Width" Value="0" />
+          <Setter TargetName="UsagePanel" Property="Grid.Row" Value="1" />
+          <Setter TargetName="UsagePanel" Property="Grid.Column" Value="0" />
+          <Setter TargetName="UsagePanel" Property="Grid.ColumnSpan" Value="3" />
+          <Setter TargetName="UsagePanel" Property="Margin" Value="0,8,0,0" />
+          <Setter TargetName="UsagePanel" Property="VerticalAlignment" Value="Top" />
+          <Setter TargetName="Line" Property="Margin" Value="0,0,8,8" />
+          <Setter TargetName="Line" Property="BorderThickness" Value="1" />
+          <Setter TargetName="Line" Property="CornerRadius" Value="6" />
+          <Setter TargetName="Line" Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+          <Setter TargetName="Line" Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        </DataTrigger>
+        <!-- After the cards, which have a background of their own. The mark is there because a fill alone can't be seen in high contrast. -->
+        <DataTrigger Binding="{Binding IsChosen}" Value="True">
+          <Setter TargetName="Line" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+          <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsFolded}" Value="True">
+          <Setter TargetName="NoteText" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="Line" Property="Padding" Value="16,6" />
+          <Setter TargetName="Details" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="EveryLimit" Property="Visibility" Value="Collapsed" />
+          <Setter TargetName="OneLimit" Property="Visibility" Value="Visible" />
+          <Setter TargetName="FoldIcon" Property="Text" Value="&#xE70D;" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:AppGroup}">
+      <StackPanel Margin="0,0,0,20" Visibility="{Binding ShowsGroup, Converter={StaticResource Shown}}">
+        <DockPanel Margin="2,0,0,8">
+          <Border DockPanel.Dock="Left" Width="10" Height="10" CornerRadius="3" Margin="0,1,8,0" VerticalAlignment="Center" Style="{StaticResource AppTile}" />
+          <TextBlock Text="{Binding Label}" Style="{StaticResource GroupHeading}" />
+        </DockPanel>
+        <TextBlock Text="{Binding Missing}" Style="{StaticResource Quiet}" Margin="2,0,0,8"
+                   Visibility="{Binding Missing, Converter={StaticResource HasText}}" />
+        <TextBlock Text="{Binding Version}" Style="{StaticResource Quiet}" Margin="2,-4,0,8" HorizontalAlignment="Left"
+                   ToolTip="Claude looks for new versions by itself while it is open. OmniGraft doesn’t ask any server for them."
+                   Visibility="{Binding Version, Converter={StaticResource HasText}}" />
+        <WrapPanel Margin="2,-4,0,4" Visibility="{Binding Updates.Text, Converter={StaticResource HasText}, FallbackValue=Collapsed}">
+          <TextBlock Text="{Binding Updates.Text, NotifyOnTargetUpdated=True}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,4"
+                     AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="UpdateNoteChanged" />
+          <Button Content="Open again" Click="OpenAgain" Margin="0,0,8,4" IsEnabled="{Binding Updates.IsIdle}" AutomationProperties.Name="Open again the accounts that the update of Claude closed"
+                  Visibility="{Binding Updates.CanOpenAgain, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+          <Button Content="Close it" Click="CloseStray" Margin="0,0,8,4" IsEnabled="{Binding Updates.IsIdle}" AutomationProperties.Name="Close the main Claude"
+                  Visibility="{Binding Updates.HasStray, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+          <Button Content="Keep it" Click="KeepStray" Margin="0,0,8,4" IsEnabled="{Binding Updates.IsIdle}" AutomationProperties.Name="Keep the main Claude open"
+                  Visibility="{Binding Updates.HasStray, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+        </WrapPanel>
+        <TextBlock Text="{Binding Together}" Style="{StaticResource Quiet}" Margin="2,-4,0,8"
+                   Visibility="{Binding Together, Converter={StaticResource HasText}}" />
+        <Border x:Name="Frame" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding HasMatch, Converter={StaticResource Shown}}">
+          <ItemsControl x:Name="Accounts" ItemsSource="{Binding Listed}" Focusable="False" AutomationProperties.Name="{Binding Label}" />
+        </Border>
+      </StackPanel>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding DataContext.ShowsCards, ElementName=Main}" Value="True">
+          <Setter TargetName="Frame" Property="BorderThickness" Value="0" />
+          <Setter TargetName="Frame" Property="Background" Value="Transparent" />
+          <Setter TargetName="Accounts" Property="Margin" Value="0,0,-8,-8" />
+          <Setter TargetName="Accounts" Property="ItemsPanel">
+            <Setter.Value>
+              <ItemsPanelTemplate><UniformGrid Columns="{Binding CardColumns, ElementName=Main}" /></ItemsPanelTemplate>
+            </Setter.Value>
+          </Setter>
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+    </ResourceDictionary>
+  </local:AppPage.Resources>
+
+  <local:AppPage.InputBindings>
+    <KeyBinding Key="F5" Command="NavigationCommands.Refresh" />
+    <KeyBinding Key="N" Modifiers="Control" Command="ApplicationCommands.New" />
+    <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find" />
+  </local:AppPage.InputBindings>
+  <local:AppPage.CommandBindings>
+    <CommandBinding Command="NavigationCommands.Refresh" Executed="Refresh" />
+    <CommandBinding Command="ApplicationCommands.New" Executed="AddAccount" />
+    <CommandBinding Command="ApplicationCommands.Find" Executed="Find" />
+  </local:AppPage.CommandBindings>
+
+  <Grid x:Name="Root" Background="Transparent" KeyDown="LeavePane">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*" />
+      <ColumnDefinition x:Name="PaneColumn" Width="0" />
+    </Grid.ColumnDefinitions>
+  <DockPanel x:Name="Body">
+    <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Heading" Text="Accounts" Style="{StaticResource PageTitle}" />
+        <TextBlock x:Name="RefreshText" Grid.Column="1" Text="{Binding RefreshState}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
+        <StackPanel x:Name="HeaderButtons" Grid.Column="2" Orientation="Horizontal">
+          <Button Click="Refresh" Margin="0,0,8,0" IsEnabled="{Binding ShowsList}" ToolTip="Refresh usage (F5)" AutomationProperties.Name="Refresh usage">
+            <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
+          </Button>
+          <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" ToolTip="Search, show only some accounts, or change their order (Ctrl+F)" AutomationProperties.Name="Filter and sort"
+                        Visibility="{Binding CanSort, Converter={StaticResource Shown}}">
+            <TextBlock Text="&#xE71C;" Style="{StaticResource Glyph}" />
+          </ToggleButton>
+          <Button x:Name="AddButton" Click="AddAccount" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding ShowsList}" ToolTip="Ctrl+N" AutomationProperties.Name="Add account">
+            <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
+            <AccessText Text="_Add account" />
+          </Button>
+        </StackPanel>
+      </Grid>
+    </DockPanel>
+
+    <!-- Open as long as something is left out, so that it is clear why. -->
+    <WrapPanel x:Name="FilterPart" DockPanel.Dock="Top" Margin="24,0,24,4" Visibility="Collapsed">
+      <StackPanel Orientation="Horizontal" Visibility="{Binding CanSearch, Converter={StaticResource Shown}}">
+        <Label Content="S_earch" Target="{Binding ElementName=SearchBox}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
+        <TextBox x:Name="SearchBox" Width="200" Margin="0,0,16,8" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" ToolTip="Name, email, group, note or plan (Ctrl+F)"
+                 AutomationProperties.Name="Search accounts" PreviewKeyDown="SearchKey" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal">
+      <Label Content="S_how" Target="{Binding ElementName=FilterChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
+      <ComboBox x:Name="FilterChoice" MinWidth="150" Margin="0,0,16,8" SelectedValuePath="Tag" SelectedValue="{Binding Filter}" AutomationProperties.Name="Show accounts">
+        <ComboBoxItem Content="Every account" Tag="{x:Static local:Filter.All}" />
+        <ComboBoxItem Content="Open" Tag="{x:Static local:Filter.Open}" />
+        <ComboBoxItem Content="Running low" Tag="{x:Static local:Filter.Low}" />
+        <ComboBoxItem Content="Plenty left" Tag="{x:Static local:Filter.Plenty}" />
+        <ComboBoxItem Content="Needs attention" Tag="{x:Static local:Filter.Attention}" />
+      </ComboBox>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal">
+      <Label Content="Sort _by" Target="{Binding ElementName=SortChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
+      <ComboBox x:Name="SortChoice" MinWidth="150" Margin="0,0,0,8" SelectedValuePath="Tag" SelectedValue="{Binding Sort}" AutomationProperties.Name="Sort accounts by">
+        <ComboBoxItem Content="My own order" Tag="{x:Static local:SortBy.MyOrder}" />
+        <ComboBoxItem Content="Least left" Tag="{x:Static local:SortBy.LeastLeft}" />
+        <ComboBoxItem Content="Most left" Tag="{x:Static local:SortBy.MostLeft}" />
+        <ComboBoxItem Content="Next reset" Tag="{x:Static local:SortBy.SoonestReset}" />
+        <ComboBoxItem Content="Plan" Tag="{x:Static local:SortBy.Plan}" />
+        <ComboBoxItem Content="Open first" Tag="{x:Static local:SortBy.OpenFirst}" />
+      </ComboBox>
+      </StackPanel>
+    </WrapPanel>
+
+    <Grid>
+      <TextBlock Text="Loading accounts…" Style="{StaticResource Quiet}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                 Visibility="{Binding ShowsLoading, Converter={StaticResource Shown}}" />
+      <StackPanel MaxWidth="460" Margin="24" VerticalAlignment="Center" Visibility="{Binding LoadError, Converter={StaticResource HasText}}">
+        <TextBlock Text="The account list can’t be shown" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Margin="0,8,0,16" />
+        <Button Content="_Try again" Click="TryAgain" HorizontalAlignment="Left" />
+      </StackPanel>
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+                    Visibility="{Binding ShowsList, Converter={StaticResource Shown}}">
+        <StackPanel x:Name="List" Margin="24,4,24,0" Grid.IsSharedSizeScope="True">
+          <TextBlock TextWrapping="Wrap" Margin="2,0,0,16" Visibility="{Binding ShowsWelcome, Converter={StaticResource Shown}}"
+                     Text="Add an account to use a second Claude, ChatGPT or Antigravity beside the one you already have. Each one stays signed in." />
+          <StackPanel Margin="2,0,0,16" Visibility="{Binding FindsNothing, Converter={StaticResource Shown}}">
+            <TextBlock Text="No account fits what you chose." Style="{StaticResource Quiet}" />
+            <Button Content="Show every account" Click="ShowAll" HorizontalAlignment="Left" Margin="0,8,0,0" />
+          </StackPanel>
+          <TextBlock Text="Every app is hidden. Choose in Settings which ones to show." Style="{StaticResource Quiet}" Margin="2,0,0,16"
+                     Visibility="{Binding HidesEverything, Converter={StaticResource Shown}}" />
+          <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
+          <!-- In the list, so that large text doesn't push the accounts away. -->
+          <Border Margin="0,0,0,24" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding ImportOffer, Converter={StaticResource HasText}}">
+            <StackPanel>
+              <TextBlock Text="{Binding ImportOffer}" TextWrapping="Wrap" />
+              <WrapPanel Margin="0,8,0,0">
+                <Button Content="I_mport" Click="Import" AutomationProperties.Name="Import accounts from other tools" />
+                <Button Content="Not now" Click="PutImportOff" Margin="8,0,0,0" ToolTip="Hides this until OmniGraft is started again" AutomationProperties.Name="Not now, hide the accounts of other tools" />
+              </WrapPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+
+    <!-- Beside the list when there is room, and over it when there isn't. -->
+    <local:AccountPane x:Name="Pane" Opens="PaneOpens" Visibility="Collapsed" Width="300" HorizontalAlignment="Right" />
+  </Grid>
+</local:AppPage>

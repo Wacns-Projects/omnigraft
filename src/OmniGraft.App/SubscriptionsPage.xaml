@@ -1,0 +1,310 @@
+<local:AppPage x:Class="OmniGraft.App.SubscriptionsPage" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        x:Name="Plans">
+  <local:AppPage.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Cards.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- A part of a month that shows whether it is chosen. The texts above the columns stay out of it, as they are wider than a month. -->
+      <Style x:Key="MonthPart" TargetType="Border">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Width" Value="34" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="6,0,0,0" />
+      </Style>
+    </ResourceDictionary>
+  </local:AppPage.Resources>
+
+  <DockPanel x:Name="Root" Background="Transparent">
+    <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Subscriptions" Style="{StaticResource PageTitle}" />
+        <TextBlock x:Name="Status" Grid.Column="1" Style="{StaticResource Quiet}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                   AutomationProperties.LiveSetting="Polite" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+        <Button x:Name="AddButton" Grid.Column="2" Click="Add" Style="{DynamicResource AccentButtonStyle}" AutomationProperties.Name="Add subscription">
+          <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
+          <AccessText Text="_Add subscription" />
+        </Button>
+      </Grid>
+    </DockPanel>
+
+    <Grid>
+      <StackPanel x:Name="Broken" MaxWidth="460" Margin="24" VerticalAlignment="Center" Visibility="Collapsed">
+        <TextBlock Text="Your list can’t be shown" Style="{StaticResource GroupHeading}" />
+        <TextBlock x:Name="ProblemText" TextWrapping="Wrap" Margin="0,8,0,16" AutomationProperties.LiveSetting="Assertive" />
+        <WrapPanel>
+          <Button x:Name="AgainButton" Content="_Try again" Click="TryAgain" Margin="0,0,12,0" />
+          <TextBlock x:Name="AgainAnswer" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+        </WrapPanel>
+      </StackPanel>
+
+      <!-- Takes the keyboard, so that the arrow keys scroll a long list. -->
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" AutomationProperties.Name="Subscriptions">
+        <StackPanel x:Name="Known" Margin="24,4,24,24">
+          <StackPanel x:Name="Nothing" Margin="0,64,0,8" Visibility="Collapsed">
+            <TextBlock Text="&#xE8C7;" Style="{StaticResource Glyph}" FontSize="32" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,12" />
+            <TextBlock Text="Nothing here yet" Style="{StaticResource GroupHeading}" HorizontalAlignment="Center" />
+          </StackPanel>
+
+          <Grid x:Name="Figures" Margin="0,0,0,20">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition x:Name="SecondColumn" Width="*" />
+              <ColumnDefinition x:Name="ThirdColumn" Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel x:Name="CostPart" Margin="0,0,24,0">
+              <TextBlock Text="Cost a month" Style="{StaticResource Quiet}" />
+              <ItemsControl x:Name="Costs" Focusable="False" AutomationProperties.Name="Cost a month">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="{x:Type local:CostFigure}">
+                    <StackPanel Margin="0,0,24,2">
+                      <TextBlock Text="{Binding Month}" Style="{StaticResource Figure}" />
+                      <TextBlock Text="{Binding Year}" Style="{StaticResource Quiet}" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="CostNone" Text="None" Style="{StaticResource Figure}" />
+              <TextBlock x:Name="CostNote" Style="{StaticResource Quiet}" />
+            </StackPanel>
+            <StackPanel x:Name="NextPart" Grid.Column="1" Margin="0,0,24,0">
+              <TextBlock Text="Next payment" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="NextDay" Style="{StaticResource Figure}" />
+              <TextBlock x:Name="NextFor" Style="{StaticResource Quiet}" />
+            </StackPanel>
+            <StackPanel x:Name="CountPart" Grid.Column="2">
+              <TextBlock Text="Plans" Style="{StaticResource Quiet}" />
+              <TextBlock x:Name="PlanCount" Style="{StaticResource Figure}" />
+              <TextBlock x:Name="PlanKinds" Style="{StaticResource Quiet}" />
+            </StackPanel>
+          </Grid>
+
+          <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Your subscriptions">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:SubscriptionLine}">
+                <StackPanel>
+                  <DockPanel x:Name="Title" Margin="2,4,0,8" Visibility="{Binding Heading, Converter={StaticResource HasText}}">
+                    <Border DockPanel.Dock="Left" Style="{StaticResource AppDot}" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+                    <TextBlock Text="{Binding Heading}" Style="{StaticResource GroupHeading}" />
+                  </DockPanel>
+                  <Border x:Name="Frame" Style="{StaticResource CardRow}">
+                    <Border Style="{StaticResource CardRowLine}">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition x:Name="WhenColumn" Width="190" />
+                          <ColumnDefinition x:Name="PriceColumn" Width="130" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                          <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
+                          <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Center">
+                          <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource AppTile}">
+                              <Style.Triggers>
+                                <!-- No app, so no app's colour. -->
+                                <DataTrigger Binding="{Binding HasApp}" Value="False">
+                                  <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                  <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+                                  <Setter Property="BorderThickness" Value="1" />
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <TextBlock x:Name="Mark" Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Account}" Style="{StaticResource Quiet}" Visibility="{Binding Account, Converter={StaticResource HasText}}" />
+                          <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+                        </StackPanel>
+                        <StackPanel x:Name="WhenPart" Grid.Column="2" VerticalAlignment="Center" Margin="0,0,16,0">
+                          <TextBlock Text="{Binding When}" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Soon}" Style="{StaticResource Quiet}" Visibility="{Binding Soon, Converter={StaticResource HasText}}" />
+                        </StackPanel>
+                        <StackPanel x:Name="PricePart" Grid.Column="3" VerticalAlignment="Center" Margin="0,0,10,0">
+                          <TextBlock x:Name="PriceText" Text="{Binding Price}" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="Wrap" />
+                          <TextBlock x:Name="PerText" Text="{Binding Per}" Style="{StaticResource Quiet}" TextAlignment="Right" Visibility="{Binding Per, Converter={StaticResource HasText}}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                          <Button x:Name="EditButton" Click="Edit" Style="{StaticResource RowButton}" ToolTip="Edit…" AutomationProperties.Name="{Binding EditSpoken}">
+                            <TextBlock Text="&#xE70F;" Style="{StaticResource Glyph}" FontSize="14" />
+                          </Button>
+                          <Button x:Name="RemoveButton" Click="Remove" Style="{StaticResource RowButton}" ToolTip="Remove…" AutomationProperties.Name="{Binding RemoveSpoken}">
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Glyph}" FontSize="14" />
+                          </Button>
+                        </StackPanel>
+                        <!-- Below the buttons it answers. -->
+                        <TextBlock x:Name="LineAnswer" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="4" Text="{Binding Answer}" Margin="0,8,0,0" TextAlignment="Right" AutomationProperties.LiveSetting="Assertive" TextWrapping="Wrap"
+                                   Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+                      </Grid>
+                    </Border>
+                  </Border>
+                </StackPanel>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding IsLast}" Value="True">
+                    <Setter TargetName="Frame" Property="Margin" Value="0,0,0,16" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding HasApp}" Value="False">
+                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                  </DataTrigger>
+                  <DataTrigger Binding="{Binding Subscription.Price}" Value="{x:Null}">
+                    <Setter TargetName="PriceText" Property="FontWeight" Value="Normal" />
+                    <Setter TargetName="PriceText" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                  </DataTrigger>
+                  <!-- When it renews and what it costs go below the name. -->
+                  <DataTrigger Binding="{Binding IsNarrow, ElementName=Plans}" Value="True">
+                    <Setter TargetName="WhenColumn" Property="Width" Value="0" />
+                    <Setter TargetName="PriceColumn" Property="Width" Value="0" />
+                    <Setter TargetName="WhenPart" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="WhenPart" Property="Grid.Column" Value="1" />
+                    <Setter TargetName="WhenPart" Property="Grid.ColumnSpan" Value="4" />
+                    <Setter TargetName="WhenPart" Property="Margin" Value="0,8,112,0" />
+                    <Setter TargetName="PricePart" Property="Grid.Row" Value="1" />
+                    <Setter TargetName="PricePart" Property="Grid.Column" Value="1" />
+                    <Setter TargetName="PricePart" Property="Grid.ColumnSpan" Value="4" />
+                    <Setter TargetName="PricePart" Property="HorizontalAlignment" Value="Right" />
+                    <Setter TargetName="PricePart" Property="MaxWidth" Value="104" />
+                    <Setter TargetName="PricePart" Property="Margin" Value="0,8,0,0" />
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <StackPanel x:Name="Year" Margin="0,4,0,0">
+            <TextBlock Text="The next 12 months" Style="{StaticResource GroupHeading}" Margin="2,0,0,8" />
+            <Border Style="{StaticResource Card}" Padding="16">
+              <StackPanel>
+                <ListBox x:Name="Months" SelectionChanged="MonthChosen" AutomationProperties.Name="The next 12 months" FocusVisualStyle="{x:Null}">
+                  <!-- Without a scroller of its own, which would take the mouse wheel from the page. -->
+                  <ListBox.Template><ControlTemplate TargetType="ListBox"><ItemsPresenter /></ControlTemplate></ListBox.Template>
+                  <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="{Binding Across, ElementName=Plans}" /></ItemsPanelTemplate>
+                  </ListBox.ItemsPanel>
+                  <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                      <Setter Property="AutomationProperties.Name" Value="{Binding}" />
+                      <Setter Property="ToolTip" Value="{Binding Tip}" />
+                      <Setter Property="ToolTipService.InitialShowDelay" Value="200" />
+                      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                      <!-- Between two rows of months. -->
+                      <Setter Property="Margin" Value="0,0,0,8" />
+                      <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+                      <Setter Property="Template">
+                        <Setter.Value>
+                          <ControlTemplate TargetType="ListBoxItem">
+                            <Border Background="Transparent" Padding="0,4">
+                              <ContentPresenter />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                              <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                              </Trigger>
+                            </ControlTemplate.Triggers>
+                          </ControlTemplate>
+                        </Setter.Value>
+                      </Setter>
+                    </Style>
+                  </ListBox.ItemContainerStyle>
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:MonthColumn}">
+                      <StackPanel>
+                        <ItemsControl ItemsSource="{Binding Bars}" Focusable="False">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type local:MonthBar}">
+                              <StackPanel>
+                                <!-- Wider than its column. -->
+                                <Canvas Height="22"><TextBlock Text="{Binding Top}" Style="{StaticResource Quiet}" FontWeight="Normal" TextWrapping="NoWrap" Canvas.Left="4" /></Canvas>
+                                <Border Height="{Binding Room}" Style="{StaticResource MonthPart}" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}">
+                                  <Border Height="{Binding Height}" MaxWidth="24" Margin="3,0" CornerRadius="4,4,0,0" VerticalAlignment="Bottom" Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                                </Border>
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Style="{StaticResource MonthPart}" CornerRadius="0,0,4,4" Padding="0,6,0,4">
+                          <StackPanel>
+                            <TextBlock Text="{Binding Short}" FontSize="12" HorizontalAlignment="Center" />
+                            <Ellipse x:Name="Mark" Width="4" Height="4" Margin="0,2,0,0" Fill="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Hidden" />
+                          </StackPanel>
+                        </Border>
+                      </StackPanel>
+                      <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsMarked}" Value="True">
+                          <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                        </DataTrigger>
+                      </DataTemplate.Triggers>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="MarkNote" Text="A dot marks a month in which a plan ends, or renews without a price." Style="{StaticResource Quiet}" Margin="0,8,0,0" />
+
+                <StackPanel x:Name="Month" Margin="0,16,0,0">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="MonthName" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3" />
+                    <TextBlock x:Name="MonthSums" Grid.Column="1" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="180" Margin="16,0,0,0" />
+                  </Grid>
+                  <TextBlock x:Name="MonthEmpty" Text="Nothing renews or ends." Style="{StaticResource Quiet}" Margin="0,4,0,0" />
+                  <ItemsControl x:Name="Payments" Focusable="False" AutomationProperties.Name="Payments of the chosen month">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="{x:Type local:PaymentLine}">
+                        <Grid Margin="0,6,0,0">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="96" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Text="{Binding Day}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,8,0" />
+                          <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="Wrap" />
+                          <TextBlock Grid.Column="2" Text="{Binding Price}" Margin="16,0,0,0" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <TextBlock x:Name="Intro" Style="{StaticResource Quiet}" Margin="2,12,0,0" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</local:AppPage>

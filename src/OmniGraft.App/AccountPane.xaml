@@ -1,0 +1,101 @@
+<UserControl x:Class="OmniGraft.App.AccountPane" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <Style x:Key="Fact" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,2" />
+      </Style>
+      <Style x:Key="Lines" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Margin" Value="-8,4,-8,0" />
+        <Setter Property="ItemTemplate">
+          <Setter.Value>
+            <DataTemplate DataType="{x:Type local:ActionLine}">
+              <Button Click="Do" Style="{StaticResource ListButton}" AutomationProperties.Name="{Binding Spoken}">
+                <DockPanel>
+                  <TextBlock x:Name="Icon" DockPanel.Dock="Left" Text="{Binding Icon, Mode=OneTime}" Style="{StaticResource Glyph}" FontSize="14" Width="28" VerticalAlignment="Center" />
+                  <TextBlock x:Name="Label" Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap" />
+                </DockPanel>
+              </Button>
+              <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Removes}" Value="True">
+                  <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                  <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                </DataTrigger>
+              </DataTemplate.Triggers>
+            </DataTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+
+  <Border BorderThickness="1,0,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}">
+    <DockPanel>
+      <DockPanel DockPanel.Dock="Top" Margin="20,18,12,12">
+        <Button x:Name="LeaveButton" DockPanel.Dock="Right" Click="Close" VerticalAlignment="Top" Width="32" Height="32" Padding="0" ToolTip="Close details (Esc)" AutomationProperties.Name="Close details">
+          <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" />
+        </Button>
+        <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top" Style="{StaticResource AppTile}">
+          <TextBlock Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
+        </Border>
+        <StackPanel Margin="0,0,8,0">
+          <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+          <TextBlock Text="{Binding AppAndState}" Style="{StaticResource Quiet}" />
+        </StackPanel>
+      </DockPanel>
+      <ScrollViewer x:Name="PaneScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="20,0,20,20">
+          <Button x:Name="OpenButton" Content="{Binding Action}" Click="Open" HorizontalAlignment="Stretch" IsEnabled="{Binding Installed}" AutomationProperties.Name="{Binding ActionSpoken}"
+                  Visibility="{Binding CanOpen, Converter={StaticResource Shown}}" />
+
+          <StackPanel>
+            <TextBlock Text="Limits" Style="{StaticResource PaneHeading}" />
+            <ItemsControl ItemsSource="{Binding Limits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" AutomationProperties.Name="Limits" />
+            <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
+            <DockPanel Margin="0,4,0,0" Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
+                         Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
+              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" />
+            </DockPanel>
+            <!-- The answer to Refresh, beside the button. -->
+            <TextBlock Text="{Binding LimitNote}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitNote, Converter={StaticResource HasText}}" />
+            <ItemsControl x:Name="LimitLines" Style="{StaticResource Lines}" AutomationProperties.Name="Limits" />
+          </StackPanel>
+
+          <TextBlock Text="Account" Style="{StaticResource PaneHeading}" />
+          <TextBlock Text="{Binding Identity}" Style="{StaticResource Fact}" />
+          <TextBlock Text="{Binding PlanText}" Style="{StaticResource Fact}" Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding PaidText}" Style="{StaticResource Fact}" Visibility="{Binding PaidText, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding Subscribed}" Style="{StaticResource Fact}" Visibility="{Binding Subscribed, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding Group, StringFormat=Group: {0}}" Style="{StaticResource Fact}" Visibility="{Binding Group, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding Note}" Style="{StaticResource Fact}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding Origin}" Style="{StaticResource Quiet}" Margin="0,2" Visibility="{Binding Origin, Converter={StaticResource HasText}}" />
+          <ItemsControl x:Name="AccountLines" Style="{StaticResource Lines}" AutomationProperties.Name="Account" />
+
+          <ItemsControl x:Name="Others" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:ActionGroup}">
+                <StackPanel>
+                  <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource PaneHeading}" />
+                  <ItemsControl ItemsSource="{Binding Lines, Mode=OneTime}" Style="{StaticResource Lines}" AutomationProperties.Name="{Binding Name, Mode=OneTime}" />
+                  <TextBlock Text="{Binding Opens.Opened}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
+                             Visibility="{Binding Opens.Opened, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

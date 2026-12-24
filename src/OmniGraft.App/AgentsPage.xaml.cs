@@ -8,7 +8,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>The sessions that are open now, with what each is doing.</summary>
-internal partial class AgentsWindow : Window
+internal partial class AgentsPage : AppPage
 {
     private static readonly TimeSpan LooksEvery = TimeSpan.FromSeconds(2);
     private readonly AgentsModel model;
@@ -16,7 +16,10 @@ internal partial class AgentsWindow : Window
 
     public Action<Chat, string, StepPlace?> OpenChat { get; init; } = (_, _, _) => { };
 
-    public AgentsWindow(AgentsModel model)
+    /// How many wait for the person, while this page is on screen. Null when it is left.
+    public Action<int?> Waiting { get; init; } = _ => { };
+
+    public AgentsPage(AgentsModel model)
     {
         // Before the box takes it over, which would put the caret at the start while someone is typing.
         model.PropertyChanged += (_, e) =>
@@ -27,20 +30,19 @@ internal partial class AgentsWindow : Window
             box.CaretIndex = Math.Max(0, box.Text.Length - after);
         };
         DataContext = this.model = model;
+        (Title, Wanted, Least) = ("Agents", new(620, 640), new(360, 300));
         InitializeComponent();
-        model.Confirm = text => MessageBox.Show(this, text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
-        Width = Math.Min(620 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        MinHeight = Math.Min(Math.Max(300, 280 * TextSize.Scale), SystemParameters.WorkArea.Height);
-        Height = Math.Min(600 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        Root.SizeChanged += (_, _) => Bar.MaxHeight = Root.ActualHeight / 2;
-        timer.Tick += async (_, _) => { if (WindowState != WindowState.Minimized) await model.LookAsync(); };
+        model.Confirm = text => MessageBox.Show(Host, text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Root.SizeChanged += (_, _) => Fit();
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(AgentsModel.Selected) or nameof(AgentsModel.EmptyText)) Fit(); };
+        Fit();
+        timer.Tick += async (_, _) => { if (IsVisible && Host is { WindowState: not WindowState.Minimized }) await model.LookAsync(); };
         model.Told += () => { if (IsActive) MainWindow.Announce(StatusText); };
         // A row that moves gets a new container, and the keyboard goes to the list instead.
         var (inList, inMessage, later) = (false, false, false);
         AgentRow? chosen = null;
         model.Changing += () => (inList, inMessage, chosen) = (List.IsKeyboardFocusWithin, IsInMessage, model.Selected);
+        model.HasChanged += Fit;
         model.HasChanged += () =>
         {
             // When another one was chosen by itself, or the box is gone, nobody may go on typing to that one or to the window.
@@ -57,17 +59,82 @@ internal partial class AgentsWindow : Window
         Loaded += async (_, _) =>
         {
             await model.LookAsync();
+            hasLooked = true;
             if (!IsLoaded) return;
             timer.Start();
-            FocusRow();
+            if (wantsKeyboard && IsVisible) TakeKeyboard();
+            wantsKeyboard = false;
         };
-        Closed += (_, _) => { timer.Stop(); model.Close(); };
+        model.HasChanged += () => { if (IsVisible) Waiting(model.Rows.Count(r => !r.IsGone && r.Agent is { State: AgentState.Waiting, IsBackground: false })); };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) Waiting(null); };
+        AwakeBox.DropDownClosed += (_, _) => Fit();
+        Closed += (_, _) => { timer.Stop(); model.Close(); Waiting(null); };
+    }
+
+    public static readonly DependencyProperty IsBesideProperty = DependencyProperty.Register(nameof(IsBeside), typeof(bool), typeof(AgentsPage));
+    /// All about the chosen session stands beside the list, not under it.
+    public bool IsBeside { get => (bool)GetValue(IsBesideProperty); set => SetValue(IsBesideProperty, value); }
+
+    private void Fit()
+    {
+        var (width, height, shows) = (Root.ActualWidth, Root.ActualHeight, model.Selected is not null);
+        IsBeside = width >= 760;
+        Grid.SetColumn(Pane, IsBeside ? 1 : 0);
+        Grid.SetRow(Pane, IsBeside ? 0 : 1);
+        Grid.SetRowSpan(Pane, IsBeside ? 2 : 1);
+        (Pane.Width, Pane.BorderThickness) = IsBeside ? (360, new Thickness(1, 0, 0, 0)) : (double.NaN, new Thickness(0, 1, 0, 0));
+        var isShort = height < 420;
+        (Bar.MaxHeight, PaneBody.Margin) = IsBeside ? (double.PositiveInfinity, new Thickness(20, 18, 20, 20)) : isShort ? (height * 0.42, new Thickness(24, 8, 24, 8)) : (height / 2, new Thickness(24, 12, 24, 12));
+        // Its row says it too.
+        PlaceText.Visibility = isShort && !IsBeside ? Visibility.Collapsed : Visibility.Visible;
+        // Before the part around it can go. One who is choosing there isn't interrupted, as long as it stays where it is seen.
+        var awake = width < 560 && shows ? AwakeThere : AwakeHere;
+        if (awake == AwakeHere || !AwakeBox.IsDropDownOpen) Move(AwakePart, awake, 16);
+        Pane.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        StepsPart.Visibility = IsBeside && model.Selected is { Steps.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        (Header.Margin, TitleText.FontSize) = isShort ? (new Thickness(24, 8, 24, 0), 18) : (new Thickness(24, 18, 24, 0), 24);
+        // On the line of the title, which leaves the list one line more.
+        var isInLine = isShort && width >= 380;
+        DockPanel.SetDock(StatusText, isInLine ? Dock.Right : Dock.Bottom);
+        StatusText.Margin = isInLine ? new(16, 0, 0, 0) : new(0, isShort ? 2 : 8, 0, 0);
+        StatusText.MaxWidth = isInLine ? width - 130 : double.PositiveInfinity;
+        StatusText.TextWrapping = isShort ? TextWrapping.NoWrap : TextWrapping.Wrap;
+        // Under the title when it doesn't fit beside it.
+        DockPanel.SetDock(AwakeHere, width < 560 ? Dock.Bottom : Dock.Right);
+        AwakeHere.Margin = new(0, width < 560 && !shows ? 8 : 0, 0, 0);
+        AwakeBox.MinWidth = Math.Clamp(width - 48, 0, 150);
+        Move(NoteText, model.EmptyText.Length > 0 ? NoteEmpty : !IsBeside && shows ? NoteThere : NoteHere, 12);
+        NoteHere.Visibility = NoteHere.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Move(FrameworkElement part, Panel to, double above)
+    {
+        if (part.Parent == to) return;
+        var hadKeyboard = part.IsKeyboardFocusWithin || Held is Visual held && part.IsAncestorOf(held);
+        ((Panel)part.Parent).Children.Remove(part);
+        to.Children.Add(part);
+        part.Margin = new(0, to != AwakeHere && to != NoteHere ? above : 0, 0, 0);
+        if (!hadKeyboard) return;
+        // The part it goes to can still be hidden from before.
+        if (to == AwakeThere) Pane.Visibility = Visibility.Visible;
+        UpdateLayout();
+        GiveKeyboard(AwakeBox);
+    }
+
+    /// Until the first look has shown what there is.
+    private bool wantsKeyboard, hasLooked;
+    public override void TakeKeyboard()
+    {
+        wantsKeyboard = !hasLooked;
+        FocusRow();
+        // Nothing else says that another page is here now.
+        if (model.EmptyText.Length > 0) { UpdateLayout(); MainWindow.Announce(EmptyText); }
     }
 
     private void FocusRow()
     {
         List.UpdateLayout();
-        if (model.Selected is not { } row) return;
+        if (model.Selected is not { } row) { AwakeBox.Focus(); return; }
         List.ScrollIntoView(row);
         List.UpdateLayout();
         (List.ItemContainerGenerator.ContainerFromItem(row) as ListBoxItem)?.Focus();
@@ -86,7 +153,7 @@ internal partial class AgentsWindow : Window
     }
 
     /// Also while another window has the keyboard.
-    private bool IsInMessage => FocusManager.GetFocusedElement(this) is DependencyObject its && (its == MessagePart || MessagePart.IsAncestorOf(its));
+    private bool IsInMessage => Held is DependencyObject its && (its == MessagePart || MessagePart.IsAncestorOf(its));
 
     private async void Send(object sender, RoutedEventArgs e) => await FromButtonAsync(SendButton, model.SendAsync);
     private async void TakeBack(object sender, RoutedEventArgs e) => await FromButtonAsync(TakeBackButton, model.TakeBackAsync);
@@ -140,7 +207,7 @@ internal partial class AgentsWindow : Window
         var row = model.Selected;
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Add files to the message", Multiselect = true };
         // Another session can have been chosen by itself meanwhile, such as when this one ended.
-        if (dialog.ShowDialog(this) == true && row is not null && model.Selected == row) AddHere(dialog.FileNames);
+        if (dialog.ShowDialog(Host) == true && row is not null && model.Selected == row) AddHere(dialog.FileNames);
     }
 
     /// The session under the mouse, or else the chosen one.
@@ -165,7 +232,7 @@ internal partial class AgentsWindow : Window
     {
         FilesOver(sender, e);
         if (!e.Handled || e.Effects == DragDropEffects.None || RowAt(e.OriginalSource) is not { } row || FilesIn(e.Data) is not { Count: > 0 } files) return;
-        Activate();
+        Host.Activate();
         Add(row, files, null);
     }
 
@@ -195,5 +262,4 @@ internal partial class AgentsWindow : Window
         else Go(sender, e);
     }
 
-    private void CloseWindow(object sender, ExecutedRoutedEventArgs e) => Close();
 }

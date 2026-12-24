@@ -2,11 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:OmniGraft.App"
-        Icon="Assets/OmniGraft.ico" WindowStartupLocation="CenterOwner">
+        Icon="Assets/OmniGraft.ico">
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="Styles.xaml" />
+        <ResourceDictionary Source="Talks.xaml" />
       </ResourceDictionary.MergedDictionaries>
 
       <!-- Always plain text: nothing in a conversation may become a link, load anything or run. -->
@@ -113,8 +113,14 @@
     <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <ScrollViewer x:Name="Head" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="24,14,24,10">
+          <DockPanel>
+            <!-- About the whole conversation, so beside its name. -->
+            <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" DockPanel.Dock="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,0,0,0" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
+            <StackPanel>
           <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
           <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
+            </StackPanel>
+          </DockPanel>
           <TextBlock x:Name="MemoryText" Text="{Binding Memory}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,-6,0,10" Visibility="{Binding Memory, Converter={StaticResource HasText}}" />
           <WrapPanel x:Name="OthersPanel" Margin="0,-4,0,8" Visibility="{Binding OthersText, Converter={StaticResource HasText}}">
             <TextBlock Text="{Binding OthersText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,10,0" />
@@ -134,7 +140,7 @@
             </ItemsControl>
           </WrapPanel>
           <DockPanel Margin="0,0,0,8" Visibility="{Binding HasPrompts, Converter={StaticResource Shown}}">
-            <Label Content="_Go to" Target="{Binding ElementName=GoToBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
+            <Label Content="_Go to" MinWidth="50" Target="{Binding ElementName=GoToBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
             <ComboBox x:Name="GoToBox" ItemsSource="{Binding Prompts}" HorizontalAlignment="Stretch" MaxDropDownHeight="360" SelectionChanged="GoToPrompt" PreviewMouseLeftButtonUp="GoToSamePrompt" ScrollViewer.CanContentScroll="True" AutomationProperties.Name="Go to a prompt">
               <ComboBox.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -150,7 +156,7 @@
           </DockPanel>
           <WrapPanel Margin="0,0,0,8" Visibility="{Binding HasVersions, Converter={StaticResource Shown}}">
             <DockPanel Margin="0,0,12,0">
-              <Label Content="_Version" Target="{Binding ElementName=VersionBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <Label Content="_Version" MinWidth="50" Target="{Binding ElementName=VersionBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
               <ComboBox x:Name="VersionBox" MinWidth="160" MaxWidth="420" ItemsSource="{Binding Versions}" SelectedItem="{Binding Version}" AutomationProperties.Name="Version"
                         ToolTip="A prompt that was sent again or taken back begins another version">
                 <ComboBox.ItemTemplate>
@@ -163,7 +169,7 @@
             <TextBlock x:Name="VersionText" Text="{Binding VersionText}" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </WrapPanel>
           <WrapPanel x:Name="ShowBoxes">
-            <TextBlock Text="Show" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="Show" MinWidth="50" VerticalAlignment="Center" Margin="0,0,10,0" />
             <CheckBox Content="_Messages" IsChecked="{Binding ShowsMessages}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show messages" />
             <CheckBox Content="C_ommands" IsChecked="{Binding ShowsCommands}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show commands" />
             <CheckBox Content="File c_hanges" IsChecked="{Binding ShowsChanges}" MinWidth="0" Margin="0,0,14,0" AutomationProperties.Name="Show file changes" />
@@ -172,12 +178,11 @@
           </WrapPanel>
           <WrapPanel Margin="0,4,0,0">
             <DockPanel Margin="0,2,10,2">
-              <Label Content="_Find" Target="{Binding ElementName=FindBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
+              <Label Content="_Find" MinWidth="50" Target="{Binding ElementName=FindBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
               <TextBox x:Name="FindBox" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" Width="200" MaxLength="200" ToolTip="Words in this conversation (Ctrl+F)" AutomationProperties.Name="Find in this conversation" />
             </DockPanel>
             <Button Content="_Previous" Click="FindPrevious" IsEnabled="{Binding CanStep}" ToolTip="Shift+F3" Margin="0,2,8,2" AutomationProperties.Name="Previous place" />
             <Button x:Name="NextButton" Content="_Next" Click="FindNext" IsEnabled="{Binding CanStep}" ToolTip="F3" Margin="0,2,12,2" AutomationProperties.Name="Next place" />
-            <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" Margin="0,2,12,2" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
             <TextBlock x:Name="FoundText" Text="{Binding FoundText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </WrapPanel>
         </StackPanel>
@@ -187,8 +192,11 @@
       <ScrollViewer x:Name="Foot" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel>
       <WrapPanel>
-        <Button x:Name="ResumeButton" Content="_Resume in a terminal" Click="Resume" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on with this conversation in a new terminal"
-                AutomationProperties.Name="Resume in a terminal" AutomationProperties.HelpText="{Binding ResumeText}" />
+        <TextBlock Text="Go on with it" Width="100" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
+        <Button x:Name="ResumeButton" Style="{DynamicResource AccentButtonStyle}" Click="Resume" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on with this conversation in a new terminal"
+                AutomationProperties.Name="Resume in a terminal" AutomationProperties.HelpText="{Binding ResumeText}">
+          <AccessText Style="{StaticResource ButtonWord}" Text="_Resume in a terminal" />
+        </Button>
         <Button x:Name="ListerButton" Content="{Binding ListerText}" Click="ResumeAsLister" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="Goes on as the account whose Claude app lists it, and uses its limits"
                 Visibility="{Binding ListerText, Converter={StaticResource HasText}}" AutomationProperties.HelpText="Goes on as the account whose Claude app lists it, and uses its limits" />
         <Button x:Name="ResumeCopyButton" Content="Resume _as a copy" Click="ResumeCopy" IsEnabled="{Binding CanResumeCopy}" Margin="0,2,8,2" ToolTip="Begins a new conversation with everything so far. This one stays as it is"
@@ -197,6 +205,10 @@
                 AutomationProperties.Name="Resume in another folder" />
         <Button x:Name="CommandButton" Content="Copy comman_d" Click="CopyCommand" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="The command that does the same, for PowerShell"
                 AutomationProperties.Name="Copy the command that resumes it, for PowerShell" AutomationProperties.HelpText="{Binding ResumeText}" />
+      </WrapPanel>
+      <TextBlock x:Name="ResumeText" Text="{Binding ResumeText}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="100,2,0,6" Visibility="{Binding ResumeText, Converter={StaticResource HasText}}" />
+      <WrapPanel>
+        <TextBlock Text="Copy and save" Width="100" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
         <Button x:Name="CopyButton" Content="_Copy steps" Click="CopySteps" Margin="0,2,8,2" ToolTip="The selected steps (Ctrl+C)" AutomationProperties.Name="Copy the selected steps" />
         <Button x:Name="MoreButton" Content="Cop_y other" Click="ShowMore" Margin="0,2,8,2" ToolTip="A link, the ID or the file path" AutomationProperties.Name="Copy a link, the ID or the file path">
           <Button.ContextMenu>
@@ -211,7 +223,6 @@
         <Button x:Name="SaveButton" Content="_Save as…" Click="Save" Margin="0,2,12,2" ToolTip="The whole text of the kinds of steps ticked under Show as a web page or text, or the selected steps as a picture" AutomationProperties.Name="Save as a web page, text or picture" />
         <TextBlock x:Name="Status" Style="{StaticResource Quiet}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
       </WrapPanel>
-      <TextBlock x:Name="ResumeText" Text="{Binding ResumeText}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding ResumeText, Converter={StaticResource HasText}}" />
       </StackPanel>
       </ScrollViewer>
     </Border>

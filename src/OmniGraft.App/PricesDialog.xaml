@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         Title="Prices and currency" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Styles.xaml" />
+    <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <DockPanel DockPanel.Dock="Bottom" Margin="24,12,24,24">
@@ -13,8 +13,8 @@
     </DockPanel>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
-        <StackPanel x:Name="CurrencyPanel" Margin="0,0,0,16">
-          <TextBlock Text="Currency" FontWeight="SemiBold" Margin="0,0,0,4" AutomationProperties.HeadingLevel="Level2" />
+        <StackPanel x:Name="CurrencyPanel" Margin="0,0,0,24">
+          <TextBlock Text="Currency" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
           <WrapPanel>
             <StackPanel Width="148" Margin="0,2,8,4">
               <TextBlock Text="Show costs in" Style="{StaticResource Quiet}" Margin="0,0,0,2" />
@@ -31,24 +31,25 @@
           <TextBlock Text="{Binding Problem, NotifyOnTargetUpdated=True}" TargetUpdated="ProblemChanged" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
                      Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
         </StackPanel>
-        <TextBlock x:Name="ModelsHeading" Text="Models" FontWeight="SemiBold" Margin="0,0,0,4" AutomationProperties.HeadingLevel="Level2" />
-        <TextBlock x:Name="Intro" TextWrapping="Wrap" Margin="0,0,0,12"
+        <TextBlock x:Name="ModelsHeading" Text="Prices of the models" Style="{StaticResource GroupHeading}" Margin="0,0,0,4" />
+        <TextBlock x:Name="Intro" Style="{StaticResource Quiet}" Margin="0,0,0,12"
                    Text="These are the models that were counted, first those without a price. Prices are in US dollars for a million tokens. Changes are saved at once, and the omnigraft command uses them too." />
         <TextBlock x:Name="Nothing" TextWrapping="Wrap" Margin="0,0,0,12" />
         <ItemsControl x:Name="List" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:PriceLine}">
-              <StackPanel Margin="0,0,0,16">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4" AutomationProperties.HeadingLevel="Level3" />
-                <WrapPanel>
-                  <ComboBox x:Name="KindBox" SelectedValuePath="Tag" SelectedValue="{Binding Kind}" PreviewMouseWheel="PassWheelOn" MinWidth="200" Margin="0,0,8,4" AutomationProperties.Name="{Binding KindSpoken}">
+              <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+              <StackPanel>
+                <DockPanel>
+                  <ComboBox x:Name="KindBox" DockPanel.Dock="Right" SelectedValuePath="Tag" SelectedValue="{Binding Kind}" PreviewMouseWheel="PassWheelOn" MinWidth="200" Margin="12,0,0,4" AutomationProperties.Name="{Binding KindSpoken}">
                     <ComboBoxItem Content="{Binding ListText}" Tag="{x:Static local:PriceKind.List}" />
                     <ComboBoxItem Content="Same as another model" Tag="{x:Static local:PriceKind.Same}" />
                     <ComboBoxItem Content="My own price" Tag="{x:Static local:PriceKind.Own}" />
                   </ComboBox>
-                  <ComboBox x:Name="SameBox" ItemsSource="{Binding Others}" SelectedItem="{Binding Same}" PreviewMouseWheel="PassWheelOn" MinWidth="200" Margin="0,0,0,4" AutomationProperties.Name="{Binding SameSpoken}"
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3" />
+                </DockPanel>
+                <ComboBox x:Name="SameBox" ItemsSource="{Binding Others}" SelectedItem="{Binding Same}" PreviewMouseWheel="PassWheelOn" MinWidth="200" HorizontalAlignment="Right" Margin="0,4,0,4" AutomationProperties.Name="{Binding SameSpoken}"
                             Visibility="{Binding IsSame, Converter={StaticResource Shown}}" />
-                </WrapPanel>
                 <ItemsControl ItemsSource="{Binding Boxes}" Focusable="False" Visibility="{Binding IsOwn, Converter={StaticResource Shown}}">
                   <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
@@ -66,6 +67,7 @@
                 <TextBlock x:Name="ProblemText" Text="{Binding Problem, NotifyOnTargetUpdated=True}" TargetUpdated="ProblemChanged" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
                            Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
               </StackPanel>
+              </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

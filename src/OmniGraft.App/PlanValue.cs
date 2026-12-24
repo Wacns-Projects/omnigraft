@@ -5,11 +5,29 @@ namespace OmniGraft.App;
 /// <summary>What an account's tokens of 30 days would cost through the API, beside what its plans cost in a month. Result is the comparison, or "" when there can be none.</summary>
 internal sealed record PlanLine(string Name, string Result, string Detail)
 {
+    /// The app, for its colour.
+    public Provider Provider { get; init; }
+    /// How many times the plan price, rounded down like the text. Null when nothing is compared.
+    public double? Times { get; init; }
+    /// Where the bars of all accounts end, in times the plan price.
+    public double Scale { get; init; } = 1;
+    public string Spoken => $"{Name}: {Result}{(Times > Scale ? $". The bar ends at {Scale * 100:0}%" : "")}";
     public override string ToString() => string.Join(". ", new[] { Name, Result, Detail }.Where(t => t.Length > 0));
 }
 
 internal static class PlanValue
 {
+    /// One account far above its plan would leave nothing to see of the others.
+    internal const double Most = 3;
+
+    /// Bars are only compared with each other on one scale. It always has the plan price on it, with room after it.
+    public static IReadOnlyList<PlanLine> OnOneScale(IEnumerable<PlanLine> lines)
+    {
+        var all = lines.ToList();
+        var scale = Math.Clamp(Math.Ceiling(all.Max(l => l.Times) * 2 ?? 0) / 2, 1.5, Most);
+        return all.Select(l => l with { Scale = scale }).ToList();
+    }
+
     /// Plans are the account's own that haven't ended. Null when none of them has a price.
     public static PlanLine? Of(string name, IReadOnlyList<Subscription> plans, TokenSum sum, bool mayMiss, PriceTable prices)
     {
@@ -24,11 +42,11 @@ internal static class PlanValue
         // In the plan's own currency, so that the two amounts can be compared.
         var cost = Wording.Cost(sum.Cost, inDollars ? new() : choices);
 
-        var (result, why) = ("", "");
+        var (result, why, times) = ("", "", (double?)null);
         if (total is null) why = "The prices are in different currencies, so they aren’t added up or compared.";
         else if (priced.Count < plans.Count) why = $"{plans.First(p => p.Price is null).Name} has no price, so nothing is compared.";
         else if (!inDollars && total.Currency != choices.Currency) why = $"To compare them, choose {total.Currency} under More > Prices and currency.";
-        else if (known && total.Amount > 0) result = Compare((inDollars ? sum.Cost : choices.Convert(sum.Cost)) / (double)total.Amount, atLeast);
+        else if (known && total.Amount > 0) (result, times) = Compare((inDollars ? sum.Cost : choices.Convert(sum.Cost)) / (double)total.Amount, atLeast);
 
         var amounts = priced.Select(p => $"{p.Name}: {Wording.Money(new(Monthly(p), p.Price!.Currency))} a month{(p.Every == Every.Year ? ", paid by the year" : "")}.");
         List<string> detail =
@@ -40,17 +58,19 @@ internal static class PlanValue
             known && sum.Unpriced > 0 ? "Some models have no known price." : "",
             mayMiss ? "Some chats may be missing." : "",
         ];
-        return new(name, result, string.Join(" ", detail.Where(t => t.Length > 0)));
+        return new(name, result, string.Join(" ", detail.Where(t => t.Length > 0))) { Times = times };
     }
 
     private static decimal Monthly(Subscription plan) => plan.Every == Every.Year ? plan.Price!.Amount / 12 : plan.Price!.Amount;
 
     /// Rounded down, or "at least" could say too much.
-    private static string Compare(double times, bool atLeast)
+    /// Always in percent, so that the accounts can be compared.
+    private static (string Text, double? Times) Compare(double times, bool atLeast)
     {
         // A price that fits exactly can come out a hair below.
         times = Math.Round(times, 6);
-        if (times < 0.01) return atLeast ? "" : times > 0 ? "Less than 1% of the plan price" : "0% of the plan price";
-        return (atLeast ? "At least " : "") + (times >= 2 ? $"{Math.Floor(Math.Round(times * 10, 4)) / 10:#,0.#} times" : $"{Math.Floor(Math.Round(times * 100, 4)):0}% of") + " the plan price";
+        if (times < 0.01) return atLeast ? ("", null) : (times > 0 ? "Less than 1% of the plan price" : "0% of the plan price", times);
+        var percent = Math.Floor(Math.Round(times * 100, 4));
+        return ($"{(atLeast ? "At least " : "")}{percent:#,0}% of the plan price", percent / 100);
     }
 }

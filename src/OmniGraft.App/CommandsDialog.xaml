@@ -6,12 +6,12 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="Styles.xaml" />
+        <ResourceDictionary Source="Cards.xaml" />
       </ResourceDictionary.MergedDictionaries>
       <Style x:Key="Heading" TargetType="TextBlock">
         <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,20,0,2" />
+        <Setter Property="Margin" Value="0,24,0,8" />
         <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
       </Style>
       <Style x:Key="Answer" TargetType="TextBlock">
@@ -27,14 +27,21 @@
         <Setter Property="Margin" Value="0,4,0,0" />
       </Style>
       <DataTemplate x:Key="Copy" DataType="{x:Type local:CopyLine}">
-        <StackPanel Margin="0,10,0,0">
-          <TextBlock Text="{Binding File}" TextWrapping="Wrap" />
-          <TextBlock x:Name="About" Text="{Binding About}" Style="{StaticResource Quiet}" />
-          <WrapPanel Margin="0,4,0,0" Visibility="{Binding CanBeUpdated, Converter={StaticResource Shown}}">
-            <Button x:Name="UpdateButton" Content="Update…" Click="Update" IsEnabled="{Binding IsFree}" Margin="0,2,12,2" AutomationProperties.Name="{Binding UpdateSpoken}" />
-            <TextBlock x:Name="UpdateAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
-          </WrapPanel>
-          <Expander x:Name="Removal" Header="How to remove this copy" Margin="0,4,0,0" Visibility="{Binding IsOneOfSeveral, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RemoveSpoken}">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,8">
+        <StackPanel>
+          <DockPanel>
+            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Update…" Click="Update" IsEnabled="{Binding IsFree}" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding UpdateSpoken}"
+                    Visibility="{Binding CanBeUpdated, Converter={StaticResource Shown}}" />
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock Text="{Binding File}" TextWrapping="Wrap" />
+              <TextBlock x:Name="About" Text="{Binding About}" Style="{StaticResource Quiet}" />
+            </StackPanel>
+          </DockPanel>
+          <StackPanel Visibility="{Binding CanBeUpdated, Converter={StaticResource Shown}}">
+            <TextBlock x:Name="UpdateAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" Margin="0,8,0,0"
+                       Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+          </StackPanel>
+          <Expander x:Name="Removal" Header="How to remove this copy" Margin="0,12,0,0" Visibility="{Binding IsOneOfSeveral, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RemoveSpoken}">
             <StackPanel>
               <TextBlock Text="{Binding RemoveText}" TextWrapping="Wrap" />
               <StackPanel Visibility="{Binding RemoveLine, Converter={StaticResource HasText}}">
@@ -47,6 +54,7 @@
             </StackPanel>
           </Expander>
         </StackPanel>
+        </Border>
       </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
@@ -61,11 +69,12 @@
             <DataTemplate DataType="{x:Type local:CommandPart}">
               <StackPanel>
                 <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" />
-                <TextBlock x:Name="State" Text="{Binding State}" TextWrapping="Wrap" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="State" Text="{Binding State}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                 <TextBlock x:Name="Note" Text="{Binding Note, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
                 <ItemsControl x:Name="Copies" ItemsSource="{Binding Copies}" ItemTemplate="{StaticResource Copy}" Focusable="False" AutomationProperties.Name="{Binding Title}" />
-                <StackPanel Visibility="{Binding IsMissing, Converter={StaticResource Shown}}">
-                  <TextBlock Text="{Binding InstallText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <Border Style="{StaticResource Card}" Visibility="{Binding IsMissing, Converter={StaticResource Shown}}">
+                <StackPanel>
+                  <TextBlock Text="{Binding InstallText}" TextWrapping="Wrap" />
                   <TextBox Text="{Binding InstallLine, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding InstallSpoken}" />
                   <WrapPanel Margin="0,4,0,0">
                     <Button x:Name="CopyInstall" Content="Copy" Click="CopyInstallLine" Margin="0,2,8,2" AutomationProperties.Name="{Binding CopyInstallSpoken}" />
@@ -73,6 +82,7 @@
                     <TextBlock x:Name="InstallAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
                   </WrapPanel>
                 </StackPanel>
+                </Border>
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>

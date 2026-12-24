@@ -2,11 +2,11 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>What the person wants to know of the sessions while the Agents window is closed.</summary>
+/// <summary>What the person wants to know of the sessions while the Agents page is not open.</summary>
 internal readonly record struct AgentWishes(bool Waits, bool Done, bool Badges, bool Name, GuardRules? Guard = null);
 
 /// <summary>Watches the open sessions: tells when one begins to wait or finishes, marks its taskbar button, and knows which conversation is on
-/// screen. It says nothing about a state that changes in a window that is being used, when that window has no other session. Nothing is read while none of it is wanted. Used from the UI thread only.</summary>
+/// screen. It says nothing about a state that changes in a window that is being used, when that window has no other session. While none of it is wanted, it only counts those that wait for the menu, as long as that is on screen. Used from the UI thread only.</summary>
 internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<AgentWishes> wanted, CancellationToken quit)
 {
     /// The states at the last look. Null before the first one, which only says how things are.
@@ -39,6 +39,28 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     /// The title of the conversation in the window in front, or "". When a window has several, it is the one used last.
     public string OnScreen { get; private set; } = "";
     public event Action? OnScreenChanged;
+    /// How many wait for the person, by the last look.
+    public int Waiting { get; private set; }
+    public event Action? WaitingChanged;
+    /// The menu that shows their number can be seen, and may show it.
+    public Func<bool> IsShown { get; set; } = () => false;
+    /// Only a number needs no hurry.
+    internal TimeSpan CountsEvery { get; init; } = TimeSpan.FromSeconds(10);
+    private long nextCount;
+    private bool isOnPage;
+    /// The page of the sessions looks for itself, and more often. Null when it was left.
+    public void SeenOnPage(int? count)
+    {
+        isOnPage = count is not null;
+        if (count is { } its && wanted() == default) Waits(its);
+    }
+    /// The menu came on screen or went away.
+    public Task ShownChanged()
+    {
+        nextCount = 0;
+        return wanted() == default ? LookAsync() : Task.CompletedTask;
+    }
+    private void Waits(int count) { if (count != Waiting) { Waiting = count; WaitingChanged?.Invoke(); } }
 
     public async Task LookAsync()
     {
@@ -50,7 +72,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
 
     private async Task LookOnceAsync()
     {
-        if (wanted() == default) { known = null; held.Clear(); unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); Name(""); return; }
+        if (wanted() == default) { known = null; held.Clear(); unseen.Clear(); windows.Clear(); warnings.Clear(); backend.Check([], null, quit); Mark([]); Name(""); await CountAsync(); return; }
         looking = true;
         try
         {
@@ -59,6 +81,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
             // Turned off meanwhile.
             wishes = wanted();
             if (quit.IsCancellationRequested) return;
+            // Here and not in the look itself, which is on another thread than the menu.
+            Waits(known is null || wishes == default && !IsShown() ? 0 : known.Values.Count(a => a.State == AgentState.Waiting));
             if (wishes.Badges) Mark(look.Marks); else Mark([]);
             if (!wishes.Name) Name(""); else if (look.Name is { } name) Name(name);
             foreach (var gone in warnings.Keys.Where(k => known?.ContainsKey(k) != true).ToList()) warnings.Remove(gone);
@@ -77,6 +101,24 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         }
         catch (OperationCanceledException) { }
         // The next look can go well, and finds what this one missed.
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        finally { looking = false; }
+    }
+
+    private async Task CountAsync()
+    {
+        if (!IsShown()) { Waits(0); return; }
+        if (isOnPage || Environment.TickCount64 < nextCount) return;
+        looking = true;
+        try
+        {
+            var all = accounts();
+            // They are still being looked up while the app starts.
+            if (all.Count > 0) nextCount = Environment.TickCount64 + (long)CountsEvery.TotalMilliseconds;
+            var count = await Task.Run(() => WithAsked(backend.Agents(all, quit)).Count(a => a is { State: AgentState.Waiting, IsBackground: false }), quit);
+            if (!quit.IsCancellationRequested && wanted() == default && !isOnPage) Waits(IsShown() ? count : 0);
+        }
+        catch (OperationCanceledException) { }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         finally { looking = false; }
     }

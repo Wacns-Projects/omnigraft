@@ -4,12 +4,14 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         Title="Choose limits" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Styles.xaml" />
+    <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
-    <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="24,16,24,12"
-               Text="Untick a limit to hide it. A hidden limit raises no notification and isn’t counted as the lowest. You can also give a limit a name of your own. A pinned limit stays at the top of each account, and is the one shown where an account takes one line." />
+    <StackPanel DockPanel.Dock="Top" Margin="24,16,24,8">
+      <TextBlock TextWrapping="Wrap" Text="Untick a limit to hide it. You can also give a limit a name of your own, pin it, and change the order." />
+      <TextBlock Style="{StaticResource Quiet}" Margin="0,8,0,0" Text="A hidden limit raises no notification and isn’t counted as the lowest. A pinned limit stays at the top of each account, and is the one shown where an account takes one line." />
+    </StackPanel>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,0">
         <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Text="No limits have been read yet. Refresh the usage first." />
@@ -17,8 +19,10 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:LimitLine}">
               <StackPanel>
-                <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" Margin="0,8,0,4" AutomationProperties.HeadingLevel="Level2"
-                           Visibility="{Binding Heading, Converter={StaticResource HasText}}" />
+                <DockPanel Margin="0,16,0,6" Visibility="{Binding Heading, Converter={StaticResource HasText}}">
+                  <Border DockPanel.Dock="Left" Style="{StaticResource AppDot}" />
+                  <TextBlock Text="{Binding Heading}" Style="{StaticResource GroupHeading}" />
+                </DockPanel>
                 <DockPanel Margin="0,3">
                   <Button DockPanel.Dock="Right" Width="34" Padding="0" Margin="4,0,0,0" VerticalAlignment="Stretch" x:Name="DownButton" Click="Down" IsEnabled="{Binding CanGoDown}" AutomationProperties.Name="{Binding DownSpoken}">
                     <TextBlock Text="&#xE74B;" Style="{StaticResource Glyph}" />

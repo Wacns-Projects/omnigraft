@@ -6,45 +6,61 @@
   <Window.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="Styles.xaml" />
+        <ResourceDictionary Source="Cards.xaml" />
       </ResourceDictionary.MergedDictionaries>
-      <Style x:Key="Heading" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="16" />
+      <Style x:Key="Part" TargetType="TextBlock">
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,16,0,6" />
-        <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
+        <Setter Property="Margin" Value="0,12,0,2" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level3" />
       </Style>
       <DataTemplate x:Key="Line" DataType="{x:Type local:AnswersLine}">
-        <StackPanel Margin="{Binding Space}">
+        <Border Style="{StaticResource CardRow}" Margin="{Binding Outside}" Padding="{Binding Inside}">
+        <StackPanel>
           <TextBlock Text="{Binding Name}" Visibility="{Binding IsFirst, Converter={StaticResource Shown}}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level3" />
           <CheckBox x:Name="Switch" Content="{Binding Label}" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanSwitch}" Margin="0,4,0,0" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding State}" />
-          <TextBlock x:Name="LineState" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="StateChangedHere" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding State, Converter={StaticResource HasText}}" />
-          <Button Content="Repair" Click="Repair" HorizontalAlignment="Left" Margin="0,4,0,0" Visibility="{Binding CanRepair, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RepairSpoken}" />
+          <TextBlock x:Name="LineState" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="StateChangedHere" Style="{StaticResource Quiet}" Margin="28,0,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+          <Button Content="Repair" Click="Repair" HorizontalAlignment="Left" Margin="28,4,0,0" Visibility="{Binding CanRepair, Converter={StaticResource Shown}}" AutomationProperties.Name="{Binding RepairSpoken}" />
         </StackPanel>
+        </Border>
       </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-      <StackPanel Margin="24,8,24,0">
-        <TextBlock Text="Claude Code" Style="{StaticResource Heading}" />
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+      <StackPanel Margin="24,16,24,0">
+        <TextBlock Text="Claude Code" Style="{StaticResource GroupHeading}" Margin="0,0,0,6" />
+        <TextBlock TextWrapping="Wrap"
                    Text="When Claude Code asks for permission, has a question or shows a plan, a small window of OmniGraft can show it, and you can answer there. Nothing is ever allowed without your click, and never for more than once." />
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="You can also write to sessions that are open in a terminal, in the Agents window. Claude is told that such a message comes from another session, and may act on it with the rights the session has." />
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="For each of the two, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed." />
-        <TextBlock Style="{StaticResource Quiet}" Text="Turning this on is for sessions that begin afterwards. To write to one that is open already, or was open while OmniGraft updated itself, close it and resume it first. You aren’t asked here while you use the window of the session." />
-        <TextBlock x:Name="NoClaude" Text="There is no account of Claude in the list." TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+        <Expander x:Name="ClaudeMore" Header="How it works, and what it changes" Margin="0,12,0,0">
+          <StackPanel>
+            <TextBlock Text="Writing to sessions" Style="{StaticResource Part}" Margin="0" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="You can also write to sessions that are open in a terminal, under Agents. Claude is told that such a message comes from another session, and may act on it with the rights the session has." />
+            <TextBlock Text="What is changed" Style="{StaticResource Part}" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="For each of the two, OmniGraft adds one entry (a hook) to the settings file of the account, and changes nothing else in it. Turning it off takes the entry out again. Claude Code still asks in its own window too, also while OmniGraft is closed." />
+            <TextBlock Text="Which sessions" Style="{StaticResource Part}" />
+            <TextBlock TextWrapping="Wrap" Text="Turning this on is for sessions that begin afterwards. To write to one that is open already, or was open while OmniGraft updated itself, close it and resume it first. You aren’t asked here while you use the window of the session." />
+          </StackPanel>
+        </Expander>
+        <TextBlock x:Name="NoClaude" Text="There is no account of Claude in the list." TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed" />
         <ItemsControl x:Name="List" ItemTemplate="{StaticResource Line}" Focusable="False" AutomationProperties.Name="Accounts of Claude" />
-        <TextBlock Text="Codex" Style="{StaticResource Heading}" />
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="When Codex asks to run a command or change files, a small window of OmniGraft can show it, and you can allow it once or deny it. Codex waits up to 30 seconds for that window before it asks by itself. Its questions, plans, network access and other tools can only be answered there." />
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
-                   Text="OmniGraft adds one entry to the file hooks.json of the account, and changes nothing else in it. Codex skips the entry until you trust it there, and OmniGraft never does that for you. Turning it off takes the entry out again." />
-        <TextBlock Style="{StaticResource Quiet}" Text="This is only for sessions that a terminal shows, not for the ChatGPT app. You aren’t asked here while you use the window of the session, or when an automatic reviewer decides in it." />
-        <TextBlock x:Name="NoCodex" Text="There is no account of ChatGPT in the list." TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed" />
+        <TextBlock Text="Codex" Style="{StaticResource GroupHeading}" Margin="0,28,0,6" />
+        <TextBlock TextWrapping="Wrap"
+                   Text="When Codex asks to run a command or change files, a small window of OmniGraft can show it, and you can allow it once or deny it. Codex waits up to 30 seconds for that window before it asks by itself." />
+        <Expander x:Name="CodexMore" Header="How it works, and what it changes" Margin="0,12,0,0" AutomationProperties.Name="How it works with Codex, and what it changes">
+          <StackPanel>
+            <TextBlock Text="What is asked here" Style="{StaticResource Part}" Margin="0" />
+            <TextBlock TextWrapping="Wrap" Text="Its questions, plans, network access and other tools can only be answered in Codex." />
+            <TextBlock Text="What is changed" Style="{StaticResource Part}" />
+            <TextBlock TextWrapping="Wrap"
+                       Text="OmniGraft adds one entry to the file hooks.json of the account, and changes nothing else in it. Codex skips the entry until you trust it there, and OmniGraft never does that for you. Turning it off takes the entry out again." />
+            <TextBlock Text="Which sessions" Style="{StaticResource Part}" />
+            <TextBlock TextWrapping="Wrap" Text="This is only for sessions that a terminal shows, not for the ChatGPT app. You aren’t asked here while you use the window of the session, or when an automatic reviewer decides in it." />
+          </StackPanel>
+        </Expander>
+        <TextBlock x:Name="NoCodex" Text="There is no account of ChatGPT in the list." TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed" />
         <ItemsControl x:Name="CodexList" ItemTemplate="{StaticResource Line}" Focusable="False" AutomationProperties.Name="Accounts of ChatGPT" />
       </StackPanel>
     </ScrollViewer>

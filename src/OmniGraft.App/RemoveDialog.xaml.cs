@@ -22,7 +22,7 @@ internal partial class RemoveDialog : Window
             Choices.Visibility = Visibility.Collapsed;
             Explanation.Visibility = Visibility.Visible;
             Explanation.Text = row.Account.LimitsOnly
-                ? "The folder and the sign-in in it belong to another tool and stay as they are. OmniGraft forgets the limits it has kept, and the token counts unless you also added the folder under Tokens and cost."
+                ? "The folder and the sign-in in it belong to another tool and stay as they are. OmniGraft forgets the limits it has kept, and the token counts unless you also added the folder under Usage and cost."
                 : "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
         }
         if (model.HasWebSignIn(row))
@@ -37,7 +37,7 @@ internal partial class RemoveDialog : Window
         {
             Choices.Visibility = Visibility.Collapsed;
             Fail(row.IsHidden
-                ? $"“{row.Name}” is still running without a window. Choose Quit in its … menu first, then remove it."
+                ? $"“{row.Name}” is still running without a window. Choose Quit under … beside it first, then remove it."
                 : $"“{row.Name}” is open. Close it first, then remove it.");
         }
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);

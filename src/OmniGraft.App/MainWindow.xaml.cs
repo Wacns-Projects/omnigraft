@@ -2,27 +2,49 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
+/// <summary>The places of the menu, from top to bottom.</summary>
+internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Settings }
+
+/// <summary>One line of the menu.</summary>
+internal sealed class MenuPlace(Place place, string label, string icon) : Observable
+{
+    private string count = "", keys = "";
+    private bool isReady = true;
+
+    public Place Place { get; } = place;
+    public string Label { get; } = label;
+    public string Icon { get; } = icon;
+    /// How many there need the person. Empty for none.
+    public string Count { get => count; set { if (count == value) return; count = value; Changed(""); } }
+    public string Keys { get => keys; set { if (keys == value) return; keys = value; Changed(""); } }
+    public string Hint => $"{Label} ({keys})";
+    public bool IsReady { get => isReady; set => Set(ref isReady, value); }
+    public string Spoken => count.Length > 0 ? $"{Label}, {count} waiting for you" : Label;
+    public override string ToString() => Spoken;
+}
+
+/// <summary>The menu, and the page that is chosen in it.</summary>
 internal partial class MainWindow : Window
 {
-    public static readonly DependencyProperty IsNarrowProperty =
-        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(MainWindow));
-
-    public static readonly DependencyProperty IsFooterNarrowProperty =
-        DependencyProperty.Register(nameof(IsFooterNarrow), typeof(bool), typeof(MainWindow));
-
-    public static readonly DependencyProperty CardColumnsProperty =
-        DependencyProperty.Register(nameof(CardColumns), typeof(int), typeof(MainWindow), new(2));
+    public static readonly DependencyProperty IsRailProperty = DependencyProperty.Register(nameof(IsRail), typeof(bool), typeof(MainWindow));
 
     private readonly MainModel model;
+    private readonly System.Collections.ObjectModel.ObservableCollection<MenuPlace> places = [];
+    private readonly Dictionary<Place, AppPage> pages = [];
+    private readonly MenuPlace[] all =
+    [
+        new(Place.Accounts, "Accounts", "\uE716"), new(Place.Usage, "Usage and cost", "\uE9D9"), new(Place.Conversations, "Conversations", "\uE8BD"),
+        new(Place.Agents, "Agents", "\uE99A"), new(Place.Subscriptions, "Subscriptions", "\uE8C7"), new(Place.Settings, "Settings", "\uE713"),
+    ];
 
     public MainWindow(MainModel model)
     {
@@ -30,19 +52,46 @@ internal partial class MainWindow : Window
         DataContext = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = Math.Min(860 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        SizeChanged += (_, _) =>
-        {
-            (IsNarrow, IsFooterNarrow, CardColumns) = (ActualWidth / TextSize.Scale < 660, ActualWidth / TextSize.Scale < 860, Math.Max(1, (int)((ActualWidth / TextSize.Scale - 48) / 350)));
-            // The buttons can then wrap in the room the text leaves.
-            var (all, own) = (new GridLength(1, GridUnitType.Star), GridLength.Auto);
-            (FooterButtons.Width, FooterText.Width) = IsFooterNarrow ? (all, own) : (own, all);
-        };
-        model.PropertyChanged += (_, _) => { if (!model.ShowConversations) CloseChats(); };
+        // Narrower than this, or lower, large text would leave no room for a page beside the menu.
+        MinWidth = Math.Min(Math.Max(440, 400 * TextSize.Scale), SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(Math.Max(420, 340 * TextSize.Scale), SystemParameters.WorkArea.Height);
+        Width = Math.Min(1180 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        Height = Math.Min(780 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        SizeChanged += (_, _) => Fit();
+        Menu.ItemsSource = places;
+        ShowPlaces();
+        model.PropertyChanged += (_, _) => { if (!model.ShowConversations) CloseChats(); ShowPlaces(); LookIfShown(); };
+        model.AgentAlerts.WaitingChanged += ShowWaiting;
+        model.AgentAlerts.IsShown = IsMenuShown;
+        IsVisibleChanged += (_, _) => LookIfShown();
+        StateChanged += (_, _) => LookIfShown();
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
-        model.RefreshAnswered += () => Announce(RefreshText);
+        PreviewKeyDown += (_, e) =>
+        {
+            var at = e.Key - Key.D1;
+            if (Keyboard.Modifiers != ModifierKeys.Control || at < 0 || at >= places.Count || !places[at].IsReady) return;
+            e.Handled = true;
+            GoTo(places[at].Place);
+        };
+        Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo(at); } };
+        KeyDown += PageKey;
+        Closed += (_, _) => { foreach (var page in pages.Values) page.Close(); CloseReaders(); };
+        Go(Place.Accounts);
+    }
+
+    /// Keys of the page also work while the menu, or nothing at all, has the keyboard.
+    private void PageKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && Page is AccountsPage { Chosen: not null } accounts)
+        {
+            e.Handled = true;
+            accounts.Choose(null);
+            return;
+        }
+        if (Page.InputBindings.OfType<KeyBinding>().FirstOrDefault(k => k.Key == e.Key && k.Modifiers == Keyboard.Modifiers)?.Command is not RoutedCommand command || !command.CanExecute(null, Page)) return;
+        e.Handled = true;
+        command.Execute(null, Page);
     }
 
     /// WPF doesn't tell a screen reader about new text by itself.
@@ -55,77 +104,105 @@ internal partial class MainWindow : Window
     /// For the tests, as Windows doesn't tell what was read out.
     internal static event Action<UIElement>? Announced;
 
-    /// Usage moves under the name when there isn't room beside it.
-    public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+    /// The menu has only room for its pictures.
+    public bool IsRail { get => (bool)GetValue(IsRailProperty); set => SetValue(IsRailProperty, value); }
 
-    /// The text at the bottom gets a line of its own when there isn't room between the buttons.
-    public bool IsFooterNarrow { get => (bool)GetValue(IsFooterNarrowProperty); set => SetValue(IsFooterNarrowProperty, value); }
+    /// The page on screen.
+    internal AppPage Page { get; private set; } = null!;
+    private Place at;
+    internal AccountsPage Accounts => (AccountsPage)PageOf(Place.Accounts);
 
-    /// How many cards fit beside each other.
-    public int CardColumns { get => (int)GetValue(CardColumnsProperty); set => SetValue(CardColumnsProperty, value); }
-
-    private static AccountRow Row(object sender) => (AccountRow)((FrameworkElement)sender).DataContext;
-
-    private async void OpenOrClose(object sender, RoutedEventArgs e)
+    private void Fit()
     {
-        var row = Row(sender);
-        if (!row.WillClose) await model.OpenAsync(row);
-        else if (AccountTray.Confirm(this, row, "Close")) await model.CloseAsync(row);
+        IsRail = ActualWidth / TextSize.Scale < 760;
+        Menu.Width = IsRail ? 56 : 212;
+        Grid.SetRowSpan(PagePart, IsRail ? 1 : 2);
+        Grid.SetColumnSpan(Updates, IsRail ? 2 : 1);
+        Updates.MaxWidth = IsRail ? double.PositiveInfinity : 212 - Updates.Margin.Left - Updates.Margin.Right;
+        // On one line there, as every line is taken from the page.
+        DockPanel.SetDock(UpdateButtons, IsRail ? Dock.Right : Dock.Bottom);
+        UpdateButtons.Margin = IsRail ? new(12, 0, 0, 0) : new(0, 6, 0, 0);
     }
 
-    private void ShowMenu(object sender, RoutedEventArgs e)
+    private void ShowPlaces()
     {
-        var button = (Button)sender;
-        button.ContextMenu.PlacementTarget = button;
-        button.ContextMenu.Placement = PlacementMode.Bottom;
-        button.ContextMenu.IsOpen = true;
+        var wanted = all.Where(p => model.ShowConversations || p.Place is not (Place.Conversations or Place.Agents)).ToList();
+        foreach (var gone in places.Except(wanted).ToList()) places.Remove(gone);
+        for (var i = 0; i < wanted.Count; i++)
+        {
+            if (places.Count <= i || places[i] != wanted[i]) places.Insert(i, wanted[i]);
+            wanted[i].Keys = $"Ctrl+{i + 1}";
+            wanted[i].IsReady = model.ShowsList || wanted[i].Place is Place.Accounts or Place.Settings;
+        }
+        ShowWaiting();
     }
 
-    // Popups don't inherit the scale of the window they belong to.
-    private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
-
-    private async void BringForward(object sender, RoutedEventArgs e) => await model.OpenAsync(Row(sender));
-
-    private async void Quit(object sender, RoutedEventArgs e)
+    private bool wasShown;
+    private bool IsMenuShown() => IsVisible && WindowState != WindowState.Minimized && model.ShowConversations;
+    private void LookIfShown()
     {
-        var row = Row(sender);
-        if (AccountTray.Confirm(this, row, "Quit")) await model.QuitAsync(row);
+        if (wasShown == IsMenuShown()) return;
+        wasShown = !wasShown;
+        _ = model.AgentAlerts.ShownChanged();
     }
 
-    private void AddAccount(object sender, RoutedEventArgs e)
+    private void ShowWaiting() =>
+        all[(int)Place.Agents].Count = model.AgentAlerts.Waiting is > 0 and var waits ? waits.ToString(CultureInfo.CurrentCulture) : "";
+
+    private void PlaceChosen(object sender, SelectionChangedEventArgs e)
     {
-        if (model.ShowsList) NameDialog.Add(this, model).ShowDialog();
+        if (Menu.SelectedItem is MenuPlace place) Open(place.Place);
+        // A click with Ctrl takes the choice away, but the page is still there.
+        else if (places.Contains(all[(int)at])) Menu.SelectedItem = all[(int)at];
     }
 
-    private void NoteChanged(object? sender, DataTransferEventArgs e)
+    /// Opens a page from anywhere, unless the menu doesn't have it now.
+    internal AppPage Go(Place place)
     {
-        // Only an answer the person waits for. It has to be on screen before it can be read out.
-        // The row's other changes come here as well, and must not repeat it.
-        if (sender is not TextBlock { DataContext: AccountRow row } text || Equals(text.Tag, row.Answer)) return;
-        text.Tag = row.Answer;
-        // A window about the limits of this account reads it out itself.
-        if (row.Answer.Length > 0 && !OwnedWindows.OfType<LimitWindow>().Any()) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
+        if (!places.Contains(all[(int)place])) return Page;
+        Menu.SelectedItem = all[(int)place];
+        Open(place);
+        return Page;
     }
 
-    private void UpdateNoteChanged(object? sender, DataTransferEventArgs e)
+    /// The same, and the person goes on there with the keyboard.
+    internal AppPage GoTo(Place place)
     {
-        // The other changes of the group come here as well, every minute at least.
-        if (sender is not TextBlock text || Equals(text.Tag, text.Text)) return;
-        text.Tag = text.Text;
-        if (text.Text.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => Announce(text));
+        Go(place);
+        // The parts of a page that is new aren't there before this.
+        UpdateLayout();
+        Page.TakeKeyboard();
+        return Page;
     }
 
-    private async void OpenAgain(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.OpenAgainAsync();
-    private async void CloseStray(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.CloseStrayAsync();
-    private void KeepStray(object sender, RoutedEventArgs e) => model.ClaudeUpdates.KeepStray();
+    private void Open(Place place)
+    {
+        var page = PageOf(place);
+        at = place;
+        if (page == Page) return;
+        if (Page is not null) Page.Visibility = Visibility.Collapsed;
+        (Page = page).Visibility = Visibility.Visible;
+    }
 
-    private void Fold(object sender, RoutedEventArgs e) => Row(sender).Fold();
-    private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();
-    private void ShowDetails(object sender, RoutedEventArgs e) => new DetailsDialog(this, model, Row(sender)).ShowDialog();
-    private void ShowLimit(object sender, RoutedEventArgs e) => new LimitWindow(this, model, Row(sender)).ShowDialog();
-    private async void MoveUp(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: true);
-    private async void MoveDown(object sender, RoutedEventArgs e) => await model.MoveAsync(Row(sender), up: false);
-    private void ShowSettings(object sender, RoutedEventArgs e) => new SettingsWindow(model) { Owner = this }.ShowDialog();
+    private AppPage PageOf(Place place)
+    {
+        if (pages.TryGetValue(place, out var page)) return page;
+        pages[place] = page = place switch
+        {
+            Place.Usage => new TokensPage(model.Tokens()) { OpenSubscriptions = () => GoTo(Place.Subscriptions) },
+            Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
+            Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage },
+            Place.Subscriptions => new SubscriptionsPage(model),
+            Place.Settings => new SettingsPage(model),
+            _ => new AccountsPage(model),
+        };
+        page.Visibility = Visibility.Collapsed;
+        System.Windows.Automation.AutomationProperties.SetName(page, page.Title);
+        Pages.Children.Add(page);
+        return page;
+    }
+
+    private void AddAccount(object sender, RoutedEventArgs e) { GoTo(Place.Accounts); Accounts.Add(); }
 
     private async void ShowNews(object sender, RoutedEventArgs e)
     {
@@ -137,46 +214,22 @@ internal partial class MainWindow : Window
         else new NewsWindow(model) { Owner = this }.ShowDialog();
     }
 
-    private TokensWindow? tokens;
-    private void ShowTokens(object sender, RoutedEventArgs e)
-    {
-        if (tokens is null)
-        {
-            tokens = new(model.Tokens()) { Owner = this, OpenSubscriptions = () => ShowSubscriptions(this, new()) };
-            tokens.Closed += (_, _) => tokens = null;
-            tokens.Show();
-        }
-        BringForward(tokens);
-    }
-
     private static void BringForward(Window window)
     {
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
     }
 
-    private SubscriptionsWindow? subscriptions;
-    private void ShowSubscriptions(object sender, RoutedEventArgs e)
-    {
-        if (subscriptions is null)
-        {
-            subscriptions = new(model) { Owner = this };
-            subscriptions.Closed += (_, _) => subscriptions = null;
-            subscriptions.Show();
-        }
-        BringForward(subscriptions);
-    }
-
-    private ChatsWindow? chats;
-    /// The open conversations, by their key. They belong to this window, so that the list can come in front of them.
+    /// The open conversations, by their key. This window doesn't own them, or Windows would keep them in front of the list. They stay
+    /// while this one is only hidden by the clock, and end with it.
     private readonly Dictionary<string, ChatWindow> readers = [];
 
     /// From outside the app. It only ever shows a conversation.
     public async Task OpenLinkAsync(ChatLink link)
     {
         if (!model.ShowConversations) { model.Say("Conversations are turned off. Turn on Show conversations in Settings to open this link.", true); return; }
-        ShowChats(this, new());
-        if (await chats!.FindAsync(link) is not { } chat || !model.ShowConversations) return;
+        if (GoTo(Place.Conversations) is not ChatsPage chats) return;
+        if (await chats.FindAsync(link) is not { } chat || !model.ShowConversations) return;
         StepPlace? place = null;
         if (link.HasStep)
         {
@@ -189,31 +242,31 @@ internal partial class MainWindow : Window
         if (model.ShowConversations) OpenChat(chat, readers.GetValueOrDefault(chat.Key) is { DataContext: ChatModel open } ? open.Words : "", place);
     }
 
-    private void ShowChats(object sender, RoutedEventArgs e)
-    {
-        if (!model.ShowConversations) return;
-        if (chats is null)
-        {
-            chats = new(model.Chats()) { Owner = this, OpenChat = OpenChat };
-            chats.Closed += (_, _) => chats = null;
-            chats.Show();
-        }
-        BringForward(chats);
-    }
+    internal IReadOnlyCollection<ChatWindow> Readers => readers.Values;
+    private void CloseReaders() { foreach (var reader in readers.Values.ToList()) reader.Close(); }
 
-    private AgentsWindow? agents;
-    private void ShowAgents(object sender, RoutedEventArgs e) => ShowAgents();
+    /// From a notification. This window can't be used while a dialog is open, so that comes first.
     public void ShowAgents()
     {
         if (!model.ShowConversations) return;
-        if (agents is null)
-        {
-            agents = new(model.Agents()) { Owner = this, OpenChat = OpenChat };
-            agents.Closed += (_, _) => agents = null;
-            agents.Show();
-        }
-        BringForward(agents);
+        if (OpenDialog() is not { } dialog) { GoTo(Place.Agents); return; }
+        BringForward(dialog);
+        if (waitedFor == dialog) return;
+        waitedFor = dialog;
+        // Another one can be open under it.
+        dialog.Closed += (_, _) => { waitedFor = null; Dispatcher.BeginInvoke(() => { if (IsVisible) ShowAgents(); }); };
     }
+    private Window? waitedFor;
+
+    /// The only window of ours that can be used now, or null when all can.
+    private Window? OpenDialog()
+    {
+        static IEnumerable<Window> Under(Window window) => window.OwnedWindows.Cast<Window>().SelectMany(o => Under(o).Append(o));
+        return ComponentDispatcher.IsThreadModal ? readers.Values.Append<Window>(this).SelectMany(Under).FirstOrDefault(w => w.IsVisible && IsWindowEnabled(new WindowInteropHelper(w).Handle)) : null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowEnabled(nint window);
 
     private async void OpenChat(Chat chat, string words, StepPlace? place)
     {
@@ -228,9 +281,10 @@ internal partial class MainWindow : Window
             // Its record was moved, such as when Codex archives it, and the window would look for it in the old place.
             open.Close();
         }
-        var reader = new ChatWindow(model.Conversation(chat, words, place)) { Owner = this, OpenChat = OpenChat };
+        var reader = new ChatWindow(model.Conversation(chat, words, place)) { OpenChat = OpenChat };
         readers[chat.Key] = reader;
         reader.Closed += (_, _) => readers.Remove(chat.Key);
+        OnScreen.Centre(reader, this);
         reader.Show();
         BringForward(reader);
     }
@@ -238,75 +292,20 @@ internal partial class MainWindow : Window
     /// Turned off in Settings, so nothing of a conversation stays on screen.
     private void CloseChats()
     {
-        chats?.Close();
-        agents?.Close();
-        foreach (var reader in readers.Values.ToList()) reader.Close();
+        foreach (var place in new[] { Place.Conversations, Place.Agents })
+        {
+            if (!pages.TryGetValue(place, out var page)) continue;
+            if (Page == page) Go(Place.Accounts);
+            pages.Remove(place);
+            Pages.Children.Remove(page);
+            page.Close();
+        }
+        CloseReaders();
     }
 
-    private void Find(object sender, RoutedEventArgs e) { if (model.CanSearch) { SearchBox.Focus(); SearchBox.SelectAll(); } }
-    private void SearchKey(object sender, KeyEventArgs e) { if (e.Key == Key.Escape) model.Search = ""; }
-
-    private void Rename(object sender, RoutedEventArgs e) => NameDialog.Rename(this, model, Row(sender)).ShowDialog();
-
-    private void Remove(object sender, RoutedEventArgs e) => new RemoveDialog(this, model, Row(sender)).ShowDialog();
-
-    private async void CreateShortcut(object sender, RoutedEventArgs e)
-    {
-        var row = Row(sender);
-        await model.DoAsync(b => b.CreateShortcut(row.Account), $"A shortcut to “{row.Name}” is on your desktop.", "The shortcut couldn’t be created.");
-    }
-
-    private void SignIn(object sender, RoutedEventArgs e) => new BrowserSignInDialog(this, new(model, Row(sender))).ShowDialog();
-
-    private async void OpenTerminal(object sender, RoutedEventArgs e)
-    {
-        var account = Row(sender).Account;
-        await model.DoAsync(b => b.OpenTerminal(account), "", "The terminal couldn’t be opened.");
-    }
-
-    private async void OpenBrowser(object sender, RoutedEventArgs e)
-    {
-        var row = Row(sender);
-        string? problem = null;
-        // The first time, the person should know what the folder will hold.
-        if (model.HasBrowser(row) && (problem = await model.OpenBrowserAsync(row)) is null) return;
-        new BrowserDialog(this, model, row, problem).ShowDialog();
-    }
-
-    private async void ShowFolder(object sender, RoutedEventArgs e)
-    {
-        var account = Row(sender).Account;
-        await model.DoAsync(b => b.ShowFolder(account), "", "The folder couldn’t be opened.");
-    }
-
-    private async void RefreshOne(object sender, RoutedEventArgs e) => await model.RefreshOneAsync(Row(sender));
-    private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
     private async void CheckForUpdate(object sender, RoutedEventArgs e) => await model.CheckForUpdateAsync(asked: true);
     private async void Update(object sender, RoutedEventArgs e) => await model.UpdateAsync();
-
-    private async void Import(object sender, RoutedEventArgs e)
-    {
-        var withLogins = false;
-        if (model.SavedLogins is { Count: > 0 } names)
-        {
-            var answer = MessageBox.Show(this,
-                $"Bring the saved logins for {string.Join(", ", names)} too, so you don’t have to sign in again?\n\n"
-                + "Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working.\n\n"
-                + "Choose No to add only the names and sign in to each once.",
-                "Import accounts", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-            if (answer == MessageBoxResult.Cancel) return;
-            withLogins = answer == MessageBoxResult.Yes;
-        }
-        await model.ImportAsync(withLogins);
-    }
-
     private void Dismiss(object sender, RoutedEventArgs e) => model.Say("");
-
-    private async void TryAgain(object sender, RoutedEventArgs e)
-    {
-        await model.LoadAsync();
-        await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
-    }
 }
 
 /// <summary>Shows something only when its text isn't empty.</summary>

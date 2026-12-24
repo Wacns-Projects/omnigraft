@@ -4,7 +4,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A session that is open now.</summary>
-internal sealed class AgentRow(Agent agent) : Observable
+internal sealed class AgentRow(Agent agent) : TalkRow
 {
     private string shown = "";
 
@@ -14,7 +14,21 @@ internal sealed class AgentRow(Agent agent) : Observable
     public string Time { get; private set; } = "";
     public string Detail { get; private set; } = "";
     /// Over the first one of a state, otherwise "".
-    public string Heading { get; private set; } = "";
+    public override string Heading => heading;
+    private string heading = "";
+    private bool isLast;
+    public override bool IsFirst => Heading.Length > 0;
+    public override bool IsLast => isLast;
+    public override string Tone => $"{Agent.State}";
+    public Provider Provider => Agent.Home.Provider;
+    public string Letter => LetterOf(Agent.Home);
+    /// Its account and project, without what it waits for.
+    public string Place { get; private set; } = "";
+    /// Only while it waits, because that is what the person came for.
+    public string WaitText => Agent.State != AgentState.Waiting ? "" : Agent.WaitingFor.Length > 0 ? $"Waiting for: {Agent.WaitingFor}" : StateText;
+    /// The state in words, beside the actions.
+    public string StateLine => WaitText.Length > 0 ? WaitText : StateText;
+    public string TimeText => Time.Length == 0 || Time == "just now" ? Time : $"for {Time}";
     /// Its last steps, the newest last.
     public IReadOnlyList<string> Steps { get; private set; } = [];
     public string Last => Steps.Count > 0 ? Steps[^1] : "";
@@ -31,16 +45,18 @@ internal sealed class AgentRow(Agent agent) : Observable
     public string Warning { get; private set; } = "";
     public string WarningText => Warning.Length > 0 ? $"Have a look: {Warning}." : "";
 
-    public void Show(Agent agent, bool isFirst, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false)
+    public void Show(Agent agent, int first, bool isLast, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false)
     {
         (Agent, Warning, IsGone) = (agent, warning, isGone);
+        this.isLast = isLast;
         HadBox |= takesMessages;
         Title = agent.Chat?.Title is { Length: > 0 } title ? title : "Without a title";
         Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
         Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
-        Heading = isFirst ? StateText : "";
+        Place = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent is { WaitingFor.Length: 0, IsBackground: true } ? "only a command in the background" : "" }.Where(p => p.Length > 0));
+        heading = first > 0 ? $"{StateText} ({first:N0})" : "";
         Steps = agent.Steps;
-        var next = string.Join("\n", [Title, $"{agent.State}", Time, Detail, Heading, Warning, .. Steps]);
+        var next = string.Join("\n", [Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
         if (next == shown) return;
         shown = next;
         Changed("");
@@ -112,7 +128,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             while (at < Rows.Count && Rows[at].Agent.Key != agents[i].Key) at++;
             if (at == Rows.Count) Rows.Insert(i, new(agents[i]));
             else if (at != i) Rows.Move(at, i);
-            Rows[i].Show(agents[i], i == 0 || i == open.Count || agents[i - 1].State != agents[i].State, now(), WarningOf(agents[i].Key), i >= open.Count, TakesMessages(agents[i]));
+            bool Together(int one, int other) => one >= 0 && other < agents.Count && agents[one].State == agents[other].State && one >= open.Count == other >= open.Count;
+            var many = Together(i - 1, i) ? 0 : Enumerable.Range(i, agents.Count - i).TakeWhile(n => Together(i, n)).Count();
+            Rows[i].Show(agents[i], many, !Together(i, i + 1), now(), WarningOf(agents[i].Key), i >= open.Count, TakesMessages(agents[i]));
         }
         Selected = chosen is not null && Rows.Contains(chosen) ? chosen : Rows.FirstOrDefault();
         ShowChosen();

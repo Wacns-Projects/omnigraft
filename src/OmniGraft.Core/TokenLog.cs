@@ -32,7 +32,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     /// Cancelled when the counts are erased, or the person would wait for a count that is of no use any more.
     private CancellationTokenSource erased = new();
 
-    public const string IsOff = "Counting is off, and no counts are kept. Turn it on in OmniGraft, under Tokens and cost.";
+    public const string IsOff = "Counting is off, and no counts are kept. Turn it on in OmniGraft, under Usage and cost.";
 
     private string PathOf(Account account) => Path.Combine(root, "tokens",
         $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(Files.Full(TokenRecords.Home(account)).ToLowerInvariant()):x16}.bin");

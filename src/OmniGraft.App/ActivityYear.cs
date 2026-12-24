@@ -54,17 +54,14 @@ internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveD
         return from > first.ToDateTime(default) ? DateOnly.FromDateTime(from.AddDays(1).AddTicks(-1)) : null;
     }
 
-    public string Summary
-    {
-        get
-        {
-            static string Count(int days) => days == 1 ? "1 day" : $"{days:N0} days";
-            var least = CountedFrom is null ? "" : "at least ";
-            // One that began later is known in full.
-            var now = Days.Reverse().SkipWhile(d => d.Sum.Replies == 0).Take(Current).LastOrDefault()?.Date <= CountedFrom ? least : "";
-            return $"Used on {least}{Count(ActiveDays)}. {(Current > 0 ? $"Streak now: {now}{Count(Current)}" : "No streak now")}. Longest streak: {least}{Count(Longest)}.";
-        }
-    }
+    private static string Count(int days) => days == 1 ? "1 day" : $"{days:N0} days";
+    private string Least => CountedFrom is null ? "" : "at least ";
+    public string Used => Least + Count(ActiveDays);
+    /// One that began later is known in full.
+    public string Streak => Current == 0 ? "" : (Days.Reverse().SkipWhile(d => d.Sum.Replies == 0).Take(Current).LastOrDefault()?.Date <= CountedFrom ? Least : "") + Count(Current);
+    public string LongestStreak => Least + Count(Longest);
+
+    public string Summary => $"Used on {Used}. {(Current > 0 ? $"Streak now: {Streak}" : "No streak now")}. Longest streak: {LongestStreak}.";
 
     public string Note => CountedFrom is { } day
         ? $"{(day <= Days[^1].Date ? $"Complete since {day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates)}. " : "")}Older chats may be missing, because Claude Code deletes them after a while." : "";

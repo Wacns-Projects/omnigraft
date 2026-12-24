@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         Title="Import accounts" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Styles.xaml" />
+    <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <StackPanel DockPanel.Dock="Bottom" Margin="24,12,24,24">
@@ -31,20 +31,23 @@
         <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Accounts in the file">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type local:OfferLine}">
-              <DockPanel Margin="0,12,0,0">
+              <Border Style="{StaticResource Card}" Margin="0,8,0,0">
+              <DockPanel>
                 <CheckBox IsChecked="{Binding Chosen}" IsEnabled="{Binding CanChoose}" Checked="ChoiceChanged" Unchecked="ChoiceChanged" MinWidth="0" VerticalAlignment="Top" AutomationProperties.Name="{Binding Spoken}" />
                 <StackPanel Margin="8,0,0,0">
                   <DockPanel>
-                    <TextBlock Text="{Binding App}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <TextBlock Text="{Binding App}" VerticalAlignment="Center" MinWidth="78" Margin="0,0,8,0" />
                     <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanRename}" MaxLength="40" AutomationProperties.Name="{Binding NameSpoken}" />
                   </DockPanel>
                   <TextBlock Text="{Binding About}" TextWrapping="Wrap" Margin="0,4,0,0" Style="{StaticResource Quiet}" />
                 </StackPanel>
               </DockPanel>
+              </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel x:Name="LoginPart" Margin="0,16,0,0" Visibility="Collapsed">
+        <StackPanel x:Name="LoginPart" Margin="0,20,0,0" Visibility="Collapsed">
+          <TextBlock Text="Logins in the file" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
           <TextBlock TextWrapping="Wrap" Text="Whoever owns a login sees what is done with it. Import only your own accounts, from files you made." />
           <CheckBox x:Name="OnlyHere" Margin="0,8,0,0" AutomationProperties.Name="I don’t use these logins anywhere else any more" AutomationProperties.HelpText="{Binding Text, ElementName=OnlyHereNote}">
             <AccessText Text="I _don’t use these logins anywhere else any more" TextWrapping="Wrap" />

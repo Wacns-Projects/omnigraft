@@ -77,7 +77,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Open, but with no window.
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
-    public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(HasLimits)); } }
+    public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(OtherLimits)); Changed(nameof(HasLimits)); } }
     public bool HasLimits => Chosen.Count > 0;
     /// Stands in for the bars, or explains why they are old.
     public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
@@ -88,6 +88,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
     /// What to expect: when a limit runs out, and resets that are saved up.
     public string Outlook { get => outlook; set => Set(ref outlook, value); }
+    /// The part of it that changes how the figures are to be read, which stands with them in the list.
+    public string Soon { get => soon; set => Set(ref soon, value); }
+    private string soon = "";
     /// Which sign-in the figures come from, when that is worth saying.
     public string ReadWith { get => readWith; set { if (readWith != value) { readWith = value; Changed(""); } } }
     public string Plan { get => plan; set { if (plan != value) { plan = value; Changed(""); } } }
@@ -104,14 +107,16 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
     /// Beside the figures: the answer to what the person did, or how old they are.
     public string ReadNote => Answer.Length > 0 ? Answer : age;
+    /// The same without what was opened, for where that has a place of its own.
+    public string LimitNote => asked.Length > 0 ? asked : age;
     /// A refresh clears what was opened, so that is always the later one.
     public string Answer => opened.Length > 0 ? opened : asked;
     /// How a refresh of this account goes.
-    public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); } } }
+    public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
     /// That its web page was opened. Apart from Asked, because it says nothing about the limits.
-    public string Opened { get => opened; set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); } } }
+    public string Opened { get => opened; set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); Changed(nameof(Opened)); } } }
     public DateTimeOffset? OpenedAt { get; set; }
-    public string Age { get => age; set { if (age != value) { age = value; Changed(nameof(ReadNote)); } } }
+    public string Age { get => age; set { if (age != value) { age = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
     public DateTimeOffset? AskedAt { get; set; }
 
     public bool Reading { get; set; }
@@ -161,6 +166,15 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public Task<bool?>? Asking { get; set; }
 
     private string App => Providers.Label(account.Provider);
+    public Provider Provider => account.Provider;
+    /// On its coloured square.
+    public string Letter => Name.Length == 0 ? "?" : System.Globalization.StringInfo.GetNextTextElement(Name).ToUpper(System.Globalization.CultureInfo.CurrentCulture);
+    /// Under the name in the list. All else about the account is beside the list.
+    public string Brief => string.Join(", ", new[] { isOpen == true ? State : "", signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
+    public string AppAndState => string.Join(", ", new[] { App, State }.Where(t => t.Length > 0));
+    /// Shown beside the list.
+    public bool IsChosen { get => isChosen; set => Set(ref isChosen, value); }
+    private bool isChosen;
     public string Name => account.IsDefault ? "Default" : account.Name;
     public string FullName => account.IsDefault ? $"{App} default account" : $"{App} account {account.Name}";
     public string Origin => account.IsDefault ? $"{App}’s own account" : account.LimitsOnly ? "Limits only, from another folder" : account.Imported ? "From Claude Graft" : "";
@@ -198,9 +212,11 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
 
     // The default account belongs to the app, so it can be brought forward but not closed from here.
     // With no window there is nothing to close, and the person needs a way to get the window back.
-    public bool WillClose => isOpen == true && !isHidden && !account.IsDefault;
+    public bool CanClose => isOpen == true && !isHidden && !account.IsDefault;
     public bool CanQuit => isOpen == true && !account.IsDefault;
-    public string Action => busy ? (WillClose ? "Closing…" : "Opening…") : WillClose ? "Close" : isOpen == true ? "Show" : "Open";
+    public string Action => busy ? (Closes ? "Closing…" : "Opening…") : PanelAction;
+    /// While it is busy, whether that is to close it.
+    public bool Closes { get; set; }
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
     public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
@@ -223,8 +239,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public Standing Standing { get => standing; set { if (standing != value) { standing = value; Changed(""); } } }
     public string Badge => listedAt is not null ? "" : standing switch
     {
-        Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Resets soon", Standing.MostLeft => "Most left", _ => "",
+        Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Use soon", Standing.MostLeft => "Most left", _ => "",
     };
+    public string? BadgeHelp => standing == Standing.ResetsSoon && Badge.Length > 0 ? "A longer limit resets within a day, and a good part of it is still unused" : null;
     public bool IsUrgent => standing is Standing.UsedUp or Standing.Low;
 
     public Layout Layout { get => layout; set { if (layout != value) { (layout, unfolded) = (value, false); Changed(""); } } }
@@ -243,6 +260,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
             return !IsCurrent && lowest is { IsLow: true } ? lowest : limits.Where(l => l.IsPinned).MinBy(l => l.Remaining) ?? lowest;
         }
     }
+    /// What goes below it in the panel by the clock.
+    public IReadOnlyList<LimitRow> OtherLimits => Tightest is { } first ? limits.Where(l => !ReferenceEquals(l, first)).ToList() : [];
     /// Only the person's own order can be changed by hand.
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;

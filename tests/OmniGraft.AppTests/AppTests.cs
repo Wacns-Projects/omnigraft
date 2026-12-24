@@ -102,7 +102,7 @@ public class AppTests
             Write("""{ "AlertBelow": 5, "Theme": "Purple", "ShowUsed": "yes", "HideEmails": true, "TrayShows": null, "GroupChats": 7, "ShowConversations": 1 }""");
             var bad = Settings.Load(folder);
             Assert.Equal((5, Theme.System, false, true, ""), (bad.AlertBelow, bad.Theme, bad.ShowUsed, bad.HideEmails, bad.TrayShows));
-            Assert.Equal((GroupBy.Project, true), (bad.GroupChats, bad.ShowConversations));
+            Assert.Equal((GroupBy.Date, true), (bad.GroupChats, bad.ShowConversations));
             new Settings { Theme = Theme.Dark, TrayShows = Settings.LowestLimit }.Save(folder);
             Assert.Equal((Theme.Dark, Settings.LowestLimit), (Settings.Load(folder).Theme, Settings.Load(folder).TrayShows));
             new Settings { GroupChats = GroupBy.App, ShowConversations = false }.Save(folder);
@@ -1405,7 +1405,7 @@ public class AppTests
         model.Alert += (title, _) => alerts.Add(title);
         model.ReadyToUpdate += () => ready++;
         await model.CheckForUpdateAsync();
-        Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "_Restart now", true), (model.UpdateOffer, model.UpdateAction, model.CanUpdate));
+        Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "Restart now", true), (model.UpdateOffer, model.UpdateAction, model.CanUpdate));
         Assert.Equal((1, false, 0), (backend.Downloads, backend.Installing, ready));
         time = time.AddHours(13);
         await model.CheckForUpdateAsync();
@@ -1438,7 +1438,7 @@ public class AppTests
         await model.CheckForUpdateAsync();
         time = time.AddHours(13);
         await model.CheckForUpdateAsync();
-        Assert.Equal(("OmniGraft 9.0.0 is available.", "_Install and restart", ""), (model.UpdateStatus, model.UpdateAction, model.Message));
+        Assert.Equal(("OmniGraft 9.0.0 is available.", "Install and restart", ""), (model.UpdateStatus, model.UpdateAction, model.Message));
         Assert.Equal(metered ? 0 : 2, backend.Downloads);
         (backend.Metered, backend.UpdateProblem) = (false, null);
         time = time.AddHours(13);
@@ -1580,7 +1580,7 @@ public class AppTests
         await model.LoadAsync();
         await model.PollAsync();
         var row = Row(model, "work");
-        Assert.Equal("Close", row.Action);
+        Assert.Equal(("Show", true), (row.Action, row.CanClose));
         await model.CloseAsync(row);
         Assert.Equal(("Open", "Closed", ""), (row.Action, row.State, model.Message));
         // It may be asking about unsaved work, so it is left to the person.
@@ -1589,12 +1589,12 @@ public class AppTests
         backend.Stubborn = true;
         await model.PollAsync();
         await model.CloseAsync(row);
-        Assert.Equal(("Close", true), (row.Action, model.MessageIsError));
+        Assert.Equal((true, true), (row.CanClose, model.MessageIsError));
         Assert.Contains("Quit", model.Message);
         // Its own X button hides it.
         backend.Windowless.Add("work");
         await model.PollAsync();
-        Assert.Equal(("Show", "Open, hidden", false), (row.Action, row.State, row.WillClose));
+        Assert.Equal(("Show", "Open, hidden", false), (row.Action, row.State, row.CanClose));
         Assert.True(row.CanQuit);
         await model.QuitAsync(row);
         Assert.Equal(("Open", "Closed", false, ""), (row.Action, row.State, row.CanQuit, model.Message));
@@ -1602,7 +1602,7 @@ public class AppTests
         await model.PollAsync();
         backend.Windowless.Clear();
         await model.PollAsync();
-        Assert.Equal(("Close", "Open"), (row.Action, row.State));
+        Assert.Equal((true, "Open"), (row.CanClose, row.State));
     }
 
     [Fact]
@@ -1828,7 +1828,7 @@ public class AppTests
         await model.PollAsync();
         Assert.Equal("Show", model.Groups[0].Rows[0].Action);
         Assert.False(model.Groups[0].Rows[0].IsExtra);
-        Assert.Equal("Close", Row(model, "work").Action);
+        Assert.Equal((false, true), (model.Groups[0].Rows[0].CanClose, Row(model, "work").CanClose));
         // Nothing to open for an app that isn't there.
         Assert.False(model.Groups[1].HasRows);
         Assert.Contains("isn’t installed", model.Groups[1].Missing);
@@ -2521,7 +2521,7 @@ public class AppTests
         var model = main.Tokens();
         model.Period = Period.Today;
         await model.CountAsync();
-        Assert.Equal([new("Claude: work", "2.1 times the plan price", "Estimated API price: $42.10. Pro: $20.00 a month.")], model.Plans);
+        Assert.Equal([new("Claude: work", "210% of the plan price", "Estimated API price: $42.10. Pro: $20.00 a month.") { Times = 2.1, Scale = 2.5 }], model.Plans);
         Assert.StartsWith("No price in your list for Claude: Default. ", model.PlansNote);
         model.Projects.Single(p => p.Name == "other").IsChosen = true;
         await Until(() => model.Total == "105 K");
@@ -2553,7 +2553,7 @@ public class AppTests
         backend.Tokens["work"] = [Used(Now, 1_000_000)];
         backend.Subscriptions = [Plan(backend, "work", new(20, "USD"))];
         var model = await Counted(backend, Now);
-        Assert.Equal([new("Claude: work", "At least 100% of the plan price", "Estimated API price: at least $20.00. Pro: $20.00 a month. Some chats may be missing.")], model.Plans);
+        Assert.Equal([new("Claude: work", "At least 100% of the plan price", "Estimated API price: at least $20.00. Pro: $20.00 a month. Some chats may be missing.") { Times = 1, Scale = 1.5 }], model.Plans);
         backend.Whole = default;
         await model.CountAsync();
         Assert.Equal("100% of the plan price", model.Plans.Single().Result);
@@ -2565,7 +2565,7 @@ public class AppTests
     [Theory]
     // The plan's own currency is used, and the typed rate only where it is known.
     [InlineData("EUR", "100% of the plan price", "Estimated API price: 20.00 EUR. A: 20.00 EUR a month.", "20 EUR")]
-    [InlineData("EUR", "2 times the plan price", "Estimated API price: $40.00. A: $20.00 a month.", "20 USD")]
+    [InlineData("EUR", "200% of the plan price", "Estimated API price: $40.00. A: $20.00 a month.", "20 USD")]
     [InlineData("EUR", "", "Estimated API price: 20.00 EUR. A: 20.00 GBP a month. To compare them, choose GBP under More > Prices and currency.", "20 GBP")]
     [InlineData("USD", "", "Estimated API price: $40.00. A: 20.00 EUR a month. To compare them, choose EUR under More > Prices and currency.", "20 EUR")]
     [InlineData("EUR", "", "Estimated API price: 20.00 EUR. A: $20.00 a month. B: 10.00 EUR a month. The prices are in different currencies, so they aren’t added up or compared.", "20 USD", "10 EUR")]
@@ -2577,7 +2577,9 @@ public class AppTests
     {
         var list = plans.Select((p, i) => new Subscription(Guid.NewGuid(), $"{(char)('A' + i)}", p.Split(' ') is [var amount, var code] ? new(decimal.Parse(amount), code) : null, Every.Month, default)).ToList();
         var prices = new PriceTable(new() { Currency = currency, Rate = 0.5 });
-        Assert.Equal(new PlanLine("x", result, detail), PlanValue.Of("x", list, TokenSum.Of([Used(Now, 2_000_000)], prices), mayMiss: false, prices));
+        // The bar says the same as the text.
+        double? times = result.Length == 0 ? null : result.StartsWith("Less") ? 0.004444 : double.Parse(result.Split('%')[0]) / 100;
+        Assert.Equal(new PlanLine("x", result, detail) { Times = times }, PlanValue.Of("x", list, TokenSum.Of([Used(Now, 2_000_000)], prices), mayMiss: false, prices));
         Assert.Null(PlanValue.Of("x", [list[0] with { Price = null }], TokenSum.Of([], prices), false, prices));
     }
 
@@ -2588,7 +2590,7 @@ public class AppTests
         List<Subscription> plans = [new(Guid.NewGuid(), "A", new(20, "USD"), Every.Month, default)];
         PlanLine Of(params TokenUse[] uses) => PlanValue.Of("x", plans, TokenSum.Of(uses, prices), false, prices)!;
         Assert.Equal(("", "The models used have no known price. A: $20.00 a month."), (Of(Used(Now, 5, "someone-else")).Result, Of(Used(Now, 5, "someone-else")).Detail));
-        Assert.Equal(("At least 2 times the plan price", "Estimated API price: at least $40.00. A: $20.00 a month. Some models have no known price."),
+        Assert.Equal(("At least 200% of the plan price", "Estimated API price: at least $40.00. A: $20.00 a month. Some models have no known price."),
             (Of(Used(Now, 5, "someone-else"), Used(Now, 2_000_000)).Result, Of(Used(Now, 5, "someone-else"), Used(Now, 2_000_000)).Detail));
         Assert.Equal("0% of the plan price", Of().Result);
     }
@@ -2712,6 +2714,8 @@ public class AppTests
             .Select(m => m.Groups[1].Value).Distinct().ToList();
         Assert.NotEmpty(used);
         used.Add("SolidBackgroundFillColorBaseBrush");
+        // The app brings its own for these.
+        AppColours.Dress(colours, theme == "Dark", theme == "HC");
         Assert.DoesNotContain(used, key => !colours.Contains(key));
     }
 

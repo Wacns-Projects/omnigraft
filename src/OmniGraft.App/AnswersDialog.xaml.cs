@@ -20,7 +20,10 @@ internal sealed class AnswersLine(Account account, HookKind kind, MainModel mode
     public HookKind Kind => kind;
     /// The name is over the first one only.
     public bool IsFirst => kind == HookKind.Ask;
-    public Thickness Space => new(0, IsFirst ? 16 : 6, 0, 0);
+    /// The lines of one account make one card.
+    public bool IsLast => IsCodex || !IsFirst;
+    public Thickness Outside => new(0, IsFirst ? 8 : 0, 0, 0);
+    public Thickness Inside => new(16, IsFirst ? 12 : 0, 16, IsLast ? 12 : 4);
     public string Label => IsFirst ? "Let me answer here" : "Let me write to its sessions here";
     public string Name => account.IsDefault ? "Default" : account.Name;
     public string Spoken => IsFirst ? $"Let me answer {Whose} here" : $"Let me write to the sessions of {Name} here";

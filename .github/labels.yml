@@ -14,7 +14,7 @@
 - { name: 'area: tray', color: bfd4f2, description: The icon near the clock and its panel }
 - { name: 'area: accounts', color: bfd4f2, description: 'Opening, closing, signing in and importing' }
 - { name: 'area: usage', color: bfd4f2, description: Reading limits }
-- { name: 'area: tokens', color: bfd4f2, description: Tokens and cost }
+- { name: 'area: tokens', color: bfd4f2, description: Usage and cost }
 - { name: 'area: command', color: bfd4f2, description: The omnigraft command }
 - { name: 'area: build', color: bfd4f2, description: 'Building, testing and releasing' }
 # Apps and impact, set from the answers in a bug report.

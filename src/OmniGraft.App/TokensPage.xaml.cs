@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -12,10 +13,18 @@ using System.Windows.Threading;
 namespace OmniGraft.App;
 
 /// <summary>Tokens and their estimated price, from the records on this PC.</summary>
-internal partial class TokensWindow : Window
+internal partial class TokensPage : AppPage
 {
     public static readonly DependencyProperty IsNarrowProperty =
-        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(TokensWindow));
+        DependencyProperty.Register(nameof(IsNarrow), typeof(bool), typeof(TokensPage));
+    public static readonly DependencyProperty FigureColumnsProperty =
+        DependencyProperty.Register(nameof(FigureColumns), typeof(int), typeof(TokensPage), new(4));
+    public static readonly DependencyProperty YearColumnsProperty =
+        DependencyProperty.Register(nameof(YearColumns), typeof(int), typeof(TokensPage), new(3));
+
+    /// In high contrast all apps have the same colour, so the chart isn't split by app. The text of a column still is.
+    public static readonly DependencyProperty IsPlainProperty =
+        DependencyProperty.Register(nameof(IsPlain), typeof(bool), typeof(TokensPage));
 
     private readonly TokensModel model;
     /// The chat that was opened, or whose link has the keyboard.
@@ -31,17 +40,18 @@ internal partial class TokensWindow : Window
     /// Replaced by tests, which can't answer a dialog.
     internal Func<string, bool> Confirm { get; set; }
 
-    public TokensWindow(TokensModel model)
+    public TokensPage(TokensModel model)
     {
-        Confirm = text => MessageBox.Show(this, text, "Erase counts", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => MessageBox.Show(Host, text, "Erase counts", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
         DataContext = this.model = model;
+        (Title, Wanted, Least) = ("Usage and cost", new(720, 760), new(460, 360));
         InitializeComponent();
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        // Narrower than this, the figures would be cut off.
-        MinWidth = Math.Min(Math.Max(460, 290 * TextSize.Scale), SystemParameters.WorkArea.Width);
-        Width = Math.Min(720 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        MinHeight = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
-        Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        // It stays the same while they move from tab to tab, or the boxes would lose their choice on the way.
+        Filters.DataContext = model;
+        SetBinding(IsPlainProperty, new Binding { Path = new("(0)", typeof(SystemParameters).GetProperty(nameof(SystemParameters.HighContrast))), Mode = BindingMode.OneWay });
+        // These have no word on them that could show the key, or not always.
+        foreach (var (key, part) in new (string, UIElement)[] { ("R", RefreshButton), ("E", ExportButton), ("M", MoreButton), ("S", SplitChoice) }) AccessKeyManager.Register(key, part);
+        ShowFilters();
         foreach (var box in new[] { FirstDay, LastDay })
         {
             box.DateValidationError += (_, e) => model.RefuseDate(e.Text);
@@ -69,12 +79,16 @@ internal partial class TokensWindow : Window
             box.Loaded += (_, _) => { if (box.Template.FindName("PART_TextBox", box) is DatePickerTextBox inside) AutomationProperties.SetName(inside, AutomationProperties.GetName(box)); };
         }
         Loaded += async (_, _) => await model.CountAsync();
+        // The main window keeps the page, so it is loaded only once.
+        IsVisibleChanged += async (_, _) => { if (IsLoaded && IsVisible) await model.ComeBackAsync(); };
         Activated += async (_, _) => await model.LookAgainAsync();
         // A limit can be read or reset while the window stays in front.
         var minute = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-        minute.Tick += async (_, _) => await model.LookAgainAsync();
+        // Coming back to the page looks again too.
+        minute.Tick += async (_, _) => { if (IsVisible) await model.LookAgainAsync(); };
         minute.Start();
-        SizeChanged += (_, _) => IsNarrow = ActualWidth / TextSize.Scale < 520;
+        SizeChanged += (_, _) => Fit();
+        BudgetFigure.IsVisibleChanged += (_, _) => Fit();
         model.PropertyChanged += (_, e) =>
         {
             // A box that was emptied keeps its day, but would go on showing nothing.
@@ -86,7 +100,7 @@ internal partial class TokensWindow : Window
         // New lines, and opening or closing a chat, would take the keyboard's place in the window with them.
         model.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is not "" || FocusManager.GetFocusedElement(this) is not { } held) return;
+            if (e.PropertyName is not "" || Held is not { } held) return;
             var place = Holder(held);
             if (held is Hyperlink or CheckBox || held == BackButton) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
@@ -100,12 +114,12 @@ internal partial class TokensWindow : Window
         model.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is not "") return;
-            if (!model.CanCount) { if (FocusManager.GetFocusedElement(this) == RefreshButton) waiting = RefreshButton; }
+            if (!model.CanCount) { if (Held == RefreshButton) waiting = RefreshButton; }
             else if (waiting is not null) Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
                 if (waiting is null || !model.CanCount) return;
                 // A place chosen meanwhile is left alone. Without one, the window still names the button, though the keyboard has left it.
-                if (FocusManager.GetFocusedElement(this) is { } place && place != this && place != waiting) waiting = null;
+                if (Held is { } place && place != Host && place != waiting) waiting = null;
                 else if (!IsActive) lost = true;
                 else FindPlace();
             });
@@ -115,7 +129,7 @@ internal partial class TokensWindow : Window
         {
             if (!lost || !IsActive) return;
             lost = false;
-            if (FocusManager.GetFocusedElement(this) is not { } held || held == this || held == waiting || Holder(held) is not { IsVisible: true }) FindPlace();
+            if (Held is not { } held || held == Host || held == waiting || Holder(held) is not { IsVisible: true }) FindPlace();
             waiting = null;
         });
         // Windows tells a screen reader only when asked to.
@@ -146,6 +160,83 @@ internal partial class TokensWindow : Window
 
     /// The figures of a line go under its name when there isn't room beside it.
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
+    public bool IsPlain { get => (bool)GetValue(IsPlainProperty); set => SetValue(IsPlainProperty, value); }
+    /// How many figures stand beside each other.
+    public int FigureColumns { get => (int)GetValue(FigureColumnsProperty); set => SetValue(FigureColumnsProperty, value); }
+    public int YearColumns { get => (int)GetValue(YearColumnsProperty); set => SetValue(YearColumnsProperty, value); }
+
+    private void Fit()
+    {
+        IsNarrow = ActualWidth < 520;
+        // In a low window, such as with large text, the title and its buttons scroll away with the rest, or little room would be left.
+        if (ActualHeight < 400 != (Header.Parent == Inside))
+        {
+            var held = Header.IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
+            if (Header.Parent == Root) { Root.Children.Remove(Header); Inside.Children.Insert(0, Header); }
+            else { Inside.Children.Remove(Header); Root.Children.Insert(0, Header); }
+            held?.Focus();
+        }
+        // Without a budget there are three.
+        FigureColumns = ActualWidth < 330 ? 1 : BudgetFigure.Visibility != Visibility.Visible ? IsNarrow ? 2 : 3 : ActualWidth < 740 ? 2 : 4;
+        YearColumns = ActualWidth < 330 ? 1 : IsNarrow ? 2 : 3;
+    }
+
+    /// Work begins at the tabs, or at the one button there is while counting is off.
+    public override void TakeKeyboard()
+    {
+        if ((model.IsOff ? OnButton : (UIElement)Tabs.SelectedItem).Focus()) return;
+        base.TakeKeyboard();
+    }
+
+    /// For the pictures: one of the tabs instead of the first.
+    internal static MainWindow At(string view, MainWindow window)
+    {
+        var page = (TokensPage)window.Page;
+        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
+        return window;
+    }
+
+    private void TabChosen(object sender, SelectionChangedEventArgs e)
+    {
+        // The boxes inside tell of their choices the same way.
+        if (e.Source != Tabs) return;
+        ShowFilters();
+        // The budget may have come or gone on another tab, which its figure doesn't tell.
+        if (IsLoaded) Fit();
+        Scroller.ScrollToTop();
+    }
+
+    /// The choices go to the tab on screen, and those that change nothing there go away.
+    private void ShowFilters()
+    {
+        // Also called while the page is being made.
+        if (Filters is null || ActivityFilters is null) return;
+        var tab = Tabs.SelectedItem;
+        var place = tab == PlansTab ? PlansFilters : tab == LimitsTab ? LimitsFilters : tab == ActivityTab ? ActivityFilters : OverviewFilters;
+        if (Filters.Parent != place)
+        {
+            ((Decorator)Filters.Parent).Child = null;
+            place.Child = Filters;
+        }
+        static Visibility If(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+        PeriodChoice.Visibility = OwnPart.Visibility = If(place == OverviewFilters);
+        MeasureChoice.Visibility = If(place == OverviewFilters || place == ActivityFilters);
+        FilterButton.Visibility = FilterPart.Visibility = If(place != PlansFilters);
+    }
+
+    /// The keyboard belongs on one of its parts, where the arrow keys choose.
+    private void GoToSplit(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (e.NewFocus == SplitChoice) (SplitChoice.ItemContainerGenerator.ContainerFromItem(SplitChoice.SelectedItem) as UIElement)?.Focus();
+    }
+
+    /// A click with Ctrl takes the choice away, but the list is still split that way.
+    private void SplitChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (SplitChoice.SelectedItem is null) SplitChoice.SelectedItem = SplitChoice.Items.Cast<ListBoxItem>().First(i => Equals(i.Tag, model.Split));
+    }
+
+    private void ShowMany(object sender, RoutedEventArgs e) => model.ShowMany();
 
     private static void Tell(UIElement text) =>
         (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
@@ -197,18 +288,14 @@ internal partial class TokensWindow : Window
     }
 
     private async void Count(object sender, RoutedEventArgs e) => await model.CountAsync();
-    private void CloseWindow(object sender, RoutedEventArgs e) => Close();
 
     private void ShowMore(object sender, RoutedEventArgs e)
     {
         var menu = MoreButton.ContextMenu;
-        (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (MoreButton, PlacementMode.Top, true);
+        (menu.PlacementTarget, menu.Placement, menu.IsOpen) = (MoreButton, PlacementMode.Bottom, true);
     }
 
-    // Popups don't inherit the scale of the window they belong to.
-    private void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = Root.LayoutTransform;
-
-    private void MakePicture(object sender, RoutedEventArgs e) => new SharePictureDialog(model) { Owner = this }.ShowDialog();
+    private void MakePicture(object sender, RoutedEventArgs e) => new SharePictureDialog(model) { Owner = Host }.ShowDialog();
     private void SaveBudget(object sender, RoutedEventArgs e) => model.SaveBudget();
     private void BudgetKey(object sender, KeyEventArgs e)
     {
@@ -217,13 +304,13 @@ internal partial class TokensWindow : Window
         model.SaveBudget();
     }
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
-    private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = this }.ShowDialog();
+    private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = Host }.ShowDialog();
 
-    private void ShowPlaces(object sender, RoutedEventArgs e) => new PlacesDialog(model) { Owner = this }.ShowDialog();
+    private void ShowPlaces(object sender, RoutedEventArgs e) => new PlacesDialog(model) { Owner = Host }.ShowDialog();
 
     private async void CountAgain(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Forget the counts and make them again from the chats still on this PC?\n\n"
+        if (MessageBox.Show(Host, "Forget the counts and make them again from the chats still on this PC?\n\n"
             + "Claude Code deletes old chats after a while. Chats that are gone can’t be counted again, so older totals may drop.",
             "Start over", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.CountAsync(again: true);
     }
@@ -233,7 +320,7 @@ internal partial class TokensWindow : Window
         if (!Confirm(model.EraseQuestion)) return;
         await model.EraseAsync();
         // What had the keyboard may be gone.
-        if (model.IsOff && IsActive && FocusManager.GetFocusedElement(this) != MoreButton) OnButton.Focus();
+        if (model.IsOff && IsActive && Held != MoreButton) OnButton.Focus();
         Tell(StateText);
     }
 
@@ -249,7 +336,7 @@ internal partial class TokensWindow : Window
     private async void Export(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-tokens-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = "Spreadsheet file (*.csv)|*.csv", DefaultExt = ".csv" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(Host) != true) return;
         try
         {
             var text = await model.ExportAsync();
@@ -258,7 +345,7 @@ internal partial class TokensWindow : Window
         }
         catch (Exception problem) when (problem is System.IO.IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, Problem.Describe(problem, "The file couldn’t be saved."), "OmniGraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Host, Problem.Describe(problem, "The file couldn’t be saved."), "OmniGraft", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

@@ -3,7 +3,12 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>How far this month's estimated cost has come towards the budget. Share is a percentage for the bar, 100 at most.</summary>
-internal sealed record BudgetState(string Amounts, double Share, bool Reached);
+internal sealed record BudgetState(string Amounts, double Share, bool Reached)
+{
+    /// The amounts apart, for a figure with a note below it.
+    public string Spent { get; init; } = "";
+    public string Note { get; init; } = "";
+}
 
 /// <summary>The person's budget for a calendar month, for all accounts, models and projects together.</summary>
 internal static class Budget
@@ -24,7 +29,13 @@ internal static class Budget
         var inDollars = budget.Currency == TokenChoices.Dollar;
         // An amount that fits exactly can come out a hair below.
         var (spent, all) = (Math.Round(inDollars ? sum.Cost : choices.Convert(sum.Cost), 6), (double)budget.Amount);
-        return new($"{(mayMiss || sum.Unpriced > 0 ? "at least " : "")}{Wording.Cost(sum.Cost, inDollars ? new() : choices)} of {Written(budget)}", Math.Min(100, spent / all * 100), spent >= all);
+        var (atLeast, cost) = (mayMiss || sum.Unpriced > 0, Wording.Cost(sum.Cost, inDollars ? new() : choices));
+        return new($"{(atLeast ? "at least " : "")}{cost} of {Written(budget)}", Math.Min(100, spent / all * 100), spent >= all)
+        {
+            Spent = cost + (atLeast ? "+" : ""),
+            // Rounded down, or it would say 100% before the budget is reached.
+            Note = spent >= all ? $"The budget of {Written(budget)} is reached" : $"{(atLeast ? "At least " : "")}{Math.Floor(spent / all * 100):0}% of {Written(budget)}",
+        };
     }
 
     public static bool Compares(TokenChoices choices) => choices.Budget is { } budget && (budget.Currency == TokenChoices.Dollar || budget.Currency == choices.Currency);

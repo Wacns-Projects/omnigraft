@@ -3,11 +3,15 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:core="clr-namespace:OmniGraft.Core;assembly=OmniGraft.Core"
         SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary Source="Cards.xaml" />
+  </Window.Resources>
   <!-- With large text this can be taller than the screen, and Save must stay in reach. -->
   <Grid x:Name="Root" Background="Transparent">
     <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,16,24,0">
+        <TextBlock Text="In the list" Style="{StaticResource GroupHeading}" Margin="0,0,0,12" />
         <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,6" />
         <ComboBox x:Name="GroupBox" IsEditable="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Group"
                   AutomationProperties.HelpText="For example Work or Personal" />
@@ -15,10 +19,11 @@
         <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
         <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                    Text="Both show in the list and can be searched for. They are saved as plain text, so don’t put passwords here." />
-        <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" Margin="0,16,0,0" />
+        <TextBlock Text="Usage" Style="{StaticResource GroupHeading}" Margin="0,24,0,4" />
+        <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" />
         <!-- With checks off too: the omnigraft command still reads an account that is named. -->
         <StackPanel x:Name="Source">
-          <Label Content="_Read limits with" Target="{Binding ElementName=SourceChoice}" Padding="0,16,0,6" />
+          <Label Content="_Read limits with" Target="{Binding ElementName=SourceChoice}" Padding="0,12,0,6" />
           <ComboBox x:Name="SourceChoice" HorizontalAlignment="Stretch" SelectedValuePath="Tag" AutomationProperties.Name="Read limits with"
                     AutomationProperties.HelpText="{Binding Text, ElementName=SourceHelp}">
             <ComboBoxItem Content="Automatic" Tag="" />
