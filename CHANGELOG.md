@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.4.11
+
+- Fixed: checking the limits of Antigravity could interrupt a conversation of its command that waited for your permission,
+  or go on with one that had been cut short. OmniGraft now checks only when none is working or waiting, and shows the
+  last figures with the reason until then. This holds for **Refresh** too. Once the work is done, it checks within a minute.
+- An Antigravity conversation that is open but done doesn’t hold up the check.
+
 ## 0.4.10
 
 - **Settings > Agents > Answer Claude Code here** shows what Claude Code asks permission for in a small window, where you

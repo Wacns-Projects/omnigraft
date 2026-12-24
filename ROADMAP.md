@@ -31,7 +31,9 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.8 | Import and export accounts | Done |
 | 0.4.9 | One conversation, several accounts | Done |
 | 0.4.10 | Answers from outside the app | Done |
-| 0.4.11 | More from running agents | 5 |
+| 0.4.11 | Limits without interrupting Antigravity | Done |
+| 0.4.12 | Exact word from Codex | 2 |
+| 0.4.13 | More from running agents | 4 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
 | 0.7 | Account care and moving to another PC | 52 |
@@ -42,7 +44,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.12 | Sharing usage between accounts | 19 |
 | 0.13 | Subscriptions in other tools | 9 |
 | 0.14 | More services and deeper figures | 15 |
-| 0.15 | Chatting and working with agents | 12 |
+| 0.15 | Chatting and working with agents | 13 |
 | 0.16 | Files, Git and safe places to work | 9 |
 | 0.17 | A gateway for other models and tools | 16 |
 | 0.18 | Phone, browser and servers | 15 |
@@ -276,13 +278,21 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Answer Claude Code's questions and plans from outside the app**: Shows its questions or finished plan in a small window where you can answer.
 - [x] **Quicker word from Claude Code**: Tells that a session waits or has finished after about a second.
 
-## 0.4.11: More from running agents
+## 0.4.11: Limits without interrupting Antigravity
 
-- [ ] **Answer Codex from outside the app**: The small window for permissions and questions of Codex too.
-- [ ] **Send a message to a running session**: Types a message or drops a file into a session that is already open.
-- [ ] **Working agents of Antigravity**: Lists its open sessions too, with whether each works or waits for you, and lets you answer them.
+- [x] **Leave Antigravity alone while it works**: Doesn't check an account's limits while one of its conversations is working or waits for you, because that could interrupt it.
+
+## 0.4.12: Exact word from Codex
+
+- [ ] **Exact word on whether Codex waits**: Reads it from the title Codex gives its terminal, because its records don't say when it waits for you. Changes no settings.
 - [ ] **Wide sketches in questions**: Shows the drawing that comes with a choice at its full width, to scroll sideways, where lines now wrap.
-- [ ] **Exact word on whether Codex waits**: Uses its own hooks, when you turn that on, because its records don't say when it waits for you.
+
+## 0.4.13: More from running agents
+
+- [ ] **Send a message to a running session of Claude Code**: Hands over a text or the place of a file. Claude is told that it comes from another session, so it can't approve anything.
+- [ ] **Send a message to a running session of Codex**: Leaves a text that Codex takes when it is ready, and says when it started on it or couldn't.
+- [ ] **Allow or deny Codex from outside the app**: The small window for permissions of Codex too, when you turn that on. Codex offers no way to answer its questions and plans.
+- [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done.
 
 ## 0.5: Claude extras
 
@@ -573,6 +583,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Tabs, split views and quick commands**: Shows several conversations or pages at once, restores them later and offers a keyboard command box.
 - [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
 - [ ] **AI assistant that installs and repairs tools**: An AI runs commands to install or fix tools on this PC or on a server.
+- [ ] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
 
 ## 0.16: Files, Git and safe places to work
 

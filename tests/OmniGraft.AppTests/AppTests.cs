@@ -769,6 +769,67 @@ public class AppTests
     }
 
     [Fact]
+    public async Task An_account_left_alone_because_Antigravity_is_at_work_keeps_its_figures_and_has_not_failed()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        var (count, read) = (work.RawLimits.Count, work.LastSuccess);
+        backend.UsageProblem = new AtWorkException("It is at work.");
+        for (var i = 0; i < 3; i++)
+        {
+            clock.Now += TimeSpan.FromMinutes(11);
+            await model.RefreshOneAsync(work);
+            Assert.Equal((false, 0, null, count, read), (work.UsageFailed, work.Failures, work.WaitUntil, work.RawLimits.Count, work.LastSuccess));
+            Assert.StartsWith("Shown as of ", work.UsageNote);
+            Assert.EndsWith("It is at work.", work.UsageNote);
+            Assert.Contains("isn’t interrupted", work.ReadNote);
+            // After a while the figures say little about now, and nothing is worked out from them.
+            Assert.Equal((i == 0, ""), (work.IsCurrent, work.Age));
+        }
+        await model.RefreshAsync(asked: true);
+        Assert.Contains("isn’t interrupted", model.RefreshState);
+        // Read as soon as the work is done, not after the usual time.
+        backend.UsageProblem = null;
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshDueAsync();
+        Assert.Equal((clock.Now, "", false, true), (work.LastSuccess, work.UsageNote, work.AtWork, work.IsCurrent));
+    }
+
+    [Fact]
+    public async Task A_first_check_that_waits_for_Antigravity_is_still_made()
+    {
+        var (backend, clock) = (new FakeBackend { Antigravity = true }, new Clock());
+        var model = new MainModel(backend, () => clock.Now);
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        var row = Row(model, "agy");
+        Assert.DoesNotContain("agy", backend.Reads);
+        backend.UsageProblem = new AtWorkException("It is at work.");
+        await model.RefreshOneAsync(row);
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshDueAsync();
+        Assert.Equal((2, "It is at work."), (backend.Reads.Count(r => r == "agy"), row.UsageNote));
+        backend.UsageProblem = null;
+        clock.Now += TimeSpan.FromMinutes(1);
+        await model.RefreshDueAsync();
+        Assert.Equal((clock.Now, ""), (row.LastSuccess, row.UsageNote));
+    }
+
+    [Fact]
+    public async Task An_account_that_failed_before_Antigravity_was_at_work_still_needs_attention()
+    {
+        var (model, backend, clock) = await Loaded();
+        var work = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.UsageProblem = new GraftException("Broken.");
+        await model.RefreshOneAsync(work);
+        clock.Now += TimeSpan.FromMinutes(11);
+        backend.UsageProblem = new AtWorkException("It is at work.");
+        await model.RefreshOneAsync(work);
+        Assert.Equal((true, 1, true), (work.UsageFailed, work.Failures, work.AtWork));
+    }
+
+    [Fact]
     public async Task A_first_reading_that_comes_too_soon_says_so_and_is_made_a_minute_later()
     {
         var clock = new Clock();
