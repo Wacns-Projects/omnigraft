@@ -47,8 +47,7 @@ public sealed class SharedAccountTests
         Assert.True(second.IsMatch && second.HasLimits);
         var reads = backend.Reads.Count;
         model.ListOnce = false;
-        Assert.Equal((2, "", reads), (second.Limits.Count, second.SharedText, backend.Reads.Count));
-        Assert.Contains("Uses the same allowance as “first”.", second.Outlook);
+        Assert.Equal((2, "Uses the same allowance as “first”.", reads), (second.Limits.Count, second.SharedText, backend.Reads.Count));
     }
 
     [Fact]
@@ -182,7 +181,7 @@ public sealed class SharedAccountTests
         Assert.Equal("Same account as “home”.", second.SharedText);
         model.ListOnce = false;
         Assert.Null(await model.RenameAsync(first, "away"));
-        Assert.Contains("Uses the same allowance as “away”.", second.Outlook);
+        Assert.Equal("Uses the same allowance as “away”.", second.SharedText);
     }
 
     [Fact]
@@ -226,6 +225,29 @@ public sealed class SharedAccountTests
         // With neither on screen, it is the first one again.
         model.Search = "nothing like it";
         Assert.Equal((2, 0), (first.Limits.Count, second.Limits.Count));
+    }
+
+    [Fact]
+    public async Task A_search_changes_neither_the_panel_nor_the_mini_window_nor_the_name_in_a_notification()
+    {
+        backend.ChatGpts.Remove("other");
+        var model = await Loaded();
+        List<string> told = [];
+        model.Alert += (_, text) => told.Add(text);
+        model.Search = "second";
+        var (first, second) = (Row(model, "first"), Row(model, "second"));
+        Assert.Equal((0, 2), (first.Limits.Count, second.Limits.Count));
+        Assert.Equal((true, false), (first.PanelTightest is not null, second.PanelTightest is not null));
+        Assert.Equal(("Also used by “second”.", "Same account as “first”."), (first.PanelShared, second.PanelShared));
+        Assert.Contains(MiniLimits.Of(model), m => m.Name == "ChatGPT first");
+        Assert.DoesNotContain(MiniLimits.Of(model), m => m.Name == "ChatGPT second");
+        Assert.Contains(first, model.Lowest);
+        model.Settings.TrayShows = Settings.SeveralAccounts;
+        Assert.Equal((true, false), (model.TrayIcons.Any(i => i.Row == first), model.TrayIcons.Any(i => i.Row == second)));
+        backend.Left = 5;
+        clock.Now = clock.Now.AddMinutes(2);
+        await model.RefreshOneAsync(second);
+        Assert.StartsWith("first: 5-hour limit", Assert.Single(told));
     }
 
     [Theory]

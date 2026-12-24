@@ -82,6 +82,7 @@
           <TextBlock Text="{Binding Group, StringFormat=Group: {0}}" Style="{StaticResource Fact}" Visibility="{Binding Group, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Note}" Style="{StaticResource Fact}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Origin}" Style="{StaticResource Quiet}" Margin="0,2" Visibility="{Binding Origin, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding UsesText}" Style="{StaticResource Quiet}" Margin="0,2" Visibility="{Binding UsesText, Converter={StaticResource HasText}}" />
           <ItemsControl x:Name="AccountLines" Style="{StaticResource Lines}" AutomationProperties.Name="Account" />
 
           <ItemsControl x:Name="Others" Focusable="False">

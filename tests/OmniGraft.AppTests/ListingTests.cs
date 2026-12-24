@@ -187,10 +187,29 @@ public sealed class ListingTests
     {
         AccountRow[] rows = [Weekly("a", 40), Weekly("b", 40), Weekly("c", 80)];
         rows[0].Allowance = rows[1].Allowance = "same";
+        rows[0].LastSuccess = rows[1].LastSuccess = Now;
+        Listing.Join(rows, new());
         Listing.Rank(rows, new(), Now);
         Listing.Pair(rows, new());
         Assert.Equal((rows[1], rows[0], null), (rows[0].SharesWith, rows[1].SharesWith, rows[2].SharesWith));
         Assert.StartsWith("On average over 2 accounts: Weekly 60% left.", Listing.Together(rows, new()));
+    }
+
+    [Fact]
+    public void Figures_from_before_somebody_else_signed_in_are_nobodys_newest()
+    {
+        AccountRow[] rows = [Weekly("a", 40), Weekly("b", 90)];
+        foreach (var row in rows)
+        {
+            row.SignIn = new(true, null) { Allowance = "same" };
+            (row.Who, row.LastSuccess) = (Figures.WhoIs(row.Account, row.SignIn), Now);
+        }
+        rows[1].LastSuccess = Now.AddMinutes(1);
+        Listing.Join(rows, new());
+        Assert.Equal([rows[1], rows[1]], rows.Select(r => r.Newest));
+        rows[1].Who = "somebody else";
+        Listing.Join(rows, new());
+        Assert.Equal([rows[0], rows[0]], rows.Select(r => r.Newest));
     }
 
     [Fact]

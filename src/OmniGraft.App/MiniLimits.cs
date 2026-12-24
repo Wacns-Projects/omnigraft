@@ -27,7 +27,7 @@ internal static class MiniLimits
 {
     public static string NameOf(AccountRow row) => $"{Providers.Label(row.Account.Provider)} {(row.Account.IsDefault ? "default" : row.Name)}";
 
-    private static IEnumerable<AccountRow> Listed(MainModel model) => model.Rows.Where(r => r.ShowsInPanel && r.ListedAt is null);
+    private static IEnumerable<AccountRow> Listed(MainModel model) => model.Rows.Where(r => r.ShowsInPanel && r.StandsAt is null);
 
     /// The accounts whose limits can be shown and chosen now, those that share an entry too.
     public static HashSet<string> There(MainModel model) => Listed(model).SelectMany(r => Keys(model, r)).ToHashSet();
@@ -40,7 +40,7 @@ internal static class MiniLimits
     }
 
     /// An entry can show the limits of others that are signed in to the same account.
-    private static HashSet<string> Keys(MainModel model, AccountRow row) => model.Rows.Where(r => r == row || r.ListedAt == row).Select(r => MainModel.Key(r.Account)).ToHashSet();
+    private static HashSet<string> Keys(MainModel model, AccountRow row) => model.Rows.Where(r => r == row || r.StandsAt == row).Select(r => MainModel.Key(r.Account)).ToHashSet();
 
     public static IReadOnlyList<MiniAccount> Of(MainModel model)
     {
@@ -51,7 +51,7 @@ internal static class MiniLimits
             var keys = Keys(model, row);
             var wanted = picked.Where(l => keys.Contains(l.Account)).Select(l => l.Limit).ToHashSet();
             if (picked.Count > 0 ? wanted.Count == 0 : row.SignIn is { SignedIn: false }) continue;
-            var limits = picked.Count == 0 ? Lowest(row) is { } lowest ? [lowest] : [] : row.Limits.Zip(row.Chosen).Where(l => wanted.Contains(l.Second.Limit.Name)).Select(l => l.First).ToList();
+            var limits = picked.Count == 0 ? Lowest(row) is { } lowest ? [lowest] : [] : row.AllLimits.Zip(row.Chosen).Where(l => wanted.Contains(l.Second.Limit.Name)).Select(l => l.First).ToList();
             var (note, details) = Note(row, limits.Count > 0, wanted, model.Now);
             if (limits.Count > 0 || note.Length > 0) all.Add(new(row.Account.Provider, row.Letter, NameOf(row), limits, note, details));
         }
@@ -59,15 +59,15 @@ internal static class MiniLimits
     }
 
     /// A pinned one doesn't go first here. A limit for one kind of work only counts when there is no other.
-    private static LimitRow? Lowest(AccountRow row) => (row.Limits.Any(l => !l.IsExtra) ? row.Limits.Where(l => !l.IsExtra) : row.Limits).MinBy(l => l.Remaining);
+    private static LimitRow? Lowest(AccountRow row) => (row.AllLimits.Any(l => !l.IsExtra) ? row.AllLimits.Where(l => !l.IsExtra) : row.AllLimits).MinBy(l => l.Remaining);
 
     private static (string Note, string Details) Note(AccountRow row, bool hasLimits, HashSet<string> wanted, DateTimeOffset now) =>
-        !hasLimits ? (row.ShortNote.Length > 0 ? row.ShortNote
-            : row.RawLimits.Any(l => wanted.Contains(l.Name)) ? "The limits chosen for this window are hidden in Settings."
+        !hasLimits ? (row.PanelNote.Length > 0 ? row.PanelNote
+            : row.Newest.RawLimits.Any(l => wanted.Contains(l.Name)) ? "The limits chosen for this window are hidden in Settings."
             : row.HasLimits ? "The limits chosen for this window aren’t there now." : "", "")
-        : row.IsCurrent && row.Stopped is { } stopped ? (stopped, "")
-        : (!row.IsCurrent || row.AtWork) && row.LastSuccess is { } read ? ($"As of {Wording.At(read, now)}", row.UsageNote)
-        : (row.Age, "");
+        : row.IsCurrent && row.Newest.Stopped is { } stopped ? (stopped, "")
+        : (!row.IsCurrent || row.AtWork) && row.ReadAt is { } read ? ($"As of {Wording.At(read, now)}", row.OwnNote)
+        : (row.PanelAge, "");
 
     /// Why there is no limit at all.
     public static string WhyNone(MainModel model) =>
@@ -75,7 +75,7 @@ internal static class MiniLimits
         : model.ShowsLoading ? "Loading…"
         : model.HidesEverything ? "Every app is hidden. Choose in Settings which ones to show."
         : model.Rows.Any() && !Listed(model).Any() ? "Usage checks are off for every account in the list."
-        : Listed(model).Any(r => r.RawLimits.Count > 0 && !r.HasLimits) ? "Every limit is hidden. Choose in Settings which ones to show."
+        : Listed(model).Any(r => r.Newest.RawLimits.Count > 0 && !r.HasLimits) ? "Every limit is hidden. Choose in Settings which ones to show."
         : Listed(model).Any() && Listed(model).All(r => r.SignIn is { SignedIn: false }) ? "No account is signed in. Open one in OmniGraft and sign in there."
         : "There are no limits to show yet. Refresh the usage in OmniGraft.";
 
@@ -88,7 +88,7 @@ internal static class MiniLimits
             .. from row in Listed(model)
                let keys = Keys(model, row)
                let own = picked.Where(l => keys.Contains(l.Account)).Select(l => l.Limit).ToHashSet()
-               from limit in row.Limits.Zip(row.Chosen, (shown, l) => (l.Limit.Name, Shown: shown.Name)).Concat(own.Except(row.Chosen.Select(l => l.Limit.Name)).Select(n => (Name: n, Shown: Wording.Capital(n) + (row.RawLimits.Any(l => l.Name == n) ? " (hidden in Settings)" : " (not there now)"))))
+               from limit in row.AllLimits.Zip(row.Chosen, (shown, l) => (l.Limit.Name, Shown: shown.Name)).Concat(own.Except(row.Chosen.Select(l => l.Limit.Name)).Select(n => (Name: n, Shown: Wording.Capital(n) + (row.Newest.RawLimits.Any(l => l.Name == n) ? " (hidden in Settings)" : " (not there now)"))))
                select (new MiniLimit(MainModel.Key(row.Account), limit.Name), row.Account.Provider, NameOf(row), limit.Shown, own.Contains(limit.Name)),
         ];
     }

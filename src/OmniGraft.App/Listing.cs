@@ -54,7 +54,7 @@ internal static class Listing
     /// Compares the accounts of one app. Old figures take no part.
     public static void Rank(IReadOnlyList<AccountRow> rows, Settings settings, DateTimeOffset now)
     {
-        var current = Once(rows.Where(r => r.IsCurrent && r.LowestLeft is not null)).ToList();
+        var current = SameAccount.Once(rows.Where(r => r.IsCurrent && r.LowestLeft is not null), rows).ToList();
         var most = current.Count < 2 ? null : current.MaxBy(r => r.Usable);
         // Two that are equal are both a good choice, so neither is "the" one.
         if (most is not null && current.Count(r => r.Usable >= most.Usable) > 1) most = null;
@@ -65,40 +65,49 @@ internal static class Listing
                 // Worth using before it is gone. A 5-hour limit always resets soon, so that says nothing.
                 : row.Chosen.Any(l => l.Limit is { Extra: false, Remaining: >= 20, Window: { } window } && window >= TimeSpan.FromDays(1)
                     && l.Limit.Resets - now is { } wait && wait > TimeSpan.Zero && wait <= TimeSpan.FromDays(1)) ? Standing.ResetsSoon
-                : row == most || row.Shares is { } whose && whose == most?.Shares ? Standing.MostLeft : Standing.None;
+                : most is not null && SameAccount.Of(row, rows).Contains(most) ? Standing.MostLeft : Standing.None;
     }
 
-    /// Chooses the entry that shows the limits of a shared account. One that is on screen goes first, or its limits would be nowhere.
+    /// Finds the entries that use one allowance, the newest reading of it, and the entry that stands for them. Nothing here goes by what the main window lists.
+    public static void Join(IReadOnlyList<AccountRow> rows, Settings settings)
+    {
+        foreach (var row in rows)
+        {
+            var same = SameAccount.Of(row, rows);
+            row.Joined = same.Count > 1 ? same : [];
+            row.SharesWith = same.FirstOrDefault(r => r != row);
+            row.Newest = same.Where(r => r.RawLimits.Count > 0 && SameAccount.OwnsFigures(r)).MaxBy(r => r.LastSuccess) ?? row;
+            row.StandsAt = settings.ListOnce && same[0] != row ? same[0] : null;
+            // Entries of Claude are each read, so each keeps its own.
+            row.LevelsAt = row.Shares is not null && same[0] != row ? same[0] : null;
+        }
+    }
+
+    /// Chooses the entry that lists the limits of a shared account in the main window. One that is on screen goes first, or its limits would be nowhere.
     public static void Pair(IReadOnlyList<AccountRow> rows, Settings settings)
     {
         foreach (var row in rows)
         {
-            var same = row.Shares is null ? [] : rows.Where(r => r.Shares == row.Shares).ToList();
-            row.SharesWith = same.FirstOrDefault(r => r != row);
-            var fit = same.Any(r => r.IsMatch) ? same.Where(r => r.IsMatch).ToList() : same;
-            // The first in the person's order, unless only another one has figures.
-            var shown = fit.FirstOrDefault(r => r.IsCurrent && r.Chosen.Count > 0) ?? fit.FirstOrDefault(r => r.Chosen.Count > 0) ?? fit.FirstOrDefault();
+            var same = SameAccount.Of(row, rows);
+            // All of them have the same figures, so it only matters which can be seen.
+            var shown = same.FirstOrDefault(r => r.IsMatch) ?? same[0];
             row.ListedAt = settings.ListOnce && shown != row ? shown : null;
-            // Always the first in the person's order. What is searched for, or has figures yet, must not change what is told.
-            row.LevelsAt = same.FirstOrDefault() is { } first && first != row ? first : null;
-            row.SharedText = !settings.ListOnce || same.Count < 2 ? "" : shown != row ? $"Same account as “{shown!.Name}”."
-                : $"Also used by {string.Join(" and ", same.Where(r => r != row).Select(r => $"“{r.Name}”"))}.";
+            (row.SharedText, row.UsesText) = SameAccount.Texts(row, same, shown, rows, settings.ListOnce);
+            row.PanelShared = SameAccount.Texts(row, same, same[0], rows, settings.ListOnce).Shared;
         }
     }
-
-    /// One allowance counts once, however many accounts use it.
-    private static IEnumerable<AccountRow> Once(IEnumerable<AccountRow> rows) => rows.DistinctBy(r => (object?)r.Shares ?? r);
 
     /// What all accounts of an app have left together, limit by limit. Empty when there is nothing to add up.
     public static string Together(IReadOnlyList<AccountRow> rows, Settings settings)
     {
-        var current = Once(rows.Where(r => r.IsCurrent && r.Chosen.Count > 0)).ToList();
+        var current = SameAccount.Once(rows.Where(r => r.IsCurrent && r.Chosen.Count > 0), rows).ToList();
         if (current.Count < 2) return "";
         var parts = current.SelectMany(r => r.Chosen).GroupBy(l => l.Label).Where(g => g.Count() > 1).Take(3)
             .Select(g => (g.Key, Left: g.Average(l => Math.Clamp(l.Limit.Remaining, 0, 100))))
             .Select(g => $"{Wording.Capital(g.Key)} {(settings.ShowUsed ? Wording.Used(g.Left) : Wording.Left(g.Left)).ToLowerInvariant()}").ToList();
         if (parts.Count == 0) return "";
         var low = current.Count(r => r.Standing is Standing.Low or Standing.UsedUp);
-        return $"On average over {current.Count} accounts: {string.Join(", ", parts)}." + (low == 0 ? "" : low == 1 ? " 1 is running low." : $" {low} are running low.");
+        var unsure = current.Any(r => SameAccount.MayBeAnothers(r, current, rows));
+        return $"On average over {current.Count} {(unsure ? "entries" : "accounts")}: {string.Join(", ", parts)}." + (low == 0 ? "" : low == 1 ? " 1 is running low." : $" {low} are running low.") + (unsure ? " Some may use the same account." : "");
     }
 }

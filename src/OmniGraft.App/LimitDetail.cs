@@ -23,10 +23,10 @@ internal static class LimitDetail
         if (limit.Covers is { Length: > 0 } covers) yield return new("Covers", limit.Extra ? $"Only {covers}" : covers);
         // Figures saved by an older version have no name, whatever the service said.
         else if (!limit.Extra && row.IsCurrent) yield return new("Covers", "The service names no single model");
-        if (row.LastSuccess is not { } read) yield break;
+        if (row.ReadAt is not { } read) yield break;
         if (settings.ShowPace && row.IsCurrent && !(limit.Resets <= now) && Pace(limit, settings, read, now) is { } pace) yield return new("Pace", pace);
         yield return new("Read", Wording.Capital(Wording.At(read, now)));
-        if (LimitSource.ToName(row.Source, row.Account.ReadFrom) is { } name) yield return new("Read with", $"{Wording.Capital(name)}’s sign-in");
+        if (LimitSource.ToName(row.Newest.Source, row.Newest.Account.ReadFrom) is { } name) yield return new("Read with", $"{Wording.Capital(name)}’s sign-in");
     }
 
     /// Goes by the time of the reading, as what is left does.

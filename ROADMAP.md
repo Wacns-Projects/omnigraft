@@ -52,6 +52,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.5.9 | Dictation | Done |
 | 0.6.0 | Clearer bars, icons, sounds and the status line | Done |
 | 0.6.1 | Ask about your usage | Done |
+| 0.7.0 | Your account list | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 53 |
@@ -412,11 +413,15 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Ask an assistant about your usage**: Claude Code, the Claude app or Codex can look up limits, tokens, costs and faults of the services in OmniGraft. Read-only, from what was saved last, and off until you add it there.
 
+## 0.7.0: Your account list
+
+- [x] **List limits by account or by entry**: Claude entries that certainly use one account show its limits once, or at each entry. The details name both sign-ins of an entry.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
 - [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
-- [ ] **List usage by account or by Claude** *(partly there)*: Shows every Claude account once, or each Claude with all the accounts it uses. ChatGPT accounts are already listed once.
+- [ ] **Both sign-ins of one Claude entry**: Shows the limits of the Claude app's and Claude Code's account when they differ, and recognises whose account Claude Code uses. Needs a second request for each entry, or a file OmniGraft doesn't read today.
 - [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked, or uses an emailed code to avoid the problem.
 - [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
 - [ ] **Install a newer Claude with one button**: Installs a version that Claude has downloaded, or gets a new one. All accounts have to close for it, so it needs a trial on a separate PC first.

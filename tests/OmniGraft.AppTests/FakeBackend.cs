@@ -13,6 +13,8 @@ internal sealed class FakeBackend : IBackend
     public List<string> Reads { get; } = [];
     public HashSet<string> Open { get; } = [];
     public Exception? UsageProblem { get; set; }
+    /// By account.
+    public Dictionary<string, Exception> UsageProblems { get; } = [];
     public Exception? ListProblem { get; set; }
     /// Holds up every usage read until it is finished.
     public TaskCompletionSource? Slow { get; set; }
@@ -169,7 +171,10 @@ internal sealed class FakeBackend : IBackend
     public Dictionary<string, string?> ChatGpts { get; } = [];
     public string? PausedChatGpt { get; set; }
     public SignIn ReadSignIn(Account account) => ChatGpts.TryGetValue(account.Name, out var whose) ? Look(account, whose) : account.Provider == Provider.Antigravity ? new(null, null)
-        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand };
+        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand, Claude = account.Provider == Provider.Claude ? Claudes.GetValueOrDefault(account.Name) : null };
+    /// What the sign-ins of a Claude account say, by its name, and which one its limits are read with.
+    public Dictionary<string, ClaudeLogins> Claudes { get; } = [];
+    public Dictionary<string, string> Sources { get; } = [];
     private SignIn Look(Account account, string? whose)
     {
         Looking?.Invoke(account);
@@ -196,11 +201,14 @@ internal sealed class FakeBackend : IBackend
     public SavedResets? Saved { get; set; }
     /// By account, in place of the two that everyone has.
     public Dictionary<string, List<Limit>> Limits { get; } = [];
+    /// By account, what its next answer waits for.
+    public Dictionary<string, TaskCompletionSource> Answers { get; } = [];
     public async Task<UsageReport> ReadUsage(Account account, CancellationToken cancel)
     {
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
-        return UsageProblem is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = Source, Who = Source == LimitSource.App ? Organisation : null, Allowance = Allowance };
+        if (Answers.Remove(account.Name, out var answer)) await answer.Task;
+        return (UsageProblem ?? UsageProblems.GetValueOrDefault(account.Name)) is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = account.Provider == Provider.Claude ? Sources.GetValueOrDefault(account.Name, Source!) : Source, Who = Source == LimitSource.App ? Organisation : null, ReadAs = Claudes.GetValueOrDefault(account.Name)?.Of(Sources.GetValueOrDefault(account.Name, Source!)), Allowance = Allowance };
     }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
@@ -279,8 +287,10 @@ internal sealed class FakeBackend : IBackend
     public List<LimitEvent> LimitEvents { get; } = [];
     public Func<int?> CommandEnds { get; set; } = () => 0;
     public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) { lock (LimitEvents) LimitEvents.Add(what); return Task.FromResult(CommandEnds()); }
-    public Settings LoadSettings() => settings;
-    public void SaveSettings(Settings changed) { }
+    /// A folder to really save the settings in.
+    public string? SettingsIn { get; set; }
+    public Settings LoadSettings() => SettingsIn is null ? settings : Settings.Load(SettingsIn);
+    public void SaveSettings(Settings changed) { if (SettingsIn is not null) changed.Save(SettingsIn); }
     public bool StartsWithWindows { get; set; }
     public string? NewVersion { get; set; }
     public Exception? UpdateProblem { get; set; }

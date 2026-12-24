@@ -22,6 +22,9 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     /// and an email address can be in several workspaces. Only to compare entries with. Never shown, and saved only as ReadGate.CodeOf.
     public string? Allowance { get; init; }
 
+    /// Usage.ClaudeLoginsOf, where it was asked for.
+    public ClaudeLogins? Claude { get; init; }
+
     /// Which of a Claude account's two sign-ins is missing, while the other one is there.
     public bool OutOfApp { get; init; }
     public bool OutOfCommand { get; init; }
@@ -62,7 +65,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
             return provider switch
             {
                 Provider.ChatGpt => ChatGpt(Path.Combine(homeDir, "auth.json")),
-                Provider.Claude => Claude(dataDir!, homeDir),
+                Provider.Claude => OfClaude(dataDir!, homeDir),
                 _ => Antigravity(Path.Combine(homeDir, ".gemini")),
             };
         }
@@ -113,7 +116,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
         catch (FormatException) { return null; }
     }
 
-    private static SignIn Claude(string dataDir, string homeDir)
+    private static SignIn OfClaude(string dataDir, string homeDir)
     {
         var (commandFile, appFile) = (Path.Combine(homeDir, ".credentials.json"), Path.Combine(dataDir, "config.json"));
         var hasCommandFile = File.Exists(commandFile);

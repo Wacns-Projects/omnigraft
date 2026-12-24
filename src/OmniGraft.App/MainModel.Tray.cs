@@ -51,7 +51,7 @@ internal sealed partial class MainModel
         get
         {
             var picked = TrayCandidates.Where(r => Settings.TrayAccounts.Contains(Key(r.Account))).ToList();
-            return (picked.Count > 0 ? picked : TrayCandidates.Where(r => r.ListedAt is null && r.SignIn is not { SignedIn: false })).Take(MostTrayIcons).ToList();
+            return (picked.Count > 0 ? picked : TrayCandidates.Where(r => r.StandsAt is null && r.SignIn is not { SignedIn: false })).Take(MostTrayIcons).ToList();
         }
     }
 
@@ -66,7 +66,7 @@ internal sealed partial class MainModel
 
     /// What is left of the chosen limit. Nothing can be used once the service has stopped the account.
     private double? TrayLeftOf(AccountRow row) => !row.IsCurrent ? null : Settings.TrayLimit.Length == 0 ? row.Usable
-        : row.Chosen.Where(l => l.Limit.Name == Settings.TrayLimit).Select(l => (double?)(row.Stopped is null ? l.Limit.Remaining : 0)).FirstOrDefault();
+        : row.Chosen.Where(l => l.Limit.Name == Settings.TrayLimit).Select(l => (double?)(row.Newest.Stopped is null ? l.Limit.Remaining : 0)).FirstOrDefault();
 
     /// Never empty. The first one is always there.
     public IReadOnlyList<TrayIcon> TrayIcons

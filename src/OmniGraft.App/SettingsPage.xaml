@@ -113,9 +113,12 @@
             <local:SettingLine Text="Show the limit with the least left first">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding TightestFirst}" />
             </local:SettingLine>
-            <local:SettingLine Text="Show limits once"
-                         Note="When several ChatGPT entries use the same account. For Claude and Antigravity, OmniGraft can’t tell.">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ListOnce}" />
+            <local:SettingLine Text="When entries use the same account"
+                         Note="Antigravity and some sign-ins of Claude don’t say whose they are. Those are always listed apart.">
+              <ComboBox x:Name="OnceChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ListOnce}">
+                <ComboBoxItem Content="Show its limits once"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Show them at each entry"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Colours">

@@ -57,9 +57,10 @@ internal class DemoBackend : IBackend
 
     public SignIn ReadSignIn(Account a) => a.LimitsOnly ? new(true, null) : Id(a) switch
     {
-        "Claude/default" => new(true, null),
-        "Claude/work" => new(true, null),
-        "Claude/studio" => new(true, null),
+        "Claude/default" => new(true, null) { Claude = new(new("you", "a"), null) },
+        // Its Claude Code is signed in as the person's own account.
+        "Claude/work" => new(true, null) { Claude = new(new("client", "b"), new(null, "a")) },
+        "Claude/studio" => new(true, null) { Claude = new(null, new(null, "c")) },
         "ChatGpt/default" or "ChatGpt/laptop" => new(true, "you@example.com") { Allowance = "demo|YOU@EXAMPLE.COM", Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
         "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
         "Antigravity/default" => new(true, null),
@@ -72,7 +73,7 @@ internal class DemoBackend : IBackend
         var now = DateTimeOffset.Now;
         UsageReport Both(double five, double hours, double week, double days, string? plan = null, SavedResets? saved = null, params Limit[] more) =>
             new([new("5-hour", five, now.AddHours(hours), TimeSpan.FromHours(5)), new("Weekly", week, now.AddDays(days), TimeSpan.FromDays(7)), .. more], plan, saved) 
-            { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null, Who = a.Provider == Provider.Claude && a.ReadFrom != LimitSource.Command ? "DEMO" : null };
+            { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null, Who = a.Provider == Provider.Claude && a.ReadFrom != LimitSource.Command ? "DEMO" : null, ReadAs = ReadSignIn(a).Claude?.Of(a.ReadFrom ?? LimitSource.App) };
         return Id(a) switch
         {
             "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x", null, new Limit("Fable weekly", 47, now.AddDays(3.2), TimeSpan.FromDays(7), Extra: true) { Covers = "Fable" })
