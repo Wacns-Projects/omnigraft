@@ -106,6 +106,13 @@ internal sealed class Settings
     public GroupBy GroupChats { get; set; } = GroupBy.Date;
     /// What the icon by the clock shows: "" for the logo, LowestLimit, or one account's key.
     public string TrayShows { get; set; } = "";
+    /// The small window with limits: whether it is on screen, whether it stays above others, where it was, and its limits. None stands for the lowest of each account.
+    public bool ShowMini { get; set; }
+    public bool MiniOnTop { get; set; } = true;
+    public MiniPlace? MiniPlace { get; set; }
+    public List<MiniLimit> MiniLimits { get; set; } = [];
+    /// Shows usage from any program, such as Ctrl+Shift+U. "" for off.
+    public string UsageKey { get; set; } = "";
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
@@ -153,6 +160,9 @@ internal sealed class Settings
         // An app that OmniGraft got since then comes last.
         settings.AppOrder = (settings.AppOrder ?? []).Where(Enum.IsDefined).Union(Enum.GetValues<Provider>()).ToList();
         settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
+        settings.MiniLimits = (settings.MiniLimits ?? []).Where(l => l is { Account.Length: > 0, Limit.Length: > 0 }).Distinct().ToList();
+        if (settings.MiniPlace is { IsUsable: false }) settings.MiniPlace = null;
+        settings.UsageKey = KeyCombination.Parse(settings.UsageKey)?.ToString() ?? "";
         if (!Enum.IsDefined(settings.Sort)) settings.Sort = SortBy.MyOrder;
         if (!Enum.IsDefined(settings.Layout)) settings.Layout = Layout.Full;
         if (!Enum.IsDefined(settings.GroupChats)) settings.GroupChats = GroupBy.Date;

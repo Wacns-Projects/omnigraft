@@ -1,0 +1,28 @@
+namespace OmniGraft.Core;
+
+/// <summary>A shortcut for the whole of Windows: two or three of Ctrl, Alt and Shift with a key. Key is Windows' number for it.</summary>
+public sealed record KeyCombination(bool Ctrl, bool Alt, bool Shift, int Key)
+{
+    /// Tab, Enter, Escape and Delete are left out, as Windows uses them with these keys itself. So are the keys whose place and sign differ between keyboards.
+    private static readonly Dictionary<int, string> Names = Enumerable.Range('A', 26).Concat(Enumerable.Range('0', 10)).Select(k => (k, ((char)k).ToString()))
+        .Concat(Enumerable.Range(0, 24).Select(i => (0x70 + i, $"F{i + 1}")))
+        .Concat([(0x20, "Space"), (0x21, "Page Up"), (0x22, "Page Down"), (0x23, "End"), (0x24, "Home"), (0x25, "Left"), (0x26, "Up"), (0x27, "Right"), (0x28, "Down"), (0x2D, "Insert")])
+        .ToDictionary();
+
+    /// Why it can't be a shortcut, or null. One key less, such as Ctrl+C, would take away what other programs need.
+    public string? Problem =>
+        !Names.ContainsKey(Key) ? "This key can’t be used. Use a letter, a digit, an F key, an arrow, Space, Home, End, Insert, Page Up or Page Down."
+        : (Ctrl ? 1 : 0) + (Alt ? 1 : 0) + (Shift ? 1 : 0) < 2 ? "Hold two of Ctrl, Alt and Shift with the key." : null;
+
+    /// What ToString wrote, or null.
+    public static KeyCombination? Parse(string? text)
+    {
+        var parts = (text ?? "").Split('+');
+        bool Has(string name) => parts[..^1].Contains(name, StringComparer.OrdinalIgnoreCase);
+        var key = Names.FirstOrDefault(n => n.Value.Equals(parts[^1], StringComparison.OrdinalIgnoreCase)).Key;
+        var read = new KeyCombination(Has("Ctrl"), Has("Alt"), Has("Shift"), key);
+        return read.Problem is null && read.ToString().Equals(text, StringComparison.OrdinalIgnoreCase) ? read : null;
+    }
+
+    public override string ToString() => $"{(Ctrl ? "Ctrl+" : "")}{(Alt ? "Alt+" : "")}{(Shift ? "Shift+" : "")}{Names.GetValueOrDefault(Key, "?")}";
+}

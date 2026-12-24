@@ -126,6 +126,7 @@ internal sealed class Tray : IDisposable
         foreach (var old in items.Cast<Forms.ToolStripItem>().ToList()) old.Dispose();
         items.Clear();
         items.Add("Show OmniGraft", null, (_, _) => show());
+        items.Add(new Forms.ToolStripMenuItem("Mini window", null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
         items.Add(new Forms.ToolStripSeparator());
         if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem("The account list can’t be read") { Enabled = false });
         foreach (var group in model.Groups.Where(g => g.HasRows))

@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.5.7
+
+- Keep a small window with your limits on screen while you work in other programs. Turn it on under **Settings > Look > Mini window** or with a right click on the icon by the clock.
+  It shows the lowest limit of each account, or those you choose. Move it and make it as big as you like: it comes back in the same place, also when a screen is gone.
+  The pin keeps it above other windows, and it never takes the keyboard by itself.
+- Choose a shortcut key that shows the limits by the clock from any program and puts them away again: **Settings > Look > Shortcut key for usage**. It is off at first.
+  OmniGraft says when another program already uses the keys everywhere, or when they type a sign on your keyboard.
+
 ## 0.5.6
 
 - Choose at which levels you are told that a limit is low, for every account and for each, and apart for 5-hour and longer limits. You can have several, such as below 50%, 20% and 5%.

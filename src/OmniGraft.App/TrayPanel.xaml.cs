@@ -45,6 +45,13 @@ internal partial class TrayPanel : Window
     /// so whether the click is meant to close it has to be noted now.
     public void Pressed() => wasOpen = IsVisible || DateTime.UtcNow - hidden < TimeSpan.FromMilliseconds(400);
 
+    /// The second press of a double-click on the icon is noted too, but no click follows that would use the note up.
+    public void ToggleByKey()
+    {
+        wasOpen = false;
+        Toggle();
+    }
+
     /// Shows it near the icon, or puts it away again.
     public void Toggle()
     {

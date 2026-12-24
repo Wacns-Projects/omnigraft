@@ -51,6 +51,7 @@ internal sealed partial class MainModel : Observable
         this.backend = backend;
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
+        UsageKey = new(Settings, SaveSettings);
         ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question) };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
@@ -290,6 +291,12 @@ internal sealed partial class MainModel : Observable
         .. Settings.TrayShows is not ("" or Settings.LowestLimit) and var key && Rows.All(r => Key(r.Account) != key)
             ? [new Choice<string>(key, "An account that isn’t listed")] : Array.Empty<Choice<string>>(),
     ];
+
+    public bool ShowMini { get => Settings.ShowMini; set => Choose(() => Settings.ShowMini = value); }
+    public bool MiniOnTop { get => Settings.MiniOnTop; set => Choose(() => Settings.MiniOnTop = value); }
+    public MiniPlace? MiniPlace { get => Settings.MiniPlace; set { Settings.MiniPlace = value; SaveSettings(); } }
+    public IReadOnlyList<MiniLimit> MiniLimits { get => Settings.MiniLimits; set => Choose(() => Settings.MiniLimits = [.. value]); }
+    public UsageKey UsageKey { get; }
 
     private void Choose(Action change)
     {

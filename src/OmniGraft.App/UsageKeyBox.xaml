@@ -1,0 +1,17 @@
+<UserControl x:Class="OmniGraft.App.UsageKeyBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingLine Text="Shortcut key for usage" Control="{Binding ElementName=KeyBox}">
+    <StackPanel Orientation="Horizontal">
+      <TextBox x:Name="KeyBox" Width="184" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="KeyPressed" AutomationProperties.HelpText="{Binding State}" />
+      <Button x:Name="OffButton" Content="Turn off" Click="TurnOff" IsEnabled="{Binding IsOn}" Margin="8,0,0,0" AutomationProperties.Name="Turn off the shortcut key for usage" />
+    </StackPanel>
+    <local:SettingLine.Below>
+      <TextBlock x:Name="StateText" Text="{Binding State}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
+    </local:SettingLine.Below>
+  </local:SettingLine>
+</UserControl>

@@ -1,0 +1,95 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>A limit the person wants in the small window, by its account's key and the service's own name for it.</summary>
+internal sealed record MiniLimit(string Account, string Limit);
+
+/// <summary>Where the small window was: its corner in real pixels, and its size in the units of WPF, as screens may be scaled differently.
+/// Without a height, it is as high as what it shows.</summary>
+internal sealed record MiniPlace(int Left, int Top, double Width, double Height)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsUsable => Math.Abs((long)Left) < 1_000_000 && Math.Abs((long)Top) < 1_000_000 && Width is > 0 and < 20_000 && Height is >= 0 and < 20_000;
+}
+
+/// <summary>One account in the small window. The note says what the figures don't.</summary>
+internal sealed record MiniAccount(Provider Provider, string Letter, string Name, IReadOnlyList<LimitRow> Limits, string Note, string Details)
+{
+    public bool Equals(MiniAccount? other) => other is not null && (Name, Note, Details) == (other.Name, other.Note, other.Details) && Limits.SequenceEqual(other.Limits);
+    public override int GetHashCode() => (Name, Note, Details).GetHashCode();
+    /// What a screen reader calls the item in the list.
+    public override string ToString() => Name;
+}
+
+/// <summary>What the small window shows, from the figures that are there already.</summary>
+internal static class MiniLimits
+{
+    public static string NameOf(AccountRow row) => $"{Providers.Label(row.Account.Provider)} {(row.Account.IsDefault ? "default" : row.Name)}";
+
+    private static IEnumerable<AccountRow> Listed(MainModel model) => model.Rows.Where(r => r.ShowsInPanel && r.ListedAt is null);
+
+    /// The accounts whose limits can be shown and chosen now, those that share an entry too.
+    public static HashSet<string> There(MainModel model) => Listed(model).SelectMany(r => Keys(model, r)).ToHashSet();
+
+    /// Choices for an account that was removed, is hidden or isn't checked don't count, but are kept in case it comes back.
+    private static List<MiniLimit> Picked(MainModel model)
+    {
+        var there = There(model);
+        return model.Settings.MiniLimits.Where(l => there.Contains(l.Account)).ToList();
+    }
+
+    /// An entry can show the limits of others that are signed in to the same account.
+    private static HashSet<string> Keys(MainModel model, AccountRow row) => model.Rows.Where(r => r == row || r.ListedAt == row).Select(r => MainModel.Key(r.Account)).ToHashSet();
+
+    public static IReadOnlyList<MiniAccount> Of(MainModel model)
+    {
+        var picked = Picked(model);
+        var all = new List<MiniAccount>();
+        foreach (var row in Listed(model))
+        {
+            var keys = Keys(model, row);
+            var wanted = picked.Where(l => keys.Contains(l.Account)).Select(l => l.Limit).ToHashSet();
+            if (picked.Count > 0 ? wanted.Count == 0 : row.SignIn is { SignedIn: false }) continue;
+            var limits = picked.Count == 0 ? Lowest(row) is { } lowest ? [lowest] : [] : row.Limits.Zip(row.Chosen).Where(l => wanted.Contains(l.Second.Limit.Name)).Select(l => l.First).ToList();
+            var (note, details) = Note(row, limits.Count > 0, wanted, model.Now);
+            if (limits.Count > 0 || note.Length > 0) all.Add(new(row.Account.Provider, row.Letter, NameOf(row), limits, note, details));
+        }
+        return all;
+    }
+
+    /// A pinned one doesn't go first here. A limit for one kind of work only counts when there is no other.
+    private static LimitRow? Lowest(AccountRow row) => (row.Limits.Any(l => !l.IsExtra) ? row.Limits.Where(l => !l.IsExtra) : row.Limits).MinBy(l => l.Remaining);
+
+    private static (string Note, string Details) Note(AccountRow row, bool hasLimits, HashSet<string> wanted, DateTimeOffset now) =>
+        !hasLimits ? (row.ShortNote.Length > 0 ? row.ShortNote
+            : row.RawLimits.Any(l => wanted.Contains(l.Name)) ? "The limits chosen for this window are hidden in Settings."
+            : row.HasLimits ? "The limits chosen for this window aren’t there now." : "", "")
+        : row.IsCurrent && row.Stopped is { } stopped ? (stopped, "")
+        : (!row.IsCurrent || row.AtWork) && row.LastSuccess is { } read ? ($"As of {Wording.At(read, now)}", row.UsageNote)
+        : (row.Age, "");
+
+    /// Why there is no limit at all.
+    public static string WhyNone(MainModel model) =>
+        model.LoadError.Length > 0 ? model.LoadError
+        : model.ShowsLoading ? "Loading…"
+        : model.HidesEverything ? "Every app is hidden. Choose in Settings which ones to show."
+        : model.Rows.Any() && !Listed(model).Any() ? "Usage checks are off for every account in the list."
+        : Listed(model).Any(r => r.RawLimits.Count > 0 && !r.HasLimits) ? "Every limit is hidden. Choose in Settings which ones to show."
+        : Listed(model).Any() && Listed(model).All(r => r.SignIn is { SignedIn: false }) ? "No account is signed in. Open one in OmniGraft and sign in there."
+        : "There are no limits to show yet. Refresh the usage in OmniGraft.";
+
+    /// Every limit that can be chosen, with those chosen before that aren't there now.
+    public static IReadOnlyList<(MiniLimit Limit, Provider App, string Account, string Name, bool Shown)> Choices(MainModel model)
+    {
+        var picked = Picked(model);
+        return
+        [
+            .. from row in Listed(model)
+               let keys = Keys(model, row)
+               let own = picked.Where(l => keys.Contains(l.Account)).Select(l => l.Limit).ToHashSet()
+               from limit in row.Limits.Zip(row.Chosen, (shown, l) => (l.Limit.Name, Shown: shown.Name)).Concat(own.Except(row.Chosen.Select(l => l.Limit.Name)).Select(n => (Name: n, Shown: Wording.Capital(n) + (row.RawLimits.Any(l => l.Name == n) ? " (hidden in Settings)" : " (not there now)"))))
+               select (new MiniLimit(MainModel.Key(row.Account), limit.Name), row.Account.Provider, NameOf(row), limit.Shown, own.Contains(limit.Name)),
+        ];
+    }
+}

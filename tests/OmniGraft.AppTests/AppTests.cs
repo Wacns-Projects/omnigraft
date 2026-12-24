@@ -2676,8 +2676,8 @@ public class AppTests
         using var menu = new System.Windows.Forms.ContextMenuStrip();
         Tray.Fill(menu.Items, model, () => { }, () => { });
         var items = menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Select(i => i.Text!.Trim()).Where(t => t.Length > 0);
-        Assert.Equal(["Show OmniGraft", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Check for updates", "Quit"], items);
-        Assert.False(menu.Items[2].Enabled);
+        Assert.Equal(["Show OmniGraft", "Mini window", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Check for updates", "Quit"], items);
+        Assert.False(menu.Items[3].Enabled);
     }
 
     [Fact]

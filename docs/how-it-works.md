@@ -285,6 +285,16 @@ finish, so that a sign-in it is renewing is not lost.
   It must end by itself: OmniGraft waits a minute for its exit code and never ends it, and a console program has no window to close. How it went stands beside **Program…** in Settings.
   Events that still wait for their turn when you quit OmniGraft are not handed over later.
 
+### The mini window and the shortcut key
+
+The **mini window** shows figures that were read anyway and never asks a service itself. Without a choice, it shows the lowest limit of each account and leaves out limits for one kind of work
+if there are others. Its place, size and limits are in `settings.json`. When the screen it was on is gone, it moves to the nearest one and goes back once the screen is there again. The time of a reset
+stands beside a limit when the window is wide enough, and otherwise under the mouse.
+
+For the **shortcut key**, OmniGraft asks Windows for that one combination and sees no other key. It needs two of Ctrl, Alt and Shift with a letter, digit, F key, arrow or a few others. When another
+program has the combination, OmniGraft says so. If that happens at the start, it tries again every minute. Ctrl and Alt together are the same as AltGr, so a combination that types a sign on one of your keyboards isn't taken.
+Windows only knows those that are meant for every program: one that a program uses only in its own window, such as Ctrl+Shift+T in a browser, no longer works there.
+
 ### Limits in a terminal and in scripts
 
 Each time the app or the `omnigraft` command has read an account, it saves the answer in `checks\<app>-<code>.last.json`. So the command can show limits without
