@@ -1,34 +1,47 @@
 using System.IO.Pipes;
+using System.Security.Cryptography;
+using System.Text;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
 /// <summary>A question, and the open session it comes from. IsOfApp: that runs in the Claude app.</summary>
-internal sealed record Asked(HookRequest Request, int Process, bool IsOfApp);
+internal sealed record Asked(HookRequest Request, int Process, bool IsOfApp)
+{
+    /// Only for Codex: when it stops waiting and asks by itself.
+    public DateTimeOffset? Until { get; init; }
+    /// What became of the person's answer: "" when Codex got it, otherwise why it didn't, in words.
+    public Task<string> Outcome { get; init; } = Task.FromResult("");
+}
 
 /// <summary>Where the command of a hook asks. Each connection is one question, and only the one that asked gets its answer. A question lasts
-/// as long as the session waits for it: answered there, ended or closed, it is gone here too. Whatever isn't sure is handed back.</summary>
+/// as long as the session waits for it: answered there, ended or closed, it is gone here too. Codex shows its own question only when this one is
+/// over. Whatever isn't sure is handed back.</summary>
 internal sealed class AskPipe : IDisposable
 {
-    private const int Most = 16;
+    private const int Most = 16, MostKnown = 1000;
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2), Between = TimeSpan.FromMilliseconds(200);
     private readonly string name, helper;
-    private readonly Func<string, Task<string?>> homeOf;
+    private readonly Func<HookRequest, Task<string?>> homeOf;
+    private readonly Func<NamedPipeServerStream, string, string, bool> isCodex;
     private readonly Func<Asked, CancellationToken, Task<HookAnswer>> ask;
     private readonly CancellationTokenSource closed = new();
     private readonly Lock change = new();
     private readonly HashSet<Task> open = [];
+    /// What Codex asked already, with the oldest first. Only in memory.
+    private readonly OrderedDictionary<string, bool> known = [];
     private CancellationTokenSource round = new();
 
     /// Another program has the name, so nothing can be asked here.
     public bool IsTaken { get; private set; }
-    /// A question for this account couldn't be taken, and why. Called on another thread.
-    public event Action<string, string>? Arrived;
+    /// This question couldn't be taken, and why. Called on another thread.
+    public event Action<HookRequest, string>? Arrived;
 
-    /// HomeOf gives the folder of an account that may ask, by its id. Ask is called on another thread, and its token ends with the question.
-    public AskPipe(string name, string helper, Func<string, Task<string?>> homeOf, Func<Asked, CancellationToken, Task<HookAnswer>> ask)
+    /// HomeOf gives the folder of the account that asks, if it may. Ask is called on another thread, and its token ends with the question.
+    /// IsCodex says whether the Codex that runs this session called, and tests have their own.
+    public AskPipe(string name, string helper, Func<HookRequest, Task<string?>> homeOf, Func<Asked, CancellationToken, Task<HookAnswer>> ask, Func<NamedPipeServerStream, string, string, bool>? isCodex = null)
     {
-        (this.name, this.helper, this.homeOf, this.ask) = (name, helper, homeOf, ask);
+        (this.name, this.helper, this.homeOf, this.ask, this.isCodex) = (name, helper, homeOf, ask, isCodex ?? ((pipe, home, session) => HookCall.CodexOf(pipe, helper, home, session) is not null));
         _ = Task.Run(ListenAsync);
     }
 
@@ -69,6 +82,8 @@ internal sealed class AskPipe : IDisposable
     {
         using (pipe)
         using (var gone = CancellationTokenSource.CreateLinkedTokenSource(stop))
+        {
+            var outcome = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
             try
             {
                 byte[]? bytes;
@@ -78,17 +93,21 @@ internal sealed class AskPipe : IDisposable
                     bytes = await HookCall.ReceiveAsync(pipe, limit.Token);
                 }
                 if (bytes is null || HookCall.ReadRequest(bytes) is not { } request) return;
+                var until = DateTimeOffset.UtcNow.AddSeconds(HookCall.CodexSeconds);
                 // Says nothing more, so this ends when the command does.
                 var ended = EndOfAsync(pipe, gone);
                 var answer = HookAnswer.None;
-                try { answer = await AskAsync(pipe, request, gone); }
+                try { answer = request.App == Provider.ChatGpt ? await AskCodexAsync(pipe, request, until, outcome, gone) : await AskAsync(pipe, request, gone); }
                 catch (OperationCanceledException) { }
                 using var last = new CancellationTokenSource(Patience);
                 await HookCall.SendAsync(pipe, HookCall.Write(answer), last.Token);
+                if (answer.Do != HookDecision.None) outcome.TrySetResult("");
                 // Closing earlier could take the answer away again.
                 await ended.WaitAsync(last.Token);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or ObjectDisposedException or InvalidOperationException or TimeoutException) { }
+            finally { outcome.TrySetResult("Codex had already gone on, so this answer wasn’t used."); }
+        }
     }
 
     private static async Task EndOfAsync(NamedPipeServerStream pipe, CancellationTokenSource gone)
@@ -100,8 +119,8 @@ internal sealed class AskPipe : IDisposable
 
     private async Task<HookAnswer> AskAsync(NamedPipeServerStream pipe, HookRequest request, CancellationTokenSource gone)
     {
-        HookAnswer Back(string why) { Arrived?.Invoke(request.Home, why); return HookAnswer.None; }
-        if (await homeOf(request.Home) is not { } home) return HookAnswer.None;
+        HookAnswer Back(string why) { Arrived?.Invoke(request, why); return HookAnswer.None; }
+        if (await homeOf(request) is not { } home) return HookAnswer.None;
         if (HookCall.CallerOf(pipe, helper) is not var (process, started)) return Back("It didn’t come from Claude Code itself.");
         ClaudeSession? Now() => ClaudeSession.Of(home, process, started) is { } its && its.Id == request.Session && its.Waits ? its : null;
         // It is written a moment before the hook is called. One that never waits, as in a script, would only be held up.
@@ -113,6 +132,38 @@ internal sealed class AskPipe : IDisposable
         var answer = await ask(new(request, process, session.Value.IsOfApp), gone.Token);
         // Answered there meanwhile. Claude Code would ignore this one, and it can't be meant for the next question.
         return gone.IsCancellationRequested || Now() != session ? HookAnswer.None : answer;
+    }
+
+    private async Task<HookAnswer> AskCodexAsync(NamedPipeServerStream pipe, HookRequest request, DateTimeOffset until, TaskCompletionSource<string> outcome, CancellationTokenSource gone)
+    {
+        HookAnswer Back(string why) { Arrived?.Invoke(request, why); return HookAnswer.None; }
+        if (await homeOf(request) is not { } home) return HookAnswer.None;
+        if (!isCodex(pipe, home, request.Session)) return Back("It didn’t come from the Codex that runs this session.");
+        // A command that was allowed can ask for its own text again, and Codex asks again when it wants more rights, which it doesn't say.
+        if (!IsNew(request)) return Back("Codex asked for the same again, perhaps with more rights.");
+        if (await CodexTurn.WhyNotAsync(home, request, gone.Token) is { } why) return Back(why);
+        var answer = await ask(new(request, 0, false) { Until = until, Outcome = outcome.Task }, gone.Token);
+        if (gone.IsCancellationRequested || answer.Do == HookDecision.None) return HookAnswer.None;
+        // A reviewer can have been turned on meanwhile, and this answer would skip it.
+        if (CodexTurn.IsForPerson(home, request)) return answer;
+        outcome.TrySetResult("An automatic reviewer decides in this session now, so this answer wasn’t used.");
+        // It was shown, and its window says this.
+        return HookAnswer.None;
+    }
+
+    /// The reason isn't compared, because whoever makes up a request can write another one. The same goes for how an id is written.
+    private bool IsNew(HookRequest request)
+    {
+        var command = request.Input.GetProperty("command").GetString()!;
+        if (request.Tool != "Bash") command = command.ReplaceLineEndings("\n").Trim();
+        var who = (request.HelperId.Length > 0 ? request.HelperId : request.Session).ToLowerInvariant();
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', request.Home.ToLowerInvariant(), who, request.Turn, request.Tool, command))));
+        lock (change)
+        {
+            if (!known.TryAdd(hash, true)) return false;
+            if (known.Count > MostKnown) known.RemoveAt(0);
+            return true;
+        }
     }
 
     private static async Task WatchAsync(Func<bool> isSame, CancellationTokenSource gone)

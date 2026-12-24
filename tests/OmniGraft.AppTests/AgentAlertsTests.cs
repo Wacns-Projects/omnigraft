@@ -306,6 +306,25 @@ public sealed class AgentAlertsTests
     }
 
     [Fact]
+    public async Task WhatIsAskedInAWindowOfOursCountsAsWaiting()
+    {
+        backend.Sessions = _ => [One("a", AgentState.Working)];
+        backend.Windows["a"] = 7;
+        wanted = wanted with { Waits = true, Badges = true };
+        var isAsking = false;
+        var its = new AgentAlerts(backend, () => [Home], () => wanted, default) { IsAsking = _ => isAsking, WithAsked = all => isAsking ? all.Select(a => a with { State = AgentState.Waiting }).ToList() : all };
+        its.Told += (title, text, agents) => told.Add((title, text, agents.Count));
+        await its.LookAsync();
+        isAsking = true;
+        await its.LookAsync();
+        Assert.Equal(AgentState.Waiting, backend.Marks[7]);
+        Assert.Empty(told);
+        isAsking = false;
+        await its.LookAsync();
+        Assert.Empty(backend.Marks);
+    }
+
+    [Fact]
     public async Task OneWhoseWindowClosedByItselfIsToldAfterAll()
     {
         var isAsking = true;

@@ -33,7 +33,7 @@ internal sealed record Options
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },
-                "--view" => options with { View = Next("panel, settings, agent-settings, details, tokens, prices, folders, signins, export-accounts, import-accounts, picture, news, limits, limit, subscriptions, chats, chat, helpers, agents, answers, ask, ask-question or ask-plan") },
+                "--view" => options with { View = Next("panel, settings, agent-settings, details, tokens, prices, folders, signins, export-accounts, import-accounts, picture, news, limits, limit, subscriptions, chats, chat, helpers, agents, answers, ask, ask-codex, ask-question or ask-plan") },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
                 "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
                 "--link" => options with { Link = ChatLink.Parse(Next("a link")) ?? throw new GraftException("This isn’t a link to a conversation that OmniGraft knows.") },
@@ -41,8 +41,8 @@ internal sealed record Options
             };
         }
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
-        if (options.View is not (null or "panel" or "settings" or "agent-settings" or "details" or "tokens" or "prices" or "folders" or "signins" or "export-accounts" or "import-accounts" or "picture" or "news" or "limits" or "limit" or "subscriptions" or "chats" or "chat" or "helpers" or "agents" or "answers" or "ask" or "ask-question" or "ask-plan") || options.View is not null && options.Screenshot is null)
-            throw new GraftException("--view needs panel, settings, agent-settings, details, tokens, prices, folders, signins, export-accounts, import-accounts, picture, news, limits, limit, subscriptions, chats, chat, helpers, agents, answers, ask, ask-question or ask-plan, and --screenshot.");
+        if (options.View is not (null or "panel" or "settings" or "agent-settings" or "details" or "tokens" or "prices" or "folders" or "signins" or "export-accounts" or "import-accounts" or "picture" or "news" or "limits" or "limit" or "subscriptions" or "chats" or "chat" or "helpers" or "agents" or "answers" or "ask" or "ask-codex" or "ask-question" or "ask-plan") || options.View is not null && options.Screenshot is null)
+            throw new GraftException("--view needs panel, settings, agent-settings, details, tokens, prices, folders, signins, export-accounts, import-accounts, picture, news, limits, limit, subscriptions, chats, chat, helpers, agents, answers, ask, ask-codex, ask-question or ask-plan, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && options.TextScale is not null)
             throw new GraftException("--screenshot, --theme and --text-scale only work together with --demo.");
         if (options.Open is not null && (options.Demo || options.Background))

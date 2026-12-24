@@ -428,15 +428,30 @@ static int Hooks(Input input)
     var hooks = new HookFile(store, Environment.ProcessPath!, HookFile.InstanceOf(store.Root));
     if (input.Words.Length == 0)
     {
-        var all = store.All().Where(a => a is { Provider: Provider.Claude, LimitsOnly: false }).Select(a => (Account: a, Look: hooks.Look(a), Say: hooks.Look(a, HookKind.Say))).ToList();
-        static string Said(HookLook look) => look.State switch { HookState.Off => "off", HookState.On => look.AllOff ? "on, but hooks are turned off" : "on", HookState.Elsewhere => "changed, or leads to another place", _ => look.Problem ?? "can't be read" };
-        WriteTable(["NAME", "ANSWERS IN OMNIGRAFT", "MESSAGES", "FILE"], all.Select(a => new[] { a.Account.Name, Said(a.Look), Said(a.Say), HookFile.FileOf(a.Account) }));
+        var all = store.All().Where(a => a is { Provider: Provider.Claude or Provider.ChatGpt, LimitsOnly: false }).OrderBy(a => a.Provider != Provider.Claude).ToList();
+        static string Said(HookLook look) => look.State switch
+        {
+            HookState.Off => "off", HookState.Elsewhere => "changed, or leads to another place", HookState.Unreadable => look.Problem ?? "can't be read",
+            _ when look.AllOff => "on, but hooks are turned off",
+            _ when look.Blocked is { } why => $"on, but: {why}",
+            _ => look.Trust switch
+            {
+                HookTrust.NeedsReview => "added, needs a review in Codex", HookTrust.SwitchedOff => "added, but switched off in Codex", HookTrust.TrustedInProfile => "on, only with a profile of Codex",
+                HookTrust.Unknown => "added, unknown whether Codex trusts it", _ => "on",
+            } + (look.NeverAsks ? "; Codex is set to never ask" : ""),
+        };
+        WriteTable(["APP", "NAME", "ANSWERS IN OMNIGRAFT", "MESSAGES", "FILE"], all.Select(a => new[] { a.Provider == Provider.ChatGpt ? "Codex" : "Claude Code", a.Name, Said(hooks.Look(a)), a.Provider == Provider.Claude ? Said(hooks.Look(a, HookKind.Say)) : "", HookFile.FileOf(a) }));
         return 0;
     }
     using var ends = HookListen.EndAll(Environment.ProcessPath!);
+    List<string> followed = [];
+    try { followed = store.All().Where(a => a is { Provider: Provider.ChatGpt, LimitsOnly: false } && hooks.Look(a).IsFollowed).Select(HookFile.FileOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); }
+    // Then the entries are found by what was noted of them.
+    catch (GraftException) { }
     var left = hooks.RemoveAll();
-    Console.WriteLine(left.Count == 0 ? "No settings of Claude Code have an entry of this OmniGraft any more." : "The entry is still in these files:");
+    Console.WriteLine(left.Count == 0 ? "No settings of Claude Code or Codex have an entry of this OmniGraft any more." : "The entry is still in these files:");
     foreach (var (file, problem) in left) Console.WriteLine($"  {file}: {problem}");
+    foreach (var file in followed.Where(f => left.All(l => !l.File.Equals(f, StringComparison.OrdinalIgnoreCase)))) Console.WriteLine($"Codex will ask you to review an entry of your own in {file} again, because it was behind this one in the same group.");
     return left.Count == 0 ? 0 : 1;
 }
 

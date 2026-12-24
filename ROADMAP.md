@@ -38,7 +38,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.4.15 | Codex’s background server | Done |
 | 0.4.16 | Messages to Claude Code | Done |
 | 0.4.17 | Files for running sessions | Done |
-| 0.4.18 | Answers for Codex | 1 |
+| 0.4.18 | Answers for Codex | Done |
 | 0.4.19 | Agents of Antigravity | 1 |
 | 0.5 | Claude extras | 24 |
 | 0.6 | Widgets and smarter alerts | 17 |
@@ -319,7 +319,8 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.4.18: Answers for Codex
 
-- [ ] **Allow or deny Codex from outside the app**: The small window for permissions of Codex too, when you turn that on. Codex offers no way to answer its questions and plans.
+- [x] **Allow or deny Codex from outside the app**: The small window for commands and changed files of Codex too, in sessions that a terminal shows, when you turn that on. Codex offers no way to answer its questions, plans and network access.
+
 ## 0.4.19: Agents of Antigravity
 
 Needs a trial first with Antigravity's command in a terminal where someone is signed in. Without that it can't be told for sure whether a session is open and waits.

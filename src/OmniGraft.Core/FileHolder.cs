@@ -2,10 +2,13 @@ using System.Runtime.InteropServices;
 
 namespace OmniGraft.Core;
 
-/// <summary>Asks Windows which program has a file open, through the Restart Manager that installers use. The file itself isn't opened, nothing
-/// is ended, and it takes about a quarter of a second.</summary>
+/// <summary>Asks Windows which program has a file open, through the Restart Manager that installers use. Nothing is ended, and it takes about
+/// a quarter of a second.</summary>
 internal static class FileHolder
 {
+    /// It opens the file in this program for a moment, so another look at the same time would find this program too.
+    private static readonly Lock One = new();
+
     /// The number of the process, or 0 when there is none, or more than one. Null when it can't be told now.
     public static int? Of(string file) => !File.Exists(file) ? 0 : All([file]) is not { } all ? null : all.Count == 1 ? all[0] : 0;
 
@@ -13,6 +16,11 @@ internal static class FileHolder
     public static IReadOnlyList<int>? All(string[] files)
     {
         if (files.Length == 0) return [];
+        lock (One) return Look(files);
+    }
+
+    private static IReadOnlyList<int>? Look(string[] files)
+    {
         if (RmStartSession(out var session, 0, new char[33]) != 0) return null;
         try
         {

@@ -32,6 +32,8 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public int Server { get; init; }
     /// For Codex: it is the one that its terminal shows. False also when that isn't known.
     public bool IsOnScreen { get; init; }
+    /// It really is that one, and not only the likeliest. A server also goes on with sessions whose terminal was closed.
+    public bool IsSure { get; init; }
     /// For Codex: its last turn ended with a plan, which it asks about.
     public bool HasPlan { get; init; }
     /// When the last turn began, or null when that is too far back.
@@ -182,19 +184,21 @@ public sealed class AgentWatch
             && starts.Any(s => s.UtcDateTime <= f.File.LastWriteTimeUtc)).Select(f => f.File).ToList();
         if (recent.Count == 0) return WithTitles(account, [], cancel);
         // A new record may not have been readable yet, so one that has grown to twice its size is looked for again. Helpers are never found, however often.
-        var chats = ChatsOf(account, recent.Select(f => (f.FullName, $"{System.Numerics.BitOperations.Log2((ulong)f.Length)}")), cancel);
-        var found = new List<Agent>();
+        var chats = ChatsOf(account, recent.Select(f => (f.FullName, StampOf(f))), cancel);
+        var (found, isNew) = (new List<Agent>(), false);
         foreach (var file in recent)
         {
             // Helpers aren't among the chats.
-            if (!chats.TryGetValue(file.FullName, out var chat)) continue;
+            if (!chats.TryGetValue(file.FullName, out var chat)) { isNew |= !missing.Contains($"{file.FullName}/{StampOf(file)}"); continue; }
             var end = EndOf(chat);
             if (end.Works is not { } works) continue;
             var agent = new Agent(account, chat.Id, !works ? AgentState.Idle : now().UtcDateTime - file.LastWriteTimeUtc > Doubtful ? AgentState.Unknown : AgentState.Working, end.At) { Folder = chat.Folder, Chat = chat, Steps = end.Steps, Written = file.LastWriteTimeUtc, Began = end.Began, HasPlan = !works && end.HasPlan };
             // One that is still open can ask something long after its turn, such as for a helper.
             if (works || !(now() - end.At > Finished) || HolderOf(LockOf(account, chat.Id), agent, cancel) > 0) found.Add(agent);
         }
-        return WithTitles(account, found, cancel);
+        return WithTitles(account, found, cancel, isNew);
+
+        static string StampOf(FileInfo file) => $"{System.Numerics.BitOperations.Log2((ulong)file.Length)}";
     }
 
     /// While Codex needs the person, it says so in the title of its terminal. That holds for a permission and for a question, also of a helper after
@@ -203,15 +207,17 @@ public sealed class AgentWatch
     // Not only the words, which can be the name of the folder. The dot is the same sign while it blinks.
     private static readonly string[] Signs = ["[ ! ] Action Required | ", "[ . ] Action Required | "];
 
-    private List<Agent> WithTitles(Account account, List<Agent> found, CancellationToken cancel)
+    /// IsNew: there is a record that nobody has looked into yet, which can be of a session that isn't among those found.
+    private List<Agent> WithTitles(Account account, List<Agent> found, CancellationToken cancel, bool isNew = false)
     {
         var all = found.Select(a => a with { Terminal = HolderOf(LockOf(account, a.Id), a, cancel) }).ToList();
-        var (asking, shown, unsure, moved) = (new HashSet<string>(), new HashSet<string>(), new HashSet<string>(), new Dictionary<string, (int Server, int Terminal)>());
+        var (asking, shown, sure, unsure, moved) = (new HashSet<string>(), new HashSet<string>(), new HashSet<string>(), new HashSet<string>(), new Dictionary<string, (int Server, int Terminal)>());
         foreach (var its in all.Where(a => a.Terminal > 0).GroupBy(a => a.Terminal).ToList())
             if (TitleOf(its.Key) is { } title)
             {
                 var top = OnTop(its);
                 shown.Add(top);
+                sure.Add(top);
                 if (Asks(title)) asking.Add(top);
             }
             // What else has no title, such as the ChatGPT app, says nothing.
@@ -221,7 +227,7 @@ public sealed class AgentWatch
         foreach (var gone in waits.Keys.Where(k => k.StartsWith(mine, StringComparison.Ordinal) && !asking.Contains(k)).ToList()) waits.Remove(gone);
         foreach (var key in asking) waits.TryAdd(key, now().ToUniversalTime());
         return all.Where(a => asking.Contains(a.Key) || a.State != AgentState.Idle || now() - a.Since <= Finished)
-            .Select(a => a with { IsOnScreen = shown.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = unsure.Contains(a.Key) ? "a permission or an answer, here or in another session" : "a permission or an answer", Otherwise = a.State }).ToList();
+            .Select(a => a with { IsOnScreen = shown.Contains(a.Key), IsSure = sure.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = unsure.Contains(a.Key) ? "a permission or an answer, here or in another session" : "a permission or an answer", Otherwise = a.State }).ToList();
 
         // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
         static IEnumerable<Agent> InOrder(IEnumerable<Agent> its) => its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue);
@@ -233,7 +239,7 @@ public sealed class AgentWatch
         {
             foreach (var agent in its) moved[agent.Key] = (server, 0);
             if (TerminalsOf(account, server) is not { } ids) { asking.UnionWith(its.Select(a => a.Key).Where(waits.ContainsKey)); return; }
-            var terminals = ids.Select(id => (Id: id, Title: TitleOf(id))).Where(t => t.Title is not null).Select(t => (t.Id, Asks: Asks(t.Title), Said: PartsOf(t.Title!))).ToList();
+            var terminals = ids.Select(id => (Id: id, Title: TitleOf(id))).Where(t => t.Title is not null).Select(t => (t.Id, Asks: Asks(t.Title), IsBusy: Works(t.Title!) || Asks(t.Title), Said: PartsOf(t.Title!))).ToList();
             var projects = its.ToLookup(a => Cut(ProjectOf(a.Folder)), StringComparer.OrdinalIgnoreCase);
             foreach (var project in terminals.GroupBy(t => t.Said.Project, StringComparer.OrdinalIgnoreCase))
             {
@@ -259,11 +265,13 @@ public sealed class AgentWatch
                         ReadNamesAgain(account, same.Key);
                         lost += same.Count(t => t.Asks);
                     }
-                    else if (same.ToList() is [var one] && (called.Count == 1 || project.Count() == 1)) Top(called, one.Id, one.Asks);
+                    else if (same.ToList() is [var one] && (called.Count == 1 || project.Count() == 1)) Top(called, one.Id, one.Asks, called is [var match] && (one.IsBusy || match.State == AgentState.Idle));
                     else Wait(called, same.Count(t => t.Asks));
                 }
                 var ones = here.Where(a => !named.Contains(a.Key)).ToList();
-                if (left is [var last] && project.Count() == 1) Top(ones, last.Id, last.Asks);
+                // Without a name, a terminal looks like the closed one of a session that goes on. It is sure only when the terminal was there before
+                // the turn, is at work too, and nothing else can be meant.
+                if (left is [var last] && project.Count() == 1) Top(ones, last.Id, last.Asks, last.IsBusy && !isNew && ones is [{ State: not AgentState.Idle, Began: { } began }] && startOf(last.Id) <= began);
                 else Wait(ones, left.Count(t => t.Asks) + lost, lost > 0);
             }
         }
@@ -271,11 +279,13 @@ public sealed class AgentWatch
         bool IsIn(Agent agent, string project) => Cut(ProjectOf(agent.Folder)).Equals(project, StringComparison.OrdinalIgnoreCase);
 
         // One terminal can only show one of these.
-        void Top(List<Agent> ones, int terminal, bool asks)
+        void Top(List<Agent> ones, int terminal, bool asks, bool isSure)
         {
             var top = OnTop(ones);
             moved[top] = (moved[top].Server, terminal);
-            Show(top, asks);
+            shown.Add(top);
+            if (isSure) sure.Add(top);
+            if (asks) asking.Add(top);
             if (asks && ones.Count > 1 && ones.Count(a => a.State != AgentState.Idle) != 1) unsure.Add(top);
         }
 
@@ -287,12 +297,6 @@ public sealed class AgentWatch
             var may = InOrder(ones).Take(Math.Max(askers, ones.Count(a => a.State != AgentState.Idle))).Select(a => a.Key).ToList();
             asking.UnionWith(may);
             if (isOther || ones.Count > askers) unsure.UnionWith(may);
-        }
-
-        void Show(string key, bool asks)
-        {
-            shown.Add(key);
-            if (asks) asking.Add(key);
         }
     }
 
@@ -312,12 +316,15 @@ public sealed class AgentWatch
         return titles.TryGetValue(process, out var last) && last.Start == start ? last.Title : null;
     }
 
+    /// The turning sign that Codex puts before a title while the session it shows is at work.
+    private static bool Works(string title) => title is [>= '\u2800' and <= '\u28FF', ' ', ..];
+
     /// What Codex writes in a title: the name of the conversation, when it has one, and last the project.
     internal static (string Name, string Project) PartsOf(string title)
     {
         title = Signs.FirstOrDefault(s => title.StartsWith(s, StringComparison.Ordinal)) is { } sign ? title[sign.Length..] : title;
         // While it works, a turning sign is before it, and another one is there in place of a name that Codex is making.
-        while (title is [>= '\u2800' and <= '\u28FF', ' ', ..]) title = title[2..].TrimStart(' ', '|');
+        while (Works(title)) title = title[2..].TrimStart(' ', '|');
         return title.LastIndexOf(" | ", StringComparison.Ordinal) is >= 0 and var at ? (title[..at].Trim(), title[(at + 3)..].Trim()) : ("", title.Trim());
     }
 
@@ -371,7 +378,8 @@ public sealed class AgentWatch
         .Select(f => JsonFields.ReadFile(Path.Combine(TokenRecords.Home(account), "app-server-daemon", f))?.Field("pid").Number())
         .Where(n => n is > 0 and < int.MaxValue).Select(n => (int)n!).ToList();
 
-    internal static string LockOf(Account account, string id) => Path.Combine(TokenRecords.Home(account), "thread-writer-locks", $"{id}.lock");
+    internal static string LockOf(Account account, string id) => LockOf(TokenRecords.Home(account), id);
+    internal static string LockOf(string home, string id) => Path.Combine(home, "thread-writer-locks", $"{id}.lock");
 
     private int HolderOf(string file, Agent agent, CancellationToken cancel)
     {

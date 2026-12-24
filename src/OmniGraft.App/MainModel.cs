@@ -53,7 +53,7 @@ internal sealed class MainModel : Observable
         Settings = backend.LoadSettings();
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
-        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, Now = this.now };
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         OrderGroups();
     }
@@ -75,12 +75,12 @@ internal sealed class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     };
-    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) };
+    public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) };
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public Asks Asks { get; }
-    /// The accounts of Claude whose permissions can be answered here, one for each folder.
-    public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(HookFile.IdOf).ToList();
+    /// The accounts whose permissions can be answered here, those of Claude first, and one for each folder.
+    public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(a => (a.Provider, HookFile.IdOf(a))).OrderBy(a => a.Provider != Provider.Claude).ToList();
     public Task<HookLook> HookOfAsync(Account account, HookKind kind) => Task.Run(() => backend.HookOf(account, kind));
     /// Hands back why it didn't work, or "".
     public async Task<string> SetHookAsync(Account account, HookKind kind, bool on)
@@ -92,7 +92,7 @@ internal sealed class MainModel : Observable
             await Asks.StartAsync();
             return "";
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, "The settings of Claude Code couldn’t be changed."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, $"The settings of {(account.Provider == Provider.ChatGpt ? "Codex" : "Claude Code")} couldn’t be changed."); }
     }
     public string HookLines(Account account, HookKind kind) => backend.HookLines(account, kind);
     /// After a restart, as it was chosen.

@@ -98,7 +98,7 @@ internal static class Program
 
     private static string PipeName => InstanceName(AccountStore.DefaultRoot)[@"Local\".Length..] + ".Link";
 
-    /// First of all, because Claude Code would go on calling a program that is gone. What couldn't be changed is written down for the person.
+    /// First of all, because Claude Code and Codex would go on calling a program that is gone. What couldn't be changed is written down for the person.
     private static void RemoveHooks()
     {
         try
@@ -106,7 +106,7 @@ internal static class Program
             using var ends = HookListen.EndAll(new LiveBackend().HookProgram);
             var left = new LiveBackend().RemoveHooks();
             if (left.Count > 0) File.WriteAllLines(Path.Combine(AccountStore.DefaultRoot, "hooks left behind.txt"),
-                ["OmniGraft couldn't take its entry out of these settings files. Open each, and delete the parts about PermissionRequest and SessionStart that name omnigraft.exe.", .. left.Select(l => $"{l.File}: {l.Problem}")]);
+                ["OmniGraft couldn't take its entry out of these files of Claude Code and Codex. Open each, and delete the parts about PermissionRequest and SessionStart that name omnigraft.exe.", .. left.Select(l => $"{l.File}: {l.Problem}")]);
         }
         // The rest still has to be tidied up.
         catch (Exception e) when (e is not OutOfMemoryException) { }
@@ -276,6 +276,8 @@ internal sealed class Session
     {
         var current = model.Asks.Current;
         if (question is not null && question.DataContext == current) { question.SayOthers(model.Asks.Others); return; }
+        // Until the next one, it says what came of the answer, and closes by itself.
+        if (current is null && question is { IsLeaving: true } && !quitting) { question.SayOthers(0); return; }
         var old = question;
         question = null;
         old?.Close();
@@ -339,6 +341,15 @@ internal static class Screenshot
 
     private static async Task<Window> Looked(ImportAccountsDialog dialog) { await dialog.LookAsync(null); return dialog; }
 
+    private static AskModel DemoAskOfCodex()
+    {
+        using var read = System.Text.Json.JsonDocument.Parse("""{"command":"git push origin main","description":"Do you want to allow the push, so that the others can see the change?"}""");
+        var now = DateTimeOffset.Now;
+        var model = AskModel.Of(new("", "", "Bash", read.RootElement.Clone(), "", "", "default", "", "") { App = Provider.ChatGpt }, "work", "Send the monthly report", now.AddSeconds(24), () => now)!;
+        model.Unlock();
+        return model;
+    }
+
     private static AskModel DemoAsk(string tool, string input)
     {
         using var read = System.Text.Json.JsonDocument.Parse(input);
@@ -352,7 +363,7 @@ internal static class Screenshot
         await model.LoadAsync();
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "settings" => new SettingsWindow(model), "agent-settings" => SettingsWindow.AtAgents(model),
-            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
+            "details" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "tokens" => new TokensWindow(model.Tokens()), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => new SubscriptionsWindow(model), "chats" => new ChatsWindow(model.Chats()), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => new AgentsWindow(model.Agents()), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);

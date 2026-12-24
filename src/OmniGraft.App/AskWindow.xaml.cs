@@ -9,11 +9,11 @@ using System.Windows.Threading;
 
 namespace OmniGraft.App;
 
-/// <summary>One question of Claude Code, in the corner of the screen. It takes no keyboard from what the person is at, and each question
+/// <summary>One question of Claude Code or Codex, in the corner of the screen. It takes no keyboard from what the person is at, and each question
 /// gets a window of its own, so that none can take the place of another under the mouse.</summary>
 internal partial class AskWindow : Window
 {
-    internal static readonly TimeSpan Lock = TimeSpan.FromSeconds(1);
+    internal static readonly TimeSpan Lock = TimeSpan.FromSeconds(1), Stays = TimeSpan.FromSeconds(3);
     private readonly AskModel model;
     /// How far down it was seen without a gap.
     private double seen;
@@ -31,6 +31,14 @@ internal partial class AskWindow : Window
         // Only within this window. Real focus would take the keyboard from another window of ours.
         FocusManager.SetFocusedElement(this, Scroller);
         Loaded += (_, _) => MainWindow.Announce(AccountText);
+        model.PropertyChanged += (_, _) => CloseSoon();
+        if (model.HasCountdown)
+        {
+            var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            clock.Tick += (_, _) => model.Tick();
+            Closed += (_, _) => clock.Stop();
+            clock.Start();
+        }
         // Only from when it can be seen.
         ContentRendered += (_, _) =>
         {
@@ -56,11 +64,61 @@ internal partial class AskWindow : Window
         HwndSource.FromHwnd(window)!.AddHook((nint _, int message, nint enabled, nint _, ref bool _) =>
         {
             if (message == 0x000A && enabled == 0) Dispatcher.BeginInvoke(() => EnableWindow(window, true)); // WM_ENABLE
+            if (message == 0x0021 && Front() is var front && front != window) before = front; // WM_MOUSEACTIVATE
             return 0;
         });
     }
 
+    /// The window that a click on this one took the keyboard from.
+    private nint before;
+    internal Func<nint> Front { get; init; } = GetForegroundWindow;
+    internal Func<nint, bool> Bring { get; init; } = SetForegroundWindow;
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        before = 0;
+        base.OnDeactivated(e);
+    }
+
+    /// This window stays for a moment after the answer, but the person goes on typing where they were.
+    private void GiveBack()
+    {
+        // A key that is still down would go on in the other window. Enter presses a button before it is up.
+        if (!model.IsAnswered || before is 0 || Keyboard.IsKeyDown(Key.Enter)) return;
+        Bring(before);
+        before = 0;
+    }
+
+    protected override void OnPreviewKeyUp(KeyEventArgs e)
+    {
+        base.OnPreviewKeyUp(e);
+        GiveBack();
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Key != Key.Escape || !model.IsAnswered) return;
+        e.Handled = true;
+        Close();
+    }
+
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
     [DllImport("user32.dll")] private static extern bool EnableWindow(nint window, bool enabled);
+
+    /// The person has answered, and still has to read what came of it.
+    public bool IsLeaving => model.IsAnswered;
+    private DispatcherTimer? leave;
+
+    private void CloseSoon()
+    {
+        if (!model.IsTold || leave is not null) return;
+        leave = new() { Interval = Stays };
+        leave.Tick += (_, _) => { leave.Stop(); Close(); };
+        Closed += (_, _) => leave.Stop();
+        leave.Start();
+    }
 
     public void SayOthers(int others) => (OthersText.Text, OthersText.Visibility) = ($"{others} more {(others == 1 ? "question waits" : "questions wait")} after this one.", others > 0 ? Visibility.Visible : Visibility.Collapsed);
 
@@ -91,8 +149,8 @@ internal partial class AskWindow : Window
         e.Handled = true;
     }
 
-    private void Allow(object sender, RoutedEventArgs e) => model.Allow();
-    private void Deny(object sender, RoutedEventArgs e) => model.Deny();
+    private void Allow(object sender, RoutedEventArgs e) { model.Allow(); GiveBack(); }
+    private void Deny(object sender, RoutedEventArgs e) { model.Deny(); GiveBack(); }
     private void HandBack(object sender, RoutedEventArgs e) => model.HandBack();
 
     /// Closing it is no answer.

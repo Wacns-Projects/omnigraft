@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using OmniGraft.Core;
 using Xunit;
@@ -353,6 +354,51 @@ public sealed class AgentsTests : IDisposable
         Assert.All(agents, a => Assert.Equal((AgentState.Waiting, "a permission or an answer, here or in another session"), (a.State, a.WaitingFor)));
     }
 
+    [Theory]
+    // Nothing works in a new terminal, so what works belongs to one that was closed.
+    [InlineData("shop", 1, false)]
+    [InlineData("⠋ shop", 1, true)]
+    [InlineData("⠋ shop", 2, false)]
+    // It was opened during the turn, and works on something of its own.
+    [InlineData("⠋ shop", 1, false, null, 1)]
+    [InlineData("⠋ Fix the login | shop", 1, true, "Fix the login")]
+    [InlineData("⠋ Fix the login | shop", 1, true, "Fix the login", 1)]
+    [InlineData("⠋ Fix the login | shop", 2, false, "Fix the login")]
+    // An old one with the same name, in which nothing works.
+    [InlineData("Fix the login | shop", 1, false, "Fix the login")]
+    // A helper can ask after the turn.
+    [InlineData("Fix the login | shop", 1, true, "Fix the login", -60, "task_complete")]
+    [InlineData("shop", 1, false, null, -60, "task_complete")]
+    public void InAServerTheLikeliestSessionIsNotAlwaysTheOneOnScreen(string title, int sessions, bool isSure, string? name = null, int openedAt = -60, string last = "task_started")
+    {
+        var account = Of(Provider.ChatGpt);
+        for (var i = 1; i <= sessions; i++) Codex(account, i, Turn(last));
+        running[80] = now.AddMinutes(openedAt);
+        codex.Add(now.AddHours(-1));
+        if (name is not null) Named(account, Enumerable.Range(1, sessions).Select(i => (i, name)).ToArray());
+        var one = Assert.Single(Served(new() { [80] = title }).Look([account], default), a => a.IsOnScreen);
+        Assert.Equal(isSure, one.IsSure);
+    }
+
+    [Fact]
+    public void InAServerNothingIsSureWhileARecordWasNotLookedInto()
+    {
+        var account = Of(Provider.ChatGpt);
+        Codex(account, 1, Turn("task_started"));
+        codex.Add(now.AddHours(-1));
+        running[80] = now.AddHours(-1);
+        var watch = Served(new() { [80] = "⠋ shop" });
+        bool IsSure() => Assert.Single(watch.Look([account], default), a => a.IsOnScreen).IsSure;
+        Assert.True(IsSure());
+        // It can be the one that the terminal shows now.
+        var file = Codex(account, 2, Turn("task_started"));
+        File.WriteAllText(file, File.ReadAllText(file).Replace("\"vscode\"", "{\"subagent\":\"other\"}"));
+        Assert.False(IsSure());
+        // It is only a helper.
+        now = now.AddMinutes(1);
+        Assert.True(IsSure());
+    }
+
     [Fact]
     public void InAServerTheNameOfAConversationTellsItApart()
     {
@@ -491,7 +537,8 @@ public sealed class AgentsTests : IDisposable
         (holder, users) = (90, new([70, 80, 90], [70, 90]));
         codex.Add(now);
         watch.Look([account], default);
-        Assert.Equal((90, 0, true), Assert.Single(watch.Look([account], default)) is var one ? (one.Terminal, one.Server, one.IsOnScreen) : default);
+        // Its own terminal is surely the one that shows it.
+        Assert.Equal((90, 0, true, true), Assert.Single(watch.Look([account], default)) is var one ? (one.Terminal, one.Server, one.IsOnScreen, one.IsSure) : default);
     }
 
     [Theory]
@@ -595,6 +642,25 @@ public sealed class AgentsTests : IDisposable
         using (File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Assert.Equal(Environment.ProcessId, FileHolder.Of(file));
         Assert.Equal(0, FileHolder.Of(Path.Combine(root, "none.lock")));
+    }
+
+    [Fact]
+    public async Task LooksAtTheSameTimeDontSeeEachOther()
+    {
+        var file = Save(Path.Combine(root, "b.lock"), "");
+        // It has the file open until it is told something.
+        using var its = Process.Start(new ProcessStartInfo("cmd", $"/d /c \"set /p x= > \"{file}\"\"") { RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true })!;
+        try
+        {
+            while (FileHolder.Of(file) != its.Id) { Assert.False(its.HasExited); await Task.Delay(20); }
+            for (var round = 0; round < 3; round++)
+                Assert.All(await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => FileHolder.Of(file)))), holder => Assert.Equal(its.Id, holder));
+        }
+        finally
+        {
+            its.StandardInput.Close();
+            await its.WaitForExitAsync();
+        }
     }
 
     [Fact]

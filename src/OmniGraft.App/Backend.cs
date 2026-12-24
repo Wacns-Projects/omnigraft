@@ -82,11 +82,11 @@ internal interface IBackend
     bool Mark(nint window, AgentState? state);
     /// Windows doesn't go to sleep by itself until this is disposed.
     IDisposable KeepAwake();
-    /// The program that Claude Code calls when it asks for a permission.
+    /// The program that Claude Code and Codex call when they ask for a permission.
     string HookProgram { get; }
-    /// Whether an account of Claude calls it, to ask or for messages.
+    /// Whether an account calls it, to ask or for messages.
     HookLook HookOf(Account account, HookKind kind);
-    /// Adds or takes out the entry in the settings of Claude Code. Turning on one that leads elsewhere puts it right.
+    /// Adds or takes out the entry in the settings of Claude Code or Codex. Turning on one that leads elsewhere puts it right.
     void SetHook(Account account, HookKind kind, bool on);
     /// What would be added, to show it first.
     string HookLines(Account account, HookKind kind);

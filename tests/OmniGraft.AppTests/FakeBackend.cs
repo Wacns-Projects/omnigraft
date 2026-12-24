@@ -86,10 +86,13 @@ internal sealed class FakeBackend : IBackend
     public Exception? AwakeProblem { get; set; }
     public Dictionary<string, HookLook> Hooks { get; } = [];
     public Dictionary<string, HookLook> SayHooks { get; } = [];
+    /// Those of accounts of ChatGPT, whose names can be the same.
+    public Dictionary<string, HookLook> CodexHooks { get; } = [];
+    private Dictionary<string, HookLook> HooksOf(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? CodexHooks : kind == HookKind.Ask ? Hooks : SayHooks;
     public Exception? HookProblem { get; set; }
     public string HookProgram => Environment.ProcessPath!;
-    public HookLook HookOf(Account account, HookKind kind) => (kind == HookKind.Ask ? Hooks : SayHooks).GetValueOrDefault(account.Name) ?? new(HookState.Off);
-    public void SetHook(Account account, HookKind kind, bool on) { if (HookProblem is { } e) throw e; (kind == HookKind.Ask ? Hooks : SayHooks)[account.Name] = new(on ? HookState.On : HookState.Off); }
+    public HookLook HookOf(Account account, HookKind kind) => HooksOf(account, kind).GetValueOrDefault(account.Name) ?? new(HookState.Off);
+    public void SetHook(Account account, HookKind kind, bool on) { if (HookProblem is { } e) throw e; HooksOf(account, kind)[account.Name] = new(on ? HookState.On : HookState.Off) { Trust = on && account.Provider == Provider.ChatGpt ? HookTrust.NeedsReview : null }; }
     public string HookLines(Account account, HookKind kind) => "{ entry }";
     public IDisposable KeepAwake() { if (AwakeProblem is { } e) throw e; Awake++; return new Ends(() => Awake--); }
     private sealed class Ends(Action end) : IDisposable { public void Dispose() => end(); }

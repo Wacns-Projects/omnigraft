@@ -7,21 +7,29 @@ using System.Text.Json;
 
 namespace OmniGraft.Core;
 
-/// <summary>What Claude Code wants to do. Input is exactly what the tool would get. Helper is the kind of helper agent that asks, or "".
+/// <summary>What Claude Code or Codex wants to do. Input is exactly what the tool would get. Helper is the kind of helper agent that asks, or "".
 /// Server and Source say where a tool of an MCP server comes from, "" when Claude Code doesn't.</summary>
-public sealed record HookRequest(string Home, string Session, string Tool, JsonElement Input, string Folder, string Helper, string Mode, string Server, string Source);
+public sealed record HookRequest(string Home, string Session, string Tool, JsonElement Input, string Folder, string Helper, string Mode, string Server, string Source)
+{
+    /// Claude or ChatGpt. For Codex, Folder is that of the session: it doesn't say where a command runs.
+    public Provider App { get; init; } = Provider.Claude;
+    /// These three only for Codex. HelperId is "" when the session itself asks, and Record is the file of whoever asks.
+    public string Turn { get; init; } = "";
+    public string HelperId { get; init; } = "";
+    public string Record { get; init; } = "";
+}
 
 public enum HookDecision { None, Allow, Deny }
 
-/// <summary>None: Claude Code goes on asking by itself. Say is told to the agent with a no. Answers are those to its questions.
+/// <summary>None: Claude Code or Codex goes on asking by itself. Say is told to the agent with a no. Answers are those to its questions.
 /// There is no way to change what was asked for, or to allow more than this once.</summary>
 public sealed record HookAnswer(HookDecision Do, string Say = "", IReadOnlyDictionary<string, string>? Answers = null)
 {
     public static readonly HookAnswer None = new(HookDecision.None);
 }
 
-/// <summary>The other end of the hook a person can turn on: Claude Code starts "omnigraft hook claude …" when it asks for a permission, and this
-/// asks the running app. Whatever goes wrong, it says nothing and ends well, and then Claude Code's own question is the only one.</summary>
+/// <summary>The other end of the hook a person can turn on: Claude Code starts "omnigraft hook claude …" when it asks for a permission, and Codex
+/// "omnigraft hook codex …", and this asks the running app. Whatever goes wrong, it says nothing and ends well, and then their own question is the only one.</summary>
 public static class HookCall
 {
     public const int Longest = 1 << 20;
@@ -29,24 +37,27 @@ public static class HookCall
     private const int LongestSent = 6 * Longest + (1 << 16);
     /// Claude Code ends the command after 600 seconds.
     public const int Seconds = 600;
+    /// Codex shows its own question only when the command has ended, so it doesn't wait long. The entry says so to the person.
+    public const int CodexSeconds = 30;
     internal static readonly TimeSpan Patience = TimeSpan.FromSeconds(Seconds - 10), ToConnect = TimeSpan.FromMilliseconds(300), WhileBusy = TimeSpan.FromSeconds(5);
-    private const int Version = 1;
+    /// One that doesn't know the number of the other hands back. So does an app from before Codex.
+    private const int Version = 1, OfCodex = 2;
 
     public static string PipeName(string instance) => $"OmniGraft.App.{instance.ToUpperInvariant()}.Ask";
 
     /// The app beside the folder of the command.
     public static Task RunAsync(string[] args, Stream input, Stream output) =>
-        RunAsync(args, input, output, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "OmniGraft.exe")), Patience);
+        RunAsync(args, input, output, Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "OmniGraft.exe")), args is ["codex", ..] ? TimeSpan.FromSeconds(CodexSeconds) : Patience);
 
     internal static async Task RunAsync(string[] args, Stream input, Stream output, string app, TimeSpan patience)
     {
         try
         {
             if (args is ["listen", ..]) { await HookListen.RunAsync(args[1..], input, app); return; }
-            if (args is not ["claude", { Length: 16 } instance, { Length: 16 } home] || !(instance + home).All(char.IsAsciiHexDigit)) return;
+            if (args is not ["claude" or "codex", { Length: 16 } instance, { Length: 16 } home] || !(instance + home).All(char.IsAsciiHexDigit)) return;
             if (await ReadAllAsync(input) is not { } bytes) return;
             using var asked = JsonDocument.Parse(bytes);
-            if (Request(asked.RootElement, home) is not { } request) return;
+            if ((args[0] == "codex" ? RequestOfCodex(asked.RootElement, home) : Request(asked.RootElement, home)) is not { } request) return;
 
             using var pipe = new NamedPipeClientStream(".", PipeName(instance), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await ConnectAsync(pipe, PipeName(instance));
@@ -93,7 +104,27 @@ public static class HookCall
             ? new(home, session, tool, input, asked.Field("cwd").Text() ?? "", asked.Field("agent_type").Text() ?? "", mode,
                 asked.Field("mcp_server")?.Field("name").Text() ?? "", asked.Field("mcp_server")?.Field("source").Text() ?? "") : null;
 
-    /// What Claude Code reads. Null for no decision.
+    private static readonly string[] SaidByCodex = ["session_id", "turn_id", "agent_id", "agent_type", "transcript_path", "cwd", "hook_event_name", "model", "permission_mode", "tool_name", "tool_input"];
+
+    /// Null for anything that isn't known, because it could be something the person should be told. Codex then asks by itself.
+    internal static HookRequest? RequestOfCodex(JsonElement asked, string home) =>
+        asked.ValueKind == JsonValueKind.Object && asked.EnumerateObject().All(f => SaidByCodex.Contains(f.Name))
+        && asked.Field("hook_event_name").Text() == "PermissionRequest" && asked.Field("session_id").Text() is { } session && ChatResume.IsId(session) && asked.Field("turn_id").Text() is { } turn
+        && asked.Field("transcript_path").Text() is { } record && asked.Field("tool_name").Text() is { } tool && asked.Field("tool_input") is { } input && IsOfCodex(tool, input)
+        && (asked.Field("agent_id") is null || asked.Field("agent_id").Text() is { } helper && ChatResume.IsId(helper)) && asked.Field("permission_mode").Text() == "default"
+            ? new(home, session, tool, input, asked.Field("cwd").Text() ?? "", asked.Field("agent_type").Text() ?? "", "default", "", "")
+                { App = Provider.ChatGpt, Turn = turn, HelperId = asked.Field("agent_id").Text() ?? "", Record = record } : null;
+
+    /// A command with its reason, or a patch. Access to the network also comes as a command, and only its reason tells.
+    private static bool IsOfCodex(string tool, JsonElement input) => input.ValueKind == JsonValueKind.Object && input.Field("command").Text() is not null && tool switch
+    {
+        "Bash" => input.EnumerateObject().All(f => f.Name == "command" || f.Name == "description" && f.Value.ValueKind is JsonValueKind.String or JsonValueKind.Null)
+            && !(input.Field("description").Text() ?? "").TrimStart().StartsWith("network-access", StringComparison.OrdinalIgnoreCase),
+        "apply_patch" => input.EnumerateObject().All(f => f.Name == "command"),
+        _ => false,
+    };
+
+    /// What Claude Code and Codex read. Null for no decision.
     internal static byte[]? Decision(HookRequest request, HookAnswer answer)
     {
         if (answer.Do == HookDecision.None) return null;
@@ -124,7 +155,7 @@ public static class HookCall
 
     internal static byte[] Write(HookRequest request) => Json(json =>
     {
-        json.WriteNumber("v", Version);
+        json.WriteNumber("v", request.App == Provider.ChatGpt ? OfCodex : Version);
         json.WriteString("home", request.Home);
         json.WriteString("session", request.Session);
         json.WriteString("tool", request.Tool);
@@ -135,6 +166,10 @@ public static class HookCall
         json.WriteString("mode", request.Mode);
         json.WriteString("server", request.Server);
         json.WriteString("source", request.Source);
+        if (request.App != Provider.ChatGpt) return;
+        json.WriteString("turn", request.Turn);
+        json.WriteString("helperId", request.HelperId);
+        json.WriteString("record", request.Record);
     });
 
     /// Null when it isn't one of ours.
@@ -145,8 +180,11 @@ public static class HookCall
             using var read = JsonDocument.Parse(bytes);
             var all = read.RootElement;
             string Text(string name) => all.Field(name).Text() ?? "";
-            return all.Field("v").Number() == Version && all.Field("input") is { ValueKind: JsonValueKind.Object } input && Text("home").Length > 0 && Text("session").Length > 0 && Text("tool").Length > 0
-                ? new(Text("home"), Text("session"), Text("tool"), input.Clone(), Text("folder"), Text("helper"), Text("mode"), Text("server"), Text("source")) : null;
+            var isOfCodex = all.Field("v").Number() == OfCodex;
+            return (isOfCodex || all.Field("v").Number() == Version) && all.Field("input") is { ValueKind: JsonValueKind.Object } input && Text("home").Length > 0 && Text("session").Length > 0 && Text("tool").Length > 0
+                && (!isOfCodex || ChatResume.IsId(Text("session")) && Text("helperId") is var by && (by.Length == 0 || ChatResume.IsId(by)) && Text("turn").Length > 0 && Text("record").Length > 0 && IsOfCodex(Text("tool"), input))
+                ? new(Text("home"), Text("session"), Text("tool"), input.Clone(), Text("folder"), Text("helper"), Text("mode"), Text("server"), Text("source"))
+                    { App = isOfCodex ? Provider.ChatGpt : Provider.Claude, Turn = Text("turn"), HelperId = Text("helperId"), Record = Text("record") } : null;
         }
         catch (JsonException) { return null; }
     }
@@ -202,6 +240,32 @@ public static class HookCall
     {
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) || !IsProgram((int)client, helper)) return null;
         return ParentOf((int)client);
+    }
+
+    /// The Codex that called, when the one that did is the program expected, and it is the very one that runs this session. Often that is the server
+    /// in the background and not the one in the terminal. Asking Windows takes about a quarter of a second.
+    public static (int Process, DateTimeOffset Started)? CodexOf(NamedPipeServerStream pipe, string helper, string home, string session) =>
+        GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var client) && IsProgram((int)client, helper) ? CodexOf((int)client, home, session) : null;
+
+    internal static (int Process, DateTimeOffset Started)? CodexOf(int client, string home, string session) =>
+        ChatResume.IsId(session) && Above(client, "codex") is { } codex && FileHolder.Of(AgentWatch.LockOf(home, session)) == codex.Process ? codex : null;
+
+    /// The nearest program with this name, at most three steps up. Codex starts a shell, which starts ours.
+    internal static (int Process, DateTimeOffset Started)? Above(int process, string name)
+    {
+        for (var steps = 0; steps < 3; steps++)
+        {
+            if (ParentOf(process) is not { } parent) return null;
+            process = parent.Process;
+            try
+            {
+                using var its = Process.GetProcessById(process);
+                if (its.StartTime != parent.Started) return null;
+                if (its.ProcessName.Equals(name, StringComparison.OrdinalIgnoreCase)) return parent;
+            }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
+        }
+        return null;
     }
 
     /// Null when it has ended.

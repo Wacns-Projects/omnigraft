@@ -152,10 +152,11 @@ internal class DemoBackend : IBackend
     public (nint Window, bool IsUsed) Front() => (0, true);
     public bool Mark(nint window, AgentState? state) => true;
     public IDisposable KeepAwake() => new CancellationTokenSource();
-    private readonly HashSet<string> hooks = ["workAsk", "workSay", Account.DefaultName + "Say"];
+    private readonly HashSet<string> hooks = ["workAsk", "workSay", Account.DefaultName + "Say", "Codex/work", "Codex/research"];
+    private static string HookKey(Account account, HookKind kind) => account.Provider == Provider.ChatGpt ? $"Codex/{account.Name}" : account.Name + kind;
     public string HookProgram => @"C:\Users\you\AppData\Local\OmniGraft\current\cli\omnigraft.exe";
-    public HookLook HookOf(Account account, HookKind kind) => new(hooks.Contains(account.Name + kind) ? HookState.On : HookState.Off);
-    public void SetHook(Account account, HookKind kind, bool on) { if (on) hooks.Add(account.Name + kind); else hooks.Remove(account.Name + kind); }
+    public HookLook HookOf(Account account, HookKind kind) => new(hooks.Contains(HookKey(account, kind)) ? HookState.On : HookState.Off) { Trust = account.Provider != Provider.ChatGpt ? null : account.Name == "work" ? HookTrust.Trusted : HookTrust.NeedsReview };
+    public void SetHook(Account account, HookKind kind, bool on) { if (on) hooks.Add(HookKey(account, kind)); else hooks.Remove(HookKey(account, kind)); }
     public string HookLines(Account account, HookKind kind) => "{ \"hooks\": { … } }";
 
     public IReadOnlyList<Offer> ToImport() { lock (gate) return imports.ToList(); }

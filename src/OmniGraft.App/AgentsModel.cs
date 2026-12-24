@@ -55,6 +55,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private string counts = "";
 
     public Func<string, string> WarningOf { get; init; } = _ => "";
+    /// The sessions with what is asked in a window of ours. Called on another thread.
+    public Func<IReadOnlyList<Agent>, IReadOnlyList<Agent>> WithAsked { get; init; } = agents => agents;
     /// Belongs to the app, because it goes on when this window is closed.
     public Awake? Awake { get; init; }
     public ObservableCollection<AgentRow> Rows { get; } = [];
@@ -79,7 +81,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         try
         {
             var all = accounts();
-            var found = await Task.Run(() => backend.Agents(all, closed.Token), closed.Token);
+            var found = await Task.Run(() => WithAsked(backend.Agents(all, closed.Token)), closed.Token);
             if (closed.IsCancellationRequested) return;
             var why = await Task.Run(() => WhyNotSay(found), closed.Token);
             if (closed.IsCancellationRequested) return;

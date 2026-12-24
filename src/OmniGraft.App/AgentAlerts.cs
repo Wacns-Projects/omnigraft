@@ -20,6 +20,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     public Func<Agent, bool> IsAsking { get; init; } = _ => false;
     /// It can still be on the way, because the command that brings it needs a moment.
     public Func<Agent, bool> MayAsk { get; init; } = _ => false;
+    /// The sessions as the person sees them, with what is asked in a window of ours. Called on another thread.
+    public Func<IReadOnlyList<Agent>, IReadOnlyList<Agent>> WithAsked { get; init; } = agents => agents;
     public TimeSpan Moment { get; init; } = TimeSpan.FromSeconds(2.5);
     /// Some looks come right after another, so their number says nothing about the time.
     private static readonly TimeSpan UntilFoundAgain = TimeSpan.FromMinutes(5);
@@ -99,7 +101,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     private (List<Agent> News, Dictionary<nint, AgentState> Marks, string? Name, IReadOnlyList<AgentWarning> Warnings) Look(IReadOnlyList<Account> all, AgentWishes wishes)
     {
         // Its turn is over when only a command in the background still runs.
-        var agents = backend.Agents(all, quit).Select(a => a.IsBackground ? a with { State = AgentState.Idle } : a).ToList();
+        var agents = WithAsked(backend.Agents(all, quit)).Select(a => a.IsBackground ? a with { State = AgentState.Idle } : a).ToList();
         var (front, isUsed) = backend.Front();
         var now = Now();
         string? codex = null;

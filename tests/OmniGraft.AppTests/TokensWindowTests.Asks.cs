@@ -55,13 +55,14 @@ public sealed partial class TokensWindowTests
         {
             foreach (var (tool, input) in new (string, object)[]
             {
+                ("Codex", new { command = new string('x', 400), description = "Do you want to allow this?" }),
                 ("Bash", new { command = new string('x', 400), description = "Look" }),
                 ("AskUserQuestion", new { questions = new[] { new { question = "Which of these should it be, when the names are long?", multiSelect = true, options = new[] { new { label = new string('y', 150), description = "Long" }, new { label = "B", description = "" } } } } }),
                 ("ExitPlanMode", new { plan = "1. Look" }),
                 ("mcp__mail__send", new { text = "Hello, see .env" }),
             })
             {
-                var model = AskModel.Of(AskModelTests.Request(tool, input, "a-helper-with-a-long-name", "mail", "user settings") with { Folder = @"C:\Users\you\Documents\Projects\a-shop-with-a-long-name\.claude\worktrees\another-long-name" }, "work")!;
+                var model = tool == "Codex" ? AskModel.Of(AskModelTests.Request("Bash", input) with { App = Provider.ChatGpt, HelperId = "h" }, "work", new string('t', 150), DateTimeOffset.Now.AddSeconds(30))! : AskModel.Of(AskModelTests.Request(tool, input, "a-helper-with-a-long-name", "mail", "user settings") with { Folder = @"C:\Users\you\Documents\Projects\a-shop-with-a-long-name\.claude\worktrees\another-long-name" }, "work")!;
                 model.Feedback = tool == "ExitPlanMode" ? "1\n2\n3\n4" : "";
                 model.IsOneOfSeveral();
                 // The room on a small screen at 150%.
@@ -123,6 +124,136 @@ public sealed partial class TokensWindowTests
         await Eventually(() => line.CanSwitch && line.State.Contains("read-only"));
         Assert.False(box.IsChecked);
         dialog.Close();
+    });
+
+    [Fact]
+    public void After_an_answer_to_Codex_the_keyboard_goes_back_and_Esc_closes_the_window() => OnWindowThread(async () =>
+    {
+        var model = AskModel.Of(AskModelTests.OfCodex("dir"), "work")!;
+        var brought = new List<nint>();
+        var window = new AskWindow(model, 0) { Front = () => 77, Bring = to => { brought.Add(to); return true; } };
+        var isClosed = false;
+        window.Closed += (_, _) => isClosed = true;
+        window.Show();
+        var deny = (Button)window.FindName("DenyButton");
+        await Eventually(() => deny.IsEnabled);
+        var source = (System.Windows.Interop.HwndSource)PresentationSource.FromVisual(window)!;
+        SendMessage(source.Handle, 0x0021, source.Handle, 0x02010001); // WM_MOUSEACTIVATE
+        Assert.Empty(brought);
+        deny.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal([77], brought);
+        Assert.False(isClosed);
+        window.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, 0, System.Windows.Input.Key.Escape) { RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent });
+        Assert.True(isClosed);
+        Assert.Equal(HookDecision.Deny, (await model.Answered).Do);
+    });
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")] private static extern nint SendMessage(nint window, int message, nint first, nint second);
+
+    [Fact]
+    public void What_came_of_an_answer_to_Codex_is_said_and_then_the_window_goes() => OnWindowThread(async () =>
+    {
+        var now = AppTests.Now;
+        var model = AskModel.Of(AskModelTests.OfCodex("dir"), "work", until: now.AddSeconds(20), now: () => now)!;
+        var window = new AskWindow(model, 0);
+        var isClosed = false;
+        window.Closed += (_, _) => isClosed = true;
+        window.Show();
+        var (allow, back, footer, hint) = ((Button)window.FindName("AllowButton"), (Button)window.FindName("BackButton"), (TextBlock)window.FindName("FooterText"), (TextBlock)window.FindName("HintText"));
+        Assert.Equal(("Codex asks for permission", "Answer in Codex"), (window.Title, back.Content));
+        Assert.Contains("20 seconds", footer.Text);
+        now = now.AddSeconds(5);
+        await Eventually(() => footer.Text.Contains("15 seconds"));
+        await Eventually(() => allow.IsEnabled);
+        Assert.False(window.IsLeaving);
+        allow.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal(HookDecision.Allow, (await model.Answered).Do);
+        Assert.Equal((true, false, false, false), (window.IsLeaving, allow.IsEnabled, back.IsEnabled, footer.IsVisible));
+        model.Tell("");
+        Assert.Equal("Sent. If Codex still asks, answer there.", hint.Text);
+        Assert.False(isClosed);
+        await Eventually(() => isClosed);
+    });
+
+    [Fact]
+    public void Codex_has_a_part_of_its_own_with_what_keeps_it_from_asking() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { ChatGpts = { ["work"] = "" } };
+        var model = new MainModel(backend, () => AppTests.Now);
+        await model.LoadAsync();
+        var (asked, yes) = ("", true);
+        var dialog = new AnswersDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, Confirm = text => { asked = text; return yes; } };
+        dialog.Show();
+        var list = (ItemsControl)dialog.FindName("CodexList");
+        var line = Assert.Single(list.Items.Cast<AnswersLine>(), l => l.Account.Name == "work");
+        Assert.All(((ItemsControl)dialog.FindName("List")).Items.Cast<AnswersLine>(), l => Assert.Equal(Provider.Claude, l.Account.Provider));
+        await Eventually(() => line.CanSwitch);
+        Assert.Equal((HookKind.Ask, "", "Let me answer work of Codex here"), (line.Kind, line.State, line.Spoken));
+        line.IsOn = true;
+        await Eventually(() => line.IsOn && line.CanSwitch);
+        foreach (var part in new[] { "hooks.json", "{ entry }", "only after you trust it", "Review hooks", "/hooks", HookFile.NameInCodex, "run on this PC" }) Assert.Contains(part, asked);
+        Assert.DoesNotContain("Claude", asked);
+        Assert.Empty(backend.Hooks);
+        async Task<string> Said(HookLook look)
+        {
+            backend.CodexHooks["work"] = look;
+            await line.LookAsync();
+            return line.State;
+        }
+        var on = new HookLook(HookState.On);
+        Assert.Contains("skips it until you trust it", await Said(on with { Trust = HookTrust.NeedsReview }));
+        Assert.Contains("switched off in Codex", await Said(on with { Trust = HookTrust.SwitchedOff }));
+        Assert.Contains("only in sessions with a profile", await Said(on with { Trust = HookTrust.TrustedInProfile }));
+        Assert.Contains("can’t tell whether", await Said(on with { Trust = HookTrust.Unknown }));
+        Assert.Equal("On. Nothing was asked since OmniGraft started. Codex is set to never ask in this account, so nothing comes unless a session is started with another setting.", await Said(on with { Trust = HookTrust.Trusted, NeverAsks = true }));
+        Assert.Contains("A reason.", await Said(on with { Trust = HookTrust.Trusted, Blocked = "A reason." }));
+        Assert.Contains("review it again", await Said(new(HookState.Elsewhere)));
+        Assert.True(line.CanRepair);
+        Assert.Contains("A reason.", await Said(new(HookState.Off) { Blocked = "A reason." }));
+        Assert.False(line.CanSwitch);
+        await Said(on with { Trust = HookTrust.Trusted });
+        line.IsOn = false;
+        await Eventually(() => line.State.StartsWith("Off."));
+        Assert.Contains("remembers", line.State);
+        backend.HookProblem = new IOException("Locked");
+        line.IsOn = true;
+        await Eventually(() => line.State.Contains("settings of Codex"));
+        dialog.Close();
+    });
+
+    [Fact]
+    public void The_window_sees_that_Codex_trusts_the_entry_when_it_asks() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { ChatGpts = { ["work"] = "" }, CodexHooks = { ["work"] = new(HookState.On) { Trust = HookTrust.NeedsReview } } };
+        var model = new MainModel(backend, () => AppTests.Now);
+        await model.LoadAsync();
+        var dialog = new AnswersDialog(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+        dialog.Show();
+        var line = Assert.Single(((ItemsControl)dialog.FindName("CodexList")).Items.Cast<AnswersLine>(), l => l.Account.Name == "work");
+        await Eventually(() => line.State.Contains("skips it"));
+        backend.CodexHooks["work"] = new(HookState.On) { Trust = HookTrust.Trusted };
+        var request = AskModelTests.OfCodex("dir") with { Home = HookFile.IdOf(line.Account)! };
+        // No terminal shows it.
+        backend.Sessions = _ => [new(line.Account, request.Session, AgentState.Working, AppTests.Now)];
+        Assert.Equal(HookAnswer.None, await model.Asks.AskAsync(new(request, 0, false), default));
+        await Eventually(() => line.State.StartsWith("On. Last asked"));
+        dialog.Close();
+    });
+
+    [Fact]
+    public void A_screen_reader_hears_words_for_each_part_of_a_question() => OnWindowThread(async () =>
+    {
+        var options = new[] { new { label = "Red" }, new { label = "Blue" } };
+        foreach (var request in new[] { AskModelTests.OfCodex("dir"), AskModelTests.Request("AskUserQuestion", new { questions = new[] { new { question = "Which color?", options } } }) })
+        {
+            var window = new AskWindow(AskModel.Of(request, "work", until: AppTests.Now.AddSeconds(20), now: () => AppTests.Now)!, 0);
+            window.Show();
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+            var names = Inside<ItemsControl>(window).SelectMany(l => l.Items.Cast<object>()).Select(i => i.ToString()!).ToList();
+            Assert.NotEmpty(names);
+            Assert.All(names, n => { Assert.DoesNotContain("AskField", n); Assert.DoesNotContain("OmniGraft.App", n); });
+            window.Close();
+        }
     });
 
     [Fact]
