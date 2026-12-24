@@ -51,6 +51,15 @@ internal static class Help
           usage [<app> [<name>]] [--json]    Show how much of each limit is left.
                                              An account is read at most once a minute. Folders of other tools,
                                              added in the window under Settings, are listed by their name too
+              --watch                        Keep them open and up to date until Ctrl+C. What the app has read is used too
+              --every <minutes>              Ask an account again after this long, 5 minutes if you don't say. 1 is the least
+          check <app> <name>                 For scripts: whether an account has enough left. See the exit codes below
+              --least <percent>              What has to be left of each limit, such as 20
+              --limit <name>                 Look only at this limit, by its name in 'usage'. Otherwise at all of them but
+                                             those for one model or kind of work
+              --max-age <minutes>            How old the figures may be when they can't be read now, 10 if you don't say
+          statusline --setup                 Show how to get your limits, their pace and the cost of a session at the bottom
+                                             of Claude Code or agy, which then run this command
           tokens [<app> [<name>]]            Count the tokens used, and what they would cost through the API.
                                              Folders added in the window count too, by the name they have there.
                                              One with the same name as an account counts together with it
@@ -82,5 +91,7 @@ internal static class Help
         Exit codes: 0 worked, 1 failed, 2 the command was typed wrongly.
         'run' and 'login' return the exit code of the command they run.
         'usage' fails only when no account could be read.
+        'check' returns 0 when enough is left, 3 when less is left, and 4 when that isn't known or the figures are too
+        old. A script that goes on only after 0 is safe: omnigraft check claude work --least 20 && npm run agent
         """;
 }
