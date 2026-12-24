@@ -1088,7 +1088,7 @@ internal sealed partial class MainModel : Observable
     private void Record(AccountRow row)
     {
         if (!Settings.KeepHistory || row.LastSuccess is not { } read) return;
-        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast)).ToList());
+        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast, PersonOf(row))).ToList());
         Save(() => backend.AddHistory(account, readings));
     }
 
@@ -1218,9 +1218,12 @@ internal sealed partial class MainModel : Observable
     internal static IReadOnlyList<AccountRow> PastsOf(AccountRow row) => row.Shares is null && row.Joined.Count > 0 ? row.Joined : [row];
     /// Whether a reading that HistoryAsync gave still belongs there, as somebody else can have signed in since.
     internal static bool IsPastOf(AccountRow row, LimitReading reading) => PastsOf(row).Any(r => IsFrom(r, row, reading));
-    /// Marks are different at each entry. Without one it isn't certain whose it is, so that only counts at the entry itself.
+    private static string? PersonOf(AccountRow row) => Figures.Mark(row.Account, row.ReadAs?.Who);
+    /// Marks are different at each entry. Two people of one organisation differ only in Person. Without that it isn't certain whose
+    /// a reading is, so it only counts at the entry itself.
     private static bool IsFrom(AccountRow read, AccountRow row, LimitReading reading) =>
-        read.LastSuccess is not null && reading.Source == read.Source && reading.Who == read.WhosePast && (read == row || reading.Who is not null);
+        read.LastSuccess is not null && reading.Source == read.Source && reading.Who == read.WhosePast
+        && (reading.Person is { } person && PersonOf(read) is { } its ? person == its : read == row);
 
     /// The past readings of the person and organisation whose figures the row shows, and of the sign-in they were read with. The oldest first.
     public async Task<IReadOnlyList<LimitReading>> HistoryAsync(AccountRow row)

@@ -397,6 +397,30 @@ public sealed class SameClaudeTests
     }
 
     [Fact]
+    public async Task The_history_of_a_colleague_who_used_the_entry_before_is_nobody_elses()
+    {
+        // Both belong to one organisation, which is all that Who says.
+        backend.Organisation = "org";
+        backend.Source = LimitSource.App;
+        SignedIn("default", Own);
+        SignedIn("work", Team);
+        backend.Limits["work"] = Has(80);
+        var model = await Loaded();
+        SignedIn("work", OwnElsewhere);
+        backend.Limits["work"] = Has(30);
+        clock.Now += TimeSpan.FromMinutes(4);
+        await model.RefreshOneAsync(Row(model, "work"));
+        async Task<List<double>> Past(string name) => (await model.HistoryAsync(Row(model, name))).Where(r => r.Name == "5-hour").Select(r => r.Left).ToList();
+        Assert.Equal("Also used by “work”.", Row(model, "Default").SharedText);
+        Assert.Equal([50, 30], await Past("Default"));
+        Assert.Equal([50, 30], await Past("work"));
+        // A reading from before 0.7.0 doesn't say which of the two it is of, so it stays where it was made.
+        backend.History["work"] = [.. backend.History["work"].Select(r => r with { Person = null })];
+        Assert.Equal([50], await Past("Default"));
+        Assert.Equal([80, 50, 30], (await Past("work")).OrderDescending());
+    }
+
+    [Fact]
     public async Task Readings_that_name_nobody_stay_in_the_history_of_the_entry_that_made_them()
     {
         SignedIn("default", null, Nameless);

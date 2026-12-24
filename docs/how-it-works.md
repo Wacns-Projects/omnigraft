@@ -250,7 +250,7 @@ Claude entries are joined only when it is certain, from what is saved on this PC
 What counts is the sign-in an entry's limits were read with, not the other one it may have. Entries that can't be matched stay
 apart, and the details say that OmniGraft can't tell. The average over all entries then says so too, and
 counts what is known to be one allowance once. Each entry of Claude is still read by itself, keeps its own notifications and levels, and says when its own check fails.
-All joined entries show the newest reading of any of them, with its time, also when another one's check has failed since. **Limits in detail** then draws what each of them has read, but readings with Claude Code's sign-in only at the entry that made them, as nothing says whose they were.
+All joined entries show the newest reading of any of them, with its time, also when another one's check has failed since. **Limits in detail** then draws what each of them has read, but readings with Claude Code's sign-in only at the entry that made them, as nothing says whose they were. The same goes for readings from before 0.7.0, which name only the organisation.
 When a reading comes in, OmniGraft looks at the saved sign-ins of the other joined entries again. Once one is of another account, they part, and figures that are certainly of the account before are taken away. `omnigraft usage` lists each.
 An entry with its checks off isn't compared.
 
@@ -269,7 +269,7 @@ The same window draws the past of a limit over 24 hours, or 7, 30 or 90 days. Om
 each time it reads an account, and never reads one for it. `omnigraft usage` adds nothing. Each account
 has a file in `history` with a line for each limit: the time, the limit's name, the percentage left, when
 it resets, which sign-in was used and a short code of the person, and of their ChatGPT
-workspace, or of the Claude organisation. No email address, name,
+workspace, or of the Claude organisation, and from 0.7.0 one of the Claude account. No email address, name,
 plan or money is in it. A limit that didn't change gets a line about once an hour, so a longer gap means that nothing
 was read. A reset is marked at the time the service gave, or at the first reading with clearly more left
 when it came early.
