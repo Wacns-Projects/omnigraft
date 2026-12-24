@@ -127,6 +127,14 @@
     </Style.Triggers>
   </Style>
 
+  <!-- What the mark on the bars below is. Once for each place, above them. Nothing is shown without a MarkKey. -->
+  <DataTemplate DataType="{x:Type local:MarkKey}">
+    <DockPanel Margin="2,0,0,12">
+      <Rectangle DockPanel.Dock="Left" Width="2" Height="12" Margin="0,2,8,0" VerticalAlignment="Top" Fill="{DynamicResource TextFillColorPrimaryBrush}" />
+      <TextBlock Text="{Binding Text, Mode=OneWay}" Style="{StaticResource Quiet}" AutomationProperties.Name="{Binding Spoken, Mode=OneWay}" />
+    </DockPanel>
+  </DataTemplate>
+
   <DataTemplate x:Key="RingLimit">
     <StackPanel Orientation="Horizontal" Margin="0,4,20,4">
       <Grid Width="48" Height="48">
@@ -174,9 +182,9 @@
       <TextBlock DockPanel.Dock="Bottom" Text="{Binding Resets}" Style="{StaticResource Quiet}" />
       <Grid>
       <ProgressBar Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}"
-                   AutomationProperties.Name="{Binding Spoken}" />
-      <!-- Where even use would be by now. The forecast says the same in words. -->
-      <Grid Visibility="{Binding ShowsPace, Converter={StaticResource Shown}}" ToolTip="Even use would be here by now">
+                   AutomationProperties.Name="{Binding SpokenWithMark}" />
+      <!-- Where even use would be by now. A MarkKey above the bars says so in words. -->
+      <Grid Visibility="{Binding ShowsPace, Converter={StaticResource Shown}}" Background="Transparent" ToolTip="{Binding EvenUse}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="{Binding BeforePace}" />
           <ColumnDefinition Width="Auto" />
@@ -198,9 +206,9 @@
       </Grid.ColumnDefinitions>
       <TextBlock Text="{Binding Name}" FontSize="12" Margin="0,0,12,0" />
       <ProgressBar Grid.Column="1" Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}"
-                   AutomationProperties.Name="{Binding Spoken}" />
-      <!-- Where even use would be by now. The forecast says the same in words. -->
-      <Grid Grid.Column="1" Visibility="{Binding ShowsPace, Converter={StaticResource Shown}}" ToolTip="Even use would be here by now">
+                   AutomationProperties.Name="{Binding SpokenWithMark}" />
+      <!-- Where even use would be by now. A MarkKey above the bars says so in words. -->
+      <Grid Grid.Column="1" Visibility="{Binding ShowsPace, Converter={StaticResource Shown}}" Background="Transparent" ToolTip="{Binding EvenUse}">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="{Binding BeforePace}" />
           <ColumnDefinition Width="Auto" />

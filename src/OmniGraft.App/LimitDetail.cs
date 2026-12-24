@@ -33,7 +33,7 @@ internal static class LimitDetail
     private static string? Pace(Limit limit, Settings settings, DateTimeOffset read, DateTimeOffset now)
     {
         if (Forecast.EvenPace(limit, read) is not { } even) return null;
-        var text = $"Even use would be at {(settings.ShowUsed ? Wording.Used(even) : Wording.Left(even))}.";
+        var text = MarkKey.EvenUse(even, settings.ShowUsed) + ".";
         return Forecast.RunsOut(limit, read) is { } end ? end > now ? $"{text} At this pace it runs out about {Wording.When(end, now)}." : text
             : Forecast.Lasts(limit, read) ? $"{text} At this pace it lasts until the reset." : text;
     }

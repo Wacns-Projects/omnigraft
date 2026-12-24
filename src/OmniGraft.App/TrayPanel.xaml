@@ -143,6 +143,7 @@
             <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Margin="0,4,0,0" />
           </StackPanel>
           <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Margin="2,8,0,20" Visibility="Collapsed" />
+          <ContentControl x:Name="BarKey" Focusable="False" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
         </StackPanel>
       </ScrollViewer>

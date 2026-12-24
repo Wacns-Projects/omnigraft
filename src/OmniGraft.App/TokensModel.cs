@@ -43,7 +43,7 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
     public string AsOf { get; init; } = "";
     /// What is left or used of the limit, in words.
     public string LimitText => Read is { } read ? read.LeftText + AsOf : "Not known";
-    public string LimitSpoken => $"{Name} limit, {LimitText}";
+    public string LimitSpoken => $"{Name} limit, {LimitText}{Read?.SpokenMark}";
     public string Under => string.Join(", ", new[] { Apps, Detail }.Where(t => t.Length > 0));
     public bool Opens => Chat.Length > 0;
     public string OpenText => $"Show the replies of {Name}, {Detail}";
@@ -320,13 +320,15 @@ internal sealed class TokensModel : Observable
     public IReadOnlyList<TokenLine> SinceReset { get; private set; } = [];
     public bool HasReset => SinceReset.Count > 0;
     public IReadOnlyList<LimitGroup> LimitGroups { get; private set; } = [];
-    public string LimitsNote => $"A bar is the limit itself, as last read. {(SinceReset.Any(l => l.Read is { ShowsPace: true }) ? "The line across it is where even use would be. " : "")}"
-        + "Tokens and prices count the chats on this PC, whoever was signed in. The limit also counts use on other devices and in the apps.";
+    public string LimitsNote => $"A bar shows how much of the limit is {(SinceReset.Any(l => l.Read is { ShowsUsed: true }) ? "used" : "left")}, as last read. Below it are the tokens counted on this PC since the reset, whoever was signed in, and their estimated API price, which is not a bill. "
+        + "The limit also counts use on other devices and in the apps.";
+    public MarkKey? LimitsMark => MarkKey.For(SinceReset.Select(l => l.Read));
 
     /// The last 30 days of each account beside the price of its plans. They follow the account, but neither the period nor the filter, because a plan is paid by the month and for every model.
     public IReadOnlyList<PlanLine> Plans { get; private set; } = [];
-    public string PlansScale => Plans.All(p => p.Times is null) ? "" : "The line across each bar marks the plan price, 100%."
+    public string PlansScale => Plans.All(p => p.Times is null) ? "" : "The plan price, 100%. A bar going past it means the same use would cost more through the API than your plan."
         + (Plans.Any(p => p.Times > p.Scale) ? $" A bar with an arrow goes on past {PlanValue.Most * 100:0}%." : "");
+    public MarkKey? PlansMark => PlansScale.Length > 0 ? new(PlansScale) : null;
     /// Which accounts were used without a price to compare with, or why the list of subscriptions can't be read.
     public string PlansNote { get; private set; } = "";
     public bool HasPlans => IsOn && (Plans.Count > 0 || PlansNote.Length > 0);
@@ -665,7 +667,7 @@ internal sealed class TokensModel : Observable
         SinceReset = SinceReset.Select(l => read[(l.Owner, l.Limit)].FirstOrDefault() is { } w ? l with { Read = w.Read, AsOf = w.AsOf } : l).ToList();
         shownWindows = running;
         GroupLimits();
-        foreach (var name in new[] { nameof(SinceReset), nameof(LimitGroups), nameof(LimitsNote) }) Changed(name);
+        foreach (var name in new[] { nameof(SinceReset), nameof(LimitGroups), nameof(LimitsNote), nameof(LimitsMark) }) Changed(name);
     }
 
     private void GroupLimits() => LimitGroups = SinceReset.GroupBy(l => l.Owner).Select(g => new LimitGroup(g.Key, g.First().Provider!.Value, g.ToList())).ToList();

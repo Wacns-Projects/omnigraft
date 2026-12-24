@@ -58,6 +58,8 @@
 
           <StackPanel>
             <TextBlock Text="Limits" Style="{StaticResource PaneHeading}" />
+            <!-- Only when the one above the list can’t be seen. -->
+            <ContentControl x:Name="BarKey" Focusable="False" />
             <ItemsControl ItemsSource="{Binding Limits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" AutomationProperties.Name="Limits" />
             <TextBlock Text="{Binding Outlook}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Outlook, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />

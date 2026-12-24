@@ -332,6 +332,7 @@
           </StackPanel>
           <TextBlock Text="Every app is hidden. Choose in Settings which ones to show." Style="{StaticResource Quiet}" Margin="2,0,0,16"
                      Visibility="{Binding HidesEverything, Converter={StaticResource Shown}}" />
+          <ContentControl x:Name="BarKey" Focusable="False" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
           <!-- In the list, so that large text doesn't push the accounts away. -->
           <Border Margin="0,0,0,24" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"

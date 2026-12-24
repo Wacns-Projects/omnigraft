@@ -39,7 +39,9 @@ internal partial class AccountsPage : AppPage
             ShowFilters();
             // It was removed, or its app was hidden.
             if (chosen is not null && !model.Groups.Any(g => g.Listed.Contains(chosen))) Choose(null);
+            ExplainMark();
         };
+        ExplainMark();
         model.RefreshAnswered += () => MainWindow.Announce(RefreshText);
     }
 
@@ -107,6 +109,18 @@ internal partial class AccountsPage : AppPage
         Grid.SetColumnSpan(RefreshText, span);
         RefreshText.HorizontalAlignment = below ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         RefreshText.Margin = below ? new(0, 4, 0, 0) : new(16, 4, 12, 0);
+        ExplainMark();
+    }
+
+    /// Says what the mark on the bars is, once: above the list, or beside it where that can't be seen or has no bars.
+    private void ExplainMark()
+    {
+        var rows = model.Groups.SelectMany(g => g.Listed).ToList();
+        var key = MarkKey.For(rows.Where(r => r.IsFolded).Select(r => r.Tightest).Concat(model.Rings ? [] : rows.Where(r => !r.IsFolded).SelectMany(r => r.Limits)));
+        BarKey.Content = key;
+        Pane.BarKey.Content = chosen is not null && (key is null || IsCovered) ? MarkKey.For(chosen.Limits) : null;
+        // The details lie over a part of it then and say the same. Its room stays, so the list doesn't move.
+        BarKey.Visibility = Pane.BarKey.Content is null ? Visibility.Visible : Visibility.Hidden;
     }
 
     private bool IsCovered => chosen is not null && PaneColumn.Width.Value == 0;
@@ -220,7 +234,7 @@ internal partial class AccountsPage : AppPage
     private async void CloseStray(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.CloseStrayAsync();
     private void KeepStray(object sender, RoutedEventArgs e) => model.ClaudeUpdates.KeepStray();
 
-    private void Fold(object sender, RoutedEventArgs e) => Row(sender).Fold();
+    private void Fold(object sender, RoutedEventArgs e) { Row(sender).Fold(); ExplainMark(); }
     private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();
     private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
 

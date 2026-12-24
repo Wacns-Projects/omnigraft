@@ -373,7 +373,7 @@ public sealed partial class TokensWindowTests
         var reads = backend.Reads.Count;
         (string, double, string, string)[] Lines() => model.SinceReset.Select(l => (l.Limit, l.Read!.Bar, l.LimitText, l.Tokens)).ToArray();
         Assert.Equal([("5-hour", 8, "Low: 8% left", "1 K"), ("Weekly", 72, "72% left", "1 K")], Lines());
-        Assert.Equal("Claude: work, Weekly limit, 72% left", model.SinceReset[1].LimitSpoken);
+        Assert.StartsWith("Claude: work, Weekly limit, 72% left, even use would be at ", model.SinceReset[1].LimitSpoken);
         // As chosen in Settings, once the page looks again.
         main.ShowUsed = true;
         await model.LookAgainAsync();
