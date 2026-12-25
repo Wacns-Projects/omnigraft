@@ -52,7 +52,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
+            if (IsVisible) { ShowTrayChoices(); ShowMiniScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
             Keep();
             LogProblem.Text = "";
         };
@@ -68,7 +68,8 @@ internal partial class SettingsPage : AppPage
         };
         model.KeepAnswered += () => MainWindow.Announce(KeepState);
         model.NamesChanged += ShowTrayChoices;
-        Closed += (_, _) => model.NamesChanged -= ShowTrayChoices;
+        model.ScreensChanged += ShowMiniScreens;
+        Closed += (_, _) => { model.NamesChanged -= ShowTrayChoices; model.ScreensChanged -= ShowMiniScreens; };
         model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
         SizeChanged += (_, _) => Fit();
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
@@ -172,6 +173,14 @@ internal partial class SettingsPage : AppPage
     {
         TrayChoice.ItemsSource = model.TrayChoices;
         TrayChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+    }
+
+    /// Screens can come and go, also while the page is open.
+    private void ShowMiniScreens()
+    {
+        MiniScreenLine.GetBindingExpression(VisibilityProperty)?.UpdateTarget();
+        MiniScreenChoice.ItemsSource = model.MiniScreens;
+        MiniScreenChoice.GetBindingExpression(Selector.SelectedItemProperty)?.UpdateTarget();
     }
 
     /// The page as it opens for the settings of agents.

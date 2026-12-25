@@ -88,6 +88,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
             }
         }
         yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini), "small show hide");
+        if (model.GoToRings is { } go) yield return new(new("\uE765", "Go to the rings", "At the edge of the screen. Escape goes back", go), "mini window edge panel keyboard");
         yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");
         if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");

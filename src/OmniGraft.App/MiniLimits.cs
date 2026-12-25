@@ -42,10 +42,13 @@ internal static class MiniLimits
     /// An entry can show the limits of others that are signed in to the same account.
     private static HashSet<string> Keys(MainModel model, AccountRow row) => model.Rows.Where(r => r == row || r.StandsAt == row).Select(r => MainModel.Key(r.Account)).ToHashSet();
 
-    public static IReadOnlyList<MiniAccount> Of(MainModel model)
+    public static IReadOnlyList<MiniAccount> Of(MainModel model) => [.. Rows(model).Select(r => r.Shown)];
+
+    /// For every form of the mini window.
+    internal static IReadOnlyList<(AccountRow Row, MiniAccount Shown)> Rows(MainModel model)
     {
         var picked = Picked(model);
-        var all = new List<MiniAccount>();
+        var all = new List<(AccountRow, MiniAccount)>();
         foreach (var row in Listed(model))
         {
             var keys = Keys(model, row);
@@ -53,7 +56,7 @@ internal static class MiniLimits
             if (picked.Count > 0 ? wanted.Count == 0 : row.SignIn is { SignedIn: false }) continue;
             var limits = picked.Count == 0 ? Lowest(row) is { } lowest ? [lowest] : [] : row.AllLimits.Zip(row.Chosen).Where(l => wanted.Contains(l.Second.Limit.Name)).Select(l => l.First).ToList();
             var (note, details) = Note(row, limits.Count > 0, wanted, model.Now);
-            if (limits.Count > 0 || note.Length > 0) all.Add(new(row.Account.Provider, row.Letter, row.Colour, NameOf(row), limits, note, details));
+            if (limits.Count > 0 || note.Length > 0) all.Add((row, new(row.Account.Provider, row.Letter, row.Colour, NameOf(row), limits, note, details)));
         }
         return all;
     }

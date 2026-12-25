@@ -14,7 +14,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 | **Agents** | Sessions that are open now, and answering them |
 | **Subscriptions** | The person's own list of plans and payments |
 | **Settings** | Choices that are made once, in categories. **Storage** there shows what takes the space and frees it, as Windows' own settings do. **Help and about** is the last category: reporting a problem, the version, the source, the licence and credits |
-| **Mini window** | A few limits that stay on screen beside other programs. Nothing to do there but choose them |
+| **Mini window** | A few limits that stay on screen beside other programs, in one of two forms: a small window, or rings at the edge of the screen. Nothing to do there but choose them |
 
 - **Something to do with one account** goes in the list in `AccountsPage.MakeActions`, with a group: Open, Limits, Account, Arrange or Remove. It is then in the menu and in the details pane by itself.
 - **Something to do with several accounts** goes in the list in `AccountsPage.StartSeveral`, in the same groups and with the same words as for one, and only when it makes sense for many. `SeveralWork` does it, one account after another.
@@ -63,6 +63,25 @@ Decide the place before building. A feature without a fitting group gets a new g
 - A message goes away by itself after 8 seconds. What would be lost with it, such as words that couldn't be typed, stays until the person copies or closes it.
 - What takes longer than usual says so, says what happens next, and can be cancelled. Escape is taken from other apps only for as long as is usual.
 
+## The rings at the edge
+
+- They are the mini window in another form, never beside it: one switch, one choice of limits, one line in the menu. What both need goes in `MiniLimits`, and a third form would be another value of `MiniForm`.
+- One ring for each account, 40 wide, in the order of the list. In it stands the square of the account, and below it the figure. A line parts one app from the next. The ring is the lowest of the limits that the mini window shows.
+- A state is told by its form and a sign, and colour only adds to that, as amber and red look alike to many people:
+
+| State | Ring | Below it |
+|---|---|---|
+| Figures of now | A thick arc in the accent colour, or amber | The figure |
+| Low | A thick red arc | The caution sign and the figure, semi-bold |
+| Used up | Empty, or full where used is shown | “Used up”, semi-bold |
+| Old, whenever the list says “As of” | A thin grey arc | A clock and the figure, grey |
+| Unknown | A dashed circle without an arc | “?”, and the details say why |
+
+- Only nothing looks empty and only everything looks full, as with the icons by the clock. The figure keeps to that too: “<1%” or “>99%”, by the one rule in `Wording.Figure`. Unlike there, an old figure keeps its arc, because there is room to say that it is old.
+- Details open beside a ring after the mouse has rested on it, or with the keyboard: the name, how old the figures are, every limit with its reset, and which entries share them. They have no mark for even use. They stay open while the mouse goes to them and while figures change, and go with their ring when the list scrolls. When they are higher than the screen, they scroll, with a bar at the side, by the wheel or with Page Up and Page Down. The note in them is a message that can be copied, and they stay while its menu is open (`Messages.MenuIsOpen`).
+- It takes no more room than it needs: in the middle of the edge, beside the taskbar. It can slide away to a handle of 12 by 72, and is gone while a program fills that screen. What doesn't fit is counted (“+5”), with the caution sign if one of those is low or used up.
+- It never takes the keyboard by itself, not even when it is clicked. **Go to the rings** in the menu of the icon by the clock and in the palette gives it the keyboard, and Escape gives it back.
+
 ## The icons by the clock
 
 - One icon at first, and at most four. Several each have a letter of their own, the first of the person’s own initials where that is free, which the words under the mouse explain. While names are hidden, an icon has the number of its account, and a letter of its app where that number is taken or there is none. It never has the number of another account.
@@ -84,6 +103,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 | File | Style or control | When to use it |
 |---|---|---|
 | `Styles.xaml` | `AppBar` | A share compared with other lines, in the colour of its app, or in the accent colour without one |
+| `Ring.cs` | `Ring` | A share of one whole as a circle. `ArcThickness` is for a figure that is old, `IsDashed` for one that isn’t known |
 | `Styles.xaml`, `MarkKey.cs` | `MarkKey` | What the mark on the bars below it is. Put it in a `ContentControl`; without one, nothing is shown |
 | `SettingStyles.xaml`, `SettingLine.cs` | `SettingCategory`, `SettingCard` | A subject of Settings, and a group of choices in it. The card has a heading and can have a note |
 | | `SettingLine` | One choice: a name with its key, a short note, and the control on the right. `Below` is for what needs the full width |
@@ -92,7 +112,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 | `AccountMark.cs` | `AccountMark` | The square of an account, wherever one is shown |
 | | `ColourStripe` | One of the colours of accounts, beside its name in a choice |
 | `Finding.xaml`, `Finding.cs` | `FoundList`, `FindList` | What fits the words in a box above it: a name, its place, and why it fits when neither says so: the choice, sentence, button or tag with the word, or the other word itself. The keyboard stays in the box, the arrows choose, and Enter goes there when it is let go. A screen reader always hears the chosen line |
-| `Messages.cs` | `Messages.IsMessage` | A message can be copied by a right click and with Ctrl+Shift+C. A text with `AutomationProperties.LiveSetting` is one by itself. Read a new one out with `MainWindow.Announce` and nothing else, as that also makes it the newest for the key, or set `Messages.Announces` on a text that changes by a binding. That raises nothing while the text is off screen: a notification says it then, so nothing is heard twice. Mark other errors with it, such as a note in a row, and they become the newest when they change, without being read out. For the note of a `SettingLine` there is `NoteIsMessage`. Look-ups nobody asked for announce only a problem. Something written in two texts, such as a title and what is under it, sets `Messages.Copies` on both and `IsMessage` on the first, so that it is copied as a whole. A list that writes its rows anew gives the answer in a row its age back with `Messages.GiveAge`. Never add a copy button for a message. Hiding or showing names goes through `Messages.Rewrite`: what it changes keeps its age and isn’t read out again. What is copied goes through `HiddenNames.Copied` last, whatever stands on screen |
+| `Messages.cs` | `Messages.IsMessage` | A message can be copied by a right click and with Ctrl+Shift+C. A text with `AutomationProperties.LiveSetting` is one by itself. Read a new one out with `MainWindow.Announce` and nothing else, as that also makes it the newest for the key, or set `Messages.Announces` on a text that changes by a binding. That raises nothing while the text is off screen: a notification says it then, so nothing is heard twice. Mark other errors with it, such as a note in a row, and they become the newest when they change, without being read out. For the note of a `SettingLine` there is `NoteIsMessage`. Look-ups nobody asked for announce only a problem. Something written in two texts, such as a title and what is under it, sets `Messages.Copies` on both and `IsMessage` on the first, so that it is copied as a whole. A list that writes its rows anew gives the answer in a row its age back with `Messages.GiveAge`. Its menu closes by itself when the person clicks or goes on in another program, as windows that never take the keyboard aren’t told of that. What stands in a popup that is open over a window counts as in that window. Never add a copy button for a message. Hiding or showing names goes through `Messages.Rewrite`: what it changes keeps its age and isn’t read out again. What is copied goes through `HiddenNames.Copied` last, whatever stands on screen |
 | `CachesDialog.xaml` | `CachesDialog` | The question before files are deleted: what goes, its size, and what is lost with it, each with a box. It starts at Cancel. Its title and text come from a `DeleteQuestion`. A line with `IsOnlyShown` has no box and stands below, under **These stay**, so that a page needs only one line and one button for a long list of small things |
 | `TagChips.cs` | `TagChips` | The person's own tags, on one line |
 | `SeveralPane.xaml` | `SeveralPane` | What can be done with the accounts chosen in the list, with the answers |

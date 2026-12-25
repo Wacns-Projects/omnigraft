@@ -205,6 +205,27 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void The_notes_of_the_small_window_can_be_copied() => OnWindowThread(async () =>
+    {
+        var model = await Demo();
+        var window = new MiniWindow(model) { Left = -20_000, Top = 0 };
+        window.Show();
+        await Settle(window);
+        messagesCopied = [];
+        var note = MiniLimits.Of(model).First(a => a.Note.Length > 0).Note;
+        Assert.True(RightClick(Inside<TextBlock>(window).First(t => t.Text == note)));
+        Messages.CloseMenu();
+        await PressCopy(window);
+        Assert.Equal([note], messagesCopied);
+        foreach (var app in Enum.GetValues<Provider>()) model.Show(app, false);
+        model.ShowUsage();
+        await Settle(window);
+        await PressCopy(window);
+        Assert.Equal(MiniLimits.WhyNone(model), messagesCopied[^1]);
+        window.Close();
+    });
+
+    [Fact]
     public void The_list_of_the_small_window_can_be_reached_with_the_keyboard() => OnWindowThread(async () =>
     {
         var window = new MiniWindow(await Demo()) { Left = -20_000, Top = 0 };

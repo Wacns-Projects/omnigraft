@@ -202,6 +202,8 @@ internal sealed class Tray : IDisposable
         items.Clear();
         items.Add("Show OmniGraft", null, (_, _) => show());
         items.Add(new Forms.ToolStripMenuItem("Mini window", null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
+        // Nothing else brings the keyboard there.
+        if (model.GoToRings is { } go) items.Add("Go to the rings", null, (_, _) => go());
         // Here too, as it is wanted just before a screen is shared, whatever window is open.
         items.Add(new Forms.ToolStripMenuItem("Hide names and emails", null, (_, _) => model.HideNames = !model.HideNames) { Checked = model.HideNames });
         // The bar can only be clicked, so what it offers is here for the keyboard too.

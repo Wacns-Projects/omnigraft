@@ -79,9 +79,15 @@
             <local:TrayIconBox x:Name="TrayIconBox" />
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
           </local:SettingCard>
-          <local:SettingCard Heading="Mini window">
-            <local:SettingLine Text="Keep a small window with limits on screen" Words="mini widget overlay always on top floating" Note="Also in the menu of the icon by the clock">
+          <local:SettingCard x:Name="MiniCard" Heading="Mini window">
+            <local:SettingLine Text="Keep limits on screen" Words="mini small window widget overlay always on top floating" Note="Also in the menu of the icon by the clock">
               <CheckBox x:Name="MiniChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowMini}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Show the mini window as" Words="edge panel ring circle gauge side sidebar dock" Note="At the edge, each account has a ring for its lowest limit">
+              <ComboBox x:Name="MiniFormChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.MiniForms}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding MiniForm}" />
+            </local:SettingLine>
+            <local:SettingLine x:Name="MiniScreenLine" Text="Screen of the rings" Words="monitor display" Visibility="{Binding OffersMiniScreen, Mode=OneWay, Converter={StaticResource Shown}}">
+              <ComboBox x:Name="MiniScreenChoice" Style="{StaticResource Choice}" ItemsSource="{Binding MiniScreens, Mode=OneTime}" DisplayMemberPath="Value" SelectedItem="{Binding MiniScreen}" />
             </local:SettingLine>
             <local:SettingLine Text="Limits in the mini window" Note="The lowest of each account, unless you choose others">
               <Button Content="Choose…" Click="ChooseMiniLimits" AutomationProperties.Name="Choose the limits in the mini window" />

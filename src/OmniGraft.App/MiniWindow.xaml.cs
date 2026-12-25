@@ -95,26 +95,27 @@ internal partial class MiniWindow : Window
     }
 
     /// Keeps it on screen for as long as the person wants it there. OmniGraft's own end closes it without a word about that.
-    public static void Follow(MainModel model, Func<bool> quitting)
+    public static void Follow(MainModel model, Func<bool> quitting, Action<AccountRow?>? show = null, Action? choose = null)
     {
-        MiniWindow? mini = null;
+        Window? mini = null;
         void Look()
         {
-            if (quitting() || model.ShowMini == mini is not null) return;
-            if (mini is { } old)
+            if (quitting()) return;
+            // In one form at a time.
+            if (mini is { } old && (!model.ShowMini || model.MiniIsAtEdge != old is EdgeWindow))
             {
                 mini = null;
                 old.Close();
-                return;
             }
-            mini = new(model);
+            if (!model.ShowMini || mini is not null) return;
+            mini = model.MiniIsAtEdge ? new EdgeWindow(model, show, choose) : new MiniWindow(model);
             mini.Closing += (_, _) =>
             {
                 if (quitting() || mini is null) return;
                 mini = null;
                 model.ShowMini = false;
             };
-            mini.Open();
+            if (mini is EdgeWindow edge) edge.Open(); else ((MiniWindow)mini).Open();
         }
         model.PropertyChanged += (_, _) => Look();
         Look();

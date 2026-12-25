@@ -22,7 +22,7 @@ internal partial class MainWindow
         if (inStrip) Announce(MessageText);
     });
 
-    /// The list of accounts with the details of one.
+    /// The list of accounts with the details of one. A search or filter that leaves it out ends.
     internal void ShowAccount(AccountRow row)
     {
         GoTo(Place.Accounts);

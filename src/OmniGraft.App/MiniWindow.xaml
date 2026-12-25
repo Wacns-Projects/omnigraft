@@ -42,7 +42,7 @@
             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" AutomationProperties.HeadingLevel="Level2" />
           </DockPanel>
           <ItemsControl ItemsSource="{Binding Limits}" Focusable="False" />
-          <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" AutomationProperties.HelpText="{Binding Details}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding Note}" local:Messages.IsMessage="True" Style="{StaticResource Quiet}" AutomationProperties.HelpText="{Binding Details}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
         </StackPanel>
       </DataTemplate>
     </ResourceDictionary>
@@ -71,7 +71,7 @@
     <!-- By itself, Tab passes a list by, and nothing in it takes the keyboard. -->
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="True" AutomationProperties.Name="Limits">
       <StackPanel Margin="12,12,12,0">
-        <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Margin="0,0,0,8" />
+        <TextBlock x:Name="Nothing" local:Messages.IsMessage="True" Style="{StaticResource Quiet}" Margin="0,0,0,8" />
         <ItemsControl x:Name="List" Focusable="False" Grid.IsSharedSizeScope="True" />
       </StackPanel>
     </ScrollViewer>

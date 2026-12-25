@@ -59,6 +59,14 @@ internal static class KeyList
                 new("Enter", "Show the whole step, or less of it"),
             ]),
         ]);
+        if (model.GoToRings is not null) all.Add(("In the rings at the edge",
+        [
+            new("Ctrl+K, Go to the rings", "Give them the keyboard. It is in the menu of the icon by the clock too"),
+            new("Up, Down", "Go to another account and see its limits"),
+            new("Page Up, Page Down", "Read on, when its limits don’t fit"),
+            new("Enter", "Show the account in OmniGraft"),
+            new("Escape", "Go back to where you were"),
+        ]));
         List<KeyLine> everywhere = [];
         if (model.UsageKey.Works) everywhere.Add(new(model.UsageKey.Text, "Show your usage. You choose it in Settings, Look"));
         if (model.Dictation.Works) everywhere.Add(new($"Hold {model.Dictation.Key}", "Type what you say. You choose it in Settings, Dictation"));
