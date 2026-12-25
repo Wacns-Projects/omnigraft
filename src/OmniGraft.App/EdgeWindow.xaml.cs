@@ -42,7 +42,13 @@ internal partial class EdgeWindow : Window
         (this.model, this.show, this.choose) = (model, show, choose);
         InitializeComponent();
         WindowFamily.KeepOnTop(this, OnTop.Limits);
-        foreach (var part in new FrameworkElement[] { Root, Card }) part.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        TextSize.Follow(this, Root, _ =>
+        {
+            // In a window of their own. They would open anew beside another place.
+            HideDetails();
+            Card.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+            Later(Place);
+        });
         List.ItemsSource = lines;
         Fill();
         Dress();
@@ -122,13 +128,22 @@ internal partial class EdgeWindow : Window
         look.Start();
     }
 
+    private void Appear()
+    {
+        Show();
+        // Windows makes no new window as narrow as this, and only lets it become so once it was shown. That can be long after it was opened.
+        SizeToContent = SizeToContent.Manual;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        Place();
+    }
+
     /// Gone while a program fills that screen, unless the person has just asked for it.
     internal void Look()
     {
         if (!isOpen) return;
         var hides = !IsActive && FullScreen.Fills(Screen.Whole);
         if (hides && IsVisible) { HideDetails(); Hide(); }
-        else if (!hides && !IsVisible) Show();
+        else if (!hides && !IsVisible) Appear();
         Place();
     }
 
@@ -326,7 +341,7 @@ internal partial class EdgeWindow : Window
 
     private void Go()
     {
-        if (!IsVisible) Show();
+        if (!IsVisible) Appear();
         Activate();
     }
 

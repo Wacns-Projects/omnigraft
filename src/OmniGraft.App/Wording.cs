@@ -45,8 +45,10 @@ internal static class Wording
         return $"{count:0} {unit}{(count == 1 ? "" : "s")}";
     }
 
-    /// Dates as the date boxes show and read them: in the Gregorian calendar, also where Windows uses another one.
-    public static DateTimeFormatInfo Dates
+    /// Dates as the date boxes show and read them: in the Gregorian calendar, also where Windows uses another one. Times with them have the chosen clock.
+    public static DateTimeFormatInfo Dates => ClockTime.Chosen(Gregorian);
+
+    private static DateTimeFormatInfo Gregorian
     {
         get
         {
@@ -71,7 +73,7 @@ internal static class Wording
     {
         culture ??= CultureInfo.CurrentCulture;
         at = Here(at, now);
-        var time = at.ToString("t", culture);
+        var time = ClockTime.Text(at, culture);
         return (at.Date - now.Date).Days switch
         {
             0 => time,
@@ -117,7 +119,7 @@ internal static class Wording
     {
         culture ??= CultureInfo.CurrentCulture;
         time = Here(time, now);
-        var clock = time.ToString("t", culture);
+        var clock = ClockTime.Text(time, culture);
         return (now.Date - time.Date).Days switch
         {
             0 => clock,

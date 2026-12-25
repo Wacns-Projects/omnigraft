@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.12
+
+- Choose the accent colour under **Settings > Look > Theme and colours**: that of Windows, or blue, teal, violet or grey.
+- Turn on **Colours that are easier to tell apart** in the same place. Limits, charts and the squares of the apps then differ more, also for people who see little red, green or blue. An example beside it shows how they look.
+- Make everything larger or smaller, from 80% to 200%, with **Zoom** in **Settings > Look** or with Ctrl+Plus, Ctrl+Minus and Ctrl+0. It comes on top of the text size of Windows, up to 225% for both together, and windows that are open follow at once.
+  Ctrl+0 can no longer be chosen for something else. If you had, that has its original key again, or none if something else has that key by now or the page is hidden. The list of keyboard shortcuts says so.
+- Show times in 12 or 24 hours, whatever Windows has, everywhere in OmniGraft. The command line and exported tables keep 24 hours.
+- With a high contrast theme of Windows, the empty part of a bar and ring shows again, and so do the days without use in the activity calendar. The chosen page, plain bars and the sign of a working agent stand out.
+- If a saved window is smaller than larger text allows, it no longer opens partly off the screen.
+- The rings at the edge take no more room than they need. They stood in a panel about twice as wide.
+- Choices in Settings are no longer cut off with large text in a narrow window.
+
 ## 0.7.11
 
 - Hide the pages of the menu that you don’t use and put the others in your own order: drag a page, press Alt+Up or Alt+Down on it, right-click it, or go to **Settings > Look > Pages in the menu**. Accounts and Settings always stay. A hidden page still opens with Ctrl+K, which says where to show it again.

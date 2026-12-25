@@ -21,10 +21,9 @@ internal sealed partial class MainModel
     public bool QuietAtNight { get => Settings.QuietAtNight; set => Choose(() => Settings.QuietAtNight = value); }
     public int QuietFrom { get => Settings.QuietFrom; set => Choose(() => Settings.QuietFrom = value); }
     public int QuietTo { get => Settings.QuietTo; set => Choose(() => Settings.QuietTo = value); }
-    public IReadOnlyList<Choice<int>> QuietTimes { get; } =
-        Enumerable.Range(0, 48).Select(i => new Choice<int>(i * 30, new TimeOnly(i / 2, i % 2 * 30).ToString("t"))).ToList();
+    public IReadOnlyList<Choice<int>> QuietTimes => Enumerable.Range(0, 48).Select(i => new Choice<int>(i * 30, ClockTime.Text(new TimeOnly(i / 2, i % 2 * 30)))).ToList();
     public string QuietState => !Settings.QuietAtNight ? "" : Settings.QuietFrom == Settings.QuietTo ? "Choose two different times. Until then, nothing is held back."
-        : !Quiet.IsOn ? "" : $"It is quiet now, until {new TimeOnly(Settings.QuietTo / 60, Settings.QuietTo % 60):t}."
+        : !Quiet.IsOn ? "" : $"It is quiet now, until {ClockTime.Text(new TimeOnly(Settings.QuietTo / 60, Settings.QuietTo % 60))}."
             + (Quiet.Count switch { 0 => "", 1 => " 1 notification is held back.", var n => $" {n} notifications are held back." });
 
     public bool QuietInFront { get => Settings.QuietInFront; set => Choose(() => Settings.QuietInFront = value); }
@@ -117,13 +116,15 @@ internal sealed partial class MainModel
     private static HeldTime Expiry(SavedResets saved, DateTimeOffset end) => new(saved.Count == 1 ? HeldKind.Expires : HeldKind.FirstExpires, end);
     private string SavedText(SavedResets saved) => SavedCount(saved) + (saved.FirstExpires is { } end ? " " + Expiry(saved, end).Text(now(), now()) : "");
 
-    private string commandState = "";
+    /// Asked for whenever it is shown, as there can be a time in it.
+    private Func<string> commandState = Nothing;
+    private static readonly Func<string> Nothing = () => "";
     private Task running = Task.CompletedTask;
     private int commands;
     private bool failed;
     private string? missing;
 
-    public bool RunsCommand { get => Settings.RunsCommand; set { commandState = ""; Choose(() => Settings.RunsCommand = value); _ = LookForCommandAsync(); } }
+    public bool RunsCommand { get => Settings.RunsCommand; set { commandState = Nothing; Choose(() => Settings.RunsCommand = value); _ = LookForCommandAsync(); } }
     /// Windows puts quotes around a path that it copies.
     public string CommandProgram
     {
@@ -132,7 +133,7 @@ internal sealed partial class MainModel
         {
             var program = value.Trim().Trim('"').Trim();
             if (program == Settings.CommandProgram) return;
-            commandState = "";
+            commandState = Nothing;
             Choose(() => Settings.CommandProgram = program);
             _ = LookForCommandAsync();
         }
@@ -144,15 +145,15 @@ internal sealed partial class MainModel
         {
             var arguments = value.ReplaceLineEndings("\n").Trim('\n');
             if (arguments == Settings.CommandArguments) return;
-            commandState = "";
+            commandState = Nothing;
             Choose(() => Settings.CommandArguments = arguments);
         }
     }
-    public string CommandState => commandState.Length > 0 ? commandState : !Settings.RunsCommand ? ""
+    public string CommandState => commandState() is { Length: > 0 } said ? said : !Settings.RunsCommand ? ""
         : LimitCommand.Unusable(Settings.CommandProgram) ?? (missing == Settings.CommandProgram ? LimitCommand.Missing : "");
     /// For Settings, where the program is not seen otherwise.
     public string CommandSummary => !Settings.RunsCommand ? "Off" : CommandState is { Length: > 0 } state ? $"On. {state}" : "On";
-    private void SayCommand(string text) { commandState = text; Changed(nameof(CommandState)); Changed(nameof(CommandSummary)); }
+    private void SayCommand(Func<string> text) { commandState = text; Changed(nameof(CommandState)); Changed(nameof(CommandSummary)); }
 
     /// Not on the window's thread: a program on a network that is away can take many seconds to be missed.
     public async Task LookForCommandAsync()
@@ -163,7 +164,7 @@ internal sealed partial class MainModel
         if (program != Settings.CommandProgram) return;
         missing = isThere ? null : program;
         // What an earlier run said about it is over.
-        if (isThere && commandState == LimitCommand.Missing) commandState = "";
+        if (isThere && commandState() == LimitCommand.Missing) commandState = Nothing;
         Changed(nameof(CommandState));
         Changed(nameof(CommandSummary));
     }
@@ -179,26 +180,27 @@ internal sealed partial class MainModel
     {
         var (mine, isTry) = (++commands, what.Kind == LimitEvent.Test);
         // A failure stays while the other events that came with it work, or nobody would see it. What the person tries is always answered.
-        void Result(string text, bool isFailure = false)
+        void Result(Func<string> text, bool isFailure = false)
         {
             if (!isTry && isFailure) failed = true;
             if (isTry || isFailure || !failed && mine == commands) SayCommand(text);
         }
-        if (isTry && !before.IsCompleted) Result("Waiting for the program that still runs…");
+        if (isTry && !before.IsCompleted) Result(() => "Waiting for the program that still runs…");
         await before;
         try
         {
-            Result("Running…");
+            Result(() => "Running…");
             var time = now();
             var code = await Task.Run(() => backend.RunCommandAsync(program, arguments, what, quitting.Token));
-            Result(code switch
+            var isOff = isTry && !Settings.RunsCommand;
+            Result(() => code switch
             {
-                null => $"Started at {time:t}, and still running after a minute.",
-                0 => $"Ran at {time:t}." + (isTry && !Settings.RunsCommand ? " It doesn’t run on limit events yet: turn it on above." : ""),
-                var other => $"Ran at {time:t}, and ended with the code {other}, which mostly means a problem.",
+                null => $"Started at {ClockTime.Text(time)}, and still running after a minute.",
+                0 => $"Ran at {ClockTime.Text(time)}." + (isOff ? " It doesn’t run on limit events yet: turn it on above." : ""),
+                var other => $"Ran at {ClockTime.Text(time)}, and ended with the code {other}, which mostly means a problem.",
             }, code is not (null or 0));
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is not OutOfMemoryException) { Result(Problem.Describe(e, "The program couldn’t be started."), true); }
+        catch (Exception e) when (e is not OutOfMemoryException) { var problem = Problem.Describe(e, "The program couldn’t be started."); Result(() => problem, true); }
     }
 }

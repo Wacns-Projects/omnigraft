@@ -59,6 +59,9 @@ internal class AppPage : UserControl
     /// The names were hidden, or can be seen again, so what has one is written anew. What was chosen and the keyboard stay where they are.
     public virtual void NamesChanged() { }
 
+    /// Another clock was chosen, so times that aren't bound to the model are written anew.
+    public virtual void TimesChanged() { }
+
     /// Puts the keyboard where work on this page begins.
     public virtual void TakeKeyboard() => MoveFocus(new(FocusNavigationDirection.First));
 
@@ -79,7 +82,7 @@ internal sealed class PageWindow : Window
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/OmniGraft;component/Assets/OmniGraft.ico"));
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var (scale, room) = (TextSize.Scale, SystemParameters.WorkArea);
-        page.LayoutTransform = new ScaleTransform(scale, scale);
+        TextSize.Follow(this, page, _ => { });
         (Width, Height) = (Math.Min(page.Wanted.Width * scale, room.Width), Math.Min(page.Wanted.Height * scale, room.Height));
         // Large text needs more room before anything is cut off.
         (MinWidth, MinHeight) = (Math.Min(Math.Max(page.Least.Width, 290 * scale), room.Width), Math.Min(Math.Max(page.Least.Height, 240 * scale), room.Height));

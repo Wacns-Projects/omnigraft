@@ -57,10 +57,7 @@ internal partial class MainWindow : Window
         KeyTip.SetKeys(this, model.Keys);
         WindowFamily.Follow(this, model);
         InitializeComponent();
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        // Narrower than this, or lower, large text would leave no room for a page beside the menu.
-        MinWidth = Math.Min(Math.Max(440, 400 * TextSize.Scale), SystemParameters.WorkArea.Width);
-        MinHeight = Math.Min(Math.Max(420, 340 * TextSize.Scale), SystemParameters.WorkArea.Height);
+        GrowingWindow.Follow(this, Root, () => Least, () => { if (IsLoaded) Fit(); });
         Width = Math.Min(1180 * TextSize.Scale, SystemParameters.WorkArea.Width);
         Height = Math.Min(780 * TextSize.Scale, SystemParameters.WorkArea.Height);
         SizeChanged += (_, _) => Fit();
@@ -76,6 +73,8 @@ internal partial class MainWindow : Window
         model.UpdateAnswered += () => Announce(UpdateText);
         model.WithheldShown += SayWithheld;
         model.NamesChanged += NamesChanged;
+        FollowLook();
+        FollowZoomKeys(this);
         PreviewKeyDown += (_, e) =>
         {
             // A box that takes a combination says itself what is wrong with this one.
@@ -380,6 +379,7 @@ internal partial class MainWindow : Window
         // Or it would open behind this one.
         WindowFamily.Follow(reader, model);
         readers[chat.Key] = reader;
+        FollowZoomKeys(reader);
         reader.Closed += (_, _) => readers.Remove(chat.Key);
         OnScreen.Centre(reader, this);
         reader.Show();
@@ -430,12 +430,4 @@ internal sealed class TextToVisibility : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is string { Length: > 0 } ? Visibility.Visible : Visibility.Collapsed;
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
-}
-
-/// <summary>The "Text size" setting in Windows, which WPF doesn't apply by itself.</summary>
-internal static class TextSize
-{
-    public static double Scale { get; set; } =
-        Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Accessibility", "TextScaleFactor", 100) is int percent
-            ? Math.Clamp(percent, 100, 225) / 100.0 : 1;
 }

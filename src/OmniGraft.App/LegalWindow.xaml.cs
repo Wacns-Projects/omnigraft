@@ -13,9 +13,7 @@ internal partial class LegalWindow : Window
         InitializeComponent();
         Title = title;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        Height = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        (MinWidth, MinHeight) = (Math.Min(320 * TextSize.Scale, Width), Math.Min(240 * TextSize.Scale, Height));
+        OpenDialogs.Fit(this, 560, 560, leastWidth: 320, leastHeight: 240);
         foreach (var (part, text) in parts) Add(part, text);
         // So that the arrow keys scroll at once.
         Loaded += (_, _) => Scroller.Focus();

@@ -135,6 +135,7 @@ internal partial class AgentsPage : AppPage
 
     /// Until the first look has shown what there is.
     private bool wantsKeyboard, hasLooked;
+    public override void TimesChanged() => model.TimesChanged();
     public override void NamesChanged() => model.NamesChanged();
     public override void TakeKeyboard()
     {

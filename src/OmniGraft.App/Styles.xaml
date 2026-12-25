@@ -100,7 +100,7 @@
         <ControlTemplate TargetType="ProgressBar">
           <Grid>
             <Border x:Name="PART_Track" CornerRadius="3" BorderThickness="1"
-                    BorderBrush="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+                    BorderBrush="{DynamicResource BarTrackBrush}" />
             <Border x:Name="PART_Indicator" CornerRadius="3" HorizontalAlignment="Left"
                     Background="{TemplateBinding Foreground}" />
           </Grid>
@@ -138,12 +138,13 @@
 
   <!-- The amount left is also written beside each bar, so the colour only repeats it. -->
   <Style x:Key="UsageBar" TargetType="ProgressBar" BasedOn="{StaticResource PlainBar}">
+    <Setter Property="Foreground" Value="{DynamicResource LimitFineBrush}" />
     <Style.Triggers>
       <DataTrigger Binding="{Binding IsAmber}" Value="True">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource LimitAmberBrush}" />
       </DataTrigger>
       <DataTrigger Binding="{Binding IsLow}" Value="True">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource LimitRedBrush}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>
@@ -159,16 +160,16 @@
   <DataTemplate x:Key="RingLimit">
     <StackPanel Orientation="Horizontal" Margin="0,4,20,4">
       <Grid Width="48" Height="48">
-        <local:Ring Value="{Binding Bar}" Track="{DynamicResource ControlStrongFillColorDefaultBrush}" AutomationProperties.Name="{Binding Spoken}">
+        <local:Ring Value="{Binding Bar}" Track="{DynamicResource BarTrackBrush}" AutomationProperties.Name="{Binding Spoken}">
           <local:Ring.Style>
             <Style TargetType="local:Ring">
-              <Setter Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+              <Setter Property="Fill" Value="{DynamicResource LimitFineBrush}" />
               <Style.Triggers>
                 <DataTrigger Binding="{Binding IsAmber}" Value="True">
-                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                  <Setter Property="Fill" Value="{DynamicResource LimitAmberBrush}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsLow}" Value="True">
-                  <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                  <Setter Property="Fill" Value="{DynamicResource LimitRedBrush}" />
                 </DataTrigger>
               </Style.Triggers>
             </Style>

@@ -17,10 +17,8 @@ internal partial class HelpersWindow : Window
     {
         DataContext = this.model = model;
         InitializeComponent();
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
+        GrowingWindow.Follow(this, Root, () => new(Math.Max(360, 240 * TextSize.Scale), Math.Max(300, 240 * TextSize.Scale)));
         Width = Math.Min(620 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        MinHeight = Math.Min(Math.Max(300, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Height);
         Loaded += async (_, _) =>
         {
@@ -29,6 +27,8 @@ internal partial class HelpersWindow : Window
         };
         Closed += (_, _) => model.Close();
     }
+
+    public void TimesChanged() => model.TimesChanged();
 
     private async Task CountAsync()
     {

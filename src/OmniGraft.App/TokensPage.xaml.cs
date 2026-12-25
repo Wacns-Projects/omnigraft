@@ -180,6 +180,12 @@ internal partial class TokensPage : AppPage
         YearColumns = ActualWidth < 330 ? 1 : IsNarrow ? 2 : 3;
     }
 
+    public override async void TimesChanged()
+    {
+        try { await model.TimesChanged(); }
+        catch (Exception e) when (e is OperationCanceledException) { }
+    }
+
     /// The old lines stay out of sight until the others are there. The page itself stays, and the keyboard with it.
     public override async void NamesChanged()
     {

@@ -269,7 +269,7 @@ public sealed partial class TokensWindowTests
         Assert.Equal((1, 2), (quits, asked.Count));
         Assert.StartsWith("Quit OmniGraft?", asked[0]);
         // As the line itself has it.
-        foreach (var typed in new[] { "settings theme", "Settings › Look › Light or dark", "theme setting" }) Assert.Contains(Fits(window, model, typed), l => l.Name == "Theme");
+        foreach (var typed in new[] { "settings theme", "Settings › Look › Theme and colours", "theme setting" }) Assert.Contains(Fits(window, model, typed), l => l.Name == "Theme");
         Assert.Equal(("Settings", "Page"), (Fits(window, model, "settings")[0].Name, Fits(window, model, "settings")[0].Place));
         var tagged = model.Rows.First(r => r.Tags.Count > 0);
         Assert.All(Fits(window, model, tagged.Tags[0]).Where(l => l.Place == tagged.FullName), l => Assert.Equal("#" + tagged.Tags[0], l.Why));

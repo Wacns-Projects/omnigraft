@@ -38,9 +38,13 @@ internal partial class MiniWindow : Window
         DataContext = model;
         InitializeComponent();
         WindowFamily.KeepOnTop(this, OnTop.Limits);
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = StartWidth * TextSize.Scale;
-        (MinWidth, MinHeight) = (Math.Min(230 * TextSize.Scale, SystemParameters.WorkArea.Width), 90);
+        TextSize.Follow(this, Root, times =>
+        {
+            (MinWidth, MinHeight, Width) = (LeastWidth(SystemParameters.WorkArea.Width), 90, Math.Min(Width * times, SystemParameters.WorkArea.Width));
+            if (SizeToContent == SizeToContent.Manual) Height *= times;
+            if (fitted && !moved.IsEnabled) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Place);
+        });
         Fill();
         model.UsageShown += Fill;
         model.PropertyChanged += Changed;
@@ -69,6 +73,8 @@ internal partial class MiniWindow : Window
             source.AddHook(Heard);
         };
     }
+
+    private static double LeastWidth(double room) => Math.Min(230 * TextSize.Scale, room);
 
     public bool IsWide { get => (bool)GetValue(IsWideProperty); set => SetValue(IsWideProperty, value); }
     /// How long the name of a limit can be. What is left of the limit is what matters, so a long name is cut first.
@@ -172,7 +178,7 @@ internal partial class MiniWindow : Window
     {
         var fits = !newHeight && model.MiniPlace is null or { Height: 0 };
         var now = Now();
-        model.MiniPlace = new(now.Left, now.Top, ActualWidth, fits ? 0 : ActualHeight);
+        model.MiniPlace = MiniPlace.Of(now.Left, now.Top, ActualWidth, fits ? 0 : ActualHeight);
         Place();
     }
 
@@ -199,8 +205,10 @@ internal partial class MiniWindow : Window
         SetWindowPos(window, 0, Math.Clamp(saved?.Left ?? screen.Right - now.Width, screen.Left, screen.Right - 1), Math.Clamp(saved?.Top ?? screen.Top, screen.Top, screen.Bottom - 1), 0, 0, keepSize | keepOrderAndFocus);
         var scale = GetDpiForWindow(window) / 96.0;
         MaxHeight = Math.Max(MinHeight, screen.Height / scale);
-        Width = Math.Min(saved?.Width ?? StartWidth * TextSize.Scale, screen.Width / scale);
-        if (saved is { Height: > 0 and var height })
+        MinWidth = LeastWidth(screen.Width / scale);
+        var (width, height) = saved?.Now() ?? (StartWidth * TextSize.Scale, 0);
+        Width = Math.Min(width, screen.Width / scale);
+        if (height > 0)
         {
             SizeToContent = SizeToContent.Manual;
             Height = Math.Min(height, screen.Height / scale);

@@ -6,11 +6,20 @@ namespace OmniGraft.App;
 internal sealed record MiniLimit(string Account, string Limit);
 
 /// <summary>Where the small window was: its corner in real pixels, and its size in the units of WPF, as screens may be scaled differently.
-/// Without a height, it is as high as what it shows.</summary>
+/// The size is the one at a zoom of 100 %, as older versions read it too. Without a height, it is as high as what it shows.</summary>
 internal sealed record MiniPlace(int Left, int Top, double Width, double Height)
 {
+    /// The text size of Windows it had. Older versions didn't write it.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? TextScale { get; init; }
+
+    /// Of a window that is this large with the zoom there is.
+    public static MiniPlace Of(int left, int top, double width, double height) => new(left, top, width / TextSize.Scale * TextSize.Windows, height / TextSize.Scale * TextSize.Windows) { TextScale = TextSize.Windows };
+    /// How large it is now, with another zoom or text size than then.
+    public (double Width, double Height) Now() => TextSize.Scale / (TextScale ?? TextSize.Windows) is var times ? (Width * times, Height * times) : default;
+
     [System.Text.Json.Serialization.JsonIgnore]
-    public bool IsUsable => Math.Abs((long)Left) < 1_000_000 && Math.Abs((long)Top) < 1_000_000 && Width is > 0 and < 20_000 && Height is >= 0 and < 20_000;
+    public bool IsUsable => Math.Abs((long)Left) < 1_000_000 && Math.Abs((long)Top) < 1_000_000 && Width is > 0 and < 20_000 && Height is >= 0 and < 20_000 && TextScale is null or (>= 0.5 and <= 10);
 }
 
 /// <summary>One account in the small window. The note says what the figures don't.</summary>

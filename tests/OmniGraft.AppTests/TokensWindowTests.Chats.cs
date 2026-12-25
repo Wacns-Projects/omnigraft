@@ -209,7 +209,7 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
-    private static async Task Until(Window window, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "")
+    internal static async Task Until(Window window, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "")
     {
         for (var i = 0; !done(); i++) { Assert.True(i < 2000, $"It never came: {what}"); await Task.Delay(5); }
         await Settle(window);

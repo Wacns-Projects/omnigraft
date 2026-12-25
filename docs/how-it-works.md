@@ -432,7 +432,7 @@ The **search in Settings** (Ctrl+F) looks through names, explanations, choices a
 and read nothing new: the line that searches your conversations just takes your words to that page. Keys count by Windows' name for them, so they stay the same with a layout that types other letters. The keys that work now are listed under **Keyboard shortcuts**.
 
 You can **change the keys** in that list: click one and press another, choose **No key**, or go back to the original, for one or for all. Ctrl or Ctrl+Shift with a letter or digit works, and so do F keys, alone or with Ctrl or Shift.
-Keys that Windows, text boxes and screen readers rely on can't be taken, such as Tab, Enter, Esc, the arrows, F1, everything with Alt, and Ctrl+C or Ctrl+V. No two actions share a key: the list says which one has it, and nothing changes.
+Keys that Windows, text boxes and screen readers rely on can't be taken, such as Tab, Enter, Esc, the arrows, F1, everything with Alt, and Ctrl+C or Ctrl+V. Nor can Ctrl+Plus, Ctrl+Minus and Ctrl+0, which zoom. No two actions share a key: the list says which one has it, and nothing changes.
 Only what you changed is saved, in `settings.json`. A key you chose goes before the original key of something else, such as when another page joins the menu. This page names the original keys.
 
 Enter counts when you let it go, so holding it never answers a question that opens. Before something is done with an account, the list of accounts is read again. If the account is gone or has another name, nothing is done and the list says so. Quitting OmniGraft from there asks first.
@@ -454,6 +454,15 @@ Under **Settings > Look > By the clock** you choose what the accounts in the pan
 - **By app** has the order of your apps. **By tag** has the tags in alphabetical order, with each account once, under its first tag, and those without one at the end. While names are hidden, or as long as no account has a tag, it is by app. **Nothing** is one list. Where the app isn't the heading, it stands at each account.
 - **Roomy** shows every limit. **Compact** shows one for each account: the one you pinned, or else the one with least left. When it is low, the time it comes back is there too. Every other limit that is low or used up stands below it, with the time it comes back, and one for a single model too. The rest and the plan are left out. All limits are under the mouse, and the keyboard and a screen reader get them at the button, or at the limit where there is no button.
   That figures are old and why a check failed are always shown.
+
+### Colours, size and clock
+
+All of this is under **Settings > Look**, counts at once in every window, and is kept in `settings.json`.
+
+- **Accent colour**: that of Windows, or blue, teal, violet or grey. Each has other shades for light and dark that were checked by calculation for reading.
+- **Colours that are easier to tell apart** changes the bars and rings of limits and the colours of the apps in charts and squares. They were calculated for people who see little red, green or blue. The example below the switch draws limits the way you chose in Settings, Limits. The icons by the clock, texts, and the colours you give accounts stay as they are. When a high contrast theme of Windows is on, its colours are used and both choices wait. Marks and plain bars then have its colour for what is chosen.
+- **Zoom** goes from 80% to 200% and multiplies the text size of Windows. Both together go up to 225%, so with large text in Windows there are fewer steps. **Ctrl+Plus**, **Ctrl+Minus** and **Ctrl+0** do the same in the main window and in that of a conversation. On a French or Czech keyboard, minus or plus is on the row of numbers. In the main window it zooms only while its key does nothing else there, and at first the number opens a page of the menu. The sign of the number pad always works, and in a conversation both do. The setting and the list of keys say it on such a keyboard. Dialogs and questions that are open grow and shrink too. A window that has to grow stays inside the screen it is on, and the mini window keeps the size you gave it, larger or smaller with the zoom.
+- **Show times in** 12 or 24 hours, or as Windows has it. It counts for everything OmniGraft shows: pages, notifications, the icons by the clock and pictures to share. Pages and conversations that are open follow at once. A notification that Windows already shows keeps its times. The command line, exported tables, logs and file names always have 24 hours, so that programs can read them.
 
 ### Copying a message
 

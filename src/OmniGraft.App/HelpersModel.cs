@@ -4,7 +4,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A helper agent in the list. What it used comes later.</summary>
-internal sealed class HelperRow(Chat chat, string heading, string time, bool isFirst, bool isLast) : TalkRow
+internal sealed class HelperRow(Chat chat, string heading, Func<string> time, bool isFirst, bool isLast) : TalkRow
 {
     private string used = "Counting…";
 
@@ -15,7 +15,7 @@ internal sealed class HelperRow(Chat chat, string heading, string time, bool isF
     public override string Heading => heading;
     public override bool IsFirst => isFirst;
     public override bool IsLast => isLast;
-    public string Detail => string.Join(" · ", new[] { ChatModel.OneLine(chat.Helper?.Kind ?? "", 100), time, used }.Where(p => p.Length > 0));
+    public string Detail => string.Join(" · ", new[] { ChatModel.OneLine(chat.Helper?.Kind ?? "", 100), time(), used }.Where(p => p.Length > 0));
     public string Spoken => string.Join(", ", new[] { Title, heading, Detail.Replace(" · ", ", ") }.Where(p => p.Length > 0));
     public override string ToString() => Spoken;
 
@@ -24,6 +24,8 @@ internal sealed class HelperRow(Chat chat, string heading, string time, bool isF
         used = use is null ? "tokens not recorded" : $"{TokensModel.ModelOf(use.Model)} · {Wording.Tokens(use.Tokens)} tokens";
         Changed("");
     }
+
+    public void TimesChanged() => Changed("");
 }
 
 /// <summary>The helper agents of one conversation. Their tokens are counted while the list is open, and nothing is saved. Used from the UI thread only.</summary>
@@ -69,6 +71,9 @@ internal sealed class HelpersModel : Observable
 
     public void ShowAll() { shown = all; MakeRows(); Changed(""); }
 
+    /// Another clock was chosen.
+    public void TimesChanged() { foreach (var row in Rows) row.TimesChanged(); }
+
     private void MakeRows()
     {
         var rows = new List<HelperRow>();
@@ -76,7 +81,7 @@ internal sealed class HelpersModel : Observable
         foreach (var group in shown.GroupBy(h => h.Helper!.Workflow.Length > 0 ? h.Helper.Call : "").OrderBy(g => g.Key.Length > 0))
             foreach (var (helper, i) in group.Select((h, i) => (h, i)))
             {
-                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({group.Count():N0})" : "", ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
+                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({group.Count():N0})" : "", () => ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
                 if (uses.TryGetValue(row.Key, out var use)) row.Show(use);
                 rows.Add(row);
             }

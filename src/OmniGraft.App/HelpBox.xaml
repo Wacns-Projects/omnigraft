@@ -8,24 +8,24 @@
   <StackPanel>
     <local:SettingCard Heading="If something is wrong" Note="{Binding CopyNote}">
       <local:SettingLine Text="_Report a problem" Note="Shows what you would share, to copy, save or take to GitHub" Words="support bug issue help feedback doctor diagnostics versions contact error report for support">
-        <Button x:Name="ReportButton" Content="Show report…" Click="ShowReport" MinWidth="112" AutomationProperties.Name="Show the report about a problem" />
+        <Button x:Name="ReportButton" Content="Show report…" Click="ShowReport" MinWidth="104" AutomationProperties.Name="Show the report about a problem" />
       </local:SettingLine>
     </local:SettingCard>
     <local:SettingCard Heading="About OmniGraft">
       <local:SettingLine Text="_Version" Note="{Binding VersionNumber, Mode=OneTime}" Words="about release notes changelog news update">
-        <Button x:Name="NewsButton" Content="What’s new…" Click="ShowNews" MinWidth="112" AutomationProperties.Name="What’s new in OmniGraft" />
+        <Button x:Name="NewsButton" Content="What’s new…" Click="ShowNews" MinWidth="104" AutomationProperties.Name="What’s new in OmniGraft" />
       </local:SettingLine>
       <local:SettingLine Text="S_ource code" Note="{x:Static local:HelpBox.ProjectName}" Words="about website github homepage link open source project">
-        <Button x:Name="ProjectButton" Content="Open page" Click="OpenProject" MinWidth="112" AutomationProperties.Name="Open the page of OmniGraft on GitHub" />
+        <Button x:Name="ProjectButton" Content="Open page" Click="OpenProject" MinWidth="104" AutomationProperties.Name="Open the page of OmniGraft on GitHub" />
         <local:SettingLine.Below>
           <TextBlock x:Name="ProjectText" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
         </local:SettingLine.Below>
       </local:SettingLine>
       <local:SettingLine Text="_Licence" Note="MIT: free to use, change and pass on" Words="about license legal copyright">
-        <Button x:Name="LicenceButton" Content="Read…" Click="ShowLicence" MinWidth="112" AutomationProperties.Name="Read the licence of OmniGraft" />
+        <Button x:Name="LicenceButton" Content="Read…" Click="ShowLicence" MinWidth="104" AutomationProperties.Name="Read the licence of OmniGraft" />
       </local:SettingLine>
       <local:SettingLine Text="Cre_dits" Note="Claude Graft, Codex Account Switcher and the other work OmniGraft uses" Words="about thanks third party notices licenses packages">
-        <Button x:Name="CreditsButton" Content="Read…" Click="ShowCredits" MinWidth="112" AutomationProperties.Name="Read the credits and their licences" />
+        <Button x:Name="CreditsButton" Content="Read…" Click="ShowCredits" MinWidth="104" AutomationProperties.Name="Read the credits and their licences" />
       </local:SettingLine>
     </local:SettingCard>
   </StackPanel>

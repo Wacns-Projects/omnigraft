@@ -68,8 +68,9 @@ internal partial class SettingsPage : AppPage
         };
         model.KeepAnswered += () => MainWindow.Announce(KeepState);
         model.NamesChanged += ShowTrayChoices;
+        model.ClockChanged += ShowQuietTimes;
         model.ScreensChanged += ShowMiniScreens;
-        Closed += (_, _) => { model.NamesChanged -= ShowTrayChoices; model.ScreensChanged -= ShowMiniScreens; };
+        Closed += (_, _) => { model.NamesChanged -= ShowTrayChoices; model.ClockChanged -= ShowQuietTimes; model.ScreensChanged -= ShowMiniScreens; };
         model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
         SizeChanged += (_, _) => Fit();
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
@@ -100,6 +101,7 @@ internal partial class SettingsPage : AppPage
     private void Fit()
     {
         var narrow = ActualWidth < 720;
+        CategoryChoice.MinWidth = Math.Clamp(ActualWidth - 48, 0, 240);
         if (narrow == IsNarrow) return;
         var hadKeyboard = (narrow ? (UIElement)CategoryList : CategoryChoice).IsKeyboardFocusWithin;
         CategoryChoice.Visibility = narrow && !IsSearching ? Visibility.Visible : Visibility.Collapsed;
@@ -173,6 +175,15 @@ internal partial class SettingsPage : AppPage
     {
         TrayChoice.ItemsSource = model.TrayChoices;
         TrayChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+    }
+
+    private void ShowQuietTimes()
+    {
+        foreach (var box in new[] { QuietFromChoice, QuietToChoice })
+        {
+            box.ItemsSource = model.QuietTimes;
+            box.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
+        }
     }
 
     /// Screens can come and go, also while the page is open.

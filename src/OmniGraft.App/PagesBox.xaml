@@ -9,7 +9,7 @@
     <ItemsControl.ItemTemplate>
       <DataTemplate DataType="{x:Type local:PageLine}">
         <local:SettingLine Text="{Binding Label}" Note="{Binding Note}" Words="hide show reorder order move sidebar navigation pages" Control="{Binding ElementName=ShownChoice}">
-          <StackPanel Orientation="Horizontal">
+          <WrapPanel>
             <Button x:Name="UpButton" Width="34" Padding="0" VerticalAlignment="Stretch" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}" ToolTip="{Binding UpSpoken}">
               <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />
             </Button>
@@ -21,7 +21,7 @@
               <TextBlock Text="Always shown" Style="{StaticResource Quiet}" TextWrapping="NoWrap" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="{Binding Stays, Converter={StaticResource Shown}}" />
               <CheckBox x:Name="ShownChoice" Style="{StaticResource Switch}" HorizontalAlignment="Right" IsChecked="{Binding Shown}" IsEnabled="{Binding CanHide}" AutomationProperties.Name="{Binding ShowSpoken}" />
             </Grid>
-          </StackPanel>
+          </WrapPanel>
         </local:SettingLine>
         <DataTemplate.Triggers>
           <DataTrigger Binding="{Binding Stays}" Value="True">

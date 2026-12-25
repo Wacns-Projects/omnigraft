@@ -74,7 +74,10 @@ internal static class Covered
         show.Click += (_, _) => Show(window);
         close.Click += (_, _) => window.Close();
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0, 16, 0, 0), Children = { show, close } };
-        window.Content = new Border { Child = new StackPanel { Children = { said, buttons } }, Padding = new(24), Background = Brushes.Transparent, LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
+        var cover = new Border { Child = new StackPanel { Children = { said, buttons } }, Padding = new(24), Background = Brushes.Transparent };
+        // The window itself goes on following with what is under the cover.
+        TextSize.Follow(window, cover, _ => { });
+        window.Content = cover;
         window.UpdateLayout();
         // Not a button, as Enter was maybe meant for what stood here.
         void Say() { said.Focus(); MainWindow.Announce(said); }

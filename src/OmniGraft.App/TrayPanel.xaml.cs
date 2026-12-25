@@ -24,8 +24,7 @@ internal partial class TrayPanel : Window
         (this.model, this.showMain) = (model, showMain);
         DataContext = model;
         InitializeComponent();
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = 470 * TextSize.Scale;
+        TextSize.Follow(this, Root, _ => Width = 470 * TextSize.Scale);
         SayNothing();
         model.UsageShown += SayNothing;
         IsVisibleChanged += (_, _) => model.PanelIsOpen = IsVisible;

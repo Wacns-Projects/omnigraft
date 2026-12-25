@@ -64,10 +64,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.9 | Rings at the edge | Done |
 | 0.7.10 | Your window and your keys | Done |
 | 0.7.11 | Your menu and your panel | Done |
+| 0.7.12 | Your colours, size and clock | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 31 |
+| 0.8 | The app itself | 30 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -492,6 +493,13 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Choice and order of the pages**: Hide the pages of the menu that you don't use and put the others in your own order, with the mouse or the keyboard. A hidden page still opens with Ctrl+K.
 - [x] **Size and grouping of the tray panel**: Group its accounts by app, by tag or not at all, and make it roomy or compact.
 
+## 0.7.12: Your colours, size and clock
+
+- [x] **Accent colours**: Use the accent colour of Windows or one of four others, each checked for reading in light and dark.
+- [x] **High contrast and colour-blind colours**: Offers colours that are easier to tell apart for limits, charts and apps, and shows bars and rings clearly in the high contrast themes of Windows.
+- [x] **Interface zoom**: Make every window larger or smaller, from 80% to 200%, in Settings or with the keyboard.
+- [x] **12 or 24 hour clock**: Choose how times are written, whatever Windows has.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -573,12 +581,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
 - [ ] **Open the window on a chosen screen**: So far it opens where it was last.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
-- [ ] **Colour themes**: Choose accent colours or a ready-made colour scheme, sometimes with your own colours or a theme file.
+- [ ] **Colour themes** *(partly there)*: Choose a ready-made colour scheme, your own colours or a theme file. So far there are four accent colours.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
-- [ ] **Interface zoom and fonts** *(partly there)*: Make the whole window larger or smaller, or change its font and spacing.
+- [ ] **Fonts and spacing**: Change the font of the window and the space between its lines.
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
-- [ ] **Clock and number format** *(partly there)*: Choose a 12 or 24 hour clock and how numbers and currency are written.
-- [ ] **High contrast and colour-blind colours**: Offers colours that are easier to tell apart.
+- [ ] **Number format**: Choose how numbers and currency are written, whatever Windows has.
 - [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.

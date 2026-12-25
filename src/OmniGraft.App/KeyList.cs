@@ -42,6 +42,7 @@ internal static class KeyList
                 new("Escape", "Clear a search, or close what was opened last"),
                 Its(KeyAction.CopyMessage),
                 new("Alt", "Show the letters that press buttons together with Alt"),
+                new(ZoomKeys.Spelled(model.Keys), "Make everything larger, smaller, or as large as at first"),
             ]),
             ("Pages of the menu", [.. model.Keys.Pages.Select(Its), new("Alt+Up, Alt+Down", "Move the page you are at in the menu")]),
             ("Accounts",

@@ -67,7 +67,7 @@ internal sealed class ChatRow(Chat chat) : TalkRow
             Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, kept, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", shownTags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
                 helpers.Count switch { 0 => "", 1 => "found in 1 helper agent", _ => $"found in {helpers.Count:N0} helper agents" }),
             match is { More: > 0 } ? $"and {match.More:N0} more" : "",
-            namesDay ? time : $"{Wording.Here(chat.Last, now):t}", Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, chat.Branch, archived, warns ? "" : kept, note.Hidden ? "hidden" : "", tags),
+            namesDay ? time : ClockTime.Text(Wording.Here(chat.Last, now)), Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, chat.Branch, archived, warns ? "" : kept, note.Hidden ? "hidden" : "", tags),
             namesProject ? project : "", warns ? char.ToUpper(kept[0]) + kept[1..] : "", match, LetterOf(chat.Home), chat.Home.Colour);
         // Others can be as many as before.
         var its = helpers.OrderBy(m => m.Chat.Last).ThenBy(m => m.Chat.Key, StringComparer.Ordinal).ToList();
@@ -460,6 +460,9 @@ internal sealed class ChatsModel : Observable
         finally { unread = before; }
     }
 
+    /// Another clock was chosen.
+    public void TimesChanged() => Show();
+
     /// What was looked for when the names were hidden, as it can be one of them.
     private string aside = "";
 
@@ -768,7 +771,7 @@ internal sealed class ChatsModel : Observable
     internal static string TimeOf(DateTimeOffset at, DateTimeOffset now)
     {
         var here = Wording.Here(at, now);
-        return here.Date == now.Date ? $"Today {here:t}" : here.Year == now.Year || here.Date == now.Date.AddDays(-1) ? Wording.Capital(Wording.At(at, now)) : Wording.Day(at, now);
+        return here.Date == now.Date ? $"Today {ClockTime.Text(here)}" : here.Year == now.Year || here.Date == now.Date.AddDays(-1) ? Wording.Capital(Wording.At(at, now)) : Wording.Day(at, now);
     }
 
     private static string DayOf(DateTimeOffset at, DateTimeOffset now)

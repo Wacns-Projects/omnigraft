@@ -1,0 +1,20 @@
+<UserControl x:Class="OmniGraft.App.SizeAndTimeBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingLine Text="_Zoom" Words="scale size larger bigger smaller font text magnify magnifier enlarge in out" Note="{Binding ZoomNote}">
+      <ComboBox x:Name="ZoomChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Zoom}" />
+    </local:SettingLine>
+    <local:SettingLine Text="Show t_imes in" Words="clock format am pm hour 12h 24h military" Note="{Binding ClockExample}">
+      <ComboBox x:Name="ClockChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Clock}">
+        <ComboBoxItem Content="Same as Windows" Tag="{x:Static local:ClockFormat.Windows}" />
+        <ComboBoxItem Content="24 hours" Tag="{x:Static local:ClockFormat.Hours24}" />
+        <ComboBoxItem Content="12 hours, AM and PM" Tag="{x:Static local:ClockFormat.Hours12}" />
+      </ComboBox>
+    </local:SettingLine>
+  </StackPanel>
+</UserControl>

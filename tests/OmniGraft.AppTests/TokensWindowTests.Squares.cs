@@ -102,7 +102,7 @@ public sealed partial class TokensWindowTests
     }
 
     /// What is left of red, green and blue light for each, after Machado, Oliveira and Fernandes (2009).
-    private static readonly (string, double[])[] Sights =
+    internal static readonly (string, double[])[] Sights =
     [
         ("all", [1, 0, 0, 0, 1, 0, 0, 0, 1]),
         ("no red", [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998]),
@@ -111,7 +111,7 @@ public sealed partial class TokensWindowTests
     ];
 
     /// Where equal steps look about equally far apart.
-    private static System.Windows.Media.Media3D.Vector3D InOklab(double[] seen, Color colour)
+    internal static System.Windows.Media.Media3D.Vector3D InOklab(double[] seen, Color colour)
     {
         static double Light(byte of) => of / 255.0 is var c && c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
         double[] all = [Light(colour.R), Light(colour.G), Light(colour.B)];

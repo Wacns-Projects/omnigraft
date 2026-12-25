@@ -13,9 +13,7 @@ internal partial class NewsWindow : Window
     {
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        Height = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        (MinWidth, MinHeight) = (Math.Min(320 * TextSize.Scale, Width), Math.Min(240 * TextSize.Scale, Height));
+        OpenDialogs.Fit(this, 560, 560, leastWidth: 320, leastHeight: 240);
         foreach (var version in News.All()) Add(version);
         Loaded += (_, _) =>
         {

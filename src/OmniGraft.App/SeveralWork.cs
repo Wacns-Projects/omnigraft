@@ -201,7 +201,7 @@ internal sealed class SeveralWork(MainModel model) : Observable
             Func<string> answer = answers[group] = () => string.Join('\n', failed.GroupBy(f => f.Why()).Select(g => $"{string.Join(", ", g.Select(f => f.Row.FullName))}: {g.Key}")
                 .Prepend($"{done} {(count == total ? total == 1 ? "1 account" : $"{total} accounts" : $"{count} of {total} {(total == 1 ? "account" : "accounts")}")}.{(count > 0 ? after : "")}")) + also?.Invoke();
             var at = model.Now;
-            SayOwn(() => failed.Count == 0 ? $"{done} at {at:t}." : Capital(failed[0].Why()));
+            SayOwn(() => failed.Count == 0 ? $"{done} at {ClockTime.Text(at)}." : Capital(failed[0].Why()));
             Stop();
             Ended?.Invoke(answer);
         }

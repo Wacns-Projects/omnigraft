@@ -38,10 +38,8 @@ internal partial class ChatWindow : Window
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
         Title = $"{model.Title} - OmniGraft";
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        MinWidth = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Width);
+        GrowingWindow.Follow(this, Root, () => new(Math.Max(360, 240 * TextSize.Scale), Math.Max(360, 240 * TextSize.Scale)));
         Width = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        MinHeight = Math.Min(Math.Max(360, 240 * TextSize.Scale), SystemParameters.WorkArea.Height);
         Height = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
         Root.SizeChanged += (_, _) => (Head.MaxHeight, Foot.MaxHeight, FindBox.Width) = (Math.Max(80, Root.ActualHeight * 0.4), Math.Max(50, Root.ActualHeight * 0.25), Math.Clamp(Root.ActualWidth - 110, 100, 200));
         Root.SizeChanged += (_, _) =>
@@ -70,6 +68,16 @@ internal partial class ChatWindow : Window
         // A file that is being written would be cut off.
         Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && isSaving;
         Closed += (_, _) => model.Close();
+    }
+
+    /// Another clock was chosen. What is chosen stays, though the prompts are written anew.
+    public void TimesChanged()
+    {
+        choosing = true;
+        model.TimesChanged();
+        GoToBox.SelectedItem = model.PromptOf(model.Selected);
+        choosing = false;
+        helpers?.TimesChanged();
     }
 
     public Chat Chat => model.Chat;

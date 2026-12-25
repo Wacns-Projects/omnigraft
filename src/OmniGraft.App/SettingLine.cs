@@ -40,6 +40,7 @@ internal sealed class SettingLine : ContentControl
         NoteIsMessageProperty = DependencyProperty.Register(nameof(NoteIsMessage), typeof(bool), typeof(SettingLine)),
         BelowProperty = DependencyProperty.Register(nameof(Below), typeof(object), typeof(SettingLine), new(null, (d, e) => ((SettingLine)d).BelowChanged(e.OldValue, e.NewValue))),
         IsFoundProperty = DependencyProperty.Register(nameof(IsFound), typeof(bool), typeof(SettingLine)),
+        RoomProperty = DependencyProperty.Register(nameof(Room), typeof(double), typeof(SettingLine), new(double.PositiveInfinity)),
         ControlProperty = DependencyProperty.Register(nameof(Control), typeof(FrameworkElement), typeof(SettingLine), new(null, (d, _) => ((SettingLine)d).Join()));
 
     private FrameworkElement? words;
@@ -55,6 +56,8 @@ internal sealed class SettingLine : ContentControl
     /// Has a frame, as the search has just led here.
     public bool IsFound { get => (bool)GetValue(IsFoundProperty); set => SetValue(IsFoundProperty, value); }
     public object? Below { get => GetValue(BelowProperty); set => SetValue(BelowProperty, value); }
+    /// How wide its control may be. What has a width of its own is no wider than this, or large text in a narrow window would cut it off.
+    public double Room { get => (double)GetValue(RoomProperty); set => SetValue(RoomProperty, value); }
     /// The control that the name belongs to. Only needed when the content is more than that control.
     public FrameworkElement? Control { get => (FrameworkElement?)GetValue(ControlProperty); set => SetValue(ControlProperty, value); }
 
@@ -119,6 +122,7 @@ internal sealed class BesideOrBelow : Panel
     {
         var (words, control) = (InternalChildren[0], InternalChildren[1]);
         var endless = new Size(double.PositiveInfinity, double.PositiveInfinity);
+        if (TemplatedParent is SettingLine line) line.Room = room.Width;
         words.Measure(endless);
         control.Measure(endless);
         // Boxes to choose from stand in one column, also beside a short name. Something small may stay beside one.

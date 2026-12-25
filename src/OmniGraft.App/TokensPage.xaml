@@ -596,7 +596,7 @@
                     <TextBlock Text="Activity in the last year" Style="{StaticResource GroupHeading}" Margin="0,0,0,10" />
                     <local:ActivityGrid x:Name="Calendar" Days="{Binding Year}" AutomationProperties.Name="{Binding YearText}"
                                         AutomationProperties.HelpText="The arrow keys move by a day or a week. Home and End go to the first and last day."
-                                        Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource ControlStrongFillColorDisabledBrush}"
+                                        Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource QuietTrackBrush}"
                                         Mark="{DynamicResource TextFillColorPrimaryBrush}" Months="{DynamicResource TextFillColorSecondaryBrush}" />
                     <TextBlock x:Name="DayText" Text="{Binding Chosen, ElementName=Calendar}" TextWrapping="Wrap" Margin="0,8,0,4" AutomationProperties.LiveSetting="Assertive" />
                     <TextBlock Text="{Binding YearNote}" Style="{StaticResource Quiet}" />

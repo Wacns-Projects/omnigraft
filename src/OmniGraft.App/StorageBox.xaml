@@ -37,10 +37,10 @@
         </WrapPanel>
       </Border>
       <local:SettingLine x:Name="MeasureLine" Text="Measure the space" Note="{Binding Status}" NoteIsMessage="True">
-        <Button x:Name="MeasureButton" Content="{Binding MeasureButton}" Click="MeasureOrStop" MinWidth="112" IsEnabled="{Binding CanMeasure}" AutomationProperties.Name="{Binding MeasureSpoken}" />
+        <Button x:Name="MeasureButton" Content="{Binding MeasureButton}" Click="MeasureOrStop" MinWidth="104" IsEnabled="{Binding CanMeasure}" AutomationProperties.Name="{Binding MeasureSpoken}" />
       </local:SettingLine>
       <local:SettingLine Text="Delete caches" Note="{Binding CleanNote}">
-        <Button x:Name="CleanButton" Content="Choose…" Click="Clean" MinWidth="112" IsEnabled="{Binding CanClean}" AutomationProperties.Name="Choose the caches to delete" />
+        <Button x:Name="CleanButton" Content="Choose…" Click="Clean" MinWidth="104" IsEnabled="{Binding CanClean}" AutomationProperties.Name="Choose the caches to delete" />
         <local:SettingLine.Below>
           <TextBlock x:Name="CleanText" Text="{Binding CleanState}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding CleanState, Converter={StaticResource HasText}}" />
         </local:SettingLine.Below>
@@ -70,7 +70,7 @@
     </local:SettingCard>
     <local:SettingCard x:Name="OwnCard" Heading="OmniGraft itself">
       <local:SettingLine Text="OmniGraft’s own files" Note="{Binding OwnNote}" Words="{x:Static local:StorageModel.OwnWords}">
-        <Button x:Name="OwnButton" Content="Show…" Click="ShowOwn" MinWidth="112" IsEnabled="{Binding CanShowOwn}" AutomationProperties.Name="Show OmniGraft’s own files by kind" />
+        <Button x:Name="OwnButton" Content="Show…" Click="ShowOwn" MinWidth="104" IsEnabled="{Binding CanShowOwn}" AutomationProperties.Name="Show OmniGraft’s own files by kind" />
         <local:SettingLine.Below>
           <TextBlock x:Name="OwnText" Text="{Binding OwnState}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding OwnState, Converter={StaticResource HasText}}" />
         </local:SettingLine.Below>

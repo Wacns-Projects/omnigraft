@@ -18,7 +18,7 @@ internal sealed class PastNoticeRow : TalkRow
         var said = new HeldNotice(notice.At, notice.Title, notice.Text, times).Worded(now).Trim();
         Text = name.Length > 0 && said.Length > 0 ? $"{name}: {said}" : name + said;
         spokenTime = Wording.At(notice.At, now);
-        Time = Wording.Here(notice.At, now).ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+        Time = ClockTime.Text(Wording.Here(notice.At, now));
         (Reason, ReasonIcon) = notice.Held switch
         {
             null => ("", ""),

@@ -120,7 +120,7 @@ internal sealed partial class MainModel
         if (row.LastSuccess > (lastSuccess ?? DateTimeOffset.MinValue)) return null;
         if (row.UsageFailed && row.LastRead > (lastRead ?? DateTimeOffset.MinValue) && row.OwnNote.Length > 0) return row.OwnWords;
         if (await RefreshOneAsync(row)) return null;
-        if (row.Asked is { Length: > 0 } asked) return () => asked;
+        if (row.Asked.Length > 0) return row.AskedWords;
         return row.SignIn is { SignedIn: false } ? () => "Not signed in." : row.OwnNote.Length > 0 ? row.OwnWords : () => "its usage couldn’t be read.";
     }
 

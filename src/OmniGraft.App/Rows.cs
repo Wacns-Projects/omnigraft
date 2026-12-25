@@ -67,14 +67,13 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     private bool isHidden;
     private SignIn? signIn;
     private IReadOnlyList<LimitRow> limits = [];
-    private string usageNote = "";
     private bool restored, usageFailed, busy, hidesEmail, showsUsed, isMatch = true, isFirst;
     private Standing standing = Standing.None;
     private Layout layout;
     private bool unfolded, canMove = true;
     private AccountRow? listedAt;
     private string sharedText = "";
-    private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", asked = "", opened = "", age = "";
+    private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", opened = "", age = "";
 
     public Account Account { get => account; set { (account, tags) = (value, null); Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
@@ -88,7 +87,11 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public IReadOnlyList<LimitRow> AllLimits => limits;
     public bool HasLimits => Chosen.Count > 0;
     /// Stands in for the bars, or explains why they are old.
-    public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
+    public string UsageNote { get => NoteWords(); set => SayNote(() => value); }
+    /// The same for a sentence with a time, asked for whenever it is read, as another clock can be chosen.
+    public void SayNote(Func<string> words) { var isSame = NoteWords() == words(); NoteWords = words; if (!isSame) Changed(""); }
+    public Func<string> NoteWords { get; private set; } = Nothing;
+    private static readonly Func<string> Nothing = () => "";
     /// The entry that shows the limits says it for both. But each entry of Claude is read by itself, and its own sign-in can be what failed.
     public string ShownNote => NoteAt(listedAt);
     private string NoteAt(AccountRow? at) => at is null ? OwnNote : usageFailed && Provider == Provider.Claude ? ShownProblem : "";
@@ -99,12 +102,13 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     {
         get
         {
-            var (note, problem) = (Newest == this || usageFailed ? usageNote : "", Problem);
-            return () => problem.Length > 0 ? note.Replace(problem, Shown(problem)) : note;
+            var (note, problem) = (Newest == this || usageFailed ? NoteWords : Nothing, ProblemWords);
+            return () => problem() is { Length: > 0 } why ? note().Replace(why, Shown(why)) : note();
         }
     }
     /// Why the last reading failed, without what is shown instead.
-    public string Problem { get; set; } = "";
+    public string Problem { get => ProblemWords(); set => ProblemWords = () => value; }
+    public Func<string> ProblemWords { get; set; } = Nothing;
     /// It can be from before the names were hidden.
     private string ShownProblem => Shown(Problem);
     private static string Shown(string problem) => HiddenNames.Said(problem, "Usage couldn’t be read.");
@@ -125,6 +129,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string Subscribed { get => subscribed; set { if (subscribed != value) { subscribed = value; Changed(""); } } }
     /// Names, initials, tags and notes are asked for anew. Emails can have been hidden before, so HidesEmail doesn't tell of it.
     public void NamesChanged() => Changed("");
+    /// Another clock was chosen.
+    public void TimesChanged() => Changed("");
     public bool HidesEmail { get => hidesEmail; set { if (hidesEmail != value) { hidesEmail = value; Changed(""); } } }
     public bool ShowsUsed { get => showsUsed; set { if (showsUsed != value) { showsUsed = value; Changed(""); } } }
     /// Fits what the person searches for.
@@ -135,11 +141,13 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// Beside the figures: the answer to what the person did, or how old they are.
     public string ReadNote => Answer.Length > 0 ? Answer : Age;
     /// The same without what was opened, for where that has a place of its own.
-    public string LimitNote => asked.Length > 0 ? Asked : Age;
+    public string LimitNote => Asked.Length > 0 ? Asked : Age;
     /// A refresh clears what was opened, so that is always the later one.
     public string Answer => opened.Length > 0 ? Opened : Asked;
     /// How a refresh of this account goes.
-    public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
+    public string Asked { get => AskedWords(); set => SayAsked(() => value); }
+    public void SayAsked(Func<string> words) { var isSame = Asked == words(); AskedWords = words; if (isSame) return; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); }
+    public Func<string> AskedWords { get; private set; } = Nothing;
     /// That its web page or a terminal was opened, or why not. Apart from Asked, because it says nothing about the limits. An error can be from before the names were hidden.
     public string Opened { get => openedWords?.Invoke() ?? HiddenNames.Said(opened, opened.StartsWith("Opened ", StringComparison.Ordinal) ? "Opened." : "The terminal couldn’t be opened."); set => SetOpened(value, null); }
     /// The same for a sentence of our own, asked for whenever it is read. An account can be called like a word in it, such as “work”.

@@ -108,6 +108,7 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
     {
         const int f1 = 0x70, f4 = 0x73, f10 = 0x79, f24 = 0x87;
         var (isF, isLetter) = (key.Key is >= f1 and <= f24, key.Key is >= 'A' and <= 'Z');
+        if (ZoomKeys.IsFixed(key)) return "Ctrl with plus, minus or 0 is for the zoom.";
         if (key.Alt) return "Alt presses buttons, and together with Ctrl it types signs on many keyboards. Use Ctrl, with or without Shift.";
         if (!isF && !isLetter && key.Key is not (>= '0' and <= '9')) return "This key always moves, writes or presses something. Use a letter, a digit or an F key.";
         if (!isF && !key.Ctrl) return "Hold Ctrl with it, as this key types something by itself.";

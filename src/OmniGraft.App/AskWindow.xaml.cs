@@ -22,10 +22,9 @@ internal partial class AskWindow : Window
     {
         DataContext = this.model = model;
         InitializeComponent();
-        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         var area = SystemParameters.WorkArea;
-        Width = Math.Min(480 * TextSize.Scale, area.Width);
-        MaxHeight = Math.Min(620 * TextSize.Scale, area.Height);
+        // It stays beside the windows that zoom.
+        TextSize.Follow(this, Root, _ => (Width, MaxHeight) = (Math.Min(480 * TextSize.Scale, area.Width), Math.Min(620 * TextSize.Scale, area.Height)));
         SizeChanged += (_, _) => (Left, Top) = (Math.Max(area.Left, area.Right - ActualWidth - 12), Math.Max(area.Top, area.Bottom - ActualHeight - 12));
         SayOthers(others);
         // Only within this window. Real focus would take the keyboard from another window of ours.

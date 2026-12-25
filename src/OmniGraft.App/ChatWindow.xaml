@@ -38,7 +38,7 @@
         <StackPanel>
           <WrapPanel>
             <TextBlock x:Name="Who" Text="{Binding Who, Mode=OneTime}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,10,0" />
-            <TextBlock Text="{Binding Time, Mode=OneTime}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <TextBlock Text="{Binding Time, Mode=OneWay}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,10,0" />
             <TextBlock Text="Failed" FontWeight="SemiBold" Foreground="{DynamicResource SystemFillColorCriticalBrush}" Visibility="{Binding Failed, Converter={StaticResource Shown}}" />
           </WrapPanel>
           <ItemsControl ItemsSource="{Binding Texts}" ItemTemplate="{StaticResource Text}" Focusable="False" />
@@ -50,7 +50,7 @@
           <!-- The keyboard has Ctrl+Enter on the step for these two. -->
           <WrapPanel Visibility="{Binding EarlierText, Converter={StaticResource HasText}}">
             <TextBlock Text="{Binding EarlierText, Mode=OneTime}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,6,10,0" />
-            <Button Content="Earlier version" Click="GoToEarlier" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter" AutomationProperties.Name="{Binding EarlierSpoken, Mode=OneTime}" />
+            <Button Content="Earlier version" Click="GoToEarlier" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter" AutomationProperties.Name="{Binding EarlierSpoken, Mode=OneWay}" />
           </WrapPanel>
           <Button x:Name="HelperButton" Content="{Binding HelperText}" Click="OpenHelpers" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter"
                   AutomationProperties.Name="{Binding HelperSpoken}" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
@@ -118,7 +118,7 @@
             <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" DockPanel.Dock="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,0,0,0" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
             <StackPanel>
           <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
-          <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
+          <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
             </StackPanel>
           </DockPanel>
           <TextBlock x:Name="MemoryText" Text="{Binding Memory}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,-6,0,10" Visibility="{Binding Memory, Converter={StaticResource HasText}}" />
