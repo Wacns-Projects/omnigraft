@@ -435,6 +435,26 @@ public sealed class AccountStoreTests : IDisposable
         Assert.Empty(_store.Saved());
     }
 
+    /// Seen on GitHub's PC: while one program replaced the list, another was told that it isn't there, and had no accounts.
+    [Theory]
+    [InlineData("accounts.json")]
+    [InlineData("defaults.json")]
+    [InlineData("tags.json")]
+    public async Task AFileThatIsAwayForAMomentIsWaitedFor(string name)
+    {
+        _store.Add(Provider.Claude, "work");
+        _store.Describe(Provider.Claude, "work", "Client", null, false, null, ["Paris"]);
+        _store.Describe(Provider.Claude, Account.DefaultName, "Home", null, false, null, ["Berlin"]);
+        var before = _store.All();
+        var file = Path.Combine(_store.Root, name);
+        File.Move(file, file + ".away");
+        var back = Task.Run(async () => { await Task.Delay(100); File.Move(file + ".away", file); });
+        Assert.Equal(before, _store.All());
+        await back;
+        File.Delete(Path.Combine(_store.Root, "accounts.json"));
+        Assert.Empty(_store.Saved()); // Really gone.
+    }
+
     [Fact]
     public async Task ManyWritersAndReadersLoseNothing()
     {

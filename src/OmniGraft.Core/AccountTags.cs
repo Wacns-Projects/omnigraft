@@ -52,8 +52,7 @@ public static class AccountTags
     /// By KeyOf.
     private static Dictionary<string, Entry> Read(string root)
     {
-        if (!File.Exists(FileIn(root))) return [];
-        var text = Files.Retry(() => File.ReadAllText(FileIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
+        if (Files.ReadIfThere(FileIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
         var all = JsonSerializer.Deserialize<List<Entry>>(text, Json) ?? throw new JsonException();
         if (all.Any(e => e is not { App: not null, Folder: not null, Tags: not null })) throw new JsonException();
         return all.DistinctBy(e => KeyOf(e.App, e.Folder, e.Created)).ToDictionary(e => KeyOf(e.App, e.Folder, e.Created));

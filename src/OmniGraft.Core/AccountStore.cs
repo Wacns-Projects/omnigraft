@@ -25,11 +25,10 @@ public sealed class AccountStore(string root)
         try
         {
             // Strict, or a list saved in another encoding would quietly name different folders.
-            var text = Files.Retry(() => File.ReadAllText(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)));
+            if (Files.ReadIfThere(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
             var list = JsonSerializer.Deserialize<List<Account>>(text, Json);
             return list is not null && list.All(IsUsable) ? AccountTags.AddTo(list, Root) : throw new JsonException();
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
             throw new GraftException($"{ListFile} can't be read, so nothing was changed. Fix it or move it aside.");
@@ -60,7 +59,7 @@ public sealed class AccountStore(string root)
     {
         try
         {
-            var saved = File.Exists(DefaultsFile) ? JsonSerializer.Deserialize<List<Account>>(Files.Retry(() => File.ReadAllText(DefaultsFile)), Json) ?? [] : [];
+            var saved = Files.ReadIfThere(DefaultsFile) is { } text ? JsonSerializer.Deserialize<List<Account>>(text, Json) ?? [] : [];
             // One that only has further tags, as an older version took the first one away, is in the other file alone.
             return AccountTags.AddTo(Enum.GetValues<Provider>().Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p)).ToList(), Root)
                 .ToDictionary(a => a.Provider);
