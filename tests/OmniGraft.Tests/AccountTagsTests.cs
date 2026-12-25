@@ -65,6 +65,22 @@ public sealed class AccountTagsTests : IDisposable
         Assert.Equal(["Home"], TagsOf("default"));
     }
 
+    [Theory]
+    [InlineData("a")]
+    [InlineData("default")]
+    public void A_note_alone_leaves_the_tags_that_somebody_else_changed(string name)
+    {
+        if (name == "a") store.Add(Provider.Claude, name);
+        Tag(name, "Client", "Berlin");
+        Tag(name, "Urgent", "Paris");
+        store.Describe(Provider.Claude, name, null, "note", false, null);
+        Assert.Equal(["Urgent", "Paris"], TagsOf(name));
+        Assert.Equal("note", store.Find(Provider.Claude, name).Note);
+        // An empty one takes the first away.
+        store.Describe(Provider.Claude, name, "", "note", false, null, []);
+        Assert.Empty(TagsOf(name));
+    }
+
     [Fact]
     public void ANewAccountHasNoTagsOfARemovedOne()
     {

@@ -357,12 +357,12 @@ internal sealed class FakeBackend : IBackend
     public Exception? TagsProblem { get; set; }
     public IReadOnlyList<string> TagsOf(Account account) => TagsProblem is { } e ? throw e : Tags.TryGetValue(account.Name, out var tags) ? (account with { Group = tags.First, MoreTags = tags.More }).Tags : account.Tags;
     /// What was saved last: the group, and the other tags or null for unchanged.
-    public (string Group, IReadOnlyList<string>? More)? Described { get; private set; }
-    public Account Describe(Account account, string group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
+    public (string? Group, IReadOnlyList<string>? More)? Described { get; private set; }
+    public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
         Described = (group, more);
         if (account.Name == "work") WorkReadFrom = readFrom;
-        return account with { Group = group, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note, Paused = paused, ReadFrom = readFrom };
+        return account with { Group = group ?? account.Group, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note, Paused = paused, ReadFrom = readFrom };
     }
     /// The names in the order after a move. Until then it is that of Accounts.
     public List<string>? Order { get; set; }

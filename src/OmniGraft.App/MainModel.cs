@@ -1583,7 +1583,7 @@ internal sealed partial class MainModel : Observable
         return null;
     }
 
-    public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
+    public async Task<string?> DescribeAsync(AccountRow row, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
         var (wasPaused, wasFrom) = (row.Account.Paused, row.Account.ReadFrom);
         try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused, readFrom, more)); }

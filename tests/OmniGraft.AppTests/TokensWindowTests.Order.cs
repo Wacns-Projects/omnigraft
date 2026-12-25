@@ -537,7 +537,7 @@ public sealed partial class TokensWindowTests
         ((TextBox)dialog.FindName("NoteBox")).Text = "new note";
         save.RaiseEvent(new(ButtonBase.ClickEvent));
         await Until(window, () => !dialog.IsVisible);
-        Assert.Equal(("Client", null), backend.Described);
+        Assert.Equal((null, null), backend.Described);
         Assert.Equal("new note", row.Note);
 
         (dialog, box, save) = await DetailsFor(model, row);
@@ -569,7 +569,8 @@ public sealed partial class TokensWindowTests
         box.Text = "Jones, #1 client, Smith";
         save.RaiseEvent(new(ButtonBase.ClickEvent));
         await Until(window, () => !dialog.IsVisible);
-        Assert.Equal(("Jones", null), backend.Described);
+        // Not even the first one is named, as another program can have changed it since.
+        Assert.Equal((null, null), backend.Described);
 
         (dialog, box, save) = await DetailsFor(model, row);
         await Until(window, () => !box.IsReadOnly);

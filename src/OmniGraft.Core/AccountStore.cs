@@ -70,13 +70,14 @@ public sealed class AccountStore(string root)
 
     private static Account Noted(Account a) => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused, ReadFrom = a.ReadFrom };
 
-    /// Changes what the person noted about an account. Works for the default ones too. The group is the first tag, and null for more keeps the others.
+    /// Changes what the person noted about an account. Works for the default ones too. The group is the first tag.
+    /// Null for more keeps the others, and null for both leaves all tags as they are saved now.
     public Account Describe(Provider provider, string name, string? group, string? note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) => Locked(list =>
     {
         Account With(Account a) => a with
         {
             // One that is as it was isn't cut either.
-            Group = group == a.Group ? a.Group : Tidy(group, 40), MoreTags = more is null ? a.MoreTags : AccountTags.Join(Tidy(group, 40), more), Note = Tidy(note, 200), Paused = paused,
+            Group = group is null && more is null || group == a.Group ? a.Group : Tidy(group, 40), MoreTags = more is null ? a.MoreTags : AccountTags.Join(Tidy(group, 40), more), Note = Tidy(note, 200), Paused = paused,
             ReadFrom = provider == Provider.Claude ? LimitSource.Known(readFrom) : null,
         };
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))

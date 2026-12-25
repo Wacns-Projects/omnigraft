@@ -229,9 +229,9 @@ internal class DemoBackend : IBackend
     /// For the picture of what the details say then.
     public bool HasBrokenTags { get; init; }
     public IReadOnlyList<string> TagsOf(Account account) => HasBrokenTags ? throw new GraftException(@"Tags can’t be changed now, as C:\Users\you\.omnigraft\tags.json can’t be read. Fix it or move it aside. Everything else here can be saved.") : account.Tags;
-    public Account Describe(Account account, string group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
+    public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
-        var changed = account with { Group = group.Trim() is { Length: > 0 } g ? g : null, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
+        var changed = account with { Group = group is null ? account.Group : group.Trim() is { Length: > 0 } g ? g : null, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
         lock (gate) accounts[accounts.IndexOf(account)] = changed;
         return changed;
     }

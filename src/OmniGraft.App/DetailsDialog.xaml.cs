@@ -97,7 +97,7 @@ internal partial class DetailsDialog : Window
         // Null leaves them, whatever is in the file.
         var same = TagsBox.IsReadOnly || tags.SequenceEqual(saved);
         Accept.IsEnabled = false;
-        var problem = await model.DescribeAsync(row, (same ? row.Account.Group : tags.FirstOrDefault()) ?? "", NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue), same ? null : [.. tags.Skip(1)]);
+        var problem = await model.DescribeAsync(row, same ? null : tags.FirstOrDefault() ?? "", NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue), same ? null : [.. tags.Skip(1)]);
         Accept.IsEnabled = true;
         if (problem is null) { Close(); return; }
         Problem.Text = problem;
