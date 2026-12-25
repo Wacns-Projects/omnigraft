@@ -37,19 +37,19 @@
                   AutomationProperties.Name="{Binding Ring.Spoken}" AutomationProperties.HelpText="Shows it in OmniGraft">
             <StackPanel Margin="0,6,0,4">
               <Grid Width="40" Height="40" HorizontalAlignment="Center">
-                <local:Ring Value="{Binding Ring.Arc}" Thickness="4" Track="{DynamicResource ControlStrongFillColorDefaultBrush}">
+                <local:Ring Value="{Binding Ring.Arc}" Thickness="4" Track="{DynamicResource BarTrackBrush}">
                   <local:Ring.Style>
                     <Style TargetType="local:Ring">
-                      <Setter Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                      <Setter Property="Fill" Value="{DynamicResource LimitFineBrush}" />
                       <Style.Triggers>
                         <DataTrigger Binding="{Binding Ring.State}" Value="Amber">
-                          <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                          <Setter Property="Fill" Value="{DynamicResource LimitAmberBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Ring.State}" Value="Low">
-                          <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                          <Setter Property="Fill" Value="{DynamicResource LimitRedBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Ring.State}" Value="UsedUp">
-                          <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                          <Setter Property="Fill" Value="{DynamicResource LimitRedBrush}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Ring.State}" Value="Old">
                           <Setter Property="Fill" Value="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -124,7 +124,7 @@
       <Button.Template>
         <ControlTemplate TargetType="Button">
           <Border x:Name="Back" CornerRadius="{Binding CornerRadius, ElementName=Panel}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="{Binding BorderThickness, ElementName=Panel}">
-            <Rectangle Width="3" Height="32" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+            <Rectangle Width="3" Height="32" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource BarTrackBrush}" />
           </Border>
         </ControlTemplate>
       </Button.Template>

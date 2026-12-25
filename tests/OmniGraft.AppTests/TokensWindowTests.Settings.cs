@@ -31,6 +31,8 @@ public sealed partial class TokensWindowTests
     [InlineData(1000, 1)]
     [InlineData(376, 1)]
     [InlineData(1000, 2.25)]
+    // Narrower than the window can be with the largest text.
+    [InlineData(450, 2.25)]
     public void Settings_show_one_category_and_everything_in_it_has_a_name_and_fits(double width, double scale) => OnWindowThread(async () =>
     {
         var before = TextSize.Scale;
@@ -38,9 +40,12 @@ public sealed partial class TokensWindowTests
         try
         {
             var (window, page, _) = await Settings(width);
+            if (width < window.ActualWidth - 1) (window.MinWidth, window.Width) = (0, width);
+            await Idle(window);
             var all = page.Categories.Children.Cast<SettingCategory>().ToList();
             Assert.Equal(["Look", "Limits", "Notifications", "Conversations", "Agents", "Dictation", "Accounts and files", "Storage", "Windows and updates", "Help and about"], all.Select(c => c.Title));
             Assert.Same(page.Look, page.Category);
+            var cut = new List<string>();
             foreach (var category in all)
             {
                 page.Choose(category);
@@ -54,11 +59,14 @@ public sealed partial class TokensWindowTests
                     Assert.NotEqual("", new[] { AutomationProperties.GetName(c), (c as ContentControl)?.Content as string ?? "" }.Max());
                     var place = c.TransformToAncestor(page.Categories).TransformBounds(new(c.RenderSize));
                     Assert.InRange(place.Left, 0, place.Right);
-                    Assert.InRange(place.Right, 1, page.Categories.ActualWidth + 0.5);
+                    Assert.True(place.Right >= 1);
+                    if (place.Right > page.Categories.ActualWidth + 0.5) cut.Add($"{category.Title}, {AutomationProperties.GetName(c)} {(c as ContentControl)?.Content}: {place.Right} of {page.Categories.ActualWidth}");
                 });
                 page.Scroller.ScrollToEnd();
                 await Idle(window);
             }
+            // All of them, so that one run is enough.
+            Assert.True(cut.Count == 0, string.Join(" | ", cut));
             window.Close();
         }
         finally { TextSize.Scale = before; }

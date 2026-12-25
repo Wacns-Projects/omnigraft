@@ -28,6 +28,21 @@ internal sealed record ScreenNow(ScreenBox Area, double Scale)
     /// Another one after its place, size or scale changed.
     public string Name => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Whole.Left} {Whole.Top} {Whole.Width} {Whole.Height} {Scale}");
 
+    /// Where a window can be. Its frame goes on at the sides and below where it can't be seen, so one beside the edge of a screen is a little beyond it.
+    public ScreenBox Room
+    {
+        get
+        {
+            const int frame = 32, padding = 92;
+            var dpi = (uint)Math.Round(96 * Scale);
+            var unseen = Math.Max(0, GetSystemMetricsForDpi(frame, dpi) + GetSystemMetricsForDpi(padding, dpi) - 1);
+            return new(Area.Left - unseen, Area.Top, Area.Width + 2 * unseen, Area.Height + unseen);
+        }
+    }
+
+    /// The one that shows most of it, or else the nearest.
+    public static ScreenNow Of(ScreenBox box, IReadOnlyList<ScreenNow> screens) => box.On([.. screens.Select(s => s.Area)]) is var area ? screens.First(s => s.Area == area) : screens[0];
+
     /// Of the monitor itself, wherever it is placed. Empty when Windows doesn't tell.
     public string Id { get; init; } = "";
 
@@ -68,6 +83,7 @@ internal sealed record ScreenNow(ScreenBox Area, double Scale)
     [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", CharSet = CharSet.Unicode)] private static extern bool EnumDisplayDevices(string screen, uint which, ref Monitor monitor, uint flags);
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(System.Drawing.Point point, uint otherwise);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
+    [DllImport("user32.dll")] private static extern int GetSystemMetricsForDpi(int what, uint dpi);
 }
 
 /// <summary>Shows and hides the main window, on a screen that is there, and never without a way back.</summary>
@@ -75,7 +91,9 @@ internal sealed class WindowKeeper
 {
     private readonly MainWindow window;
     private readonly MainModel model;
-    private readonly double leastWidth, leastHeight;
+    /// Larger text needs more.
+    private static double leastWidth => MainWindow.Least.Width;
+    private static double leastHeight => MainWindow.Least.Height;
     /// How it was before it went to the taskbar.
     private WindowState before = WindowState.Normal;
     private bool wasShown, wasMissing;
@@ -86,7 +104,7 @@ internal sealed class WindowKeeper
 
     public WindowKeeper(MainWindow window, MainModel model)
     {
-        (this.window, this.model, leastWidth, leastHeight) = (window, model, window.MinWidth, window.MinHeight);
+        (this.window, this.model) = (window, model);
         window.StateChanged += (_, _) => { if (window.WindowState != WindowState.Minimized) before = window.WindowState; else on = Place()?.On ?? on; };
         window.StateChanged += (_, _) =>
         {
@@ -265,8 +283,8 @@ internal sealed class WindowKeeper
     /// Wholly on the screen that has most of it, or else the nearest, and as large there as it was, but no larger than that screen.
     private ScreenBox Moved(WindowPlace place, IReadOnlyList<ScreenNow> screens)
     {
-        var area = place.Box.On([.. screens.Select(s => s.Area)]);
-        var (room, scale) = (Room(area, screens), screens.First(s => s.Area == area).Scale);
+        var screen = ScreenNow.Of(place.Box, screens);
+        var (room, scale) = (screen.Room, screen.Scale);
         return new ScreenBox(place.Left, place.Top, (int)Math.Round(Math.Max(place.Width, leastWidth) * scale), (int)Math.Round(Math.Max(place.Height, leastHeight) * scale)).Inside(room);
     }
 
@@ -279,20 +297,22 @@ internal sealed class WindowKeeper
         var box = CanStay(place, screens) ? place.Box : Moved(place, screens);
         // It takes the scale of the screen it is on, so it goes there first.
         SetWindowPos(handle, 0, box.Left, box.Top, 0, 0, keepSize | keepOrderAndFocus);
-        var (room, scale) = (Room(box.On([.. screens.Select(s => s.Area)]), screens), Scale());
-        (window.MinWidth, window.MinHeight) = (Math.Min(leastWidth, room.Width / scale), Math.Min(leastHeight, room.Height / scale));
+        var screen = ScreenNow.Of(box, screens);
+        // A new window can be so wide that most of it still lies on the next screen. A small one doesn't.
+        if (Scale() != screen.Scale)
+        {
+            (window.MinWidth, window.MinHeight) = (0, 0);
+            var (part, small) = (box.And(screen.Area), (int)(100 * screen.Scale));
+            var inside = new ScreenBox(part.Left, part.Top, small, small).Inside(screen.Area);
+            SetWindowPos(handle, 0, inside.Left, inside.Top, inside.Width, inside.Height, keepOrderAndFocus);
+        }
+        var scale = Scale();
+        (window.MinWidth, window.MinHeight) = (Math.Min(leastWidth, screen.Area.Width / scale), Math.Min(leastHeight, screen.Area.Height / scale));
+        // Saved with smaller text. Windows would let it grow from its corner, off the screen.
+        if (GrowingWindow.AtLeast(window, box, scale) is var larger && larger != box) box = larger.Inside(screen.Room);
         (window.Width, window.Height) = (box.Width / scale, box.Height / scale);
         window.UpdateLayout();
         SetWindowPos(handle, 0, box.Left, box.Top, box.Width, box.Height, keepOrderAndFocus);
-    }
-
-    /// The frame of a window goes on at the sides and below where it can't be seen, so one beside the edge of a screen is a little beyond it.
-    private static ScreenBox Room(ScreenBox area, IReadOnlyList<ScreenNow> screens)
-    {
-        const int frame = 32, padding = 92;
-        var dpi = (uint)Math.Round(96 * screens.First(s => s.Area == area).Scale);
-        var unseen = Math.Max(0, GetSystemMetricsForDpi(frame, dpi) + GetSystemMetricsForDpi(padding, dpi) - 1);
-        return new(area.Left - unseen, area.Top, area.Width + 2 * unseen, area.Height + unseen);
     }
 
     private double Scale() => GetDpiForWindow(new WindowInteropHelper(window).EnsureHandle()) / 96.0;
@@ -305,6 +325,5 @@ internal sealed class WindowKeeper
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int how);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
-    [DllImport("user32.dll")] private static extern int GetSystemMetricsForDpi(int what, uint dpi);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 }

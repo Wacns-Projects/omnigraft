@@ -1,0 +1,100 @@
+<UserControl x:Class="OmniGraft.App.ColourBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="UsageStyles.xaml" />
+        <!-- Last, as both have a Switch. -->
+        <ResourceDictionary Source="SettingStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="BarLimit" DataType="{x:Type local:LimitRow}">
+        <StackPanel Margin="0,0,0,8">
+          <DockPanel Margin="0,0,0,4">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding LeftText}" FontSize="12" Margin="8,0,0,0" />
+            <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <ProgressBar Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}" AutomationProperties.Name="{Binding Spoken}" />
+        </StackPanel>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingLine Text="A_ccent colour" Words="theme color highlight button purple gray">
+      <ComboBox x:Name="AccentChoice" Style="{StaticResource Choice}" SelectedValuePath="Key" SelectedValue="{Binding Accent}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate DataType="{x:Type local:AccentLine}">
+            <StackPanel Orientation="Horizontal">
+              <Border Width="14" Height="14" CornerRadius="3" Margin="0,1,8,0" VerticalAlignment="Center" Background="{Binding Fill}" />
+              <TextBlock Text="{Binding Value}" />
+            </StackPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </local:SettingLine>
+    <local:SettingLine Text="Colours that are easier to tell a_part" Words="color blind blindness colorblind colourblind colorblindness colourblindness deuteranopia protanopia tritanopia contrast accessibility daltonism red green palette"
+                       Note="For limits and charts, also for people who see little red, green or blue. What is low is always written too.">
+      <CheckBox x:Name="ClearSwitch" Style="{StaticResource Switch}" IsChecked="{Binding ClearColours}" />
+    </local:SettingLine>
+    <local:SettingLine x:Name="ExampleLine" Text="How they look now">
+      <local:SettingLine.Below>
+        <Grid x:Name="Room"><WrapPanel Margin="0,8,-40,-8">
+          <ItemsControl x:Name="Limits" MaxWidth="{Binding ActualWidth, ElementName=Room}" Margin="0,0,40,0" Focusable="False" AutomationProperties.Name="Example of limits">
+            <ItemsControl.Style>
+              <Style TargetType="ItemsControl">
+                <Setter Property="Width" Value="260" />
+                <Setter Property="ItemTemplate" Value="{StaticResource BarLimit}" />
+                <Style.Triggers>
+                  <!-- As in the list of accounts. -->
+                  <DataTrigger Binding="{Binding Rings}" Value="True">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="ItemTemplate" Value="{StaticResource RingLimit}" />
+                    <Setter Property="ItemsPanel">
+                      <Setter.Value><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></Setter.Value>
+                    </Setter>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </ItemsControl.Style>
+          </ItemsControl>
+          <StackPanel MaxWidth="{Binding ActualWidth, ElementName=Room}" Margin="0,0,40,0">
+            <ItemsControl x:Name="Columns" Height="72" Width="176" Margin="-8,0,0,0" MaxWidth="{Binding ActualWidth, ElementName=Room}" HorizontalAlignment="Left" Focusable="False" AutomationProperties.Name="Example of a chart">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:TokenBar}"><local:TokenColumn Bar="{Binding}" /></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl x:Name="Apps" Focusable="False" Margin="0,6,0,8">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:AppSquare}">
+                  <StackPanel Orientation="Horizontal" Margin="0,0,12,0">
+                    <Border Style="{StaticResource AppDot}" Margin="0,1,6,0" />
+                    <TextBlock Text="{Binding Name}" Style="{StaticResource Quiet}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </WrapPanel></Grid>
+      </local:SettingLine.Below>
+    </local:SettingLine>
+    <TextBlock x:Name="ContrastNote" Margin="16,0,16,12" TextWrapping="Wrap" Text="High contrast is on in Windows, so its own colours are used everywhere.">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Path=(SystemParameters.HighContrast)}" Value="True">
+              <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+  </StackPanel>
+</UserControl>

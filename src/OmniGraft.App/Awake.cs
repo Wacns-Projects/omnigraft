@@ -24,7 +24,7 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
             if (choice == value && value <= 0) return;
             choice = value;
             until = now().AddHours(Math.Max(0, value));
-            Status = value switch { No => "", WhileWorking => "Looking…", _ => $"The PC stays awake until {Wording.At(until, now())}." };
+            Status = value switch { No => "", WhileWorking => "Looking…", _ => UntilThen };
             Keep(value > 0);
             Changed();
             save(choice == WhileWorking);
@@ -35,6 +35,10 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
     internal Task Begun { get; private set; } = Task.CompletedTask;
     /// Beside the choice: whether the PC stays awake now, and why.
     public string Status { get; private set => Set(ref field, value); } = "";
+
+    /// Another clock was chosen.
+    public void TimesChanged() { if (choice > 0) Status = UntilThen; }
+    private string UntilThen => $"The PC stays awake until {Wording.At(until, now())}.";
 
     /// Has to be called every moment while it is on.
     public async Task LookAsync()

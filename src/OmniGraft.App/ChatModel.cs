@@ -62,10 +62,10 @@ internal sealed record OtherChat(Chat Chat, string Text)
 /// <summary>A line of the reader: one step, or a command with its result.</summary>
 internal sealed class StepRow : Observable
 {
-    private readonly string time;
+    private readonly Func<string> time;
 
     /// Asker is who sent a prompt.
-    public StepRow(ChatStep step, int number, Provider provider, string time, string asker = "You")
+    public StepRow(ChatStep step, int number, Provider provider, Func<string> time, string asker = "You")
     {
         (Step, Number, this.time) = (step, number, time);
         var name = ChatModel.OneLine(step.Name, 200);
@@ -89,7 +89,9 @@ internal sealed class StepRow : Observable
     /// Its place among all steps, also the hidden ones.
     public int Number { get; }
     public string Who { get; }
-    public string Time => time;
+    public string Time => time();
+    /// Another clock was chosen.
+    public void TimesChanged() { foreach (var name in new[] { nameof(Time), nameof(MoreSpoken), nameof(EarlierSpoken), nameof(Spoken) }) Changed(name); }
     public IReadOnlyList<StepText> Texts { get; private set; } = [];
     public bool Failed => Step.Failed || Result?.Failed == true;
     public bool IsPrompt => Step.Kind == StepKind.Prompt;
@@ -123,7 +125,7 @@ internal sealed class StepRow : Observable
         (StepKind.Note, false) => "Show the text", (StepKind.Note, _) => "Hide the text",
         (_, false) => "Show all", _ => "Show less",
     };
-    public string MoreSpoken => $"{MoreText}: {Who}{(time.Length > 0 ? ", " + time : "")}";
+    public string MoreSpoken => $"{MoreText}: {Who}{(Time.Length > 0 ? ", " + Time : "")}";
     /// What went wrong with this step, shown in it.
     public string Answer { get; private set; } = "";
 
@@ -173,7 +175,7 @@ internal sealed class StepRow : Observable
     public void ResizePicture() => (IsOpen, picture) = (!IsOpen, null);
 
     /// One line for a screen reader.
-    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, time, Failed ? "Failed" : "", Earlier is null ? "" : "sent again from the same point", Helpers.Count switch { 0 => "", 1 => "started a helper agent", var many => $"started {many:N0} helper agents" } }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
+    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, Time, Failed ? "Failed" : "", Earlier is null ? "" : "sent again from the same point", Helpers.Count switch { 0 => "", 1 => "started a helper agent", var many => $"started {many:N0} helper agents" } }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
     public override string ToString() => Spoken;
 }
 
@@ -253,7 +255,7 @@ internal sealed class ChatModel : Observable
     public string Title { get; }
     /// For a file, which is no screen that others see.
     private readonly string realTitle;
-    public string About { get; }
+    public string About { get; private set; }
 
     /// The steps of the kinds that are shown.
     public IReadOnlyList<StepRow> Rows { get; private set; } = [];
@@ -343,12 +345,10 @@ internal sealed class ChatModel : Observable
             var latest = version is not null && Versions.Count > 1 && version == Versions[1];
             Versions = VersionChoice.Of(rows);
             version = Versions.Count == 0 ? null : Versions[latest ? 1 : 0];
-            allPrompts = rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
-            Memory = MemoryOf(text.Memory, Chat.Home.Provider, now());
-            Midway = text.StartsMidway ? "An earlier part of this conversation wasn’t found on this PC."
-                // Codex goes on in other files as a matter of course.
-                : Chat.Home.Provider == Provider.Claude && rows.Count > 0 && !Files.Same(rows[0].Step.Place.File, Chat.File) ? $"The beginning comes from an earlier record{(rows[0].Step.At is { } from ? $", from {Wording.Day(from, now())}, {Clock(from, now())} on" : "")}."
-                : Chat is { Helper: not null, Home.Provider: Provider.ChatGpt } ? "Codex saves the task of a helper agent encrypted, so it can’t be shown." : "";
+            allPrompts = PromptsOf(rows);
+            (memory, startsMidway) = (text.Memory, text.StartsMidway);
+            Memory = MemoryOf(memory, Chat.Home.Provider, now());
+            Midway = MidwayOf(rows);
             Lost = found && !places.ContainsKey(place!.Value) ? "The step you asked for isn’t there any more." : "";
             IsReading = false;
             ShowRows();
@@ -371,6 +371,39 @@ internal sealed class ChatModel : Observable
         }
     }
 
+    private static List<PromptChoice> PromptsOf(IReadOnlyList<StepRow> rows) => rows.Where(r => r.IsPrompt).Select(r => new PromptChoice(r, $"{r.Time} {OneLine(r.Step.Text, 100)}".Trim())).ToList();
+    private string MidwayOf(IReadOnlyList<StepRow> rows) => startsMidway ? "An earlier part of this conversation wasn’t found on this PC."
+                // Codex goes on in other files as a matter of course.
+                : Chat.Home.Provider == Provider.Claude && rows.Count > 0 && !Files.Same(rows[0].Step.Place.File, Chat.File) ? $"The beginning comes from an earlier record{(rows[0].Step.At is { } from ? $", from {Wording.Day(from, now())}, {Clock(from, now())} on" : "")}."
+                : Chat is { Helper: not null, Home.Provider: Provider.ChatGpt } ? "Codex saves the task of a helper agent encrypted, so it can’t be shown." : "";
+    private OtherChat OtherOf(Chat c) => new OtherChat(c, $"{(OneLine(HiddenNames.Own(c.Title), 60) is { Length: > 0 } title ? title : "Conversation without a title")} ({ChatsModel.TimeOf(c.Last, now())})");
+    /// For another clock.
+    private ChatMemory? memory;
+    private bool startsMidway;
+
+    /// Another clock was chosen. The steps stay the same, so that nothing moves and what was opened stays open.
+    public void TimesChanged()
+    {
+        foreach (var row in all) row.TimesChanged();
+        About = Describe(Chat, now());
+        Changed(nameof(About));
+        Others = Others.Select(o => OtherOf(o.Chat)).ToList();
+        Changed(nameof(Others));
+        if (all.Count == 0) return;
+        (Memory, Midway) = (MemoryOf(memory, Chat.Home.Provider, now()), MidwayOf(all));
+        var at = Versions.ToList().IndexOf(version!);
+        Versions = VersionChoice.Of(all);
+        version = at < 0 ? version : Versions[at];
+        allPrompts = PromptsOf(all);
+        var its = version?.Shows;
+        Prompts = its is null ? allPrompts : allPrompts.Where(p => its.Contains(p.Row)).ToList();
+        filling = true;
+        Changed(nameof(Prompts));
+        Changed(nameof(Versions));
+        filling = false;
+        Changed(nameof(Version));
+    }
+
     private string AppName => Chat.Home.IsExport ? Chat.Home.Provider == Provider.ChatGpt ? "chatgpt.com" : "claude.ai" : Chat.Home.Provider switch { Provider.Claude => "Claude Code", Provider.ChatGpt => "Codex", var other => Providers.Label(other) };
 
     private static string Describe(Exception e, string fallback) => e is FileNotFoundException or DirectoryNotFoundException ? Gone : OmniGraft.App.Problem.Describe(e, fallback);
@@ -388,8 +421,8 @@ internal sealed class ChatModel : Observable
             if (step.Kind == StepKind.Result && step.Call.Length > 0 && calls.Remove(step.Call, out var row)) row.Join(step);
             else
             {
-                var time = step.At is not { } at ? "" : days > 1 ? $"{Wording.Day(at, today)}, {Clock(at, today)}" : Clock(at, today);
-                rows.Add(row = new(step, rows.Count, Chat.Home.Provider, time, asker));
+                string Time() => step.At is not { } at ? "" : days > 1 ? $"{Wording.Day(at, today)}, {Clock(at, today)}" : Clock(at, today);
+                rows.Add(row = new(step, rows.Count, Chat.Home.Provider, Time, asker));
                 if (step.Kind == StepKind.Prompt && Chat.Helper is not null) asker = "Message to the helper agent";
                 if (step.After.Length > 0)
                 {
@@ -416,8 +449,7 @@ internal sealed class ChatModel : Observable
         {
             var chats = await Task.Run(() => backend.Sharing(Chat, lines, closed.Token));
             if (all != rows || closed.IsCancellationRequested) return;
-            var time = now();
-            Others = chats.Take(MostOthers).Select(c => new OtherChat(c, $"{(OneLine(HiddenNames.Own(c.Title), 60) is { Length: > 0 } title ? title : "Conversation without a title")} ({ChatsModel.TimeOf(c.Last, time)})")).ToList();
+            Others = chats.Take(MostOthers).Select(c => OtherOf(c)).ToList();
             OthersText = chats.Count == 0 ? "" : chats.Count > MostOthers ? $"Shares a part with {chats.Count:N0} conversations. The newest are:" : "Shares a part with:";
             Changed(nameof(Others));
             Changed(nameof(OthersText));
@@ -481,7 +513,7 @@ internal sealed class ChatModel : Observable
         return string.Join(" ", new[] { size, parts, times }.Where(t => t.Length > 0));
     }
 
-    private static string Clock(DateTimeOffset at, DateTimeOffset now) => Wording.Here(at, now).ToString("t");
+    private static string Clock(DateTimeOffset at, DateTimeOffset now) => ClockTime.Text(Wording.Here(at, now));
 
     private static string Describe(Chat chat, DateTimeOffset now)
     {

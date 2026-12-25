@@ -6,10 +6,10 @@
     <ResourceDictionary Source="SettingStyles.xaml" />
   </UserControl.Resources>
   <local:SettingLine x:Name="Line" Text="Shortcut key for usage" Words="hotkey keyboard combination panel" Control="{Binding ElementName=KeyBox}">
-    <StackPanel Orientation="Horizontal">
-      <TextBox x:Name="KeyBox" Width="184" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="KeyPressed" GotKeyboardFocus="Entered" LostKeyboardFocus="Left" AutomationProperties.HelpText="{Binding State}" />
-      <Button x:Name="OffButton" Content="Turn off" Click="TurnOff" IsEnabled="{Binding IsOn}" Margin="8,0,0,0" AutomationProperties.Name="Turn off the shortcut key for usage" />
-    </StackPanel>
+    <WrapPanel Margin="0,0,-8,0">
+      <TextBox x:Name="KeyBox" Width="184" Margin="0,2,8,2" MaxWidth="{Binding Room, RelativeSource={RelativeSource AncestorType=local:SettingLine}}" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="KeyPressed" GotKeyboardFocus="Entered" LostKeyboardFocus="Left" AutomationProperties.HelpText="{Binding State}" />
+      <Button x:Name="OffButton" Content="Turn off" Click="TurnOff" IsEnabled="{Binding IsOn}" Margin="0,2,8,2" AutomationProperties.Name="Turn off the shortcut key for usage" />
+    </WrapPanel>
     <local:SettingLine.Below>
       <TextBlock x:Name="StateText" Text="{Binding State}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
     </local:SettingLine.Below>

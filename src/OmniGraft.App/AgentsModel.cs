@@ -117,6 +117,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
 
     private IReadOnlyList<Agent> last = [];
 
+    /// Another clock was chosen.
+    public void TimesChanged() { if (looked) Show(last); }
+
     /// The names were hidden, or can be seen again.
     public void NamesChanged()
     {

@@ -98,7 +98,7 @@ public sealed partial class TokensWindowTests
     });
 
     /// As if the key were pressed where the keyboard is, with Ctrl held or not.
-    private static async Task Type(Window window, Key key, bool ctrl = false)
+    internal static async Task Type(Window window, Key key, bool ctrl = false)
     {
         var keys = new byte[256];
         if (ctrl) keys[0x11] = keys[0xA2] = 0x80;
@@ -564,7 +564,7 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
-    private static double ContrastOf(Color a, Color b)
+    internal static double ContrastOf(Color a, Color b)
     {
         static double Part(byte b) => b / 255.0 is var v && v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
         static double Light(Color c) => 0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B);

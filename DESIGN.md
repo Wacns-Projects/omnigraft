@@ -21,6 +21,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 - **A choice for one account** goes in a dialog of its own from that list, such as **Terminal options…** (how a terminal that OmniGraft opens starts) or **Short command and project folders…** (how the account is reached from the person's own terminals). Advice there has to work as it is written: while terminals don't find `omnigraft`, the card says so and offers the way. What holds for all accounts goes in Settings. Each names the other place.
 - **A choice** goes in one category of Settings, on a line with a name, a short explanation and its control on the right.
 - **Notifications in Settings** are grouped by the question a person has: about limits, which apps, when they come, how they look and sound, past notifications, more. A new choice goes in one of these, and what is changed most often comes first. The name of a line says all by itself, as the search shows it without its neighbours.
+- **How everything looks** is chosen in Settings, Look, in this order: what counts everywhere (**Theme and colours**, **Size and time**), what is outside the window (**By the clock**, **Mini window**), and what the window has (**Accounts**, **Apps in the list**, **Pages in the menu**). A new choice goes in one of these groups. One that counts everywhere shows at once in every window, also in an answer that was given before (keep a text with a time as a `Func<string>`), and an example beside it shows what it does. The example is made by the same code as the real thing, with the person’s other choices, such as what counts as low.
 - **A note below a card** has one or two sentences: what a person needs to choose. The rest goes in `docs/how-it-works.md`.
 - **A setting is found by its words.** The search reads the settings page itself, so every choice stands in a `SettingLine`. What people may call it, and the line doesn't say, goes in `Words`.
 - **The palette** (Ctrl+K) has the pages, the settings, the accounts and what can be done with them, under the names of the buttons. An action of an account is in it by itself, one of the whole app is added in `PaletteLines.Commands`. What ends the app asks first and comes after everything that fits as well (`IsLast`). It is only a second way: nothing is found there alone. While names are hidden it has the other names, and a real name, a tag or the name of a folder finds nothing, as a line that comes for it would confirm it. Hiding closes it and showing writes it anew, and Ctrl+Shift+H works in it too.
@@ -73,7 +74,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 
 | State | Ring | Below it |
 |---|---|---|
-| Figures of now | A thick arc in the accent colour, or amber | The figure |
+| Figures of now | A thick arc in the colour of a limit with enough left, or amber | The figure |
 | Low | A thick red arc | The caution sign and the figure, semi-bold |
 | Used up | Empty, or full where used is shown | “Used up”, semi-bold |
 | Old, whenever the list says “As of” | A thin grey arc | A clock and the figure, grey |
@@ -96,6 +97,9 @@ Decide the place before building. A feature without a fitting group gets a new g
 - Space: 4, 8, 12, 16, 24. Pages have 24 at the sides, cards 16 inside, groups 24 between them.
 - Text: page title 24, the figures a page is about 24, group heading 16, everything else 14, quiet text 12. All but quiet text and body are semi-bold. No capitals for labels.
 - Styles are in `Styles.xaml`: `PageHeader`, `PageTitle`, `GroupHeading`, `Figure`, `PaneHeading`, `Quiet`, `Glyph`, `AppTile`, `ListButton`, `PlainBar`, `UsageBar`. Use them, and those below, before making a new one.
+- `TextSize.Scale` is the only size to multiply with: the text size of Windows times the zoom, never above 225 %. A window that stays open calls `TextSize.Follow`, or `GrowingWindow.Follow` when it has a least size, so that it stays on its own screen. A dialog reads it once, and `OpenDialogs` carries a change to those that are open, by their `Root`, from the sizes they had without a zoom. A size that is saved is saved without the zoom.
+- What stands at the right of a `SettingLine` is never wider than the line. Several controls there go in a `WrapPanel`.
+- A time is written with `Wording` or `ClockTime.Text`, never with a format of its own, so that it follows the chosen clock. A page that keeps such a text writes it again in `TimesChanged`.
 - Every page works from 360 to 1600 wide, before the text size counts, and with text at 225 %. Below 760 the menu shows only pictures.
 
 ## Shared styles by subject
@@ -135,6 +139,8 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 ## Colours
 
 - Windows' own Fluent colours, by name (`DynamicResource`), so that light, dark and high contrast follow the person. No fixed colour in XAML.
+- The person can choose one of four accent colours (`AccentColours`) instead of that of Windows. Each has its own shades for light and dark, and a test checks them for reading and against amber, red and the apps. There is no red, orange, yellow, green or pink, as those come too near to a warning or to each other. High contrast always has the colours of Windows. There `AppColours` gives the accent brush the colour of what is chosen, as the accent of Windows can be too dark on black.
+- Bars and rings of limits, also those at the edge, use `LimitFineBrush`, `LimitAmberBrush` and `LimitRedBrush`, never the colours of the theme by name, and their empty part `BarTrackBrush`, which can also be seen in high contrast. Many small empty parts side by side, such as the days of the calendar, have `QuietTrackBrush`. A test keeps the colour of a button and the accent of Windows out of high contrast, as either can be as dark as the page. **Colours that are easier to tell apart** changes these and those of the apps. Amber and red then differ in lightness too, and all are at least 3:1 on the page, on a card and on an account that is chosen. Texts, signs and buttons keep the colours of the theme.
 - One colour for each app, the same everywhere: `ClaudeBrush`, `ChatGptBrush`, `AntigravityBrush`, with `OnAppBrush` for text on them. They are checked for the common kinds of colour blindness. They are for squares and marks, never for text.
 - An account can have a colour of its own, one of six (`AccountMarks`). It is a stripe under the square and never its fill, so that the square still says the app. In high contrast there is no stripe. Each is at least 3:1 on the page and on a card, and a test checks how far each is from the others, in both themes, also as people see them who see little or no red, green or blue. Some are close to the colour of an app, such as violet to that of Antigravity, so the place under the square and the gap between tell them apart, not the hue. That isn’t enough for everybody, so the name and the initials always stand with it. There is no free choice of colours.
 - Initials are one or two signs as a person sees them, so that an emoji or a letter with marks is never cut.
@@ -155,9 +161,10 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 
 ## Keyboard, screen reader and movement
 
-- Everything works with the keyboard. Without a choice of the person, Ctrl+1 to Ctrl+6 open the places of the menu by where they stand in it, F5 reads again, Ctrl+F goes to the search of the page, Ctrl+K opens the palette, Ctrl+Shift+C copies the newest message and then the next, Escape clears a search or closes what was opened last.
-- People change the keys in the list of keyboard shortcuts itself, never in a second place. A new key is a `KeyAction` in `AppKeys`, with a line in `KeyList`. Only keys that Windows, a text box or a screen reader relies on are fixed, such as Ctrl+A for all, and those stand in the list without a button.
+- Everything works with the keyboard. Without a choice of the person, Ctrl+1 to Ctrl+6 open the places of the menu by where they stand in it, Ctrl+Plus, Ctrl+Minus and Ctrl+0 zoom, F5 reads again, Ctrl+F goes to the search of the page, Ctrl+K opens the palette, Ctrl+Shift+C copies the newest message and then the next, Escape clears a search or closes what was opened last.
+- People change the keys in the list of keyboard shortcuts itself, never in a second place. A new key is a `KeyAction` in `AppKeys`, with a line in `KeyList`. Only keys that Windows, a text box or a screen reader relies on are fixed, such as Ctrl+A for all, and those of the zoom, and those stand in the list without a button.
 - The number of a page follows the menu (`MenuPages.InMenu`), so one that is hidden has none. A key that the person chose for a page stays with it, wherever it stands and also while it is hidden.
+- `ZoomKeys` finds plus and minus on every keyboard, also on the row of numbers. A key that already does something in the window goes before it, and the list and the setting then name the number pad.
 - Never write a key that can be changed into a text. `KeyTip` puts the one in use under the mouse, into a text and to a screen reader, and `AppKeys.Text` gives it to code. Every text also has to read well without a key.
 - While a key is being pressed, what is wrong with it stands below its line, says who has it, and the old one stays. Tab and Esc always lead out. Nothing below moves while the mouse is pressed.
 - Nothing takes a key from something else by itself: it says beside its choice what the key does, and the person decides.

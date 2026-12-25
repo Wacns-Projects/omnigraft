@@ -161,10 +161,17 @@ internal static class Program
 
         var model = new MainModel(backend) { ConfirmOpen = Confirms };
         HiddenNames.Follow(model);
+        ClockTime.Choice = model.Clock;
+        // A picture has the size it was asked for.
+        if (options.TextScale is null) TextSize.Zoom = model.Zoom / 100.0;
+        void DressApp()
+        {
+            AccentColours.Dress(app, model.Accent, model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System });
+            AppColours.Dress(app, model.ClearColours);
+        }
         void Dress()
         {
-            app.ThemeMode = model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System };
-            AppColours.Dress(app);
+            DressApp();
             Forms.Application.SetColorMode(model.Theme switch
             {
                 Theme.Light => Forms.SystemColorMode.Classic, Theme.Dark => Forms.SystemColorMode.Dark, _ => Forms.SystemColorMode.System,
@@ -174,7 +181,7 @@ internal static class Program
         Dress();
         model.ThemeChanged += Dress;
         // Windows can change between light, dark and high contrast while OmniGraft runs. WPF takes that over a moment later.
-        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => AppColours.Dress(app));
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => { DressApp(); TextSize.LookAgain(); });
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, model.LookAtScreens);
         if (options.Screenshot is { } picture)
         {
@@ -488,6 +495,7 @@ internal static class Screenshot
     {
         (view, var more) = Split(view);
         await model.LoadAsync();
+        ScreenshotLook.Choose(model, more);
         if (more.Contains("hidden")) model.HideNames = true;
         if (more.Contains("rings")) EdgeWindow.ExampleSettings(model);
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());

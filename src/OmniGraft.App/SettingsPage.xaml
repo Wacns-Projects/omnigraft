@@ -62,7 +62,7 @@
       <!-- A new category only needs to be added here. How a line is made is told in SettingLine.cs. -->
       <Grid x:Name="Categories" MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,0,24,0">
         <local:SettingCategory x:Name="Look" Title="Look" Icon="&#xE790;">
-          <local:SettingCard Heading="Light or dark">
+          <local:SettingCard Heading="Theme and colours">
             <local:SettingLine Text="_Theme" Words="mode colour color appearance night black white">
               <ComboBox x:Name="ThemeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">
                 <ComboBoxItem Content="Same as Windows" Tag="{x:Static local:Theme.System}" />
@@ -70,6 +70,10 @@
                 <ComboBoxItem Content="Dark" Tag="{x:Static local:Theme.Dark}" />
               </ComboBox>
             </local:SettingLine>
+            <local:ColourBox x:Name="Colours" />
+          </local:SettingCard>
+          <local:SettingCard Heading="Size and time">
+            <local:SizeAndTimeBox x:Name="SizeAndTime" />
           </local:SettingCard>
           <local:SettingCard Heading="By the clock">
             <local:SettingLine Text="Icon by the cloc_k shows" Words="tray taskbar notification area system">
@@ -115,7 +119,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type local:AppLine}">
                   <local:SettingLine Text="{Binding Label}" Control="{Binding ElementName=ShownChoice}">
-                    <StackPanel Orientation="Horizontal">
+                    <WrapPanel>
                       <Button x:Name="UpButton" Width="34" Padding="0" VerticalAlignment="Stretch" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}" ToolTip="{Binding UpSpoken}">
                         <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />
                       </Button>
@@ -123,7 +127,7 @@
                         <TextBlock Text="&#xE74B;" Style="{StaticResource Glyph}" />
                       </Button>
                       <CheckBox x:Name="ShownChoice" Style="{StaticResource Switch}" Margin="8,0,0,0" IsChecked="{Binding Shown}" AutomationProperties.Name="{Binding ShowSpoken}" />
-                    </StackPanel>
+                    </WrapPanel>
                   </local:SettingLine>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
@@ -276,11 +280,11 @@
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Quiet hours, every day from" Words="night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
-              <StackPanel Orientation="Horizontal">
-                <ComboBox x:Name="QuietFromChoice" Width="112" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietFrom}" AutomationProperties.Name="Quiet from" />
+              <WrapPanel>
+                <ComboBox x:Name="QuietFromChoice" Width="112" MaxWidth="{Binding Room, RelativeSource={RelativeSource AncestorType=local:SettingLine}}" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietFrom}" AutomationProperties.Name="Quiet from" />
                 <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0" />
-                <ComboBox x:Name="QuietToChoice" Width="112" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietTo}" AutomationProperties.Name="Quiet until" />
-              </StackPanel>
+                <ComboBox x:Name="QuietToChoice" Width="112" MaxWidth="{Binding Room, RelativeSource={RelativeSource AncestorType=local:SettingLine}}" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietTo}" AutomationProperties.Name="Quiet until" />
+              </WrapPanel>
             </local:SettingLine>
             <local:SettingLine Text="Hold limit notifications back while I use OmniGraft" Words="window in front" Note="They come when you use another program, after 5 minutes at the latest.">
               <CheckBox x:Name="FrontSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietInFront}" />
@@ -294,10 +298,10 @@
               <CheckBox x:Name="DetailsSwitch" Style="{StaticResource Switch}" IsChecked="{Binding HideDetails}" />
             </local:SettingLine>
             <local:SettingLine Text="Sound of notifications" Words="audio ring tone" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
-              <WrapPanel>
+              <WrapPanel Margin="0,0,-8,0">
                 <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding LimitSoundChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding LimitSound}" />
                 <Button Content="Play" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
-                <Button Content="Choose a file…" Click="ChooseLimitSound" Margin="0,2" AutomationProperties.Name="Choose a sound file for limits" AutomationProperties.HelpText="A .wav file" />
+                <Button Content="Choose a file…" Click="ChooseLimitSound" Margin="0,2,8,2" AutomationProperties.Name="Choose a sound file for limits" AutomationProperties.HelpText="A .wav file" />
               </WrapPanel>
               <local:SettingLine.Below>
                 <TextBlock x:Name="LimitSoundState" Text="{Binding LimitSoundState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitSoundState, Converter={StaticResource HasText}}" />
@@ -370,9 +374,9 @@
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenAgentIsDone}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
             </local:SettingLine>
             <local:SettingLine Text="Sound for agents" IsEnabled="{Binding AlertsAboutAgents}" Control="{Binding ElementName=SoundChoice}">
-              <WrapPanel>
+              <WrapPanel Margin="0,0,-8,0">
                 <ComboBox x:Name="SoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding SoundChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding AgentSound}" />
-                <Button Content="Choose a file…" Click="ChooseSound" Margin="0,2" AutomationProperties.Name="Choose a sound file" />
+                <Button Content="Choose a file…" Click="ChooseSound" Margin="0,2,8,2" AutomationProperties.Name="Choose a sound file" />
               </WrapPanel>
             </local:SettingLine>
             <local:SettingLine Text="Mark the taskbar button of its window" IsEnabled="{Binding ShowConversations}"

@@ -112,6 +112,13 @@ internal sealed class Settings
     /// The version that OmniGraft closed for to install. The next start says so if that failed.
     public string Installing { get; set; } = "";
     public Theme Theme { get; set; }
+    public Accent Accent { get; set; }
+    /// Colours of limits and charts that more people can tell apart.
+    public bool ClearColours { get; set; }
+    public ClockFormat Clock { get; set; }
+    public static readonly int[] ZoomChoices = [80, 90, 100, 110, 125, 150, 175, 200];
+    /// How large everything is, in percent of the text size of Windows.
+    public int Zoom { get; set; } = 100;
     /// Shows how much of a limit is used instead of how much is left.
     public bool ShowUsed { get; set; }
     /// Shows how long until a reset instead of its time.
@@ -235,6 +242,9 @@ internal sealed class Settings
         if (!Enum.IsDefined(settings.PanelGrouping)) settings.PanelGrouping = PanelGrouping.App;
         if (!Enum.IsDefined(settings.PanelSize)) settings.PanelSize = PanelSize.Roomy;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
+        if (!Enum.IsDefined(settings.Accent)) settings.Accent = Accent.Windows;
+        if (!ZoomChoices.Contains(settings.Zoom)) settings.Zoom = 100;
+        if (!Enum.IsDefined(settings.Clock)) settings.Clock = ClockFormat.Windows;
         return settings;
     }
 

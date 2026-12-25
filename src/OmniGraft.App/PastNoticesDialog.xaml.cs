@@ -27,9 +27,7 @@ internal partial class PastNoticesDialog : Window, IWritesNames
         InitializeComponent();
         DataContext = past;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = Math.Min(600 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        Height = Math.Min(640 * TextSize.Scale, SystemParameters.WorkArea.Height);
-        (MinWidth, MinHeight) = (Math.Min(340 * TextSize.Scale, Width), Math.Min(300 * TextSize.Scale, Height));
+        OpenDialogs.Fit(this, 600, 640, leastWidth: 340, leastHeight: 300);
         Confirm = text => QuestionBox.Asks(this, text, Title);
         model.NoticesChanged += LoadAgain;
         model.NamesChanged += NamesChanged;

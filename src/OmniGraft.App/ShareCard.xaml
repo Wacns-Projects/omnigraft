@@ -69,7 +69,7 @@
           </DockPanel>
         </StackPanel>
         <local:ActivityGrid Days="{Binding Days}" Focusable="False" HorizontalAlignment="Left" Visibility="{Binding HasDays, Converter={StaticResource Shown}}"
-                            Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource ControlStrongFillColorDefaultBrush}"
+                            Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource BarTrackBrush}"
                             Months="{DynamicResource TextFillColorSecondaryBrush}">
           <local:ActivityGrid.LayoutTransform><ScaleTransform ScaleX="1.25" ScaleY="1.25" /></local:ActivityGrid.LayoutTransform>
         </local:ActivityGrid>

@@ -49,7 +49,7 @@ public sealed partial class TokensWindowTests
         var window = await OpenReader(DemoReader());
         window.ThemeMode = ThemeMode.Dark;
         await SettleReader(window);
-        var row = new StepRow(ChatModelTests.Step(0, StepKind.Reply, "Sharp letters HHHHHH"), 0, Provider.Claude, "");
+        var row = new StepRow(ChatModelTests.Step(0, StepKind.Reply, "Sharp letters HHHHHH"), 0, Provider.Claude, () => "");
         // How often one pixel is far from the next.
         int Edges(int rows)
         {

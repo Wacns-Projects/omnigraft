@@ -19,8 +19,7 @@ internal partial class KeysDialog : Window
         this.model = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        MaxHeight = Math.Min(760 * TextSize.Scale, SystemParameters.WorkArea.Height);
+        OpenDialogs.Fit(this, 560, mostHeight: 760);
         foreach (var (name, lines) in KeyList.Of(model))
         {
             var card = new SettingCard { Heading = name };

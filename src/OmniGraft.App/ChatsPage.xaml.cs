@@ -187,6 +187,7 @@ internal partial class ChatsPage : AppPage
     }
 
     public override void TakeKeyboard() => SearchBox.Focus();
+    public override void TimesChanged() { model.TimesChanged(); helpers?.TimesChanged(); }
     public override void NamesChanged()
     {
         model.NamesChanged();

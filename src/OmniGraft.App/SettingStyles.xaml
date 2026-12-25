@@ -63,6 +63,8 @@
 
   <Style x:Key="Choice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
     <Setter Property="Width" Value="220" />
+    <!-- Large text in a narrow window leaves less. -->
+    <Setter Property="MaxWidth" Value="{Binding Room, RelativeSource={RelativeSource AncestorType=local:SettingLine}}" />
   </Style>
 
   <!-- Templates of data, as a screen reader leaves out text that is written in the template of a control. -->

@@ -24,7 +24,7 @@ internal sealed partial class MainModel
     private void StartKeys()
     {
         Keys = new(Settings, SaveSettings) { Elsewhere = key => Whose(key, null) };
-        Keys.PropertyChanged += (_, _) => { Changed(nameof(PaletteNote)); Changed(nameof(NamesNote)); Changed(nameof(CopyNote)); Changed(nameof(PagesNote)); };
+        Keys.PropertyChanged += (_, _) => { Changed(nameof(PaletteNote)); Changed(nameof(NamesNote)); Changed(nameof(CopyNote)); Changed(nameof(PagesNote)); Changed(nameof(ZoomNote)); };
         OpenKey = new(Settings, SaveSettings);
         foreach (var its in new AnywhereKey[] { UsageKey, OpenKey })
         {

@@ -138,9 +138,10 @@
 
   <!-- How far a budget has come. The words beside it say when it is reached. -->
   <Style x:Key="BudgetBar" TargetType="ProgressBar" BasedOn="{StaticResource PlainBar}">
+    <Setter Property="Foreground" Value="{DynamicResource LimitFineBrush}" />
     <Style.Triggers>
       <DataTrigger Binding="{Binding Month.Reached, FallbackValue=False}" Value="True">
-        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource LimitAmberBrush}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>

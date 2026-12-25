@@ -539,6 +539,9 @@ internal sealed class TokensModel : Observable
         await CountAsync();
     }
 
+    /// Another clock was chosen.
+    public Task TimesChanged() => ShowAsync();
+
     /// The names were hidden, or can be seen again. Everything with one is added up anew.
     public Task NamesChanged()
     {
@@ -985,7 +988,7 @@ internal sealed class TokensModel : Observable
     {
         var columns = new List<(DateTime, string)>();
         if (hours)
-            for (var hour = 0; hour < 24; hour++) columns.Add((begin.AddHours(hour), begin.AddHours(hour).ToString("t")));
+            for (var hour = 0; hour < 24; hour++) columns.Add((begin.AddHours(hour), ClockTime.Text(begin.AddHours(hour))));
         else if ((end - begin).TotalDays <= MostDays)
             for (var day = begin.Date; day <= end; day = day.AddDays(1)) columns.Add((day, day.ToString("ddd d MMM", Wording.Dates)));
         else

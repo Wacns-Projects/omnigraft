@@ -23,11 +23,12 @@ internal sealed partial class MainModel : Observable
     /// Whether to open an account although there is something to know first.
     internal Func<string, bool> ConfirmOpen { get; set; } = _ => true;
     private bool polling, loaded, refreshing;
-    private string refreshNote = "";
+    private Func<string> refreshNote = Nothing;
     private DateTimeOffset refreshNoted;
     private IReadOnlyDictionary<string, Figures>? last;
     private Task saving = Task.CompletedTask;
-    private string loadError = "", message = "", updated = "";
+    private string loadError = "", message = "";
+    private DateTimeOffset? updatedAt;
     private bool messageIsError;
     private IReadOnlyList<Offer> imports = [];
     private string? newVersion;
@@ -163,14 +164,14 @@ internal sealed partial class MainModel : Observable
     public string Message { get => message; private set => Set(ref message, value); }
     public bool MessageIsError { get => messageIsError; private set => Set(ref messageIsError, value); }
     public bool Refreshing { get => refreshing; private set { Set(ref refreshing, value); Changed(nameof(RefreshState)); } }
-    public string Updated { get => updated; private set { Set(ref updated, value); Changed(nameof(RefreshState)); } }
+    public string Updated => updatedAt is { } at ? UpdatedAt(at) : "";
     /// Beside the Refresh button, which is where the person looks for it.
-    public string RefreshState => refreshing ? "Refreshing…" : refreshNote.Length > 0 ? refreshNote : updated;
-    private void SayRefresh(string text)
+    public string RefreshState => refreshing ? "Refreshing…" : refreshNote() is { Length: > 0 } note ? note : Updated;
+    private void SayRefresh(Func<string> text)
     {
         (refreshNote, refreshNoted) = (text, now());
         Changed(nameof(RefreshState));
-        if (text.Length > 0) RefreshAnswered?.Invoke();
+        if (text().Length > 0) RefreshAnswered?.Invoke();
     }
     /// Raised when the person asked for a refresh and there is something to say about it.
     public event Action? RefreshAnswered;
@@ -291,8 +292,8 @@ internal sealed partial class MainModel : Observable
         {
             var (all, cancel) = (Counted, quitting.Token);
             var count = await Task.Run(() => backend.KeepOldChats(all, cancel), cancel);
-            var said = $"Last looked {Wording.At(now(), now())}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.";
-            SayKept(() => said);
+            var at = now();
+            SayKept(() => $"Last looked {Wording.At(at, at)}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.");
         }
         catch (OperationCanceledException) { }
         catch (Exception e)
@@ -351,7 +352,7 @@ internal sealed partial class MainModel : Observable
     {
         ForgetOldAnswer();
         ClaudeUpdates.ForgetOldAnswer();
-        if (refreshNote.Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh("");
+        if (refreshNote().Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh(Nothing);
         foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
         foreach (var row in Rows.Where(r => now() - r.OpenedAt >= ReadAtMostEvery)) (row.Opened, row.OpenedAt) = ("", null);
         foreach (var row in Rows.Where(r => now() - r.PlacedAt >= ReadAtMostEvery)) (row.Placed, row.PlacedAt) = ("", null);
@@ -820,14 +821,19 @@ internal sealed partial class MainModel : Observable
         // Its sign-in isn't ours to use any more.
         if (!AllRows.Contains(row)) { (row.Asked, row.AskedAt) = ("", null); return false; }
         var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
-        (row.Asked, row.AskedAt) = (read == true ? $"Updated {now():t}" : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? "" : Refusal(row), now());
+        var at = now();
+        row.SayAsked(read == true ? () => UpdatedAt(at) : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? Nothing : Refusal(row));
+        row.AskedAt = at;
         SaveFigures();
         return read == true;
     }
 
-    private string Refusal(AccountRow row) => row.WaitUntil > now()
-        ? $"{Providers.Label(row.Account.Provider)} asked OmniGraft to wait until {Wording.When(row.WaitUntil.Value, now())}."
-        : row.AtWork ? "Not checked, so that Antigravity isn’t interrupted." : "Checked less than a minute ago. Try again shortly.";
+    private Func<string> Refusal(AccountRow row)
+    {
+        var (app, at) = (Providers.Label(row.Account.Provider), now());
+        return row.WaitUntil is { } end && end > at ? () => $"{app} asked OmniGraft to wait until {Wording.When(end, at)}."
+            : row.AtWork ? () => "Not checked, so that Antigravity isn’t interrupted." : () => "Checked less than a minute ago. Try again shortly.";
+    }
 
     public async Task RefreshAsync(bool asked = false) => await RefreshAsync(asked, _ => true);
 
@@ -859,12 +865,17 @@ internal sealed partial class MainModel : Observable
             Refreshing = false;
             if (read.Any(r => r == true))
             {
-                SayRefresh("");
-                Updated = $"Updated {now():t}";
+                SayRefresh(Nothing);
+                updatedAt = now();
+                Changed(nameof(RefreshState));
             }
             else if (asked && !follows && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null || r.HeldBack))
-                SayRefresh((Rows.FirstOrDefault(r => r.WaitUntil > now()) ?? Rows.FirstOrDefault(r => r.AtWork)) is { } busy ? Refusal(busy) : "Checked less than a minute ago. Try again shortly.");
-            if (asked && read.Any(r => r == false)) SayRefresh(read.Any(r => r == true) ? $"Updated {now():t}, but not every account" : "Usage couldn’t be read");
+                SayRefresh((Rows.FirstOrDefault(r => r.WaitUntil > now()) ?? Rows.FirstOrDefault(r => r.AtWork)) is { } busy ? Refusal(busy) : () => "Checked less than a minute ago. Try again shortly.");
+            if (asked && read.Any(r => r == false))
+            {
+                var at = now();
+                SayRefresh(read.Any(r => r == true) ? () => $"{UpdatedAt(at)}, but not every account" : () => "Usage couldn’t be read");
+            }
         }
         finally { Refreshing = false; }
         var (again, window) = (askedAgain, shownAgain);
@@ -886,7 +897,7 @@ internal sealed partial class MainModel : Observable
         // While somebody signs in, nothing else may use that login, whichever entry it is asked for.
         if (row.Reading || row.SigningIn || Same(row).Any(r => r.SigningIn)) return null;
         row.Reading = true;
-        var (tried, lastRead, note, before, wasAtWork) = (row.LastTried, row.LastRead, "", row.LastSuccess, row.AtWork);
+        var (tried, lastRead, note, before, wasAtWork) = (row.LastTried, row.LastRead, Nothing, row.LastSuccess, row.AtWork);
         TaskCompletionSource<bool?>? asking = null;
         bool? outcome = null;
         row.LastTried = now();
@@ -956,7 +967,7 @@ internal sealed partial class MainModel : Observable
             }
             asking = new(TaskCreationOptions.RunContinuationsAsynchronously);
             row.Asking = asking.Task;
-            (row.LastRead, row.HeldBack, row.AtWork, note) = (now(), false, false, row.UsageNote);
+            (row.LastRead, row.HeldBack, row.AtWork, note) = (now(), false, false, row.NoteWords);
             // Now, so that a restart doesn't ask again too soon.
             SaveFigures();
             if (row.Chosen.Count == 0) row.UsageNote = "Reading usage…";
@@ -995,7 +1006,8 @@ internal sealed partial class MainModel : Observable
         catch (TooSoonException e)
         {
             // The omnigraft command came first. Nothing failed, so everything stays as it was and the next look tries again.
-            (row.LastTried, row.LastRead, row.HeldBack, row.UsageNote) = (tried, lastRead, true, ChoseAnother() ? "" : note);
+            (row.LastTried, row.LastRead, row.HeldBack) = (tried, lastRead, true);
+            row.SayNote(ChoseAnother() ? Nothing : note);
             if (e.ServiceAsked) row.WaitUntil = e.Until;
             LeaveOut(row);
             SaveFigures();
@@ -1006,8 +1018,8 @@ internal sealed partial class MainModel : Observable
             // Nothing failed, and nothing is known about what failed before. The next look in a minute tries again.
             (row.LastRead, row.HeldBack, row.AtWork) = (lastRead, true, true);
             row.IsOutdated = row.LastSuccess is { } last && IsOld(now() - last);
-            row.Problem = e.Message;
-            ShowOlder(row, e.Message);
+            row.ProblemWords = () => e.Message;
+            ShowOlder(row, row.ProblemWords);
             if (!wasAtWork) Log(row, "not read, as Antigravity is at work");
             await ShareAsync(row);
             if (row.Account.Paused) Pause(row);
@@ -1018,18 +1030,20 @@ internal sealed partial class MainModel : Observable
         catch (Exception e) when (e is not BusyException && ChoseAnother()) { LeaveOut(row); return null; }
         catch (Exception e)
         {
-            var problem = e is OperationCanceledException
+            var why = e is OperationCanceledException
                 ? $"{Providers.Label(row.Account.Provider)} took too long to answer."
                 : Problem.Describe(e, "Usage couldn’t be read.");
+            var problem = () => why;
             row.UsageFailed = true;
             row.Failures++;
             if (e is BusyException { Wait: { } wait })
             {
-                row.WaitUntil = now() + wait;
-                problem = $"{Providers.Label(row.Account.Provider)} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(row.WaitUntil.Value, now())}.";
+                var (app, at) = (Providers.Label(row.Account.Provider), now());
+                row.WaitUntil = at + wait;
+                problem = () => $"{app} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(at + wait, at)}.";
             }
-            Log(row, "failed: " + problem);
-            row.Problem = problem;
+            Log(row, "failed: " + problem());
+            row.ProblemWords = problem;
             ShowOlder(row, problem);
             await ShareAsync(row);
             var paused = row.Account.Paused;
@@ -1064,16 +1078,20 @@ internal sealed partial class MainModel : Observable
     }
 
     /// Keeps what was read before, with why there is nothing newer.
-    private void ShowOlder(AccountRow row, string why)
+    private void ShowOlder(AccountRow row, Func<string> why)
     {
         // A limit that has reset since says nothing about now.
         row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
         ShowLimits(row);
-        row.UsageNote = AsRead(row, why);
+        row.SayNote(AsRead(row, why));
     }
 
     /// Why there is nothing newer, with the time of the figures unless they are current all the same.
-    private string AsRead(AccountRow row, string why) => row.Chosen.Count > 0 && !(row.UsageFailed && row.IsCurrent) && row.ReadAt is { } last ? $"Shown as of {Wording.At(last, now())}. {why}" : why;
+    private Func<string> AsRead(AccountRow row, Func<string> why)
+    {
+        var at = now();
+        return row.Chosen.Count > 0 && !(row.UsageFailed && row.IsCurrent) && row.ReadAt is { } last ? () => $"Shown as of {Wording.At(last, at)}. {why()}" : why;
+    }
 
     /// The other entries signed in to the same account.
     private IEnumerable<AccountRow> Same(AccountRow row) => row.Shares is { } whose ? AllRows.Where(r => r != row && r.Shares == whose) : [];
@@ -1125,8 +1143,9 @@ internal sealed partial class MainModel : Observable
         (to.RawLimits, to.SavedResets, to.Plan, to.Spending, to.Stopped) = (from.RawLimits, from.SavedResets, from.Plan, from.Spending, from.Stopped);
         (to.Source, to.Allowance, to.NoShortLimit) = (from.Source, from.Allowance, from.NoShortLimit);
         (to.LastTried, to.LastRead, to.LastSuccess, to.WaitUntil) = (from.LastTried, from.LastRead, from.LastSuccess, from.WaitUntil);
-        (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated, to.UsageNote) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated, from.UsageNote);
-        to.Problem = from.Problem;
+        (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated);
+        to.SayNote(from.NoteWords);
+        to.ProblemWords = from.ProblemWords;
         // Each entry has marks of its own.
         to.Who = WhoIs(to);
         to.WhosePast = Figures.Mark(to.Account, to.Allowance) ?? to.Who;
@@ -1149,7 +1168,7 @@ internal sealed partial class MainModel : Observable
     {
         if (row.Chosen.Count > 0) return;
         // A wait outlasts what was said before it, except why the last reading failed.
-        if (row.UsageNote.Length == 0 || row.WaitUntil > now() && !row.UsageFailed) row.UsageNote = Refusal(row);
+        if (row.UsageNote.Length == 0 || row.WaitUntil > now() && !row.UsageFailed) row.SayNote(Refusal(row));
         // Nothing to show yet, so the next look in a minute reads it.
         if (!(row.WaitUntil > now())) row.LastTried = null;
     }
@@ -1335,7 +1354,7 @@ internal sealed partial class MainModel : Observable
         row.Chosen = OwnChosen(from);
         row.Written = row.WrittenFrom;
         // Another entry can have brought newer figures since it failed. While it is read, the note says that.
-        if (row.UsageFailed && !row.Reading && row.Problem.Length > 0) row.UsageNote = AsRead(row, row.Problem);
+        if (row.UsageFailed && !row.Reading && row.Problem.Length > 0) row.SayNote(AsRead(row, row.ProblemWords));
         row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.ReadAt, l.Label) with { IsPinned = l.Pinned }).ToList();
         var lines = row.Chosen.Select(l => (Name: l.Label, End: EndOf(row, l.Limit))).Where(l => l.End is not null)
             .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
@@ -1369,7 +1388,7 @@ internal sealed partial class MainModel : Observable
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
         (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
         (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
-        (row.AtWork, row.IsOutdated, row.ReadAs, row.Problem) = (false, false, null, "");
+        (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords) = (false, false, null, Nothing);
         (row.Joined, row.Newest, row.Written) = ([], row, null);
     }
 
