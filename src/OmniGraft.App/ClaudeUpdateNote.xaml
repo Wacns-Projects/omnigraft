@@ -1,0 +1,18 @@
+<UserControl x:Class="OmniGraft.App.ClaudeUpdateNote" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="Styles.xaml" />
+  </UserControl.Resources>
+  <WrapPanel Margin="2,-4,0,4" Visibility="{Binding Text, Converter={StaticResource HasText}, FallbackValue=Collapsed, TargetNullValue=Collapsed}">
+    <TextBlock x:Name="Said" Text="{Binding Text, NotifyOnTargetUpdated=True}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,4"
+               AutomationProperties.LiveSetting="Polite" Binding.TargetUpdated="TextChanged" />
+    <Button x:Name="AgainButton" Content="Open again" Click="OpenAgain" Margin="0,0,8,4" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Open again the accounts that the update of Claude closed"
+            Visibility="{Binding CanOpenAgain, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+    <Button Content="Close it" Click="CloseStray" Margin="0,0,8,4" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Close the main Claude"
+            Visibility="{Binding HasStray, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+    <Button Content="Keep it" Click="KeepStray" Margin="0,0,8,4" IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Keep the main Claude open"
+            Visibility="{Binding HasStray, Converter={StaticResource Shown}, FallbackValue=Collapsed}" />
+  </WrapPanel>
+</UserControl>

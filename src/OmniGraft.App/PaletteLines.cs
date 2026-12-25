@@ -70,10 +70,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
     /// Shows the account with its details, where the answer to most actions stands.
     private void At(AccountRow row)
     {
-        window.GoTo(Place.Accounts);
-        if (model.LeavesOut && !row.IsMatch) model.ShowAll();
-        window.Accounts.Choose(row);
-        window.UpdateLayout();
+        window.ShowAccount(row);
     }
 
     private IEnumerable<Offer> Commands()
@@ -85,6 +82,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
             yield return new(new("\uE710", "Add account", "Accounts", () => window.AddAccount(window, new())) { Keys = "Ctrl+N" }, "new create");
         }
         yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini), "small show hide");
+        yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");
         if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
         yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, window.SwitchNames) { Keys = KeyList.Names }, "privacy private screenshot anonymous sharing");

@@ -123,7 +123,7 @@ public sealed class LimitAlertsTests
         await Read(model, Week(90, 4));
         backend.Saved = new(2, over);
         await Read(model, Week(90, 4));
-        Assert.Equal(2, model.Settings.Held.Count);
+        Assert.Equal([Provider.Claude, Provider.Claude], model.Settings.Held.Select(h => h.App));
         clock.Now = Now.AddHours(21.1);
         model.TellHeld();
         model.TellHeld();

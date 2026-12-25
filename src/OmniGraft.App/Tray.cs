@@ -45,7 +45,8 @@ internal sealed class Tray : IDisposable
         MakeMore();
         model.UsageShown += Update;
         model.AgentAlerts.OnScreenChanged += Update;
-        icon.BalloonTipClicked += (_, _) => { if (clicked is { } its) its(); else show(); };
+        icon.BalloonTipClicked += (_, _) => Follow();
+        Pop = PopUp;
         Fill(icon.ContextMenuStrip.Items, model, show, quit);
         // Windows Forms cancels a menu that was empty before this event.
         icon.ContextMenuStrip.Opening += (_, e) => { Fill(icon.ContextMenuStrip.Items, model, show, quit); e.Cancel = false; };
@@ -130,17 +131,36 @@ internal sealed class Tray : IDisposable
         Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) : "OmniGraft",
             lowest.Select(r => r.TrayTextWithApp).Where(l => !shown.StartsWith(l, StringComparison.OrdinalIgnoreCase)).Prepend(shown).Where(l => l.Length > 0));
 
-    public void Tell(string title, string text) => Tell(title, text, "", null);
+    public void Tell(string title, string text, string undetailed = Undetailed.Any, Func<string>? words = null) => Tell(title, text, "", null, undetailed, words);
 
     /// The sound is as in Settings.AgentSound, and left out while it should be quiet.
-    public void Tell(string title, string text, string sound, Action? click)
+    /// Undetailed is what it says while details are hidden. A click then shows in the window what was left out, whether or not there is a list of past ones.
+    /// Words writes the text anew, for when names were hidden or shown until then.
+    public void Tell(string title, string text, string sound, Action? click, string undetailed = Undetailed.Any, Func<string>? words = null)
     {
+        var shown = Shown(model, title, text, undetailed);
         clicked = click;
-        sound = model.Heard(sound);
+        if (shown.Text != text)
+        {
+            model.Withhold(title, text, words);
+            clicked = () => { (click ?? show)(); model.SayWithheld(); };
+        }
+        Pop(shown.Title, shown.Text, model.Heard(sound));
+    }
+
+    /// A click on the notification.
+    internal void Follow() => (clicked ?? show)();
+
+    /// Shows it, with this sound. Replaced by tests, which may show and play nothing.
+    internal Action<string, string, string> Pop { get; set; }
+    private void PopUp(string title, string text, string sound)
+    {
         // Without a way to be quiet, the usual sound is better than no notification.
         if (sound.Length == 0 || !Quietly(icon, title, text)) { icon.ShowBalloonTip(10_000, title, text, Forms.ToolTipIcon.None); return; }
         _ = Sounds.Windows.Play(sound);
     }
+
+    internal static (string Title, string Text) Shown(MainModel model, string title, string text, string undetailed) => model.HideDetails ? (Undetailed.Title, undetailed) : (title, text);
 
     /// Windows Forms can't show one without a sound, so Windows is asked directly, for the same icon.
     internal static bool Quietly(Forms.NotifyIcon icon, string title, string text)

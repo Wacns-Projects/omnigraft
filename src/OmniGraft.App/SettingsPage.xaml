@@ -219,7 +219,7 @@
           </local:SettingCard>
         </local:SettingCategory>
         <local:SettingCategory x:Name="Notifications" Title="Notifications" Icon="&#xEA8F;">
-          <local:SettingCard x:Name="AlertsHeading" Heading="Low and used-up limits">
+          <local:SettingCard x:Name="AlertsHeading" Heading="About limits">
             <local:SettingLine Text="Tell me when a limit is l_ow">
               <ComboBox x:Name="AlertChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding AlertBelow}">
                 <ComboBoxItem Content="Never"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
@@ -237,8 +237,6 @@
             <local:SettingLine Text="Tell me when a used-up limit is _back" IsEnabled="{Binding AlertsAtAll}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenBack}" />
             </local:SettingLine>
-          </local:SettingCard>
-          <local:SettingCard Heading="Pace and saved resets">
             <local:SettingLine Text="Tell me when I use a limit too fast" IsEnabled="{Binding AlertsAtAll}" Note="When it would run out well before its reset">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenTooFast}" />
             </local:SettingLine>
@@ -249,31 +247,43 @@
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertBeforeExpiry}" />
             </local:SettingLine>
           </local:SettingCard>
-          <local:SettingCard x:Name="QuietCard" Heading="Quiet hours"
-                             Note="In quiet hours nothing makes a sound. Notifications about limits, the budget, agents and new versions of OmniGraft are held back and shown afterwards, with the time they are from. Those about agents are lost if you quit OmniGraft before.">
-            <local:SettingLine Text="Hold notifications back" Words="do not disturb quiet silence snooze pause">
-              <CheckBox x:Name="QuietSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietAtNight}" AutomationProperties.HelpText="{Binding Note, ElementName=QuietCard}" />
+          <local:SettingCard x:Name="AppsCard" Note="{Binding MutingNote}" Heading="Which apps">
+            <local:SettingLine Text="Tell me about Claude" Words="mute silence app">
+              <CheckBox x:Name="ClaudeSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfClaude}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me about ChatGPT" Words="mute silence app codex">
+              <CheckBox x:Name="ChatGptSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfChatGpt}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Tell me about Antigravity" Words="mute silence app">
+              <CheckBox x:Name="AntigravitySwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfAntigravity}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard x:Name="QuietCard" Heading="When they come">
+            <local:SettingLine Text="Hold notifications back in quiet hours" Words="do not disturb silence snooze pause night"
+                         Note="No sounds then, and notifications come afterwards. Those about agents are lost if you quit OmniGraft before.">
+              <CheckBox x:Name="QuietSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietAtNight}" />
               <local:SettingLine.Below>
                 <TextBlock x:Name="QuietState" Text="{Binding QuietState}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding QuietState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Every day, from" Words="quiet hours night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
+            <local:SettingLine Text="Quiet hours, every day from" Words="night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
               <StackPanel Orientation="Horizontal">
                 <ComboBox x:Name="QuietFromChoice" Width="112" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietFrom}" AutomationProperties.Name="Quiet from" />
                 <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0" />
                 <ComboBox x:Name="QuietToChoice" Width="112" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietTo}" AutomationProperties.Name="Quiet until" />
               </StackPanel>
             </local:SettingLine>
-          </local:SettingCard>
-          <local:SettingCard Heading="While you use OmniGraft">
-            <local:SettingLine Text="Hold notifications about limits back" Note="While its window is in front. They come when you use another program, after 5 minutes at the latest.">
+            <local:SettingLine Text="Hold limit notifications back while I use OmniGraft" Words="window in front" Note="They come when you use another program, after 5 minutes at the latest.">
               <CheckBox x:Name="FrontSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietInFront}" />
               <local:SettingLine.Below>
                 <TextBlock x:Name="FrontState" Text="{Binding FrontState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FrontState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
-          <local:SettingCard Heading="Sound">
+          <local:SettingCard Heading="How they look and sound">
+            <local:SettingLine Text="Hide details in notifications" Words="privacy private share sharing names presentation" Note="For when others see your screen. They say only that there is news, and a click shows what it is.">
+              <CheckBox x:Name="DetailsSwitch" Style="{StaticResource Switch}" IsChecked="{Binding HideDetails}" />
+            </local:SettingLine>
             <local:SettingLine Text="Sound of notifications" Words="audio ring tone" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
               <WrapPanel>
                 <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding LimitSoundChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding LimitSound}" />
@@ -288,15 +298,24 @@
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MuteSounds}" />
             </local:SettingLine>
           </local:SettingCard>
-          <local:SettingCard Heading="A program of your own">
+          <local:SettingCard x:Name="PastCard" Note="At most 200 from the last 30 days, on this PC only and never with a conversation or a question. Older ones are deleted about a week later, or at once with Clear list…, also after you turn this off." Heading="Past notifications">
+            <local:SettingLine Text="Look back at notifications" Words="history earlier missed alerts log list clear" Note="Also at those that were held back">
+              <Button x:Name="PastButton" Content="Show…" Click="ShowNotices" AutomationProperties.Name="Show past notifications" />
+            </local:SettingLine>
+            <local:SettingLine Text="Keep a list of notifications" Words="history save remember privacy">
+              <CheckBox x:Name="PastSwitch" Style="{StaticResource Switch}" IsChecked="{Binding KeepNotices}" AutomationProperties.HelpText="{Binding Note, ElementName=PastCard}" />
+              <local:SettingLine.Below>
+                <TextBlock Text="{Binding NoticesProblem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding NoticesProblem, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="More">
             <local:SettingLine Text="Run a program on a limit event" Note="Each time OmniGraft tells you something about a limit">
               <Button Content="Program…" Click="ShowCommand" AutomationProperties.Name="Program of your own to run on a limit event" AutomationProperties.HelpText="{Binding CommandSummary}" />
               <local:SettingLine.Below>
                 <TextBlock x:Name="CommandSummary" Text="{Binding CommandSummary}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
               </local:SettingLine.Below>
             </local:SettingLine>
-          </local:SettingCard>
-          <local:SettingCard Heading="Agents">
             <local:SettingLine Text="Notifications and warnings about agents"
                          Note="They are in the category Agents">
               <Button Content="Show" Click="GoToAgents" AutomationProperties.Name="Show the settings of agents" />

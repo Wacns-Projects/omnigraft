@@ -1,0 +1,73 @@
+<Window x:Class="OmniGraft.App.PastNoticesDialog" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        Title="Past notifications" ShowInTaskbar="False" ResizeMode="CanResize" WindowStartupLocation="CenterOwner">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="UsageStyles.xaml" />
+        <ResourceDictionary Source="Talks.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+
+      <DataTemplate x:Key="PastNotice" DataType="{x:Type local:PastNoticeRow}">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="40" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TalkTile}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,3,0,0" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+          <!-- What is about no app has the bell, in the place of its square. -->
+          <TextBlock x:Name="Bell" Text="&#xEA8F;" Style="{StaticResource Glyph}" FontSize="16" Width="28" TextAlignment="Center" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,9,0,0" Visibility="Collapsed" />
+          <StackPanel Grid.Column="1">
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding Text, Converter={StaticResource HasText}}" />
+            <DockPanel Margin="0,4,0,0" Visibility="{Binding Reason, Converter={StaticResource HasText}}">
+              <TextBlock DockPanel.Dock="Left" Text="{Binding ReasonIcon}" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" />
+              <TextBlock Text="{Binding Reason}" FontSize="12" TextWrapping="Wrap" />
+            </DockPanel>
+            <TextBlock Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+          </StackPanel>
+          <TextBlock Grid.Column="2" Text="{Binding Time}" Style="{StaticResource Quiet}" Margin="12,2,0,0" />
+        </Grid>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding HasApp}" Value="False">
+            <Setter TargetName="Bell" Property="Visibility" Value="Visible" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+    </ResourceDictionary>
+  </Window.Resources>
+  <DockPanel x:Name="Root" Background="Transparent">
+    <DockPanel DockPanel.Dock="Bottom" MaxWidth="812" Margin="24,12,24,16" LastChildFill="False">
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" IsCancel="True" MinWidth="96" />
+      <Button x:Name="ClearButton" Content="Clea_r list…" Click="Clear" IsEnabled="{Binding CanClear}" />
+    </DockPanel>
+    <TextBlock x:Name="Trouble" DockPanel.Dock="Bottom" TextWrapping="Wrap" MaxWidth="812" Margin="24,8,24,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+    <Grid MaxWidth="860">
+      <DockPanel Visibility="{Binding HasRows, Converter={StaticResource Shown}}">
+        <StackPanel DockPanel.Dock="Top" Margin="26,16,26,8">
+          <TextBlock Style="{StaticResource Quiet}" Text="Choose a notification to see what it is about. For agents, the conversation isn’t kept here." />
+          <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+        </StackPanel>
+        <ListBox x:Name="List" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource PastNotice}" Background="Transparent" BorderThickness="0" Padding="0,0,0,12"
+                 PreviewKeyDown="ListKey" TextSearch.TextPath="Title" AutomationProperties.Name="Past notifications" AutomationProperties.HelpText="Enter shows what a notification is about"
+                 VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLength="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemContainerStyle>
+            <Style TargetType="ListBoxItem" BasedOn="{StaticResource TalkItem}">
+              <EventSetter Event="PreviewMouseLeftButtonUp" Handler="RowClicked" />
+            </Style>
+          </ListBox.ItemContainerStyle>
+        </ListBox>
+      </DockPanel>
+      <StackPanel Style="{StaticResource Nothing}" Margin="24" VerticalAlignment="Center" Visibility="{Binding EmptyTitle, Converter={StaticResource HasText}}">
+        <TextBlock Text="&#xEA8F;" Style="{StaticResource Glyph}" FontSize="28" HorizontalAlignment="Center" Margin="0,0,0,12" />
+        <TextBlock x:Name="EmptyTitle" Text="{Binding EmptyTitle}" Style="{StaticResource NothingTitle}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Text="{Binding EmptyHint}" Style="{StaticResource NothingHint}" />
+        <TextBlock Text="{Binding Note}" Style="{StaticResource NothingHint}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</Window>

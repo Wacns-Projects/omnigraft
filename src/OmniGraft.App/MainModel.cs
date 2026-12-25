@@ -53,11 +53,12 @@ internal sealed partial class MainModel : Observable
         Settings = backend.LoadSettings();
         UsageKey = new(Settings, SaveSettings);
         ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question) };
+        ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
         Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = UsageKey.IsDictationKey };
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
-        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider) };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
@@ -209,9 +210,9 @@ internal sealed partial class MainModel : Observable
     /// The accounts whose sessions are watched for a change, which are none while nobody wants to know.
     public IReadOnlyList<Account> SignalAccounts => AgentWishes == default ? [] : Counted;
     /// Brings forward the window of a session.
-    public async Task<bool> GoToAsync(Agent agent)
+    public async Task<bool> GoToAsync(Agent agent, bool guesses = true)
     {
-        try { return await Task.Run(() => backend.ShowSession(agent)); }
+        try { return await Task.Run(() => backend.ShowSession(agent, guesses)); }
         catch (Exception e) when (e is not OutOfMemoryException) { return false; }
     }
     public int RefreshEvery { get => Settings.RefreshEvery; set => Choose(() => Settings.RefreshEvery = value); }
@@ -388,6 +389,7 @@ internal sealed partial class MainModel : Observable
         ShowStrip();
         Changed(nameof(CanSort));
         Changed(nameof(HidesEverything));
+        Changed(nameof(ShowsUpdateOnTop));
         Changed(nameof(CanSearch));
         Changed(nameof(FindsNothing));
     }
@@ -494,8 +496,8 @@ internal sealed partial class MainModel : Observable
             if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
             if (checkAsked) { UpdateAnswered?.Invoke(); return; }
-            if (ready) Tell($"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
-            else Tell($"OmniGraft {found} is available", "Open OmniGraft to install it.", keep: false);
+            if (ready) Tell(NoticeKind.Update, $"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
+            else Tell(NoticeKind.Update, $"OmniGraft {found} is available", "Open OmniGraft to install it.", keep: false);
         }
         // Nobody asked, and the next check is hours away.
         catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
@@ -548,9 +550,9 @@ internal sealed partial class MainModel : Observable
 
     /// The answer on screen, when it has a name that can be written anew.
     private Func<string>? updateWords;
-    public void SayUpdate(string text, bool isError = false)
+    public void SayUpdate(string text, bool isError = false, Func<string>? again = null)
     {
-        updateWords = null;
+        updateWords = again;
         (updateMessage, updateFailed, answered, installFailed) = (text, isError, now(), false);
         Changed(nameof(UpdateStatus));
         Changed(nameof(UpdateFailed));
@@ -602,8 +604,7 @@ internal sealed partial class MainModel : Observable
             RememberInstalling("");
             UpdateOffer = Offered(version);
             var runs = e as StillRunsException;
-            SayUpdate(runs?.Shown ?? Problem.Describe(e, "The update couldn’t be installed."), true);
-            if (runs is not null) updateWords = () => runs.Shown;
+            SayUpdate(runs?.Shown ?? Problem.Describe(e, "The update couldn’t be installed."), true, runs is null ? null : () => runs.Shown);
             _ = Asks.StartAgainAsync();
         }
         finally
@@ -616,14 +617,12 @@ internal sealed partial class MainModel : Observable
     /// The message on screen, when it has a name that can be written anew.
     private Func<string>? words;
     /// For a text with the name of an account.
-    public void Say(Func<string> text, bool isError = false)
+    public void Say(Func<string> text, bool isError = false) => Say(text(), isError, text);
+    public void Say(string text, bool isError = false) => Say(text, isError, null);
+    private void Say(string text, bool isError, Func<string>? again)
     {
-        Say(text(), isError);
-        words = text;
-    }
-    public void Say(string text, bool isError = false)
-    {
-        words = null;
+        // Before anybody hears of it, as a notification takes them along.
+        words = again;
         MessageIsError = isError;
         Message = text;
         if (text.Length > 0) MessageShown?.Invoke();
@@ -635,7 +634,9 @@ internal sealed partial class MainModel : Observable
         catch (Exception e) { Say(Problem.Describe(e, "Couldn’t save the settings."), true); }
     }
 
-    public void Quit() => quitting.Cancel();
+    /// What is still to be saved is, unless that takes long. Nothing in there waits for this thread.
+    public void Quit() { quitting.Cancel(); saving.Wait(SavesAtMost); }
+    internal static readonly TimeSpan SavesAtMost = TimeSpan.FromSeconds(3);
 
     /// Reads the list of accounts again and fits the rows to it.
     public async Task LoadAsync()
@@ -1235,6 +1236,7 @@ internal sealed partial class MainModel : Observable
         if (trimmed is { } last && (at - last).Duration() < TimeSpan.FromDays(1)) return;
         trimmed = at;
         Save(() => backend.TrimHistory(at));
+        Save(() => backend.AddNotices([], at));
     }
 
     /// The entries whose past readings belong to the figures a row shows. ChatGPT's all have every reading already.
@@ -1406,7 +1408,7 @@ internal sealed partial class MainModel : Observable
             if (state is not { Reached: true } || !IsDue(choices)) return;
             Settings.BudgetTold = Budget.Mark(choices.Budget!, time);
             SaveSettings();
-            Tell("Token budget reached", $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.", keep: true, Place.Usage);
+            Tell(NoticeKind.Budget, "Token budget reached", $"{Wording.Capital(state.Amounts)} this month, estimated at API prices. This is not a bill.", keep: true, Place.Usage);
         }
         // Usage and cost says what is wrong with a file, and the next look tries again.
         catch (Exception e) when (e is OperationCanceledException || TokenCounting.IsUnreadable(e)) { }

@@ -254,7 +254,8 @@ internal sealed class Session
             if (model.Settings.ToldAboutTray || window.IsVisible || model.IsUpdating) return;
             model.Settings.ToldAboutTray = true;
             model.SaveSettings();
-            tray.Tell("OmniGraft is still running", "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
+            const string where = "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.";
+            tray.Tell("OmniGraft is still running", where, undetailed: where);
         };
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
@@ -263,26 +264,27 @@ internal sealed class Session
         model.Alert += (title, text) =>
         {
             var about = model.AlertIsAbout;
-            tray.Tell(title, text, model.LimitSoundPath, () => { Show(); if (about == Place.Agents) window.ShowAgents(); else window.GoTo(about); });
+            tray.Tell(title, text, model.LimitSoundPath, () => { Show(); if (about == Place.Agents) window.ShowAgents(); else window.GoTo(about); }, model.AlertUndetailed, model.AlertWords);
         };
         Every(TimeSpan.FromSeconds(15), () => { model.TellHeld(); return Task.CompletedTask; });
         model.AgentAlerts.Told += (title, text, agents) =>
         {
-            if (model.HoldsBack(title, text, keep: false, Place.Agents)) return;
+            if (!model.MayTell(title, text, agents)) return;
+            var hidden = model.HideDetails;
             tray.Tell(title, text, model.Settings.AgentSound, async () =>
             {
-                // One session has a window of its own to go to. For more, or when it isn't found, there is the list.
-                if (agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
-            });
+                // One session has a window of its own to go to. For more, or when it isn't found, there is the list. What was hidden is told there too.
+                if (hidden || agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
+            }, Undetailed.Agent, model.AgentAlerts.Words);
         };
         Every(TimeSpan.FromSeconds(4), model.AgentAlerts.LookAsync);
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
         var signal = new SessionSignal();
         Every(TimeSpan.FromSeconds(1), async () => { if (model.SignalAccounts is { Count: > 0 } all && await Task.Run(() => signal.HasChanged(all))) await model.AgentAlerts.LookAsync(); });
-        model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message); };
-        model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus); };
+        model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message, words: model.MessageWords); };
+        model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus, words: model.UpdateWords); };
 
-        model.ClaudeUpdates.Told += () => { if (!SeesAccounts || !model.ShowsClaudeUpdate) tray.Tell("OmniGraft", model.ClaudeUpdates.Text, "", ShowAccounts); };
+        model.ClaudeUpdates.Told += () => { if (!SeesAccounts || !model.ShowsList) if (model.MayTellOfClaudeUpdate()) tray.Tell("OmniGraft", model.ClaudeUpdates.Text, "", ShowAccounts, Undetailed.Account, model.ClaudeUpdates.Words); };
 
         model.ReadyToUpdate += Quit;
 
@@ -344,7 +346,7 @@ internal sealed class Session
         if (current is null || quitting) return;
         question = new(current, model.Asks.Others);
         question.Show();
-        model.PlaySound(model.Heard(model.Settings.AgentSound));
+        model.PlayForQuestion(current);
     }
 
     private bool Watching => window.IsVisible && window.WindowState != WindowState.Minimized;
@@ -449,14 +451,17 @@ internal static class Screenshot
         (view, var more) = Split(view);
         var backend = new DemoBackend { HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
+        if (view == "claude-hidden") return Backend("claude-closed");
+        backend.HasNotices = view is not ("past-empty" or "past-off");
+        backend.HasOnlyOldNotices = view == "past-left";
         return backend;
     }
 
     internal static void ShowUpdate(MainModel model, string? view)
     {
-        if (view is not ("claude-update" or "claude-closed")) return;
+        if (view is not ("claude-update" or "claude-closed" or "claude-hidden")) return;
         var extra = model.Rows.Where(r => r is { Account.Provider: Provider.Claude, IsExtra: true }).ToList();
-        if (view == "claude-closed") model.ClaudeUpdates.Show(DemoBackend.Newest, [], extra.Select(r => r.Account).ToList(), null);
+        if (view is "claude-closed" or "claude-hidden") model.ClaudeUpdates.Show(DemoBackend.Newest, [], extra.Select(r => r.Account).ToList(), null);
         else model.ClaudeUpdates.Show(DemoBackend.Newest, extra.Where(r => r.IsOpen == true).Select(r => r.Account).ToList(), [], new(Account.Default(Provider.Claude), new(1, model.Now, null)));
     }
 
@@ -468,6 +473,15 @@ internal static class Screenshot
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
+        if (view == "claude-hidden") model.Show(Provider.Claude, false);
+        // After a click on a notification whose details were hidden.
+        if (view == "past-hidden-many") for (var i = 1; i <= 21; i++) model.Withhold("ChatGPT has finished", $"Report {i} of the month");
+        if (view is "past-hidden" or "past-hidden-many")
+        {
+            model.Withhold("Claude usage is low", "", () => $"{model.Rows.First(r => r.RealName == "work").Name}: 5-hour limit, 6% left. Resets in 2 hours.");
+            model.Withhold("ChatGPT has finished", "Send the monthly report");
+            model.SayWithheld();
+        }
         if (view is "many-cards" or "many-cards-drag") model.Layout = Layout.Cards;
         if (view is "many-lines") model.Layout = Layout.Lines;
         if (view is "storage-result")
@@ -486,6 +500,7 @@ internal static class Screenshot
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             "status-line" or "status-line-space" or "status-line-end" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, IsDefault: true })), "status-line-other" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, Name: "work" })),
             "status-line-ours" => new StatusLineDialog(null, model, model.Rows.First(r => r.Name == "studio")), "status-line-agy" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.Antigravity)), "status-line-codex" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.ChatGpt)),
+            "past" or "past-empty" or "past-off" or "past-kept" or "past-gone" or "past-left" => new PastNoticesDialog(Muted(model, view)), "muted-settings" or "muted-kept" or "past-settings" => ShownAt(new(Muted(model, view)), p => p.Notifications), "muted-levels" => new LevelsDialog(Muted(model, view)),
             "ask-usage" => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, []), "ask-usage-space" => new AskUsageDialog(model.OmniGraftProgram.Replace("you", "Your Name"), model.NamesSent, [new("OMNIGRAFT_HOME", @"D:\My accounts\.omnigraft")]),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
@@ -512,6 +527,11 @@ internal static class Screenshot
             await model.Storage.MeasureOrStopAsync();
             while (model.Storage.IsMeasuring) await Task.Delay(50);
         }
+        if (view == "past-gone" && window is PastNoticesDialog past)
+        {
+            await past.Ready;
+            await past.LeadAsync(past.List.Items.Cast<PastNoticeRow>().First(r => r.Text.StartsWith(PastNoticesModel.Removed)));
+        }
         if (view == "account-terminal-gone" && page is AccountsPage list)
         {
             var row = model.Rows.First(r => r.Account.Note?.Length > 0);
@@ -534,7 +554,7 @@ internal static class Screenshot
             if (scroller is not null) window.Height = window.ActualHeight + Math.Ceiling(scroller.ScrollableHeight * TextSize.Scale);
         }
         // What is below the end of the screen with large text.
-        if (view is "status-line-end" or "storage-end" or "many-storage")
+        if (view is "status-line-end" or "storage-end" or "many-storage" or "past-settings")
         {
             ((System.Windows.Controls.ScrollViewer)(page ?? (FrameworkElement)window).FindName("Scroller")).ScrollToEnd();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -562,6 +582,13 @@ internal static class Screenshot
     {
         (model.Settings.LimitSound, model.Settings.LimitSoundFile, model.QuietInFront, model.IsInFront) = (WindowsSounds.Own, @"C:\Sounds\bell.wav", true, () => true);
         model.Quiet.Hold("Claude usage is low", "work: 5-hour limit, 6% left.", keep: true, aboutLimit: true);
+        return model;
+    }
+
+    private static MainModel Muted(MainModel model, string view)
+    {
+        if (view is "past-off" or "past-kept") model.KeepNotices = false;
+        if (view.StartsWith("muted")) (model.TellsOfChatGpt, model.HideDetails, model.KeepNotices) = (false, true, view != "muted-settings");
         return model;
     }
 

@@ -63,8 +63,16 @@ internal sealed partial class FakeBackend : IBackend
     public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => Helping(chat, calls);
     public Func<IReadOnlyList<Account>, IReadOnlyList<Agent>> Sessions { get; set; } = _ => [];
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Sessions(accounts);
+    public List<PastNotice> Notices { get; } = [];
+    public Exception? NoticesProblem { get; set; }
+    public (IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut) LoadNotices(DateTimeOffset now) => NoticesProblem is { } e ? throw e : ([.. Notices.AsEnumerable().Reverse().OrderByDescending(n => n.At)], true, []);
+    public void AddNotices(IReadOnlyList<PastNotice> notices, DateTimeOffset now) { SavingNotices(); if (NoticesProblem is { } e) throw e; Notices.AddRange(notices); }
+    /// Another program can hold the file for a while.
+    public Action SavingNotices { get; set; } = () => { };
+    public void RemoveNotices(IReadOnlySet<Guid> ids) { if (NoticesProblem is { } e) throw e; Notices.RemoveAll(n => ids.Contains(n.Id)); }
     public Func<Agent, bool> ShowingSession { get; set; } = _ => false;
-    public bool ShowSession(Agent agent) => ShowingSession(agent);
+    public bool ShowSession(Agent agent, bool guesses) { Guessed = guesses; return ShowingSession(agent); }
+    public bool? Guessed { get; private set; }
     public Func<IReadOnlyList<Agent>, GuardRules?, IReadOnlyList<AgentWarning>> Warnings { get; set; } = (_, _) => [];
     public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => Warnings(agents, rules);
     public List<Agent> Stopped { get; } = [];
@@ -306,7 +314,8 @@ internal sealed partial class FakeBackend : IBackend
     /// A folder to really save the settings in.
     public string? SettingsIn { get; set; }
     public Settings LoadSettings() => SettingsIn is null ? settings : Settings.Load(SettingsIn);
-    public void SaveSettings(Settings changed) { if (SettingsIn is not null) changed.Save(SettingsIn); }
+    public int SettingsSaves { get; private set; }
+    public void SaveSettings(Settings changed) { SettingsSaves++; if (SettingsIn is not null) changed.Save(SettingsIn); }
     public bool StartsWithWindows { get; set; }
     public string? NewVersion { get; set; }
     public Exception? UpdateProblem { get; set; }

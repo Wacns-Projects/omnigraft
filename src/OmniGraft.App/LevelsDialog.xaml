@@ -50,6 +50,7 @@
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Margin="24,16,24,8"
                Text="Choose when you are told that a limit is low. With several levels, you are told at each. Usual is the choice for every account, or the one in Settings. With Never, you are told nothing about that limit, not even that it is used up or back." />
+    <TextBlock x:Name="Muted" DockPanel.Dock="Top" FontWeight="SemiBold" TextWrapping="Wrap" Margin="24,0,24,8" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,8,24,0">
         <local:SettingCard x:Name="Every" Heading="Every account" ItemTemplate="{StaticResource LevelsOfOne}" />

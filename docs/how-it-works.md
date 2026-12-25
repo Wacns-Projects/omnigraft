@@ -21,6 +21,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
+      notices.jsonl                       the last notifications, for about 30 days and at most 200, unless you turn that off
       usage-log.txt                       a log of usage checks, only if you turn it on
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       tokens\                             token counts, without any text
@@ -210,6 +211,7 @@ From that log it uses only the time, the kind of entry and whether it is about C
 
 - It waits 10 seconds, and up to 90 when Claude or Claude Graft may open an account by itself.
 - While the PC is locked it opens nothing and offers **Open again** instead. It does the same when an account that wasn't open before lists the same conversations.
+- What came of it stands under the heading of Claude, or over the list while Claude is hidden.
 - If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
 - It works only while OmniGraft is running, and not for the older `.exe` install of Claude. Work and terminals inside Claude don't come back.
 - Turn it off under **Settings > Accounts and files**.
@@ -354,7 +356,21 @@ finish, so that a sign-in it is renewing is not lost.
   5-hour limits and those of a day or longer have levels of their own. With several, a fall past two at once is told once. With **Never**, nothing is told about that limit.
 - **Too fast** means that, at the pace since the window began, the limit would run out well before its reset. Nothing is said in the first tenth of a window or while more than 80% is left.
   **Much left** means at least half of a weekly or longer limit on its last day. **A saved reset of ChatGPT** is told 2 days before it expires.
-- **Quiet hours** hold back notifications about limits, the budget, agents and new versions. Afterwards they come together, with the time each is from. They wait in `settings.json`, where the names of
+- **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
+  Nothing is shown or heard about its limits, its agents and the warnings about them, or updates that closed it, and nothing comes afterwards. While the list of past notifications is on, what you missed is in it. While it is off, that is lost.
+  What was held back before the app was muted isn't told either, unless the app is on again by then. In the past notifications it keeps the reason why it was held back. The window with a question of an agent still opens, without a sound,
+  dots on the taskbar and the count beside **Agents** stay, and a program of your own still runs. An account whose usage checks are paused isn't read, so nothing is told about its limits either way.
+- **Hide details in notifications** is for sharing your screen: each then says only that there is news about an account, an agent, your usage or OmniGraft. A click opens OmniGraft on the page about it, with what was left out at the top, also when the list is off.
+  All these notifications look alike, so a click shows everything that was left out since the last such click: the newest first, each with its title and time, at most the last 20, and how many came before them.
+  They name accounts as they are called at that moment, so with names hidden it says "Claude 2" there too.
+  For an agent it opens the page **Agents** and not the window of the session. What was left out is only in memory until then. OmniGraft's windows, the panel by the clock and a program of your own still have the details.
+- **Past notifications** lists what was shown or held back, and why, newest first. Choosing one leads to the account, the page or the session, or says that it is gone. The list is in `notices.jsonl`: the time, the app, the limit, what was said and a mark of the account.
+  The mark is a hash of the account's folder and of when it was added. Neither the name nor the folder is in the file, so the list shows the name an account has now, and "An account that was removed" when it isn't there any more.
+  For agents it has only a sentence such as "Claude waits for you", and which session it was is known until OmniGraft quits. Then OmniGraft looks whether that session is still open, with the same process, and goes only to a window that is surely its own. The title of a conversation, a question and the text of a warning are never in the file. Answers to something you just did aren't listed.
+  A damaged line is left out, and what a newer version wrote stays. Turning the list off keeps what is there until it is 30 days old or you clear it. **Clear list…** deletes all that was in the file when it asked you, also what the list leaves out because of its date, and nothing that has come since.
+  The clock of a PC can be wrong. So one that seems to be from the future is left out of the list and stays in the file, and one of more than 30 days leaves the list at once and the file a week later, if the clock still says the same then. Only a clock that is wrong for a week or longer can cost something.
+  The list is written in the background, and a notification never waits for it. When OmniGraft quits, it finishes that, for 3 seconds at most.
+- **In quiet hours** nothing makes a sound. They hold back notifications about limits, the budget, agents and new versions. Afterwards they come together, with the time each is from. They wait in `settings.json`, where the names of
   your accounts are in their text, so they come after a restart too. Those about agents can name a conversation and are never saved, so they are lost when OmniGraft quits. Answers to something you just did are shown at once, without a sound.
 - **While you use OmniGraft**, notifications about limits can wait too, if you turn that on. They come once you use another program, or after 5 minutes, and are saved in the same way. The panel by the clock counts as OmniGraft too.
 - **A sound file of your own** must be a `.wav` file with PCM, floating point or ADPCM sound, of at most 50 MB. OmniGraft keeps its path and no copy. At most 30 seconds of it are played. If it can't be played, you hear Windows' notification sound instead.
@@ -542,6 +558,8 @@ With names hidden:
   covered instead and comes back with the names, or when you choose **Show it anyway**. An export stays open with its password, and a sign-in in the
   browser goes on. Windows that need the real name, such as **Rename**, ask first. So does whatever removes something, so that you can
   see what it is. **Short command and project folders** asks too, as a word such as `claude-work` says whose it is. Another account that a folder is or was tied to has its neutral name there.
+- The list of past notifications stays open and writes its lines anew, as does the strip after a click on a notification without details. The file of the list
+  never has a name, whether names are hidden or not.
 - When an update waits for a short command that is running, OmniGraft says "A short command" and not which one.
 - **What stays readable:** what is said in a conversation, what an agent did or asks you to allow, a name inside a longer word of a title, an account called
   "a" or "i" in a title, files you save or export, `omnigraft` on the command line, the usage log, what your own command for limits is told, and the
@@ -997,7 +1015,8 @@ All of these are off until you choose them under **Settings > Agents**. While on
 closed, and at once when the time of one of Claude Code's small files changed, which it looks for every second. How things are at the first look isn't told, only what changes after it.
 
 - **Notifications** say that a session waits for you or has finished, but not while you are using its window: it is in front, and something was typed or clicked within the
-  last two minutes. For a window with several sessions you are told all the same, because nothing says which of them you see. A click on one goes to that window. They show the title of the conversation.
+  last two minutes. For a window with several sessions you are told all the same, because nothing says which of them you see. A click on one goes to that window. They show the title of the conversation, unless details are hidden
+  under **Settings > Notifications**. An app that is muted there tells nothing.
   When Claude Code can be answered in OmniGraft, you get that window and not a notification too.
 - **Dots on the taskbar**: red while a session waits, green when one has finished and you haven't been at its window since. The dot is on the window the session runs in. A
   program can have only one, so an app that sets its own can replace it. They are taken away when OmniGraft closes.

@@ -180,7 +180,7 @@ internal partial class DemoBackend : IBackend
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => DemoChats.Find(chat, words);
 
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => DemoChats.Agents(accounts);
-    public bool ShowSession(Agent agent) => true;
+    public bool ShowSession(Agent agent, bool guesses) => true;
     public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => [];
     public StopResult StopSession(Agent agent) => StopResult.Failed;
     public bool MayBeUnseen(Agent agent) => false;

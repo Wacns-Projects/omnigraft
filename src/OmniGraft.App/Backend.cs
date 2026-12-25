@@ -77,7 +77,7 @@ internal partial interface IBackend
     /// The sessions that are open now. Asked again and again, on other threads.
     IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel);
     /// Brings forward the window a session runs in, and says whether it was found.
-    bool ShowSession(Agent agent);
+    bool ShowSession(Agent agent, bool guesses = true);
     /// What they did since the last time that the person wants to be warned of. Null forgets where that was.
     IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel);
     /// Ends a session and what it started, and says whether it was there.
@@ -232,6 +232,11 @@ internal partial interface IBackend
     IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change);
     IReadOnlyList<Subscription> LoadSubscriptions();
     void SaveSubscriptions(IReadOnlyList<Subscription> list);
+    /// The newest first. Whole is false when a part couldn't be read.
+    (IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut) LoadNotices(DateTimeOffset now);
+    /// Also drops what is too old or too much.
+    void AddNotices(IReadOnlyList<PastNotice> notices, DateTimeOffset now);
+    void RemoveNotices(IReadOnlySet<Guid> ids);
     void LogUsage(string line);
     void ShowUsageLog();
 
@@ -417,7 +422,7 @@ internal sealed partial class LiveBackend : IBackend
 
     private readonly AgentWatch agents = new();
     public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) { lock (agents) return agents.Look(accounts, cancel); }
-    public bool ShowSession(Agent agent) => SessionWindow.Show(agent);
+    public bool ShowSession(Agent agent, bool guesses) => SessionWindow.Show(agent, guesses);
     private readonly Lock guarding = new();
     private AgentGuard? guard;
     public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel)
@@ -591,6 +596,10 @@ internal sealed partial class LiveBackend : IBackend
     public IReadOnlyDictionary<string, ChatNote> ChangeChatNotes(IReadOnlyList<Chat> chats, Func<ChatNote, ChatNote> change) => Notes.Change(chats.Select(ChatNotes.KeyOf), change);
     public IReadOnlyList<Subscription> LoadSubscriptions() => Subscribed.Load();
     public void SaveSubscriptions(IReadOnlyList<Subscription> list) => Subscribed.Save(list);
+    private PastNotices Notices => field ??= new(store.Root);
+    public (IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut) LoadNotices(DateTimeOffset now) => Notices.Load(now);
+    public void AddNotices(IReadOnlyList<PastNotice> notices, DateTimeOffset now) => Notices.Add(notices, now);
+    public void RemoveNotices(IReadOnlySet<Guid> ids) => Notices.Remove(ids);
     public void LogUsage(string line) => Log.Write(line);
     public void ShowUsageLog()
     {

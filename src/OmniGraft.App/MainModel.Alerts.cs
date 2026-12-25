@@ -34,9 +34,9 @@ internal sealed partial class MainModel
     };
 
     /// Holds a notification back in quiet hours. One that isn't kept is forgotten when OmniGraft quits.
-    public bool HoldsBack(string title, string text, bool keep, Place about = Place.Accounts)
+    public bool HoldsBack(string title, string text, bool keep, Place about = Place.Accounts, Provider? app = null)
     {
-        if (!Quiet.Hold(title, text, keep, about: about)) return false;
+        if (!Quiet.Hold(title, text, keep, about: about, app: app)) return false;
         if (keep) SaveSettings();
         Changed(nameof(QuietState));
         return true;
@@ -44,8 +44,14 @@ internal sealed partial class MainModel
 
     /// The page that has more about the notification that is raised now.
     public Place AlertIsAbout { get; private set; }
-    private void Raise(string title, string text, Place about) { AlertIsAbout = about; Alert?.Invoke(title, text); }
-    private void Tell(string title, string text, bool keep, Place about = Place.Accounts) { if (!HoldsBack(title, text, keep, about)) Raise(title, text, about); }
+    private void Raise(string title, Func<string> text, Place about, string undetailed = Undetailed.Any) { (AlertIsAbout, AlertUndetailed, AlertWords) = (about, undetailed, text); Alert?.Invoke(title, text()); }
+    /// About OmniGraft itself or all apps together, which can't be muted.
+    private void Tell(string kind, string title, string text, bool keep, Place about = Place.Accounts)
+    {
+        var held = HoldsBack(title, text, keep, about);
+        Remember(new PastNotice(Guid.NewGuid(), now(), kind, title, text) { Held = held ? HeldBy.QuietHours : null });
+        if (!held) Raise(title, () => text, about, kind == NoticeKind.Budget ? Undetailed.Usage : Undetailed.Update);
+    }
 
     /// Shows what was held once the quiet hours are over, one notification at a time. Called every few seconds.
     public void TellHeld()
@@ -54,11 +60,13 @@ internal sealed partial class MainModel
         TimeZoneInfo.ClearCachedData();
         Changed(nameof(QuietState));
         Changed(nameof(FrontState));
-        if (Quiet.Next() is not var (title, text)) return;
-        SaveSettings();
+        var held = Settings.Held.Count;
+        var next = Quiet.Next();
+        if (Settings.Held.Count != held) SaveSettings();
+        if (next is not var (title, _)) return;
         Changed(nameof(QuietState));
         Changed(nameof(FrontState));
-        Raise(title, text, Quiet.NextWasAbout);
+        Raise(title, Quiet.NextWords, Quiet.NextWasAbout);
     }
 
     /// The marks, and what is held back, are saved together, so that nothing is told twice or lost after a restart.
@@ -66,16 +74,20 @@ internal sealed partial class MainModel
     {
         // Each entry of Claude is read and told about by itself.
         var listed = row.Shares is null ? row : row.StandsAt ?? row;
+        var muted = Mutes(row.Account.Provider);
         var told = new List<(HeldNotice Notice, LimitEvent What)>();
         foreach (var (limit, label, alert) in due)
             if (alert is { } its) told.Add(Worded(row, listed, limit, label, its));
         if (expires && row.SavedResets is { FirstExpires: { } end } saved)
             told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.RealName}: {SavedCount(saved)}", [Expiry(saved, end)], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)),
                 new(LimitEvent.ResetExpires, row.Account.Provider, listed.RealName) { Expires = end }));
-        var shown = told.Select(t => t.Notice).Where(n => !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true, app: n.App, name: n.Name, key: n.Key)).ToList();
+        var shown = told.Select(t => t.Notice).Where(n => !muted && !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true, app: n.App, name: n.Name, key: n.Key)).ToList();
         if (marked || told.Count > 0) SaveSettings();
         if (told.Count > shown.Count) { Changed(nameof(QuietState)); Changed(nameof(FrontState)); }
-        foreach (var notice in shown) Raise(notice.Title, notice.Worded(notice.At), Place.Accounts);
+        // Either all of them were held back or none.
+        var why = muted ? HeldBy.Muted : told.Count == shown.Count ? null : Quiet.IsOn ? HeldBy.QuietHours : HeldBy.InFront;
+        Remember(() => [.. told.Select(t => Past(t.Notice, t.What, listed, why))]);
+        foreach (var notice in shown) Raise(notice.Title, () => notice.Worded(notice.At), Place.Accounts, Undetailed.Account);
         if (!Settings.RunsCommand || told.Count == 0) return;
         // Here and not at each program: one that isn't there fails at once, before the next one is in the queue.
         if (running.IsCompleted) failed = false;

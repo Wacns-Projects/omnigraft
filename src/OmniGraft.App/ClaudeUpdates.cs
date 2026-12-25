@@ -257,12 +257,23 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
         if (closed.Count == 0 && stray is null) problem = "";
         (this.version, this.back, this.closed, this.stray, said) = (version, back, closed, stray, now());
         Text = Say();
+        words = Again();
         Changed(nameof(CanOpenAgain));
         Changed(nameof(HasStray));
         Changed(nameof(IsIdle));
     }
 
-    private string Say()
+    /// Writes what was told last, for a notification that is read later, when more can have happened.
+    public Func<string> Words => words;
+    private Func<string> words = () => "";
+    private Func<string> Again()
+    {
+        var (version, back, closed, stray, problem, kept) = (this.version, this.back, this.closed, this.stray, this.problem, this.closed.Where(IsHeld).ToList());
+        return () => Say(version, back, closed, stray, HiddenNames.Said(problem, DidntOpen), kept);
+    }
+
+    private string Say() => Again()();
+    private string Say(Version? version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, ClaudeRun? stray, string problem, IReadOnlyList<Account> kept)
     {
         if (back.Count == 0 && closed.Count == 0 && stray is null) return "";
         static string Are(IReadOnlyList<Account> accounts) => accounts.Count == 1 ? "is" : "are";
@@ -270,7 +281,6 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
             : $"Claude updated itself to {ClaudeVersions.Short(version!)}."
                 + (back.Count == 0 ? "" : $" {Named(back)} {Are(back)} open again.")
                 + (closed.Count == 0 ? "" : $" {Named(closed)} {Are(closed)} still closed.");
-        var kept = closed.Where(IsHeld).ToList();
         return said + (stray is null ? "" : " Your main Claude opened too.")
             + (kept.Count == 0 ? "" : $" {Named(kept)} {(kept.Count == 1 ? "wasn’t" : "weren’t")} opened, because another Claude with some of the same conversations was open.")
             + (problem.Length == 0 ? "" : " " + problem);
@@ -280,10 +290,11 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     public void NamesChanged()
     {
         if (text.Length == 0) return;
-        problem = HiddenNames.Said(problem, "It didn’t open. Try again, or open Claude yourself.");
+        problem = HiddenNames.Said(problem, DidntOpen);
         Text = working ? "One moment…" : version is null ? HiddenNames.Said(text, "") : Say();
     }
 
+    private const string DidntOpen = "It didn’t open. Try again, or open Claude yourself.";
     private string Named(IReadOnlyList<Account> accounts) => MainModel.Listed(accounts.Select(a => HiddenNames.Name(rowOf(a)?.Account ?? a)).ToList());
 
     /// One with a button stays until it is answered.

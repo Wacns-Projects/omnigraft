@@ -9,9 +9,9 @@ namespace OmniGraft.Core;
 public static class SessionWindow
 {
     /// Whether it was found and brought forward. Only works for a program that is in front itself.
-    public static bool Show(Agent agent)
+    public static bool Show(Agent agent, bool guesses = true)
     {
-        if (Find(agent) is not { } window) return false;
+        if (Find(agent, guesses) is not { } window) return false;
         if (IsIconic(window)) ShowWindow(window, 9); // SW_RESTORE
         return SetForegroundWindow(window);
     }
@@ -43,13 +43,18 @@ public static class SessionWindow
         return ids.Order().ToList();
     }
 
-    /// Codex doesn't record its process. When it isn't known otherwise and all that run are in one window, it is that one.
-    public static nint? Find(Agent agent)
+    /// Codex doesn't record its process. When it isn't known otherwise and all that run are in one window, it is that one, unless only a sure answer will do.
+    public static nint? Find(Agent agent, bool guesses = true)
     {
-        if (agent.Process > 0) return Of(agent.Process, Parents());
         var parents = Parents();
-        if (agent.Terminal > 0 && Of(agent.Terminal, parents) is { } its) return its;
-        return CodexProcesses().Select(id => Of(id, parents)).Distinct().ToList() is [{ } only] ? only : null;
+        return Find(agent, guesses, id => Of(id, parents), CodexProcesses);
+    }
+
+    internal static nint? Find(Agent agent, bool guesses, Func<int, nint?> windowOf, Func<IReadOnlyList<int>> codex)
+    {
+        if (agent.Process > 0) return windowOf(agent.Process);
+        if (agent.Terminal > 0 && windowOf(agent.Terminal) is { } its) return its;
+        return guesses && codex().Select(windowOf).Distinct().ToList() is [{ } only] ? only : null;
     }
 
     /// A terminal hosts consoles of programs it didn't start, and can have several windows, so the console is asked first.

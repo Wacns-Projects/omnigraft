@@ -68,6 +68,7 @@ internal partial class MainWindow : Window
         StateChanged += (_, _) => LookIfShown();
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
+        model.WithheldShown += SayWithheld;
         model.NamesChanged += NamesChanged;
         PreviewKeyDown += (_, e) =>
         {
@@ -321,8 +322,11 @@ internal partial class MainWindow : Window
         if (waitedFor == dialog) return;
         waitedFor = dialog;
         // Another one can be open under it.
-        dialog.Closed += (_, _) => { waitedFor = null; Dispatcher.BeginInvoke(() => { if (IsVisible) ShowAgents(); }); };
+        agentsWait = true;
+        dialog.Closed += (_, _) => { waitedFor = null; Dispatcher.BeginInvoke(() => { if (IsVisible && agentsWait) ShowAgents(); }); };
     }
+    /// Until the dialog that is in the way is closed. A later choice in it goes first.
+    private bool agentsWait;
     private Window? waitedFor;
 
     /// The only window of ours that can be used now, or null when all can.

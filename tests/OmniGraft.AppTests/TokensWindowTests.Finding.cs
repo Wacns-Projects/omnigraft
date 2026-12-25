@@ -238,7 +238,7 @@ public sealed partial class TokensWindowTests
             foreach (var action in ActionGroup.Of(window.Accounts.Actions, row).SelectMany(g => g.Lines))
                 Assert.Contains(Fits(window, model, $"{action.Text} {row.FullName}"), l => l.Name == action.Text && l.Place == row.FullName);
         }
-        foreach (var name in new[] { "Refresh usage", "Add account", "Check for updates", "What’s new", "Mini window", "Keyboard shortcuts" }) Assert.Equal(name, Fits(window, model, name)[0].Name);
+        foreach (var name in new[] { "Refresh usage", "Add account", "Check for updates", "What’s new", "Mini window", "Past notifications", "Keyboard shortcuts" }) Assert.Equal(name, Fits(window, model, name)[0].Name);
         // The setting, with the page changed only when it is chosen.
         Assert.IsType<AccountsPage>(window.Page);
         Fits(window, model, "theme").First(l => l.Name == "Theme").Go();
