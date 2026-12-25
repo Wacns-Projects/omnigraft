@@ -115,6 +115,33 @@
     </Setter>
   </Style>
 
+  <!-- In the colour of its app where it belongs to one. The app's name stands beside it. -->
+  <Style x:Key="AppBar" TargetType="ProgressBar" BasedOn="{StaticResource PlainBar}">
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <!-- Without an outline: it is compared with the other lines, and not with a whole. -->
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid>
+            <Border x:Name="PART_Track" />
+            <Border x:Name="PART_Indicator" CornerRadius="0,3,3,0" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Claude}">
+        <Setter Property="Foreground" Value="{DynamicResource ClaudeBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.ChatGpt}">
+        <Setter Property="Foreground" Value="{DynamicResource ChatGptBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Antigravity}">
+        <Setter Property="Foreground" Value="{DynamicResource AntigravityBrush}" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+
   <!-- The amount left is also written beside each bar, so the colour only repeats it. -->
   <Style x:Key="UsageBar" TargetType="ProgressBar" BasedOn="{StaticResource PlainBar}">
     <Style.Triggers>

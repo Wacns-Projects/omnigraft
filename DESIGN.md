@@ -13,7 +13,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 | **Conversations** | Past conversations: find, read, keep, copy, export |
 | **Agents** | Sessions that are open now, and answering them |
 | **Subscriptions** | The person's own list of plans and payments |
-| **Settings** | Choices that are made once, in categories |
+| **Settings** | Choices that are made once, in categories. **Storage** there shows what takes the space and frees it, as Windows' own settings do |
 | **Mini window** | A few limits that stay on screen beside other programs. Nothing to do there but choose them |
 
 - **Something to do with one account** goes in the list in `AccountsPage.MakeActions`, with a group: Open, Limits, Account, Arrange or Remove. It is then in the menu and in the details pane by itself.
@@ -35,7 +35,8 @@ Decide the place before building. A feature without a fitting group gets a new g
 - A secret is typed into a password box and never shown again: only its name and **Value hidden**.
 - An account has tags, and no group beside them, as two names for the same thing would have to be told apart. They stand on one line, as many as fit and then “+2” (`TagChips`). The details name them all, and **Show** narrows the list to one.
 - A list in the person's own order can be dragged, and always has Alt+Up and Alt+Down and two lines in the menu for the same. The handle shows under the mouse. The dragged row fades, and a line in the accent colour shows where it lands: across a list, upright between cards. The line only shows where it can be seen, no line means it stays, and letting go after Escape does nothing. A swipe always scrolls. While the list is sorted by something else, there is no handle, and a sentence beside the choice says why.
-- Things that can't be undone come last in their group, and ask first.
+- What would disturb other work on the page turns the other buttons off, and the page says what they wait for (“Waits until the space is measured.”). Afterwards the keyboard is back at the button that was pressed, or at the next one if that is gone.
+- Things that can't be undone come last in their group, and ask first. The question names what goes, how much it is and what stays, begins at Cancel, and the button says what it does ("Delete 1.4 GB").
 - Two levels of boxes at most: page, then card. Inside a card, lines and space separate things.
 
 ## The bar over other apps
@@ -66,6 +67,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 
 | File | Style or control | When to use it |
 |---|---|---|
+| `Styles.xaml` | `AppBar` | A share compared with other lines, in the colour of its app, or in the accent colour without one |
 | `Styles.xaml`, `MarkKey.cs` | `MarkKey` | What the mark on the bars below it is. Put it in a `ContentControl`; without one, nothing is shown |
 | `SettingStyles.xaml`, `SettingLine.cs` | `SettingCategory`, `SettingCard` | A subject of Settings, and a group of choices in it. The card has a heading and can have a note |
 | | `SettingLine` | One choice: a name with its key, a short note, and the control on the right. `Below` is for what needs the full width |
@@ -79,7 +81,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 | | `Switch` (a list) | The same thing seen in one of a few ways, such as by account or by model |
 | | `Card`, `Row` | A part of a tab, and a line in it |
 | | `FigurePart` | A big figure (`Figure`) with its name. At most four in a row |
-| | `AppDot`, `AppBar`, `BudgetBar` | The app in a legend or list, a share in its colour, and what is used of the budget |
+| | `AppDot`, `BudgetBar` | The app in a legend or list, and what is used of the budget |
 | | `PlanBar` (`PlanBar.cs`) | A value compared with a mark at 100 %, in the colour of the app. A bar beyond the scale ends in an arrow |
 | | `Nothing`, `NothingTitle`, `NothingHint` | A page or tab without content: what is missing, and what to do |
 | `Talks.xaml` | `TalkItem`, `TalkHeading`, `TalkTile` | A long list of conversations or sessions, in groups that look like cards |
@@ -102,6 +104,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 - The mark on a limit always has the same words: **even use**. That a limit runs out early is said by the sentence about its pace, not by the mark.
 - Say whether more is good or bad where it isn't plain, and that an estimated price is not a bill.
 - In a calendar, used days have an outline in the accent colour, and empty ones a quiet one.
+- What takes the most of something is a bar for each entry, the largest first, on one scale, with its size at the right end and what it consists of below it. An entry of an app has the colour of the app, all else the accent colour.
 - More than one colour needs a legend. Every mark tells its value under the mouse and to a screen reader. Only the highest or the last value is written beside it.
 
 ## Keyboard, screen reader and movement

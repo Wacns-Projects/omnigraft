@@ -416,7 +416,7 @@ internal static class Screenshot
     /// The demo's accounts as an update of Claude left them, for the views that are about one.
     internal static DemoBackend Backend(string? view)
     {
-        var backend = new DemoBackend { HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
+        var backend = new DemoBackend { HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         return backend;
     }
@@ -437,11 +437,17 @@ internal static class Screenshot
         ShowUpdate(model, view);
         if (view is "many-cards" or "many-cards-drag") model.Layout = Layout.Cards;
         if (view is "many-lines") model.Layout = Layout.Lines;
+        if (view is "storage-result")
+        {
+            await model.Storage.ComeAsync();
+            // One of them is open by then.
+            await model.Storage.CleanAsync(lines => { foreach (var line in lines) line.Chosen = true; return true; });
+        }
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
-            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
+            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
@@ -462,6 +468,12 @@ internal static class Screenshot
         var page = (window as MainWindow)?.Page;
         window.Show();
         if (view == "account" && page is AccountsPage accounts) accounts.Choose(model.Rows.First(r => r.Note.Length > 0));
+        if (view == "storage-stopped")
+        {
+            while (!model.Storage.HasReport) await Task.Delay(50);
+            await model.Storage.MeasureOrStopAsync();
+            while (model.Storage.IsMeasuring) await Task.Delay(50);
+        }
         if (view == "account-terminal-gone" && page is AccountsPage list)
         {
             var row = model.Rows.First(r => r.Note.Length > 0);
@@ -484,9 +496,9 @@ internal static class Screenshot
             if (scroller is not null) window.Height = window.ActualHeight + Math.Ceiling(scroller.ScrollableHeight * TextSize.Scale);
         }
         // What is below the end of the screen with large text.
-        if (view == "status-line-end")
+        if (view is "status-line-end" or "storage-end" or "many-storage")
         {
-            ((System.Windows.Controls.ScrollViewer)window.FindName("Scroller")).ScrollToEnd();
+            ((System.Windows.Controls.ScrollViewer)(page ?? (FrameworkElement)window).FindName("Scroller")).ScrollToEnd();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
         // Windows makes no window higher than the screen.

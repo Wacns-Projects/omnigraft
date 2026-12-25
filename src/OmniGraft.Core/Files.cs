@@ -39,10 +39,51 @@ public static class Files
         path = Full(path);
         // Without any right to read it. Folders open only with FILE_FLAG_BACKUP_SEMANTICS.
         using var handle = CreateFile(path, 0, 7, 0, 3, 0x02000000, 0);
+        return handle.IsInvalid ? path : RealOf(handle) ?? path;
+    }
+
+    private static string? RealOf(SafeFileHandle handle)
+    {
         var text = new char[short.MaxValue];
-        if (handle.IsInvalid || GetFinalPathNameByHandle(handle, text, text.Length, 0) is var length && (length <= 0 || length >= text.Length)) return path;
-        var real = new string(text, 0, length);
-        return real.StartsWith(@"\\?\UNC\") ? @"\\" + real[8..] : Full(real.StartsWith(@"\\?\") ? real[4..] : real);
+        return GetFinalPathNameByHandle(handle, text, text.Length, 0) is var length && (length <= 0 || length >= text.Length) ? null : Full(Plain(new string(text, 0, length)));
+    }
+
+    /// Without what Windows puts before a path to take it as it is.
+    internal static string Plain(string path) => path.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase) ? @"\\" + path[8..] : path.StartsWith(@"\\?\") ? path[4..] : path;
+
+    /// So that Windows takes a very long one too.
+    private static string AsItIs(string path) => Plain(path) is var plain && plain.StartsWith(@"\\") ? @"\\?\UNC\" + plain[2..] : @"\\?\" + plain;
+
+    /// What tells the files in a folder apart by name, as one file can have several names. Read for the whole folder at once, since opening each file takes far longer. Empty when Windows doesn't say.
+    internal static Dictionary<string, (uint Volume, long File)> IdsIn(string folder)
+    {
+        var ids = new Dictionary<string, (uint, long)>();
+        using var handle = CreateFile(AsItIs(folder), 1, 7, 0, 3, 0x02000000, 0);
+        if (handle.IsInvalid || !GetVolumeInformationByHandle(handle, 0, 0, out var volume, 0, 0, 0, 0)) return ids;
+        var data = new byte[65536];
+        // FileIdBothDirectoryInfo, which goes on where it ended.
+        while (GetFileInformationByHandleEx(handle, 10, data, data.Length))
+            for (var at = 0; ;)
+            {
+                var id = BitConverter.ToInt64(data, at + 96);
+                // Some drives have none.
+                if (id is not (0 or -1)) ids[System.Text.Encoding.Unicode.GetString(data, at + 104, BitConverter.ToInt32(data, at + 60))] = (volume, id);
+                if (BitConverter.ToInt32(data, at) is not (> 0 and var next)) break;
+                at += next;
+            }
+        return ids;
+    }
+
+    /// Keeps a folder from being moved or replaced while what is in it is listed and removed. Null when this path leads elsewhere by now, such as through a link.
+    internal static SafeFileHandle? Hold(string folder, string real)
+    {
+        // To list it, while others may read and write in it. A link is opened as what it leads to, which has another path.
+        var handle = CreateFile(AsItIs(folder), 1, 3, 0, 3, 0x02000000, 0);
+        if (handle.IsInvalid)
+            throw Marshal.GetLastPInvokeError() is var code && code is 2 or 3 ? new DirectoryNotFoundException() : new IOException(new Win32Exception(code).Message);
+        if (RealOf(handle) is { } its && Same(its, real)) return handle;
+        handle.Dispose();
+        return null;
     }
 
     /// Windows won't replace a file while someone reads it, or open it while it is replaced.
@@ -190,6 +231,12 @@ public static class Files
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern SafeFileHandle CreateFile(string name, uint access, uint share, nint security,
         uint disposition, uint flags, nint template);
+
+    [DllImport("kernel32.dll")]
+    private static extern bool GetFileInformationByHandleEx(SafeFileHandle handle, int kind, [Out] byte[] data, int size);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetVolumeInformationByHandleW")]
+    private static extern bool GetVolumeInformationByHandle(SafeFileHandle handle, nint name, int nameSize, out uint serial, nint longest, nint flags, nint system, int systemSize);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetFinalPathNameByHandle(SafeFileHandle handle, [Out] char[] path, int length, uint flags);

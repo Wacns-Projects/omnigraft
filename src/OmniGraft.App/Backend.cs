@@ -173,6 +173,12 @@ internal interface IBackend
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
     Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts);
     void ShowFolder(Account account);
+    /// Blocks until it is measured or cancelled.
+    SpaceReport MeasureSpace(IReadOnlyList<Account> accounts, IProgress<SpaceReport> progress, CancellationToken cancel);
+    CleanResult DeleteCaches(Account account);
+    /// The folder of an account that was removed.
+    void ShowLeftFolder(string folder);
+    void RecycleLeft(string folder);
     /// How the account gets the status line, or null for an app that can't have it. Reads its settings and changes nothing.
     StatusLineSetup? StatusLineOf(Account account);
     /// Shows the file for it in its folder.
@@ -519,7 +525,14 @@ internal sealed class LiveBackend : IBackend
 
     public void ShowFolder(Account account)
     {
-        var folder = account.Imported ? account.DataDir! : Path.GetDirectoryName(account.DataDir!)!;
+        ShowLeftFolder(account.Imported ? account.DataDir! : Path.GetDirectoryName(account.DataDir!)!);
+    }
+
+    public SpaceReport MeasureSpace(IReadOnlyList<Account> accounts, IProgress<SpaceReport> progress, CancellationToken cancel) => new Space(store).Measure(accounts, progress, cancel);
+    public CleanResult DeleteCaches(Account account) => new Space(store).Clean(account);
+    public void RecycleLeft(string folder) => store.RecycleLeft(folder);
+    public void ShowLeftFolder(string folder)
+    {
         if (!Directory.Exists(folder)) throw new GraftException($"{folder} is missing.");
         using var process = Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } });
     }

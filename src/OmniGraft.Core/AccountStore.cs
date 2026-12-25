@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace OmniGraft.Core;
 
 /// <summary>The saved accounts, in accounts.json under the OmniGraft folder.</summary>
-public sealed class AccountStore(string root)
+public sealed partial class AccountStore(string root)
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -424,9 +424,11 @@ public sealed class AccountStore(string root)
     }
 
     // Chromium holds this file open for as long as the app uses the folder.
-    internal static bool IsOpen(Account account)
+    internal static bool IsOpen(Account account) => IsHeld(account.DataDir!);
+
+    internal static bool IsHeld(string data)
     {
-        try { using var file = new FileStream(Path.Combine(account.DataDir!, "lockfile"), FileMode.Open, FileAccess.Read, FileShare.None); }
+        try { using var file = new FileStream(Path.Combine(data, "lockfile"), FileMode.Open, FileAccess.Read, FileShare.None); }
         catch (Exception e) { return Files.IsInUse(e); }
         return false;
     }

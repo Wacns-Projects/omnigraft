@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.2
+
+- See what takes the space: **Settings > Storage** shows it by account and by kind, and deletes caches that the apps make again by themselves. Sign-ins, conversations and settings stay, and nothing goes while the app is open.
+  Folders left from removed accounts are listed too, and can go to the Recycle Bin unless their paths are too long for it.
+
 ## 0.7.1
 
 - Choose the terminal OmniGraft opens: Command Prompt, Windows Terminal, PowerShell 7 or Windows PowerShell, under **Settings > Windows and updates**.

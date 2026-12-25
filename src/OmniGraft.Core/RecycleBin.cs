@@ -8,7 +8,7 @@ namespace OmniGraft.Core;
 internal static class RecycleBin
 {
     /// The bin takes no folder with longer paths in it.
-    private const int Longest = 240;
+    internal const int Longest = 240;
 
     public static void Put(string path)
     {
@@ -20,15 +20,16 @@ internal static class RecycleBin
             {
                 File.Delete(packed);
                 ZipFile.CreateFromDirectory(path, packed);
-                Send(packed);
+                PutWhole(packed);
             }
             catch { File.Delete(packed); throw; }
             Files.DeleteTree(path);
         }
-        else Send(path);
+        else PutWhole(path);
     }
 
-    private static void Send(string path)
+    /// Never packs it, and never deletes anything itself.
+    internal static void PutWhole(string path)
     {
         Exception? problem = null;
         // The parts of Windows this needs only work on such a thread.

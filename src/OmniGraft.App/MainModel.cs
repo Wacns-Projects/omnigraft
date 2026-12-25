@@ -60,6 +60,7 @@ internal sealed partial class MainModel : Observable
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
+        Storage = new(backend, () => Counted, this.now, quitting.Token);
         OrderGroups();
     }
 
@@ -85,6 +86,7 @@ internal sealed partial class MainModel : Observable
     public Awake Awake { get; }
     public Asks Asks { get; }
     public Dictation Dictation { get; }
+    public StorageModel Storage { get; }
     /// The accounts whose permissions can be answered here, those of Claude first, and one for each folder.
     public IReadOnlyList<Account> AskAccounts => Counted.Where(a => HookFile.IdOf(a) is not null).DistinctBy(a => (a.Provider, HookFile.IdOf(a))).OrderBy(a => a.Provider != Provider.Claude).ToList();
     public Task<StatusLineSetup?> StatusLineOfAsync(Account account) => Task.Run(() => backend.StatusLineOf(account));
