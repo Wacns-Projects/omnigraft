@@ -11,6 +11,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       settings.json                       the desktop app's settings
       defaults.json                       the first tag, note and usage choices of the default accounts
       tags.json                           further tags of all accounts, only if you give any
+      marks.json                          initials and colours of accounts, only if you choose any
       terminal.json                       the terminal you chose and the last folders, only if you choose one
       starts.json                         terminal options of the accounts, only if you save any. Values of variables are encrypted
       short-commands.json                 the short commands and what was added to your PATH, only if you make one
@@ -236,7 +237,7 @@ They can't read the saved logins.
   OmniGraft does not renew it, because each refresh token works once and using it
   would sign Claude out. The app and Claude Code each have a sign-in, and they can belong to
   different people. OmniGraft uses the app's, and Claude Code's if the app has none that is
-  still valid. Under **…**, **Tags and note**, you can choose one of them, and only that one
+  still valid. Under **…**, **Colour, tags and note**, you can choose one of them, and only that one
   is then used. The list, the panel near the clock and `omnigraft usage` say so when the limits
   were read with Claude Code's sign-in, or with the one you chose.
 
@@ -494,7 +495,7 @@ the mini window follow it.
 - While the menu of an account is open, Alt+Up and Alt+Down move that account.
 - When several ChatGPT entries use the same account, the first of them in your own order decides which levels for notifications count.
 
-An account can have up to 20 tags of 40 characters each, under **…**, **Tags and note**. The list shows as many as there is
+An account can have up to 20 tags of 40 characters each, under **…**, **Colour, tags and note**. The list shows as many as there is
 room for and how many more there are, and the account's details show all. **Show** has each tag, to see only the accounts with it, and the search finds them too. Tags
 don't change the order.
 
@@ -503,17 +504,57 @@ letters count as the same.
 
 Before 0.7, an account had one group. It is now the first tag. It is still saved where it was, in `accounts.json` and
 `defaults.json`, and the other tags are in `tags.json`. So an older version of OmniGraft shows the first tag as the group, and leaves the others alone. If
-`tags.json` can't be read, the accounts are still there, and **Tags and note** says so beside the tags, which can't be changed until the file is fixed or moved aside.
+`tags.json` can't be read, the accounts are still there, and **Colour, tags and note** says so beside the tags, which can't be changed until the file is fixed or moved aside.
 Everything else there can be saved. If either file can't be written, both stay as they were.
 
 `omnigraft tags`, `omnigraft note` and `omnigraft move` do the same from the command line, with the same limits. A tag or note that is too long is refused there and not cut. Every change starts from what is saved at that
 moment, and the window saves only what you changed in it, so a command and the window can change an account at the same time. If both changed the same note, the window says so and saves nothing until you press **Save** again.
 
+## Telling accounts apart
+
+The colour of an account's square is its app. Under **…**, **Colour, tags and note**, you can give the account one or two signs of its own, such as
+initials or an emoji, and one of six colours, which is a stripe under the square. The square is the same everywhere in OmniGraft. An icon by the clock
+that stands for one account uses the first of your initials where it can. In a high contrast theme of Windows there is no stripe.
+
+Both are saved in `marks.json`, so an older version of OmniGraft leaves them alone. Desktop shortcuts and taskbar buttons keep the letter of the name.
+
+The line above the list says which account has most left, over all apps, and which one runs out first at the pace of now. A click shows that account.
+It uses only current figures, counts entries that use the same account once, and is gone when there is nothing to compare, or while you search or filter.
+The label **Most left** is in the list then.
+**Runs out first** is also gone when you turn off the pace under **Settings > Limits**.
+
+## Hiding names
+
+**Settings > Look > Names and emails** is for sharing your screen. It has three choices: show both, hide only email addresses, or hide names and
+email addresses. **Ctrl+Shift+H** in the main window, or the command in the list that **Ctrl+K** opens, hides names, and pressed again goes back to the choice you had. In any other window, use
+**Hide names and emails** in the menu of the icon by the clock, which does the same.
+
+With names hidden:
+
+- Every account gets a neutral name, such as "Claude 2", and keeps it until OmniGraft is closed. The app's own account stays "Default".
+- Your initials, tags, notes and email addresses are gone too. The colour of an account stays. Several icons by the clock have those numbers, or a letter of the app where two would be the same.
+- Names are also taken out of messages, notifications, the texts of the icons by the clock, paths of folders, and the titles and tags of conversations.
+  When a name is an ordinary word, that word is replaced in titles too. A message that may still have a name in it is replaced by a shorter one.
+- What you typed to search, and the tag you chose above the accounts, are put aside and come back with the names. What you search for or choose meanwhile stays instead. The tag also comes back after a restart. The search in Settings is cleared.
+- A real name, a tag or the name of a leftover folder finds nothing in the list that Ctrl+K opens or in the search of Settings.
+- Folders of removed accounts are called "folder 1 of a removed Claude account" in **Settings > Storage**. Before one is deleted, OmniGraft asks and then shows its real name. **Open folder** opens Explorer, which shows it as well.
+- Open dialogs, questions and conversations are closed. A question counts as "No". A dialog in which you typed something, or that is still at work, is
+  covered instead and comes back with the names, or when you choose **Show it anyway**. An export stays open with its password, and a sign-in in the
+  browser goes on. Windows that need the real name, such as **Rename**, ask first. So does whatever removes something, so that you can
+  see what it is. **Short command and project folders** asks too, as a word such as `claude-work` says whose it is. Another account that a folder is or was tied to has its neutral name there.
+- When an update waits for a short command that is running, OmniGraft says "A short command" and not which one.
+- **What stays readable:** what is said in a conversation, what an agent did or asks you to allow, a name inside a longer word of a title, an account called
+  "a" or "i" in a title, files you save or export, `omnigraft` on the command line, the usage log, what your own command for limits is told, and the
+  windows, shortcuts and taskbar buttons of the apps. A notification that Windows shows already stays as it is.
+
+If you had email addresses hidden before there were three choices, still only those are hidden. Version 0.7.4 and older know only that choice, so they show
+names again.
+
 ## Moving accounts in a file
 
 **Settings > Accounts and files > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
 
-- It is a text file (JSON) with the app, name, tags, note, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
+- It is a text file (JSON) with the app, name, tags, note, initials, colour, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
   of other tools aren't either.
 - **ChatGPT logins** go along only if you ask, and then the whole file is encrypted, names too: AES-256-GCM, with a key
   made from the password by PBKDF2-SHA256 in 600,000 rounds. The password can't be recovered.
@@ -536,7 +577,7 @@ moment, and the window saves only what you changed in it, so a command and the w
   Older logins don't say whether they are the same one. Then it isn't ticked, and the window says that the login here would be lost. For Claude and Antigravity, OmniGraft doesn't check here whether two entries are the same account.
 - The email address is what the file says; OmniGraft can't check it. Import only files you made.
 - An imported login's limits are checked only once you say that you don't use it anywhere else, by the tick in the window or later
-  under **…**, **Tags and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
+  under **…**, **Colour, tags and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
 - Delete the file afterwards. The Recycle Bin, backups and cloud folders can keep copies of it.
 - If the PC loses power during an import, an account can be listed without its login. Import the file again to add it.
 

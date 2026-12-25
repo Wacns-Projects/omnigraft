@@ -44,11 +44,11 @@ internal static class PlanValue
 
         var (result, why, times) = ("", "", (double?)null);
         if (total is null) why = "The prices are in different currencies, so they aren’t added up or compared.";
-        else if (priced.Count < plans.Count) why = $"{plans.First(p => p.Price is null).Name} has no price, so nothing is compared.";
+        else if (priced.Count < plans.Count) why = $"{HiddenNames.Own(plans.First(p => p.Price is null).Name)} has no price, so nothing is compared.";
         else if (!inDollars && total.Currency != choices.Currency) why = $"To compare them, choose {total.Currency} under More > Prices and currency.";
         else if (known && total.Amount > 0) (result, times) = Compare((inDollars ? sum.Cost : choices.Convert(sum.Cost)) / (double)total.Amount, atLeast);
 
-        var amounts = priced.Select(p => $"{p.Name}: {Wording.Money(new(Monthly(p), p.Price!.Currency))} a month{(p.Every == Every.Year ? ", paid by the year" : "")}.");
+        var amounts = priced.Select(p => $"{HiddenNames.Own(p.Name)}: {Wording.Money(new(Monthly(p), p.Price!.Currency))} a month{(p.Every == Every.Year ? ", paid by the year" : "")}.");
         List<string> detail =
         [
             known ? $"Estimated API price: {(atLeast ? "at least " : "")}{cost}." : "The models used have no known price.",

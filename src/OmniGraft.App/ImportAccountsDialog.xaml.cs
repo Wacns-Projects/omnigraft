@@ -57,7 +57,7 @@ internal partial class ImportAccountsDialog : Window
     {
         if (busy || Choose() is not { } chosen) return;
         file = chosen;
-        FileName.Text = Path.GetFileName(file);
+        FileName.Text = HiddenNames.Folder(Path.GetFileName(file));
         PasswordField.Clear();
         PasswordPart.Visibility = Visibility.Collapsed;
         await LookAsync(null);
@@ -94,7 +94,7 @@ internal partial class ImportAccountsDialog : Window
 
     private void Fill(IReadOnlyList<AccountOffer> offers)
     {
-        List.ItemsSource = lines = offers.Select(o => new OfferLine(o, model.HideEmails)).ToList();
+        List.ItemsSource = lines = offers.Select(o => new OfferLine(o, model.HidesEmails)).ToList();
         OnlyHere.IsChecked = false;
         Refresh();
     }
@@ -136,17 +136,25 @@ internal partial class ImportAccountsDialog : Window
         var left = lines.Where(l => !l.Chosen && l.CanChoose && l.Offer.HasLogin).Select(l => l.Name).ToList();
         Work(true, "Importing…");
         var (done, answer) = await model.ImportAccountsAsync(chosen, OnlyHere.IsChecked == true, left);
+        // Nothing is left to do under the cover, so what came of it is said in the main window. When it failed, all is still there to try again.
+        if (done && Covered.Is(this))
+        {
+            busy = false;
+            Close();
+            model.Say(answer);
+            return;
+        }
         // What is left would now say something else.
         if (done) Fill([]);
-        Work(false, answer);
+        Work(false, answer());
         // Its button is gone, and the keyboard would be left nowhere.
         if (done) ChooseButton.Focus();
     }
 
-    /// What comes of it would be gone with the window.
+    /// What comes of it would be gone with the window, and so would what was chosen and typed for a file when the names are hidden.
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        e.Cancel |= busy;
+        e.Cancel |= busy || Covered.IsHiding(this) && (ImportButton.Visibility == Visibility.Visible || PasswordPart.Visibility == Visibility.Visible);
         base.OnClosing(e);
     }
 }

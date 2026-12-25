@@ -43,6 +43,19 @@ internal partial class DemoBackend : IBackend
         }
     }
 
+    /// For pictures of squares that the person has changed.
+    public bool HasMarks
+    {
+        init
+        {
+            if (!value) return;
+            (string?, string?)[] marks = [("🏠", "Teal"), ("CL", "Ochre"), (null, "Violet"), (null, null), ("CL", "Ochre"), ("🧪", "Green"), ("LT", "Blue"), (null, null)];
+            for (var i = 0; i < accounts.Count; i++) accounts[i] = accounts[i] with { Initials = marks[i % marks.Length].Item1, Colour = marks[i % marks.Length].Item2 };
+        }
+    }
+    /// Only so many accounts. 0 for all.
+    public int Most { init { if (value > 0) accounts.RemoveRange(Math.Min(value, accounts.Count), Math.Max(0, accounts.Count - value)); } }
+
     private static Account Made(Provider provider, string name) => new()
     {
         Provider = provider, Name = name, DataDir = $@"C:\Users\you\.omnigraft\profiles\{Providers.Key(provider)}\{name}\data",
@@ -234,6 +247,13 @@ internal partial class DemoBackend : IBackend
         var changed = account with { Group = group is null ? account.Group : group.Trim() is { Length: > 0 } g ? g : null, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
         lock (gate) accounts[accounts.IndexOf(account)] = changed;
         return changed;
+    }
+
+    public Account Mark(Account account, string? initials, string? colour)
+    {
+        var marked = account with { Initials = initials is null ? account.Initials : AccountMarks.Initials(initials), Colour = colour is null ? account.Colour : AccountMarks.Colour(colour) };
+        lock (gate) accounts[accounts.IndexOf(account)] = marked;
+        return marked;
     }
 
     public void Move(Account account, Account beside, bool after)

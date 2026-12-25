@@ -145,7 +145,7 @@ internal sealed class TokensModel : Observable
     private (IReadOnlyList<Subscription> List, string Problem) shownPlans = ([], "");
     private Period period = Period.Month;
     private SplitBy split;
-    private string account = Every, state = "", unread = "";
+    private string account = Every, state = "";
     private bool byPrice = true, counting, relisting;
     /// A folder was added during a count, which knows nothing of it.
     private bool recount;
@@ -156,6 +156,13 @@ internal sealed class TokensModel : Observable
     private string? openChat;
     /// How erasing went.
     private string answer = "";
+    /// Those whose records couldn't be read, and those whose folder can't be found. Named only when it is shown.
+    private IReadOnlyList<Account> failed = [], gone = [];
+    private string Unread => string.Join(" ", new[]
+    {
+        failed.Count > 0 ? $"The records of {string.Join(" and ", failed.Select(Title))} couldn’t be read. Try again in a moment." : "",
+        gone.Count > 0 ? $"{(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone.Select(Title))} can’t be found now, so the last counts are shown." : "",
+    }.Where(t => t.Length > 0));
     /// Empty shows everything. Not saved, because a window that opens with parts missing would puzzle.
     private readonly HashSet<string> models = [], projects = new(StringComparer.OrdinalIgnoreCase);
     private bool filterOpen, allLines;
@@ -429,7 +436,7 @@ internal sealed class TokensModel : Observable
     public bool HasUse => view.Lines.Count > 0;
     /// What is on screen comes from a count. A later count leaves it there until it knows better, or the page would jump.
     private bool IsSettled => !counting || done is not null;
-    public bool IsEmpty => IsSettled && !HasUse && unread.Length == 0 && !IsOff;
+    public bool IsEmpty => IsSettled && !HasUse && Unread.Length == 0 && !IsOff;
     public string EmptyText => IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
     public string EmptyHint => counted.Values.All(c => c.Uses.Count == 0) ? "What you do with Claude Code, Codex or Antigravity on this PC shows up here after the next count."
         : IsFiltered ? "Choose another period, or take something out of the filter." : "Choose a longer period or another account.";
@@ -438,16 +445,16 @@ internal sealed class TokensModel : Observable
     public bool HasNoReset => !HasReset && !IsFirstCount;
     public bool HasNoYear => !HasYear && !IsFirstCount;
     /// It may only seem that nothing was used.
-    public bool IsUnread => IsSettled && !HasUse && unread.Length > 0 && IsOn;
+    public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && IsOn;
     public string UnreadText => "Some records couldn’t be read, and the others show no use here.";
-    public string NoYearText => unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
+    public string NoYearText => Unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
     public string Missing => view.Missing;
 
     /// What is being counted, or when that was last done.
     public string State => counting ? state : answer.Length > 0 ? answer : done is { } at ? $"Counted {Wording.At(at, now())}" : "";
     private void Say(string text) { state = text; Changed(nameof(State)); }
     /// What the last count couldn’t read, and why the person’s own prices aren’t used.
-    public string Problem => $"{unread} {ChoicesProblem}".Trim();
+    public string Problem => $"{Unread} {ChoicesProblem}".Trim();
     public bool CanCount => !counting;
     /// Nothing is counted, and no counts are kept.
     public bool IsOff => Choices.Off;
@@ -466,7 +473,7 @@ internal sealed class TokensModel : Observable
     private string Changes => Choices.Changes switch { 0 => "", 1 => ", with your change to 1 model", var many => $", with your changes to {many:N0} models" };
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
-    private static string Title(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";
+    private static string Title(Account a) => ChatsModel.TitleOf(a);
 
     /// Shows the last count at once, then adds what is new. One that nobody asked for doesn't name each account, a text that can take more lines.
     public async Task CountAsync(bool again = false, bool quiet = false)
@@ -478,7 +485,7 @@ internal sealed class TokensModel : Observable
         ReadChoices();
         LookAtAccounts();
         found = Names(looked);
-        if (IsOff) (again, state, unread) = (false, "", "");
+        if (IsOff) (again, state, failed, gone) = (false, "", [], []);
         Changed("");
         var cancel = closed.Token;
         try
@@ -498,7 +505,7 @@ internal sealed class TokensModel : Observable
             }
             // Nothing is counted, but the prices in use may have changed.
             if (ChoicesProblem.Length > 0) await ShowAsync();
-            var (failed, gone) = (new List<string>(), new List<string>());
+            var (unread, lost) = (new List<Account>(), new List<Account>());
             // A file that can't be read may say that counting is off.
             foreach (var a in IsOff || ChoicesProblem.Length > 0 ? [] : accounts)
             {
@@ -512,13 +519,12 @@ internal sealed class TokensModel : Observable
                     if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) counted[Key(a)] = count;
                     else counted.Remove(Key(a));
                     missing.Remove(Key(a));
-                    if (IsListed(a) && await Task.Run(() => TokenPlaces.IsGone(a))) { gone.Add(Title(a)); missing.Add(Key(a)); }
+                    if (IsListed(a) && await Task.Run(() => TokenPlaces.IsGone(a))) { lost.Add(a); missing.Add(Key(a)); }
                 }
-                catch (Exception e) when (IsUnreadable(e)) { failed.Add(Title(a)); missing.Add(Key(a)); }
+                catch (Exception e) when (IsUnreadable(e)) { unread.Add(a); missing.Add(Key(a)); }
                 await ShowAsync();
             }
-            unread = failed.Count > 0 ? $"The records of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment." : "";
-            if (gone.Count > 0) unread = $"{unread} {(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone)} can’t be found now, so the last counts are shown.".TrimStart();
+            (failed, gone) = (unread, lost);
             if (Problem.Length > 0) Changed(nameof(Problem));
             if (IsOn && ChoicesProblem.Length == 0) done = now();
         }
@@ -531,6 +537,17 @@ internal sealed class TokensModel : Observable
         if (!recount || cancel.IsCancellationRequested) return;
         recount = false;
         await CountAsync();
+    }
+
+    /// The names were hidden, or can be seen again. Everything with one is added up anew.
+    public Task NamesChanged()
+    {
+        LookAtAccounts();
+        if (found.Count > 0) found = Names(looked);
+        (answer, OnAnswer) = (HiddenNames.Said(answer, ""), HiddenNames.Said(OnAnswer, ""));
+        if (counting) state = "Counting…";
+        Changed("");
+        return ShowAsync();
     }
 
     private Task ClearAsync()
@@ -554,7 +571,7 @@ internal sealed class TokensModel : Observable
     {
         if (counting) return;
         // Nothing may be counted meanwhile.
-        (counting, state, unread, OnAnswer) = (true, "Erasing…", "", "");
+        (counting, state, failed, gone, OnAnswer) = (true, "Erasing…", [], [], "");
         Changed("");
         try
         {
@@ -768,7 +785,7 @@ internal sealed class TokensModel : Observable
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
                 uses.Where(a => !a.Account.IsPlace).Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
                 InMonth(every, notAll, time, choice.prices),
-                Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? p : Folder(p), p))));
+                Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? HiddenNames.Folder(p) : Folder(p), HiddenNames.Folder(p)))));
         });
         if (turn != asked) return; // Something else was chosen meanwhile.
         models.IntersectWith(onlyModels);
@@ -887,7 +904,7 @@ internal sealed class TokensModel : Observable
             {
                 SplitBy.Account => (Title(g.Account), ""),
                 SplitBy.Model => (ModelOf(use.Model), ""),
-                SplitBy.Project => (Folder(use.Project), use.Project),
+                SplitBy.Project => (Folder(use.Project), HiddenNames.Folder(use.Project)),
                 _ => (Folder(use.Project), $"{g.First.At.ToString("g", Wording.Dates)}, {Title(g.Account)}"),
             };
             return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum, prices.Choices), most > 0 ? Measure(g.Sum) / most * 100 : 0, chat)
@@ -940,8 +957,7 @@ internal sealed class TokensModel : Observable
     /// "+" where part of the tokens has no known price, and nothing where none has.
     internal static string PriceOf(TokenSum sum, TokenChoices? choices = null) => sum.Unpriced == sum.Total ? "" : Wording.Cost(sum.Cost, choices ?? new()) + (sum.Unpriced > 0 ? "+" : "");
 
-    private static string Folder(string path) => path.Length == 0 ? "Project not recorded"
-        : path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
+    private static string Folder(string path) => path.Length == 0 ? "Project not recorded" : ChatsModel.NameOf(path);
 
     /// The order of the apps in a column, from the bottom.
     private static readonly Provider[] InOrder = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];

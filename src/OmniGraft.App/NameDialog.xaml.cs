@@ -13,6 +13,7 @@ internal partial class NameDialog : Window
     private readonly Func<string, Task<string?>> save;
     /// Comes once this window is closed.
     private Action? next;
+    private string begun = "";
 
     private NameDialog(Window owner, string title, string accept, Func<string, Task<string?>>? save)
     {
@@ -23,7 +24,9 @@ internal partial class NameDialog : Window
         this.save = save ?? AddAsync;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
-        Loaded += (_, _) => { NameBox.Focus(); NameBox.SelectAll(); };
+        // What was typed stays under a cover.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && (!Accept.IsEnabled || NameBox.Text != begun);
+        Loaded += (_, _) => { begun = NameBox.Text; NameBox.Focus(); NameBox.SelectAll(); };
     }
 
     public static NameDialog Add(Window owner, MainModel model)
@@ -40,7 +43,7 @@ internal partial class NameDialog : Window
     {
         var dialog = new NameDialog(owner, $"Rename {row.FullName}", "Rename", name => model.RenameAsync(row, name));
         dialog.AppPart.Visibility = Visibility.Collapsed;
-        dialog.NameBox.Text = row.Name;
+        dialog.NameBox.Text = row.RealName;
         dialog.Hint.Text = row.CanOpen ? "Only the name changes. The account stays signed in." : "Only the name in OmniGraft changes, not the folder.";
         return dialog;
     }
@@ -77,6 +80,7 @@ internal partial class NameDialog : Window
     {
         var owner = Owner;
         Close();
+        if (!HiddenNames.MayShowReal(owner)) return;
         new ImportAccountsDialog((MainModel)owner.DataContext) { Owner = owner }.ShowDialog();
     }
 

@@ -14,9 +14,9 @@ internal sealed record MiniPlace(int Left, int Top, double Width, double Height)
 }
 
 /// <summary>One account in the small window. The note says what the figures don't.</summary>
-internal sealed record MiniAccount(Provider Provider, string Letter, string Name, IReadOnlyList<LimitRow> Limits, string Note, string Details)
+internal sealed record MiniAccount(Provider Provider, string Letter, string? Colour, string Name, IReadOnlyList<LimitRow> Limits, string Note, string Details)
 {
-    public bool Equals(MiniAccount? other) => other is not null && (Name, Note, Details) == (other.Name, other.Note, other.Details) && Limits.SequenceEqual(other.Limits);
+    public bool Equals(MiniAccount? other) => other is not null && (Letter, Colour, Name, Note, Details) == (other.Letter, other.Colour, other.Name, other.Note, other.Details) && Limits.SequenceEqual(other.Limits);
     public override int GetHashCode() => (Name, Note, Details).GetHashCode();
     /// What a screen reader calls the item in the list.
     public override string ToString() => Name;
@@ -25,7 +25,7 @@ internal sealed record MiniAccount(Provider Provider, string Letter, string Name
 /// <summary>What the small window shows, from the figures that are there already.</summary>
 internal static class MiniLimits
 {
-    public static string NameOf(AccountRow row) => $"{Providers.Label(row.Account.Provider)} {(row.Account.IsDefault ? "default" : row.Name)}";
+    public static string NameOf(AccountRow row) => HiddenNames.WithApp(row.Account, usual: "default");
 
     private static IEnumerable<AccountRow> Listed(MainModel model) => model.Rows.Where(r => r.ShowsInPanel && r.StandsAt is null);
 
@@ -53,7 +53,7 @@ internal static class MiniLimits
             if (picked.Count > 0 ? wanted.Count == 0 : row.SignIn is { SignedIn: false }) continue;
             var limits = picked.Count == 0 ? Lowest(row) is { } lowest ? [lowest] : [] : row.AllLimits.Zip(row.Chosen).Where(l => wanted.Contains(l.Second.Limit.Name)).Select(l => l.First).ToList();
             var (note, details) = Note(row, limits.Count > 0, wanted, model.Now);
-            if (limits.Count > 0 || note.Length > 0) all.Add(new(row.Account.Provider, row.Letter, NameOf(row), limits, note, details));
+            if (limits.Count > 0 || note.Length > 0) all.Add(new(row.Account.Provider, row.Letter, row.Colour, NameOf(row), limits, note, details));
         }
         return all;
     }

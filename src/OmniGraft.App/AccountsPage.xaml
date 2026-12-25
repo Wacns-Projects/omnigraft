@@ -34,9 +34,7 @@
             <TextBlock Text="&#xE784;" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <DockPanel VerticalAlignment="Center" Margin="0,0,16,0">
-            <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top" Style="{StaticResource AppTile}">
-              <TextBlock Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
-            </Border>
+            <local:AccountMark DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Top" />
             <StackPanel>
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
               <DockPanel>
@@ -227,6 +225,27 @@
       </DataTemplate.Triggers>
     </DataTemplate>
 
+    <Style x:Key="StripButton" TargetType="Button" BasedOn="{StaticResource ListButton}">
+      <Setter Property="Margin" Value="-6,0,14,0" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+      <Setter Property="ToolTip" Value="Show this account" />
+      <Setter Property="Visibility" Value="{Binding Name, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+      <EventSetter Event="Click" Handler="ShowNamed" />
+      <Setter Property="ContentTemplate">
+        <Setter.Value>
+          <DataTemplate>
+            <TextBlock TextWrapping="Wrap">
+              <Run Text="{Binding What, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+              <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+              <Run Text="{Binding Figure, Mode=OneWay}" />
+              <Run Text="&#xE76C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            </TextBlock>
+          </DataTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Content" Value="{Binding}" />
+    </Style>
+
     <DataTemplate DataType="{x:Type local:AppGroup}">
       <StackPanel Margin="0,0,0,20" Visibility="{Binding ShowsGroup, Converter={StaticResource Shown}}">
         <DockPanel Margin="2,0,0,8">
@@ -310,6 +329,14 @@
         <TextBlock x:Name="Heading" Text="Accounts" Style="{StaticResource PageTitle}" />
         <TextBlock x:Name="RefreshText" Grid.Column="1" Text="{Binding RefreshState}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
         <StackPanel x:Name="HeaderButtons" Grid.Column="2" Orientation="Horizontal">
+          <!-- Only while they are hidden, as nobody else would need it here. The menu by the clock hides them. -->
+          <Button x:Name="NamesButton" Click="ShowNames" Margin="0,0,8,0" ToolTip="Names, emails, tags and notes are hidden. Show them again (Ctrl+Shift+H)" AutomationProperties.Name="Show names again"
+                  Visibility="{Binding HideNames, Converter={StaticResource Shown}}">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xED1A;" Style="{StaticResource Glyph}" />
+              <TextBlock x:Name="NamesText" Text="Names hidden" Margin="8,0,0,0" />
+            </StackPanel>
+          </Button>
           <Button Click="Refresh" Margin="0,0,8,0" IsEnabled="{Binding ShowsList}" ToolTip="Refresh usage (F5)" AutomationProperties.Name="Refresh usage">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
@@ -370,6 +397,11 @@
           </StackPanel>
           <TextBlock Text="Every app is hidden. Choose in Settings which ones to show." Style="{StaticResource Quiet}" Margin="2,0,0,16"
                      Visibility="{Binding HidesEverything, Converter={StaticResource Shown}}" />
+          <!-- Two answers for all apps. Without anything to say, they take no room. -->
+          <WrapPanel x:Name="StripPart" Margin="0,0,0,8">
+            <Button DataContext="{Binding MostLeft}" Style="{StaticResource StripButton}" />
+            <Button DataContext="{Binding RunsOutFirst}" Style="{StaticResource StripButton}" />
+          </WrapPanel>
           <ContentControl x:Name="BarKey" Focusable="False" />
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
           <!-- In the list, so that large text doesn't push the accounts away. -->

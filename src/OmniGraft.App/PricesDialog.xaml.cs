@@ -226,7 +226,9 @@ internal partial class PricesDialog : Window
         currency?.Save();
         var unsaved = lines.Select(l => (l.Name, l.Problem)).Prepend(("The currency", currency?.Problem ?? "")).Where(l => l.Item2.Length > 0).ToList();
         var problems = string.Join('\n', unsaved);
-        if (problems != warned && unsaved.Count > 0)
+        // Covered with what isn't saved, and told about when the person closes it.
+        if (Covered.IsHiding(this)) e.Cancel = unsaved.Count > 0;
+        else if (problems != warned && unsaved.Count > 0)
         {
             (warned, e.Cancel) = (problems, true);
             UnsavedText.Text = $"{unsaved[0].Item1} isn’t saved. Close again to leave it as it was.";

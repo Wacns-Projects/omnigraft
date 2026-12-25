@@ -18,6 +18,9 @@ internal static class KeyList
         _ => e.Key,
     };
 
+    public const string Names = "Ctrl+Shift+H";
+    public static bool IsForNames(KeyEventArgs e) => Of(e) == Key.H && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift);
+
     /// Only those that do something now.
     public static IReadOnlyList<(string Name, IReadOnlyList<KeyLine> Lines)> Of(MainModel model)
     {
@@ -27,6 +30,7 @@ internal static class KeyList
             [
                 new("Ctrl+K", "Go somewhere or do something by typing it"),
                 new($"Ctrl+1 to Ctrl+{(model.ShowConversations ? 6 : 4)}", "Open a page of the menu, counted from the top"),
+                .. model.UsageKey.Works && model.UsageKey.Text == Names ? Array.Empty<KeyLine>() : [new KeyLine(Names, "Hide names and emails, or show them again")],
                 new("Ctrl+F", "Search, on a page that has a search"),
                 new("F5", "Refresh, on a page that can be refreshed"),
                 new("Escape", "Clear a search, or close what was opened last"),

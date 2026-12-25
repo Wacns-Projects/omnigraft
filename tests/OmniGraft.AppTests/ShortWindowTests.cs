@@ -343,6 +343,34 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void Details_save_no_square_before_a_note_that_was_changed_meanwhile() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        row.Account = row.Account with { Note = "seen" };
+        var (dialog, tags, save) = await DetailsFor(model, row);
+        var problem = (TextBlock)dialog.FindName("Problem");
+        ((TextBox)dialog.FindName("NoteBox")).Text = "mine";
+        ((TextBox)dialog.FindName("InitialsBox")).Text = "ZW";
+        tags.Text = "fresh";
+        backend.NoteMeanwhile = "from a command";
+        save.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Soon(dialog, () => problem.Text.Contains("Nothing was saved"));
+        Assert.Null(row.Account.Initials);
+        // Now all but the square is saved, so trying again changes nothing else.
+        (backend.NoteMeanwhile, backend.MarkProblem) = (null, new GraftException("marks.json can’t be read."));
+        save.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Soon(dialog, () => problem.Text.Contains("marks.json"));
+        Assert.StartsWith("Everything else here is saved.", problem.Text);
+        Assert.Equal(("mine", "fresh"), (row.Account.Note, row.Account.Group));
+        backend.MarkProblem = null;
+        save.RaiseEvent(new(ButtonBase.ClickEvent));
+        await Soon(dialog, () => !dialog.IsVisible);
+        Assert.Equal(("mine", "fresh"), (backend.DescribedFrom[^1].Note, backend.DescribedFrom[^1].Group));
+        Assert.Null(backend.Described!.Value.Group);
+        Assert.Equal("ZW", row.Account.Initials);
+    });
+
+    [Fact]
     public void Without_a_PATH_of_its_own_the_person_is_told_what_to_add() => OnWindowThread(async () =>
     {
         var (backend, model, row) = await WithTerminals();

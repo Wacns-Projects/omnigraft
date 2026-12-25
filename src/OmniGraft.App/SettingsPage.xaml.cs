@@ -55,6 +55,8 @@ internal partial class SettingsPage : AppPage
             Keep();
             LogProblem.Text = "";
         };
+        model.NamesChanged += ShowTrayChoices;
+        Closed += (_, _) => model.NamesChanged -= ShowTrayChoices;
         model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
         SizeChanged += (_, _) => Fit();
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
@@ -126,14 +128,14 @@ internal partial class SettingsPage : AppPage
 
     private void ShowAnswers(object sender, RoutedEventArgs e) => new AnswersDialog(model) { Owner = Host }.ShowDialog();
 
-    private void ShowAskUsage(object sender, RoutedEventArgs e) => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, McpSetup.Variables()) { Owner = Host }.ShowDialog();
+    private void ShowAskUsage(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, McpSetup.Variables()) { Owner = Host }.ShowDialog(); }
 
-    private void ShowSignIns(object sender, RoutedEventArgs e) { new SignInsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
+    private void ShowSignIns(object sender, RoutedEventArgs e) { if (!HiddenNames.MayShowReal(Host)) return; new SignInsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
 
-    private void ShowCommands(object sender, RoutedEventArgs e) => new CommandsDialog(model) { Owner = Host }.ShowDialog();
+    private void ShowCommands(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) new CommandsDialog(model) { Owner = Host }.ShowDialog(); }
 
     private void ExportAccounts(object sender, RoutedEventArgs e) => new ExportAccountsDialog(model) { Owner = Host }.ShowDialog();
-    private void ImportAccounts(object sender, RoutedEventArgs e) { new ImportAccountsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
+    private void ImportAccounts(object sender, RoutedEventArgs e) { if (!HiddenNames.MayShowReal(Host)) return; new ImportAccountsDialog(model) { Owner = Host }.ShowDialog(); ShowTrayChoices(); }
 
     private void Up(object sender, RoutedEventArgs e) => Move(sender, up: true);
     private void Down(object sender, RoutedEventArgs e) => Move(sender, up: false);

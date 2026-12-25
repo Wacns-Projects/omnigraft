@@ -49,7 +49,7 @@ internal sealed partial class MainModel
     /// Something is left out of the list.
     public bool LeavesOut => filter != Filter.All || tag.Length > 0 || search.Trim().Length > 0;
     /// Saved like the filter. Only accounts with it are shown.
-    public string Tag { get => tag; set { (tag, filter) = (value, Filter.All); KeepListed(); Changed(""); Arrange(); } }
+    public string Tag { get => tag; set { if (value != tag) aside.Tag = ""; (tag, filter) = (value, Filter.All); KeepListed(); Changed(""); Arrange(); } }
 
     /// What the list shows, for one box: the name of a Filter, or # and a tag.
     public string? Shown
@@ -61,9 +61,24 @@ internal sealed partial class MainModel
 
     public IReadOnlyList<Choice<string>> ShownChoices { get; private set; } = [];
 
+    /// What was looked for when the names were hidden, as it can be one of them. Each is dropped when the person chooses another in its place, and not when a box only says again what it has.
+    private (string Search, string Tag) aside = ("", "");
+    private void PutAside(bool hides)
+    {
+        if (hides) (aside, search, tag) = ((search, tag), "", "");
+        else
+        {
+            if (aside.Search.Length > 0) search = aside.Search;
+            if (aside.Tag.Length > 0) tag = aside.Tag;
+            aside = ("", "");
+            // Before the accounts are there, what is in the file hasn't been read yet. Whoever calls this saves.
+            if (wasListed) Settings.Listed = ToList;
+        }
+    }
+
     private void LookAtTags()
     {
-        var tags = Sorted(Rows);
+        var tags = Sorted(Rows.SelectMany(r => r.Tags));
         // The last account with it is gone, or has it no more.
         if (tag.Length > 0)
         {
@@ -85,10 +100,10 @@ internal sealed partial class MainModel
         catch (Exception) { return false; }
     }
 
-    private static List<string> Sorted(IEnumerable<AccountRow> rows) =>
-        rows.SelectMany(r => r.Tags).Distinct(AccountTags.Same).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+    private static List<string> Sorted(IEnumerable<string> tags) =>
+        tags.Distinct(AccountTags.Same).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
     /// Every tag in use, to choose from.
-    public IReadOnlyList<string> TagNames => Sorted(AllRows);
+    public IReadOnlyList<string> TagNames => Sorted(AllRows.SelectMany(r => r.Account.Tags));
     /// Throws when they can't be read.
     public Task<IReadOnlyList<string>> TagsOfAsync(AccountRow row) => Task.Run(() => backend.TagsOf(row.Account));
 }

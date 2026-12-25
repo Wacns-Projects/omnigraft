@@ -12,15 +12,17 @@ internal sealed class ExportLine(AccountRow row) : Observable
     private bool chosen = true;
     public AccountRow Row => row;
     public string Name => row.FullName;
+    public void NamesChanged() => Changed(nameof(Name));
     public bool Chosen { get => chosen; set => Set(ref chosen, value); }
 }
 
-/// <summary>Saves chosen accounts in a file, for another PC.</summary>
-internal partial class ExportAccountsDialog : Window
+/// <summary>Saves chosen accounts in a file, for another PC. It stays open when the names are hidden, as nobody else knows the password.</summary>
+internal partial class ExportAccountsDialog : Window, IWritesNames
 {
     private readonly MainModel model;
     private readonly List<ExportLine> lines;
     private bool busy;
+    private Func<string> said = () => "";
 
     /// Replaced by tests, which can't answer a dialog.
     internal Func<string?> Choose { get; set; }
@@ -46,6 +48,14 @@ internal partial class ExportAccountsDialog : Window
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
         Refresh();
+        model.NamesChanged += NamesChanged;
+        Closed += (_, _) => model.NamesChanged -= NamesChanged;
+    }
+
+    private void NamesChanged()
+    {
+        foreach (var line in lines) line.NamesChanged();
+        Status.Text = said();
     }
 
     private void ChoiceChanged(object sender, RoutedEventArgs e) => Refresh();
@@ -101,9 +111,10 @@ internal partial class ExportAccountsDialog : Window
         return data;
     }
 
-    private void Say(string text)
+    private void Say(string text) => Say(() => text);
+    private void Say(Func<string> text)
     {
-        Status.Text = text;
+        Status.Text = (said = text)();
         MainWindow.Announce(Status);
     }
 }

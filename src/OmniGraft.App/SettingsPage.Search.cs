@@ -17,6 +17,13 @@ internal partial class SettingsPage
 
     private void StartSearch() => results = new(SearchBox, Results, line => line.Go());
 
+    /// What was found can have a name in it, and what was typed can be one.
+    public override void NamesChanged()
+    {
+        if (HiddenNames.Hides) { SearchBox.Clear(); results.Show([], null); FoundText.Text = ""; }
+        SearchChanged(this, null);
+    }
+
     private bool IsSearching => TypedWords.Of(SearchBox.Text).Count > 0;
 
     internal IReadOnlyList<(FoundSetting Setting, string Why, int Rank)> Find(string text)
@@ -28,7 +35,7 @@ internal partial class SettingsPage
     internal FoundLine Line((FoundSetting Setting, string Why, int Rank) found, string before = "") =>
         new(found.Setting.Category.Icon, found.Setting.Name, before + found.Setting.Place, () => Go(found.Setting)) { Why = found.Why };
 
-    private void SearchChanged(object sender, TextChangedEventArgs e)
+    private void SearchChanged(object sender, TextChangedEventArgs? e)
     {
         // The box can say this while the page is still being made.
         if (results is null) return;

@@ -24,7 +24,7 @@ internal sealed class AccountTray(MainModel model, Func<Account, string?> pictur
             icons.Remove(gone);
         }
         foreach (var (key, row) in wanted)
-            if (!icons.ContainsKey(key) && picture(row.Account) is { } file) icons[key] = Make(row, file);
+            if (!icons.ContainsKey(key) && picture(HiddenNames.ForPicture(row.Account)) is { } file) icons[key] = Make(row, file);
     }
 
     private Forms.NotifyIcon Make(AccountRow row, string file)
@@ -32,7 +32,7 @@ internal sealed class AccountTray(MainModel model, Func<Account, string?> pictur
         var icon = new Forms.NotifyIcon
         {
             Icon = new System.Drawing.Icon(file, Forms.SystemInformation.SmallIconSize),
-            Text = $"{Providers.Label(row.Account.Provider)} ({row.Name})", ContextMenuStrip = new Forms.ContextMenuStrip(),
+            Text = HiddenNames.Hides ? row.Name : $"{Providers.Label(row.Account.Provider)} ({row.Name})", ContextMenuStrip = new Forms.ContextMenuStrip(),
         };
         icon.MouseClick += async (_, e) => { if (e.Button == Forms.MouseButtons.Left) await model.OpenAsync(row); };
         icon.ContextMenuStrip.Items.Add($"Show {row.Name}", null, async (_, _) => await model.OpenAsync(row));
@@ -44,8 +44,7 @@ internal sealed class AccountTray(MainModel model, Func<Account, string?> pictur
     internal static bool Confirm(Window? owner, AccountRow row, string action)
     {
         var text = $"{action} {row.FullName}?\n\nIt stops completely, along with anything it is still working on. You stay signed in.";
-        return (owner is null ? MessageBox.Show(text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Question)
-            : MessageBox.Show(owner, text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Question)) == MessageBoxResult.OK;
+        return QuestionBox.Asks(owner, text, image: MessageBoxImage.Question);
     }
 
     private static void Drop(Forms.NotifyIcon icon)

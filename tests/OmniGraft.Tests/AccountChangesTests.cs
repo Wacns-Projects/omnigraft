@@ -57,6 +57,41 @@ public sealed class AccountChangesTests : IDisposable
         Assert.Null(Now.Note);
     }
 
+    [Theory]
+    [InlineData("a")] [InlineData(Account.DefaultName)]
+    public void CommandsLeaveTheSquareAndTheSquareLeavesWhatCommandsSet(string name)
+    {
+        Account Its() => store.Find(Provider.Claude, name);
+        string[] who = ["claude", name];
+        store.Mark(Provider.Claude, name, "ZW", "Teal");
+        AccountCommands.Note(store, new([.. who, "from a command"], [])).ToList();
+        AccountCommands.Tags(store, new([.. who, "x, y"], [])).ToList();
+        AccountCommands.Tags(store, new([.. who, "x"], ["--remove"])).ToList();
+        if (name == "a") AccountCommands.Move(store, new(who, ["--last"]), null, null).ToList();
+        // And from the window, as it was before the square had anything.
+        store.Describe(Its() with { Initials = null, Colour = null }, ["y", "z"], "from the window", true, null);
+        Assert.Equal(("ZW", "Teal", "from the window", true), (Its().Initials, Its().Colour, Its().Note, Its().Paused));
+        store.Mark(Provider.Claude, name, null, "Pink");
+        store.Mark(Provider.Claude, name, "Q", null);
+        Assert.Equal(("Q", "Pink", "from the window", true), (Its().Initials, Its().Colour, Its().Note, Its().Paused));
+        Assert.Equal(["y", "z"], store.TagsOf(Its()));
+        AccountCommands.Note(store, new(who, ["--clear"])).ToList();
+        AccountCommands.Tags(store, new(who, ["--clear"])).ToList();
+        Assert.Equal(("Q", "Pink", null, 0), (Its().Initials, Its().Colour, Its().Note, store.TagsOf(Its()).Count));
+    }
+
+    /// The window saves both, one after the other.
+    [Fact]
+    public void ANoteIsSavedAlsoWhenTheMarksCannotBeRead()
+    {
+        File.WriteAllText(Path.Combine(store.Root, "marks.json"), "broken");
+        store.Describe(shown, null, "mine", shown.Paused, null);
+        var e = Assert.Throws<GraftException>(() => store.Mark(Provider.Claude, "a", "ZW", null));
+        Assert.Contains("marks.json can't be read", e.Message);
+        Assert.DoesNotContain("nothing was changed", e.Message);
+        Assert.Equal("mine", Now.Note);
+    }
+
     [Fact]
     public async Task ManyCommandsAtOnceLoseNothing()
     {

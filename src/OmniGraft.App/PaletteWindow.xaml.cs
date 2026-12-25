@@ -20,8 +20,13 @@ internal partial class PaletteWindow : Window
         (Width, Height) = (Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Width), Math.Min(520 * TextSize.Scale, SystemParameters.WorkArea.Height));
         found = new(Box, List, Take);
         ContentRendered += (_, _) => found.Tell();
+        // Hiding them closes this window, as it does every other one over the main window.
+        void Again() => Look();
+        lines.NamesChanged += Again;
+        Closed += (_, _) => lines.NamesChanged -= Again;
         PreviewKeyDown += (_, e) =>
         {
+            if (KeyList.IsForNames(e)) { e.Handled = true; lines.SwitchNames(); return; }
             // The keys that opened it close it as well.
             if (e.Key != Key.Escape && !(KeyList.Of(e) == Key.K && Keyboard.Modifiers == ModifierKeys.Control && !e.IsRepeat)) return;
             e.Handled = true;

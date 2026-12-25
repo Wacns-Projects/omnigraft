@@ -35,9 +35,10 @@ internal partial class SubscriptionsPage : AppPage
         this.model = model;
         (Title, Wanted, Least) = ("Subscriptions", new(860, 760), new(360, 320));
         InitializeComponent();
-        Confirm = text => MessageBox.Show(Host, text, "Remove subscription", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(Host, text, "Remove subscription", MessageBoxImage.Question);
         OpenDialog = one =>
         {
+            if (one is not null && !HiddenNames.MayShowReal(Host)) return null;
             var dialog = new SubscriptionDialog(Host, model, one);
             dialog.ShowDialog();
             return dialog.Saved;
@@ -54,6 +55,14 @@ internal partial class SubscriptionsPage : AppPage
 
     public override void TakeKeyboard() => AddButton.Focus();
 
+    public override void NamesChanged()
+    {
+        (drawn, renamed, answer, Status.Text) = (null, true, default, "");
+        ShowList();
+    }
+    /// The same list, but with other names.
+    private bool renamed;
+
     private void ShowList()
     {
         var (list, today, broken) = (model.Subscriptions, model.Today, model.SubscriptionsProblem);
@@ -66,9 +75,10 @@ internal partial class SubscriptionsPage : AppPage
         }
         ShowFigures(list, today);
         ShowMonths(list, today);
-        var lines = SubscriptionText.Grouped(list, today, model.Settings.AppOrder, model.AccountOf, AppOf, s => s.Id == answer.Id ? answer.Text : "").ToList();
+        var lines = SubscriptionText.Grouped(list, today, model.Settings.AppOrder, model.AccountOf, AppOf, s => s.Id == answer.Id ? answer.Text : "", ColourOf).ToList();
         // A screen reader would lose its place in lines that are made again.
-        if (List.ItemsSource is List<SubscriptionLine> old && old.SequenceEqual(lines)) return;
+        if (!renamed && List.ItemsSource is List<SubscriptionLine> old && old.SequenceEqual(lines)) return;
+        renamed = false;
         // Or the one it is on its way to, when the lines change twice in a row.
         if (Held is Button { DataContext: SubscriptionLine held } button) place = (held.Subscription.Id, button.Name);
         if (place is { } lost && lines.All(l => l.Subscription.Id != lost.Id))
@@ -147,10 +157,12 @@ internal partial class SubscriptionsPage : AppPage
     /// Also of an account without a row, whose app has only its command here.
     private (Provider? App, string Letter) AppOf(Subscription one)
     {
-        if (model.AccountOf(one).Length == 0) return (null, System.Globalization.StringInfo.GetNextTextElement(one.Name).ToUpper(System.Globalization.CultureInfo.CurrentCulture));
+        if (model.AccountOf(one).Length == 0) return (null, AccountMark.First(HiddenNames.Own(one.Name)));
         if (model.AllRows.FirstOrDefault(r => MainModel.LinkTo(r) == one.Account) is { } row) return (row.Provider, row.Letter);
         return (Enum.GetValues<Provider>().First(p => MainModel.Key(Account.Default(p)) == one.Account!.Key), "D");
     }
+
+    private string? ColourOf(Subscription one) => model.AllRows.FirstOrDefault(r => MainModel.LinkTo(r) == one.Account)?.Colour;
 
     private async void TryAgain(object sender, RoutedEventArgs e)
     {
@@ -186,7 +198,7 @@ internal partial class SubscriptionsPage : AppPage
     {
         Say("");
         if (OpenDialog(one) is not { } saved) return;
-        if (one is null) Say($"Added “{saved}”.");
+        if (one is null) Say($"Added “{HiddenNames.Own(saved)}”.");
         else Answer(one.Id, "Saved.");
     }
 
@@ -194,9 +206,9 @@ internal partial class SubscriptionsPage : AppPage
     {
         var one = One(sender);
         Say("");
-        if (!Confirm($"Remove “{one.Name}” from your list?\n\nThis doesn’t cancel the subscription itself.")) return;
+        if (HiddenNames.Has(one.Name) && !HiddenNames.MayShowReal(Host) || !Confirm($"Remove “{one.Name}” from your list?\n\nThis doesn’t cancel the subscription itself.")) return;
         if (await model.RemoveSubscriptionAsync(one) is { } problem) Answer(one.Id, problem);
-        else Say($"Removed “{one.Name}”.");
+        else Say($"Removed “{HiddenNames.Own(one.Name)}”.");
     }
 
     private void Answer(Guid id, string text)

@@ -20,6 +20,7 @@ internal partial class LimitWindow : Window
     private DateTimeOffset? lookedUp;
     private int lookups;
     private string historyProblem = "";
+    private bool isWorking;
     /// In days. Null until the person chooses one.
     private int? period;
 
@@ -37,7 +38,9 @@ internal partial class LimitWindow : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(460 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        Confirm = text => MessageBox.Show(this, text, "Clear history", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        // What goes wrong would be said to nobody.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && isWorking;
+        Confirm = text => QuestionBox.Asks(this, text, "Clear history");
         ChooseFile = () =>
         {
             var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-limits-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = "Spreadsheet file (*.csv)|*.csv", DefaultExt = ".csv" };
@@ -145,6 +148,7 @@ internal partial class LimitWindow : Window
     {
         var shown = history;
         if (ChooseFile() is not { } file) return;
+        isWorking = true;
         try
         {
             // Excel reads letters outside English only with the mark at the start.
@@ -152,13 +156,16 @@ internal partial class LimitWindow : Window
             SayHistory("Saved.");
         }
         catch (Exception problem) when (problem is System.IO.IOException or UnauthorizedAccessException) { SayHistory(Problem.Describe(problem, "The file couldn’t be saved.")); }
+        finally { isWorking = false; }
     }
 
     private async void Clear(object sender, RoutedEventArgs e)
     {
-        if (!Confirm($"Clear the history of {row.FullName}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone."
+        if (!HiddenNames.MayShowReal(this) || !Confirm($"Clear the history of {row.RealFullName}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone."
             + (MainModel.PastsOf(row).Where(r => r != row).Select(r => $"“{r.Name}”").ToList() is { Count: > 0 } others ? $"\n\nWhat was read at {string.Join(" and ", others)} for the same account is kept." : ""))) return;
+        isWorking = true;
         var problem = await model.ClearHistoryAsync(row);
+        isWorking = false;
         SayHistory(problem ?? "History cleared.");
         LookUp();
     }

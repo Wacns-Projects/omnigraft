@@ -448,7 +448,8 @@ public sealed class AccountStoreTests : IDisposable
         var before = _store.All();
         var file = Path.Combine(_store.Root, name);
         File.Move(file, file + ".away");
-        var back = Task.Run(async () => { await Task.Delay(100); File.Move(file + ".away", file); });
+        // A thread of its own: with many tests at the same time, a shared one can come after the wait has ended.
+        var back = Task.Factory.StartNew(() => { Thread.Sleep(100); File.Move(file + ".away", file); }, TaskCreationOptions.LongRunning);
         Assert.Equal(before, _store.All());
         await back;
         File.Delete(Path.Combine(_store.Root, "accounts.json"));

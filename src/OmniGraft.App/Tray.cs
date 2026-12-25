@@ -112,7 +112,7 @@ internal sealed class Tray : IDisposable
 
     /// For an icon that stands for one account: what it shows, and every limit of that account.
     internal static string Hint(TrayIcon its, string onScreen = "") =>
-        Fit(onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) + "\n" + its.Words : its.Words, its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
+        Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + "\n" + its.Words : its.Words, its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
 
     private static string Fit(string text, IEnumerable<string> lines)
     {
@@ -127,8 +127,8 @@ internal sealed class Tray : IDisposable
 
     /// Windows allows 127 characters.
     internal static string Hint(IEnumerable<AccountRow> lowest, string onScreen = "", string shown = "") =>
-        Fit(onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) : "OmniGraft",
-            lowest.Select(r => $"{Providers.Label(r.Account.Provider)} {r.TrayText}").Where(l => !shown.StartsWith(l, StringComparison.OrdinalIgnoreCase)).Prepend(shown).Where(l => l.Length > 0));
+        Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) : "OmniGraft",
+            lowest.Select(r => r.TrayTextWithApp).Where(l => !shown.StartsWith(l, StringComparison.OrdinalIgnoreCase)).Prepend(shown).Where(l => l.Length > 0));
 
     public void Tell(string title, string text) => Tell(title, text, "", null);
 
@@ -182,6 +182,8 @@ internal sealed class Tray : IDisposable
         items.Clear();
         items.Add("Show OmniGraft", null, (_, _) => show());
         items.Add(new Forms.ToolStripMenuItem("Mini window", null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
+        // Here too, as it is wanted just before a screen is shared, whatever window is open.
+        items.Add(new Forms.ToolStripMenuItem("Hide names and emails", null, (_, _) => model.HideNames = !model.HideNames) { Checked = model.HideNames });
         // The bar can only be clicked, so what it offers is here for the keyboard too.
         if (model.Dictation.CanCancel) items.Add("Cancel dictation", null, (_, _) => model.Dictation.Cancel());
         if (model.Dictation.HasWords) items.Add("Copy dictated words", null, (_, _) => model.Dictation.CopyWords());

@@ -56,6 +56,9 @@ internal class AppPage : UserControl
         if (host.IsActive) to.Focus(); else FocusManager.SetFocusedElement(host, to);
     }
 
+    /// The names were hidden, or can be seen again, so what has one is written anew. What was chosen and the keyboard stay where they are.
+    public virtual void NamesChanged() { }
+
     /// Puts the keyboard where work on this page begins.
     public virtual void TakeKeyboard() => MoveFocus(new(FocusNavigationDirection.First));
 

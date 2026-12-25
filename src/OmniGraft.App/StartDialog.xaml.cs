@@ -34,6 +34,8 @@ internal partial class StartDialog : Window
         LevelChoice.SelectedIndex = 0;
         if (LevelChoice.Items.Count == 1) LevelLine.Visibility = Visibility.Collapsed;
         DataObject.AddPastingHandler(ValueBox, Pasted);
+        // What was typed stays under a cover.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && HasChanges;
         Loaded += async (_, _) => await ReadAsync();
     }
 
@@ -48,6 +50,8 @@ internal partial class StartDialog : Window
 
     /// As it was saved.
     private string folder = "";
+    private AccountStart begun = new();
+    private bool HasChanges => Parts.IsEnabled && (!Accept.IsEnabled || NameBox.Text.Length + ValueBox.Password.Length > 0 || !variables.SequenceEqual(begun.Variables) || Chosen with { Variables = begun.Variables } != begun);
 
     private void Fill(AccountStart start)
     {
@@ -61,6 +65,7 @@ internal partial class StartDialog : Window
         LevelChoice.SelectedValue = start.Level;
         variables.Clear();
         foreach (var variable in start.Variables) variables.Add(variable);
+        begun = Chosen;
         ShowCommand();
     }
 

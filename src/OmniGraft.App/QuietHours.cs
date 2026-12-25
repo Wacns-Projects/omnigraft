@@ -20,9 +20,13 @@ internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
 }
 
 /// <summary>A notification that was held back, in quiet hours or because OmniGraft was in front. Its times are kept apart, because "tomorrow" is another day after midnight.</summary>
-internal sealed record HeldNotice(DateTimeOffset At, string Title, string Text, IReadOnlyList<HeldTime>? Times = null, Place About = Place.Accounts, bool InFront = false)
+internal sealed record HeldNotice(DateTimeOffset At, string Title, string Text, IReadOnlyList<HeldTime>? Times = null, Place About = Place.Accounts, bool InFront = false,
+    OmniGraft.Core.Provider? App = null, string? Name = null, string? Key = null)
 {
-    public string Worded(DateTimeOffset now) => string.Join(" ", (Times ?? []).Select(t => t.Text(At, now)).Prepend(Text));
+    public string Worded(DateTimeOffset now) => string.Join(" ", (Times ?? []).Select(t => t.Text(At, now)).Prepend(Shown));
+    /// The text begins with the name of its account, if it has one. It is kept with the real one, as the names may be shown again by then.
+    private string Shown => App is { } app && Name is { } name && Text.StartsWith(name + ":", StringComparison.Ordinal) ? HiddenNames.Name(app, name, Key) + Text[name.Length..] : HiddenNames.Notice(Text);
+    public string Heading => App is null ? HiddenNames.Own(Title) : Title;
 }
 
 /// <summary>Holds notifications back in the hours the person chose, and hands them over afterwards. Used from the UI thread only.</summary>
@@ -48,12 +52,12 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     private bool Waits => IsOn || settings.Held.Concat(brief).All(h => h.InFront && (now() - h.At).Duration() < InFrontAtMost) && IsLooking;
 
     /// Whether it was held back. With keep, it is among the settings, which the caller saves.
-    public bool Hold(string title, string text, bool keep, IReadOnlyList<HeldTime>? times = null, Place about = Place.Accounts, bool aboutLimit = false)
+    public bool Hold(string title, string text, bool keep, IReadOnlyList<HeldTime>? times = null, Place about = Place.Accounts, bool aboutLimit = false, OmniGraft.Core.Provider? app = null, string? name = null, string? key = null)
     {
         var quiet = IsOn;
         if (!quiet && !(aboutLimit && IsLooking)) return false;
         var list = keep ? settings.Held : brief;
-        list.Add(new(now(), title, text, times, about, !quiet));
+        list.Add(new(now(), title, text, times, about, !quiet, app, name, key));
         if (list.Count > Most) list.RemoveAt(0);
         return true;
     }
@@ -70,13 +74,13 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
         var text = "";
         foreach (var held in all)
         {
-            var line = $"{Wording.Capital(Wording.At(held.At, now()))}: {(all.Count == 1 ? "" : held.Title + ". ")}{held.Worded(now())}";
+            var line = $"{Wording.Capital(Wording.At(held.At, now()))}: {(all.Count == 1 ? "" : held.Heading + ". ")}{held.Worded(now())}";
             if (taken.Count > 0 && text.Length + line.Length + 1 > Fits) break;
             text += (taken.Count > 0 ? "\n" : "") + line;
             taken.Add(held);
         }
         NextWasAbout = taken.Select(h => h.About).Distinct().ToList() is [var one] ? one : Place.Accounts;
         foreach (var held in taken) if (!settings.Held.Remove(held)) brief.Remove(held);
-        return (all.Count == 1 ? all[0].Title : taken.All(h => h.InFront) ? "While you used OmniGraft" : taken.Any(h => h.InFront) ? "Held back for you" : "In your quiet hours", text);
+        return (all.Count == 1 ? all[0].Heading : taken.All(h => h.InFront) ? "While you used OmniGraft" : taken.Any(h => h.InFront) ? "Held back for you" : "In your quiet hours", text);
     }
 }

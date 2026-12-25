@@ -14,6 +14,10 @@ internal partial class ShortDialog : Window
     private ShortLook? look;
     private ShortLook? itself;
     private bool isBusy;
+    /// What the box was last filled with.
+    private string filled = "";
+    /// The news about a tied folder, while it stands there. It names another account.
+    private Func<string>? tied;
     private string Run => "omnigraft run " + Providers.Key(row.Account.Provider);
     private string Command => Apps.CliName(row.Account.Provider);
 
@@ -29,6 +33,11 @@ internal partial class ShortDialog : Window
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         SizeChanged += (_, _) => OnScreen.Keep(this);
+        // What was typed, and the answer to what is under way, stay under a cover.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && (isBusy || WordBox.Text != filled);
+        void Again() { if (tied is not null) FolderNews.Text = tied(); }
+        model.NamesChanged += Again;
+        Closed += (_, _) => model.NamesChanged -= Again;
         Parts.IsEnabled = false;
         Loaded += async (_, _) =>
         {
@@ -52,7 +61,7 @@ internal partial class ShortDialog : Window
             return;
         }
         // A name that could be used stands there already, and nothing is made before Save.
-        if (fill) WordBox.Text = look.Word.Length > 0 ? look.Word : look.Suggested;
+        if (fill) WordBox.Text = filled = look.Word.Length > 0 ? look.Word : look.Suggested;
         FolderText.Text = look.Folder;
         ShowState();
     }
@@ -92,8 +101,14 @@ internal partial class ShortDialog : Window
 
     private async void Browse(object sender, RoutedEventArgs e)
     {
+        if (isBusy) return;
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder to tie to this account" };
-        if (dialog.ShowDialog(this) == true) await TieAsync(dialog.FolderName);
+        // Its window must not close under it when names are hidden.
+        isBusy = true;
+        bool isChosen;
+        try { isChosen = dialog.ShowDialog(this) == true; }
+        finally { isBusy = false; }
+        if (isChosen) await TieAsync(dialog.FolderName);
     }
 
     internal Task SaveAsync() => OnceAsync(async () =>
@@ -196,7 +211,9 @@ internal partial class ShortDialog : Window
         var (problem, from) = await model.TieProjectAsync(row, folder);
         if (problem is not null) { Tell(FolderNews, problem); return; }
         await ShowFoldersAsync();
-        Tell(FolderNews, $"Tied {folder}." + (from.Count > 0 ? $" It was tied to “{string.Join("” and “", from)}” until now." : ""));
+        string News() => $"Tied {folder}." + (from.Count > 0 ? $" It was tied to “{string.Join("” and “", from.Select(n => HiddenNames.Name(row.Provider, n, null)))}” until now." : "");
+        Tell(FolderNews, News());
+        tied = News;
     });
 
     internal Task UntieAsync(string folder) => OnceAsync(async () =>
@@ -216,7 +233,11 @@ internal partial class ShortDialog : Window
         finally { isBusy = false; }
     }
 
-    private static void Say(TextBlock place, string text) => (place.Text, place.Visibility) = (text, text.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
+    private void Say(TextBlock place, string text)
+    {
+        if (place == FolderNews) tied = null;
+        (place.Text, place.Visibility) = (text, text.Length > 0 ? Visibility.Visible : Visibility.Collapsed);
+    }
 
     private void Tell(TextBlock place, string text)
     {

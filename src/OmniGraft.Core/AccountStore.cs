@@ -28,7 +28,7 @@ public sealed partial class AccountStore(string root)
             // Strict, or a list saved in another encoding would quietly name different folders.
             if (Files.ReadIfThere(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
             var list = JsonSerializer.Deserialize<List<Account>>(text, Json);
-            return list is not null && list.All(IsUsable) ? AccountTags.AddTo(list, Root) : throw new JsonException();
+            return list is not null && list.All(IsUsable) ? AccountMarks.AddTo(AccountTags.AddTo(list, Root), Root) : throw new JsonException();
         }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
@@ -62,7 +62,7 @@ public sealed partial class AccountStore(string root)
         {
             var saved = Files.ReadIfThere(DefaultsFile) is { } text ? JsonSerializer.Deserialize<List<Account>>(text, Json) ?? [] : [];
             // One that only has further tags, as an older version took the first one away, is in the other file alone.
-            return AccountTags.AddTo(Enum.GetValues<Provider>().Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p)).ToList(), Root)
+            return AccountMarks.AddTo(AccountTags.AddTo(Enum.GetValues<Provider>().Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p)).ToList(), Root), Root)
                 .ToDictionary(a => a.Provider);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
@@ -88,11 +88,23 @@ public sealed partial class AccountStore(string root)
             var before = defaults.GetValueOrDefault(provider) ?? Account.Default(provider);
             var described = defaults[provider] = change(before);
             SaveWithTags([before], [described], () =>
-                Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.Where(a => a with { MoreTags = null } != Account.Default(a.Provider)).ToList(), Json)));
+                Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.Where(a => a with { MoreTags = null, Initials = null, Colour = null } != Account.Default(a.Provider)).ToList(), Json)));
             return described;
         }
         var index = IndexOf(list, provider, name);
         return list[index] = change(list[index]);
+    });
+
+    /// Changes what is on the square of an account. Works for the default ones too. Null is what it has without a choice.
+    public Account Mark(Provider provider, string name, string? initials, string? colour) => Locked(list =>
+    {
+        var isDefault = name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase);
+        var before = isDefault ? Defaults().GetValueOrDefault(provider) ?? Account.Default(provider) : list[IndexOf(list, provider, name)];
+        var marked = before with { Initials = initials is null ? before.Initials : AccountMarks.Initials(initials), Colour = colour is null ? before.Colour : AccountMarks.Colour(colour) };
+        if (isDefault) AccountMarks.Save([before], [marked], Root);
+        // Saved with the list.
+        else list[IndexOf(list, provider, name)] = marked;
+        return marked;
     });
 
     internal static string? Tidy(string? text, int longest) => ChatNote.Tidy(text ?? "", longest) is { Length: > 0 } tidy ? tidy : null;
@@ -101,10 +113,18 @@ public sealed partial class AccountStore(string root)
     public IReadOnlyList<string> TagsOf(Account account) =>
         AccountTags.Of(All().FirstOrDefault(a => a.Provider == account.Provider && a.Created == account.Created && (a.IsDefault ? account.IsDefault : !account.IsDefault && Files.Same(a.DataDir!, account.DataDir!))) ?? account, Root);
 
+    /// What is saved beside the list. Hands back what undoes both.
+    private Action? SaveBeside(IReadOnlyList<Account> before, IReadOnlyList<Account> after)
+    {
+        var tagsBack = AccountTags.Save(before, after, Root);
+        try { return tagsBack + AccountMarks.Save(before, after, Root); }
+        catch { tagsBack?.Invoke(); throw; }
+    }
+
     /// Tags are in two files. When the second one can't be written, the first one is put back, or a tag that moves between them would be lost.
     private void SaveWithTags(IReadOnlyList<Account> before, IReadOnlyList<Account> after, Action writeList)
     {
-        var putBack = AccountTags.Save(before, after, Root);
+        var putBack = SaveBeside(before, after);
         try { writeList(); }
         catch (Exception e) when (putBack is not null)
         {
@@ -199,13 +219,13 @@ public sealed partial class AccountStore(string root)
                     }
                     else
                     {
-                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), MoreTags = offer.MoreTags, Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom, NameFromEmail = offer.IsRenamed ? false : offer.NameFromEmail };
+                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), MoreTags = offer.MoreTags, Initials = offer.Initials, Colour = offer.Colour, Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom, NameFromEmail = offer.IsRenamed ? false : offer.NameFromEmail };
                         made.Add(account);
                         list.Add(account);
                     }
                     added.Add((account, offer));
                 }
-                putTagsBack = AccountTags.Save(before, list, Root);
+                putTagsBack = SaveBeside(before, list);
                 Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json));
                 foreach (var (account, offer) in added)
                 {

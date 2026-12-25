@@ -47,7 +47,13 @@ internal sealed partial class FakeBackend : IBackend
     /// The conversations by the name of the account. One without a list has none.
     public Dictionary<string, ChatList> Conversations { get; } = [];
     public Dictionary<string, Exception> ChatProblems { get; } = [];
-    public ChatList LoadChats(Account account, CancellationToken cancel) => ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider == Provider.Claude ? Conversations.GetValueOrDefault(account.Name) ?? new([]) : new([]);
+    public ChatList LoadChats(Account account, CancellationToken cancel)
+    {
+        LoadingChats?.Invoke(account);
+        return ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider == Provider.Claude ? Conversations.GetValueOrDefault(account.Name) ?? new([]) : new([]);
+    }
+    /// Runs on another thread.
+    public Action<Account>? LoadingChats { get; set; }
     public Func<Chat, ChatText>? Reading { get; set; }
     public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => Reading?.Invoke(chat) ?? new([], false);
     public Dictionary<StepPlace, string> WholeSteps { get; } = [];
@@ -112,8 +118,13 @@ internal sealed partial class FakeBackend : IBackend
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatPicture;
     /// The steps that the record still has, when they aren't those that were read.
     public Func<Chat, IEnumerable<ChatStep>>? StillThere { get; set; }
-    public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) =>
+    public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel)
+    {
+        ReadingWhole?.Invoke();
         _ = (StillThere?.Invoke(chat) ?? ReadChat(chat, progress, cancel).Steps).All(s => use(s with { Text = WholeSteps.GetValueOrDefault(s.Place) ?? s.Text }, s.Kind == StepKind.Picture ? ChatPicture : null));
+    }
+    /// Runs on another thread.
+    public Action? ReadingWhole { get; set; }
     /// What a search does. It runs on another thread.
     public Action<IReadOnlyList<Chat>, string, Action<ChatMatch>, IProgress<double>, CancellationToken>? Searching { get; set; }
     public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel)
@@ -138,7 +149,9 @@ internal sealed partial class FakeBackend : IBackend
 
     private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
 
-    public IReadOnlyList<Account> Accounts() => ListProblem is { } e ? throw e
+    /// Before the list is read. It runs on another thread.
+    public Action? Listing { get; set; }
+    public IReadOnlyList<Account> Accounts() => Listed(ListProblem) is { } e ? throw e
         : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new") with { Imported = NewIsImported }, Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
@@ -146,11 +159,13 @@ internal sealed partial class FakeBackend : IBackend
             .Concat(SignedOutChatGpts.Except(ChatGpts.Keys).Select(n => Made(n) with { Provider = Provider.ChatGpt }))
             .Where(a => a.Name != Hidden).Select(a => Tags.TryGetValue(a.Name, out var tags) ? a with { Group = tags.First, MoreTags = tags.More } : a)
             .OrderBy(a => Order is null ? 0 : a.IsDefault ? -1 : Order.IndexOf(a.Name)).ToList();
+    private Exception? Listed(Exception? problem) { Listing?.Invoke(); return problem; }
     public bool NewIsImported { get; set; }
     public bool SignedOut { get; set; }
     public string? Email { get; set; }
     public string? Hidden { get; set; }
-    public bool Installed(Provider provider) => provider == Provider.Claude || Antigravity && provider == Provider.Antigravity;
+    public bool HasChatGpt { get; set; }
+    public bool Installed(Provider provider) => provider == Provider.Claude || HasChatGpt && provider == Provider.ChatGpt || Antigravity && provider == Provider.Antigravity;
     public ClaudeVersions? Claude { get; set; }
     public ClaudeVersions? ClaudeVersions() => Claude;
     public HashSet<string> Windowless { get; } = [];
@@ -318,17 +333,25 @@ internal sealed partial class FakeBackend : IBackend
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => LookingAtFile(file, password);
     public List<(string Names, bool OnlyHere)> ImportedOffers { get; } = [];
     public Exception? ImportProblem { get; set; }
+    /// Runs on another thread.
+    public Action? Importing { get; set; }
     public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere)
     {
+        Importing?.Invoke();
         if (ImportProblem is { } e) throw e;
         ImportedOffers.Add((string.Join(",", offers.Select(o => o.Name)), onlyHere));
-        return [imported = Made(offers[0].Name)];
+        imported = Made(offers[0].Name);
+        return [.. offers.Select(o => Made(o.Name) with { Provider = o.App })];
     }
     public List<(string File, string Names, string? Password)> Exported { get; } = [];
+    /// Runs on another thread.
+    public Action? Exporting { get; set; }
+    public Func<Account, bool> HasLoginToTake { get; set; } = a => a.Name == "work";
     public SavedAccounts ExportAccounts(string file, IReadOnlyList<Account> accounts, string? password)
     {
+        Exporting?.Invoke();
         Exported.Add((file, string.Join(",", accounts.Select(a => a.Name)), password));
-        return new(accounts.Count, password is null ? [] : ["work"]);
+        return new(accounts.Count, password is null ? [] : [.. accounts.Where(HasLoginToTake)]);
     }
     /// Only for ChatGPT, whose extra accounts are those in ChatGpts and SignedOutChatGpts.
     public Account Add(Provider provider, string name)
@@ -348,13 +371,15 @@ internal sealed partial class FakeBackend : IBackend
     public List<string> CommandSignIns { get; } = [];
     public void SignInToCommand(Account account) => CommandSignIns.Add(account.Name);
     public Account Import(string name, Offer offer) => imported = Made(name);
+    /// Runs on another thread.
+    public Action? Bringing { get; set; }
     public List<string> SignIns { get; } = [];
     public IReadOnlyList<string> FindSignIns() => SignIns;
     public Account Watch(string folder) => !folder.Contains(".claude") ? throw new GraftException("No Claude sign-in was found there.")
         : imported = new() { Provider = Provider.Claude, Name = "side", DataDir = folder, HomeDir = folder, Imported = true, LimitsOnly = true };
     public Exception? LoginProblem { get; set; }
     public List<string> Brought { get; } = [];
-    public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
+    public void BringLogin(Account account, Offer offer) { Bringing?.Invoke(); if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
     public Account Rename(Account account, string name) => account with { Name = name };
     public Exception? TagsProblem { get; set; }
     public IReadOnlyList<string> TagsOf(Account account) => TagsProblem is { } e ? throw e : Tags.TryGetValue(account.Name, out var tags) ? (account with { Group = tags.First, MoreTags = tags.More }).Tags : account.Tags;
@@ -367,8 +392,14 @@ internal sealed partial class FakeBackend : IBackend
         if (DescribeProblem is { } problem) throw problem;
         if (NoteMeanwhile is { } now && now != account.Note) throw new ChangedMeanwhileException(account with { Note = now });
         if (account.Name == "work") WorkReadFrom = readFrom;
+        // What is on the square stays as it is saved, whatever the window has seen.
+        if (SavedMarks.TryGetValue(account.Name, out var marks)) account = account with { Initials = marks.Initials, Colour = marks.Colour };
         return account with { Group = group ?? account.Group, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note, Paused = paused, ReadFrom = readFrom };
     }
+    public Exception? MarkProblem { get; set; }
+    /// Those that the window may not have read.
+    public Dictionary<string, (string? Initials, string? Colour)> SavedMarks { get; } = [];
+    public Account Mark(Account account, string? initials, string? colour) => MarkProblem is { } e ? throw e : account with { Initials = initials is null ? account.Initials : AccountMarks.Initials(initials), Colour = colour is null ? account.Colour : AccountMarks.Colour(colour) };
     /// The names in the order after a move. Until then it is that of Accounts.
     public List<string>? Order { get; set; }
     public Exception? MoveProblem { get; set; }
@@ -383,7 +414,9 @@ internal sealed partial class FakeBackend : IBackend
     public Dictionary<string, (string First, string? More)> Tags { get; } = [];
     public Action<Account>? Removing { get; set; }
     public void Remove(Account account, bool deleteFiles) => (Removing ?? throw new NotSupportedException())(account);
-    public string? Warning(Account account) => Caution;
+    public string? Warning(Account account) { Cautioning?.Invoke(); return Caution; }
+    /// Runs on another thread.
+    public Action? Cautioning { get; set; }
     public string? AsksFirst;
     /// With accounts that were open together, it asks only when another one is open.
     public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) =>
@@ -394,14 +427,16 @@ internal sealed partial class FakeBackend : IBackend
     public CloseResult Close(Account account) { if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
     public bool Stubborn { get; set; }
     public void Quit(Account account) => Open.Remove(account.Name);
-    public void CreateShortcut(Account account) => throw new NotSupportedException();
+    public Action<Account>? MakingShortcut { get; set; }
+    public void CreateShortcut(Account account) => (MakingShortcut ?? throw new NotSupportedException())(account);
     public Dictionary<Provider, IReadOnlyList<CommandCopy>> Commands { get; } = [];
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.GetValueOrDefault(app) ?? [];
     public Func<CommandCopy, Task> Updating { get; set; } = _ => throw new NotSupportedException();
     public Task UpdateCommandAsync(CommandCopy copy) => Updating(copy);
     public List<(string Name, string? Folder)> OpenedTerminals { get; } = [];
     public Exception? TerminalProblem { get; set; }
-    public void OpenTerminal(Account account, string? folder = null) { if (TerminalProblem is { } e) throw e; OpenedTerminals.Add((account.Name, folder)); }
+    public Action? OpeningTerminal { get; set; }
+    public void OpenTerminal(Account account, string? folder = null) { OpeningTerminal?.Invoke(); if (TerminalProblem is { } e) throw e; OpenedTerminals.Add((account.Name, folder)); }
     public List<TerminalApp> TerminalsHere { get; } = [new("", "Command Prompt", "cmd.exe"), new("pwsh", "PowerShell 7", "pwsh.exe")];
     public IReadOnlyList<TerminalApp> FindTerminals() => TerminalsHere;
     public Action<string>? SavingTerminal { get; set; }
@@ -418,7 +453,8 @@ internal sealed partial class FakeBackend : IBackend
     public bool HasBrowser(Account account) => Browsers.Contains(account.Name);
     public HashSet<string> LeftBrowsers { get; } = [];
     public bool HasWebSignIn(Account account) => HasBrowser(account) || LeftBrowsers.Contains(account.Name);
-    public string OpenBrowser(Account account) { if (NoBrowser is { } why) throw new GraftException(why); Browsers.Add(account.Name); return "Microsoft Edge"; }
+    public Action? OpeningBrowser { get; set; }
+    public string OpenBrowser(Account account) { OpeningBrowser?.Invoke(); if (NoBrowser is { } why) throw new GraftException(why); Browsers.Add(account.Name); return "Microsoft Edge"; }
     public Func<Chat, ChatResume> Resuming { get; set; } = c => new(null, c.Folder);
     public ChatResume ResumeOf(Chat chat, string? folder = null) => folder is null ? Resuming(chat) : new(null, folder);
     public List<string?> ResumedIn { get; } = [];

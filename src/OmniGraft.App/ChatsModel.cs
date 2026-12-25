@@ -14,9 +14,9 @@ internal sealed record HitLine(string Label, string Text, IReadOnlyList<string> 
 /// <summary>One conversation in the list. It stays the same object as long as the chat is there, so that the list keeps its place.</summary>
 internal sealed class ChatRow(Chat chat) : TalkRow
 {
-    private sealed record Look(string Title, string Time, string Detail, string Heading, bool IsLast, string Spoken, string More, string When, string Rest, string Project, string Warning, ChatMatch? Match);
+    private sealed record Look(string Title, string Time, string Detail, string Heading, bool IsLast, string Spoken, string More, string When, string Rest, string Project, string Warning, ChatMatch? Match, string Letter = "", string? Colour = null);
 
-    private Look look = new("", "", "", "", false, "", "", "", "", "", "", null);
+    private Look look = new("", "", "", "", false, "", "", "", "", "", "", null, LetterOf(chat.Home), chat.Home.Colour);
 
     public Chat Chat { get; private set; } = chat;
     public string Title => look.Title;
@@ -26,7 +26,8 @@ internal sealed class ChatRow(Chat chat) : TalkRow
     public override bool IsFirst => look.Heading.Length > 0;
     public override bool IsLast => look.IsLast;
     public Provider Provider => Chat.Home.Provider;
-    public string Letter => LetterOf(Chat.Home);
+    public string Letter => look.Letter;
+    public string? Colour => look.Colour;
     /// The same in fixed places: the time without the day that stands above it, the project, what is quiet, and what the person should know.
     public string When => look.When;
     public string Project => look.Project;
@@ -49,8 +50,10 @@ internal sealed class ChatRow(Chat chat) : TalkRow
         // Whatever opens it shows the person's own name for it.
         if (note.Name.Length > 0) chat = chat with { Title = note.Name };
         (Chat, Note) = (chat, note);
-        var tags = string.Join(" ", note.Tags.Select(t => "#" + t));
-        var title = chat.Title.Length > 0 ? chat.Title : "Without a title";
+        var shownTags = note.Tags.Select(HiddenNames.Own).ToList();
+        var tags = string.Join(" ", shownTags.Select(t => "#" + t));
+        var title = chat.Title.Length > 0 ? HiddenNames.Own(chat.Title) : "Without a title";
+        chat = chat with { Branch = HiddenNames.Own(chat.Branch) };
         var time = ChatsModel.TimeOf(chat.Last, now);
         var project = ChatsModel.NameOf(chat.Project);
         var listedBy = chat.ListedBy is { } other ? $"listed by {ChatsModel.TitleOf(other)}" : "";
@@ -61,11 +64,11 @@ internal sealed class ChatRow(Chat chat) : TalkRow
         static string Join(string between, params string[] parts) => string.Join(between, parts.Where(p => p.Length > 0));
         var next = new Look(title, time,
             Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, namesProject ? project : "", chat.Branch, archived, kept, note.Hidden ? "hidden" : "", tags), heading, isLast,
-            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, kept, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", note.Tags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
+            Join(", ", title, ChatsModel.TitleOf(chat.Home).Replace(":", ""), listedBy.Replace(":", ""), project, char.ToLower(time[0]) + time[1..], archived, kept, note.Pinned ? "pinned" : "", note.Hidden ? "hidden" : "", note.Tags.Count > 0 ? $"tags: {string.Join(", ", shownTags)}" : "", places switch { 0 => "", 1 => "1 match", _ => $"{places:N0} matches" },
                 helpers.Count switch { 0 => "", 1 => "found in 1 helper agent", _ => $"found in {helpers.Count:N0} helper agents" }),
             match is { More: > 0 } ? $"and {match.More:N0} more" : "",
             namesDay ? time : $"{Wording.Here(chat.Last, now):t}", Join(" · ", ChatsModel.TitleOf(chat.Home), listedBy, chat.Branch, archived, warns ? "" : kept, note.Hidden ? "hidden" : "", tags),
-            namesProject ? project : "", warns ? char.ToUpper(kept[0]) + kept[1..] : "", match);
+            namesProject ? project : "", warns ? char.ToUpper(kept[0]) + kept[1..] : "", match, LetterOf(chat.Home), chat.Home.Colour);
         // Others can be as many as before.
         var its = helpers.OrderBy(m => m.Chat.Last).ThenBy(m => m.Chat.Key, StringComparer.Ordinal).ToList();
         if (next == look && its.SequenceEqual(Helpers)) return;
@@ -207,7 +210,7 @@ internal sealed class ChatsModel : Observable
     {
         List<KeyValuePair<string, string>> choices = [new(Current, "All")];
         if (notes.Values.Any(n => n.Pinned)) choices.Add(new(Pinned, "Pinned"));
-        choices.AddRange(AllTags.Select(t => new KeyValuePair<string, string>("#" + t, "#" + t)));
+        choices.AddRange(AllTags.Select(t => new KeyValuePair<string, string>("#" + t, "#" + HiddenNames.Own(t))));
         if (notes.Values.Any(n => n.Hidden)) choices.Add(new(Hidden, "Hidden"));
         if (lists.Values.Any(l => l.Chats.Any(IsCopy))) choices.Add(new(Copies, "Copies"));
         if (deleted.Count > 0) choices.Add(new(Deleted, "Deleted"));
@@ -262,7 +265,7 @@ internal sealed class ChatsModel : Observable
     public Task CopyAsync(IReadOnlyList<Chat> chats, Account target) => ChangeKeptAsync(chats, "Copying…", its =>
         (backend.CopyChats(its, target, closed.Token) is var count && count == 1 ? "1 conversation is copied." : $"{count:N0} conversations are copied.") + (target.Provider == Provider.ChatGpt ? " If ChatGPT is open, it may show this only after its next start." : ""));
     public Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats, string file) => ChangeKeptAsync(chats.Where(ChatPackages.CanPack).ToList(), "Packing…", its =>
-        (backend.SaveChats(its, file, closed.Token) is var count && count == 1 ? "1 conversation is" : $"{count:N0} conversations are") + $" in {System.IO.Path.GetFileName(file)}. On the other PC, use Import under Conversations.");
+        (backend.SaveChats(its, file, closed.Token) is var count && count == 1 ? "1 conversation is" : $"{count:N0} conversations are"), () => $" in {HiddenNames.Folder(System.IO.Path.GetFileName(file))}. On the other PC, use Import under Conversations.");
 
     /// The accounts that can get conversations from another PC.
     public IReadOnlyList<Account> Receivers => accounts.Where(a => a is { Provider: Provider.Claude or Provider.ChatGpt, IsPlace: false, LimitsOnly: false, IsExport: false }).ToList();
@@ -291,13 +294,13 @@ internal sealed class ChatsModel : Observable
         return its.Count == 1 ? "1 conversation is in the Recycle Bin." : $"{its.Count:N0} conversations are in the Recycle Bin.";
     });
 
-    private async Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, string> change)
+    private async Task ChangeKeptAsync(IReadOnlyList<Chat> its, string during, Func<IReadOnlyList<Chat>, string> change, Func<string>? where = null)
     {
         if (keeping || its.Count == 0) return;
         (keeping, Kept) = (true, during);
         Changed(nameof(KeepText));
         string answer;
-        try { answer = await Task.Run(() => change(its), closed.Token); }
+        try { answer = await Task.Run(() => change(its), closed.Token) + where?.Invoke(); }
         catch (OperationCanceledException) { return; }
         catch (Exception e) { answer = App.Problem.Describe(e, "That didn’t work."); }
         finally { keeping = false; }
@@ -362,7 +365,7 @@ internal sealed class ChatsModel : Observable
         {
             if (value == search) return;
             var before = words;
-            search = value;
+            (search, aside) = (value, "");
             words = ChatSearch.Words(value);
             Changed();
             // Only a space, or a quote that is still open.
@@ -388,7 +391,7 @@ internal sealed class ChatsModel : Observable
     /// Titles, folders and ids are matched at once, and the text only from this length on.
     private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
 
-    public string Problem => string.Join(" ", new[] { unfound, unsorted, unread, unsearched }.Where(t => t.Length > 0));
+    public string Problem => string.Join(" ", new[] { unfound, unsorted, unread, Unlisted, unsearched }.Where(t => t.Length > 0));
 
     /// The state begins with something that couldn't be read, which is worth a second line where there is little room.
     public bool IsIncomplete => !loading && !searching && !stopped && (words.Count > 0 ? Rows.Count > 0 && Missed.Length > 0 : view != Deleted && Listed().Any(l => l.Unreadable > 0));
@@ -424,7 +427,7 @@ internal sealed class ChatsModel : Observable
         : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”.{(amongHelpers ? " Claude’s helper agents don’t have it either." : " Helper agents aren’t searched.")}{Missed}"
             : $"No title, folder or ID contains “{search.Trim()}”. Type at least {ShortestSearch} characters to search the text too."
         // They may be in what couldn't be read.
-        : unread.Length > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
+        : unread.Length > 0 || failed.Count + gone.Count > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
         : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Import above opens the file they send when you ask for your data.";
     private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
@@ -450,11 +453,29 @@ internal sealed class ChatsModel : Observable
 
     private bool HaveAccountsChanged()
     {
-        static IEnumerable<(string, string, string?)> Marks(IEnumerable<Account> its) => its.Select(a => (Key(a), TitleOf(a), a.HomeDir));
+        static IEnumerable<(string, string, string?, string?, string?)> Marks(IEnumerable<Account> its) => its.Select(a => (Key(a), TitleOf(a), a.HomeDir, a.Initials, a.Colour));
         var before = unread;
         try { return !Marks(AccountsNow()).SequenceEqual(Marks(accounts)); }
         // Asking says nothing about what the list on screen misses.
         finally { unread = before; }
+    }
+
+    /// What was looked for when the names were hidden, as it can be one of them.
+    private string aside = "";
+
+    /// The names were hidden, or can be seen again. The chosen conversation stays, and what is found is what the list has then.
+    public void NamesChanged()
+    {
+        LookAtAccounts();
+        LookAtViews();
+        (unread, unsearched, unfound, unsorted) = (HiddenNames.Said(unread, "Some conversations couldn’t be read. Refresh to try again."), HiddenNames.Said(unsearched, "The search couldn’t be finished."),
+            HiddenNames.Said(unfound, "The conversation wasn’t found."), HiddenNames.Said(unsorted, "Names and tags couldn’t be read."));
+        (Kept, ExportAnswer) = (HiddenNames.Said(Kept, ""), HiddenNames.Said(ExportAnswer, ""));
+        Changed(nameof(Problem));
+        // Dropped by a search that is typed meanwhile.
+        if (HiddenNames.Hides) { var typed = search; Search = ""; aside = typed; }
+        else if (aside.Length > 0) Search = aside;
+        Show();
     }
 
     /// What came of earlier actions, when the page is left. One that still runs answers later.
@@ -496,6 +517,14 @@ internal sealed class ChatsModel : Observable
         catch (Exception e) when (TokenCounting.IsUnreadable(e)) { unread = App.Problem.Describe(e, "The list of added folders couldn’t be read.") + " Conversations in folders you added may be missing."; return new(); }
     }
 
+    /// Those whose conversations couldn't be read, and those whose folder can't be found. Named only when it is shown.
+    private IReadOnlyList<Account> failed = [], gone = [];
+    private string Unlisted => string.Join(" ", new[]
+    {
+        failed.Count > 0 ? $"The conversations of {string.Join(" and ", failed.Select(TitleOf))} couldn’t be read. Try again in a moment." : "",
+        gone.Count > 0 ? $"{(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone.Select(TitleOf))} can’t be found now." : "",
+    }.Where(t => t.Length > 0));
+
     /// Looks at every account anew. What was read before stays until then, and for good when an account can't be read now.
     public async Task LoadAsync()
     {
@@ -506,11 +535,12 @@ internal sealed class ChatsModel : Observable
         (asked, searching, stopped, unsearched) = (null, false, false, "");
         LookAtAccounts();
         LookAtNotes(backend.LoadChatNotes);
+        (failed, gone) = ([], []);
         Show();
         // What is still wrong is said once, at the end.
         if (Problem.Length == 0) Changed(nameof(Problem));
         var cancel = closed.Token;
-        var (failed, gone) = (new List<string>(), new List<string>());
+        var (unlisted, lost) = (new List<Account>(), new List<Account>());
         var find = backend.WhoLists(accounts);
         try
         {
@@ -534,7 +564,7 @@ internal sealed class ChatsModel : Observable
             {
                 var (one, list, isGone) = await task;
                 if (list is not null) lists[Key(one)] = list;
-                else (isGone ? gone : failed).Add(TitleOf(one));
+                else (isGone ? lost : unlisted).Add(one);
                 LookAtViews();
                 Show();
             }
@@ -546,9 +576,7 @@ internal sealed class ChatsModel : Observable
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { } // what was read before stays
         LookAtViews();
         (loaded, read) = (true, now());
-        if (failed.Count > 0) unread += $" The conversations of {string.Join(" and ", failed)} couldn’t be read. Try again in a moment.";
-        if (gone.Count > 0) unread += $" {(gone.Count == 1 ? "The folder" : "The folders")} of {string.Join(" and ", gone)} can’t be found now.";
-        unread = unread.Trim();
+        (failed, gone) = (unlisted, lost);
         if (LooksInside) await LookInsideAsync(TimeSpan.Zero, keeps: true);
         else { Show(); Told?.Invoke(); }
         if (Problem.Length > 0) Changed(nameof(Problem));
@@ -722,14 +750,16 @@ internal sealed class ChatsModel : Observable
         var projects = chats.GroupBy(c => c.Project, StringComparer.OrdinalIgnoreCase).ToList();
         // By the whole path when two have the same name.
         var twice = projects.GroupBy(p => NameOf(p.Key), StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return projects.Select(p => (NameOf(p.Key) is { Length: > 0 } name ? twice.Contains(name) ? p.Key : name : "Folder not recorded", p.ToList()));
+        return projects.Select(p => (NameOf(p.Key) is { Length: > 0 } name ? twice.Contains(name) ? HiddenNames.Folder(p.Key) : name : "Folder not recorded", p.ToList()));
     }
 
     private bool Fits(Chat chat) => words.All(w => ((string[])[chat.Title, chat.Folder, chat.Branch, chat.Id, NoteOf(chat).Name, .. NoteOf(chat).Tags.Select(t => "#" + t)]).Any(t => t.Contains(w, StringComparison.OrdinalIgnoreCase)));
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
-    internal static string TitleOf(Account a) => a.IsExport ? $"{Providers.Label(a.Provider)}: {a.Name}" : $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}{(a.IsPlace ? " (added folder)" : "")}";
-    internal static string NameOf(string path) => path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
+    internal static string TitleOf(Account a) => HiddenNames.WithApp(a, ": ") + (a is { IsPlace: true, IsExport: false } ? " (added folder)" : "");
+    internal static string RealTitleOf(Account a) => $"{Providers.Label(a.Provider)}: {(a is { IsDefault: true, IsExport: false } ? "Default" : a.Name)}{(a is { IsPlace: true, IsExport: false } ? " (added folder)" : "")}";
+    internal static string NameOf(string path) => LastOf(HiddenNames.Folder(path));
+    private static string LastOf(string path) => path.LastIndexOf('\\') is var at && at >= 0 && at < path.Length - 1 ? path[(at + 1)..] : path;
     private static string Many(int count, string? none = null) => count == 1 ? "1 conversation" : $"{(count == 0 ? none ?? "0" : count.ToString("N0"))} conversations";
     /// Never 100% before the end.
     private static string Percent(double part) => $"{Math.Floor(Math.Clamp(part, 0, 0.99) * 100):0}%";

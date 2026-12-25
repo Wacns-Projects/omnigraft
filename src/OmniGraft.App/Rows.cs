@@ -91,11 +91,13 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
     /// The entry that shows the limits says it for both. But each entry of Claude is read by itself, and its own sign-in can be what failed.
     public string ShownNote => NoteAt(listedAt);
-    private string NoteAt(AccountRow? at) => at is null ? OwnNote : usageFailed && Provider == Provider.Claude ? Problem : "";
+    private string NoteAt(AccountRow? at) => at is null ? OwnNote : usageFailed && Provider == Provider.Claude ? ShownProblem : "";
     /// What is only said of its own reading doesn't belong beside newer figures, except that it failed.
-    public string OwnNote => Newest == this || usageFailed ? usageNote : "";
+    public string OwnNote => Newest == this || usageFailed ? Problem.Length > 0 ? usageNote.Replace(Problem, ShownProblem) : usageNote : "";
     /// Why the last reading failed, without what is shown instead.
     public string Problem { get; set; } = "";
+    /// It can be from before the names were hidden.
+    private string ShownProblem => HiddenNames.Said(Problem, "Usage couldn’t be read.");
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
@@ -111,6 +113,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Paid { get => paid; set { if (paid != value) { paid = value; Changed(""); } } }
     /// What the person's own list of subscriptions says about this account.
     public string Subscribed { get => subscribed; set { if (subscribed != value) { subscribed = value; Changed(""); } } }
+    /// Names, initials, tags and notes are asked for anew. Emails can have been hidden before, so HidesEmail doesn't tell of it.
+    public void NamesChanged() => Changed("");
     public bool HidesEmail { get => hidesEmail; set { if (hidesEmail != value) { hidesEmail = value; Changed(""); } } }
     public bool ShowsUsed { get => showsUsed; set { if (showsUsed != value) { showsUsed = value; Changed(""); } } }
     /// Fits what the person searches for.
@@ -121,9 +125,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Beside the figures: the answer to what the person did, or how old they are.
     public string ReadNote => Answer.Length > 0 ? Answer : Age;
     /// The same without what was opened, for where that has a place of its own.
-    public string LimitNote => asked.Length > 0 ? asked : Age;
+    public string LimitNote => asked.Length > 0 ? Asked : Age;
     /// A refresh clears what was opened, so that is always the later one.
-    public string Answer => opened.Length > 0 ? opened : asked;
+    public string Answer => opened.Length > 0 ? Opened : Asked;
     /// How a refresh of this account goes.
     public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
     /// That its web page was opened. Apart from Asked, because it says nothing about the limits.
@@ -210,21 +214,26 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private string App => Providers.Label(account.Provider);
     public Provider Provider => account.Provider;
     /// On its coloured square.
-    public string Letter => Name.Length == 0 ? "?" : System.Globalization.StringInfo.GetNextTextElement(Name).ToUpper(System.Globalization.CultureInfo.CurrentCulture);
+    public string Letter => HiddenNames.Letter(account);
+    /// Under it, when the person chose one.
+    public string? Colour => account.Colour;
     /// Under the name in the list. All else about the account is beside the list.
     public string Brief => string.Join(", ", new[] { isOpen == true ? State : "", signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
     public string AppAndState => string.Join(", ", new[] { App, State }.Where(t => t.Length > 0));
     /// Shown beside the list.
     public bool IsChosen { get => isChosen; set => Set(ref isChosen, value); }
     private bool isChosen;
-    public string Name => account.IsDefault ? "Default" : account.Name;
-    public string FullName => account.IsDefault ? $"{App} default account" : $"{App} account {account.Name}";
+    public string Name => HiddenNames.Name(account);
+    public string FullName => HiddenNames.FullName(account);
+    /// For what is saved or handed on, and never for the screen.
+    public string RealName => account.IsDefault ? "Default" : account.Name;
+    public string RealFullName => account.IsDefault ? FullName : $"{App} account {account.Name}";
     public string Origin => account.IsDefault ? $"{App}’s own account" : account.LimitsOnly ? "Limits only, from another folder" : account.Imported ? "From Claude Graft" : "";
     public string Identity => signIn switch
     {
         null => "Checking sign-in…",
         { SignedIn: false } => "Not signed in",
-        { Email.Length: > 0 } when hidesEmail => "Signed in, email hidden",
+        { Email.Length: > 0 } when hidesEmail => HiddenNames.Hides ? "Signed in" : "Signed in, email hidden",
         { Email: { Length: > 0 } email } => email,
         { SignedIn: true } => "Signed in",
         // Antigravity may keep its sign-in where it isn't looked for. But its limits could be read.
@@ -235,10 +244,11 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
-    public IReadOnlyList<string> Tags => tags ??= account.Tags;
+    /// Tags and notes often say who it is.
+    public IReadOnlyList<string> Tags => HiddenNames.Hides ? [] : tags ??= account.Tags;
     private IReadOnlyList<string>? tags;
     public string TagText => Tags.Count == 0 ? "" : $"{(Tags.Count == 1 ? "Tag" : "Tags")}: {string.Join(", ", Tags)}";
-    public string Note => account.Note ?? "";
+    public string Note => HiddenNames.Hides ? "" : account.Note ?? "";
     /// The default account is the app's own, so it can't be renamed, moved or removed here.
     public bool IsExtra => !account.IsDefault;
     /// False for a folder of another tool, of which only the limits are shown.
@@ -271,7 +281,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// The limits the person wants to see, in their order.
     public IReadOnlyList<(Limit Limit, string Label, bool Pinned)> Chosen { get; set; } = [];
     /// A limit for one kind of work only counts when there is no other.
-    private IEnumerable<Limit> Main => Chosen.Any(l => !l.Limit.Extra) ? Chosen.Where(l => !l.Limit.Extra).Select(l => l.Limit) : Chosen.Select(l => l.Limit);
+    public IEnumerable<(Limit Limit, string Label, bool Pinned)> MainChosen => Chosen.Any(l => !l.Limit.Extra) ? Chosen.Where(l => !l.Limit.Extra) : Chosen;
+    private IEnumerable<Limit> Main => MainChosen.Select(l => l.Limit);
     public double? LowestLeft => Chosen.Count == 0 ? null : Main.Min(l => l.Remaining);
     /// Nothing can be used once the service has stopped the account, whatever its limits say.
     public double? Usable => IsCurrent && Newest.Stopped is not null && LowestLeft is not null ? 0 : LowestLeft;
@@ -283,7 +294,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool HasPlenty => IsCurrent && LowestLeft is not null && Standing is not (Standing.Low or Standing.UsedUp);
 
     public Standing Standing { get => standing; set { if (standing != value) { standing = value; Changed(""); } } }
-    public string Badge => listedAt is null ? StandingText : "";
+    /// The line above the list says which one has the most left, so the row needn't while it is there. The panel by the clock has no such line.
+    public string Badge => listedAt is null && (standing != Standing.MostLeft || !LineSaysMost) ? StandingText : "";
+    public bool LineSaysMost { get; set { if (field != value) { field = value; Changed(""); } } }
     private string StandingText => standing switch
     {
         Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Use soon", Standing.MostLeft => "Most left", _ => "",
@@ -328,7 +341,10 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";
-    public string TrayText => standsAt is null && Usable is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
+    public string TrayText => TrayTextAs(Name);
+    /// After the name of its app, or with it.
+    public string TrayTextWithApp => TrayTextAs(HiddenNames.WithApp(account));
+    private string TrayTextAs(string name) => standsAt is null && Usable is { } left ? $"{name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : name;
 }
 
 internal sealed class AppGroup(Provider provider) : Observable

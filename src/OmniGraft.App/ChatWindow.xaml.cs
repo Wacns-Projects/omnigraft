@@ -22,7 +22,7 @@ internal partial class ChatWindow : Window
         (this.model, this.copy) = (model, copy ?? Clipboard.SetText);
         DataContext = model;
         InitializeComponent();
-        Confirm = text => MessageBox.Show(this, $"{text}{(this.model.CanResumeCopy ? " “Resume as a copy” is safe." : "")}\n\nResume it anyway?", "Resume in a terminal", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(this, $"{text}{(this.model.CanResumeCopy ? " “Resume as a copy” is safe." : "")}\n\nResume it anyway?", "Resume in a terminal");
         ChooseFolder = () =>
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which it goes on" };
@@ -67,6 +67,8 @@ internal partial class ChatWindow : Window
             List.Focus();
             await model.ReadAsync();
         };
+        // A file that is being written would be cut off.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && isSaving;
         Closed += (_, _) => model.Close();
     }
 
@@ -353,13 +355,16 @@ internal partial class ChatWindow : Window
         if (ChooseFile() is { } path) await SaveAsync(path);
     }
 
+    private bool isSaving;
+
     internal async Task SaveAsync(string path)
     {
         if (ChatExport.IsPicture(path)) { await SavePictureAsync(path); return; }
         var saved = false;
         var progress = new Progress<double>(part => { if (!saved) (aboutSteps, Status.Text) = (false, $"Saving: {Math.Floor(part * 100):0}%"); });
+        isSaving = true;
         var answer = await model.SaveAsync(path, progress);
-        saved = true;
+        (saved, isSaving) = (true, false);
         Say(answer, steps: false);
     }
 

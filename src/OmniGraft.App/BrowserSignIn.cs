@@ -3,7 +3,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>How a sign-in ended. Neither done nor a text means that it was cancelled.</summary>
-internal sealed record SignInEnd(bool Done, string Text, bool IsAnother = false);
+internal sealed record SignInEnd(bool Done, Func<string> Text, bool IsAnother = false);
 
 internal sealed partial class MainModel
 {
@@ -16,7 +16,7 @@ internal sealed partial class MainModel
     public async Task<SignInEnd> SignInAsync(AccountRow row, bool withCode, IProgress<SignInStep> show, CancellationToken cancel)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel, quitting.Token);
-        var (account, problem, hasTurn) = (row.Account, (string?)null, false);
+        var (account, problem, hasTurn) = (row.Account, (Func<string>?)null, false);
         SignIn? before = null, after = null;
         try
         {
@@ -27,8 +27,8 @@ internal sealed partial class MainModel
             before = await Task.Run(() => backend.ReadSignIn(account));
             await Task.Run(() => backend.SignInAsync(account, withCode, show, stop.Token));
         }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { problem = ""; }
-        catch (Exception e) { problem = Problem.Describe(e, "The sign-in didn’t work."); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { problem = () => ""; }
+        catch (Exception e) { problem = () => Problem.Describe(e, "The sign-in didn’t work."); }
         finally
         {
             if (before is not null) after = await Task.Run(() => backend.ReadSignIn(account));
@@ -46,10 +46,10 @@ internal sealed partial class MainModel
             if (after != before) _ = ReadUsageAsync(row);
             return new(false, problem);
         }
-        if (after is { SignedIn: false }) return new(false, "Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window.");
+        if (after is { SignedIn: false }) return new(false, () => "Codex finished the sign-in, but there is none in this account’s folder. Open the account and sign in inside the ChatGPT window.");
         _ = RefreshOneAsync(row);
-        return new(true, isAnother ? "Signed in, but as another account than before. Its earlier figures are no longer shown."
-            : after?.Email is { Length: > 0 } email && !HideEmails ? $"Signed in as {email}." : "Signed in.", isAnother);
+        return new(true, () => isAnother ? "Signed in, but as another account than before. Its earlier figures are no longer shown."
+            : after?.Email is { Length: > 0 } email && !HidesEmails ? $"Signed in as {email}." : "Signed in.", isAnother);
     }
 
     /// Returns what is wrong, or null.
@@ -81,7 +81,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     /// What to do once the link or the code is there: what was pressed last.
     private Func<SignInStep, Task>? then;
     private bool withCode, isStarting, isDone, isAnother;
-    private string status = "";
+    private Func<string> status = () => "";
 
     /// Claude Code signs in in a terminal. Nothing is waited for.
     public bool InTerminal { get; } = row.Account.Provider == Provider.Claude;
@@ -91,7 +91,10 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
             + "If the browser doesn’t come back, copy the link from the terminal and paste the code there. OmniGraft can’t see how the sign-in ends, or whether it is for the same person as before."
         : "Your browser opens ChatGPT’s own sign-in page. OmniGraft doesn’t see your password." + (wasSignedIn ? " The name, chats and settings of this account stay. The old sign-in stays until the new one is finished." : "");
 
-    public string Status { get => status; private set => Set(ref status, value); }
+    /// Asked for anew when the names or emails are hidden, as it can have one.
+    public string Status => status();
+    public void FollowNames(bool follows) { if (follows) model.NamesChanged += NamesChanged; else model.NamesChanged -= NamesChanged; }
+    private void NamesChanged() => Changed("");
     public string Code => step?.Code ?? "";
     public string CodeHelp => step?.Code is null ? "" : $"Open {step.Address} and type this code there. Only type it on that page, and give it to nobody.";
     public string CloseText => isDone || InTerminal ? "Close" : "Cancel";
@@ -106,11 +109,13 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     /// Nothing is left to press but Close.
     public bool IsOver => isDone && !isAnother;
 
-    private void Update(string say)
+    private void Update(string say) => Update(() => say);
+    private void Update(Func<string> say)
     {
         // Emptied first, so that the same words are read out again.
-        Status = "";
-        Status = say;
+        status = () => "";
+        Changed(nameof(Status));
+        status = say;
         Changed("");
     }
 

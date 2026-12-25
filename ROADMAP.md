@@ -57,9 +57,10 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.2 | Space on the disk | Done |
 | 0.7.3 | Find it by typing | Done |
 | 0.7.4 | Accounts from any terminal | Done |
+| 0.7.5 | The look of accounts | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 46 |
+| 0.7 | Account care and moving to another PC | 44 |
 | 0.8 | The app itself | 40 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -115,7 +116,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Accounts in your own order**: Move them up and down in the list.
 - [x] **Search accounts**: Find them by name, email, group, note or plan.
 - [x] **Turn usage checks off for an account**: It stays in the list and keeps its login.
-- [x] **Hide email addresses**: For sharing your screen or taking a screenshot. Account names stay visible.
+- [x] **Hide email addresses**: For sharing your screen or taking a screenshot. They can be hidden alone, or together with names.
 - [x] **Used or left, time or countdown**: Choose how limits and resets are shown.
 - [x] **Pace marker**: A mark on each bar shows where even use would be by now.
 - [x] **Run-out forecast**: Says when a limit would run out at the current pace.
@@ -156,7 +157,7 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Codex Spark and code review limits**: Adds bars for the extra limits Codex sets on code reviews and special models.
 - [x] **Say plainly when a limit does not exist or is unknown**: Says that an account has no 5-hour limit, or that a reset time is unknown, instead of showing a zero or nothing.
 - [x] **Total left across all accounts**: Shows the average left over all accounts of an app, with the number that are running low or used up. Accounts that share one allowance count once.
-- [x] **Most urgent account and limit first**: Makes accounts running low, used up or resetting soon stand out, marks the one with most left, and shows the tightest limit first.
+- [x] **Most urgent account and limit first**: Makes accounts running low, used up or resetting soon stand out, names the one with most left, and shows the tightest limit first.
 - [x] **Extra usage and credit balances**: Shows money spent beyond the plan and what is left of paid credits, where Claude or ChatGPT reports it.
 - [x] **Choose and order the limits shown**: Hides, renames or reorders the limits of each app, such as weekly only.
 - [x] **Colour levels**: Turns bars amber and then red as a limit fills, with adjustable levels.
@@ -446,6 +447,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Tie a project folder to an account**: `omnigraft run` without a name uses the account of the folder you are in. Plain `claude` and `codex` don’t change.
 - [x] **Tags, notes and order from the command line**: Sets the tags, note and place of an account by typing a command.
 
+## 0.7.5: The look of accounts
+
+- [x] **Colour and initials for each account**: Pick one of six colours, and initials or an emoji, so accounts are easy to tell apart.
+- [x] **Best and tightest account at the top**: A line above the account list tells which account has most left and which one runs out first.
+- [x] **Hide account names too**: For sharing your screen, hide only emails, or names, emails, tags and notes as well. A key and the menu by the clock switch it.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -480,7 +487,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.7: Account care and moving to another PC
 
 - [ ] **Limits of ChatGPT sign-ins in other folders**: Shows the limits of Codex sign-ins kept in other folders. First it must be clear that asking `codex` there can't change the folder or sign another copy out.
-- [ ] **Hide account names too**: For sharing your screen.
 - [ ] **Use a profile folder you already have** *(partly there)*: Turn an existing profile folder, with its login, into an account instead of starting empty.
 - [ ] **Choose or move where accounts are stored** *(partly there)*: Keep one account, or all of them, in another folder or on another drive.
 - [ ] **Rename an account everywhere** *(partly there)*: Give an account another name, and have its shortcuts and pinned buttons follow.
@@ -490,7 +496,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks, choosing its Claude sign-in and its own alert levels are already there.
 - [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
 - [ ] **Act on several accounts at once**: Select many accounts to refresh, tag, turn off or delete them, or clear out those in a certain state.
-- [ ] **Icon, colour and initials for each account** *(partly there)*: Pick a colour, picture or initials so accounts are easy to tell apart.
+- [ ] **A picture for an account, and its mark on shortcuts and taskbar buttons**: So far they keep the letter of the name.
 - [ ] **Add an account with an API key or setup token**: Adds an account that uses a paid key or a long-lived token instead of a normal sign-in.
 - [ ] **Google Cloud and team accounts for Antigravity**: Signs in to Antigravity with a business account and chooses its Google Cloud project.
 - [ ] **Risk warning before signing in** *(partly there)*: Explains what could go wrong and asks you to confirm before a risky sign-in.
@@ -520,7 +526,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Connection and proxy checks**: Shows your public address, country, trust score and connection speed, and tests a proxy.
 - [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
 - [ ] **Suggest the best account to use next** *(partly there)*: Names one account by what is left and when it resets, and opens it with one click. Labels already mark the one with most left and those that reset soon.
-- [ ] **Best and tightest account at the top**: A strip above the account list tells which account has most left and which one runs out first.
 - [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
 - [ ] **Split a shared chat**: Makes two conversations of one that both accounts continued.
 - [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.

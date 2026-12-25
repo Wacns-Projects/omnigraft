@@ -89,12 +89,8 @@
     </Setter>
   </Style>
 
-  <!-- The coloured square of an app, with the first letter of the account. For anything with Provider and Letter. -->
-  <DataTemplate x:Key="TalkTile">
-    <Border Width="28" Height="28" CornerRadius="7" Style="{StaticResource AppTile}">
-      <TextBlock Text="{Binding Letter}" FontSize="12" Style="{StaticResource AppLetter}" />
-    </Border>
-  </DataTemplate>
+  <!-- The square of an account. For anything with Provider, Letter and Colour. -->
+  <DataTemplate x:Key="TalkTile"><local:AccountMark Side="28" /></DataTemplate>
 
   <!-- The word on a button that has more than a word on it, or the accent colour. It fades with a button that is off, which text in a template of its own doesn't do. -->
   <Style x:Key="ButtonWord" TargetType="AccessText">

@@ -29,7 +29,7 @@ internal partial class ChatsPage : AppPage
         DataContext = this.model = model;
         asked = Asked;
         (ChoosePackage, ChooseNewPackage) = (AskForPackage, AskForNewPackage);
-        (ChooseExport, Confirm) = (AskForExport, (title, text) => MessageBox.Show(Host, text, title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK);
+        (ChooseExport, Confirm) = (AskForExport, (title, text) => QuestionBox.Asks(Host, text, title));
         (Title, Wanted, Least) = ("Conversations", new(720, 760), new(360, 380));
         InitializeComponent();
         // Its picture has no letter to underline.
@@ -187,6 +187,11 @@ internal partial class ChatsPage : AppPage
     }
 
     public override void TakeKeyboard() => SearchBox.Focus();
+    public override void NamesChanged()
+    {
+        model.NamesChanged();
+        ShowButtons();
+    }
 
     private void FindPlace()
     {
@@ -257,8 +262,8 @@ internal partial class ChatsPage : AppPage
     {
         var its = Chosen;
         var isDeleted = its.Any(r => r.Chat.Deleted is not null);
-        ChosenText.Text = its.Count switch { 0 => "Nothing is selected", 1 => ChatModel.OneLine(its[0].Title, 300), var many => $"{many:N0} conversations selected" };
-        ChosenText.ToolTip = its.Count == 1 ? its[0].Title : "Hold Ctrl or Shift to select several";
+        ChosenText.Text = its.Count switch { 0 => "Nothing is selected", 1 => ChatModel.OneLine(HiddenNames.Own(its[0].Title), 300), var many => $"{many:N0} conversations selected" };
+        ChosenText.ToolTip = its.Count == 1 ? HiddenNames.Own(its[0].Title) : "Hold Ctrl or Shift to select several";
         ChosenText.FontWeight = its.Count == 0 ? FontWeights.Normal : FontWeights.SemiBold;
         ChosenText.SetResourceReference(TextBlock.ForegroundProperty, its.Count == 0 ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
         // With very many chosen, making the whole menu for this would take long.
@@ -335,8 +340,8 @@ internal partial class ChatsPage : AppPage
 
         Add(ChatAction.Arrange, pin ? "\uE718" : "\uE77A", (pin ? "_Pin" : "Un_pin") + many, () => model.Sort(its, n => n with { Pinned = pin }));
         // Of several, one name would say nothing.
-        if (its.Count == 1) Add(ChatAction.Arrange, "\uE8AC", "_Rename…", () => NameDialog.RenameChat(Host, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog());
-        Add(ChatAction.Arrange, "\uE8EC", $"_Tags{(many.Length > 0 ? " of" + many : "")}…", () => NameDialog.TagChats(Host, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog());
+        if (its.Count == 1) Add(ChatAction.Arrange, "\uE8AC", "_Rename…", () => { if (!HiddenNames.Has(its[0].Chat.Title) || HiddenNames.MayShowReal(Host)) NameDialog.RenameChat(Host, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog(); });
+        Add(ChatAction.Arrange, "\uE8EC", $"_Tags{(many.Length > 0 ? " of" + many : "")}…", () => { if (!model.AllTags.Any(HiddenNames.Has) || HiddenNames.MayShowReal(Host)) NameDialog.TagChats(Host, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog(); });
         Add(ChatAction.Arrange, hide ? "\uED1A" : "\uE7B3", (hide ? "_Hide" : "S_how again") + many, () => model.Sort(its, n => n with { Hidden = hide }));
 
         if (its.Any(r => !r.Chat.HasCopy && KeptChats.CanKeep(r.Chat))) Add(ChatAction.Save, "\uE74E", its.Count > 1 ? $"_Keep copies of{many}" : "_Keep a copy", async () => await model.KeepAsync(all));
@@ -352,14 +357,14 @@ internal partial class ChatsPage : AppPage
             {
                 var last = copies.Count(c => c.IsKeptCopy);
                 var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{copies.Count:N0} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{last:N0} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
-                if (MessageBox.Show(Host, text, "Delete copy", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.ForgetKeptAsync(copies);
+                if (QuestionBox.Asks(Host, text, "Delete copy")) await model.ForgetKeptAsync(copies);
             });
         if (all.Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(ChatAction.Delete, "\uE74D", chats.Count > 1 ? $"_Delete {chats.Count:N0} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
         return actions;
     }
 
     private static string Many(int count) => count == 1 ? "1 conversation" : $"{count:N0} conversations";
-    private static string NameOf(IReadOnlyList<Chat> chats) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(chats[0].Title, 80) : "Without a title")}”";
+    private static string NameOf(IReadOnlyList<Chat> chats, bool isReal = false) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(isReal ? chats[0].Title : HiddenNames.Own(chats[0].Title), 80) : "Without a title")}”";
 
     /// Replaced by tests too.
     internal Func<string?> ChoosePackage { get; set; }
@@ -381,7 +386,7 @@ internal partial class ChatsPage : AppPage
         var its = all.Where(c => c.App == target.Provider).ToList();
         var app = Providers.Label(target.Provider);
         if (its.Count == 0) { model.TellOfImport($"This file has no conversations of {app}. Choose an account of {Providers.Label(all[0].App)} for it."); return; }
-        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(c.Title, 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {its.Count - 5:N0} more" : "");
+        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(c.Title), 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {its.Count - 5:N0} more" : "");
         var others = all.Count - its.Count;
         if (Confirm("Add conversations", $"Add {Many(its.Count)} to {ChatsModel.TitleOf(target)}?\n\n{names}\n\nOnly add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it. What it was allowed to do without asking isn’t taken over.\n\nUsage and cost counts {(its.Count == 1 ? "it" : "them")} on this PC too." + (others > 0 ? $"\n\n{Many(others)} of another app {(others == 1 ? "isn’t" : "aren’t")} added to this account." : "")))
             await model.AddFromAnotherPcAsync(file, target);
@@ -394,13 +399,15 @@ internal partial class ChatsPage : AppPage
             await model.CopyAsync(chats, target);
     }
 
-    private async Task DeleteAsync(IReadOnlyList<Chat> chats)
+    internal async Task DeleteAsync(IReadOnlyList<Chat> chats)
     {
         if (await model.NotesOnDeletingAsync(chats) is not { } notes) return;
         var one = chats.Count == 1;
+        // Nobody should delete another one than they mean.
+        if (one && HiddenNames.Has(chats[0].Title) && !HiddenNames.MayShowReal(Host)) return;
         var (claude, codex) = (chats.Any(c => c.Home.Provider == Provider.Claude), chats.Any(c => c.Home.Provider == Provider.ChatGpt));
         var place = claude && codex ? "Claude Code, Codex and the lists of their apps" : codex ? "Codex and ChatGPT’s list" : "Claude Code and the Claude app’s list";
-        var text = $"Delete {NameOf(chats)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {(claude && codex ? "Claude Code and Codex" : codex ? "Codex" : "Claude Code")}.";
+        var text = $"Delete {NameOf(chats, isReal: true)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {(claude && codex ? "Claude Code and Codex" : codex ? "Codex" : "Claude Code")}.";
         if (Confirm(one ? "Delete conversation" : "Delete conversations", string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
     }
 
@@ -451,10 +458,10 @@ internal partial class ChatsPage : AppPage
         if (add.Items.Count > 0) menu.Items.Add(add);
         foreach (var export in model.Exports)
         {
-            var remove = new MenuItem { Header = $"Remove “{export.Name}”…" };
+            var remove = new MenuItem { Header = $"Remove “{HiddenNames.Name(export).Replace("_", "__")}”…" };
             remove.Click += async (_, _) =>
             {
-                if (Confirm("Remove export", $"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
+                if (HiddenNames.MayShowReal(Host) && Confirm("Remove export", $"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
             };
             menu.Items.Add(remove);
         }

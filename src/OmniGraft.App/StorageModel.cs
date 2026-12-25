@@ -14,10 +14,11 @@ internal sealed record SpaceLine(string Name, long Bytes, double Share, string T
 /// <summary>A folder that a removed account left.</summary>
 internal sealed class LeftLine(LeftSpace left) : Observable
 {
-    private string answer = "", waits = "";
+    private Func<string> answer = () => "";
+    private string waits = "";
     public LeftSpace Left => left;
     // The folder's name can be that of another account by now, as an account keeps its folder when it is renamed.
-    private string FullName => $"folder “{left.Name}” of a removed {Providers.Label(left.App)} account";
+    private string FullName => HiddenNames.RemovedFolder(left);
     /// The label it stands in takes a single _ for a key.
     public string Name => Wording.Capital(FullName).Replace("_", "__");
     /// For the search of the settings.
@@ -33,8 +34,12 @@ internal sealed class LeftLine(LeftSpace left) : Observable
     }.Where(t => t.Length > 0));
     public string OpenSpoken => $"Open the {FullName}";
     public string DeleteSpoken => $"Delete the {FullName}";
-    public string Question => $"Put the {FullName} into the Recycle Bin?\n\n{Text}\n\nThe space is free after you empty the Recycle Bin.";
-    public string Answer { get => answer; set => Set(ref answer, value); }
+    /// With the real name, so that nobody deletes another one than they mean. Whoever asks it asks first while names are hidden.
+    public string Question => $"Put the folder “{left.Name}” of a removed {Providers.Label(left.App)} account into the Recycle Bin?\n\n{Text}\n\nThe space is free after you empty the Recycle Bin.";
+    /// Written anew when names are hidden or shown.
+    public string Answer => answer();
+    public void Say(Func<string> its) { answer = its; Changed(nameof(Answer)); }
+    public void NamesChanged() => Changed("");
     /// Why it can't be deleted now, for a screen reader. The card says the same.
     public string Waits { get => waits; set { Set(ref waits, value); Changed(nameof(IsFree)); } }
     public bool IsFree => waits.Length == 0 && !left.IsTooLong;
@@ -70,7 +75,21 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     /// Whether the last measuring brought no new figures.
     private bool showsOld;
     private int shownAccounts;
-    private string said = "", cleanState = "";
+    /// Written when they are read, as names can be hidden or shown meanwhile.
+    private Func<string> said = Nothing, cleanState = Nothing;
+    private static readonly Func<string> Nothing = () => "";
+    /// What a program or Windows says, or ours alone when a name may be left in it.
+    private static string Told(Exception e, string ours) => HiddenNames.Said(Problem.Describe(e, ours), ours);
+
+    /// Told of the folders before they are shown, as nothing else knows their names.
+    public Action<IReadOnlyList<LeftSpace>>? Found { get; init; }
+
+    public void NamesChanged()
+    {
+        if (report is not null) ShowBars(report);
+        foreach (var line in Left) line.NamesChanged();
+        Changed("");
+    }
 
     /// Raised when the measuring is over, with what there is to say.
     public event Action<string>? Ended;
@@ -79,7 +98,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public bool CanMeasure => work is Work.None or Work.Measuring;
     public bool HasReport => report is not null;
     /// Not kept as a text, as the time gets a day with it once it is no longer today.
-    public string Status => Joined(said.Length > 0 || showsOld ? Joined(said, showsOld ? Before() : "") : report is { IsWhole: true } ? Measured(report) : "", IsMeasuring ? "" : Waits);
+    public string Status => Joined(said() is { Length: > 0 } || showsOld ? Joined(said(), showsOld ? Before() : "") : report is { IsWhole: true } ? Measured(report) : "", IsMeasuring ? "" : Waits);
     public string CleanNote => Joined("The apps make them again. Sign-ins, conversations and settings stay.", work is Work.Choosing or Work.Cleaning ? "" : Waits);
     public string LeftNote => Joined("These accounts were removed and their files kept. A deleted folder goes into the Recycle Bin.", Waits.Length > 0 ? "Delete… " + char.ToLowerInvariant(Waits[0]) + Waits[1..] : "");
     /// Why the buttons are off.
@@ -95,8 +114,9 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public string CanFree => report is null ? IsMeasuring ? "…" : "–" : Size(report.CanFree);
     public bool CanClean => work == Work.None && report?.CanFree > 0;
     /// What came of the last deleting, beside its button.
-    public string CleanState { get => cleanState; private set => Set(ref cleanState, value); }
-    public string LeftProblem => report?.LeftProblem is { } problem ? $"Folders of removed accounts can’t be told apart now. {problem}" : "";
+    public string CleanState => cleanState();
+    private void SayClean(Func<string> its) { cleanState = its; Changed(nameof(CleanState)); }
+    public string LeftProblem => report?.LeftProblem is { } problem ? $"Folders of removed accounts can’t be told apart now. {HiddenNames.Said(problem, "")}".TrimEnd() : "";
     public IReadOnlyList<SpaceLine> ByAccount { get; private set; } = [];
     public IReadOnlyList<SpaceLine> ByKind { get; private set; } = [];
     public IReadOnlyList<LeftLine> Left { get; private set; } = [];
@@ -109,7 +129,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         if (work != Work.None) return Task.CompletedTask;
         ShowState();
         if (!wasLeft && !IsOld && (stoppedByPerson || report is { IsWhole: true })) return Task.CompletedTask;
-        CleanState = "";
+        SayClean(Nothing);
         return MeasureAsync();
     }
 
@@ -123,7 +143,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
 
     public Task MeasureOrStopAsync()
     {
-        if (work == Work.None) { CleanState = ""; return MeasureAsync(); }
+        if (work == Work.None) { SayClean(Nothing); return MeasureAsync(); }
         if (!IsMeasuring) return Task.CompletedTask;
         (stoppedByPerson, wasLeft) = (true, false);
         stop!.Cancel();
@@ -151,12 +171,12 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         stoppedByPerson = wasLeft = showsOld = false;
         // Whole figures stay until there are new ones.
         var before = report is { IsWhole: true } ? report : null;
-        said = "Measuring…";
+        said = () => "Measuring…";
         Begin(Work.Measuring);
         var progress = new Progress<SpaceReport>(r =>
         {
             if (stop != its || its.IsCancellationRequested) return;
-            said = $"Measuring {r.Now}. {r.Files:N0} files in {Seconds(r.Took)}.";
+            said = () => $"Measuring {(r.At is { } at ? NameOf(at) : r.Now)}. {r.Files:N0} files in {Seconds(r.Took)}.";
             Look();
             if (before is null && (report is null || r.Accounts.Count > shownAccounts)) Show(r);
         });
@@ -166,10 +186,10 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
             var measured = await Task.Run(() => backend.MeasureSpace(all, progress, its.Token));
             if (measured.IsWhole) (measuredAt, wasLeft) = (now(), false);
             if (measured.IsWhole || before is null) { measuredOf = Marks(all); Show(measured); }
-            said = measured.IsWhole || !stoppedByPerson ? "" : before is null ? $"Stopped after {Seconds(measured.Took)}. Only what is listed here was measured." : "Stopped.";
+            said = measured.IsWhole || !stoppedByPerson ? Nothing : before is null ? () => $"Stopped after {Seconds(measured.Took)}. Only what is listed here was measured." : () => "Stopped.";
             showsOld = !measured.IsWhole && stoppedByPerson && before is not null;
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { (said, showsOld) = (Problem.Describe(e, "The space couldn’t be measured."), before is not null); }
+        catch (Exception e) when (e is not OutOfMemoryException) { (said, showsOld) = (() => Told(e, "The space couldn’t be measured."), before is not null); }
         finally { stop = null; }
     }
 
@@ -206,16 +226,22 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private void Show(SpaceReport shown)
     {
         (report, shownAccounts) = (shown, shown.Accounts.Count);
+        Found?.Invoke(shown.Left);
+        ShowBars(shown);
+        Left = shown.Left.OrderByDescending(l => l.Use.Total).Select(l => Left.FirstOrDefault(old => old.Left == l) ?? new LeftLine(l) { Waits = Waits }).ToList();
+        Changed("");
+    }
+
+    private void ShowBars(SpaceReport shown)
+    {
         var lines = shown.Accounts.Where(a => a.Use.Total > 0 || a.Notes.Count > 0)
-            .Select(a => (Name: NameOf(a.Account), a.Use, Notes: string.Join(" ", a.Notes), App: (Provider?)a.Account.Provider)).ToList();
+            .Select(a => (Name: NameOf(a.Account), a.Use, Notes: string.Join(" ", a.Notes.Select(n => HiddenNames.Said(n, "A part of it wasn’t measured."))), App: (Provider?)a.Account.Provider)).ToList();
         if (shown.Left.Count > 0) lines.Add(("Removed accounts", Sum(shown.Left.Select(l => l.Use)), "Listed at the end of this page", null));
         if (shown.Own.Total > 0) lines.Add(("OmniGraft itself", shown.Own, "", null));
         var most = Math.Max(1, lines.Select(l => l.Use.Total).DefaultIfEmpty().Max());
         ByAccount = lines.OrderByDescending(l => l.Use.Total).Select(l => new SpaceLine(l.Name, l.Use.Total, 100.0 * l.Use.Total / most, string.Join(". ", new[] { Parts(l.Use), l.Notes }.Where(t => t.Length > 0)), l.App)).ToList();
         var kinds = Sum(lines.Select(l => l.Use)).Kinds.Where(k => k.Value > 0).OrderByDescending(k => k.Value).ToList();
         ByKind = kinds.Select(k => new SpaceLine(NameOf(k.Key), k.Value, 100.0 * k.Value / kinds[0].Value, About(k.Key))).ToList();
-        Left = shown.Left.OrderByDescending(l => l.Use.Total).Select(l => Left.FirstOrDefault(old => old.Left == l) ?? new LeftLine(l) { Waits = Waits }).ToList();
-        Changed("");
     }
 
     private static SpaceUse Sum(IEnumerable<SpaceUse> all) =>
@@ -228,15 +254,15 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         if (IsOld)
         {
             await MeasureAsync();
-            CleanState = IsOld ? "The accounts have changed. Measure again, then you can choose." : "The accounts have changed, so the space was measured again. Now you can choose.";
+            SayClean(IsOld ? () => "The accounts have changed. Measure again, then you can choose." : () => "The accounts have changed, so the space was measured again. Now you can choose.");
             return;
         }
-        CleanState = "";
+        SayClean(Nothing);
         Begin(Work.Choosing);
         try
         {
             if (await CachesAsync() is not { } lines || !ask(lines)) return;
-            CleanState = "Deleting caches…";
+            SayClean(() => "Deleting caches…");
             Begin(Work.Cleaning);
             await DeleteAsync(lines.Where(l => l.Chosen).Select(l => l.Space).ToList());
         }
@@ -252,53 +278,53 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
             var open = (await Task.Run(() => backend.OpenAccounts(its.Select(a => a.Account).ToList()))).Select(o => (o.Account.Provider, o.Account.Name)).ToHashSet();
             return its.Select(a => new CacheLine(a, open.Contains((a.Account.Provider, a.Account.Name)))).ToList();
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { CleanState = Problem.Describe(e, "It can’t be told which accounts are open, so nothing was deleted."); return null; }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayClean(() => Told(e, "It can’t be told which accounts are open, so nothing was deleted.")); return null; }
     }
 
     private async Task DeleteAsync(IReadOnlyList<AccountSpace> chosen)
     {
-        var (freed, stayed, open, problems) = (0L, false, new List<string>(), new List<string>());
+        var (freed, stayed, open, problems) = (0L, false, new List<Func<string>>(), new List<Func<string>>());
         foreach (var space in chosen)
             try
             {
                 var result = await Task.Run(() => backend.DeleteCaches(space.Account));
                 freed += result.Freed;
                 stayed |= result.Stayed > 0;
-                open.AddRange(result.Open.Select(o => o == Providers.Label(space.Account.Provider) ? NameOf(space.Account) : $"the own browser of {NameOf(space.Account)}"));
-                if (result.Problem is { } problem) problems.Add($"{NameOf(space.Account)}: {problem}");
+                open.AddRange(result.Open.Select<string, Func<string>>(o => () => o == Providers.Label(space.Account.Provider) ? NameOf(space.Account) : $"the own browser of {NameOf(space.Account)}"));
+                if (result.Problem is { } problem) problems.Add(() => $"{NameOf(space.Account)}: {HiddenNames.Said(problem, "Not all of it could be deleted.")}");
                 var kinds = new Dictionary<SpaceKind, long>(space.Use.Kinds) { [SpaceKind.Caches] = result.Caches.Values.Sum() };
                 Show(report! with { Accounts = report.Accounts.Select(a => a == space ? a with { Use = a.Use with { Kinds = kinds, Caches = result.Caches } } : a).ToList() });
             }
-            catch (Exception e) when (e is not OutOfMemoryException) { problems.Add($"{NameOf(space.Account)}: {Problem.Describe(e, "The caches couldn’t be deleted.")}"); }
-        CleanState = Joined([freed > 0 ? $"{Size(freed)} deleted." : "Nothing was deleted.", stayed ? "What a program is using stayed." : "", open.Count > 0 ? $"Still open, so left as it was: {string.Join(", ", open)}." : "", .. problems]);
+            catch (Exception e) when (e is not OutOfMemoryException) { problems.Add(() => $"{NameOf(space.Account)}: {Told(e, "The caches couldn’t be deleted.")}"); }
+        SayClean(() => Joined([freed > 0 ? $"{Size(freed)} deleted." : "Nothing was deleted.", stayed ? "What a program is using stayed." : "", open.Count > 0 ? $"Still open, so left as it was: {string.Join(", ", open.Select(o => o()))}." : "", .. problems.Select(p => p())]));
     }
 
     public void ShowFolder(LeftLine line)
     {
-        line.Answer = "";
+        line.Say(Nothing);
         try { backend.ShowLeftFolder(line.Left.Folder); }
-        catch (Exception e) when (e is not OutOfMemoryException) { line.Answer = Problem.Describe(e, "The folder couldn’t be opened."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, "The folder couldn’t be opened.")); }
     }
 
     /// Whether it is gone now. If not, the line says why, unless the answer was no.
     public async Task<bool> RecycleAsync(LeftLine line, Func<string, bool> confirm)
     {
         if (work != Work.None || !line.IsFree) return false;
-        line.Answer = "";
+        line.Say(Nothing);
         Begin(Work.Recycling);
         try
         {
             if (!confirm(line.Question)) return false;
-            line.Answer = "Putting it into the Recycle Bin…";
+            line.Say(() => "Putting it into the Recycle Bin…");
             await Task.Run(() => backend.RecycleLeft(line.Left.Folder));
             Show(report! with { Left = report.Left.Where(l => l.Folder != line.Left.Folder).ToList() });
             return true;
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { line.Answer = Problem.Describe(e, "The folder couldn’t be deleted."); return false; }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, "The folder couldn’t be deleted.")); return false; }
         finally { End(); }
     }
 
-    internal static string NameOf(Account account) => account.IsDefault ? Providers.Label(account.Provider) : $"{Providers.Label(account.Provider)} ({account.Name})";
+    internal static string NameOf(Account account) => account.IsDefault ? Providers.Label(account.Provider) : HiddenNames.Hides ? HiddenNames.Name(account) : $"{Providers.Label(account.Provider)} ({account.Name})";
 
     private static string Seconds(TimeSpan took) => took.TotalSeconds < 1.5 ? "1 second" : took.TotalSeconds < 90 ? $"{took.TotalSeconds:0} seconds" : $"{took.TotalMinutes:0} minutes";
 

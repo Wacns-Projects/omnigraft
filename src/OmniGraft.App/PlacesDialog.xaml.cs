@@ -64,7 +64,7 @@ internal partial class PlacesDialog : Window
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a .claude or .codex folder", InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
-        Confirm = text => MessageBox.Show(this, text, "Remove folder", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(this, text, "Remove folder");
         _ = model.LookAtChoicesAsync();
         AddButton.IsEnabled = model.ChoicesProblem.Length == 0;
         lines = new(model.ChoicesProblem.Length > 0 ? [] : model.Choices.Places.Select(p => new PlaceLine(p, model)));
@@ -128,11 +128,13 @@ internal partial class PlacesDialog : Window
     /// Enter and Escape close the window without leaving the box, which would lose the name in it.
     protected override void OnClosing(CancelEventArgs e)
     {
+        // Its answer would go with the window.
+        e.Cancel = Covered.IsHiding(this) && busy;
         if (FocusManager.GetFocusedElement(this) is TextBox { DataContext: PlaceLine line } box && box.Text.Trim() != line.Name)
         {
             box.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
             // It was refused, and the reason would go with the window.
-            e.Cancel = line.Answer != "Saved.";
+            e.Cancel |= line.Answer != "Saved.";
         }
         base.OnClosing(e);
     }

@@ -17,8 +17,11 @@ internal sealed partial class FakeBackend
     public ShortLook ShortOf(Account account) => new(Shorts.GetValueOrDefault(account.Name) ?? "", "claude-" + account.Name, @"C:\made up\short-commands", IsInPath, CanAddToPath, null);
     /// What the window said that it showed.
     public List<string> ShortsShown { get; } = [];
+    /// While a short command is saved or a folder is tied, on another thread.
+    public Action? Shortening { get; set; }
     public string? SetShort(Account account, string? word, string shown)
     {
+        Shortening?.Invoke();
         if (ShortProblem is { } e) throw e;
         ShortsShown.Add(shown);
         if (shown != Shorts.GetValueOrDefault(account.Name, "")) throw new GraftException($"It is {Shorts[account.Name]} by now.");
@@ -42,6 +45,7 @@ internal sealed partial class FakeBackend
     public Dictionary<string, string> Links { get; } = [];
     public IReadOnlyList<string> TieProject(Account account, string folder)
     {
+        Shortening?.Invoke();
         if (folder.Contains("gone")) throw new GraftException("It is gone.");
         var before = Tied.FindAll(p => p.App == account.Provider && (p.Folder == folder || p.Folder == Links.GetValueOrDefault(folder)));
         Tied.RemoveAll(before.Contains);

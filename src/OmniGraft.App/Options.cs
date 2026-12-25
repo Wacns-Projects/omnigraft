@@ -22,7 +22,7 @@ internal sealed record Options
     /// The pictures that --view can draw.
     private static readonly string[] Views =
     [
-        "panel", "account", "settings", "settings-search", "settings-nothing", "settings-found", "window-settings", "palette", "palette-typed", "palette-nothing", "keys", "agent-settings", "limit-settings", "usage-settings", "tray-settings", "tray-accounts", "sound-settings", "storage", "storage-end", "storage-measuring", "storage-stopped", "storage-failed", "storage-result", "many-storage", "caches", "mini", "mini-limits", "alert-settings", "alert-levels", "alert-command", "dictation-settings", "dictation-setup", "dictation", "dictation-late", "dictation-words", "details", "details-broken", "browser", "remove", "tokens", "tokens-plans", "tokens-limits", "tokens-activity", "prices", "folders", "signins", "browser-signin", "code-signin", "claude-signin", "export-accounts", "import-accounts", "picture",
+        "panel", "account", "settings", "settings-search", "settings-nothing", "settings-found", "window-settings", "palette", "palette-typed", "palette-account", "palette-names", "palette-nothing", "keys", "agent-settings", "limit-settings", "usage-settings", "tray-settings", "tray-accounts", "sound-settings", "storage", "storage-end", "storage-measuring", "storage-stopped", "storage-failed", "storage-result", "many-storage", "caches", "mini", "mini-limits", "alert-settings", "alert-levels", "alert-command", "dictation-settings", "dictation-setup", "dictation", "dictation-late", "dictation-words", "details", "details-broken", "browser", "remove", "tokens", "tokens-plans", "tokens-limits", "tokens-activity", "prices", "folders", "signins", "browser-signin", "code-signin", "claude-signin", "export-accounts", "import-accounts", "picture", "main",
         "terminal-settings", "terminal-gone", "account-terminal-gone", "terminal-folder", "short", "short-path", "short-none", "short-problem", "short-other", "short-missing", "start-options", "start-options-warning", "start-options-wrong", "start-options-newer", "start-options-pasted",
         "news", "limits", "limit", "subscriptions", "commands", "chats", "chat", "helpers", "agents", "answers", "ask", "ask-codex", "ask-question",
         "ask-plan", "claude-update", "claude-closed", "faults", "ask-usage", "ask-usage-space",
@@ -56,7 +56,7 @@ internal sealed record Options
             };
         }
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
-        if (options.View is not null && !Views.Contains(options.View) || options.View is not null && options.Screenshot is null)
+        if (options.View is not null && !Views.Contains(options.View.Split('+')[0]) || options.View is not null && options.Screenshot is null)
             throw new GraftException($"--view needs {ViewNames}, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && (options.TextScale is not null || options.Size is not null))
             throw new GraftException("--screenshot, --theme, --text-scale and --size only work together with --demo.");

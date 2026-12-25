@@ -129,21 +129,7 @@
                           <RowDefinition Height="Auto" />
                           <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <Border Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Center">
-                          <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource AppTile}">
-                              <Style.Triggers>
-                                <!-- No app, so no app's colour. -->
-                                <DataTrigger Binding="{Binding HasApp}" Value="False">
-                                  <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                                  <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
-                                  <Setter Property="BorderThickness" Value="1" />
-                                </DataTrigger>
-                              </Style.Triggers>
-                            </Style>
-                          </Border.Style>
-                          <TextBlock x:Name="Mark" Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
-                        </Border>
+                        <local:AccountMark HasApp="{Binding HasApp}" Margin="0,0,12,0" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
                           <TextBlock Text="{Binding Account}" Style="{StaticResource Quiet}" Visibility="{Binding Account, Converter={StaticResource HasText}}" />
@@ -175,9 +161,6 @@
                 <DataTemplate.Triggers>
                   <DataTrigger Binding="{Binding IsLast}" Value="True">
                     <Setter TargetName="Frame" Property="Margin" Value="0,0,0,16" />
-                  </DataTrigger>
-                  <DataTrigger Binding="{Binding HasApp}" Value="False">
-                    <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                   </DataTrigger>
                   <DataTrigger Binding="{Binding Subscription.Price}" Value="{x:Null}">
                     <Setter TargetName="PriceText" Property="FontWeight" Value="Normal" />

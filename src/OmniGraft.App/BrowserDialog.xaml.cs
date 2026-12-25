@@ -28,6 +28,8 @@ internal partial class BrowserDialog : Window
         Width = Math.Min(440 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         SizeChanged += (_, _) => OnScreen.Keep(this);
+        // What goes wrong would be said to nobody.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && !Accept.IsEnabled;
         Loaded += (_, _) => { Accept.Focus(); if (problem is not null) Fail(problem); };
     }
 

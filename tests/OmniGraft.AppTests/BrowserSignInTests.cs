@@ -16,7 +16,7 @@ public sealed partial class TokensWindowTests
     private static async Task Came(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); } }
 
     /// Accounts of ChatGPT: "old" is signed in, and "fresh" isn't. A sign-in waits until End is set, with what the sign-in of the account is then.
-    private sealed class SignInTry
+    internal sealed class SignInTry
     {
         public FakeBackend Backend { get; } = new() { CanSignIn = true };
         public MainModel Model { get; }
@@ -83,7 +83,7 @@ public sealed partial class TokensWindowTests
     public void Signing_in_again_says_when_it_is_somebody_else() => OnWindowThread(async () =>
     {
         var its = new SignInTry();
-        its.Model.HideEmails = true;
+        its.Model.Hiding = Hiding.Emails;
         await its.Model.LoadAsync();
         await its.Model.RefreshAsync();
         var signIn = its.For("old");
