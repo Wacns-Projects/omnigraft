@@ -15,8 +15,20 @@ public sealed class TerminalTests : IDisposable
     private readonly string root = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
     private readonly AccountStore store;
     private readonly List<ProcessStartInfo> started = [];
-    public TerminalTests() => store = new(Path.Combine(root, "store"));
-    public void Dispose() => Directory.Delete(root, true);
+    private readonly string? home = Environment.GetEnvironmentVariable("OMNIGRAFT_HOME");
+
+    public TerminalTests()
+    {
+        store = new(Path.Combine(root, "store"));
+        // GitHub's PC has one, and Windows Terminal is refused with it.
+        Environment.SetEnvironmentVariable("OMNIGRAFT_HOME", null);
+    }
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable("OMNIGRAFT_HOME", home);
+        Directory.Delete(root, true);
+    }
 
     private static readonly IReadOnlyList<TerminalApp> Shells = [.. Terminals.Find().Where(t => t.Key != Terminals.Windows)];
     private static readonly TerminalApp Wt = new(Terminals.Windows, "Windows Terminal", @"X:\never\wt.exe");
