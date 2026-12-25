@@ -10,10 +10,10 @@ namespace OmniGraft.AppTests;
 public sealed partial class TokensWindowTests
 {
     /// The main window over conversations whose lists and clock the test can change.
-    private static async Task<(FakeBackend Backend, Clock Clock, MainWindow Window, ChatsPage Page, ChatsModel Chats)> OpenChats(int count)
+    private static async Task<(FakeBackend Backend, Clock Clock, MainWindow Window, ChatsPage Page, ChatsModel Chats)> OpenChats(int count, Func<Chat, DateTimeOffset, Chat>? change = null)
     {
         var (backend, clock) = (new FakeBackend(), new Clock());
-        backend.Conversations["work"] = new(Talks(backend, count));
+        backend.Conversations["work"] = new(Talks(backend, count).Select(c => change?.Invoke(c, clock.Now) ?? c).ToList());
         var model = new MainModel(backend, () => clock.Now);
         await model.LoadAsync();
         var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = 1100, Height = 700 };

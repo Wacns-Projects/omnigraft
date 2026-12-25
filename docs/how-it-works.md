@@ -405,6 +405,28 @@ The **search in Settings** (Ctrl+F) looks through names, explanations, choices a
 and read nothing new: the line that searches your conversations just takes your words to that page. Keys count by Windows' name for them, so they stay the same with a layout that types other letters. The keys that work now are listed under **Keyboard shortcuts**.
 Enter counts when you let it go, so holding it never answers a question that opens. Before something is done with an account, the list of accounts is read again. If the account is gone or has another name, nothing is done and the list says so. Quitting OmniGraft from there asks first.
 
+### Copying a message
+
+Messages and errors in a window, such as why something failed, can be copied: right-click one, or press **Ctrl+Shift+C** for the newest one and again for the next. The newest is the last answer to something you did or the last new error, as long as it still stands there. What OmniGraft looks up by itself without a problem doesn't count. After two minutes, or when there is a new message, the key begins at the newest again. A right click on the line of an account or a conversation opens its own menu instead, so use the key there. In the list of past notifications, a title and what stands under it are copied together.
+
+What is copied has `%USERPROFILE%` in place of your user folder, so that your Windows user name isn't pasted with it. Other names, such as that of an account's folder, stay, so look at the text before you share it. While names are hidden, a copied message has the neutral names of accounts and no email addresses, also when it was there before or stands in a window you opened with its real names.
+
+### When Windows blocks the start
+
+Windows' own list of startup apps can turn OmniGraft off, and then **Start with Windows** alone does nothing. OmniGraft reads that from `StartupApproved\Run` in the registry of your user and says so below the switch, with a button to the list. It never changes that value.
+Microsoft doesn't describe the value. OmniGraft says something only when it is the one that Windows is known to write when an entry is turned off.
+
+### Reporting a problem
+
+**Settings > Help and about > Report a problem** shows a report before you share it. It is built only from a fixed list of versions, numbers and yes or no:
+
+- OmniGraft's version and whether the setup installed it, the first three numbers of Windows' version and the kind of processor. Programs don't get the fourth number from Windows.
+- For each app: whether the app and the command are there, their versions, an update that waits, how many accounts there are and for how many the last usage check failed. When the list of accounts can't be read, it says "not known".
+- Whether the list of accounts can be read, which browser is used for accounts on the web, and whether OmniGraft starts with Windows.
+
+No text from a file, a folder, a notification or a service gets in, so there are no names, emails, paths, sign-ins or conversations in it. Of a version only its numbers are taken.
+You can copy the report, save it, or open a new issue on GitHub in your browser with the report filled in. The report is then in the address of that page, so GitHub gets it when the page opens, and everybody can read it once you post it. OmniGraft itself sends nothing. If the address would be over 2,000 characters, the report is left out and you paste it. If the page doesn't open, copy the report and paste it into a new issue yourself.
+
 ### Faults of the services
 
 Anthropic and OpenAI each have a public page that tells of faults. OmniGraft reads `https://status.claude.com/api/v2/incidents/unresolved.json` for Claude and
@@ -550,13 +572,13 @@ With names hidden:
 - Every account gets a neutral name, such as "Claude 2", and keeps it until OmniGraft is closed. The app's own account stays "Default".
 - Your initials, tags, notes and email addresses are gone too. The colour of an account stays. Several icons by the clock have those numbers, or a letter of the app where two would be the same.
 - Names are also taken out of messages, notifications, the texts of the icons by the clock, paths of folders, and the titles and tags of conversations.
-  When a name is an ordinary word, that word is replaced in titles too. A message that may still have a name in it is replaced by a shorter one.
+  When a name is an ordinary word, that word is replaced in titles and copied messages too. A message that may still have a name in it is replaced by a shorter one.
 - What you typed to search, and the tag you chose above the accounts, are put aside and come back with the names. What you search for or choose meanwhile stays instead. The tag also comes back after a restart. The search in Settings is cleared.
 - A real name, a tag or the name of a leftover folder finds nothing in the list that Ctrl+K opens or in the search of Settings.
 - Folders of removed accounts are called "folder 1 of a removed Claude account" in **Settings > Storage**. Before one is deleted, OmniGraft asks and then shows its real name. **Open folder** opens Explorer, which shows it as well.
 - Open dialogs, questions and conversations are closed. A question counts as "No". A dialog in which you typed something, or that is still at work, is
   covered instead and comes back with the names, or when you choose **Show it anyway**. An export stays open with its password, and a sign-in in the
-  browser goes on. Windows that need the real name, such as **Rename**, ask first. So does whatever removes something, so that you can
+  browser goes on. The report about a problem and the list of OmniGraft's own files stay too, as no account is named in them. Windows that need the real name, such as **Rename**, ask first. So does whatever removes something, so that you can
   see what it is. **Short command and project folders** asks too, as a word such as `claude-work` says whose it is. Another account that a folder is or was tied to has its neutral name there.
 - The list of past notifications stays open and writes its lines anew, as does the strip after a click on a notification without details. The file of the list
   never has a name, whether names are hidden or not.
@@ -604,12 +626,12 @@ names again.
 **Settings > Storage** measures the folders of all accounts, also of the default ones, and OmniGraft's own folder.
 
 - It starts when you open it, and stops when you leave it or choose **Stop**. When you come back, it starts again if it hadn't finished, or if accounts were added, removed or changed since.
-- Only one thing runs at a time: measuring, choosing and deleting caches, or deleting a folder. The other buttons are off meanwhile, and the page says why.
+- Only one thing runs at a time: measuring, choosing and deleting caches or OmniGraft's own files, or deleting a folder. The other buttons are off meanwhile, and the page says why.
 - Measuring runs in Windows' background mode, so other programs get the disk first.
 - Every file counts once, by its size on the disk, also one with several names (hard links). What OmniGraft doesn't know is shown as **Other**.
 - Links and mount points are never followed. Folders inside Linux and on other computers aren't looked at, as that could start Linux or wait for a network.
 
-### What can be deleted
+### Caches
 
 Only caches that Chromium makes again by itself. Claude, ChatGPT, Antigravity, Edge and Chrome are all built on it.
 OmniGraft looks for them only in a data folder with Chromium's `Local State` file, and only in these places:
@@ -639,6 +661,16 @@ An account that was removed without its files leaves a folder. The page lists th
 - **Delete…** puts the folder into the Recycle Bin, or leaves it as it was. In the bin its name ends in `.1`. Links to your own folders, which accounts of Antigravity have, are taken out first, and what they lead to stays.
 - One with paths too long for the Recycle Bin (over 240 characters) can't be deleted here. Open the folder to do it yourself.
 - When it can't be told which folders are in use, none is listed. That is so when the list of accounts is missing or can't be read, when one of these variables holds no full path, or when an account or OmniGraft's own folder is on a network.
+
+### OmniGraft's own files
+
+At the end of the page, one line says how much OmniGraft keeps in its own folder and how much of it can be deleted. **Show…** opens the list by kind. Only two kinds can be chosen and deleted there, and none is chosen at first:
+
+- **Logs of usage checks**: `usage-log.txt` and `usage-log.old.txt`.
+- **Leftovers**: files that OmniGraft was writing when it or the PC stopped. They end in 32 letters and digits and `.tmp`, are at least a day old, and are in the folder itself, `tokens`, `history` or `checks`.
+
+They are deleted for good. Links are not followed, and a file in use stays. Kept, deleted and exported conversations, counted tokens, accounts, settings and backups are only shown, because they can be the only copy. The past notifications are only shown as well: **Settings > Notifications** has **Show…** and **Clear list…** for them. So is every file that OmniGraft doesn't know, and every folder of an account that can't be matched to the list of accounts, for example because that list can't be read.
+Afterwards the page shows what is still there, not what was measured before.
 
 ## Subscriptions
 
@@ -1103,5 +1135,6 @@ A small bar at the bottom of the main screen says what goes on. It never takes t
 - Deleting never follows a link out of the account's folder, and never touches a
   folder that belongs to another tool.
 - A folder added only for its limits is never opened, changed or deleted.
+- Of its own files, OmniGraft deletes only logs and leftovers in Settings, and asks first.
 - If `accounts.json` cannot be read, OmniGraft changes nothing until it is fixed. The same holds
   for `subscriptions.json` and the list in it.

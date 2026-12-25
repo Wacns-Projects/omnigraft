@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Automation.Peers;
 using System.Windows.Media;
 
 namespace OmniGraft.App;
@@ -68,6 +67,6 @@ internal partial class RemoveDialog : Window
         Accept.IsEnabled = row.IsOpen != true;
         Problem.Text = problem;
         Problem.Visibility = Visibility.Visible;
-        UIElementAutomationPeer.CreatePeerForElement(Problem).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        MainWindow.Announce(Problem);
     }
 }

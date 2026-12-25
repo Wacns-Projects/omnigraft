@@ -9,12 +9,14 @@ internal partial class StorageBox : UserControl
 {
     /// Replaced by tests, which can't answer a dialog.
     internal Func<IReadOnlyList<CacheLine>, bool> Ask { get; set; }
+    internal Func<IReadOnlyList<OwnLine>, bool> AskOwn { get; set; }
     internal Func<string, bool> Confirm { get; set; }
 
     public StorageBox()
     {
         InitializeComponent();
-        Ask = lines => new CachesDialog(lines) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
+        AskOwn = lines => new CachesDialog(CachesDialog.Own, lines) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
+        Ask = lines => new CachesDialog(CachesDialog.Caches, lines) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
         Confirm = text => QuestionBox.Asks(Window.GetWindow(this), text, "Delete folder");
         IsVisibleChanged += (_, _) => { if (IsVisible) _ = Model?.ComeAsync(); else Model?.Leave(); };
         // The page can be there before it knows its model.
@@ -29,7 +31,15 @@ internal partial class StorageBox : UserControl
         Loaded += (_, _) => { if (Window.GetWindow(this) is { } window) { window.Activated -= Look; window.Activated += Look; } };
     }
 
-    private void Say(string text) { if (IsVisible) MainWindow.Tell(MeasureButton, text); }
+    private void Say(string text)
+    {
+        if (!IsVisible) return;
+        MainWindow.Tell(MeasureButton, text);
+        // Not read out a second time, but it is the newest message now.
+        if (StatusText is { } its) Messages.Told(its);
+    }
+
+    internal TextBlock? StatusText => AccountsPage.Parts(MeasureLine).OfType<TextBlock>().FirstOrDefault(t => t.Name == "MessageNote");
     private StorageModel? Model => DataContext as StorageModel;
 
     private void MeasureOrStop(object sender, RoutedEventArgs e) => _ = Model!.MeasureOrStopAsync();
@@ -39,6 +49,13 @@ internal partial class StorageBox : UserControl
         await Model!.CleanAsync(Ask);
         if (Model.CleanState.Length > 0) MainWindow.Announce(CleanText);
         KeepKeyboard(CleanButton);
+    }
+
+    private async void ShowOwn(object sender, RoutedEventArgs e)
+    {
+        await Model!.CleanOwnAsync(AskOwn);
+        if (Model.OwnState.Length > 0) MainWindow.Announce(OwnText);
+        KeepKeyboard(OwnButton);
     }
 
     /// Buttons are off while something is deleted, and the keyboard is lost with them.
@@ -51,11 +68,18 @@ internal partial class StorageBox : UserControl
 
     private IEnumerable<Button> LeftButtons(LeftLine line) => AccountsPage.Parts(LeftCard).OfType<Button>().Where(b => b.DataContext == line);
 
+    /// The answer stands below the line, and is the newest message there is.
+    private void SayAnswer(LeftLine line)
+    {
+        UpdateLayout();
+        if (line.Answer.Length > 0 && AccountsPage.Parts(LeftCard).OfType<TextBlock>().FirstOrDefault(t => t.Name == "LineAnswer" && t.DataContext == line) is { } answer) MainWindow.Announce(answer);
+    }
+
     private void OpenLeft(object sender, RoutedEventArgs e)
     {
         var line = (LeftLine)((FrameworkElement)sender).DataContext;
         Model!.ShowFolder(line);
-        if (line.Answer.Length > 0) MainWindow.Tell((UIElement)sender, line.Answer);
+        SayAnswer(line);
     }
 
     private async void DeleteLeft(object sender, RoutedEventArgs e)
@@ -63,7 +87,7 @@ internal partial class StorageBox : UserControl
         var line = (LeftLine)((FrameworkElement)sender).DataContext;
         var at = Model!.Left.ToList().IndexOf(line);
         var isGone = await Model.RecycleAsync(line, text => HiddenNames.MayShowReal(Window.GetWindow(this)) && Confirm(text));
-        if (isGone || line.Answer.Length > 0) MainWindow.Tell(MeasureButton, isGone ? "The folder is in the Recycle Bin." : line.Answer);
+        if (isGone) MainWindow.Tell(MeasureButton, "The folder is in the Recycle Bin."); else SayAnswer(line);
         UpdateLayout();
         // The one that took its place, at its harmless button.
         KeepKeyboard(!isGone ? LeftButtons(line).LastOrDefault() : Model.Left.Count > 0 ? LeftButtons(Model.Left[Math.Min(at, Model.Left.Count - 1)]).FirstOrDefault() : null);

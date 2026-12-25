@@ -265,10 +265,10 @@ public static class Launcher
     private static string Quoted(string argument) => !argument.Contains(' ') ? argument
         : $"\"{argument}{new string('\\', argument.Length - argument.TrimEnd('\\').Length)}\"";
 
-    private static Process Start(ProcessStartInfo start)
+    internal static Process Start(ProcessStartInfo start)
     {
-        try { return Process.Start(start) ?? throw new GraftException($"{start.FileName} didn't start."); }
-        catch (Win32Exception e) { throw new GraftException($"{start.FileName} didn't start: {e.Message}"); }
+        try { return Process.Start(start) ?? throw new GraftException($"{Path.GetFileName(start.FileName)} didn't start."); }
+        catch (Win32Exception e) { throw new GraftException($"{Path.GetFileName(start.FileName)} didn't start: {Files.Reason(e)}"); }
     }
 
     /// Runs the vendor's command in this console and returns its exit code. With what the person chose for the account, where that is meant.

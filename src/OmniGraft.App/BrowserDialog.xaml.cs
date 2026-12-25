@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using OmniGraft.Core;
 
@@ -46,6 +45,6 @@ internal partial class BrowserDialog : Window
     {
         Problem.Text = problem;
         Problem.Visibility = Visibility.Visible;
-        UIElementAutomationPeer.CreatePeerForElement(Problem).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        MainWindow.Announce(Problem);
     }
 }

@@ -92,8 +92,8 @@ body:
   - type: textarea
     id: doctor
     attributes:
-      label: Output of `omnigraft doctor`
-      description: Its paths contain your Windows user name. Replace it with "you" before pasting.
+      label: Report
+      description: From Settings, Help and about, Report a problem. Or the output of `omnigraft doctor`, whose paths contain your Windows user name. Replace that with "you" first.
       render: text
     validations:
       required: true

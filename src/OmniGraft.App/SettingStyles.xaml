@@ -68,6 +68,7 @@
   <!-- Templates of data, as a screen reader leaves out text that is written in the template of a control. -->
   <DataTemplate x:Key="CardHeading"><TextBlock Text="{Binding}" Style="{StaticResource GroupHeading}" /></DataTemplate>
   <DataTemplate x:Key="QuietNote"><TextBlock Text="{Binding}" Style="{StaticResource Quiet}" /></DataTemplate>
+  <DataTemplate x:Key="MessageNote"><TextBlock x:Name="MessageNote" Text="{Binding}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" /></DataTemplate>
   <DataTemplate x:Key="LineName"><AccessText Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
 
   <Style TargetType="local:SettingCard">
@@ -116,6 +117,9 @@
           <ControlTemplate.Triggers>
             <Trigger Property="IsEnabled" Value="False">
               <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            </Trigger>
+            <Trigger Property="NoteIsMessage" Value="True">
+              <Setter TargetName="NotePart" Property="ContentTemplate" Value="{StaticResource MessageNote}" />
             </Trigger>
             <Trigger Property="IsFound" Value="True">
               <Setter TargetName="Frame" Property="Visibility" Value="Visible" />

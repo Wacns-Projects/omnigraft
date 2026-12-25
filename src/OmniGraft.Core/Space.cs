@@ -39,6 +39,10 @@ public sealed record SpaceReport(IReadOnlyList<AccountSpace> Accounts, SpaceUse 
     /// Why there may be leftover folders that aren't listed.
     public string? LeftProblem { get; init; }
     public Account? At { get; init; }
+    /// What OmniGraft's own files are. Only set when they were measured.
+    public IReadOnlyDictionary<OwnKind, long> OwnKinds { get; init; } = new Dictionary<OwnKind, long>();
+    /// Its logs and leftovers.
+    public long CanFreeOwn => OwnKinds.Where(k => OwnFiles.Deletable.Contains(k.Key)).Sum(k => k.Value);
 }
 
 /// <summary>What came of deleting caches. Stayed counts files and folders that were in use.</summary>
@@ -46,6 +50,8 @@ public sealed record CleanResult(long Freed, int Stayed, IReadOnlyList<string> O
 {
     /// The caches that are there now.
     public IReadOnlyDictionary<CacheKind, long> Caches { get; init; } = new Dictionary<CacheKind, long>();
+    /// What is there now of OmniGraft's own files that can be deleted. Null when that isn't known.
+    public IReadOnlyDictionary<OwnKind, long>? Own { get; init; }
     /// Why it stopped before the end.
     public string? Problem { get; init; }
 }
@@ -121,6 +127,7 @@ public sealed class Space
         var (measured, left, own) = (new List<AccountSpace>(), new List<LeftSpace>(), SpaceUse.None);
         string? problem = null;
         IReadOnlyList<string> leftFolders = [];
+        IReadOnlyDictionary<OwnKind, long> ownKinds = new Dictionary<OwnKind, long>();
         try { leftFolders = store.LeftFolders(); }
         catch (GraftException e) { problem = e.Message; }
         var places = accounts.Select(a => (Account: a, Places: PlacesOf(a))).ToList();
@@ -130,7 +137,7 @@ public sealed class Space
         // The files that were counted, as Claude Code gives some of them several names.
         var known = new HashSet<(uint, long)>();
         var (files, told, now, at) = (0, TimeSpan.MinValue, "", (Account?)null);
-        SpaceReport Report(bool isWhole) => new([.. measured], own, [.. left], isWhole, watch.Elapsed, files, now) { LeftProblem = problem, At = at };
+        SpaceReport Report(bool isWhole) => new([.. measured], own, [.. left], isWhole, watch.Elapsed, files, now) { LeftProblem = problem, At = at, OwnKinds = ownKinds };
         void Seen()
         {
             files++;
@@ -162,9 +169,10 @@ public sealed class Space
                 left.Add(new(folder, app, Path.GetFileName(folder), tally.ToUse(), HasSignIn(folder, app)) { IsTooLong = tally.Longest + 2 > RecycleBin.Longest });
             }
             now = "OmniGraft";
-            var rest = new Tally();
-            if (WhyNot(store.Root) is null) Walk(new(store.Root, Part.Own, default), rest, apart, known, Seen, cancel);
-            own = rest.ToUse();
+            // Both at once, so that a stopped measuring never tells of files that aren't in the total.
+            var (rest, kinds) = (new Tally(), new Dictionary<OwnKind, long>());
+            if (WhyNot(store.Root) is null) Walk(new(store.Root, Part.Own, default), rest, apart, known, Seen, cancel, own: kinds);
+            (own, ownKinds) = (rest.ToUse(), kinds);
             now = "";
             return Report(true);
         }
@@ -216,13 +224,14 @@ public sealed class Space
         public int Files, Unread, Links, Longest;
         public DateTime Newest;
 
-        public void Add(FileInfo file, bool isKnown, SpaceKind kind, CacheKind? cache)
+        public long Add(FileInfo file, bool isKnown, SpaceKind kind, CacheKind? cache)
         {
             var size = isKnown ? 0 : SizeOf(file);
             Kinds[kind] = Kinds.GetValueOrDefault(kind) + size;
             if (cache is { } its) Caches[its] = Caches.GetValueOrDefault(its) + size;
             Files++;
             if (file.LastWriteTimeUtc > Newest) Newest = file.LastWriteTimeUtc;
+            return size;
         }
 
         public SpaceUse ToUse() => new(Kinds, Caches, Files, Unread, Files == 0 ? null : new DateTimeOffset(Newest, TimeSpan.Zero)) { Links = Links };
@@ -231,7 +240,7 @@ public sealed class Space
     private static readonly EnumerationOptions Everything = new() { AttributesToSkip = 0, IgnoreInaccessible = false };
 
     /// Without calling itself, as folders can be very deep. Folders that are measured apart are left out.
-    private static void Walk(Place place, Tally tally, HashSet<string> apart, HashSet<(uint, long)> known, Action seen, CancellationToken cancel, CacheKind? cache = null)
+    private static void Walk(Place place, Tally tally, HashSet<string> apart, HashSet<(uint, long)> known, Action seen, CancellationToken cancel, CacheKind? cache = null, Dictionary<OwnKind, long>? own = null)
     {
         var caches = CachesOf(place).ToDictionary(c => c.Path, c => c.Kind, StringComparer.OrdinalIgnoreCase);
         var todo = new Stack<(string Folder, string[] Names, SpaceKind? Kind, CacheKind? Cache)>();
@@ -251,7 +260,8 @@ public sealed class Space
                     var names = at.Kind is null && at.Names.Length < 5 ? [.. at.Names, entry.Name] : at.Names;
                     if (entry is FileInfo file)
                     {
-                        tally.Add(file, ids.TryGetValue(file.Name, out var id) && !known.Add(id), at.Kind ?? KindOf(place, names) ?? SpaceKind.Other, at.Cache);
+                        var size = tally.Add(file, ids.TryGetValue(file.Name, out var id) && !known.Add(id), at.Kind ?? KindOf(place, names) ?? SpaceKind.Other, at.Cache);
+                        if (own is not null && OwnFiles.KindOf(Path.GetRelativePath(place.Folder, file.FullName).Split('\\'), file.LastWriteTimeUtc, DateTime.UtcNow) is var what) own[what] = own.GetValueOrDefault(what) + size;
                         seen();
                     }
                     else if (!apart.Contains(entry.FullName))
@@ -384,6 +394,55 @@ public sealed class Space
             stayed += kept;
             if (replaced is not null) Stop(replaced);
         }
+    }
+
+    /// What CleanOwn takes.
+    public static IReadOnlyList<OwnKind> DeletableOwn => OwnFiles.Deletable;
+
+    /// Deletes OmniGraft's own logs or leftovers, for good. Nothing else can be asked for, and every file is looked at again.
+    public CleanResult CleanOwn(IReadOnlyCollection<OwnKind> kinds)
+    {
+        if (kinds.Except(OwnFiles.Deletable).Any()) throw new GraftException("OmniGraft deletes only its logs and leftovers here.");
+        var (freed, stayed, real) = (0L, 0, Files.Real(store.Root));
+        if (WhyNot(store.Root) is not null) return new(0, 0, []);
+        foreach (var place in OwnFiles.Places)
+        {
+            var folder = Path.Combine(store.Root, place);
+            if (!Directory.Exists(folder) || Files.IsLink(folder)) continue;
+            Emptying?.Invoke(folder);
+            try
+            {
+                using var held = Files.Hold(folder, Path.Combine(real, place));
+                if (held is null) return new(freed, stayed, []) { Own = OwnNow(), Problem = $"“{Path.GetFileName(folder)}” was replaced by a link or another folder meanwhile, so OmniGraft stopped there." };
+                foreach (var file in new DirectoryInfo(folder).GetFiles("*", Everything))
+                {
+                    if (file.Attributes.HasFlag(FileAttributes.ReparsePoint) || !kinds.Contains(OwnFiles.KindOf(place.Length == 0 ? [file.Name] : [place, file.Name], file.LastWriteTimeUtc, DateTime.UtcNow))) continue;
+                    try { var size = SizeOf(file); file.Delete(); freed += size; }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { stayed++; }
+                }
+            }
+            catch (DirectoryNotFoundException) { }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { stayed++; }
+        }
+        return new(freed, stayed, []) { Own = OwnNow() };
+    }
+
+    /// The same files that CleanOwn looks at. Null when one of the folders can't be read.
+    private Dictionary<OwnKind, long>? OwnNow()
+    {
+        var its = OwnFiles.Deletable.ToDictionary(k => k, _ => 0L);
+        foreach (var place in OwnFiles.Places)
+        {
+            var folder = Path.Combine(store.Root, place);
+            if (!Directory.Exists(folder) || Files.IsLink(folder)) continue;
+            try
+            {
+                foreach (var file in new DirectoryInfo(folder).GetFiles("*", Everything))
+                    if (!file.Attributes.HasFlag(FileAttributes.ReparsePoint) && OwnFiles.KindOf(place.Length == 0 ? [file.Name] : [place, file.Name], file.LastWriteTimeUtc, DateTime.UtcNow) is var kind && its.ContainsKey(kind)) its[kind] += SizeOf(file);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+        }
+        return its;
     }
 
     private static bool IsReplaced(string folder, string real)

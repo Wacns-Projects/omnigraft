@@ -4,12 +4,21 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
 namespace OmniGraft.Core;
 
 public static class Files
 {
+    /// Only what Windows says about the error. The message of a program that didn't start also names its file or address and the folder it was started in.
+    public static string Reason(Win32Exception e) => e.NativeErrorCode switch
+    {
+        193 or 216 => "The file is damaged or isn’t a program for this PC.",
+        // Some texts of Windows have a place for a name, which nobody fills in here.
+        var code => new Win32Exception(code).Message is var text && Regex.IsMatch(text, @"%\d") ? $"Error {code}." : text,
+    };
+
     public static string Full(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
     public static bool Same(string a, string b)

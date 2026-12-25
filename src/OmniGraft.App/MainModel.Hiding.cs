@@ -27,18 +27,23 @@ internal sealed partial class MainModel
     {
         var isOther = names != Settings.HideNames;
         if (isOther) PutAside(names);
-        Choose(() =>
+        Messages.Rewrite(() =>
         {
             (Settings.HideEmails, Settings.HideNames) = (emails, names);
             Message = words?.Invoke() ?? HiddenNames.Said(message, "");
+            updateMessage = updateWords?.Invoke() ?? HiddenNames.Said(updateMessage, "");
+            Changed("");
+            if (updateMessage.Length > 0) Changed(nameof(UpdateStatus));
+            ShowUsage();
+            if (!isOther) return;
+            foreach (var row in AllRows) row.NamesChanged();
+            NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
+            ClaudeUpdates.NamesChanged();
+            Storage.NamesChanged();
+            foreach (var ask in Asks.All) ask.NamesChanged();
+            NamesChanged?.Invoke();
         });
-        if (!isOther) return;
-        foreach (var row in AllRows) row.NamesChanged();
-        if (updateWords is not null) { updateMessage = updateWords(); Changed(nameof(UpdateStatus)); }
-        NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
-        ClaudeUpdates.NamesChanged();
-        Storage.NamesChanged();
-        foreach (var ask in Asks.All) ask.NamesChanged();
-        NamesChanged?.Invoke();
+        // Its answer is a new message.
+        SaveSettings();
     }
 }

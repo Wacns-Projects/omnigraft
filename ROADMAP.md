@@ -59,10 +59,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.4 | Accounts from any terminal | Done |
 | 0.7.5 | The look of accounts | Done |
 | 0.7.6 | Notifications | Done |
+| 0.7.7 | Help and problems | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 44 |
-| 0.8 | The app itself | 39 |
+| 0.7 | Account care and moving to another PC | 43 |
+| 0.8 | The app itself | 34 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -458,6 +459,14 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Choose when notifications appear, and see past ones**: Mute the notifications of one app, hide details in them, and look back at a list of earlier ones.
 
+## 0.7.7: Help and problems
+
+- [x] **Report a problem, also for support**: Shows a report of versions, numbers and yes or no, without names, emails or folders. Copy it, save it, or open an issue on GitHub with it filled in.
+- [x] **Clear messages you can copy**: The app says when something worked, failed or is loading, and any message or error can be copied with the mouse or a key.
+- [x] **About page with links**: Shows the source code, licence and credits beside the version and release notes.
+- [x] **Clean up OmniGraft's own files**: Shows by kind what OmniGraft itself keeps, under Settings > Storage. Logs and leftovers can be deleted there.
+- [x] **Say when Windows blocks the start**: Tells you if Windows has turned off starting with the PC, with a button to its list.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -519,7 +528,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Choose the settings folder of your usual account** *(partly there)*: Tells the manager that your usual Claude or Codex settings are in another folder.
 - [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
 - [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
-- [ ] **Clean up OmniGraft's own files**: Shows and removes copies and logs that OmniGraft itself keeps, under Settings > Storage.
 - [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.
 - [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
 - [ ] **Default account** *(partly there)*: Shows the login each app uses by itself, and lets you choose which account opens when you name none.
@@ -551,7 +559,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
 - [ ] **Clock and number format** *(partly there)*: Choose a 12 or 24 hour clock and how numbers and currency are written.
 - [ ] **High contrast and colour-blind colours**: Offers colours that are easier to tell apart.
-- [ ] **Say when Windows blocks the start**: Tells you if Windows has turned off starting with the PC.
 - [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
@@ -562,13 +569,9 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **First-run setup guide** *(partly there)*: On first start the app finds what is installed and signed in, and walks you through the missing steps.
 - [ ] **Help inside the app**: Short how-to pages with steps, small info buttons beside settings, and warnings about risky actions.
-- [ ] **About page with links** *(partly there)*: Shows the website, source code and credits beside the version and release notes.
-- [ ] **Report a problem**: Opens a problem report or email already filled in with the app and Windows versions, without private details.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Demo from inside the app, with rare situations**: Opens the demo without a start option, and lets you choose situations to see, such as an update or an error.
-- [ ] **Clear messages you can copy** *(partly there)*: The app says when something worked, failed or is loading, and the error text can be copied.
 - [ ] **Log file for problems** *(partly there)*: Records what the app did and what failed, not only usage checks, with a level of detail.
-- [ ] **Report for support** *(partly there)*: Collects the versions and state needed for a problem report in one copy or file.
 - [ ] **Health check with suggested fixes** *(partly there)*: Checks installed apps, settings, conflicting saved keys and the internet connection, and suggests how to repair them.
 - [ ] **Internet proxy for the app** *(partly there)*: Send the app's own internet traffic through a proxy, for example at work, with exceptions and a test.
 - [ ] **Offline switch** *(partly there)*: One switch stops all internet connections the app makes itself.

@@ -271,11 +271,15 @@ internal sealed partial class MainModel : Observable
     public bool ShowFaults { get => Settings.ShowFaults; set { Choose(() => Settings.ShowFaults = value); Faults.Show(); } }
     public static string FaultsNote => Faults.Note;
     public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); if (!value) Awake.Choice = Awake.No; } }
-    public bool KeepOldChats { get => Settings.KeepOldChats; set { Choose(() => Settings.KeepOldChats = value); keptLast = null; if (value) _ = KeepOldChatsAsync(); else KeepState = ""; } }
+    public bool KeepOldChats { get => Settings.KeepOldChats; set { Choose(() => Settings.KeepOldChats = value); (keptLast, keepAsked) = (null, value); if (value) _ = KeepOldChatsAsync(); else SayKept(() => ""); } }
     /// What the last look for old conversations did, beside the choice.
-    public string KeepState { get; private set => Set(ref field, value); } = "";
+    public string KeepState => keepState();
+    private Func<string> keepState = () => "";
+    private void SayKept(Func<string> its) { keepState = its; Changed(nameof(KeepState)); }
     private DateTimeOffset? keptLast;
-    private bool keepingOld;
+    private bool keepingOld, keepAsked;
+    /// Raised when the person turned it on and there is an answer, and when a look by itself has a new problem.
+    public event Action? KeepAnswered;
     private static readonly TimeSpan KeepsEvery = TimeSpan.FromHours(6);
 
     public async Task KeepOldChatsAsync()
@@ -286,11 +290,20 @@ internal sealed partial class MainModel : Observable
         {
             var (all, cancel) = (Counted, quitting.Token);
             var count = await Task.Run(() => backend.KeepOldChats(all, cancel), cancel);
-            KeepState = $"Last looked {Wording.At(now(), now())}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.";
+            var said = $"Last looked {Wording.At(now(), now())}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.";
+            SayKept(() => said);
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) { KeepState = Problem.Describe(e, "Copies couldn’t be made."); }
+        catch (Exception e)
+        {
+            var before = KeepState;
+            SayKept(() => Problem.Describe(e, "Copies couldn’t be made."));
+            keepAsked |= KeepState != before;
+        }
         finally { keepingOld = false; }
+        if (!keepAsked || KeepState.Length == 0) return;
+        keepAsked = false;
+        KeepAnswered?.Invoke();
     }
 
     /// Links to conversations open here as long as conversations are shown.
@@ -402,6 +415,7 @@ internal sealed partial class MainModel : Observable
             try { backend.StartsWithWindows = value; }
             catch (Exception e) { Say(Problem.Describe(e, "Couldn’t change whether OmniGraft starts with Windows."), true); }
             Changed();
+            LookAtStart();
         }
     }
 

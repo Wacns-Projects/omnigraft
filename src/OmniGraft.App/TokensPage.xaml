@@ -322,7 +322,7 @@
               </StackPanel>
 
               <StackPanel Style="{StaticResource Nothing}" Visibility="{Binding IsUnread, Converter={StaticResource Shown}}">
-                <TextBlock Text="{Binding UnreadText}" Style="{StaticResource NothingTitle}" />
+                <TextBlock Text="{Binding UnreadText}" local:Messages.IsMessage="True" Style="{StaticResource NothingTitle}" />
                 <TextBlock Text="Refresh (F5) tries again." Style="{StaticResource NothingHint}" />
               </StackPanel>
 

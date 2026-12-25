@@ -891,27 +891,7 @@ static int ShowCommands(Input input)
     return 0;
 }
 
-static int Doctor()
-{
-    WriteTable(["APP", "DESKTOP APP", "COMMAND"], Enum.GetValues<Provider>().Select(p => new[]
-    {
-        Providers.Label(p), Installed(Apps.FindDesktop(p)?.Exe) + (p == Provider.Claude && ClaudeApp.Versions()?.Waiting is { } waits ? $" ({waits} downloaded)" : ""), $"{Apps.CliName(p)}: {Installed(Apps.FindCli(p))}",
-    }));
-    Console.WriteLine();
-    var store = Store();
-    Console.WriteLine($"OmniGraft folder:  {store.Root}{(Directory.Exists(store.Root) ? "" : " (made when you add the first account)")}");
-    Console.WriteLine($"Shortcuts:         {(FindLauncher() is { } launcher ? "open " + launcher : "not available, OmniGraft.exe was not found")}");
-    Console.WriteLine($"Browser for 'web': {(OwnBrowser.Installed().FirstOrDefault() is { } browser ? $"{browser.Name}, {browser.Exe}" : "not found, needs Microsoft Edge or Google Chrome")}");
-    try { Console.WriteLine($"Accounts file:     fine, {store.Saved().Count} added"); }
-    catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException)
-    {
-        Console.WriteLine($"Accounts file:     problem. {e.Message}");
-        return 1;
-    }
-    return 0;
-}
-
-static string Installed(string? exe) => exe is null ? "not found" : Apps.VersionOf(exe) is { } version ? "found, " + version : "found";
+static int Doctor() => DoctorView.Write(Console.Out, Checkup.AppsNow, Store, FindLauncher) ? 0 : 1;
 
 static void WriteJson<T>(T value) =>
     Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));

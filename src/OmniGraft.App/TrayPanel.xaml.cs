@@ -28,6 +28,8 @@ internal partial class TrayPanel : Window
         Width = 470 * TextSize.Scale;
         SayNothing();
         model.UsageShown += SayNothing;
+        IsVisibleChanged += (_, _) => model.PanelIsOpen = IsVisible;
+        model.RefreshAnswered += () => MainWindow.Announce(RefreshText);
         Deactivated += (_, _) => Leave();
         SizeChanged += (_, _) => Place();
         DpiChanged += (_, _) => Place();

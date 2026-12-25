@@ -790,6 +790,8 @@ internal sealed class ChatModel : Observable
 
     /// Why it can't go on in a terminal, or as whom and where it does. "" until that is known.
     public string ResumeText { get; private set => Set(ref field, value); } = "";
+    /// Then it says what is wrong, and can be copied like any message.
+    public bool IsResumeRefused { get; private set => Set(ref field, value); }
     public bool CanResume { get; private set => Set(ref field, value); }
     public bool CanResumeCopy { get; private set => Set(ref field, value); }
     public bool CanResumeElsewhere { get; private set => Set(ref field, value); }
@@ -803,6 +805,7 @@ internal sealed class ChatModel : Observable
         catch (Exception e) { found = new(App.Problem.Describe(e, "OmniGraft couldn’t find out whether this conversation can be continued.")); }
         if (closed.IsCancellationRequested) return;
         CanResume = found.Refusal is null;
+        IsResumeRefused = !CanResume;
         CanResumeCopy = CanResume && ChatResume.CanCopy(Chat.Home.Provider);
         CanResumeElsewhere = Chat.Home.Provider != Provider.Antigravity && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, "This conversation can’t be continued now.")

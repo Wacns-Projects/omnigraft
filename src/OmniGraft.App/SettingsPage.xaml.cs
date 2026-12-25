@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -51,10 +52,21 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
+            if (IsVisible) { ShowTrayChoices(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
             Keep();
             LogProblem.Text = "";
         };
+        // The person comes back from the settings of Windows. Nobody tells what was changed there.
+        void Look(object? sender, EventArgs e) { if (IsVisible) model.LookAtStart(); }
+        Loaded += (_, _) => { if (Host is { } window) { window.Activated -= Look; window.Activated += Look; } };
+        var wasBlocked = model.StartIsBlocked;
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(MainModel.StartIsBlocked) || model.StartIsBlocked is var isBlocked && isBlocked == wasBlocked) return;
+            wasBlocked = isBlocked;
+            if (isBlocked) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (BlockedText.IsVisible) MainWindow.Announce(BlockedText); });
+        };
+        model.KeepAnswered += () => MainWindow.Announce(KeepState);
         model.NamesChanged += ShowTrayChoices;
         Closed += (_, _) => model.NamesChanged -= ShowTrayChoices;
         model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
@@ -196,6 +208,12 @@ internal partial class SettingsPage : AppPage
         LimitSoundChoice.ItemsSource = model.LimitSoundChoices;
         LimitSoundChoice.GetBindingExpression(Selector.SelectedValueProperty)?.UpdateTarget();
         if (model.LimitSoundState.Length > 0) MainWindow.Announce(LimitSoundState);
+    }
+
+    private async void ShowStartupApps(object sender, RoutedEventArgs e)
+    {
+        await model.ShowStartupAppsAsync();
+        if (model.StartAnswer.Length > 0) MainWindow.Announce(StartupText);
     }
 
     private async void ShowLog(object sender, RoutedEventArgs e)

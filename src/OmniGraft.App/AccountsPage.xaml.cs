@@ -46,7 +46,7 @@ internal partial class AccountsPage : AppPage
             ExplainMark();
         };
         ExplainMark();
-        model.RefreshAnswered += () => MainWindow.Announce(RefreshText);
+        model.RefreshAnswered += () => { if (model.PanelIsOpen) Messages.Told(RefreshText); else MainWindow.Announce(RefreshText); };
     }
 
     /// Everything that can be done with one account, in the order of the menu. A new one needs a group, and is then in the menu and in the pane.

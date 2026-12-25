@@ -109,7 +109,7 @@
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Margin="0,2,8,0"
                          Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
-              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" />
+              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
             </DockPanel>
             <TextBlock Text="{Binding ReadNote, NotifyOnTargetUpdated=True}" Binding.TargetUpdated="NoteChanged" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
                        Visibility="{Binding ReadNote, Converter={StaticResource HasText}}" />
@@ -255,7 +255,7 @@
         <DockPanel x:Name="FaultLine" Margin="2,-4,0,8" Visibility="{Binding Fault, Converter={StaticResource HasText}}">
           <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,3,8,0" VerticalAlignment="Top"
                      Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Fault" />
-          <TextBlock FontSize="12" TextWrapping="Wrap">
+          <TextBlock x:Name="FaultText" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap">
             <Run Text="{Binding Fault, Mode=OneWay}" />
             <Hyperlink Click="ShowFaultPage" AutomationProperties.Name="{Binding FaultPageSpoken}"><Run Text="{Binding FaultPage, Mode=OneWay}" /></Hyperlink>
           </TextBlock>
@@ -374,7 +374,7 @@
                  Visibility="{Binding ShowsLoading, Converter={StaticResource Shown}}" />
       <StackPanel MaxWidth="460" Margin="24" VerticalAlignment="Center" Visibility="{Binding LoadError, Converter={StaticResource HasText}}">
         <TextBlock Text="The account list can’t be shown" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Margin="0,8,0,16" />
+        <TextBlock Text="{Binding LoadError}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,8,0,16" />
         <Button Content="_Try again" Click="TryAgain" HorizontalAlignment="Left" />
       </StackPanel>
       <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly"

@@ -12,7 +12,7 @@ internal sealed partial class MainModel
     /// A test puts a slow drive here.
     internal Func<string, (string Problem, TimeSpan Length)> LookAtFile { get; set; } = SoundFile.Look;
 
-    private string soundProblem = "";
+    private Func<string> soundProblem = () => "";
     /// Goes up with every choice, so that what a slow look finds about an earlier one is left out.
     private int soundChoices;
     /// The state answers something the person just did, and should be read out.
@@ -25,7 +25,7 @@ internal sealed partial class MainModel
         set
         {
             if (value is null || value == Settings.LimitSound) return;
-            soundProblem = "";
+            soundProblem = () => "";
             soundChoices++;
             Choose(() => Settings.LimitSound = value);
             _ = LookAtSoundAsync(asked: true);
@@ -34,7 +34,7 @@ internal sealed partial class MainModel
     public IReadOnlyList<Choice<string>> LimitSoundChoices =>
     [
         .. WindowsSounds.Choices(Settings.LimitSound),
-        .. Settings.LimitSoundFile.Length > 0 ? [new Choice<string>(WindowsSounds.Own, Path.GetFileName(Settings.LimitSoundFile))] : Array.Empty<Choice<string>>(),
+        .. Settings.LimitSoundFile.Length > 0 ? [new Choice<string>(WindowsSounds.Own, SoundName(Settings.LimitSoundFile))] : Array.Empty<Choice<string>>(),
     ];
     public bool HasLimitSound => Settings.LimitSound != Settings.Silent;
     /// As Sounds takes it.
@@ -47,7 +47,10 @@ internal sealed partial class MainModel
     public bool MuteSounds { get => Settings.MuteSounds; set { Choose(() => Settings.MuteSounds = value); if (value) StopSound(); } }
 
     /// What is to know about the file, beside the choice.
-    public string LimitSoundState { get => soundProblem; private set { soundProblem = value; Changed(nameof(LimitSoundState)); } }
+    public string LimitSoundState => soundProblem();
+    private void SaySound(Func<string> its) { soundProblem = its; Changed(nameof(LimitSoundState)); }
+    /// Its name can be that of an account.
+    private static string SoundName(string path) => HiddenNames.Folder(Path.GetFileName(path));
 
     /// Takes a file only if it can be played. Otherwise the choice stays as it was, and the state says why.
     public async Task ChooseSoundFileAsync(string path)
@@ -57,20 +60,20 @@ internal sealed partial class MainModel
         if (mine != soundChoices) return;
         // A look at the old one that began in the meantime would replace what is said now.
         soundChoices++;
-        if (problem.Length > 0) { LimitSoundState = $"“{Path.GetFileName(path)}” wasn’t taken. {problem}"; return; }
+        if (problem.Length > 0) { SaySound(() => $"“{SoundName(path)}” wasn’t taken. {problem}"); return; }
         Choose(() => (Settings.LimitSoundFile, Settings.LimitSound) = (path, WindowsSounds.Own));
-        LimitSoundState = Cut(length);
+        SaySound(() => Cut(length));
     }
 
     /// Whether the chosen file is still there and can be played.
     public async Task LookAtSoundAsync(bool asked = false)
     {
         var mine = soundChoices;
-        if (Settings.LimitSound != WindowsSounds.Own) { LimitSoundState = ""; return; }
+        if (Settings.LimitSound != WindowsSounds.Own) { SaySound(() => ""); return; }
         var path = Settings.LimitSoundFile;
         var (problem, length) = await Task.Run(() => LookAtFile(path));
         if (mine != soundChoices) return;
-        LimitSoundState = problem.Length > 0 ? $"“{Path.GetFileName(path)}” can’t be played. {problem} You hear Windows’ notification sound instead." : Cut(length);
+        SaySound(() => problem.Length > 0 ? $"“{SoundName(path)}” can’t be played. {problem} You hear Windows’ notification sound instead." : Cut(length));
         if (asked && LimitSoundState.Length > 0) SoundAnswered?.Invoke();
     }
 

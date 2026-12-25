@@ -37,6 +37,8 @@ internal sealed class PastNoticeRow : TalkRow
     public string? Colour { get; }
     public string Title => Notice.Title;
     public string Text { get; }
+    /// Both, as the title alone doesn't say what about.
+    public string Copied => $"{Title}\n{Text}".Trim();
     public string Time { get; }
     public string Reason { get; }
     public string ReasonIcon { get; }
@@ -68,6 +70,7 @@ internal sealed class PastNoticesModel(MainModel model) : Observable
     public string Note { get; private set; } = "";
     public string EmptyTitle { get; private set; } = "";
     public string EmptyHint { get; private set; } = "";
+    public string EmptyCopied => $"{EmptyTitle}\n{EmptyHint}".Trim();
 
     /// What is on screen, to write it again. Its names are made each time.
     private (IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut, string Problem)? last;

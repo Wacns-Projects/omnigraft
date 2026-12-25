@@ -206,7 +206,7 @@
         <Button x:Name="CommandButton" Content="Copy comman_d" Click="CopyCommand" IsEnabled="{Binding CanResume}" Margin="0,2,8,2" ToolTip="The command that does the same, for PowerShell"
                 AutomationProperties.Name="Copy the command that resumes it, for PowerShell" AutomationProperties.HelpText="{Binding ResumeText}" />
       </WrapPanel>
-      <TextBlock x:Name="ResumeText" Text="{Binding ResumeText}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="100,2,0,6" Visibility="{Binding ResumeText, Converter={StaticResource HasText}}" />
+      <TextBlock x:Name="ResumeText" local:Messages.IsMessage="{Binding IsResumeRefused}" Text="{Binding ResumeText}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="100,2,0,6" Visibility="{Binding ResumeText, Converter={StaticResource HasText}}" />
       <WrapPanel>
         <TextBlock Text="Copy and save" Width="100" Style="{StaticResource Quiet}" VerticalAlignment="Center" />
         <Button x:Name="CopyButton" Content="_Copy steps" Click="CopySteps" Margin="0,2,8,2" ToolTip="The selected steps (Ctrl+C)" AutomationProperties.Name="Copy the selected steps" />

@@ -94,6 +94,9 @@ account's folder by hand to start again, because of those links. Use
 
 ## Reporting a problem
 
-Open an issue with the app's version and the output of `omnigraft doctor`. Its paths
+Choose **Show report** under **Settings > Help and about**. It shows all that you would
+share, without names, emails or folders, and can open an issue on GitHub with it filled in.
+
+If the window doesn't open, use the output of `omnigraft doctor` instead. Its paths
 contain your Windows user name, so replace that first. Leave out tokens, emails and
 the contents of `.omnigraft`.

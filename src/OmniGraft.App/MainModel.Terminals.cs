@@ -22,7 +22,9 @@ internal sealed partial class MainModel
             _ = ChooseTerminalAsync(value);
         }
     }
-    public string TerminalState { get; private set => Set(ref field, value); } = "";
+    public string TerminalState => terminalState();
+    private Func<string> terminalState = () => "";
+    private void SayTerminal(Func<string> its) { terminalState = its; Changed(nameof(TerminalState)); }
 
     public async Task LookForTerminalsAsync()
     {
@@ -39,9 +41,9 @@ internal sealed partial class MainModel
             if (!offered.SequenceEqual(TerminalChoices)) { TerminalChoices = offered; Changed(nameof(TerminalChoices)); }
             terminal = chosen;
             Changed(nameof(Terminal));
-            TerminalState = isGone ? $"{Terminals.NameOf(chosen)} isn’t on this PC any more, so no terminal opens until you choose another one." : "";
+            SayTerminal(() => isGone ? $"{Terminals.NameOf(chosen)} isn’t on this PC any more, so no terminal opens until you choose another one." : "");
         }
-        catch (Exception e) { TerminalState = Problem.Describe(e, "The terminals couldn’t be looked up."); }
+        catch (Exception e) { SayTerminal(() => Problem.Describe(e, "The terminals couldn’t be looked up.")); }
     }
 
     private async Task ChooseTerminalAsync(string key)
@@ -53,7 +55,7 @@ internal sealed partial class MainModel
         await LookForTerminalsAsync();
         if (turn != choices) return;
         // Also when what is shown is the old one again.
-        if (problem is not null) TerminalState = problem;
+        if (problem is not null) SayTerminal(() => HiddenNames.Said(problem, "The terminal couldn’t be saved."));
     }
 
     private async Task<string?> SaveTerminalAsync(Task before, string key)

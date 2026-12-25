@@ -37,6 +37,7 @@ internal sealed class SettingLine : ContentControl
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(SettingLine), new("")),
         NoteProperty = DependencyProperty.Register(nameof(Note), typeof(string), typeof(SettingLine), new("")),
+        NoteIsMessageProperty = DependencyProperty.Register(nameof(NoteIsMessage), typeof(bool), typeof(SettingLine)),
         BelowProperty = DependencyProperty.Register(nameof(Below), typeof(object), typeof(SettingLine), new(null, (d, e) => ((SettingLine)d).BelowChanged(e.OldValue, e.NewValue))),
         IsFoundProperty = DependencyProperty.Register(nameof(IsFound), typeof(bool), typeof(SettingLine)),
         ControlProperty = DependencyProperty.Register(nameof(Control), typeof(FrameworkElement), typeof(SettingLine), new(null, (d, _) => ((SettingLine)d).Join()));
@@ -47,6 +48,8 @@ internal sealed class SettingLine : ContentControl
     /// With the letter that Alt goes with.
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public string Note { get => (string)GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+    /// The explanation says how something went, so it can be copied like any message.
+    public bool NoteIsMessage { get => (bool)GetValue(NoteIsMessageProperty); set => SetValue(NoteIsMessageProperty, value); }
     /// Other words that people would type to find it. The search knows its name, explanation and choices by itself.
     public string Words { get; set; } = "";
     /// Has a frame, as the search has just led here.

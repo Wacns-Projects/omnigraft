@@ -39,7 +39,7 @@
             <TextBlock x:Name="Together" Style="{StaticResource Quiet}" Visibility="Collapsed"><Run Text="{Binding When, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Narrow, Mode=OneWay}" /></TextBlock>
             <DockPanel Margin="0,2,0,0" Visibility="{Binding Warning, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-              <TextBlock Text="{Binding Warning}" FontSize="12" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Warning}" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap" />
             </DockPanel>
           </StackPanel>
           <!-- What was found needs all the room there is. -->

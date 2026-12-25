@@ -7,8 +7,8 @@ using System.Windows.Media;
 
 namespace OmniGraft.App;
 
-/// <summary>A window that writes its names anew by itself when they are hidden or shown, so it stays open: what it holds can't be had again.</summary>
-internal interface IWritesNames;
+/// <summary>A window that writes its names anew by itself when they are hidden or shown, or has none, so it stays open.</summary>
+internal interface IWritesNames { bool StaysOpen => true; }
 
 /// <summary>What happens to the other windows when the names are hidden. One with nothing to lose closes. One that holds something typed, or is still at work, refuses
 /// that in its Closing (IsHiding), and is covered instead. It comes back as it was when names are shown, or when the person wants it anyway.</summary>
@@ -30,7 +30,7 @@ internal static class Covered
         foreach (var over in Over(windows))
         {
             CloseOver([over]);
-            if (over is not IWritesNames) Close(over);
+            if (over is not IWritesNames { StaysOpen: true }) Close(over);
         }
     }
 
