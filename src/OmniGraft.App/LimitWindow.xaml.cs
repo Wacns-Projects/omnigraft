@@ -34,6 +34,9 @@ internal partial class LimitWindow : Window
         (this.model, this.row) = (model, row);
         InitializeComponent();
         Owner = owner;
+        KeyTip.SetKeys(this, model.Keys);
+        // As in the main window.
+        PreviewKeyDown += (_, e) => { if (model.Keys.Pressed(e) != KeyAction.Refresh) return; e.Handled = true; if (!e.IsRepeat) Refresh(this, e); };
         Title = "Limits of " + row.FullName;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(460 * TextSize.Scale, SystemParameters.WorkArea.Width);

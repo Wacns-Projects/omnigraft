@@ -6,7 +6,7 @@
     <ResourceDictionary Source="SettingStyles.xaml" />
   </UserControl.Resources>
   <StackPanel>
-    <local:SettingCard Heading="If something is wrong" Note="Messages and errors can be copied. Right-click one, or press Ctrl&#x2060;+&#x2060;Shift&#x2060;+&#x2060;C for the newest one and again for the next.">
+    <local:SettingCard Heading="If something is wrong" Note="{Binding CopyNote}">
       <local:SettingLine Text="_Report a problem" Note="Shows what you would share, to copy, save or take to GitHub" Words="support bug issue help feedback doctor diagnostics versions contact error report for support">
         <Button x:Name="ReportButton" Content="Show report…" Click="ShowReport" MinWidth="112" AutomationProperties.Name="Show the report about a problem" />
       </local:SettingLine>

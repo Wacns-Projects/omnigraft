@@ -6,13 +6,18 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>Takes the combination that is pressed in it.</summary>
+/// <summary>Takes the combination that is pressed in it. Its data is an AnywhereKey, the one for usage unless its names say otherwise.</summary>
 internal partial class UsageKeyBox : UserControl
 {
     public UsageKeyBox() => InitializeComponent();
 
-    private void Entered(object sender, KeyboardFocusChangedEventArgs e) => ((UsageKey)DataContext).Choosing = Announce;
-    private void Left(object sender, KeyboardFocusChangedEventArgs e) => ((UsageKey)DataContext).Choosing = null;
+    /// Set in the page itself, as the search of Settings reads them there.
+    public string Label { get => Line.Text; set => Line.Text = value; }
+    public string Words { get => Line.Words; set => Line.Words = value; }
+    public string OffName { get => System.Windows.Automation.AutomationProperties.GetName(OffButton); set => System.Windows.Automation.AutomationProperties.SetName(OffButton, value); }
+
+    private void Entered(object sender, KeyboardFocusChangedEventArgs e) => ((AnywhereKey)DataContext).Choosing = Announce;
+    private void Left(object sender, KeyboardFocusChangedEventArgs e) => ((AnywhereKey)DataContext).Choosing = null;
 
     private void KeyPressed(object sender, KeyEventArgs e)
     {
@@ -25,7 +30,7 @@ internal partial class UsageKeyBox : UserControl
     {
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.Tab or Key.Enter or Key.Escape
             || key == Key.F4 && held == ModifierKeys.Alt) return false;
-        ((UsageKey)DataContext).Choose(new(held.HasFlag(ModifierKeys.Control), held.HasFlag(ModifierKeys.Alt), held.HasFlag(ModifierKeys.Shift), KeyInterop.VirtualKeyFromKey(key)));
+        ((AnywhereKey)DataContext).Choose(new(held.HasFlag(ModifierKeys.Control), held.HasFlag(ModifierKeys.Alt), held.HasFlag(ModifierKeys.Shift), KeyInterop.VirtualKeyFromKey(key)));
         Announce();
         return true;
     }
@@ -34,7 +39,7 @@ internal partial class UsageKeyBox : UserControl
     {
         // The button goes off with it, and would take the keyboard along.
         KeyBox.Focus();
-        ((UsageKey)DataContext).TurnOff();
+        ((AnywhereKey)DataContext).TurnOff();
         Announce();
     }
 

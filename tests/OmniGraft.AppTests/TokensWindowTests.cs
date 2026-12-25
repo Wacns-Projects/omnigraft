@@ -13,6 +13,8 @@ using Xunit;
 namespace OmniGraft.AppTests;
 
 /// <summary>What only the real window can show: its boxes and what fits in it.</summary>
+/// In one collection with the others that open windows in another text size, as that size is one for the whole app.
+[Collection("Windows")]
 public sealed partial class TokensWindowTests
 {
     /// Or a picture made while the PC is locked would be empty. WPF looks at it once, before the first window.
@@ -273,8 +275,7 @@ public sealed partial class TokensWindowTests
             Assert.InRange(root.ActualHeight * scale, 1, 720);
             choice.SelectedIndex = 0;
             save.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            for (var i = 0; i < 100 && dialog.IsVisible; i++) await Task.Delay(20);
-            Assert.False(dialog.IsVisible);
+            await Until(dialog, () => !dialog.IsVisible);
             Assert.Null(studio.Account.ReadFrom);
         }
         finally { TextSize.Scale = before; }

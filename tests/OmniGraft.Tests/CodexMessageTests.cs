@@ -121,10 +121,16 @@ public sealed class CodexMessageTests : IDisposable
     [Fact]
     public async Task ACommandThatIsLateHasEndedBeforeThatIsTold()
     {
-        var done = Path.Combine(root, "done.txt");
-        var file = Path.Combine(root, "late.cmd");
-        File.WriteAllText(file, $"@ping -n 5 127.0.0.1 >nul\r\n@echo x>\"{done}\"\r\n");
-        var problem = await Assert.ThrowsAsync<GraftException>(() => Usage.RunCodexAsync(agent.Home, Path.Combine(Environment.SystemDirectory, "cmd.exe"), ["/c", file], TimeSpan.FromSeconds(1), "Late."));
+        string In(string name) => Path.Combine(root, name);
+        var (began, go, done, file, patience) = (In("began.txt"), In("go.txt"), In("done.txt"), In("late.cmd"), TimeSpan.FromMilliseconds(500));
+        // It ends only when it is told to, so it is late on any PC. Looks once in a second, and not for ever.
+        File.WriteAllText(file, $"@echo x>\"{began}\"\r\n@for /L %%i in (1,1,30) do @if not exist \"{go}\" ping -n 2 127.0.0.1 >nul\r\n@echo x>\"{done}\"\r\n");
+        var late = Usage.RunCodexAsync(agent.Home, Path.Combine(Environment.SystemDirectory, "cmd.exe"), ["/c", file], patience, "Late.");
+        for (var i = 0; !File.Exists(began); i++) { Assert.True(i < 1000, "It never began."); await Task.Delay(20); }
+        // Its limit began before this, and is over first.
+        await Task.Delay(patience * 3);
+        File.WriteAllText(go, "");
+        var problem = await Assert.ThrowsAsync<GraftException>(() => late);
         Assert.Equal(("Late.", true), (problem.Message, File.Exists(done)));
     }
 

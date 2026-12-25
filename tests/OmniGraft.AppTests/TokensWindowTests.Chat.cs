@@ -183,17 +183,18 @@ public sealed partial class TokensWindowTests
         Assert.Equal((0, ""), (backend.Resumed.Count, status.Text));
         yes = true;
         await Click();
-        for (var i = 0; i < 400 && status.Text.Length == 0; i++) await Task.Delay(5);
+        await Until(window, () => status.Text.Length > 0);
         Assert.Equal((1, "Opened in a terminal."), (backend.Resumed.Count, status.Text));
         var elsewhere = (Button)window.FindName("ElsewhereButton");
         async Task Choose(string? folder) { window.ChooseFolder = () => folder; elsewhere.RaiseEvent(new(ButtonBase.ClickEvent)); await SettleReader(window); }
         await Choose(null);
         Assert.Single(backend.Resumed);
         await Choose(@"X:\new");
-        for (var i = 0; i < 400 && backend.Resumed.Count < 2; i++) await Task.Delay(5);
+        // The folder is written down last.
+        await Until(window, () => backend.ResumedIn.Count == 2);
         Assert.Equal([null, @"X:\new"], backend.ResumedIn);
         await Click();
-        for (var i = 0; i < 400 && status.Text != "Opened in a terminal."; i++) await Task.Delay(5);
+        await Until(window, () => status.Text == "Opened in a terminal.");
         // Reading it again chooses a step anew, which has nothing to do with the answer.
         await window.ShowAsync("", null);
         await model.ReadAsync();
@@ -305,11 +306,18 @@ public sealed partial class TokensWindowTests
         var steps = Enumerable.Range(0, 200).Select(n => ChatModelTests.Step(n, StepKind.Picture, "", $"{n}.png")).ToList();
         var model = new ChatModel(new FakeBackend { Reading = _ => new(steps, false), ChatPicture = new DemoBackend().ReadPicture(ChatModelTests.Made, default) }, ChatModelTests.Made);
         var window = await OpenReader(model);
-        await SettleReader(window);
+        var scroller = Inside<ScrollViewer>(Steps(window)).First();
         int Loaded() => model.Rows.Count(r => r.Picture is not null);
+        // Each makes its row higher, so fewer fit by then.
+        bool AllSeen() => Inside<ListBoxItem>(Steps(window)).Where(i => i.IsVisible && i.TranslatePoint(new(0, i.ActualHeight), scroller).Y > 0 && i.TranslatePoint(default, scroller).Y < scroller.ViewportHeight)
+            .Select(i => (StepRow)i.DataContext).ToList() is { Count: > 0 } seen && seen.All(r => r.Picture is not null);
+        await Until(window, AllSeen);
+        // Time enough to load others too.
+        await SettleReader(window);
         Assert.InRange(Loaded(), 1, 15);
         await model.GoAsync(steps[150].Place);
-        for (var i = 0; i < 5; i++) await SettleReader(window);
+        await Until(window, () => model.Rows[150].Picture is not null && AllSeen());
+        await SettleReader(window);
         Assert.NotNull(model.Rows[150].Picture);
         Assert.Null(model.Rows[75].Picture);
         Assert.InRange(Loaded(), 2, ChatModel.MostPictures);

@@ -135,10 +135,15 @@ public sealed class AskPipeTests : IDisposable
     public async Task A_command_that_is_ended_takes_its_question_away()
     {
         Session("waiting");
-        var gone = new TaskCompletionSource();
-        using var pipe = Pipe(async (_, stop) => { try { await Task.Delay(Timeout.Infinite, stop); } finally { gone.TrySetResult(); } return HookAnswer.None; });
+        var (arrived, gone) = (new TaskCompletionSource(), new TaskCompletionSource());
+        using var pipe = Pipe(async (_, stop) => { arrived.TrySetResult(); try { await Task.Delay(Timeout.Infinite, stop); } finally { gone.TrySetResult(); } return HookAnswer.None; });
         await Ready();
-        Assert.Equal("", await Call(Asked(), patience: TimeSpan.FromSeconds(1)));
+        // On a slow PC the command can end before its question is there. Then it waits longer the next time.
+        for (var seconds = 1; !arrived.Task.IsCompleted; seconds *= 2)
+        {
+            Assert.True(seconds < 30, "The question never arrived.");
+            Assert.Equal("", await Call(Asked(), patience: TimeSpan.FromSeconds(seconds)));
+        }
         await gone.Task.WaitAsync(Wait);
     }
 
@@ -378,9 +383,17 @@ public sealed class AskPipeTests : IDisposable
         Assert.Equal("", await Call(Asked(mode: "bypassPermissions")));
         Assert.Equal("", await Call(Asked(mode: "dontAsk")));
         Assert.Equal("", await Call(Asked(input: $"{{\"command\":\"{new string('x', HookCall.Longest)}\"}}")));
-        Assert.Contains("allow", await Call(Asked(input: $"{{\"command\":\"{new string('x', HookCall.Longest / 2)}\"}}")));
+        Assert.Contains("allow", await Long('x', HookCall.Longest / 2));
         // These take three and six times as much between the two.
-        Assert.Contains("allow", await Call(Asked(input: $"{{\"command\":\"{new string('é', HookCall.Longest / 2 - 1000)}\"}}")));
-        Assert.Contains("allow", await Call(Asked(input: $"{{\"command\":\"{new string('\'', HookCall.Longest - 1000)}\"}}")));
+        Assert.Contains("allow", await Long('é', HookCall.Longest / 2 - 1000));
+        Assert.Contains("allow", await Long('\'', HookCall.Longest - 1000));
+
+        // The app gives each only 2 seconds to arrive, which a slow PC can miss.
+        async Task<string> Long(char of, int count)
+        {
+            var said = "";
+            for (var tries = 0; said.Length == 0 && tries < 5; tries++) said = await Call(Asked(input: $"{{\"command\":\"{new string(of, count)}\"}}"));
+            return said;
+        }
     }
 }

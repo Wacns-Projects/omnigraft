@@ -110,7 +110,7 @@ internal partial class AccountsPage : AppPage
             part.HorizontalAlignment = fills ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
             part.Visibility = shows && part == Shown ? Visibility.Visible : Visibility.Collapsed;
         }
-        // Where both have the answer, Ctrl+Shift+C copies it once.
+        // Where both have the answer, the key for messages copies it once.
         AutomationProperties.SetLiveSetting(PickAnswer, SeveralPane.IsVisible ? AutomationLiveSetting.Off : AutomationLiveSetting.Polite);
         if (SeveralPane.IsVisible) KeepAge(AnswerAge);
         PickBar.Visibility = IsPicking && !hasRoom ? Visibility.Visible : Visibility.Collapsed;

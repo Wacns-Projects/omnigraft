@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -208,9 +209,9 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
-    private static async Task Until(Window window, Func<bool> done)
+    private static async Task Until(Window window, Func<bool> done, [CallerArgumentExpression(nameof(done))] string what = "")
     {
-        for (var i = 0; !done(); i++) { Assert.True(i < 2000); await Task.Delay(5); }
+        for (var i = 0; !done(); i++) { Assert.True(i < 2000, $"It never came: {what}"); await Task.Delay(5); }
         await Settle(window);
     }
 

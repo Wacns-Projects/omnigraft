@@ -24,6 +24,16 @@ internal partial class DictationBox : UserControl
         if (said.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => MainWindow.Announce(StateText));
     }
 
+    private void TakeKey(object sender, RoutedEventArgs e)
+    {
+        var its = (Dictation)DataContext;
+        // The button goes away, and would take the keyboard along.
+        AppPage.GiveKeyboard(KeyChoice);
+        if (its.TakeKey()) return;
+        AppPage.GiveKeyboard(TakeKeyButton);
+        MainWindow.Announce(KeyText);
+    }
+
     private async void ChangeModel(object sender, RoutedEventArgs e)
     {
         await ((Dictation)DataContext).ChangeModelAsync();

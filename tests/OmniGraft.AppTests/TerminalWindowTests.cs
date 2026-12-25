@@ -1,7 +1,8 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using System.Windows.Threading;
 using OmniGraft.App;
 using OmniGraft.Core;
 using Xunit;
@@ -25,11 +26,10 @@ public sealed partial class TokensWindowTests
         await Soon(window, () => window is not StartDialog start || start.Parts.IsEnabled || start.SaveProblem.IsVisible);
     }
 
-    private static async Task Soon(Window window, Func<bool> isSo)
+    private static async Task Soon(Window window, Func<bool> isSo, [CallerArgumentExpression(nameof(isSo))] string what = "")
     {
-        for (var i = 0; i < 200 && !isSo(); i++) await Task.Delay(10);
-        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-        Assert.True(isSo());
+        await Until(window, isSo, what);
+        Assert.True(isSo(), $"It didn’t stay: {what}");
     }
 
     [Fact]
@@ -145,15 +145,17 @@ public sealed partial class TokensWindowTests
         async Task Try(string first, string second)
         {
             using var isGoing = new ManualResetEventSlim();
-            var saved = 0;
-            backend.SavingTerminal = key => { if (key == first) isGoing.Wait(5000); Interlocked.Increment(ref saved); };
+            var saved = new ConcurrentQueue<string>();
+            backend.SavingTerminal = key => { if (key == first) isGoing.Wait(TimeSpan.FromSeconds(20)); saved.Enqueue(key); };
             model.Terminal = first;
             model.Terminal = second;
             await Task.Delay(100);
             isGoing.Set();
-            for (var i = 0; i < 200 && saved < 2; i++) await Task.Delay(10);
+            for (var i = 0; saved.Count < 2 || backend.Terminal != second; i++) { Assert.True(i < 1500, $"Saved {string.Join(", ", saved)}, and now it is {backend.Terminal}."); await Task.Delay(10); }
+            // Time enough to change it back.
             await Task.Delay(100);
             backend.SavingTerminal = null;
+            Assert.Equal([first, second], saved);
             Assert.Equal((second, second), (backend.Terminal, model.Terminal));
         }
         // Back to what it was, and on to another one.

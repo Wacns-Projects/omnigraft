@@ -390,7 +390,7 @@ finish, so that a sign-in it is renewing is not lost.
   It must end by itself: OmniGraft waits a minute for its exit code and never ends it, and a console program has no window to close. How it went stands beside **Program…** in Settings.
   Events that still wait for their turn when you quit OmniGraft are not handed over later.
 
-### The mini window and the shortcut key
+### The mini window and the shortcut keys
 
 The **mini window** shows figures that were read anyway and never asks a service itself. Without a choice, it shows the lowest limit of each account and leaves out limits for one kind of work
 if there are others. Its place, size and limits are in `settings.json`. When the screen it was on is gone, it moves to the nearest one and goes back once the screen is there again. The time of a reset
@@ -407,9 +407,12 @@ While names are hidden, the rings and their details say "Claude 2" too, also whe
 - **The chosen screen** is kept in `settings.json` by the path that Windows gives the monitor, so it is found again when you move it or plug it in again, and with a place on it in case that path is another one then. While it is gone, the panel stands on the nearest one. The main screen is kept as “the main one”, whichever that is.
 - The panel stands beside a taskbar at the same edge. When the screen is too low for all accounts, it scrolls and says how many more there are.
 
-For the **shortcut key**, OmniGraft asks Windows for that one combination and sees no other key. It needs two of Ctrl, Alt and Shift with a letter, digit, F key, arrow or a few others. When another
+There are two **shortcut keys** for every program, both off until you choose one: one shows your usage (**Settings > Look**), the other shows OmniGraft's window and hides it again when it is in front (**Settings > Windows and updates**). The second never ends OmniGraft, whatever closing the window does.
+If a dialog or a question is open, the window is minimized with it instead, so that nothing in it is lost, and comes back with it. The list of an agent’s helpers is hidden and shown with the window. Pressed in the box where it was just chosen, the key already works.
+
+OmniGraft asks Windows for just that combination and sees no other key. It needs two of Ctrl, Alt and Shift with a letter, digit, F key, arrow or a few others. When another
 program has the combination, OmniGraft says so. If that happens at the start, it tries again every minute. Ctrl and Alt together are the same as AltGr, so a combination that types a sign on one of your keyboards isn't taken.
-Windows only knows those that are meant for every program: one that a program uses only in its own window, such as Ctrl+Shift+T in a browser, no longer works there.
+Windows only knows those that are meant for every program: one that a program uses only in its own window, such as Ctrl+Shift+T in a browser, no longer works there. A combination that OmniGraft uses itself is refused too, and the text beside the box says for what.
 
 ### The window, its icon and the keyboard
 
@@ -418,17 +421,25 @@ What you typed in a search is never saved, and a tag that no account has any mor
 or its title bar can’t be reached, does it move: to the screen that had most of it or the nearest one, beside the taskbar and no bigger than the free part.
 
 Under **Settings > Windows and updates** you choose what happens when you close the window, what a click on the icon opens, and whether the window opens when Windows starts OmniGraft.
-Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While an update is being prepared it only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.
+Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While accounts are closed or restarted, quitting waits for the one in hand; until then the window stays, and your key still hides and shows it. While an update is being prepared, quitting only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.
 Starting OmniGraft yourself always shows the window. If it is just ending at that moment, the new start waits up to eight seconds for that and then opens normally, so that there are never two.
 If Windows doesn't have the icon, such as while Explorer isn't running, closing puts the window in the taskbar instead of hiding it. A window that is already hidden comes to the taskbar after one to two minutes.
 
+Two more choices there are off at first. **Keep the window above others** counts for conversations in a window of their own too. An app that you open from OmniGraft comes up behind them. OmniGraft’s own questions come above them, and an agent’s question stays on top whichever window you use. The rings, the mini window while it is kept above others, and the bar of the dictation stay above it too.
+**Leave the window out of the taskbar** works only while the icon by the clock is there, as that is then the way back; without it, the window returns to the taskbar. Minimizing hides the window then. While a dialog is open, the icon also brings back both.
+
 The **search in Settings** (Ctrl+F) looks through names, explanations, choices and a few other words, such as “autostart”. **Ctrl+K** opens a list of pages, settings, accounts and actions to type in. Both work only inside the window
 and read nothing new: the line that searches your conversations just takes your words to that page. Keys count by Windows' name for them, so they stay the same with a layout that types other letters. The keys that work now are listed under **Keyboard shortcuts**.
+
+You can **change the keys** in that list: click one and press another, choose **No key**, or go back to the original, for one or for all. Ctrl or Ctrl+Shift with a letter or digit works, and so do F keys, alone or with Ctrl or Shift.
+Keys that Windows, text boxes and screen readers rely on can't be taken, such as Tab, Enter, Esc, the arrows, F1, everything with Alt, and Ctrl+C or Ctrl+V. No two actions share a key: the list says which one has it, and nothing changes.
+Only what you changed is saved, in `settings.json`. A key you chose goes before the original key of something else, such as when another page joins the menu. This page names the original keys.
+
 Enter counts when you let it go, so holding it never answers a question that opens. Before something is done with an account, the list of accounts is read again. If the account is gone or has another name, nothing is done and the list says so. Quitting OmniGraft from there asks first.
 
 ### Copying a message
 
-Messages and errors in a window, such as why something failed, can be copied: right-click one, or press **Ctrl+Shift+C** for the newest one and again for the next. The newest is the last answer to something you did or the last new error, as long as it still stands there. What OmniGraft looks up by itself without a problem doesn't count. After two minutes, or when there is a new message, the key begins at the newest again. A right click on the line of an account or a conversation opens its own menu instead, so use the key there. In the list of past notifications, a title and what stands under it are copied together.
+Messages and errors in a window, such as why something failed, can be copied: right-click one, or press **Ctrl+Shift+C**, or the key you chose instead, for the newest one and again for the next. The newest is the last answer to something you did or the last new error, as long as it still stands there. What OmniGraft looks up by itself without a problem doesn't count. After two minutes, or when there is a new message, the key begins at the newest again. A right click on the line of an account or a conversation opens its own menu instead, so use the key there. In the list of past notifications, a title and what stands under it are copied together.
 
 What is copied has `%USERPROFILE%` in place of your user folder, so that your Windows user name isn't pasted with it. Other names, such as that of an account's folder, stay, so look at the text before you share it. While names are hidden, a copied message has the neutral names of accounts and no email addresses, also when it was there before or stands in a window you opened with its real names.
 
@@ -596,7 +607,7 @@ The label **Most left** is in the list then.
 ## Hiding names
 
 **Settings > Look > Names and emails** is for sharing your screen. It has three choices: show both, hide only email addresses, or hide names and
-email addresses. **Ctrl+Shift+H** in the main window, or the command in the list that **Ctrl+K** opens, hides names, and pressed again goes back to the choice you had. In any other window, use
+email addresses. **Ctrl+Shift+H** in the main window, unless you chose another key, or the command in the list that **Ctrl+K** opens, hides names, and pressed again goes back to the choice you had. In any other window, use
 **Hide names and emails** in the menu of the icon by the clock, which does the same.
 
 With names hidden:
@@ -1149,6 +1160,7 @@ Off until you turn it on under **Settings > Dictation**. It is new: it was tried
 - **Key:** Windows tells OmniGraft when the chosen key is pressed, F9 at first. Escape cancels while it listens and writes. Before it types, OmniGraft looks whether Shift, Ctrl, Alt or the Windows key is still
   held, and waits for that. It sees no other key. It is always one key alone, so it can’t be the same as the shortcut key for usage, which needs two of Ctrl, Alt and Shift. Other programs don't get the
   chosen key while dictation is ready. When dictation is off or has no model, they do.
+  If you gave the key to something in OmniGraft's window, dictation doesn't take it. **Settings > Dictation** then says what the key does, and you choose another one or give it to dictation. If another program has it too, nothing changes and the text says so. As soon as the key is free, dictation uses it.
 - **Microphone:** the one chosen in Windows, open only while the key is held and for 2 minutes at most.
 - **Recognising:** on this PC, with the processor, which needs AVX2. The model leaves memory after 5 minutes without use. Sound and words are never written to a file or a log.
 - **Typing:** the words are typed as signs into the box that had the keyboard when you pressed the key. OmniGraft types nothing into a box known to be for a password, onto a button, an entry of a list or a page or box that is only for reading, or into a

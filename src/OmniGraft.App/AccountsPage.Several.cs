@@ -189,7 +189,7 @@ internal partial class AccountsPage
         if (Messages.IsRewriting || PickAnswer.Text == before) KeepAge(age);
     }
 
-    /// The answer stands in the bar and with its button, of which one is on screen or both. It is as new in each, also when it is written anew, so that Ctrl+Shift+C finds it.
+    /// The answer stands in the bar and with its button, of which one is on screen or both. It is as new in each, also when it is written anew, so that the key for messages finds it.
     private long AnswerAge => Math.Max(Messages.NewsAt(PickAnswer), SeveralPane.Answer is { } text ? Messages.NewsAt(text) : 0);
     private void KeepAge(long age)
     {

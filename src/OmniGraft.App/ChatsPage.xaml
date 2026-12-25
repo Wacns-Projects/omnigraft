@@ -67,14 +67,11 @@
   </local:AppPage.Resources>
   <local:AppPage.InputBindings>
     <KeyBinding Key="Escape" Command="ApplicationCommands.Close" />
-    <!-- They work inside the page without this too, but the main window looks here while the menu has the keyboard. -->
-    <KeyBinding Key="F5" Command="NavigationCommands.Refresh" />
-    <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find" />
   </local:AppPage.InputBindings>
   <local:AppPage.CommandBindings>
     <CommandBinding Command="ApplicationCommands.Close" Executed="LeaveSearchOrClose" />
-    <CommandBinding Command="ApplicationCommands.Find" Executed="Find" />
-    <CommandBinding Command="NavigationCommands.Refresh" Executed="Refresh" />
+    <CommandBinding Command="local:AppCommands.Find" Executed="Find" />
+    <CommandBinding Command="local:AppCommands.Refresh" Executed="Refresh" />
   </local:AppPage.CommandBindings>
 
   <DockPanel x:Name="Root" Background="Transparent">
@@ -118,7 +115,7 @@
         <TextBlock x:Name="TitleText" Text="Conversations" Style="{StaticResource PageTitle}" />
         <Grid x:Name="SearchPart" Grid.Column="1" MaxWidth="640" Margin="24,0,16,0" VerticalAlignment="Center">
           <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" PreviewKeyDown="SearchKey" Padding="34,6,10,6"
-                   ToolTip="Words in the conversations, or a title, folder or ID. Put words in quotes to keep them together. (Ctrl+F)" AutomationProperties.Name="Search conversations" />
+                   local:KeyTip.For="Find" local:KeyTip.Text="Words in the conversations, or a title, folder or ID. Put words in quotes to keep them together." AutomationProperties.Name="Search conversations" />
           <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" FontSize="14" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           <!-- Only made invisible, so that its key goes on working. -->
           <Label Content="_Search titles and text" Target="{Binding ElementName=SearchBox}" Padding="0" Margin="36,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}">
@@ -136,7 +133,7 @@
           <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" Visibility="Collapsed" ToolTip="Account, Show and Group by" AutomationProperties.Name="Filter and group">
             <TextBlock Text="&#xE71C;" Style="{StaticResource Glyph}" />
           </ToggleButton>
-          <Button x:Name="RefreshButton" Command="NavigationCommands.Refresh" Margin="0,0,8,0" ToolTip="Look for new conversations (F5 or Alt+R)" AutomationProperties.AccessKey="Alt+R" AutomationProperties.Name="Refresh the list">
+          <Button x:Name="RefreshButton" Command="local:AppCommands.Refresh" Margin="0,0,8,0" local:KeyTip.For="Refresh" local:KeyTip.Text="Look for new conversations" local:KeyTip.Also="Alt+R" AutomationProperties.AccessKey="Alt+R" AutomationProperties.Name="Refresh the list">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
           <Button x:Name="ExportsButton" Click="ShowExports" IsEnabled="{Binding CanChangeExports}" ToolTip="Read your chats on claude.ai or chatgpt.com from the file they send when you ask for your data, or add conversations from another PC" AutomationProperties.Name="Import conversations">

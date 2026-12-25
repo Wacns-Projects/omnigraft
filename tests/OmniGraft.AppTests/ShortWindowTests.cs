@@ -88,8 +88,8 @@ public sealed partial class TokensWindowTests
         {
             Assert.Same(dialog.WordBox, FocusManager.GetFocusedElement(dialog));
             Press(dialog, Key.Enter);
-            await Soon(dialog, () => dialog.PathButton.IsVisible);
-            await Settle(dialog);
+            // The button is there first.
+            await Soon(dialog, () => { lock (told) return dialog.PathButton.IsVisible && told.Count > 0; });
             // The question is read out, and the focus stays where Enter does nothing now.
             Assert.Contains("your PATH", Assert.Single(told));
             Assert.Same(dialog.WordBox, FocusManager.GetFocusedElement(dialog));
@@ -442,11 +442,12 @@ public sealed partial class TokensWindowTests
         var note = (TextBox)dialog.FindName("NoteBox");
         note.Text = "mine";
         save.RaiseEvent(new(ButtonBase.ClickEvent));
-        await Soon(dialog, () => backend.DescribedFrom.Count == 1);
+        var problem = (TextBlock)dialog.FindName("Problem");
+        await Soon(dialog, () => problem.Text.Contains("from a command"));
+        Assert.Single(backend.DescribedFrom);
         Assert.Equal(("seen", false), (backend.DescribedFrom[0].Note, backend.DescribedFrom[0].Paused));
         Assert.True(dialog.IsVisible);
         Assert.Equal("mine", note.Text);
-        Assert.Contains("from a command", ((TextBlock)dialog.FindName("Problem")).Text);
         save.RaiseEvent(new(ButtonBase.ClickEvent));
         await Soon(dialog, () => !dialog.IsVisible);
         Assert.Equal("mine", row.Account.Note);

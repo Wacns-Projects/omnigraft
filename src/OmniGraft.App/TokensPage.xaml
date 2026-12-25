@@ -138,11 +138,8 @@
       </Style>
     </ResourceDictionary>
   </local:AppPage.Resources>
-  <local:AppPage.InputBindings>
-    <KeyBinding Key="F5" Command="NavigationCommands.Refresh" />
-  </local:AppPage.InputBindings>
   <local:AppPage.CommandBindings>
-    <CommandBinding Command="NavigationCommands.Refresh" Executed="Count" />
+    <CommandBinding Command="local:AppCommands.Refresh" Executed="Count" />
   </local:AppPage.CommandBindings>
 
   <DockPanel x:Name="Root" Background="Transparent">
@@ -179,7 +176,7 @@
           </TextBlock.Style>
         </TextBlock>
         <StackPanel x:Name="PageButtons" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-          <Button x:Name="RefreshButton" VerticalAlignment="Stretch" Click="Count" IsEnabled="{Binding CanRefresh}" ToolTip="Count new chats (F5 or Alt+R)" AutomationProperties.Name="Count new chats">
+          <Button x:Name="RefreshButton" VerticalAlignment="Stretch" Click="Count" IsEnabled="{Binding CanRefresh}" local:KeyTip.For="Refresh" local:KeyTip.Text="Count new chats" local:KeyTip.Also="Alt+R" AutomationProperties.Name="Count new chats">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
           <Button x:Name="ExportButton" VerticalAlignment="Stretch" Click="Export" IsEnabled="{Binding HasUse}" Margin="8,0,0,0" AutomationProperties.Name="Export"
@@ -323,7 +320,7 @@
 
               <StackPanel Style="{StaticResource Nothing}" Visibility="{Binding IsUnread, Converter={StaticResource Shown}}">
                 <TextBlock Text="{Binding UnreadText}" local:Messages.IsMessage="True" Style="{StaticResource NothingTitle}" />
-                <TextBlock Text="Refresh (F5) tries again." Style="{StaticResource NothingHint}" />
+                <TextBlock local:KeyTip.For="Refresh" local:KeyTip.Text="Refresh{key} tries again." Style="{StaticResource NothingHint}" />
               </StackPanel>
 
               <StackPanel Visibility="{Binding HasUse, Converter={StaticResource Shown}}">

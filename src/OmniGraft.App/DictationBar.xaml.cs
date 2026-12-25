@@ -18,6 +18,7 @@ internal partial class DictationBar : Window
     {
         DataContext = this.dictation = dictation;
         InitializeComponent();
+        WindowFamily.KeepOnTop(this, OnTop.Dictation);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         SizeChanged += (_, _) => Place();
         Update();

@@ -99,7 +99,7 @@ public sealed partial class HiddenNamesTests
         Assert.False(model.HideNames);
         model.UsageKey.Choose(KeyCombination.Parse(KeyList.Names)!);
         Assert.False(model.UsageKey.IsOn);
-        Assert.StartsWith("Ctrl+Shift+H hides names in OmniGraft.", model.UsageKey.State);
+        Assert.StartsWith("Ctrl+Shift+H already does this in OmniGraft: Hide names and emails, or show them again.", model.UsageKey.State);
         model.UsageKey.Choosing = null;
         // One that was chosen before OmniGraft had its own use for it.
         model.Settings.UsageKey = KeyList.Names;

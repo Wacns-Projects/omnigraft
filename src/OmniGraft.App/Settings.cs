@@ -147,6 +147,13 @@ internal sealed class Settings
     public bool MiniSlides { get; set; }
     /// Shows usage from any program, such as Ctrl+Shift+U. "" for off.
     public string UsageKey { get; set; } = "";
+    /// Shows the window from any program, or hides it. "" for off.
+    public string OpenKey { get; set; } = "";
+    /// The keys that the person chose for a KeyAction in place of the original ones. "" for none.
+    public Dictionary<string, string> Keys { get; set; } = [];
+    /// The window stays above others, or has no button in the taskbar.
+    public bool WindowOnTop { get; set; }
+    public bool OutOfTaskbar { get; set; }
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
@@ -212,6 +219,8 @@ internal sealed class Settings
         settings.LastPage ??= "";
         if (settings.Listed is not ['#', _, ..] && !Enum.GetNames<Filter>().Contains(settings.Listed)) settings.Listed = nameof(Filter.All);
         settings.UsageKey = KeyCombination.Parse(settings.UsageKey)?.ToString() ?? "";
+        settings.OpenKey = KeyCombination.Parse(settings.OpenKey)?.ToString() is { } open && open != settings.UsageKey ? open : "";
+        settings.Keys = AppKeys.Checked(settings.Keys);
         if (!Enum.IsDefined(settings.Sort)) settings.Sort = SortBy.MyOrder;
         if (!Enum.IsDefined(settings.Layout)) settings.Layout = Layout.Full;
         if (!Enum.IsDefined(settings.GroupChats)) settings.GroupChats = GroupBy.Date;

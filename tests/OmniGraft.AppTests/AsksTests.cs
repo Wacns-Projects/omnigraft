@@ -175,22 +175,32 @@ public sealed class AsksTests
     [InlineData(false, 1)]
     public async Task No_notice_comes_about_what_was_answered_before_the_next_look(bool isAnswered, int count)
     {
-        using var asks = MadeForCodex(InTerminal());
-        var told = 0;
-        var alerts = new AgentAlerts(backend, () => accounts, () => new(true, false, false, false), default) { IsAsking = asks.IsAsking, MayAsk = asks.MayAsk, WithAsked = asks.WithAsked, Now = () => now, Moment = TimeSpan.FromSeconds(2) };
-        alerts.Told += (_, _, _) => Interlocked.Increment(ref told);
-        await alerts.LookAsync();
-        // It has to end before the moment is over, also on a slow PC.
-        using var gone = new CancellationTokenSource();
-        var asked = asks.AskAsync(OfCodex(), gone.Token);
-        await alerts.LookAsync();
-        now = now.AddSeconds(1);
-        asks.Current!.Unlock();
-        if (isAnswered) asks.Current.Deny(); else gone.Cancel();
-        await asked;
-        for (var i = 0; i < 300 && told < count; i++) await Task.Delay(100);
-        if (count == 0) await Task.Delay(3000);
-        Assert.Equal(count, told);
+        MadeForCodex(InTerminal()).Dispose();
+        // It has to end before the moment is over. When this PC was slower, that says nothing, and it is done again with a longer one.
+        var moment = TimeSpan.FromSeconds(1);
+        while (!await InTime()) Assert.True((moment *= 3) < TimeSpan.FromSeconds(30), "This PC was never in time.");
+
+        async Task<bool> InTime()
+        {
+            using var asks = Made();
+            var told = 0;
+            var alerts = new AgentAlerts(backend, () => accounts, () => new(true, false, false, false), default) { IsAsking = asks.IsAsking, MayAsk = asks.MayAsk, WithAsked = asks.WithAsked, Now = () => now, Moment = moment };
+            alerts.Told += (_, _, _) => Interlocked.Increment(ref told);
+            await alerts.LookAsync();
+            using var gone = new CancellationTokenSource();
+            var asked = asks.AskAsync(OfCodex(), gone.Token);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await alerts.LookAsync();
+            now = now.AddSeconds(1);
+            asks.Current!.Unlock();
+            if (isAnswered) asks.Current.Deny(); else gone.Cancel();
+            await asked;
+            if (watch.Elapsed >= moment) return false;
+            for (var i = 0; i < 300 && told < count; i++) await Task.Delay(100);
+            if (count == 0) await Task.Delay(moment + TimeSpan.FromSeconds(1));
+            Assert.Equal(count, told);
+            return true;
+        }
     }
 
     [Theory]

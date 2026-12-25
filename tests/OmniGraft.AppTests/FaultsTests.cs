@@ -9,6 +9,7 @@ using Xunit;
 
 namespace OmniGraft.AppTests;
 
+[Collection("Windows")]
 public class FaultsTests
 {
     private static readonly ServiceFault One = new("Errors_in a_model", "major", AppTests.Now.AddMinutes(-5), false);

@@ -52,7 +52,10 @@ public sealed partial class TokensWindowTests
     [Fact]
     public void Every_setting_can_be_found_by_its_name_and_the_search_leads_to_it() => OnWindowThread(async () =>
     {
-        var (window, page, _) = await Settings();
+        var (window, page, model) = await Settings();
+        // Folders that are found while the space is measured get lines of their own.
+        page.Choose(page.Storage);
+        await Until(window, () => model.Storage is { HasReport: true, IsMeasuring: false });
         var shown = await SettingsOnScreen(window, page);
         Assert.True(shown.Count > 60);
         static IEnumerable<string> Told(IEnumerable<(SettingCategory Category, string Name)> all) => all.Select(s => $"{s.Category.Title}: {s.Name}").Order(StringComparer.Ordinal);
@@ -340,28 +343,31 @@ public sealed partial class TokensWindowTests
         var listed = KeyList.Of(model).SelectMany(g => g.Lines).SelectMany(l => l.Keys.Split(", ")).ToList();
         foreach (var place in Enum.GetValues<Place>())
         {
-            var keys = window.Go(place).InputBindings.OfType<KeyBinding>().Select(k => (k.Modifiers.HasFlag(ModifierKeys.Control) ? "Ctrl+" : "") + k.Key).ToList();
-            Assert.Equal(keys.Distinct(), keys);
+            var keys = window.Go(place).InputBindings.OfType<KeyBinding>().Select(k => (k.Modifiers == ModifierKeys.Control ? "Ctrl+" : "") + k.Key).ToList();
             Assert.All(keys, k => Assert.Contains(k, listed));
-            // They are the window's own.
-            Assert.DoesNotContain("Ctrl+K", keys);
-            Assert.DoesNotContain(keys, k => k.StartsWith("Ctrl+D", StringComparison.Ordinal));
+            // Any other key can be changed, but for Ctrl+A, which takes all in every list and box. So it is a KeyAction and never one of the page or of WPF's own commands.
+            Assert.All(keys, k => Assert.Contains(k, new[] { "Escape", "Ctrl+A" }));
+            Assert.All(window.Page.CommandBindings.Cast<CommandBinding>().Select(b => (RoutedCommand)b.Command), c => Assert.All(c.InputGestures.OfType<KeyGesture>(), g => Assert.Contains(g.Key, new[] { Key.Escape, Key.A })));
         }
         Assert.Contains("Ctrl+K", listed);
-        Assert.Contains("Ctrl+1 to Ctrl+6", listed);
+        Assert.Equal(6, KeyList.Of(model)[1].Lines.Count);
+        Assert.Equal("Ctrl+6", KeyList.Of(model)[1].Lines[5].Keys);
+        Assert.All(Enum.GetValues<KeyAction>(), a => Assert.Contains(model.Keys.Text(a), listed));
+        Assert.Equal(Enum.GetValues<KeyAction>().Length, Enum.GetValues<KeyAction>().Select(model.Keys.Text).Distinct().Count());
         model.ShowConversations = false;
-        Assert.Contains($"Ctrl+1 to Ctrl+{window.PlacesNow.Count}", KeyList.Of(model)[0].Lines.Select(l => l.Keys));
+        Assert.Equal(window.PlacesNow.Select(p => p.Keys), KeyList.Of(model)[1].Lines.Select(l => l.Keys));
+        Assert.Equal("Ctrl+4", window.PlacesNow[^1].Keys);
         // What can't be used now isn't there.
-        Assert.Equal(["Everywhere in the window"], KeyList.Of(new MainModel(new DemoBackend()) { ShowConversations = false }).Select(g => g.Name));
-        Assert.Equal(["Everywhere in the window", "Accounts"], KeyList.Of(model).Select(g => g.Name));
-        Assert.Contains("Alt+Up, Alt+Down", KeyList.Of(model)[1].Lines.Select(l => l.Keys));
+        Assert.Equal(["Everywhere in the window", "Pages of the menu"], KeyList.Of(new MainModel(new DemoBackend()) { ShowConversations = false }).Select(g => g.Name));
+        Assert.Equal(["Everywhere in the window", "Pages of the menu", "Accounts"], KeyList.Of(model).Select(g => g.Name));
+        Assert.Contains("Alt+Up, Alt+Down", KeyList.Of(model)[2].Lines.Select(l => l.Keys));
         model.Sort = SortBy.LeastLeft;
-        Assert.DoesNotContain("Alt+Up, Alt+Down", KeyList.Of(model)[1].Lines.Select(l => l.Keys));
+        Assert.DoesNotContain("Alt+Up, Alt+Down", KeyList.Of(model)[2].Lines.Select(l => l.Keys));
         model.Settings.UsageKey = "Ctrl+Alt+U";
         model.UsageKey.Start(_ => "Another program has it.");
-        Assert.Equal(2, KeyList.Of(model).Count);
+        Assert.Equal(3, KeyList.Of(model).Count);
         model.UsageKey.Start(_ => null);
-        Assert.Equal("Ctrl+Alt+U", KeyList.Of(model)[2].Lines[0].Keys);
+        Assert.Equal("Ctrl+Alt+U", KeyList.Of(model)[3].Lines[0].Keys);
         var dialog = new KeysDialog(model);
         dialog.Show();
         await Settle(dialog);

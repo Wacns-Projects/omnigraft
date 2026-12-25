@@ -83,10 +83,38 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     public string State => !CanTurnOn ? WrongProcessor : !settings.On ? "" : IsDownloading ? "Not ready yet. The speech model is being downloaded."
         : desk is null ? "Dictation doesn’t work in the demo."
         : !HasModel ? "Not ready yet. Download the speech model first."
+        : IsKeyUsed ? $"Not ready yet. {KeyProblem}"
         : !keyWorks ? $"{settings.Key} is already in use by another program. Choose another key."
         : $"Ready. Hold {settings.Key}, speak, then let go.";
     /// A check mark when it is ready, and a sign for a notice when something is missing.
     public string StateSign => State.StartsWith("Ready", StringComparison.Ordinal) ? "\uE73E" : "\uE946";
+
+    /// Says what in OmniGraft's windows has a key, or null, and takes it from there.
+    public Func<string, string?> UsedFor { get; set; } = _ => null;
+    public Action<string> GiveUp { get; set; } = _ => { };
+    /// Why dictation doesn't have its key, beside the choice, or "". It never takes one by itself that the person gave to something else.
+    public string KeyProblem { get; private set; } = "";
+    public bool IsKeyUsed => KeyProblem.Length > 0;
+    public string KeyWays => isTakenTwice ? $"{KeyProblem} Choose another key above." : $"{KeyProblem} Choose another key above, or use {settings.Key} for dictation. That then goes back to its original key.";
+    public string TakeKeyText => $"Use {settings.Key} for dictation";
+    /// Windows is asked first, so that the action keeps its key when dictation can't have it either. False then.
+    public bool TakeKey()
+    {
+        if (desk?.TakeKey(Number) != true)
+        {
+            KeyProblem = $"{UsedFor(settings.Key)} Another program uses {settings.Key} too, so dictation can’t have it.";
+            isTakenTwice = true;
+            Changed("");
+            return false;
+        }
+        GiveUp(settings.Key);
+        Renew();
+        return true;
+    }
+    private bool isTakenTwice;
+    /// The key that was asked for last.
+    private string? held;
+    private int Number => DictationSettings.Keys.First(k => k.Name == settings.Key).Key;
 
     private void Chosen()
     {
@@ -97,8 +125,16 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Takes the key when everything is there for it. Another program may have given it back meanwhile.
     public void Renew()
     {
-        var on = On && HasModel && !disposed;
-        keyWorks = desk?.TakeKey(on ? DictationSettings.Keys.First(k => k.Name == settings.Key).Key : null) == true && on;
+        // In the demo there is nothing to take it with.
+        if (desk is null) { Changed(""); return; }
+        // What it works with stays its own. Or the key that was just chosen would count as that already.
+        var isIts = keyWorks && held == settings.Key;
+        (keyWorks, isTakenTwice) = (false, false);
+        var wanted = On && HasModel && !disposed;
+        KeyProblem = wanted && !isIts && UsedFor(settings.Key) is { } used ? used : "";
+        var on = wanted && !IsKeyUsed;
+        keyWorks = desk?.TakeKey(on ? Number : null) == true && on;
+        held = settings.Key;
         if (!on)
         {
             Cancel();
@@ -408,6 +444,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         (settings.On, downloading, percent) = (true, new(), 40);
         return this;
     }
+
+    internal void ExampleKeyUsed() => (settings.On, KeyProblem) = (true, UsedFor(settings.Key) ?? "");
 
     /// For a picture: when it takes long.
     internal Dictation ExampleLate()

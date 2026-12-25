@@ -2739,6 +2739,6 @@ public class AppTests
         Assert.DoesNotContain(used, key => !colours.Contains(key));
     }
 
-    private static string AppSource([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
+    internal static string AppSource([System.Runtime.CompilerServices.CallerFilePath] string here = "") =>
         Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src", "OmniGraft.App");
 }

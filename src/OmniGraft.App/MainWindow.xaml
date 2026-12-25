@@ -65,9 +65,6 @@
       </DataTemplate>
     </ResourceDictionary>
   </Window.Resources>
-  <Window.CommandBindings>
-    <CommandBinding Command="ApplicationCommands.New" Executed="AddAccount" />
-  </Window.CommandBindings>
 
   <Grid x:Name="Root" Background="Transparent">
     <Grid.ColumnDefinitions>

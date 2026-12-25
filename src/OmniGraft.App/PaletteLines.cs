@@ -33,6 +33,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
 
     /// The names were hidden or can be seen again, so the lines have to be made anew.
     public event Action NamesChanged { add => model.NamesChanged += value; remove => model.NamesChanged -= value; }
+    public AppKeys Keys => model.Keys;
     public void SwitchNames() => window.SwitchNames();
 
     private static string Why(IReadOnlyList<string> typed, Offer offer)
@@ -78,8 +79,8 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
         const string app = "OmniGraft";
         if (model.ShowsList)
         {
-            yield return new(new("\uE72C", "Refresh usage", "Accounts", () => { window.GoTo(Place.Accounts); _ = model.RefreshAsync(asked: true); }) { Keys = "F5" }, "reload update limits all");
-            yield return new(new("\uE710", "Add account", "Accounts", () => window.AddAccount(window, new())) { Keys = "Ctrl+N" }, "new create");
+            yield return new(new("\uE72C", "Refresh usage", "Accounts", () => { window.GoTo(Place.Accounts); _ = model.RefreshAsync(asked: true); }) { Keys = model.Keys.Text(KeyAction.Refresh) }, "reload update limits all");
+            yield return new(new("\uE710", "Add account", "Accounts", () => window.AddAccount(window, new())) { Keys = model.Keys.Text(KeyAction.AddAccount) }, "new create");
             if (window.Accounts.CanPick) yield return new(new("\uE762", "Choose several accounts", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.StartPicking(); }), "select multiple many bulk tick");
             if (model.AllRows.Any(r => r.CanQuit) && model.Several.IsIdle)
             {
@@ -92,9 +93,9 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
         yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");
         if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
-        yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, window.SwitchNames) { Keys = KeyList.Names }, "privacy private screenshot anonymous sharing");
+        yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, window.SwitchNames) { Keys = model.Keys.Text(KeyAction.Names) }, "privacy private screenshot anonymous sharing");
         yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
-        yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help");
+        yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help change");
         if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");
     }
 

@@ -39,6 +39,12 @@
     <local:SettingCard Heading="Key and language">
       <local:SettingLine Text="_Key to hold" Note="While dictation is ready, no other program gets this key">
         <ComboBox x:Name="KeyChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Keys, Mode=OneTime}" SelectedItem="{Binding Key}" />
+        <local:SettingLine.Below>
+          <StackPanel Margin="0,8,0,0" Visibility="{Binding IsKeyUsed, Converter={StaticResource Shown}}">
+            <TextBlock x:Name="KeyText" local:Messages.IsMessage="True" Text="{Binding KeyWays}" TextWrapping="Wrap" />
+            <Button x:Name="TakeKeyButton" Content="{Binding TakeKeyText}" Click="TakeKey" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.HelpText="{Binding KeyWays}" />
+          </StackPanel>
+        </local:SettingLine.Below>
       </local:SettingLine>
       <local:SettingLine Text="_Language I speak" Note="Only English has been tried so far">
         <ComboBox x:Name="LanguageChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Languages, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Language}" />

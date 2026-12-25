@@ -41,6 +41,7 @@ internal partial class EdgeWindow : Window
     {
         (this.model, this.show, this.choose) = (model, show, choose);
         InitializeComponent();
+        WindowFamily.KeepOnTop(this, OnTop.Limits);
         foreach (var part in new FrameworkElement[] { Root, Card }) part.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         List.ItemsSource = lines;
         Fill();

@@ -7,7 +7,7 @@ namespace OmniGraft.AppTests;
 /// What is done with several accounts, without a window.
 public sealed class SeveralWorkTests
 {
-    private static async Task<(FakeBackend Backend, MainModel Model, Func<string[], AccountRow[]> Rows)> Make(params string[] open)
+    internal static async Task<(FakeBackend Backend, MainModel Model, Func<string[], AccountRow[]> Rows)> Make(params string[] open)
     {
         var backend = new FakeBackend { HasChatGpt = true, ChatGpts = { ["second"] = null } };
         backend.Open.UnionWith(open);
@@ -114,7 +114,8 @@ public sealed class SeveralWorkTests
         backend.Reads.Clear();
         backend.Slow = new();
         var reading = model.Several.RefreshAsync(rows(["work", "second"]));
-        for (var i = 0; i < 100 && backend.Reads.Count == 0; i++) await Task.Delay(20);
+        for (var i = 0; backend.Reads.Count == 0; i++) { Assert.True(i < 1500, "The first one was never read."); await Task.Delay(20); }
+        // Time enough to read the second one too early.
         await Task.Delay(100);
         Assert.Equal(["work"], backend.Reads);
         backend.Slow.SetResult();

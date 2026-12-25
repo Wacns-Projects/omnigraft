@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.10
+
+- Show OmniGraft from any program with a key of your choice, and hide it with the same key: **Settings > Windows and updates > Shortcut key to show OmniGraft**. Off until you choose one.
+- Change the keyboard shortcuts: open **Keyboard shortcuts** in the same place, click a key and press another. Each can be taken away or set back to the original. If something else has the key, the list says what.
+- Keep the window above others, or leave it out of the taskbar, under **Window and icon** in the same place. Without its icon by the clock, the window always has a button in the taskbar.
+- Dictation no longer takes a key that already does something in OmniGraft. It says what the key does, and you decide.
+- Questions of OmniGraft and of agents stay above its window. What you opened from the window goes away and comes back with it.
+
 ## 0.7.9
 
 - Keep your limits at the edge of the screen: **Settings > Look > Show the mini window as** turns the mini window into a slim panel with a ring for each account, at the left or right edge of the screen you choose.
