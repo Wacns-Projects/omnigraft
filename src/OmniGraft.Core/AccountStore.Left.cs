@@ -30,7 +30,7 @@ public sealed partial class AccountStore
         if (!TokenPlaces.IsLocal(Files.Plain(Root))) throw new GraftException("OmniGraft’s own folder is on another computer.");
         // A folder whose tokens are counted is in use as well, and so are those of the apps' own accounts.
         var used = accounts.SelectMany(a => new[] { a.DataDir!, a.HomeDir! }).Concat(TokenChoices.Load(Root).Places.Select(p => p.Folder))
-            .Concat(Enum.GetValues<Provider>().Select(Usual).SelectMany(u => u.Data.Append(u.Home))).Concat(Chosen())
+            .Concat(Enum.GetValues<Provider>().Select(Usual).SelectMany(u => u.Data.Concat(u.Homes))).Concat(Chosen())
             .SelectMany(NamesOf).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         try
         {

@@ -52,7 +52,7 @@ public sealed record CleanResult(long Freed, int Stayed, IReadOnlyList<string> O
 /// <summary>Measures the accounts' folders and deletes caches in them. No link is followed, and nothing inside Linux or on another computer is touched.</summary>
 public sealed class Space
 {
-    internal sealed record Usual(IReadOnlyList<string> Data, string Home);
+    internal sealed record Usual(IReadOnlyList<string> Data, IReadOnlyList<string> Homes);
     private enum Part { Rest, App, Command, Browser, Own }
     private sealed record Place(string Folder, Part Part, Provider App);
 
@@ -74,7 +74,8 @@ public sealed class Space
         Provider.ChatGpt => Apps.ChatGptFamilies.Select(f => Path.Combine(Apps.Local, "Packages", f, "LocalCache", "Roaming", "Codex")).Append(Path.Combine(Apps.Roaming, "Codex"))
             .SelectMany(f => new[] { f, Path.Combine(f, "web", "Codex") }).ToList(),
         _ => [Path.Combine(Apps.Roaming, "Antigravity")],
-    }, TokenRecords.Home(Account.Default(app)));
+    // With CODEX_HOME set, ChatGPT and the command can use different ones.
+    }, [.. (app == Provider.ChatGpt ? Launcher.UsualCodexHomes : []).Prepend(TokenRecords.Home(Account.Default(app))).Select(Files.Full).Distinct(StringComparer.OrdinalIgnoreCase)]);
 
     private static bool IsOpen(Account account)
     {
@@ -175,7 +176,7 @@ public sealed class Space
         if (account.IsDefault)
         {
             var its = usual(app);
-            return [.. its.Data.Select(d => new Place(Files.Full(d), Part.App, app)), new(Files.Full(its.Home), Part.Command, app)];
+            return [.. its.Data.Select(d => new Place(Files.Full(d), Part.App, app)), .. its.Homes.Select(h => new Place(Files.Full(h), Part.Command, app))];
         }
         var (data, home) = (Files.Full(account.DataDir!), Files.Full(account.HomeDir!));
         // It is asked for the file only when that starts no Linux.

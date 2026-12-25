@@ -22,7 +22,7 @@ public sealed class SpaceTests : IDisposable
     }
 
     private AccountStore StoreAt(string root) => new(root) { Variable = (name, from) => variables.GetValueOrDefault((name, from)), Usual = UsualOf };
-    private Space.Usual UsualOf(Provider app) => new([usualData ?? temp.At("usual", Providers.Key(app), "data")], temp.At("usual", Providers.Key(app), "home"));
+    private Space.Usual UsualOf(Provider app) => new([usualData ?? temp.At("usual", Providers.Key(app), "data")], [temp.At("usual", Providers.Key(app), "home"), temp.At("usual", Providers.Key(app), "other-home")]);
     private Space SpaceWith(Func<Account, bool> runs, Action<string>? emptying = null) =>
         new(store, UsualOf, runs) { Emptying = emptying };
 
@@ -146,7 +146,7 @@ public sealed class SpaceTests : IDisposable
     {
         var account = Made();
         var file = Put(10, account.DataDir!, "Cache", "1");
-        Assert.Throws<GraftException>(() => new Space(store, _ => new([], temp.At("none")), _ => throw new GraftException("It can't be told.")).Clean(account));
+        Assert.Throws<GraftException>(() => new Space(store, _ => new([], [temp.At("none")]), _ => throw new GraftException("It can't be told.")).Clean(account));
         Assert.True(File.Exists(file));
     }
 
@@ -349,6 +349,14 @@ public sealed class SpaceTests : IDisposable
         Assert.True(report.IsWhole);
         Assert.All(report.Accounts, a => Assert.Equal(a.Use.Of(SpaceKind.Caches), a.Use.Caches.Values.Sum()));
         Assert.Equal(Directory.GetFiles(store.Root, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length), report.Total);
+    }
+
+    [Fact]
+    public void BothFoldersOfTheUsualAccountCount()
+    {
+        Put(1, temp.At("usual", "chatgpt"), "home", "sessions", "1.jsonl");
+        Put(2, temp.At("usual", "chatgpt"), "other-home", "sessions", "2.jsonl");
+        Assert.Equal(3, Measure().Accounts.Single(a => a.Account is { IsDefault: true, Provider: Provider.ChatGpt }).Use.Of(SpaceKind.Conversations));
     }
 
     [Fact]
