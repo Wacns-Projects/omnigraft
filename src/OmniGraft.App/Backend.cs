@@ -461,18 +461,18 @@ internal sealed partial class LiveBackend : IBackend
     public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account, store);
     public IReadOnlyList<string> FindSignIns() => OtherSignIns.Find(store.Saved());
     public Account Watch(string folder) => store.Watch(folder);
-    public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
+    public Account Rename(Account account, string name) => store.Rename(account, name);
     public IReadOnlyList<string> TagsOf(Account account) => store.TagsOf(account);
     public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) =>
         store.Describe(account, group is null && more is null ? null : [.. new[] { group ?? account.Group ?? "" }.Concat(more ?? []).Where(t => t.Length > 0)], note, paused, readFrom);
-    public Account Mark(Account account, string? initials, string? colour) => store.Mark(account.Provider, account.Name, initials, colour);
-    public void Move(Account account, Account beside, bool after) => store.Move(account.Provider, account.Name, beside.Name, after);
+    public Account Mark(Account account, string? initials, string? colour) => store.Mark(account, initials, colour);
+    public void Move(Account account, Account beside, bool after) => store.Move(account, beside, after);
 
     public void Remove(Account account, bool deleteFiles)
     {
         if (!account.LimitsOnly && Running.Find(account) is not null)
             throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
-        store.Remove(account.Provider, account.Name, deleteFiles);
+        store.Remove(account, deleteFiles);
         // They are a part of its history too.
         if (!deleteFiles) return;
         Deleted.ForgetAll(account);
@@ -534,7 +534,7 @@ internal sealed partial class LiveBackend : IBackend
 
     public void ShowFolder(Account account)
     {
-        ShowLeftFolder(account.Imported ? account.DataDir! : Path.GetDirectoryName(account.DataDir!)!);
+        ShowLeftFolder(AccountFolder.Of(account));
     }
 
     public SpaceReport MeasureSpace(IReadOnlyList<Account> accounts, IProgress<SpaceReport> progress, CancellationToken cancel) => new Space(store).Measure(accounts, progress, cancel);

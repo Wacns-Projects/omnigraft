@@ -41,6 +41,8 @@ internal static class KeyList
             [
                 .. model.ShowsList ? [new KeyLine("Ctrl+N", "Add an account")] : Array.Empty<KeyLine>(),
                 .. model.Rows.Any(r => r.ShowsMove) ? [new KeyLine("Alt+Up, Alt+Down", "Move an account in your own order")] : Array.Empty<KeyLine>(),
+                .. model.ShowsList && model.Rows.Skip(1).Any() ? [new("Ctrl+A", "Choose all accounts in the list"), new("Ctrl+Space, Shift+Space", "Choose the account you are at as well, or all up to it"),
+                    new KeyLine("Shift+Up, Shift+Down", "Choose the next account as well")] : Array.Empty<KeyLine>(),
             ]),
         ];
         if (model.ShowConversations) all.AddRange(

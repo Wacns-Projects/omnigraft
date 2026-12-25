@@ -24,12 +24,25 @@ public sealed partial class AccountStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The change couldn’t be saved. {e.Message}"); }
     }
 
-    internal bool IsListed(Account account) => account.IsDefault || Saved().Any(a => a.Provider == account.Provider && a.Created == account.Created && Files.Same(a.DataDir!, account.DataDir!));
+    internal bool IsListed(Account account) => account.IsDefault || Saved().Any(a => IsSame(a, account));
+
+    // By an account as it was shown. A name can belong to another one by now.
+    public Account Mark(Account shown, string? initials, string? colour) => Mark(shown.Provider, shown.Name, initials, colour, shown);
+    public void Move(Account shown, Account beside, bool after) => Move(shown.Provider, shown.Name, beside.Name, after, shown, beside);
+    public Account Rename(Account shown, string name) => Rename(shown.Provider, shown.Name, name, shown);
+    public Account Remove(Account shown, bool deleteData) => Remove(shown.Provider, shown.Name, deleteData, shown);
+
+    private static bool IsSame(Account a, Account b) => a.Provider == b.Provider && a.Created == b.Created && Files.Same(a.DataDir!, b.DataDir!);
+
+    private static void RefuseIfAnother(Account now, Account shown)
+    {
+        if (!now.IsDefault && !IsSame(now, shown)) throw new GraftException($"'{shown.Name}' is another account now. Nothing was changed.");
+    }
 
     /// Saves what the person made of an account as it was shown to them. What they left as it was stays as it is saved now. Null for tags leaves them all.
     public Account Describe(Account shown, IReadOnlyList<string>? tags, string? note, bool paused, string? readFrom) => Edit(shown.Provider, shown.Name, now =>
     {
-        if (!now.IsDefault && now.Created != shown.Created) throw new GraftException($"'{shown.Name}' is another account now. Nothing was changed.");
+        RefuseIfAnother(now, shown);
         note = Tidy(note, LongestNote);
         var isNoted = note != Tidy(shown.Note, LongestNote);
         // First, so that what it hands back is just what is saved.

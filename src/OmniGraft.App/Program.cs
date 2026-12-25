@@ -404,8 +404,13 @@ internal sealed class Session
         await window.OpenLinkAsync(link);
     }
 
-    private void Quit()
+    private bool ends;
+
+    private async void Quit()
     {
+        if (ends) return;
+        ends = true;
+        await model.QuitWhenDoneAsync();
         quitting = true;
         app.Shutdown();
     }
@@ -505,7 +510,7 @@ internal static class Screenshot
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
             "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
-            "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
+            "several-details" => new SeveralDialog(null, model, [.. model.Rows.Where(r => r.IsExtra)]), "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             "status-line" or "status-line-space" or "status-line-end" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, IsDefault: true })), "status-line-other" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, Name: "work" })),
             "status-line-ours" => new StatusLineDialog(null, model, model.Rows.First(r => r.Name == "studio")), "status-line-agy" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.Antigravity)), "status-line-codex" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.ChatGpt)),
@@ -548,6 +553,15 @@ internal static class Screenshot
             await model.OpenTerminalAsync(row);
         }
         if (view is "many-account") ((AccountsPage)page!).Choose(model.Rows.First(r => r.Account.Tags.Count > 4));
+        if (view is "several" or "several-one" or "several-none" or "several-actions" or "several-closed" or "several-failed" or "several-failed-bar" or "several-busy" or "many-several")
+        {
+            var its = (AccountsPage)page!;
+            its.ShowSeveral([.. model.Rows.Where(r => view != "several-none").Skip(1).Take(view switch { "several-one" => 1, "several" or "several-actions" => 2, _ => 99 })], opens: view is not ("several" or "several-one" or "several-none" or "several-failed-bar"));
+            if (view == "several-closed") await model.Several.EndAsync([.. model.Rows.Where(r => r.CanQuit)], restarts: false, _ => true);
+            // They were read just before.
+            if (view.StartsWith("several-failed")) await model.Several.RefreshAsync(its.Picked);
+            if (view == "several-busy") model.Several.Hold(its.Picked);
+        }
         if (view is "many-sorted") ((AccountsPage)page!).FilterButton.IsChecked = true;
         if (view is "many-drag" or "many-cards-drag") ((AccountsPage)page!).ShowDrag();
         var scroller = page?.FindName("Scroller") as System.Windows.Controls.ScrollViewer;

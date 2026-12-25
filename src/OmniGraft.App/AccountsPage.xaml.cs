@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -46,6 +47,7 @@ internal partial class AccountsPage : AppPage
             ExplainMark();
         };
         ExplainMark();
+        StartSeveral();
         model.RefreshAnswered += () => { if (model.PanelIsOpen) Messages.Told(RefreshText); else MainWindow.Announce(RefreshText); };
     }
 
@@ -66,8 +68,10 @@ internal partial class AccountsPage : AppPage
         new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart, async r => await model.OpenTerminalAsync(r)),
         new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
         new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart, OpenBrowser),
-        new("Open", "\uE8B7", _ => "Show _folder", r => r.IsExtra, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, "The folder couldn’t be opened.")),
-        new("Open", "\uE711", _ => "_Close…", r => r.CanClose, async r => { if (AccountTray.Confirm(Host, r, "Close")) await model.CloseAsync(r); }),
+        new("Open", "\uE8B7", _ => "Show _folder", _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, "The folder couldn’t be opened.")),
+        // Every letter of it is taken.
+        new("Open", "\uE777", _ => "Restart…", r => r.CanQuit, r => End([r], restarts: true, [])),
+        new("Open", "\uE711", _ => "_Close…", r => r.CanClose, r => End([r], restarts: false, [])),
         new("Open", "\uE7E8", _ => "_Quit…", r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r, "Quit")) await model.QuitAsync(r); }),
         new("Limits", "\uE72C", _ => "Refr_esh usage", r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
         new("Limits", "\uE9D2", _ => "L_imits in detail…", r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
@@ -94,22 +98,33 @@ internal partial class AccountsPage : AppPage
     /// The widths are those before the text size counts, as the whole page is made larger.
     private void Fit()
     {
-        var shows = chosen is not null;
-        var beside = shows && ActualWidth >= 920;
+        var hasRoom = ActualWidth >= 920;
+        var shows = chosen is not null || IsPicking && (hasRoom || opensSeveral);
+        var beside = shows && hasRoom;
         var fills = shows && ActualWidth < 560;
         PaneColumn.Width = new(beside ? PaneWidth : 0);
-        Grid.SetColumn(Pane, beside ? 1 : 0);
-        Pane.Width = fills ? double.NaN : PaneWidth;
-        Pane.HorizontalAlignment = fills ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
-        Pane.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var part in new Control[] { Pane, SeveralPane })
+        {
+            Grid.SetColumn(part, beside ? 1 : 0);
+            part.Width = fills ? double.NaN : PaneWidth;
+            part.HorizontalAlignment = fills ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+            part.Visibility = shows && part == Shown ? Visibility.Visible : Visibility.Collapsed;
+        }
+        // Where both have the answer, Ctrl+Shift+C copies it once.
+        AutomationProperties.SetLiveSetting(PickAnswer, SeveralPane.IsVisible ? AutomationLiveSetting.Off : AutomationLiveSetting.Polite);
+        if (SeveralPane.IsVisible) KeepAge(AnswerAge);
+        PickBar.Visibility = IsPicking && !hasRoom ? Visibility.Visible : Visibility.Collapsed;
+        SeveralPane.SayLeave(IsCovered ? "Back to the list" : "Stop choosing several");
         // What is under it can't be reached by the keyboard either.
         Body.Visibility = fills ? Visibility.Hidden : Visibility.Visible;
         // Nor what is partly under it, as nobody would see where the keyboard is.
         KeyboardNavigation.SetTabNavigation(Body, shows && !beside ? KeyboardNavigationMode.None : KeyboardNavigationMode.Continue);
-        if (shows && !beside && Has(Body)) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsCovered && Has(Body)) Pane.TakeKeyboard(); });
+        if (shows && !beside && Has(Body)) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsCovered && Has(Body)) TakeKeyboard(); });
         var width = ActualWidth - PaneColumn.Width.Value;
         // The words would push Add account out of the window. The tooltip and a screen reader still have them.
         NamesText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
+        var isShort = width < (model.HideNames ? 435 : 380);
+        (AddWords.Visibility, AddIcon.Visibility) = (isShort ? Visibility.Collapsed : Visibility.Visible, isShort ? Visibility.Visible : Visibility.Collapsed);
         (IsNarrow, IsTight, CardColumns) = (width < 720, width < 500, Math.Max(1, (int)((width - 48) / 350)));
         // What came of a refresh gets a line of its own when it would push the title away.
         var below = width < 620;
@@ -133,16 +148,18 @@ internal partial class AccountsPage : AppPage
         BarKey.Visibility = Pane.BarKey.Content is null ? Visibility.Visible : Visibility.Hidden;
     }
 
-    private bool IsCovered => chosen is not null && PaneColumn.Width.Value == 0;
+    private Control Shown => IsPicking ? SeveralPane : Pane;
+    private bool IsCovered => (chosen is not null || IsPicking && opensSeveral) && PaneColumn.Width.Value == 0;
     /// Also while another window is in front, such as a question about this account.
     private bool Has(Visual part) => Held is Visual held && part.IsAncestorOf(held);
 
-    public override void TakeKeyboard() { if (IsCovered) Pane.TakeKeyboard(); else base.TakeKeyboard(); }
+    public override void TakeKeyboard() { if (!IsCovered) base.TakeKeyboard(); else if (IsPicking) SeveralPane.TakeKeyboard(); else Pane.TakeKeyboard(); }
 
     /// Shows all about one account, or closes that part.
     internal void Choose(AccountRow? row)
     {
         if (chosen == row) return;
+        StopPicking();
         var (before, hadKeyboard) = (chosen, Has(Pane));
         if (before is not null) before.IsChosen = false;
         chosen = row;
@@ -200,6 +217,7 @@ internal partial class AccountsPage : AppPage
     /// Alt with an arrow moves the account the keyboard is at, in the list or in its details. With a menu open, it is the one of the menu.
     private void MoveKey(object sender, KeyEventArgs e)
     {
+        if (PickByKey(e)) return;
         // Pressed anew. That it was let go can have been told to another window.
         if (IsAlt(e) && !e.IsRepeat && menu?.IsOpen != true) menuRow = null;
         if (Keyboard.Modifiers != ModifierKeys.Alt || e.Key != Key.System || e.SystemKey is not (Key.Up or Key.Down)) return;
@@ -220,17 +238,25 @@ internal partial class AccountsPage : AppPage
     {
         if (row.IsExtra && !row.ShowsMove) MainWindow.Tell(this, model.SortNote);
         // The row may be made anew, and the keyboard would lose its place.
-        List<Button> Buttons() => Parts(Scroller).OfType<Button>().Where(b => b.DataContext == row).ToList();
-        var at = Held is Button held ? Buttons().IndexOf(held) : -1;
+        // With the box for choosing several.
+        List<ButtonBase> Buttons() => Parts(Scroller).OfType<ButtonBase>().Where(b => b.DataContext == row).ToList();
+        var at = Held is ButtonBase held ? Buttons().IndexOf(held) : -1;
         await model.MoveAsync(row, up);
         UpdateLayout();
         if (Buttons() is not { Count: > 0 } buttons) return;
         if (at >= 0 && at < buttons.Count && !Has(Pane)) GiveKeyboard(buttons[at]);
         // The whole row, not only its button.
-        ((FrameworkElement)VisualTreeHelper.GetParent(buttons[0])).BringIntoView(new(0, -60, 1, 140));
+        ((FrameworkElement)VisualTreeHelper.GetParent(buttons.OfType<Button>().First())).BringIntoView(new(0, -60, 1, 140));
     }
 
-    private void ChooseRow(object sender, MouseButtonEventArgs e) { if (Drag.Chooses(Row(sender))) Choose(Row(sender)); }
+    private void ChooseRow(object sender, MouseButtonEventArgs e) 
+    {
+        if (!Drag.Chooses(Row(sender))) return;
+        var keys = Keyboard.Modifiers;
+        if (keys.HasFlag(ModifierKeys.Shift) && CanPick) PickTo(Row(sender));
+        else if (keys.HasFlag(ModifierKeys.Control) && CanPick || IsPicking) Pick(Row(sender));
+        else Choose(Row(sender));
+    }
 
     private void ShowMenu(object sender, ContextMenuEventArgs e)
     {
@@ -292,8 +318,15 @@ internal partial class AccountsPage : AppPage
         // The row's other changes come here as well, and must not repeat it.
         if (sender is not TextBlock { DataContext: AccountRow row } text || Equals(text.Tag, row.Answer)) return;
         text.Tag = row.Answer;
+        // The answer for all of them is read out at the end, where that stands. One from its details has it here.
+        if (model.Several.IsAbout(row) && (IsPicking || row != model.Several.One)) return;
         // A window about the limits of this account reads it out itself.
-        if (row.Answer.Length > 0 && Host?.OwnedWindows.OfType<LimitWindow>().Any() != true) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => MainWindow.Announce(row == chosen && !text.IsVisible ? Pane.Saying(row.Answer) ?? text : text));
+        if (row.Answer is not { Length: > 0 } answer || Host?.OwnedWindows.OfType<LimitWindow>().Any() == true) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            // The next one came before this could be read out, and is read out by itself.
+            if (Equals(text.Tag, answer)) MainWindow.Announce(row == chosen && !text.IsVisible ? Pane.Saying(answer) ?? text : text);
+        });
     }
 
     private async void ShowFaultPage(object sender, RoutedEventArgs e)
@@ -317,7 +350,7 @@ internal partial class AccountsPage : AppPage
     {
         if (!model.CanSearch) return;
         // The box would be under it.
-        if (IsCovered) Choose(null);
+        if (IsCovered) Leave();
         FilterButton.IsChecked = true;
         UpdateLayout();
         SearchBox.Focus();
@@ -327,9 +360,9 @@ internal partial class AccountsPage : AppPage
 
     private void LeavePane(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || chosen is null) return;
+        if (e.Key != Key.Escape || !HasMore) return;
         e.Handled = true;
-        Choose(null);
+        Leave();
     }
 
     private void PutImportOff(object sender, RoutedEventArgs e)

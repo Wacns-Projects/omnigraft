@@ -1,0 +1,143 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// One account after another, for what is done with several of them. Each answer says what went wrong, without the name of the account, or nothing. It is asked for
+/// whenever it is shown: a sentence of ours stays whole while names are hidden, and what comes from outside goes through HiddenNames (Problem.Describe).
+internal sealed partial class MainModel
+{
+    private static readonly Func<string> AtWork = () => "it is being opened or closed. Try again in a moment.";
+
+    /// What is under way for several accounts, and what came of it.
+    public SeveralWork Several => field ??= new(this);
+
+    /// Before the app quits. The account in hand is finished first.
+    public Task QuitWhenDoneAsync()
+    {
+        if (Several.HoldsQuit) Say(() => "OmniGraft quits as soon as it is done with the account it is working on.");
+        return Several.QuitAsync();
+    }
+
+    /// Asks the app to end, and stops one that only hides its window. Null for a problem means that it was done as far as anyone can tell.
+    private async Task<(CloseResult Result, Exception? Problem)> EndAsync(AccountRow row)
+    {
+        (row.Closes, row.Busy) = (true, true);
+        ClaudeUpdates.Closes(row.Account);
+        try
+        {
+            var result = await Task.Run(() => backend.Close(row.Account));
+            // A ChatGPT that is signed out does not answer at all. It has no unsaved files to ask about.
+            if (result == CloseResult.Hidden || result == CloseResult.StillOpen && row.Account.Provider == Provider.ChatGpt)
+            {
+                await Task.Run(() => backend.Quit(row.Account));
+                return (CloseResult.Closed, null);
+            }
+            if (result == CloseResult.StillOpen) ClaudeUpdates.StaysOpen(row.Account);
+            return (result, null);
+        }
+        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); return (CloseResult.StillOpen, e); }
+        finally { (row.Closes, row.Busy) = (false, false); }
+    }
+
+    private static readonly Func<string> StillOpen = () => "it is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.";
+
+    internal async Task<Func<string>?> CloseOneAsync(AccountRow row) => row.Busy ? AtWork : await EndAsync(row) switch
+    {
+        (_, { } e) => () => Problem.Describe(e, "it couldn’t be closed."),
+        (CloseResult.StillOpen, _) => StillOpen,
+        _ => null,
+    };
+
+    /// Closes it and opens it again. One that is still there would only be brought forward, so Windows is asked first whether it has ended.
+    /// Together are the accounts that were open just before, beside which it may open again without a question.
+    internal async Task<Func<string>?> RestartOneAsync(AccountRow row, IReadOnlyList<Account> together, Func<Task> wait)
+    {
+        if (row.Busy) return AtWork;
+        // The person can have closed it since they were asked.
+        if (await IsOpenAsync(row) == false) return () => "it was closed already, so it wasn’t started.";
+        if (await CloseOneAsync(row) is { } problem) return problem == AtWork ? problem : () => problem() + " It wasn’t started again.";
+        for (var i = 0; ; i++)
+        {
+            var isOpen = await IsOpenAsync(row);
+            if (isOpen == false) break;
+            if (i == 4) return () => isOpen == true ? "it is still open, so it wasn’t started again." : "Windows doesn’t say whether it has closed, so it wasn’t started again.";
+            await wait();
+        }
+        row.IsOpen = false;
+        return await OpenOneAsync(row, together) is { } failed ? () => "it was closed. " + SeveralWork.Capital(failed()) : null;
+    }
+
+    /// Null when Windows doesn't say.
+    private async Task<bool?> IsOpenAsync(AccountRow row)
+    {
+        try { return (await Task.Run(() => backend.OpenAccounts([row.Account]))).Any(o => o.Account.Provider == row.Provider && o.Account.DataDir == row.Account.DataDir); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return null; }
+    }
+
+    internal async Task<Func<string>?> OpenOneAsync(AccountRow row, IReadOnlyList<Account>? together = null)
+    {
+        if (row.Busy) return AtWork;
+        row.Busy = true;
+        try
+        {
+            if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return () => "it stays closed, as you chose.";
+            if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
+            await Task.Run(() => backend.Open(row.Account));
+            return null;
+        }
+        catch (Exception e) { return () => Problem.Describe(e, "it couldn’t be opened."); }
+        finally { row.Busy = false; }
+    }
+
+    /// What to know about an account that opens, once for each.
+    internal async Task<string?> CautionAsync(AccountRow row)
+    {
+        try { return await Task.Run(() => backend.Warning(row.Account)) is { } warning && warned.Add(row) ? warning : null; }
+        catch (Exception e) when (e is not OutOfMemoryException) { return null; }
+    }
+
+    /// When it was read and got figures before the work began. Later ones came with another entry of the same account, so it isn't read again.
+    internal async Task<Func<string>?> ReadOneAsync(AccountRow row, DateTimeOffset? lastRead, DateTimeOffset? lastSuccess)
+    {
+        if (row.Asked == "Refreshing…") return () => "it is being refreshed already.";
+        if (row.LastSuccess > (lastSuccess ?? DateTimeOffset.MinValue)) return null;
+        if (row.UsageFailed && row.LastRead > (lastRead ?? DateTimeOffset.MinValue) && row.OwnNote.Length > 0) return row.OwnWords;
+        if (await RefreshOneAsync(row)) return null;
+        if (row.Asked is { Length: > 0 } asked) return () => asked;
+        return row.SignIn is { SignedIn: false } ? () => "Not signed in." : row.OwnNote.Length > 0 ? row.OwnWords : () => "its usage couldn’t be read.";
+    }
+
+    internal async Task<Func<string>?> CheckOneAsync(AccountRow row, bool checks) =>
+        await TryDescribeAsync(row, null, row.Account.Note ?? "", !checks, row.Account.ReadFrom);
+
+    /// Tags are read again first, as the list can be from when that failed. Null for the colour leaves it, and "" takes it away.
+    internal async Task<Func<string>?> LabelOneAsync(AccountRow row, IReadOnlyList<string> add, IReadOnlyList<string> remove, string? colour)
+    {
+        if (add.Count + remove.Count > 0)
+        {
+            IReadOnlyList<string> saved;
+            try { saved = await TagsOfAsync(row); }
+            catch (Exception e) { return () => Problem.Describe(e, "its tags couldn’t be read, so nothing was changed."); }
+            List<string> wanted = [.. saved.Where(t => !remove.Contains(t, AccountTags.Same)), .. add.Where(t => !saved.Contains(t, AccountTags.Same))];
+            if (wanted.Count > ChatNote.MostTags) return () => $"an account has at most {ChatNote.MostTags} tags. Nothing was changed.";
+            if (!wanted.SequenceEqual(saved) && await TryDescribeAsync(row, wanted.FirstOrDefault() ?? "", row.Account.Note ?? "", row.Account.Paused, row.Account.ReadFrom, [.. wanted.Skip(1)],
+                shown: row.Account with { Group = saved.FirstOrDefault(), MoreTags = AccountTags.Join(saved.FirstOrDefault(), saved.Skip(1)) }) is { } problem) return problem;
+        }
+        return await TryMarkAsync(row, null, colour);
+    }
+
+    /// Its files stay.
+    internal Task<Func<string>?> ForgetOneAsync(AccountRow row) => row.Busy ? Task.FromResult<Func<string>?>(AtWork) : TryRemoveAsync(row, deleteFiles: false, says: false);
+
+    /// How many sessions of these accounts work or wait for an answer. 0 also when that can't be told in time, as the question is right without it.
+    internal async Task<int> SessionsAsync(IReadOnlyList<AccountRow> rows)
+    {
+        var all = Counted;
+        try
+        {
+            var found = await Task.Run(() => backend.Agents(all, quitting.Token)).WaitAsync(TimeSpan.FromSeconds(3));
+            return found.Count(a => a.State is AgentState.Waiting or AgentState.Working && rows.Any(r => r.Provider == a.Home.Provider && r.Account.DataDir == a.Home.DataDir));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { return 0; }
+    }
+}

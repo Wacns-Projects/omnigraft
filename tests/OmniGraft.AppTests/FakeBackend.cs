@@ -155,7 +155,9 @@ internal sealed partial class FakeBackend : IBackend
     public string? Caution { get; set; }
     private Account? imported;
 
-    private static Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name };
+    /// When an account was made. Another one of the same name and folder has another time.
+    public Dictionary<string, DateTimeOffset> MadeAt { get; } = [];
+    private Account Made(string name) => new() { Provider = Provider.Claude, Name = name, DataDir = @"X:\" + name, HomeDir = @"X:\h" + name, Created = MadeAt.GetValueOrDefault(name) };
 
     /// Before the list is read. It runs on another thread.
     public Action? Listing { get; set; }
@@ -434,9 +436,14 @@ internal sealed partial class FakeBackend : IBackend
     /// What opening an account does. It runs on another thread.
     public Action<Account>? Launching { get; set; }
     void IBackend.Open(Account account) => Launching?.Invoke(account);
-    public CloseResult Close(Account account) { if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
+    public CloseResult Close(Account account) { Closing.Add(account.Name); if (StaysOpen.Contains(account.Name)) return CloseResult.StillOpen; if (!Stubborn) Windowless.Add(account.Name); return Stubborn ? CloseResult.StillOpen : CloseResult.Hidden; }
     public bool Stubborn { get; set; }
-    public void Quit(Account account) => Open.Remove(account.Name);
+    /// Those that were asked to close, and those that don't.
+    public List<string> Closing { get; } = [];
+    public HashSet<string> StaysOpen { get; } = [];
+    /// It says that it has ended, and runs on.
+    public HashSet<string> Lingers { get; } = [];
+    public void Quit(Account account) { if (!Lingers.Contains(account.Name)) Open.Remove(account.Name); }
     public Action<Account>? MakingShortcut { get; set; }
     public void CreateShortcut(Account account) => (MakingShortcut ?? throw new NotSupportedException())(account);
     public Dictionary<Provider, IReadOnlyList<CommandCopy>> Commands { get; } = [];

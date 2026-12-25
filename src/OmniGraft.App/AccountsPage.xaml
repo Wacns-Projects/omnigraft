@@ -34,6 +34,9 @@
             <TextBlock Text="&#xE784;" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <DockPanel VerticalAlignment="Center" Margin="0,0,16,0">
+            <!-- Only while several are chosen. -->
+            <CheckBox DockPanel.Dock="Left" MinWidth="0" Padding="0" Margin="0,2,12,0" VerticalAlignment="Top" IsChecked="{Binding IsPicked, Mode=OneWay}" Click="TickRow" AutomationProperties.Name="{Binding PickSpoken}"
+                      Visibility="{Binding IsPicking, ElementName=Main, Converter={StaticResource Shown}}" />
             <local:AccountMark DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Top" />
             <StackPanel>
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
@@ -185,6 +188,10 @@
           <Setter TargetName="Line" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
           <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
         </DataTrigger>
+        <DataTrigger Binding="{Binding IsPicked}" Value="True">
+          <Setter TargetName="Line" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+          <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+        </DataTrigger>
         <DataTrigger Binding="{Binding IsDragged}" Value="True">
           <Setter TargetName="Line" Property="Opacity" Value="0.4" />
           <Setter TargetName="Grip" Property="Visibility" Value="Visible" />
@@ -224,6 +231,15 @@
         </DataTrigger>
       </DataTemplate.Triggers>
     </DataTemplate>
+
+    <!-- A button that is on has the accent colour, on which the usual colour of a picture is hard to see. -->
+    <Style x:Key="ToggleGlyph" TargetType="TextBlock" BasedOn="{StaticResource Glyph}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=ToggleButton}}" Value="True">
+          <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
 
     <Style x:Key="StripButton" TargetType="Button" BasedOn="{StaticResource ListButton}">
       <Setter Property="Margin" Value="-6,0,14,0" />
@@ -293,11 +309,13 @@
     <KeyBinding Key="F5" Command="NavigationCommands.Refresh" />
     <KeyBinding Key="N" Modifiers="Control" Command="ApplicationCommands.New" />
     <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find" />
+    <KeyBinding Key="A" Modifiers="Control" Command="ApplicationCommands.SelectAll" />
   </local:AppPage.InputBindings>
   <local:AppPage.CommandBindings>
     <CommandBinding Command="NavigationCommands.Refresh" Executed="Refresh" />
     <CommandBinding Command="ApplicationCommands.New" Executed="AddAccount" />
     <CommandBinding Command="ApplicationCommands.Find" Executed="Find" />
+    <CommandBinding Command="ApplicationCommands.SelectAll" CanExecute="CanPickAll" Executed="PickAll" />
   </local:AppPage.CommandBindings>
 
   <Grid x:Name="Root" Background="Transparent" KeyDown="LeavePane" PreviewKeyDown="MoveKey" PreviewKeyUp="LeaveAlt">
@@ -333,15 +351,35 @@
           </Button>
           <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" ToolTip="Search, show only some accounts, or change their order (Ctrl+F)" AutomationProperties.Name="Filter and sort"
                         Visibility="{Binding CanSort, Converter={StaticResource Shown}}">
-            <TextBlock Text="&#xE71C;" Style="{StaticResource Glyph}" />
+            <TextBlock Text="&#xE71C;" Style="{StaticResource ToggleGlyph}" />
           </ToggleButton>
-          <Button x:Name="AddButton" Click="AddAccount" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding ShowsList}" ToolTip="Ctrl+N" AutomationProperties.Name="Add account">
+          <ToggleButton x:Name="SeveralButton" Margin="0,0,8,0" ToolTip="Choose several accounts, to do something with all of them (Ctrl+A for all)" AutomationProperties.Name="Choose several accounts">
+            <TextBlock Text="&#xE762;" Style="{StaticResource ToggleGlyph}" />
+          </ToggleButton>
+          <Button x:Name="AddButton" Click="AddAccount" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding ShowsList}" ToolTip="Add account (Ctrl+N)" AutomationProperties.Name="Add account">
             <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
-            <AccessText Text="_Add account" />
+            <Grid>
+              <AccessText x:Name="AddWords" Text="_Add account" />
+              <TextBlock x:Name="AddIcon" Text="&#xE710;" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" Visibility="Collapsed" />
+            </Grid>
           </Button>
         </StackPanel>
       </Grid>
     </DockPanel>
+
+    <!-- Where there is no room beside the list for what can be done with several. -->
+    <Border x:Name="PickBar" DockPanel.Dock="Bottom" Padding="24,10" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Visibility="Collapsed">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+          <Button x:Name="ActionsButton" Content="Actions" Click="OpenSeveral" ToolTip="What can be done with the accounts you chose" AutomationProperties.Name="Actions for the accounts you chose" />
+          <Button Content="Done" Click="EndPicking" Margin="8,0,0,0" ToolTip="Esc" AutomationProperties.Name="Done, stop choosing several" />
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="PickCount" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock x:Name="PickAnswer" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
 
     <!-- Open as long as something is left out, so that it is clear why. -->
     <WrapPanel x:Name="FilterPart" DockPanel.Dock="Top" Margin="24,0,24,4" Visibility="Collapsed">
@@ -415,5 +453,6 @@
 
     <!-- Beside the list when there is room, and over it when there isn't. -->
     <local:AccountPane x:Name="Pane" Opens="PaneOpens" Visibility="Collapsed" Width="300" HorizontalAlignment="Right" />
+    <local:SeveralPane x:Name="SeveralPane" Visibility="Collapsed" Width="300" HorizontalAlignment="Right" />
   </Grid>
 </local:AppPage>

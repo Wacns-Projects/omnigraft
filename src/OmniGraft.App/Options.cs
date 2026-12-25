@@ -27,7 +27,7 @@ internal sealed record Options
         "past", "past-empty", "past-off", "past-kept", "past-gone", "past-hidden", "past-hidden-many", "past-left", "past-settings", "muted-settings", "muted-kept", "muted-levels", "claude-hidden",
         "news", "limits", "limit", "subscriptions", "commands", "chats", "chat", "helpers", "agents", "answers", "ask", "ask-codex", "ask-question",
         "ask-plan", "claude-update", "claude-closed", "faults", "ask-usage", "ask-usage-space",
-        "many", "many-cards", "many-lines", "many-drag", "many-cards-drag", "many-tag", "many-sorted", "many-details", "many-account",
+        "many", "many-cards", "many-lines", "many-drag", "many-cards-drag", "many-tag", "many-sorted", "many-details", "many-account", "several", "several-one", "several-none", "several-actions", "several-closed", "several-failed", "several-failed-bar", "several-busy", "several-details", "many-several",
         "status-line", "status-line-space", "status-line-end", "status-line-other", "status-line-ours", "status-line-agy", "status-line-codex"
     ];
     private static string ViewNames => $"{string.Join(", ", Views[..^1])} or {Views[^1]}";

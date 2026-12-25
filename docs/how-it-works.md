@@ -198,6 +198,16 @@ asking you first. `omnigraft close` only asks, unless you add `--quit`. Stopping
 works the way Windows does it when you sign out: the app is told to save, gets a few
 seconds, and is then stopped.
 
+**Restart…** and **Close…** ask the same question for one account, for several and for all of them, and only once. All of them are also those of apps that you hide in Settings. The question names the accounts, or counts them for each app while names are hidden. It says
+how many agents are at work or wait for an answer there, if that can be told within three seconds, and which open accounts stay open because they are an app's own account: the window closes and restarts only accounts you added.
+Your yes also covers stopping an app that keeps running without a window. A ChatGPT that doesn't answer within 10 seconds is stopped by force, which the question says when one is among them. A Claude or Antigravity whose window stays, such as one that asks you something, is left open.
+It is never started again, and OmniGraft says so. Before an account is started again, OmniGraft asks Windows up to five times, a second apart, whether it has really ended.
+An account that you closed yourself before its turn came stays closed, and OmniGraft says that too.
+
+If you quit OmniGraft meanwhile, it first finishes with the account in hand, so that none stays closed that was to be restarted. It leaves the others as they are.
+An update of OmniGraft waits until all of them are done, and says so beside its button.
+What came of it can be copied like every message, with the reason for each account that failed, also from the bar that has room for the first line only.
+
 ChatGPT gives its icon near the clock a fixed ID, so Windows shows that icon for only
 one copy, and the others have none. While OmniGraft runs, it adds an icon of its own
 for each open extra ChatGPT account.
@@ -546,7 +556,18 @@ Before 0.7, an account had one group. It is now the first tag. It is still saved
 Everything else there can be saved. If either file can't be written, both stay as they were.
 
 `omnigraft tags`, `omnigraft note` and `omnigraft move` do the same from the command line, with the same limits. A tag or note that is too long is refused there and not cut. Every change starts from what is saved at that
-moment, and the window saves only what you changed in it, so a command and the window can change an account at the same time. If both changed the same note, the window says so and saves nothing until you press **Save** again.
+moment, and the window saves only what you changed in it, so a command and the window can change an account at the same time. If both changed the same note, the window says so and saves nothing until you press **Save** again. If the name belongs to another account by then, nothing is changed.
+
+## Several accounts at once
+
+**Choose several** above the list of accounts shows a box on each one. **Ctrl** with a click does the same, **Shift** with a click takes all up to there, and **Ctrl+A** takes
+all in the list. With the keyboard at an account, **Ctrl+Space** ticks it, **Shift+Space** takes all up to it, and **Shift+Up** and **Shift+Down** add the next one. **Escape** ends it.
+
+- You can refresh their limits, turn usage checks on or off, add and take away tags, choose a colour, open, restart, close or remove them. Where not all can do something, it says how many can.
+- Only accounts you can see are chosen. So choose a tag or a state under **Show** first and press Ctrl+A to take all of those.
+- They are worked through one after another. The rule of at most one reading a minute for each account stays, so one that was just read says so. Entries that use the same ChatGPT account are read once, and all of them count.
+- Removing several leaves all their files where they are, and leaves out open ones and the apps' own accounts. To delete files too, remove accounts one by one.
+- If one fails, the others go on, and the answer names it with the reason.
 
 ## Telling accounts apart
 

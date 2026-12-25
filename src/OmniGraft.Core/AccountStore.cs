@@ -96,10 +96,12 @@ public sealed partial class AccountStore(string root)
     });
 
     /// Changes what is on the square of an account. Works for the default ones too. Null is what it has without a choice.
-    public Account Mark(Provider provider, string name, string? initials, string? colour) => Locked(list =>
+    public Account Mark(Provider provider, string name, string? initials, string? colour) => Mark(provider, name, initials, colour, null);
+
+    private Account Mark(Provider provider, string name, string? initials, string? colour, Account? meant) => Locked(list =>
     {
         var isDefault = name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase);
-        var before = isDefault ? Defaults().GetValueOrDefault(provider) ?? Account.Default(provider) : list[IndexOf(list, provider, name)];
+        var before = isDefault ? Defaults().GetValueOrDefault(provider) ?? Account.Default(provider) : list[IndexOf(list, provider, name, meant)];
         var marked = before with { Initials = initials is null ? before.Initials : AccountMarks.Initials(initials), Colour = colour is null ? before.Colour : AccountMarks.Colour(colour) };
         if (isDefault) AccountMarks.Save([before], [marked], Root);
         // Saved with the list.
@@ -138,14 +140,16 @@ public sealed partial class AccountStore(string root)
     }
 
     /// Puts an account right before or after another one of its app. The app's own account always stays first, so beside it means after it.
-    public void Move(Provider provider, string name, string beside, bool after) => Locked(list =>
+    public void Move(Provider provider, string name, string beside, bool after) => Move(provider, name, beside, after, null, null);
+
+    private void Move(Provider provider, string name, string beside, bool after, Account? meant, Account? besideMeant) => Locked(list =>
     {
-        var index = IndexOf(list, provider, name);
+        var index = IndexOf(list, provider, name, meant);
         var account = list[index];
         if (Named(account, beside)) return true;
         list.RemoveAt(index);
         var at = beside.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase) ? list.FindIndex(a => a.Provider == provider)
-            : IndexOf(list, provider, beside) + (after ? 1 : 0);
+            : IndexOf(list, provider, beside, besideMeant) + (after ? 1 : 0);
         list.Insert(at < 0 ? list.Count : at, account);
         return true;
     });
@@ -339,9 +343,11 @@ public sealed partial class AccountStore(string root)
     private static string AlwaysThere(Account account) =>
         $"which needs no adding. The window shows it only while the {Providers.Label(account.Provider)} app is installed, but 'omnigraft usage' works without it.";
 
-    public Account Rename(Provider provider, string from, string to) => Locked(list =>
+    public Account Rename(Provider provider, string from, string to) => Rename(provider, from, to, null);
+
+    private Account Rename(Provider provider, string from, string to, Account? meant) => Locked(list =>
     {
-        var index = IndexOf(list, provider, from);
+        var index = IndexOf(list, provider, from, meant);
         var old = list[index];
         list.RemoveAt(index);
         // From now on it is the person's own.
@@ -353,9 +359,11 @@ public sealed partial class AccountStore(string root)
 
     /// Forgets an account. Its files stay unless deleteData, and a folder from
     /// another tool always stays.
-    public Account Remove(Provider provider, string name, bool deleteData) => Locked(list =>
+    public Account Remove(Provider provider, string name, bool deleteData) => Remove(provider, name, deleteData, null);
+
+    private Account Remove(Provider provider, string name, bool deleteData, Account? meant) => Locked(list =>
     {
-        var index = IndexOf(list, provider, name);
+        var index = IndexOf(list, provider, name, meant);
         var account = list[index];
         var whose = account.Provider == Provider.ChatGpt ? SignIn.Read(account).Allowance : null;
         if (account.LimitsOnly && deleteData) throw new GraftException(Account.OnlyRead);
@@ -459,12 +467,15 @@ public sealed partial class AccountStore(string root)
 
     private static bool Named(Account a, string name) => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase);
 
-    private static int IndexOf(List<Account> list, Provider provider, string name)
+    /// Meant is the account as it was shown, when it has to be the same one still.
+    private static int IndexOf(List<Account> list, Provider provider, string name, Account? meant = null)
     {
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
             throw new GraftException("The default account belongs to the app itself and can't be changed here.");
         var index = list.FindIndex(a => a.Provider == provider && Named(a, name));
-        return index >= 0 ? index : throw new GraftException($"No {Providers.Label(provider)} account called '{name}'.");
+        if (index < 0) throw new GraftException($"No {Providers.Label(provider)} account called '{name}'.");
+        if (meant is not null) RefuseIfAnother(list[index], meant);
+        return index;
     }
 
     internal static string CheckName(List<Account> list, Provider provider, string name)

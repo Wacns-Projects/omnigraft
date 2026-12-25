@@ -93,11 +93,21 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string ShownNote => NoteAt(listedAt);
     private string NoteAt(AccountRow? at) => at is null ? OwnNote : usageFailed && Provider == Provider.Claude ? ShownProblem : "";
     /// What is only said of its own reading doesn't belong beside newer figures, except that it failed.
-    public string OwnNote => Newest == this || usageFailed ? Problem.Length > 0 ? usageNote.Replace(Problem, ShownProblem) : usageNote : "";
+    public string OwnNote => OwnWords();
+    /// The note as it is now, whatever is read later. Only the part from outside is searched for names, each time it is shown.
+    public Func<string> OwnWords
+    {
+        get
+        {
+            var (note, problem) = (Newest == this || usageFailed ? usageNote : "", Problem);
+            return () => problem.Length > 0 ? note.Replace(problem, Shown(problem)) : note;
+        }
+    }
     /// Why the last reading failed, without what is shown instead.
     public string Problem { get; set; } = "";
     /// It can be from before the names were hidden.
-    private string ShownProblem => HiddenNames.Said(Problem, "Usage couldn’t be read.");
+    private string ShownProblem => Shown(Problem);
+    private static string Shown(string problem) => HiddenNames.Said(problem, "Usage couldn’t be read.");
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
@@ -131,7 +141,19 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// How a refresh of this account goes.
     public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
     /// That its web page or a terminal was opened, or why not. Apart from Asked, because it says nothing about the limits. An error can be from before the names were hidden.
-    public string Opened { get => HiddenNames.Said(opened, opened.StartsWith("Opened ", StringComparison.Ordinal) ? "Opened." : "The terminal couldn’t be opened."); set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); Changed(nameof(Opened)); } } }
+    public string Opened { get => openedWords?.Invoke() ?? HiddenNames.Said(opened, opened.StartsWith("Opened ", StringComparison.Ordinal) ? "Opened." : "The terminal couldn’t be opened."); set => SetOpened(value, null); }
+    /// The same for a sentence of our own, asked for whenever it is read. An account can be called like a word in it, such as “work”.
+    public void SayOpened(Func<string> words) => SetOpened(words(), words);
+    public bool Says(Func<string> words) => openedWords == words;
+    private Func<string>? openedWords;
+    private void SetOpened(string text, Func<string>? words)
+    {
+        var isSame = opened == text;
+        (opened, openedWords) = (text, words);
+        if (isSame) return;
+        Changed(nameof(ReadNote));
+        Changed(nameof(Opened));
+    }
     public DateTimeOffset? OpenedAt { get; set; }
     /// Its place in the list after a move, to say so beside the button.
     public string Placed { get => placed; set => Set(ref placed, value); }
@@ -223,6 +245,10 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Shown beside the list.
     public bool IsChosen { get => isChosen; set => Set(ref isChosen, value); }
     private bool isChosen;
+    /// One of several that something is to be done with. Never together with IsChosen.
+    public bool IsPicked { get => isPicked; set => Set(ref isPicked, value); }
+    private bool isPicked;
+    public string PickSpoken => $"Choose {FullName}";
     public string Name => HiddenNames.Name(account);
     public string FullName => HiddenNames.FullName(account);
     /// For what is saved or handed on, and never for the screen.
