@@ -15,6 +15,8 @@ internal sealed class Tray : IDisposable
     private Forms.NotifyIcon[] more = [];
     private readonly Action<Forms.NotifyIcon> listen;
     private readonly MainModel model;
+    private readonly Action show;
+    private readonly TrayPanel panel;
     private readonly System.Drawing.Icon logo;
     /// What a click on the notification on screen does. Null for showing OmniGraft.
     private Action? clicked;
@@ -24,7 +26,7 @@ internal sealed class Tray : IDisposable
 
     public Tray(MainModel model, Action show, TrayPanel panel, Action quit)
     {
-        this.model = model;
+        (this.model, this.show, this.panel) = (model, show, panel);
         using var picture = Application.GetResourceStream(new Uri("pack://application:,,,/OmniGraft;component/Assets/OmniGraft.ico")).Stream;
         logo = new System.Drawing.Icon(picture, Forms.SystemInformation.SmallIconSize);
         icon = new Forms.NotifyIcon
@@ -34,8 +36,8 @@ internal sealed class Tray : IDisposable
         };
         listen = each =>
         {
-            each.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Toggle(); };
-            each.MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) panel.Pressed(); };
+            each.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Click(); };
+            each.MouseDown += (_, e) => { if (e.Button == Forms.MouseButtons.Left) Press(); };
             // The first click opened the panel, and the second took it away again.
             each.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
         };
@@ -48,6 +50,31 @@ internal sealed class Tray : IDisposable
         // Windows Forms cancels a menu that was empty before this event.
         icon.ContextMenuStrip.Opening += (_, e) => { Fill(icon.ContextMenuStrip.Items, model, show, quit); e.Cancel = false; };
     }
+
+    /// The panel, or the window for somebody who chose that.
+    internal void Click() { if (model.ClickOpensWindow) show(); else panel.Toggle(); }
+    /// The panel remembers it until the click, which has to be one for the panel.
+    internal void Press() { if (!model.ClickOpensWindow) panel.Pressed(); }
+
+    /// Windows has the icon now. It doesn't while Explorer isn't running. Where that can't be told, it counts as there,
+    /// because a window that hides as usual surprises nobody.
+    public bool IsThere
+    {
+        get
+        {
+            if (Own(icon) is not var (window, id)) return true;
+            // Changes nothing, and fails without an icon.
+            var data = new IconData { Size = Marshal.SizeOf<IconData>(), Window = window, Id = id, Text = "", Title = "", Tip = "" };
+            if (Shell_NotifyIcon(1, ref data)) return true;
+            // Asked in a second way before anything is done about it.
+            var its = new IconName { Size = Marshal.SizeOf<IconName>(), Window = window, Id = id };
+            return Shell_NotifyIconGetRect(ref its, out _) >= 0;
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct IconName { public int Size; public nint Window; public uint Id; public Guid Item; }
+    [StructLayout(LayoutKind.Sequential)] private struct IconPlace { public int Left, Top, Right, Bottom; }
+    [DllImport("shell32.dll")] private static extern int Shell_NotifyIconGetRect(ref IconName icon, out IconPlace place);
 
     private void MakeMore()
     {

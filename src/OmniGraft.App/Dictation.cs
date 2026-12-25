@@ -77,6 +77,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     public string ModelTitle => IsDownloading ? "Downloading" : HasModel ? "On this PC" : "Not on this PC";
     public string ModelState => IsDownloading ? $"{percent}% of {Model.Size} from huggingface.co" : modelNote.Length > 0 ? modelNote
         : HasModel ? $"It takes {Model.Size}." : $"Download gets {Model.Size} from huggingface.co.";
+    /// The key was given to it, so everything is there.
+    public bool Works => keyWorks;
     /// Beside the switch: whether it works now, and if not, why.
     public string State => !CanTurnOn ? WrongProcessor : !settings.On ? "" : IsDownloading ? "Not ready yet. The speech model is being downloaded."
         : desk is null ? "Dictation doesn’t work in the demo."

@@ -7,24 +7,64 @@
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="SettingStyles.xaml" />
+        <ResourceDictionary Source="Finding.xaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </local:AppPage.Resources>
+  <local:AppPage.InputBindings>
+    <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find" />
+    <KeyBinding Key="Escape" Command="ApplicationCommands.Close" />
+  </local:AppPage.InputBindings>
+  <local:AppPage.CommandBindings>
+    <CommandBinding Command="ApplicationCommands.Find" Executed="FindSetting" />
+    <CommandBinding Command="ApplicationCommands.Close" CanExecute="CanLeaveSearch" Executed="LeaveSearch" />
+  </local:AppPage.CommandBindings>
   <DockPanel x:Name="Root" Background="Transparent">
     <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
-      <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition x:Name="TitleColumn" Width="Auto" MinWidth="196" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
+        <!-- It finds every SettingLine by itself. -->
+        <Grid x:Name="SearchPart" Grid.Column="1" Margin="24,0,0,0" MaxWidth="860" VerticalAlignment="Center">
+          <TextBox x:Name="SearchBox" MaxLength="100" Padding="34,6,10,6" TextChanged="SearchChanged" ToolTip="A word of the setting, or of what it does (Ctrl+F)" AutomationProperties.Name="Search settings" />
+          <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" FontSize="14" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          <TextBlock Text="Search settings" Margin="36,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </Grid>
+      </Grid>
     </DockPanel>
     <!-- One of these two, by the room there is. -->
     <ListBox x:Name="CategoryList" DockPanel.Dock="Left" Width="196" Margin="24,0,0,0" Padding="0" Background="Transparent" BorderThickness="0" SelectionChanged="CategoryChosen"
              AutomationProperties.Name="Categories" ItemContainerStyle="{StaticResource CategoryItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
     <ComboBox x:Name="CategoryChoice" DockPanel.Dock="Top" MinWidth="240" Margin="24,0,24,16" HorizontalAlignment="Left" DisplayMemberPath="Title" SelectionChanged="CategoryChosen"
               AutomationProperties.Name="Category" Visibility="Collapsed" />
+    <DockPanel x:Name="Found" DockPanel.Dock="Top" Margin="24,0,16,0" Visibility="Collapsed">
+      <TextBlock x:Name="FoundText" DockPanel.Dock="Top" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8" />
+      <TextBlock x:Name="FoundHelp" DockPanel.Dock="Top" TextWrapping="Wrap" Text="Try another word, such as “dark”, “sound” or “tray”, or look through the categories." />
+      <ListBox x:Name="Results" Style="{StaticResource FoundList}" AutomationProperties.Name="Settings that fit" />
+    </DockPanel>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <!-- A new category only needs to be added here. How a line is made is told in SettingLine.cs. -->
       <Grid x:Name="Categories" MaxWidth="860" HorizontalAlignment="Stretch" Margin="24,0,24,0">
         <local:SettingCategory x:Name="Look" Title="Look" Icon="&#xE790;">
           <local:SettingCard Heading="Light or dark">
-            <local:SettingLine Text="_Theme">
+            <local:SettingLine Text="_Theme" Words="mode colour color appearance night black white">
               <ComboBox x:Name="ThemeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Theme}">
                 <ComboBoxItem Content="Same as Windows" Tag="{x:Static local:Theme.System}" />
                 <ComboBoxItem Content="Light" Tag="{x:Static local:Theme.Light}" />
@@ -33,14 +73,14 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="By the clock">
-            <local:SettingLine Text="Icon by the cloc_k shows">
+            <local:SettingLine Text="Icon by the cloc_k shows" Words="tray taskbar notification area system">
               <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
             </local:SettingLine>
             <local:TrayIconBox x:Name="TrayIconBox" />
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
           </local:SettingCard>
           <local:SettingCard Heading="Mini window">
-            <local:SettingLine Text="Keep a small window with limits on screen" Note="Also in the menu of the icon by the clock">
+            <local:SettingLine Text="Keep a small window with limits on screen" Words="mini widget overlay always on top floating" Note="Also in the menu of the icon by the clock">
               <CheckBox x:Name="MiniChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowMini}" />
             </local:SettingLine>
             <local:SettingLine Text="Limits in the mini window" Note="The lowest of each account, unless you choose others">
@@ -56,7 +96,7 @@
                 <ComboBoxItem Content="Cards" Tag="{x:Static local:Layout.Cards}" />
               </ComboBox>
             </local:SettingLine>
-            <local:SettingLine Text="Hide _email addresses">
+            <local:SettingLine Text="Hide _email addresses" Words="privacy private screenshot">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HideEmails}" />
             </local:SettingLine>
           </local:SettingCard>
@@ -139,7 +179,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Checking">
-            <local:SettingLine Text="Re_fresh usage">
+            <local:SettingLine Text="Re_fresh usage" Words="interval update check often minutes">
               <ComboBox x:Name="RefreshChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding RefreshEvery}">
                 <ComboBoxItem Content="Every 5 minutes"><ComboBoxItem.Tag><sys:Int32>5</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Every 10 minutes"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
@@ -207,13 +247,13 @@
           </local:SettingCard>
           <local:SettingCard x:Name="QuietCard" Heading="Quiet hours"
                              Note="In quiet hours nothing makes a sound. Notifications about limits, the budget, agents and new versions of OmniGraft are held back and shown afterwards, with the time they are from. Those about agents are lost if you quit OmniGraft before.">
-            <local:SettingLine Text="Hold notifications back">
+            <local:SettingLine Text="Hold notifications back" Words="do not disturb quiet silence snooze pause">
               <CheckBox x:Name="QuietSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietAtNight}" AutomationProperties.HelpText="{Binding Note, ElementName=QuietCard}" />
               <local:SettingLine.Below>
                 <TextBlock x:Name="QuietState" Text="{Binding QuietState}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding QuietState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Every day, from" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
+            <local:SettingLine Text="Every day, from" Words="quiet hours night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
               <StackPanel Orientation="Horizontal">
                 <ComboBox x:Name="QuietFromChoice" Width="112" ItemsSource="{Binding QuietTimes, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding QuietFrom}" AutomationProperties.Name="Quiet from" />
                 <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0" />
@@ -230,7 +270,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Sound">
-            <local:SettingLine Text="Sound of notifications" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
+            <local:SettingLine Text="Sound of notifications" Words="audio ring tone" Note="About limits, the budget and new versions of OmniGraft" Control="{Binding ElementName=LimitSoundChoice}">
               <WrapPanel>
                 <ComboBox x:Name="LimitSoundChoice" Style="{StaticResource Choice}" Margin="0,2,8,2" ItemsSource="{Binding LimitSoundChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding LimitSound}" />
                 <Button Content="Play" Click="TrySound" IsEnabled="{Binding HasLimitSound}" Margin="0,2,8,2" AutomationProperties.Name="Play the sound" />
@@ -240,7 +280,7 @@
                 <TextBlock x:Name="LimitSoundState" Text="{Binding LimitSoundState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitSoundState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Mute every sound of OmniGraft" Note="Notifications are still shown, also those about agents">
+            <local:SettingLine Text="Mute every sound of OmniGraft" Words="silent quiet volume audio" Note="Notifications are still shown, also those about agents">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MuteSounds}" />
             </local:SettingLine>
           </local:SettingCard>
@@ -366,7 +406,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Another PC">
-            <local:SettingLine Text="Move accounts to another PC in a file">
+            <local:SettingLine Text="Move accounts to another PC in a file" Words="export import backup transfer">
               <WrapPanel>
                 <Button Content="Export…" Click="ExportAccounts" Margin="0,2,8,2" AutomationProperties.Name="Export accounts to a file" />
                 <Button Content="Import…" Click="ImportAccounts" Margin="0,2" AutomationProperties.Name="Import accounts from a file" />
@@ -379,8 +419,33 @@
         </local:SettingCategory>
         <local:SettingCategory x:Name="WindowsAndUpdates" Title="Windows and updates" Icon="&#xE977;">
           <local:SettingCard Heading="Windows">
-            <local:SettingLine Text="_Start with Windows">
+            <local:SettingLine Text="_Start with Windows" Words="autostart automatic boot login sign in startup launch">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartsWithWindows}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Show when Windows starts it" Words="autostart startup hidden minimized" IsEnabled="{Binding StartsWithWindows}">
+              <ComboBox x:Name="StartChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ShowAtSignIn}">
+                <ComboBoxItem Content="Only the icon by the clock"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="The window"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Window and icon">
+            <local:SettingLine Text="_When I close the window" Words="x exit quit minimize tray background hide">
+              <ComboBox x:Name="CloseChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding QuitOnClose}">
+                <ComboBoxItem Content="Keep running by the clock"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Quit OmniGraft"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+            <local:SettingLine Text="A _click on the icon by the clock opens" Note="A right click always opens its menu" Words="tray taskbar notification area">
+              <ComboBox x:Name="ClickChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ClickOpensWindow}">
+                <ComboBoxItem Content="The panel with your limits"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="The window"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
+            </local:SettingLine>
+          </local:SettingCard>
+          <local:SettingCard Heading="Keyboard">
+            <local:SettingLine Text="_Keyboard shortcuts" Note="Ctrl+K finds every page, setting, account and action by typing" Words="keys hotkeys palette commands">
+              <Button x:Name="KeysButton" Content="Show…" Click="ShowKeys" AutomationProperties.Name="Show the keyboard shortcuts" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Updates of OmniGraft">
@@ -393,7 +458,7 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Command-line tools">
-            <local:SettingLine Text="T_erminal"
+            <local:SettingLine Text="T_erminal" Words="powershell cmd command prompt shell console"
                          Note="Used to open an account, to sign in and to continue a conversation. Each account you added has a folder and options of its own, under Terminal options.">
               <ComboBox x:Name="TerminalChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TerminalChoices}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Terminal}" />
               <local:SettingLine.Below>

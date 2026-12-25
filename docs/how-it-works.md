@@ -344,6 +344,21 @@ For the **shortcut key**, OmniGraft asks Windows for that one combination and se
 program has the combination, OmniGraft says so. If that happens at the start, it tries again every minute. Ctrl and Alt together are the same as AltGr, so a combination that types a sign on one of your keyboards isn't taken.
 Windows only knows those that are meant for every program: one that a program uses only in its own window, such as Ctrl+Shift+T in a browser, no longer works there.
 
+### The window, its icon and the keyboard
+
+`settings.json` keeps the window's place and size, whether it filled the screen, the page that was open and which accounts were listed. It is saved when the window is closed or OmniGraft quits.
+What you typed in a search is never saved, and a tag that no account has any more is forgotten. The window opens exactly where it was, also across two screens. Only when one of its screens is gone or has another size, place or scale now,
+or its title bar can’t be reached, does it move: to the screen that had most of it or the nearest one, beside the taskbar and no bigger than the free part.
+
+Under **Settings > Windows and updates** you choose what happens when you close the window, what a click on the icon opens, and whether the window opens when Windows starts OmniGraft.
+Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While an update is being prepared it only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.
+Starting OmniGraft yourself always shows the window. If it is just ending at that moment, the new start waits up to eight seconds for that and then opens normally, so that there are never two.
+If Windows doesn't have the icon, such as while Explorer isn't running, closing puts the window in the taskbar instead of hiding it. A window that is already hidden comes to the taskbar after one to two minutes.
+
+The **search in Settings** (Ctrl+F) looks through names, explanations, choices and a few other words, such as “autostart”. **Ctrl+K** opens a list of pages, settings, accounts and actions to type in. Both work only inside the window
+and read nothing new: the line that searches your conversations just takes your words to that page. Keys count by Windows' name for them, so they stay the same with a layout that types other letters. The keys that work now are listed under **Keyboard shortcuts**.
+Enter counts when you let it go, so holding it never answers a question that opens. Before something is done with an account, the list of accounts is read again. If the account is gone or has another name, nothing is done and the list says so. Quitting OmniGraft from there asks first.
+
 ### Faults of the services
 
 Anthropic and OpenAI each have a public page that tells of faults. OmniGraft reads `https://status.claude.com/api/v2/incidents/unresolved.json` for Claude and

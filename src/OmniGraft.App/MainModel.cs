@@ -220,8 +220,8 @@ internal sealed partial class MainModel : Observable
     public bool KeepUsageLog { get => Settings.KeepUsageLog; set => Choose(() => Settings.KeepUsageLog = value); }
     public bool KeepHistory { get => Settings.KeepHistory; set => Choose(() => Settings.KeepHistory = value); }
     public SortBy Sort { get => Settings.Sort; set => Choose(() => Settings.Sort = value); }
-    /// Not saved: a list that starts with accounts missing would only puzzle.
-    public Filter Filter { get => filter; set { (filter, tag) = (value, ""); Changed(""); Arrange(); } }
+    /// Comes back at the next start, with the box that says so open. What is typed in the search doesn't.
+    public Filter Filter { get => filter; set { (filter, tag) = (value, ""); KeepListed(); Changed(""); Arrange(); } }
     public Layout Layout { get => Settings.Layout; set => Choose(() => Settings.Layout = value); }
     public bool ShowsCards => Settings.Layout == Layout.Cards;
     public bool Rings { get => Settings.Rings; set => Choose(() => Settings.Rings = value); }
@@ -453,6 +453,8 @@ internal sealed partial class MainModel : Observable
     public bool UpdateIsReady => newVersion is not null && readyVersion == newVersion;
     public string UpdateAction => UpdateIsReady ? "Restart now" : "Install and restart";
     public string UpdateActionName => UpdateIsReady ? "Restart OmniGraft to install the update" : "Install the update and restart OmniGraft";
+    /// Being downloaded or prepared. It ends OmniGraft by itself.
+    public bool IsUpdating => updating;
     public bool CanUpdate => !updating && !checking;
     public bool CanCheck => CanUpdate;
 
@@ -644,6 +646,7 @@ internal sealed partial class MainModel : Observable
             if (load > merged) { withoutRow = rowless; Merge(accounts, installed); merged = load; }
             loadError = "";
             Loaded = true;
+            ListAsBefore();
             // The first try can have come before the list or the settings could be read.
             _ = Asks.StartAsync();
         }

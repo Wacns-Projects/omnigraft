@@ -91,6 +91,16 @@ internal sealed class Settings
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdates { get; set; } = true;
     public bool ToldAboutTray { get; set; }
+    /// The X ends OmniGraft instead of hiding its window.
+    public bool QuitOnClose { get; set; }
+    /// A click on the icon by the clock opens the window instead of the panel.
+    public bool ClickOpensWindow { get; set; }
+    /// Shows the window when Windows starts OmniGraft.
+    public bool ShowAtSignIn { get; set; }
+    /// Where the window was, the page that was open in it, and which accounts it listed, as MainModel.Shown has it.
+    public WindowPlace? WindowPlace { get; set; }
+    public string LastPage { get; set; } = "";
+    public string Listed { get; set; } = nameof(Filter.All);
     /// The version whose changes the person has seen.
     public string NewsSeen { get; set; } = "";
     /// The version that OmniGraft closed for to install. The next start says so if that failed.
@@ -182,6 +192,9 @@ internal sealed class Settings
         settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
         settings.MiniLimits = (settings.MiniLimits ?? []).Where(l => l is { Account.Length: > 0, Limit.Length: > 0 }).Distinct().ToList();
         if (settings.MiniPlace is { IsUsable: false }) settings.MiniPlace = null;
+        if (settings.WindowPlace is { IsUsable: false }) settings.WindowPlace = null;
+        settings.LastPage ??= "";
+        if (settings.Listed is not ['#', _, ..] && !Enum.GetNames<Filter>().Contains(settings.Listed)) settings.Listed = nameof(Filter.All);
         settings.UsageKey = KeyCombination.Parse(settings.UsageKey)?.ToString() ?? "";
         if (!Enum.IsDefined(settings.Sort)) settings.Sort = SortBy.MyOrder;
         if (!Enum.IsDefined(settings.Layout)) settings.Layout = Layout.Full;

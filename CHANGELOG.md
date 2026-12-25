@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.3
+
+- Search the settings: type a word at the top of **Settings**, such as "dark" or "sound", and go straight to the setting.
+- Press Ctrl+K to find a page, setting, account or action by typing. **Settings > Windows and updates > Keyboard shortcuts** lists every key.
+- Choose whether closing the window keeps OmniGraft running by the clock or quits it, and whether a click on its icon opens the panel or the window.
+- Choose whether OmniGraft shows its window or only its icon when Windows starts it.
+- The window reopens exactly where you left it, with the same page and the same filter of accounts. It moves only when a screen changed or its title bar can't be reached.
+- Starting OmniGraft again while it is just ending now waits and opens it.
+- Fixed: a question of Claude Code or Codex could be missed in OmniGraft if answering them there was turned off and on again quickly. They still asked it themselves.
+
 ## 0.7.2
 
 - See what takes the space: **Settings > Storage** shows it by account and by kind, and deletes caches that the apps make again by themselves. Sign-ins, conversations and settings stay, and nothing goes while the app is open.

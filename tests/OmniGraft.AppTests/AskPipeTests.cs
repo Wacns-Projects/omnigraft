@@ -44,10 +44,10 @@ public sealed class AskPipeTests : IDisposable
         return Encoding.UTF8.GetString(output.ToArray());
     }
 
-    /// The pipe needs a moment until it is there, and the command doesn't wait for it.
+    /// The pipe needs a moment until it is there, and the command doesn't wait for it. File.Exists would take its place for a moment.
     private async Task Ready()
     {
-        for (var until = DateTime.UtcNow + Wait; !File.Exists(@"\\.\pipe\" + HookCall.PipeName(instance)) && DateTime.UtcNow < until;) await Task.Delay(10);
+        for (var until = DateTime.UtcNow + Wait; !Directory.EnumerateFiles(@"\\.\pipe\").Any(p => p.EndsWith(HookCall.PipeName(instance), StringComparison.OrdinalIgnoreCase)) && DateTime.UtcNow < until;) await Task.Delay(10);
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class AskPipeTests : IDisposable
     public async Task A_session_that_begins_to_wait_a_moment_later_is_asked_about()
     {
         Session("busy");
-        using var pipe = Pipe(new HookAnswer(HookDecision.Allow));
+        using var pipe = new AskPipe(HookCall.PipeName(instance), Me, _ => Task.FromResult<string?>(home), (_, _) => Task.FromResult(new HookAnswer(HookDecision.Allow))) { ToWait = Wait };
         await Ready();
         var call = Call(Asked());
         await Task.Delay(500);
@@ -213,6 +213,17 @@ public sealed class AskPipeTests : IDisposable
             Assert.Equal("", await Call(Asked()));
         }
         Assert.False(asked);
+    }
+
+    [Fact]
+    public async Task The_name_is_free_once_it_is_closed()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            using (Pipe(HookAnswer.None)) await Ready();
+            // Throws while another one has it.
+            using var next = new NamedPipeServerStream(HookCall.PipeName(instance), PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance);
+        }
     }
 
     [Fact]

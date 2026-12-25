@@ -37,9 +37,7 @@ internal partial class TrayIconBox : UserControl
     private void Update()
     {
         if (followed is not { } model) return;
-        Offer(LimitChoice, model.TrayLimitChoices);
-        Offer(StyleChoice, model.TrayStyles);
-        AccountsLine.Visibility = model.HasSeveralIcons ? Visibility.Visible : Visibility.Collapsed;
+        Offer(model);
         AccountsLine.Note = model.TrayAccounts.Count == 0 ? $"The first in the list, at most {MainModel.MostTrayIcons}, unless you choose others" : $"At most {MainModel.MostTrayIcons}";
         PreviewLine.Note = !model.HasSeveralIcons ? "" : "Windows puts new icons behind the arrow beside the clock. Drag them from there onto the taskbar to keep them in sight.";
         var ink = TrayInk.Now;
@@ -47,6 +45,13 @@ internal partial class TrayIconBox : UserControl
         // As many pixels as it gets here, so that it isn't blurred.
         var side = (int)Math.Round(16 * VisualTreeHelper.GetDpi(this).DpiScaleX * TextSize.Scale);
         Preview.ItemsSource = model.TrayIcons.Select(i => new TrayPreview(Picture(i, ink, side), back, i.IsLogo ? ("The OmniGraft logo. " + i.Words).Trim() : i.Words)).ToList();
+    }
+
+    /// Also for the search of Settings, which looks at them while this isn't on screen.
+    internal void Offer(MainModel model)
+    {
+        Offer(LimitChoice, model.TrayLimitChoices);
+        Offer(StyleChoice, model.TrayStyles);
     }
 
     /// Only when they changed, or a list that is open would close.

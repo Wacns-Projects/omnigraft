@@ -48,19 +48,21 @@ internal static class Program
         if (options.Demo) return Run(options, Screenshot.Backend(options.View), null, null);
 
         Mutex only;
-        EventWaitHandle shown;
+        EventWaitHandle shown, answered;
         try
         {
             var name = InstanceName(AccountStore.DefaultRoot);
             only = new Mutex(false, name);
             shown = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Show");
+            answered = new EventWaitHandle(false, EventResetMode.ManualReset, name + ".Shown");
         }
         catch (UnauthorizedAccessException)
         {
             return Fail("OmniGraft is already running as administrator. Quit it from its icon by the clock, then open it again.", false);
         }
         using (only)
-        using (shown) return RunOnce(options, only, shown);
+        using (answered)
+        using (shown) return RunOnce(options, only, shown, answered);
     }
 
     /// A copy with an OMNIGRAFT_HOME of its own must not hand over to the installed one, which shows the real accounts.
@@ -73,20 +75,21 @@ internal static class Program
         ?? throw new GraftException($"There is no {Providers.Label(provider)} account called “{name}” any more. It was renamed or removed. "
             + "Delete this shortcut, then open OmniGraft and create a new one for the account you want.");
 
-    private static int RunOnce(Options options, Mutex only, EventWaitHandle shown)
+    private static int RunOnce(Options options, Mutex only, EventWaitHandle shown, EventWaitHandle answered)
     {
-        bool first;
-        try { first = only.WaitOne(0); }
-        catch (AbandonedMutexException) { first = true; }
-        if (!first)
+        if (!StartTurn.TryTake(only, TimeSpan.Zero))
         {
             // Windows only lets the first copy come forward if this one, which the person started, allows it.
             const int anyProcess = -1;
             AllowSetForegroundWindow(anyProcess);
             if (options.Link is { } link)
-                return LinkPipe.Send(PipeName, link, TimeSpan.FromSeconds(5)) ? 0 : Fail("OmniGraft didn’t answer. Try the link again in a moment.", false);
-            if (!options.Background) shown.Set();
-            return 0;
+            {
+                var isMine = StartTurn.HandOverOrTake(only, () => LinkPipe.Send(PipeName, link, TimeSpan.FromSeconds(1)), StartTurn.Patience);
+                if (isMine is null) return Fail("OmniGraft didn’t answer. Try the link again in a moment.", false);
+                if (isMine == false) return 0;
+            }
+            // One that Windows starts needs no window of the first.
+            else if (!(options.Background ? StartTurn.TryTake(only, StartTurn.Patience) : StartTurn.AskOrTake(only, shown, answered, StartTurn.Patience))) return 0;
         }
         try
         {
@@ -94,7 +97,7 @@ internal static class Program
             // Before any window. An update gives the accounts' shortcuts OmniGraft's own ID, and if its window
             // appears then, Windows puts it under the button of an account that is open. It needs a moment to notice.
             if (backend.RepairShortcuts()) Thread.Sleep(1000);
-            return Run(options, backend, shown, PipeName);
+            return Run(options, backend, shown, PipeName, answered);
         }
         finally { only.ReleaseMutex(); }
     }
@@ -130,7 +133,7 @@ internal static class Program
         return 1;
     }
 
-    private static int Run(Options options, IBackend backend, EventWaitHandle? shown, string? pipe)
+    private static int Run(Options options, IBackend backend, EventWaitHandle? shown, string? pipe, EventWaitHandle? answered = null)
     {
         // Or a picture made while the PC is locked would be empty.
         if (options.Screenshot is not null) AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
@@ -172,7 +175,7 @@ internal static class Program
         }
         // Not in the Startup event: on a busy PC, Windows can deliver what the Application queued while the
         // look is set above. Startup is then over before anybody listens, and no window ever appears.
-        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, shown, pipe, options.Link));
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, shown, pipe, options.Link, answered));
         return app.Run();
     }
 }
@@ -187,6 +190,7 @@ internal sealed class Session
     private readonly MainWindow window;
     private readonly Tray tray;
     private readonly TrayPanel panel;
+    private readonly WindowKeeper keeper;
 
     /// The main window with its dialogs, and the panel by the clock. Whoever uses one of them needn't be told about limits.
     internal static bool ShowsLimits(Window one, Window main, Window panel) => one == main || one == panel || one.Owner == main;
@@ -196,10 +200,12 @@ internal sealed class Session
     private AskWindow? question;
     private string? asksAt, saysAt;
 
-    public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link)
+    public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered)
     {
         (this.app, this.model) = (app, model);
-        window = new MainWindow(model);
+        window = new MainWindow(model) { Quit = Quit };
+        keeper = new(window, model) { HasIcon = () => tray!.IsThere };
+        window.ComeBackTo(model.Settings.LastPage);
         // Told to every window when Explorer has started again, also to a hidden one.
         var again = RegisterWindowMessage("TaskbarCreated");
         System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle())?.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
@@ -217,7 +223,7 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); return Task.CompletedTask; });
         app.Exit += (_, _) => key.Dispose();
         app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); };
-        app.SessionEnding += (_, _) => { quitting = true; model.ClaudeUpdates.Stop(); };
+        app.SessionEnding += (_, _) => { quitting = true; keeper.Remember(); model.ClaudeUpdates.Stop(); };
         app.DispatcherUnhandledException += (_, e) =>
         {
             e.Handled = true;
@@ -225,10 +231,10 @@ internal sealed class Session
         };
         window.Closing += (_, e) =>
         {
-            if (quitting) return;
+            if (quitting) { keeper.Remember(); return; }
             e.Cancel = true;
-            window.Hide();
-            if (model.Settings.ToldAboutTray) return;
+            if (!keeper.Close()) { Quit(); return; }
+            if (model.Settings.ToldAboutTray || window.IsVisible || model.IsUpdating) return;
             model.Settings.ToldAboutTray = true;
             model.SaveSettings();
             tray.Tell("OmniGraft is still running", "Open it from its icon by the clock. To stop it, right-click the icon and choose Quit.");
@@ -287,8 +293,9 @@ internal sealed class Session
         panel.IsVisibleChanged += async (_, _) => { if (panel.IsVisible && model.ShowsList) await model.WindowShownAsync(); };
 
         if (shown is not null)
-            ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(Show), null, Timeout.Infinite, executeOnlyOnce: false);
-        if (!background) Show();
+            ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(() => ShowWhenAsked(answered)), null, Timeout.Infinite, executeOnlyOnce: false);
+        if (WindowKeeper.ShowsAtStart(background, model.Settings)) Show();
+        Every(TimeSpan.FromMinutes(1), () => { keeper.LookForIcon(); return Task.CompletedTask; });
         MiniWindow.Follow(model, () => quitting);
         loaded = model.LoadAsync();
         _ = Start();
@@ -355,11 +362,14 @@ internal sealed class Session
         timer.Start();
     }
 
-    private void Show()
+    private void Show() => keeper.Show();
+
+    /// No answer while it is ending, so that the one that asks takes over.
+    private void ShowWhenAsked(EventWaitHandle? answered)
     {
-        window.Show();
-        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Activate();
+        if (quitting) return;
+        Show();
+        answered?.Set();
     }
 
     private async Task OpenAsync(ChatLink link)
@@ -445,7 +455,7 @@ internal static class Screenshot
         }
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "palette" or "palette-typed" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => new KeysDialog(model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
             "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
@@ -532,6 +542,24 @@ internal static class Screenshot
         var page = (SettingsPage)window.Go(Place.Settings);
         page.Choose(category(page));
         return window;
+    }
+
+    private static MainWindow Searched(MainWindow window, string words, bool go = false)
+    {
+        var page = (SettingsPage)window.Go(Place.Settings);
+        page.SearchBox.Text = words;
+        if (go) window.ContentRendered += (_, _) => page.Go(page.Find(words)[0].Setting);
+        return window;
+    }
+
+    private static PaletteWindow Asked(MainWindow window, string view)
+    {
+        // Until its settings are bound, they have no names.
+        window.Dispatcher.Invoke(() => { window.MakePalette(); }, DispatcherPriority.Send);
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        var palette = window.MakePalette();
+        palette.Box.Text = view switch { "palette-typed" => "work", "palette-nothing" => "printer", _ => "" };
+        return palette;
     }
 
     private static MainWindow Shown(MainWindow window, Place place) { window.Go(place); return window; }

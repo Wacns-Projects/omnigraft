@@ -49,6 +49,7 @@ internal partial class MainWindow : Window
     public MainWindow(MainModel model)
     {
         this.model = model;
+        Confirm = question => MessageBox.Show(this, question, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
         DataContext = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
@@ -60,17 +61,27 @@ internal partial class MainWindow : Window
         SizeChanged += (_, _) => Fit();
         Menu.ItemsSource = places;
         ShowPlaces();
-        model.PropertyChanged += (_, _) => { if (!model.ShowConversations) CloseChats(); ShowPlaces(); LookIfShown(); };
+        model.PropertyChanged += (_, _) => { if (!model.ShowConversations) CloseChats(); ShowPlaces(); LookIfShown(); GoBack(); };
         model.AgentAlerts.WaitingChanged += ShowWaiting;
         model.AgentAlerts.IsShown = IsMenuShown;
-        IsVisibleChanged += (_, _) => LookIfShown();
+        IsVisibleChanged += (_, _) => { LookIfShown(); GoBack(); };
         StateChanged += (_, _) => LookIfShown();
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
         PreviewKeyDown += (_, e) =>
         {
-            var at = e.Key - Key.D1;
-            if (Keyboard.Modifiers != ModifierKeys.Control || at < 0 || at >= places.Count || !places[at].IsReady) return;
+            // Exactly Ctrl, as Ctrl+Alt is the AltGr that types signs.
+            if (Keyboard.Modifiers != ModifierKeys.Control) return;
+            var key = KeyList.Of(e);
+            // A box that takes a combination says itself what is wrong with this one.
+            if (key == Key.K && model.UsageKey.Choosing is null)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) FindOrDo();
+                return;
+            }
+            var at = key - Key.D1;
+            if (at < 0 || at >= places.Count || !places[at].IsReady) return;
             e.Handled = true;
             GoTo(places[at].Place);
         };
@@ -190,10 +201,41 @@ internal partial class MainWindow : Window
     private void Open(Place place)
     {
         var page = PageOf(place);
-        at = place;
+        (at, wished) = (place, null);
         if (page == Page) return;
         if (Page is not null) Page.Visibility = Visibility.Collapsed;
         (Page = page).Visibility = Visibility.Visible;
+    }
+
+    /// The page of the last time. It waits until the window and the accounts are there, and for nobody who goes elsewhere meanwhile.
+    internal void ComeBackTo(string page)
+    {
+        if (!Enum.GetNames<Place>().Contains(page)) return;
+        wished = Enum.Parse<Place>(page);
+        GoBack();
+    }
+
+    private Place? wished;
+    private void GoBack() { if (wished is { } place && IsVisible && model.ShowsList) { wished = null; Go(place); } }
+    internal string PageNow => (wished ?? at).ToString();
+
+    /// Set by the running app. A picture or a test can't be quit.
+    public Action? Quit { get; init; }
+    /// For the palette, where it is only a word away.
+    internal Func<string, bool> Confirm { get; init; }
+
+    internal IReadOnlyList<MenuPlace> PlacesNow => places;
+    internal SettingsPage SettingsHere => (SettingsPage)PageOf(Place.Settings);
+    internal PaletteWindow MakePalette() => new(new PaletteLines(this, model));
+
+    private void FindOrDo()
+    {
+        var palette = MakePalette();
+        palette.Owner = this;
+        OnScreen.Centre(palette, this);
+        palette.ShowDialog();
+        // Only now, as it can ask something in a dialog of its own.
+        palette.Chosen?.Go();
     }
 
     private AppPage PageOf(Place place)
@@ -214,9 +256,9 @@ internal partial class MainWindow : Window
         return page;
     }
 
-    private void AddAccount(object sender, RoutedEventArgs e) { GoTo(Place.Accounts); Accounts.Add(); }
+    internal void AddAccount(object sender, RoutedEventArgs e) { GoTo(Place.Accounts); Accounts.Add(); }
 
-    private async void ShowNews(object sender, RoutedEventArgs e)
+    internal async void ShowNews(object sender, RoutedEventArgs e)
     {
         if (model.NewsPage is { } page)
         {

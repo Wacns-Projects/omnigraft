@@ -1,0 +1,214 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Interop;
+using OmniGraft.Core;
+using Forms = System.Windows.Forms;
+
+namespace OmniGraft.App;
+
+/// <summary>Where the window was: its corner in real pixels, and its size in the units of WPF, as screens may be scaled differently.
+/// For one that filled the screen, it is the place it goes back to.</summary>
+internal sealed record WindowPlace(int Left, int Top, double Width, double Height, bool IsMaximized = false)
+{
+    /// Of the screen it was on. The size times this is the size in real pixels.
+    public double Scale { get; init; } = 1;
+    /// The screens it was on, as ScreenNow.Name has them.
+    public string On { get; init; } = "";
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ScreenBox Box => new(Left, Top, (int)Math.Round(Width * Scale), (int)Math.Round(Height * Scale));
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsUsable => Math.Abs((long)Left) < 1_000_000 && Math.Abs((long)Top) < 1_000_000 && Width is > 0 and < 20_000 && Height is > 0 and < 20_000 && Scale is >= 0.5 and <= 10 && On is not null;
+}
+
+/// <summary>A screen that is there: the part of it that the taskbar leaves free, and how large Windows draws on it.</summary>
+internal sealed record ScreenNow(ScreenBox Area, double Scale)
+{
+    public ScreenBox Whole { get; init; } = Area;
+    /// Another one after its place, size or scale changed.
+    public string Name => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Whole.Left} {Whole.Top} {Whole.Width} {Whole.Height} {Scale}");
+
+    /// The main one first.
+    public static IReadOnlyList<ScreenNow> All() => [.. Forms.Screen.AllScreens.OrderByDescending(s => s.Primary).Select(s => new ScreenNow(Of(s.WorkingArea), ScaleOf(s.Bounds)) { Whole = Of(s.Bounds) })];
+
+    private static ScreenBox Of(System.Drawing.Rectangle r) => new(r.Left, r.Top, r.Width, r.Height);
+
+    private static double ScaleOf(System.Drawing.Rectangle screen)
+    {
+        const uint nearest = 2;
+        return GetDpiForMonitor(MonitorFromPoint(new(screen.Left + screen.Width / 2, screen.Top + screen.Height / 2), nearest), 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1;
+    }
+
+    [DllImport("user32.dll")] private static extern nint MonitorFromPoint(System.Drawing.Point point, uint otherwise);
+    [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
+}
+
+/// <summary>Shows and hides the main window, on a screen that is there, and never without a way back.</summary>
+internal sealed class WindowKeeper
+{
+    private readonly MainWindow window;
+    private readonly MainModel model;
+    private readonly double leastWidth, leastHeight;
+    /// How it was before it went to the taskbar.
+    private WindowState before = WindowState.Normal;
+    private bool wasShown, wasMissing;
+    /// The screens it was on when it went away.
+    private string on = "";
+    /// The X was pressed while an update was being prepared.
+    private bool endsAfterUpdate;
+
+    public WindowKeeper(MainWindow window, MainModel model)
+    {
+        (this.window, this.model, leastWidth, leastHeight) = (window, model, window.MinWidth, window.MinHeight);
+        window.StateChanged += (_, _) => { if (window.WindowState != WindowState.Minimized) before = window.WindowState; else on = Place()?.On ?? on; };
+        // Hidden, nobody would see why there is no new version.
+        model.UpdateAnswered += () => { if (endsAfterUpdate && model.UpdateFailed) Show(); };
+    }
+
+    /// Whether the icon by the clock is there to click.
+    public Func<bool> HasIcon { get; init; } = () => true;
+    public Func<IReadOnlyList<ScreenNow>> Screens { get; init; } = ScreenNow.All;
+
+    /// Windows starts it with an option that says so. Somebody who starts it by hand wants to see it.
+    public static bool ShowsAtStart(bool byWindows, Settings settings) => !byWindows || settings.ShowAtSignIn;
+
+    public void Show()
+    {
+        var (first, wasAway) = (!wasShown, !window.IsVisible || window.WindowState == WindowState.Minimized);
+        if (first) PlaceAsBefore();
+        (wasShown, endsAfterUpdate) = (true, false);
+        window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = before;
+        window.Activate();
+        if (window.WindowState != WindowState.Normal || !wasAway) return;
+        // Windows can change its size as it comes on a screen with another scale. Later on, its screen can be gone.
+        if (first && model.Settings.WindowPlace is { } saved) Put(saved);
+        else if (!first && Place() is { } now && now with { On = on } is var left && !CanStay(left, Screens())) Put(left);
+    }
+
+    /// The X was pressed. False when that is to end OmniGraft.
+    public bool Close()
+    {
+        Remember();
+        on = Place()?.On ?? "";
+        // An update that is being prepared ends OmniGraft itself. Ending it now would lose the update.
+        endsAfterUpdate = model.Settings.QuitOnClose && model.IsUpdating;
+        if (model.Settings.QuitOnClose && !endsAfterUpdate) return false;
+        // Without its icon nobody could get it back, so it stays in the taskbar.
+        if (HasIcon()) window.Hide(); else window.WindowState = WindowState.Minimized;
+        return true;
+    }
+
+    /// Called every minute. Explorer takes the icon away while it starts anew, so once isn't enough.
+    public void LookForIcon()
+    {
+        var isLost = !window.IsVisible && !HasIcon();
+        (var show, wasMissing) = (isLost && wasMissing, isLost && !wasMissing);
+        if (!show) return;
+        if (!wasShown) PlaceAsBefore();
+        wasShown = true;
+        window.WindowState = WindowState.Minimized;
+        var activates = window.ShowActivated;
+        window.ShowActivated = false;
+        window.Show();
+        window.ShowActivated = activates;
+        // Windows never saw it fill the screen, and would open it from the taskbar at its normal size.
+        if (before != WindowState.Maximized) return;
+        const int minimizedWithoutFocus = 7, toMaximized = 2;
+        var (handle, placement) = (new WindowInteropHelper(window).Handle, new Placement { Length = Marshal.SizeOf<Placement>() });
+        if (!GetWindowPlacement(handle, ref placement)) return;
+        (placement.Flags, placement.Show) = (placement.Flags | toMaximized, minimizedWithoutFocus);
+        SetWindowPlacement(handle, ref placement);
+    }
+
+    /// Saves its place and page. Before it was shown for the first time, it has none.
+    public void Remember()
+    {
+        if (!wasShown) return;
+        var place = Place();
+        if (place == model.Settings.WindowPlace && window.PageNow == model.Settings.LastPage) return;
+        (model.Settings.WindowPlace, model.Settings.LastPage) = (place, window.PageNow);
+        model.SaveSettings();
+    }
+
+    private WindowPlace? Place()
+    {
+        if (window.WindowState == WindowState.Normal) { var now = Now(); return Of(now, window.ActualWidth, window.ActualHeight, false); }
+        var bounds = window.RestoreBounds;
+        if (bounds.IsEmpty) return model.Settings.WindowPlace;
+        var scale = Scale();
+        var box = new ScreenBox((int)Math.Round(bounds.Left * scale), (int)Math.Round(bounds.Top * scale), (int)Math.Round(bounds.Width * scale), (int)Math.Round(bounds.Height * scale));
+        var isMaximized = before == WindowState.Maximized;
+        // It fills the screen it is on now, also when it was moved there meanwhile.
+        if (window.WindowState == WindowState.Maximized && Now().On(Areas()) is var screen && screen != box.On(Areas())) box = box with { Left = screen.Left, Top = screen.Top };
+        return Of(box, bounds.Width, bounds.Height, isMaximized);
+    }
+
+    private WindowPlace Of(ScreenBox box, double width, double height, bool isMaximized) => new(box.Left, box.Top, width, height, isMaximized)
+    {
+        Scale = Scale(), On = string.Join(';', Screens().Where(s => s.Whole.And(box) is { Width: > 0, Height: > 0 }).Select(s => s.Name)),
+    };
+
+    private IReadOnlyList<ScreenBox> Areas() => [.. Screens().Select(s => s.Area)];
+
+    private void PlaceAsBefore()
+    {
+        if (model.Settings.WindowPlace is not { } saved) return;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        Put(saved);
+        if (saved.IsMaximized) window.WindowState = before = WindowState.Maximized;
+    }
+
+    /// Its screens are as they were, and enough of its title bar is on one of them to take hold of it. So it can also reach over two screens or an edge.
+    private static bool CanStay(WindowPlace place, IReadOnlyList<ScreenNow> screens)
+    {
+        const int title = 32, hold = 100;
+        if (place.On.Length == 0 || place.On.Split(';').Except(screens.Select(s => s.Name)).Any()) return false;
+        return screens.Any(s => (place.Box with { Height = (int)(title * s.Scale) }).And(s.Area) is var bar && bar.Height >= title * s.Scale / 2 && bar.Width >= hold * s.Scale);
+    }
+
+    /// Wholly on the screen that has most of it, or else the nearest, and as large there as it was, but no larger than that screen.
+    private ScreenBox Moved(WindowPlace place, IReadOnlyList<ScreenNow> screens)
+    {
+        var area = place.Box.On([.. screens.Select(s => s.Area)]);
+        var (room, scale) = (Room(area, screens), screens.First(s => s.Area == area).Scale);
+        return new ScreenBox(place.Left, place.Top, (int)Math.Round(Math.Max(place.Width, leastWidth) * scale), (int)Math.Round(Math.Max(place.Height, leastHeight) * scale)).Inside(room);
+    }
+
+    /// In real pixels, because the screens may be scaled differently.
+    private void Put(WindowPlace place)
+    {
+        var handle = new WindowInteropHelper(window).EnsureHandle();
+        const uint keepSize = 0x1, keepOrderAndFocus = 0x4 | 0x10;
+        var screens = Screens();
+        var box = CanStay(place, screens) ? place.Box : Moved(place, screens);
+        // It takes the scale of the screen it is on, so it goes there first.
+        SetWindowPos(handle, 0, box.Left, box.Top, 0, 0, keepSize | keepOrderAndFocus);
+        var (room, scale) = (Room(box.On([.. screens.Select(s => s.Area)]), screens), Scale());
+        (window.MinWidth, window.MinHeight) = (Math.Min(leastWidth, room.Width / scale), Math.Min(leastHeight, room.Height / scale));
+        (window.Width, window.Height) = (box.Width / scale, box.Height / scale);
+        window.UpdateLayout();
+        SetWindowPos(handle, 0, box.Left, box.Top, box.Width, box.Height, keepOrderAndFocus);
+    }
+
+    /// The frame of a window goes on at the sides and below where it can't be seen, so one beside the edge of a screen is a little beyond it.
+    private static ScreenBox Room(ScreenBox area, IReadOnlyList<ScreenNow> screens)
+    {
+        const int frame = 32, padding = 92;
+        var dpi = (uint)Math.Round(96 * screens.First(s => s.Area == area).Scale);
+        var unseen = Math.Max(0, GetSystemMetricsForDpi(frame, dpi) + GetSystemMetricsForDpi(padding, dpi) - 1);
+        return new(area.Left - unseen, area.Top, area.Width + 2 * unseen, area.Height + unseen);
+    }
+
+    private double Scale() => GetDpiForWindow(new WindowInteropHelper(window).EnsureHandle()) / 96.0;
+    private ScreenBox Now() => GetWindowRect(new WindowInteropHelper(window).Handle, out var r) ? new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : default;
+
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct Placement { public int Length, Flags, Show, MinLeft, MinTop, MaxLeft, MaxTop; public Rect Normal; }
+    [DllImport("user32.dll")] private static extern bool GetWindowPlacement(nint window, ref Placement placement);
+    [DllImport("user32.dll")] private static extern bool SetWindowPlacement(nint window, ref Placement placement);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
+    [DllImport("user32.dll")] private static extern int GetSystemMetricsForDpi(int what, uint dpi);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+}

@@ -30,10 +30,13 @@ internal sealed class AskPipe : IDisposable
     private readonly HashSet<Task> open = [];
     /// What Codex asked already, with the oldest first. Only in memory.
     private readonly OrderedDictionary<string, bool> known = [];
+    private readonly Task listens;
     private CancellationTokenSource round = new();
 
     /// Another program has the name, so nothing can be asked here.
     public bool IsTaken { get; private set; }
+    /// How long a session has to say that it waits. Tests on a slow PC need more.
+    internal TimeSpan ToWait { get; init; } = Patience;
     /// This question couldn't be taken, and why. Called on another thread.
     public event Action<HookRequest, string>? Arrived;
 
@@ -42,7 +45,7 @@ internal sealed class AskPipe : IDisposable
     public AskPipe(string name, string helper, Func<HookRequest, Task<string?>> homeOf, Func<Asked, CancellationToken, Task<HookAnswer>> ask, Func<NamedPipeServerStream, string, string, bool>? isCodex = null)
     {
         (this.name, this.helper, this.homeOf, this.ask, this.isCodex) = (name, helper, homeOf, ask, isCodex ?? ((pipe, home, session) => HookCall.CodexOf(pipe, helper, home, session) is not null));
-        _ = Task.Run(ListenAsync);
+        listens = Task.Run(ListenAsync);
     }
 
     private async Task ListenAsync()
@@ -125,7 +128,7 @@ internal sealed class AskPipe : IDisposable
         ClaudeSession? Now() => ClaudeSession.Of(home, process, started) is { } its && its.Id == request.Session && its.Waits ? its : null;
         // It is written a moment before the hook is called. One that never waits, as in a script, would only be held up.
         var session = Now();
-        for (var until = DateTime.UtcNow + Patience; session is null && DateTime.UtcNow < until; session = Now()) await Task.Delay(Between, gone.Token);
+        for (var until = DateTime.UtcNow + ToWait; session is null && DateTime.UtcNow < until; session = Now()) await Task.Delay(Between, gone.Token);
         if (session is null) return Back("Claude Code wasn’t waiting for an answer.");
 
         _ = WatchAsync(() => Now() == session, gone);
@@ -191,5 +194,7 @@ internal sealed class AskPipe : IDisposable
     {
         closed.Cancel();
         HandBack();
+        // The name is free only then, and the next one couldn't have it before.
+        try { listens.Wait(Patience); } catch (AggregateException) { }
     }
 }

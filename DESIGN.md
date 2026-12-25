@@ -19,6 +19,8 @@ Decide the place before building. A feature without a fitting group gets a new g
 - **Something to do with one account** goes in the list in `AccountsPage.MakeActions`, with a group: Open, Limits, Account, Arrange or Remove. It is then in the menu and in the details pane by itself.
 - **A choice for one account** goes in a dialog of its own from that list, such as **Terminal options…**, and what holds for all accounts in Settings. Each names the other place.
 - **A choice** goes in one category of Settings, on a line with a name, a short explanation and its control on the right.
+- **A setting is found by its words.** The search reads the settings page itself, so every choice stands in a `SettingLine`. What people may call it, and the line doesn't say, goes in `Words`.
+- **The palette** (Ctrl+K) has the pages, the settings, the accounts and what can be done with them, under the names of the buttons. An action of an account is in it by itself, one of the whole app is added in `PaletteLines.Commands`. What ends the app asks first and comes after everything that fits as well (`IsLast`). It is only a second way: nothing is found there alone.
 - **A new page** needs a question of its own that people ask often. Otherwise it is a tab, a card or a dialog of an existing page.
 - **A dialog** is for one task that is finished and closed. Never for looking something up often.
 - **The bar over other apps** is only for something the person does in another app at that moment, such as dictation. News belongs in a notification.
@@ -73,6 +75,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 | | `SettingLine` | One choice: a name with its key, a short note, and the control on the right. `Below` is for what needs the full width |
 | | `Switch` (a check box) | A choice that is on or off and counts at once. It also says On or Off |
 | | `Choice` | One of a few values, on a settings line. `TokensPage.xaml` has one of its own for its filters |
+| `Finding.xaml`, `Finding.cs` | `FoundList`, `FindList` | What fits the words in a box above it: a name, its place, and why it fits when neither says so: the choice, sentence, button or tag with the word, or the other word itself. The keyboard stays in the box, the arrows choose, and Enter goes there when it is let go. A screen reader always hears the chosen line |
 | `TagChips.cs` | `TagChips` | The person's own tags, on one line |
 | `Cards.xaml` | `Card` | A group in a dialog, in the panel near the clock or under Subscriptions |
 | | `CardRow`, `CardRowLine` | A list whose rows look like one card together |
@@ -109,7 +112,9 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 
 ## Keyboard, screen reader and movement
 
-- Everything works with the keyboard. Ctrl+1 to Ctrl+6 open the places of the menu, F5 reads again, Escape closes what was opened last.
+- Everything works with the keyboard. Ctrl+1 to Ctrl+6 open the places of the menu, F5 reads again, Ctrl+F goes to the search of the page, Ctrl+K opens the palette, Escape clears a search or closes what was opened last.
+- A new key goes in `KeyList`, which people can open from Settings and the palette. It lists only keys that do something now. It is compared with `KeyList.Of`, never with the letter that is typed, so that it also works with a Russian or Arabic keyboard. Ctrl+Alt is never used inside a window, because it is AltGr.
+- What a search led to has a frame in the accent colour for two and a half seconds. It lies over the line, so nothing moves, and it neither fades nor blinks.
 - Buttons with only a picture have a name and a tooltip. Titles have their heading level. News is read out once.
 - Movement only shows what changed, lasts at most a quarter of a second, and stops when Windows' animations are off.
 
