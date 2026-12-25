@@ -21,6 +21,8 @@ internal sealed class AppLine(MainModel model, Provider app) : Observable
     public string ShowSpoken => $"Show {Providers.Label(app)}";
     public string UpSpoken => $"Move {Providers.Label(app)} up";
     public string DownSpoken => $"Move {Providers.Label(app)} down";
+    /// The search of Settings finds the line by this.
+    public override string ToString() => Label;
     public void Moved() => Changed("");
 }
 
@@ -37,6 +39,7 @@ internal partial class SettingsPage : AppPage
 {
     private readonly MainModel model;
     private readonly ObservableCollection<AppLine> apps;
+    private CategoryLine? chosen;
 
     public SettingsPage(MainModel model)
     {
@@ -44,6 +47,7 @@ internal partial class SettingsPage : AppPage
         DataContext = model;
         (Title, Wanted, Least) = ("Settings", new(860, 760), new(360, 320));
         InitializeComponent();
+        StartSearch();
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
@@ -59,36 +63,47 @@ internal partial class SettingsPage : AppPage
     }
 
     /// The category on screen.
-    internal SettingCategory Category => ((CategoryLine)CategoryList.SelectedItem).Part;
+    internal SettingCategory Category => chosen!.Part;
 
     internal void Choose(SettingCategory category) => CategoryList.SelectedItem = CategoryList.Items.Cast<CategoryLine>().First(c => c.Part == category);
 
     private void CategoryChosen(object sender, SelectionChangedEventArgs e)
     {
         // The choices inside a category send this event up as well.
-        if (((Selector)sender).SelectedItem is not CategoryLine chosen) return;
+        if (((Selector)sender).SelectedItem is not CategoryLine line) return;
         Keep();
+        var isOther = chosen != line;
+        chosen = line;
+        SearchBox.Clear();
         CategoryList.SelectedItem = CategoryChoice.SelectedItem = chosen;
         foreach (var part in Categories.Children.OfType<SettingCategory>()) part.Visibility = part == chosen.Part ? Visibility.Visible : Visibility.Collapsed;
-        Scroller.ScrollToTop();
+        if (isOther) Scroller.ScrollToTop();
     }
 
-    private bool IsNarrow => CategoryChoice.Visibility == Visibility.Visible;
+    private bool IsNarrow => CategoryList.Visibility != Visibility.Visible;
 
     private void Fit()
     {
         var narrow = ActualWidth < 720;
         if (narrow == IsNarrow) return;
         var hadKeyboard = (narrow ? (UIElement)CategoryList : CategoryChoice).IsKeyboardFocusWithin;
-        CategoryChoice.Visibility = narrow ? Visibility.Visible : Visibility.Collapsed;
+        CategoryChoice.Visibility = narrow && !IsSearching ? Visibility.Visible : Visibility.Collapsed;
+        // Beside the title and above the settings, or on a line of its own.
+        Grid.SetRow(SearchPart, narrow ? 1 : 0);
+        Grid.SetColumn(SearchPart, narrow ? 0 : 1);
+        Grid.SetColumnSpan(SearchPart, narrow ? 2 : 1);
+        SearchPart.Margin = narrow ? new(0, 10, 0, 0) : new(24, 0, 0, 0);
+        TitleColumn.MinWidth = narrow ? 0 : 196;
         CategoryList.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
         if (hadKeyboard) { UpdateLayout(); TakeKeyboard(); }
     }
 
     public override void TakeKeyboard()
     {
-        if (IsNarrow) CategoryChoice.Focus();
-        else if (CategoryList.ItemContainerGenerator.ContainerFromItem(CategoryList.SelectedItem) is ListBoxItem item) item.Focus();
+        // The categories are away or without a choice then, and the arrows go through what was found.
+        if (IsSearching) SearchBox.Focus();
+        else if (IsNarrow) CategoryChoice.Focus();
+        else if (CategoryList.ItemContainerGenerator.ContainerFromItem(chosen) is ListBoxItem item) item.Focus();
         else CategoryList.Focus();
     }
 

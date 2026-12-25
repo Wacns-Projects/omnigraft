@@ -19,8 +19,10 @@ internal sealed class UsageKey(Settings settings, Action save) : Observable
 
     public string Text => IsOn ? settings.UsageKey : "None";
     public bool IsOn => settings.UsageKey.Length > 0;
-    public string State { get => field ?? (IsOn ? Works : Off); private set { field = value; Changed(""); } }
-    private string Works => $"{settings.UsageKey} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more.";
+    /// Windows has it, and no other program does.
+    public bool Works => IsOn && works;
+    public string State { get => field ?? (IsOn ? WorksNow : Off); private set { field = value; Changed(""); } }
+    private string WorksNow => $"{settings.UsageKey} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more.";
 
     public void Start(Func<KeyCombination?, string?> from)
     {
@@ -34,13 +36,13 @@ internal sealed class UsageKey(Settings settings, Action save) : Observable
         if (works || KeyCombination.Parse(settings.UsageKey) is not { } key) return;
         var problem = take(key);
         works = problem is null;
-        var state = works ? Works : $"{key} doesn’t work now. {problem} OmniGraft keeps trying.";
+        var state = works ? WorksNow : $"{key} doesn’t work now. {problem} OmniGraft keeps trying.";
         if (state != State) State = state;
     }
 
     public void Choose(KeyCombination key)
     {
-        if (works && key.ToString() == settings.UsageKey) { State = Works; return; }
+        if (works && key.ToString() == settings.UsageKey) { State = WorksNow; return; }
         if ((key.Problem ?? take(key)) is { } problem)
         {
             State = problem + (key.Problem is null ? " Press another combination." : "") + (works ? $" {settings.UsageKey} still works." : "");
@@ -48,7 +50,7 @@ internal sealed class UsageKey(Settings settings, Action save) : Observable
         }
         (settings.UsageKey, works) = (key.ToString(), true);
         save();
-        State = Works;
+        State = WorksNow;
     }
 
     /// Windows gives the key for dictation to nobody else, so the box doesn't see it. False when no combination is being chosen.

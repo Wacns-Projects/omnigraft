@@ -20,8 +20,14 @@ public readonly record struct ScreenBox(int Left, int Top, int Width, int Height
         return new(Math.Clamp(Left, screen.Left, screen.Right - width), Math.Clamp(Top, screen.Top, screen.Bottom - height), width, height);
     }
 
-    private static long Shared(ScreenBox a, ScreenBox b) =>
-        (long)Math.Max(0, Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left)) * Math.Max(0, Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top));
+    /// The part that both have, without a size when there is none.
+    public ScreenBox And(ScreenBox other)
+    {
+        var (left, top) = (Math.Max(Left, other.Left), Math.Max(Top, other.Top));
+        return new(left, top, Math.Max(0, Math.Min(Right, other.Right) - left), Math.Max(0, Math.Min(Bottom, other.Bottom) - top));
+    }
+
+    private static long Shared(ScreenBox a, ScreenBox b) => a.And(b) is var both ? (long)both.Width * both.Height : 0;
 
     private static long Apart(ScreenBox a, ScreenBox b)
     {

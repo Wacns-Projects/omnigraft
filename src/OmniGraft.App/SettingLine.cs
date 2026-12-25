@@ -31,12 +31,14 @@ internal sealed class SettingCard : ItemsControl
 /// <summary>One setting: its name and a short explanation, its control as the content, and what needs the whole width below them.
 /// A new one is this, inside a SettingCard of its category in SettingsPage.xaml:
 /// &lt;local:SettingLine Text="_Name" Note="Short explanation" IsEnabled="{Binding …}">&lt;CheckBox Style="{StaticResource Switch}" IsChecked="{Binding …}" />&lt;/local:SettingLine>
+/// The search of Settings finds it by itself. Words="…" adds what people may call it.
 /// The name and the explanation are also told to a screen reader, unless the control has its own.</summary>
 internal sealed class SettingLine : ContentControl
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(SettingLine), new("")),
         NoteProperty = DependencyProperty.Register(nameof(Note), typeof(string), typeof(SettingLine), new("")),
         BelowProperty = DependencyProperty.Register(nameof(Below), typeof(object), typeof(SettingLine), new(null, (d, e) => ((SettingLine)d).BelowChanged(e.OldValue, e.NewValue))),
+        IsFoundProperty = DependencyProperty.Register(nameof(IsFound), typeof(bool), typeof(SettingLine)),
         ControlProperty = DependencyProperty.Register(nameof(Control), typeof(FrameworkElement), typeof(SettingLine), new(null, (d, _) => ((SettingLine)d).Join()));
 
     private FrameworkElement? words;
@@ -45,11 +47,15 @@ internal sealed class SettingLine : ContentControl
     /// With the letter that Alt goes with.
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public string Note { get => (string)GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+    /// Other words that people would type to find it. The search knows its name, explanation and choices by itself.
+    public string Words { get; set; } = "";
+    /// Has a frame, as the search has just led here.
+    public bool IsFound { get => (bool)GetValue(IsFoundProperty); set => SetValue(IsFoundProperty, value); }
     public object? Below { get => GetValue(BelowProperty); set => SetValue(BelowProperty, value); }
     /// The control that the name belongs to. Only needed when the content is more than that control.
     public FrameworkElement? Control { get => (FrameworkElement?)GetValue(ControlProperty); set => SetValue(ControlProperty, value); }
 
-    private FrameworkElement? Named => Control ?? Content as System.Windows.Controls.Control;
+    internal FrameworkElement? Named => Control ?? Content as System.Windows.Controls.Control;
 
     public override void OnApplyTemplate()
     {

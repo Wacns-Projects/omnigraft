@@ -310,7 +310,9 @@ internal sealed class FakeBackend : IBackend
     public Task<string?> FindUpdate() { UpdateChecks++; return CheckAnswer?.Task ?? Task.FromResult(NewVersion); }
     public TaskCompletionSource<string?>? CheckAnswer { get; set; }
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => ++Downloads > 0 && UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
-    public void InstallUpdateAfterExit() { if (InstallProblem is { } e) throw e; Installing = true; }
+    /// Runs on another thread.
+    public Action? Preparing { get; set; }
+    public void InstallUpdateAfterExit() { Preparing?.Invoke(); if (InstallProblem is { } e) throw e; Installing = true; }
     public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
     public Func<string, string?, IReadOnlyList<AccountOffer>> LookingAtFile { get; set; } = (_, _) => [];
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => LookingAtFile(file, password);

@@ -103,6 +103,26 @@ public sealed class DictationTests : IDisposable
 
     public void Dispose() => Directory.Delete(folder, true);
 
+    [Fact]
+    public async Task The_list_of_keys_has_the_dictation_key_only_while_it_works()
+    {
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        (model.Settings.Dictation.On, model.Settings.Dictation.Model) = (true, SpeechModel.All[0].Id);
+        bool IsListed() => KeyList.Of(model).SelectMany(g => g.Lines).Any(l => l.Keys == $"Hold {model.Settings.Dictation.Key}");
+        // Chosen, but not started.
+        Assert.False(IsListed());
+        var dictation = model.Dictation;
+        dictation.IsSupported = () => true;
+        dictation.Start(desk, microphone, recogniser, new(folder) { Metered = () => false });
+        await dictation.Tidied;
+        Assert.True(IsListed());
+        desk.Taken = true;
+        dictation.Renew();
+        Assert.False(IsListed());
+        dictation.Dispose();
+    }
+
     private Dictation Make(bool supported = true, TimeSpan? mayTake = null, SpeechModels? models = null, bool start = true)
     {
         var made = new Dictation(settings, () => saved++)

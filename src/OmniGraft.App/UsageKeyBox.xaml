@@ -5,7 +5,7 @@
   <UserControl.Resources>
     <ResourceDictionary Source="SettingStyles.xaml" />
   </UserControl.Resources>
-  <local:SettingLine Text="Shortcut key for usage" Control="{Binding ElementName=KeyBox}">
+  <local:SettingLine Text="Shortcut key for usage" Words="hotkey keyboard combination panel" Control="{Binding ElementName=KeyBox}">
     <StackPanel Orientation="Horizontal">
       <TextBox x:Name="KeyBox" Width="184" Text="{Binding Text, Mode=OneWay}" IsReadOnly="True" InputMethod.IsInputMethodEnabled="False" PreviewKeyDown="KeyPressed" GotKeyboardFocus="Entered" LostKeyboardFocus="Left" AutomationProperties.HelpText="{Binding State}" />
       <Button x:Name="OffButton" Content="Turn off" Click="TurnOff" IsEnabled="{Binding IsOn}" Margin="8,0,0,0" AutomationProperties.Name="Turn off the shortcut key for usage" />

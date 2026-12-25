@@ -55,10 +55,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.0 | Your account list | Done |
 | 0.7.1 | Your terminal | Done |
 | 0.7.2 | Space on the disk | Done |
+| 0.7.3 | Find it by typing | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 49 |
-| 0.8 | The app itself | 43 |
+| 0.8 | The app itself | 40 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -430,6 +431,14 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Storage use and cleanup**: Shows how much space accounts take, by account and by kind, deletes caches, and puts folders of removed accounts into the Recycle Bin when it can take them. Says when a sign-in is still in one.
 
+## 0.7.3: Find it by typing
+
+- [x] **Search the settings**: Finds a setting by typing a word of it, also by its choices and its explanation.
+- [x] **Keyboard shortcuts and command palette**: Press Ctrl+K and type what you want to do, or look up every key in a list.
+- [x] **Choose what closing and a tray click do**: Decide whether the X hides or quits the app, and whether a click on its icon opens the panel or the window.
+- [x] **Choose to start hidden or with the window**: Decide whether signing in to Windows opens the window or only the icon near the clock.
+- [x] **Remember the last view and window position**: The window reopens where you left it, with the same page and filter of accounts.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -516,11 +525,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.8: The app itself
 
 - [ ] **Size and grouping of the tray panel**
-- [ ] **Search the settings**: Finds a setting by typing a word of it.
 - [ ] **Sidebar and choice of visible pages** *(partly there)*: Hide or reorder the pages and tray items you do not use. The menu at the side is there.
 - [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
-- [ ] **Remember the last view and window position** *(partly there)*: The window reopens where you left it, with the same filter, and can float on top, be placed on a chosen screen or stay out of the taskbar.
-- [ ] **Keyboard shortcuts and command palette** *(partly there)*: Do things inside the app from the keyboard, or press a shortcut and type what you want to do.
+- [ ] **Place the window your way**: Let it float on top, open on a chosen screen or stay out of the taskbar.
+- [ ] **Change the keyboard shortcuts**: Choose other keys for what the app does.
 - [ ] **Shortcut that opens the app from anywhere**: One key combination shows or hides OmniGraft while you work in another program.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
 - [ ] **Choose when notifications appear, and see past ones** *(partly there)*: Mute the alerts of one app, hide details in them, and look back at a list of earlier alerts.
@@ -532,8 +540,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **High contrast and colour-blind colours**: Offers colours that are easier to tell apart.
 - [ ] **Say when Windows blocks the start**: Tells you if Windows has turned off starting with the PC.
 - [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
-- [ ] **Choose to start hidden or with the window** *(partly there)*: Decide whether signing in to Windows opens the window or only the icon near the clock.
-- [ ] **Choose what closing and a tray click do**: Decide whether the X hides or quits the app, and what a left click on its icon opens.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
 - [ ] **More choices for updates**: Cancel a download, skip a version, choose how often to check, or try test versions.

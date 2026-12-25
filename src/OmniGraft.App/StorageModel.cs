@@ -20,6 +20,8 @@ internal sealed class LeftLine(LeftSpace left) : Observable
     private string FullName => $"folder “{left.Name}” of a removed {Providers.Label(left.App)} account";
     /// The label it stands in takes a single _ for a key.
     public string Name => Wording.Capital(FullName).Replace("_", "__");
+    /// For the search of the settings.
+    public override string ToString() => Name;
     public string Text => string.Join(" ", new[]
     {
         StorageModel.Parts(left.Use) is { Length: > 0 } parts ? parts + "." : left.Use.IsEmpty ? "It is empty." : left.Use.Files > 0 ? "Its files have nothing in them." : "",

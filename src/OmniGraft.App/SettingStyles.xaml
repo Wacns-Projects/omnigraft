@@ -96,6 +96,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="local:SettingLine">
+          <Grid>
           <Border Padding="16,10" MinHeight="56" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
             <StackPanel VerticalAlignment="Center">
               <local:BesideOrBelow>
@@ -109,9 +110,15 @@
               <ContentPresenter Content="{TemplateBinding Below}" />
             </StackPanel>
           </Border>
+          <!-- Over the line, so that nothing moves when it comes and goes. -->
+          <Border x:Name="Frame" BorderThickness="2" CornerRadius="6" Margin="1,2,1,1" BorderBrush="{DynamicResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" Visibility="Hidden" />
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsEnabled" Value="False">
               <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            </Trigger>
+            <Trigger Property="IsFound" Value="True">
+              <Setter TargetName="Frame" Property="Visibility" Value="Visible" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

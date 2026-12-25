@@ -1,0 +1,100 @@
+namespace OmniGraft.App;
+
+/// <summary>All that can be gone to or done by typing it. What is done is what the button with the same name does, with the same questions.</summary>
+internal sealed class PaletteLines(MainWindow window, MainModel model)
+{
+    internal const int Most = 50;
+    /// Everything here is opened or shown, so these words need no explanation.
+    private static readonly string[] Doing = ["go", "open", "show"];
+
+    /// A line with what else finds it: words that stand nowhere on it, and the tags of its account.
+    private sealed record Offer(FoundLine Line, string Words = "", IReadOnlyList<string>? Tags = null);
+
+    /// The first of what fits, the best before the others, and how many fit. A search for the words somewhere else comes last and isn't counted.
+    public (IReadOnlyList<FoundLine> Lines, int Count) For(string text)
+    {
+        var typed = TypedWords.Of(text);
+        if (text.Length == 0)
+        {
+            // The lists of the page get their choices a moment after it is made, which is too late for words that are pasted.
+            _ = window.SettingsHere;
+            return ([.. Pages().Concat(Accounts()).Concat(Commands()).Select(o => o.Line)], 0);
+        }
+        var fits = Pages().Concat(Accounts()).Concat(Commands()).Concat(OfAccounts())
+            .Select(o => (Line: o.Line with { Why = Why(typed, o) }, Rank: TypedWords.Rank(typed, o.Line.Name, o.Line.Place, o.Words + " " + string.Join(' ', o.Tags ?? []))))
+            .Where(l => l.Rank is not null).Select(l => (l.Line, Rank: l.Rank!.Value))
+            .Concat(Settings(typed)).OrderBy(l => l.Rank).ThenBy(l => l.Line.IsLast).Select(l => l.Line).ToList();
+        var lines = fits.Take(Most).ToList();
+        // Only leads to the search there. Reading them takes longer than typing.
+        if (window.PlacesNow.Any(p => p is { Place: Place.Conversations, IsReady: true }))
+            lines.Add(new("\uE8BD", $"Search conversations for “{text}”", "Conversations", () => { if (window.GoTo(Place.Conversations) is ChatsPage page) page.SearchBox.Text = text; }));
+        return (lines, fits.Count);
+    }
+
+    private static string Why(IReadOnlyList<string> typed, Offer offer)
+    {
+        foreach (var word in typed.Where(w => TypedWords.With(w, [offer.Line.Name, offer.Line.Place]) is null))
+        {
+            if (TypedWords.With(word, offer.Tags ?? []) is { } tag) return "#" + tag;
+            if (TypedWords.With(word, offer.Words.Split(' ')) is { } other && !Doing.Contains(other)) return SettingFinder.Other(other);
+        }
+        return "";
+    }
+
+    private IEnumerable<Offer> Pages() => window.PlacesNow.Where(p => p.IsReady)
+        .Select(p => new Offer(new(p.Icon, p.Label, "Page", () => window.GoTo(p.Place)) { Keys = p.Keys }, "go open"));
+
+    private IEnumerable<Offer> Accounts() => !model.ShowsList ? [] : model.Rows.Where(CanOpen)
+        .Select(r => new Offer(new("\uE8A7", r.ActionSpoken, "Accounts", () => { At(r); _ = model.OpenAsync(r); }) { Look = Again(r, () => CanOpen(r)) }, "open show", r.Tags));
+
+    private bool CanOpen(AccountRow row) => row.CanOpen && !row.Busy && model.Groups.First(g => g.Provider == row.Provider).Installed;
+
+    /// All that the menu of an account has.
+    private IEnumerable<Offer> OfAccounts() => !model.ShowsList ? [] : model.Rows.SelectMany(r =>
+        window.Accounts.Actions.Where(a => a.Fits(r)).Select(a => new ActionLine(a, r))
+            .Select(a => new Offer(new(a.Icon, a.Text, r.FullName, () => { At(r); a.Action.Do(r); }) { Keys = a.Keys ?? "", Look = Again(r, () => a.Action.Fits(r)) }, "", r.Tags))
+            .Prepend(new(new("\uE946", "Details", r.FullName, () => { At(r); window.Accounts.Pane.TakeKeyboard(); }) { Look = Again(r, () => true) }, "more limits", r.Tags)));
+
+    /// The palette can be open for long, while the account is removed, renamed or closed elsewhere.
+    private Func<Task<string>> Again(AccountRow row, Func<bool> fits)
+    {
+        var (was, name) = (row.Account, row.FullName);
+        return async () => await model.LookAgainAsync(row, was, name) is { Length: > 0 } problem ? problem
+            : fits() ? "" : $"{name} has changed, and this can’t be done with it now.";
+    }
+
+    /// Shows the account with its details, where the answer to most actions stands.
+    private void At(AccountRow row)
+    {
+        window.GoTo(Place.Accounts);
+        if (model.LeavesOut && !row.IsMatch) model.ShowAll();
+        window.Accounts.Choose(row);
+        window.UpdateLayout();
+    }
+
+    private IEnumerable<Offer> Commands()
+    {
+        const string app = "OmniGraft";
+        if (model.ShowsList)
+        {
+            yield return new(new("\uE72C", "Refresh usage", "Accounts", () => { window.GoTo(Place.Accounts); _ = model.RefreshAsync(asked: true); }) { Keys = "F5" }, "reload update limits all");
+            yield return new(new("\uE710", "Add account", "Accounts", () => window.AddAccount(window, new())) { Keys = "Ctrl+N" }, "new create");
+        }
+        yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini), "small show hide");
+        if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
+        else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
+        yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
+        yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help");
+        if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");
+    }
+
+    private const string QuitQuestion = "Quit OmniGraft?\n\nAccounts that are open stay open. You get no notifications until you open OmniGraft again.";
+
+    private IEnumerable<(FoundLine Line, int Rank)> Settings(IReadOnlyList<string> typed)
+    {
+        // Each of these lines begins with “Settings”, so typing that as well must not lose them. Alone, it is the page.
+        var words = typed.Where(w => w.Length < 3 || !"settings".StartsWith(w, StringComparison.Ordinal)).ToList();
+        var page = window.SettingsHere;
+        return page.Find(string.Join(' ', words.Count > 0 ? words : typed)).Select(f => (page.Line(f, "Settings › ") with { Go = () => { window.Go(Place.Settings); page.Go(f.Setting); } }, f.Rank));
+    }
+}

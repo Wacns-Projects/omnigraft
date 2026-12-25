@@ -48,8 +48,8 @@ internal sealed partial class MainModel
 
     /// Something is left out of the list.
     public bool LeavesOut => filter != Filter.All || tag.Length > 0 || search.Trim().Length > 0;
-    /// Not saved, like the filter. Only accounts with it are shown.
-    public string Tag { get => tag; set { (tag, filter) = (value, Filter.All); Changed(""); Arrange(); } }
+    /// Saved like the filter. Only accounts with it are shown.
+    public string Tag { get => tag; set { (tag, filter) = (value, Filter.All); KeepListed(); Changed(""); Arrange(); } }
 
     /// What the list shows, for one box: the name of a Filter, or # and a tag.
     public string? Shown
@@ -65,11 +65,24 @@ internal sealed partial class MainModel
     {
         var tags = Sorted(Rows);
         // The last account with it is gone, or has it no more.
-        if (tag.Length > 0) tag = tags.FirstOrDefault(t => AccountTags.Same.Equals(t, tag)) ?? "";
+        if (tag.Length > 0)
+        {
+            tag = tags.FirstOrDefault(t => AccountTags.Same.Equals(t, tag)) ?? "";
+            // Or it would come back by itself with an account that gets the tag much later.
+            if (tag.Length == 0 && CanReadTags()) KeepListed();
+        }
         List<Choice<string>> choices = [new("All", "Every account"), new("Open", "Open"), new("Low", "Running low"), new("Plenty", "Plenty left"), new("Attention", "Needs attention"), .. tags.Select(t => new Choice<string>("#" + t, "#" + t))];
         // Made again only for another list, or it would close under the mouse every minute.
         if (!choices.SequenceEqual(ShownChoices)) { ShownChoices = choices; Changed(nameof(ShownChoices)); }
         Changed(nameof(Shown));
+    }
+
+    /// Accounts come without their tags when those can't be read, which says nothing about who has one.
+    private bool CanReadTags()
+    {
+        if (AllRows.FirstOrDefault() is not { } row) return false;
+        try { backend.TagsOf(row.Account); return true; }
+        catch (Exception) { return false; }
     }
 
     private static List<string> Sorted(IEnumerable<AccountRow> rows) =>

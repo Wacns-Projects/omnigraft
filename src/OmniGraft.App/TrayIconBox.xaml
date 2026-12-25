@@ -6,13 +6,13 @@
     <ResourceDictionary Source="SettingStyles.xaml" />
   </UserControl.Resources>
   <StackPanel>
-    <local:SettingLine x:Name="AccountsLine" Text="Accounts with an icon">
+    <local:SettingLine x:Name="AccountsLine" Text="Accounts with an icon" Visibility="{Binding HasSeveralIcons, Converter={StaticResource Shown}}">
       <Button x:Name="AccountsButton" Content="Choose…" Click="ChooseAccounts" AutomationProperties.Name="Choose the accounts with an icon by the clock" />
     </local:SettingLine>
     <local:SettingLine Text="Limit of the icon" IsEnabled="{Binding TrayHasLimit}">
       <ComboBox x:Name="LimitChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayLimit}" />
     </local:SettingLine>
-    <local:SettingLine Text="Draw it as" IsEnabled="{Binding TrayHasLimit}">
+    <local:SettingLine Text="Draw it as" Words="style ring bar letter percentage number" IsEnabled="{Binding TrayHasLimit}">
       <ComboBox x:Name="StyleChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayStyle}" />
     </local:SettingLine>
     <local:SettingLine x:Name="PreviewLine" Text="How it looks now">
