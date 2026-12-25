@@ -306,9 +306,6 @@ internal sealed partial class FakeBackend : IBackend
     }
     public IReadOnlyList<Subscription> LoadSubscriptions() => SubscriptionsProblem is { } e ? throw e : Subscriptions;
     public void SaveSubscriptions(IReadOnlyList<Subscription> list) { if (SubscriptionsProblem is { } e) throw e; Subscriptions = list; }
-    public List<string> LogLines { get; } = [];
-    public void LogUsage(string line) { lock (LogLines) LogLines.Add(line); }
-    public void ShowUsageLog() => throw new GraftException("Nothing has been written yet.");
     /// The events the person's program was started for. None is really started.
     public List<LimitEvent> LimitEvents { get; } = [];
     public Func<int?> CommandEnds { get; set; } = () => 0;

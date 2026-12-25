@@ -61,11 +61,13 @@ catch (UsageError e)
 }
 catch (GraftException e)
 {
+    Log(new(LogEvent.CommandFailed, Error: e));
     Console.Error.WriteLine(e.Message);
     return 1;
 }
 catch (Exception e)
 {
+    Log(new(LogEvent.CommandFailed, Error: e));
     Console.Error.WriteLine($"Something went wrong: {e.Message}");
     return 1;
 }
@@ -136,7 +138,7 @@ static async Task<int> Dispatch(string[] args)
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "commands": return ShowCommands(Read(rest, "omnigraft commands [--json]", 0, 0, "--json"));
-        case "doctor": Read(rest, "omnigraft doctor", 0, 0); return Doctor();
+        case "doctor": return Doctor(Read(rest, "omnigraft doctor [--names]", 0, 0, "--names").Has("--names"));
         default: throw new UsageError($"There is no command called '{args[0]}'.");
     }
 }
@@ -891,7 +893,29 @@ static int ShowCommands(Input input)
     return 0;
 }
 
-static int Doctor() => DoctorView.Write(Console.Out, Checkup.AppsNow, Store, FindLauncher) ? 0 : 1;
+static int Doctor(bool names) => DoctorView.Write(Console.Out, Checkup.AppsNow, Store, FindLauncher, null, apps =>
+{
+    var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
+    var result = HealthCheck.RunAsync(HealthSources.OfThisPc(Store, p => apps.First(a => a.App == p)), failed: failures.Enqueue).GetAwaiter().GetResult();
+    foreach (var e in failures) Log(new(LogEvent.CheckFailed, Error: e));
+    Log(new(LogEvent.HealthChecked, Number: result.Of(HealthLevel.NeedsYou).Count));
+    return result;
+}, names) ? 0 : 1;
+
+/// As much as the person chose in the window. A command makes no folder for it and waits only a moment.
+static void Log(LogEntry entry)
+{
+    try
+    {
+        var root = AccountStore.DefaultRoot;
+        if (!Directory.Exists(root) || entry.Level > ProblemLog.DetailIn(root)) return;
+        var log = new ProblemLog(root, "command");
+        log.Add(entry);
+        log.Flush(TimeSpan.FromSeconds(1));
+    }
+    // Whatever went wrong is told on screen either way.
+    catch (Exception e) when (e is not OutOfMemoryException) { }
+}
 
 static void WriteJson<T>(T value) =>
     Console.WriteLine(JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));

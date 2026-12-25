@@ -57,10 +57,13 @@ public sealed partial record ProblemReport(Version? OmniGraft, bool FromSetup, V
 
     /// The page for a new issue, with the fields of .github/ISSUE_TEMPLATE/bug.yml that are known filled in. The rest is asked there.
     /// <param name="project">The address of the project on GitHub.</param>
-    public string IssueAddress(string project, int longest = LongestAddress)
+    public string IssueAddress(string project, int longest = LongestAddress) => IssueAddress(project, Text, longest).Address;
+
+    /// With the text as the person saw it, which can have lines of the log at its end. IsWhole is false when that didn't fit.
+    public (string Address, bool IsWhole) IssueAddress(string project, string text, int longest = LongestAddress)
     {
         string With(string report) => $"{project}/issues/new?template=bug.yml&version={Say(OmniGraft).Replace(" ", "%20")}&windows={Windows}&doctor={Uri.EscapeDataString(report)}";
-        return With(Text) is var whole && whole.Length <= longest ? whole : With("Copy the report in OmniGraft and paste it here.");
+        return With(text) is var whole && whole.Length <= longest ? (whole, true) : (With("Copy the report in OmniGraft and paste it here."), false);
     }
 
     [GeneratedRegex(@"^[0-9]{1,9}(\.[0-9]{1,9}){1,3}(?![0-9.])")] private static partial Regex Numbers();

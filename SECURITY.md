@@ -28,6 +28,7 @@ Only the latest version gets security fixes.
   is sent. This is on at first and only while the list of accounts is on screen. Turn it off under **Settings > Limits > Faults of the services**.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there. If you let Claude or Codex look up your usage, they can have them read too, at most every 10 minutes
   for each session, and not while this is off.
+  The health check under **Settings > Help and about** and `omnigraft doctor` ask these two pages and the file for updates on GitHub each time you start them, whatever is chosen, to test the connection.
 - `huggingface.co`, to get the speech model for dictation, only when you choose **Download** under **Settings > Dictation**. It may pass the download on to
   another server. No sign-in and nothing about you or your accounts is sent.
 

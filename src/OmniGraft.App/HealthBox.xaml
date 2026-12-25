@@ -1,0 +1,51 @@
+<UserControl x:Class="OmniGraft.App.HealthBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="SettingStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <!-- Like a SettingLine, but its title is no label: the names of variables have a _ in them. -->
+      <DataTemplate x:Key="Finding">
+        <Border Padding="16,10" MinHeight="56" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+          <StackPanel VerticalAlignment="Center">
+            <local:BesideOrBelow>
+              <StackPanel>
+                <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Meaning}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding Meaning, Converter={StaticResource HasText}}" />
+                <TextBlock Text="{Binding Beside}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Beside, Converter={StaticResource HasText}}" />
+                <TextBlock Text="{Binding About}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding About, Converter={StaticResource HasText}}" />
+              </StackPanel>
+              <Button Content="{Binding Button}" Click="Go" MinWidth="104" VerticalAlignment="Center" Visibility="{Binding HasButton, Converter={StaticResource Shown}}"
+                      AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Help}" />
+            </local:BesideOrBelow>
+            <TextBlock x:Name="LineAnswer" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+          </StackPanel>
+        </Border>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingCard Heading="Health check" Note="{x:Static local:HealthBox.Asks}">
+      <local:SettingLine x:Name="CheckLine" Text="_Check for problems" Note="{Binding Status}" NoteIsMessage="{Binding HasNews}" Words="health doctor diagnose repair fix broken internet connection proxy offline clock api key environment variable not working error">
+        <Button x:Name="CheckButton" Content="{Binding Button}" Click="CheckOrStop" MinWidth="104" AutomationProperties.Name="{Binding ButtonSpoken}" />
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard x:Name="NeedsCard" Heading="Needs you" ItemsSource="{Binding NeedsYou}" ItemTemplate="{StaticResource Finding}" Visibility="{Binding AnyNeedsYou, Converter={StaticResource Shown}}" />
+    <local:SettingCard x:Name="WorthCard" Heading="Worth knowing" ItemsSource="{Binding WorthKnowing}" ItemTemplate="{StaticResource Finding}" Visibility="{Binding AnyWorthKnowing, Converter={StaticResource Shown}}" />
+    <Expander x:Name="FinePart" Header="{Binding FineText}" Margin="0,0,0,24" Visibility="{Binding AnyFine, Converter={StaticResource Shown}}">
+      <ItemsControl ItemsSource="{Binding Fine}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate>
+            <StackPanel Margin="0,0,0,10">
+              <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Meaning}" Style="{StaticResource Quiet}" Visibility="{Binding Meaning, Converter={StaticResource HasText}}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Expander>
+  </StackPanel>
+</UserControl>

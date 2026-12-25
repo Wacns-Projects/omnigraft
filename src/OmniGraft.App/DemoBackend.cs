@@ -402,10 +402,10 @@ internal partial class DemoBackend : IBackend
     ];
     private static AccountLink For(Account account) => new(MainModel.Key(account), account.Created);
 
-    public void LogUsage(string line) { }
-    public void ShowUsageLog() { }
     public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) => Task.FromResult<int?>(0);
-    public Settings LoadSettings() => settings;
+    public Settings LoadSettings() => IsUnread ? Settings.Unread("", isDamaged: false) : settings;
+    /// Only for the view about it.
+    public bool IsUnread { get; init; }
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }
     /// Only for the views about it. Its download never ends.

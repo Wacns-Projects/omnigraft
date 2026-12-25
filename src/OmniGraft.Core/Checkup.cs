@@ -8,13 +8,14 @@ public sealed record Checkup(IReadOnlyList<AppCheck> Apps, string Folder, bool H
 {
     /// Needs nothing of OmniGraft's own.
     public static IReadOnlyList<AppCheck> AppsNow() =>
-    [
-        .. Enum.GetValues<Provider>().Select(p =>
-        {
-            var (desktop, command) = (Core.Apps.FindDesktop(p)?.Exe, Core.Apps.FindCli(p));
-            return new AppCheck(p, desktop, VersionOf(desktop), p == Provider.Claude ? ClaudeApp.Versions()?.Waiting : null, command, VersionOf(command));
-        }),
-    ];
+        Enum.GetValues<Provider>().Select(AppNow).ToList();
+
+    public static AppCheck AppNow(Provider app)
+    {
+        var desktop = Core.Apps.FindDesktop(app)?.Exe;
+        var command = Core.Apps.FindCli(app, desktop is not null);
+        return new(app, desktop, VersionOf(desktop), app == Provider.Claude ? ClaudeApp.Versions()?.Waiting : null, command, VersionOf(command));
+    }
 
     public static Checkup Of(AccountStore store, IReadOnlyList<AppCheck>? apps = null, Func<OwnBrowser.Browser?>? browser = null)
     {

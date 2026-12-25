@@ -30,6 +30,45 @@ public sealed class DoctorTests
     }
 
     [Fact]
+    public void The_health_check_stands_below_with_its_next_steps_and_decides_the_end()
+    {
+        using var temp = new ScratchFolder();
+        var account = new Account { Provider = Provider.Claude, Name = "work", DataDir = "" };
+        HealthFinding needs = new(HealthLevel.NeedsYou, "The clock is wrong", "Sign-ins can fail.", new(HealthPlace.Clock, "Open", "Open the settings.")), worth = new(HealthLevel.WorthKnowing, "A key") { Accounts = [account], File = @"C:\a\work-1\settings.json" }, fine = new(HealthLevel.Fine, "All good", "Not needed here");
+        var text = new StringWriter();
+        Assert.False(DoctorView.Write(text, () => Apps, () => new(temp.At("own")), () => null, () => null, apps => { Assert.Same(Apps, apps); return new([needs, worth, fine], 8, 8); }));
+        Assert.EndsWith("""
+            Checking for problems...
+            To test the internet it asks status.claude.com, status.openai.com and github.com, which OmniGraft also uses for faults and updates. Your sign-ins aren't used.
+
+            Needs you
+              The clock is wrong
+                Sign-ins can fail.
+                Next: Open the settings.
+
+            Worth knowing
+              A key
+                Account: Claude account CODE
+                File: settings.json
+
+            Fine
+              All good
+
+            'omnigraft doctor --names' shows the names of the accounts and where the files are.
+
+            """.Replace("CODE", PastNotices.MarkOf(account)[..6].ToLowerInvariant()).ReplaceLineEndings("\n"), text.ToString().ReplaceLineEndings("\n"));
+        // People paste this into a public report.
+        Assert.DoesNotContain("work", text.ToString());
+        Assert.DoesNotContain(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), text.ToString(), StringComparison.OrdinalIgnoreCase);
+        DoctorView.Write(text = new(), () => Apps, () => new(temp.At("own")), () => null, () => null, _ => new([worth], 8, 8), names: true);
+        Assert.Contains("Account: Claude, work", text.ToString());
+        Assert.Contains(@"File: C:\a\work-1\settings.json", text.ToString());
+        Assert.Contains(temp.At("own"), text.ToString());
+        Assert.DoesNotContain("--names", text.ToString());
+        Assert.True(DoctorView.Write(new StringWriter(), () => Apps, () => new(temp.At("own")), () => null, () => null, _ => new([worth, fine], 8, 8)));
+    }
+
+    [Fact]
     public void A_program_that_did_not_start_is_named_without_its_folder_or_that_of_the_person()
     {
         using var temp = new ScratchFolder();

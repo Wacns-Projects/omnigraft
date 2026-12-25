@@ -1320,17 +1320,40 @@ public class AppTests
     }
 
     [Fact]
-    public async Task The_log_is_kept_only_when_asked_for()
+    public async Task The_log_takes_in_as_much_as_was_chosen()
     {
         var (model, backend, clock) = await Loaded();
-        Assert.Empty(backend.LogLines);
-        model.KeepUsageLog = true;
-        clock.Now += TimeSpan.FromMinutes(2);
-        backend.UsageProblem = new GraftException("No connection.");
-        await model.RefreshOneAsync(Row(model, "work"));
-        for (var i = 0; i < 100 && backend.LogLines.Count == 0; i++) await Task.Delay(20);
-        Assert.EndsWith("Claude account work: failed: No connection.", Assert.Single(backend.LogLines));
-        Assert.Equal("Nothing has been written yet.", await model.ShowUsageLogAsync());
+        async Task<List<LogEvent>> Read(Exception? problem)
+        {
+            backend.Logged.Clear();
+            backend.UsageProblem = problem;
+            clock.Now += TimeSpan.FromMinutes(2);
+            await model.RefreshOneAsync(Row(model, "work"));
+            return backend.Logged.Select(l => l.What).ToList();
+        }
+        Assert.Equal(LogDetail.Problems, model.LogDetail);
+        Assert.Empty(await Read(null));
+        Assert.Equal([LogEvent.UsageFailed], await Read(new GraftException("No connection to work.")));
+        Assert.DoesNotContain("work", backend.Logged[0].Text);
+        // The same again tells nothing new. Another reason does, and so does the first one after it.
+        Assert.Empty(await Read(new GraftException("No connection.")));
+        // Its line can be gone: the log was deleted, or couldn't be written.
+        backend.LogRound++;
+        Assert.Equal([LogEvent.UsageFailed], await Read(new GraftException("No connection.")));
+        Assert.Empty(await Read(new GraftException("No connection.")));
+        Assert.Equal([LogEvent.UsageFailed], await Read(new System.Net.Http.HttpRequestException("x", null, System.Net.HttpStatusCode.InternalServerError)));
+        Assert.Equal([LogEvent.UsageFailed], await Read(new System.Net.Http.HttpRequestException("x", null, System.Net.HttpStatusCode.BadGateway)));
+        Assert.Empty(await Read(new System.Net.Http.HttpRequestException("y", null, System.Net.HttpStatusCode.BadGateway)));
+        Assert.Equal([LogEvent.UsageFailed], await Read(new GraftException("No connection.")));
+        model.LogDetail = LogDetail.Everything;
+        Assert.Equal([LogEvent.UsageFailed], await Read(new GraftException("No connection.")));
+        Assert.Equal([LogEvent.UsageRead], await Read(null));
+        model.LogDetail = LogDetail.Actions;
+        Assert.Empty(await Read(null));
+        await model.QuitAsync(Row(model, "work"));
+        Assert.Equal([LogEvent.Closed], backend.Logged.Select(l => l.What));
+        model.LogDetail = LogDetail.Off;
+        Assert.Empty(await Read(new GraftException("No connection.")));
     }
 
     [Fact]

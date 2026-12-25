@@ -1,3 +1,4 @@
+using System.Net.Http;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -16,6 +17,39 @@ internal partial class DemoBackend
         new(Provider.ChatGpt, @"C:\Program Files\ChatGPT\ChatGPT.exe", "26.1215.4120.0", null, @"C:\Users\you\bin\codex.exe", "0.151.0"),
         new(Provider.Antigravity, null, null, null, null, null),
     ], @"C:\Users\you\.omnigraft", true, new("edge", "Microsoft Edge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), 7, null);
+
+    /// Which made-up answer the health check gives, for pictures.
+    public string Health { get; init; } = "";
+
+    /// The real check with a made-up PC, so that its words are the real ones too.
+    public async Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel)
+    {
+        var (isFine, isOffline) = (Health == "health-fine", Health == "health-offline");
+        var apps = CheckUp().Apps;
+        return await HealthCheck.RunAsync(new()
+        {
+            App = p => apps.First(a => a.App == p), Root = () => @"C:\Users\you\.omnigraft", Added = () => Accounts().Where(a => !a.IsDefault && a.Provider != Provider.Antigravity).ToList(), All = () => [],
+            Variables = () => isFine ? [] : [(KeyScope.User, "ANTHROPIC_API_KEY"), (KeyScope.Machine, "CLAUDE_CODE_USE_BEDROCK")],
+            HasRoom = (_, needed) => isFine || needed < 1L << 30, UsesProxy = _ => false, Now = () => DateTimeOffset.UtcNow, StartIsBlocked = () => false, OfOrganisation = () => ([], []),
+            Ask = async (_, stop) =>
+            {
+                if (Health is "health-running" or "health-stopped") await Task.Delay(Timeout.Infinite, stop);
+                if (isOffline) throw new HttpRequestException(HttpRequestError.NameResolutionError);
+                return new(System.Net.HttpStatusCode.OK) { Headers = { Date = DateTimeOffset.UtcNow - (isFine ? TimeSpan.Zero : TimeSpan.FromHours(3)) } };
+            },
+        }, done, cancel, failed);
+    }
+
+    public void ShowHealthPlace(HealthPlace place, string? file) => throw new GraftException("The demo opens nothing in Windows.");
+    public void Log(LogEntry entry) { }
+    public int LogRound => 0;
+    public void EndLog() { }
+    public void ShowLogFolder() => throw new GraftException("The demo writes no log.");
+    public IReadOnlyList<string> LastOfLog(int lines) =>
+    [
+        "2026-12-25 09:02:11  app  started", "2026-12-25 09:14:40  app  usage check failed, ChatGPT account 4be21c: HttpRequestException 503 in Usage.ReadChatGptAsync < LiveBackend.ReadUsage",
+        "2026-12-25 09:15:02  app  account opened, Claude account 91d0fa", "2026-12-25 09:31:27  app  problem, UnauthorizedAccessException 0x80070005 in AccountStore.Rename < MainModel.RenameAsync",
+    ];
 
     /// In megabytes. They add up to what OmniGraft itself takes.
     private static readonly Dictionary<OwnKind, double> OwnMegabytes = new()

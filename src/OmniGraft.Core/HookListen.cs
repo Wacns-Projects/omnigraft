@@ -246,7 +246,7 @@ public static class ClaudeSettings
                 if (all.Field("agent") is not null) isSure = false;
             }
             else if (File.Exists(file)) isSure = false;
-        return isSure && !IsManagedElsewhere() ? ClaudeBypass.No : ClaudeBypass.Unknown;
+        return isSure && !ManagedSettings.AreInRegistry() ? ClaudeBypass.No : ClaudeBypass.Unknown;
     }
 
     private const string Bypass = "bypassPermissions";
@@ -260,17 +260,7 @@ public static class ClaudeSettings
             for (var at = folder; at is not null; at = Path.GetDirectoryName(at))
                 foreach (var name in new[] { "settings.json", "settings.local.json" })
                     if (Path.Combine(at, ".claude", name) is var file && !Core.Files.Same(file, Path.Combine(home, name))) yield return (file, false);
-        var managed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "ClaudeCode");
-        yield return (Path.Combine(managed, "managed-settings.json"), false);
-        if (Directory.Exists(Path.Combine(managed, "managed-settings.d"))) foreach (var file in Directory.GetFiles(Path.Combine(managed, "managed-settings.d"), "*.json")) yield return (file, false);
-    }
-
-    /// An organisation can also set them in the registry.
-    private static bool IsManagedElsewhere()
-    {
-        foreach (var hive in new[] { Microsoft.Win32.Registry.LocalMachine, Microsoft.Win32.Registry.CurrentUser })
-            using (var key = hive.OpenSubKey(@"SOFTWARE\Policies\ClaudeCode")) if (key is not null) return true;
-        return false;
+        foreach (var file in ManagedSettings.Files()) yield return (file, false);
     }
 
     private static JsonElement? Read(string file) => JsonFields.ReadFile(file) is { ValueKind: JsonValueKind.Object } all ? all : null;
