@@ -1,0 +1,150 @@
+<Window x:Class="OmniGraft.App.EdgeWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App"
+        x:Name="Self" Title="OmniGraft usage" SizeToContent="WidthAndHeight" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        ShowInTaskbar="False" ShowActivated="False" Topmost="True" WindowStartupLocation="Manual">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Cell" TargetType="Button" BasedOn="{StaticResource ListButton}">
+        <Setter Property="Focusable" Value="{Binding IsActive, ElementName=Self}" />
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="Back" CornerRadius="4" Background="Transparent">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                  <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Style>
+      <DataTemplate DataType="{x:Type local:EdgeLine}">
+        <StackPanel>
+          <!-- Between two apps, which the colours of the squares alone would have to tell. -->
+          <Rectangle Height="1" Margin="8,4" Fill="{DynamicResource DividerStrokeColorDefaultBrush}" Visibility="{Binding Ring.StartsApp, Converter={StaticResource Shown}}" />
+          <Button x:Name="Cell" Style="{StaticResource Cell}" Width="56" Padding="0" Click="ShowAccount" MouseEnter="CellEntered" GotKeyboardFocus="CellFocused"
+                  AutomationProperties.Name="{Binding Ring.Spoken}" AutomationProperties.HelpText="Shows it in OmniGraft">
+            <StackPanel Margin="0,6,0,4">
+              <Grid Width="40" Height="40" HorizontalAlignment="Center">
+                <local:Ring Value="{Binding Ring.Arc}" Thickness="4" Track="{DynamicResource ControlStrongFillColorDefaultBrush}">
+                  <local:Ring.Style>
+                    <Style TargetType="local:Ring">
+                      <Setter Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Amber">
+                          <Setter Property="Fill" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Low">
+                          <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="UsedUp">
+                          <Setter Property="Fill" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Old">
+                          <Setter Property="Fill" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                          <Setter Property="ArcThickness" Value="2" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Unknown">
+                          <Setter Property="IsDashed" Value="True" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </local:Ring.Style>
+                </local:Ring>
+                <local:AccountMark DataContext="{Binding Ring}" Side="20" HasApp="{Binding HasApp}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,2,0,0">
+                <TextBlock Text="{Binding Ring.Sign}" Style="{StaticResource Glyph}" FontSize="11" Margin="0,0,3,0" VerticalAlignment="Center" Visibility="{Binding Ring.Sign, Converter={StaticResource HasText}}">
+                </TextBlock>
+                <TextBlock x:Name="Figure" Text="{Binding Ring.Figure}" FontSize="12">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Low">
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="UsedUp">
+                          <Setter Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Old">
+                          <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Ring.State}" Value="Unknown">
+                          <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </DataTemplate>
+      <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Cell}">
+        <Setter Property="Height" Value="24" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="IsTabStop" Value="False" />
+      </Style>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Grid x:Name="Root" ClipToBounds="True">
+    <Border x:Name="Panel" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" Padding="4" MouseLeave="MouseWent">
+      <Border.RenderTransform><TranslateTransform x:Name="Shift" /></Border.RenderTransform>
+      <DockPanel>
+        <!-- What is done with the panel itself. -->
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+          <Button x:Name="ChooseButton" Style="{StaticResource Cell}" Click="Choose" Width="28" Height="28" ToolTip="Settings of the rings" AutomationProperties.Name="Settings of the rings">
+            <TextBlock Text="&#xE713;" Style="{StaticResource Glyph}" />
+          </Button>
+          <Button x:Name="SlideButton" Style="{StaticResource Cell}" Click="Slide" Width="28" Height="28">
+            <TextBlock x:Name="SlideSign" Style="{StaticResource Glyph}" />
+          </Button>
+        </StackPanel>
+        <Button x:Name="Above" DockPanel.Dock="Top" Style="{StaticResource More}" Click="PageUp" Visibility="Collapsed" />
+        <Button x:Name="Below" DockPanel.Dock="Bottom" Style="{StaticResource More}" Click="PageDown" Visibility="Collapsed" />
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False" ScrollChanged="Scrolled">
+          <ItemsControl x:Name="List" Focusable="False" KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained" AutomationProperties.Name="Accounts" />
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+    <!-- All that is left on screen while the panel is away. -->
+    <Button x:Name="Handle" Width="12" Height="72" VerticalAlignment="Center" Visibility="Collapsed" Focusable="False" Click="HandlePressed" MouseEnter="HandleEntered" MouseLeave="HandleLeft" AutomationProperties.Name="Show the usage rings">
+      <Button.Template>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Back" CornerRadius="{Binding CornerRadius, ElementName=Panel}" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="{Binding BorderThickness, ElementName=Panel}">
+            <Rectangle Width="3" Height="32" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+          </Border>
+        </ControlTemplate>
+      </Button.Template>
+    </Button>
+    <Popup x:Name="Details" AllowsTransparency="True" StaysOpen="True" PopupAnimation="None" Focusable="False">
+      <!-- The space around it is the way of the mouse from the ring. -->
+      <Border x:Name="Card" Background="{DynamicResource SolidBackgroundFillColorBaseBrush}" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="16,12" Width="300" MouseLeave="MouseWent" TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextElement.FontSize="14">
+        <!-- With large text, many limits can be higher than the screen. The bar stands in the space at the side. -->
+        <ScrollViewer x:Name="CardScroller" VerticalScrollBarVisibility="Hidden" ScrollChanged="CardScrolled" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-14,0">
+        <StackPanel Margin="0,0,14,0">
+          <DockPanel Margin="0,0,0,8">
+            <local:AccountMark DataContext="{Binding Ring}" DockPanel.Dock="Left" Side="24" Margin="0,0,8,0" VerticalAlignment="Top" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+            <TextBlock Text="{Binding Ring.Name}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+          </DockPanel>
+          <TextBlock Text="{Binding Ring.Note}" local:Messages.IsMessage="True" Style="{StaticResource Quiet}" Margin="0,0,0,8" Visibility="{Binding Ring.Note, Converter={StaticResource HasText}}" />
+          <ItemsControl ItemsSource="{Binding Ring.Limits}" ItemTemplate="{StaticResource CardLimit}" Focusable="False" />
+          <TextBlock Text="{Binding Ring.Shared}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Ring.Shared, Converter={StaticResource HasText}}" />
+        </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Popup>
+  </Grid>
+</Window>

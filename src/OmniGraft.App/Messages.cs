@@ -178,10 +178,56 @@ internal static class Messages
     {
         if (e.Handled || MessageAt(e.OriginalSource as DependencyObject) is not { } text || HasMenu(text)) return;
         e.Handled = true;
-        var menu = MenuFor(text);
+        var menu = opened = MenuFor(text);
         menu.PlacementTarget = text;
         menu.IsOpen = true;
+        CloseWithTheRest(menu);
     }
+
+    [ThreadStatic] private static ContextMenu? opened;
+    /// For a window that goes when the mouse leaves it.
+    internal static bool MenuIsOpen => opened is { IsOpen: true };
+    internal static void CloseMenu() { if (opened is not null) opened.IsOpen = false; }
+
+    /// Whether a mouse button was pressed outside the menu since the last look, and the window that the person works with, or 0 for one of ours. Replaced by tests.
+    internal static Func<ContextMenu, (bool Pressed, nint Front)> Elsewhere { get; set; } = LookElsewhere;
+
+    /// Windows tells a program in the background neither of a click in another one nor that the person goes on elsewhere. The rings and the bar of the dictation
+    /// never come to the front, so a menu over them would stay.
+    private static void CloseWithTheRest(ContextMenu menu)
+    {
+        // The click that opened it doesn't count.
+        var before = Elsewhere(menu).Front;
+        var look = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+        look.Tick += (_, _) =>
+        {
+            if (menu.IsOpen)
+            {
+                var (pressed, front) = Elsewhere(menu);
+                if (!pressed && (front == before || front == 0)) return;
+                menu.IsOpen = false;
+            }
+            look.Stop();
+        };
+        look.Start();
+    }
+
+    private static (bool, nint) LookElsewhere(ContextMenu menu)
+    {
+        // Each button is asked, as that also forgets that it was pressed.
+        var pressed = new[] { 1, 2, 4, 5, 6 }.Count(b => GetAsyncKeyState(b) != 0) > 0;
+        var isOver = GetCursorPos(out var at) && PresentationSource.FromVisual(menu) is System.Windows.Interop.HwndSource its && WindowFromPoint(at) == its.Handle;
+        var front = GetForegroundWindow();
+        GetWindowThreadProcessId(front, out var program);
+        return (pressed && !isOver, program == Environment.ProcessId ? 0 : front);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct Place { public int X, Y; }
+    [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Place at);
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(Place at);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int program);
 
     /// The mouse can be on a part of the text, such as a link in it.
     private static TextBlock? MessageAt(DependencyObject? at) => Whole(at) is { } text && (IsMessage(text) || GetCopies(text).Length > 0) ? text : null;
@@ -224,6 +270,8 @@ internal static class Messages
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
+            // What opens over a window, such as the details of a ring, isn't a part of it and calls itself hidden.
+            if (child is Popup { IsOpen: true, Child: { } over }) { foreach (var inside in In(over)) yield return inside; continue; }
             // What is hidden has nothing visible in it.
             if (child is UIElement { IsVisible: false }) continue;
             if (child is TextBlock text) yield return text;

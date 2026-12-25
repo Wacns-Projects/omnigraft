@@ -22,6 +22,8 @@ public sealed partial class TokensWindowTests
     {
         Messages.Copy = text => (messagesCopied ??= []).Add(text);
         Messages.Clock = () => DateTime.UtcNow + messagesLater;
+        // Whatever is done on this PC meanwhile.
+        Messages.Elsewhere = _ => (false, 0);
         Messages.Listen();
     }
 

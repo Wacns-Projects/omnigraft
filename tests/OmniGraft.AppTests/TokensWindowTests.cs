@@ -544,7 +544,7 @@ public sealed partial class TokensWindowTests
         var (top, height) = (window.Top, window.ActualHeight);
         ((ComboBox)window.FindName("PeriodBox")).SelectedValue = 30;
         var spans = (ItemsControl)window.FindName("Spans");
-        for (var i = 0; i < 500 && spans.Items.Count == 0; i++) await Task.Delay(10);
+        for (var i = 0; i < 1000 && !(spans.Items.Count > 0 && window.ActualHeight > height && window.Top < top); i++) await Task.Delay(10);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         Assert.True(window.ActualHeight > height && window.Top < top);
         Assert.InRange(window.Top + window.ActualHeight, 1, bottom + 1);

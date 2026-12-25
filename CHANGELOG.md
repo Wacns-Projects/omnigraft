@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.9
+
+- Keep your limits at the edge of the screen: **Settings > Look > Show the mini window as** turns the mini window into a slim panel with a ring for each account, at the left or right edge of the screen you choose.
+  Rest the mouse on a ring for every limit and its reset; a click shows the account. The panel can slide away, and it is gone while a program fills the screen.
+  **Go to the rings** in the menu by the clock and in Ctrl+K reaches it with the keyboard.
+- Rings on account cards say "<1%" left or ">99%" used, not 0% or 100%, while a little is still left.
+
 ## 0.7.8
 
 - Choose several accounts with **Choose several** above the list, with Ctrl or Shift and a click, or all with Ctrl+A. Open, close or restart them together, refresh their usage, turn their usage checks on or off, change their colour and tags, or remove them from OmniGraft. Removing leaves their files where they are.

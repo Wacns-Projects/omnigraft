@@ -53,6 +53,8 @@ internal partial class DemoBackend : IBackend
             for (var i = 0; i < accounts.Count; i++) accounts[i] = accounts[i] with { Initials = marks[i % marks.Length].Item1, Colour = marks[i % marks.Length].Item2 };
         }
     }
+    /// Nothing is left of the first account’s 5-hour limit.
+    public bool HasUsedUp { get; init; }
     /// Only so many accounts. 0 for all.
     public int Most { init { if (value > 0) accounts.RemoveRange(Math.Min(value, accounts.Count), Math.Max(0, accounts.Count - value)); } }
 
@@ -104,6 +106,7 @@ internal partial class DemoBackend : IBackend
             { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null, Who = a.Provider == Provider.Claude && a.ReadFrom != LimitSource.Command ? "DEMO" : null, ReadAs = ReadSignIn(a).Claude?.Of(a.ReadFrom ?? LimitSource.App) };
         return Id(a) switch
         {
+            "Claude/default" when HasUsedUp => Both(0, 1.6, 58, 3.2, "Max 5x"),
             "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x", null, new Limit("Fable weekly", 47, now.AddDays(3.2), TimeSpan.FromDays(7), Extra: true) { Covers = "Fable" })
                 with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },
             "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),

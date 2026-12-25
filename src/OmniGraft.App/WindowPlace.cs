@@ -28,8 +28,24 @@ internal sealed record ScreenNow(ScreenBox Area, double Scale)
     /// Another one after its place, size or scale changed.
     public string Name => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Whole.Left} {Whole.Top} {Whole.Width} {Whole.Height} {Scale}");
 
+    /// Of the monitor itself, wherever it is placed. Empty when Windows doesn't tell.
+    public string Id { get; init; } = "";
+
     /// The main one first.
-    public static IReadOnlyList<ScreenNow> All() => [.. Forms.Screen.AllScreens.OrderByDescending(s => s.Primary).Select(s => new ScreenNow(Of(s.WorkingArea), ScaleOf(s.Bounds)) { Whole = Of(s.Bounds) })];
+    public static IReadOnlyList<ScreenNow> All()
+    {
+        var all = Forms.Screen.AllScreens;
+        // With one screen, there is nothing to tell apart.
+        return [.. all.OrderByDescending(s => s.Primary).Select(s => new ScreenNow(Of(s.WorkingArea), ScaleOf(s.Bounds)) { Whole = Of(s.Bounds), Id = all.Length > 1 ? IdOf(s.DeviceName) : "" })];
+    }
+
+    /// The name of the screen, such as DISPLAY2, goes to another monitor when a laptop comes back to its desk. This one stays.
+    internal static string IdOf(string screen)
+    {
+        const uint withPath = 1;
+        var monitor = new Monitor { Size = Marshal.SizeOf<Monitor>() };
+        return EnumDisplayDevices(screen, 0, ref monitor, withPath) ? monitor.Id ?? "" : "";
+    }
 
     private static ScreenBox Of(System.Drawing.Rectangle r) => new(r.Left, r.Top, r.Width, r.Height);
 
@@ -39,6 +55,17 @@ internal sealed record ScreenNow(ScreenBox Area, double Scale)
         return GetDpiForMonitor(MonitorFromPoint(new(screen.Left + screen.Width / 2, screen.Top + screen.Height / 2), nearest), 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct Monitor
+    {
+        public int Size;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Text;
+        public int State;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Id;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Key;
+    }
+    [DllImport("user32.dll", EntryPoint = "EnumDisplayDevicesW", CharSet = CharSet.Unicode)] private static extern bool EnumDisplayDevices(string screen, uint which, ref Monitor monitor, uint flags);
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(System.Drawing.Point point, uint otherwise);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
 }

@@ -6,19 +6,15 @@ namespace OmniGraft.App;
 /// <summary>Text shown to the person that depends on numbers or times.</summary>
 internal static class Wording
 {
-    public static string Left(double remaining) => remaining switch
-    {
-        <= 0 => "None left",
-        < 1 => "<1% left",
-        _ => $"{Math.Floor(Math.Min(remaining, 100)):0}% left",
-    };
+    public static string Left(double remaining) => remaining <= 0 ? "None left" : $"{Figure(remaining, false)} left";
+    public static string Used(double remaining) => remaining <= 0 ? "All used" : $"{Figure(remaining, true)} used";
 
-    /// Rounded up, so that a limit never looks better than it is.
-    public static string Used(double remaining) => remaining switch
+    /// What is left is rounded down and what is used up, so that a limit never looks better than it is, and "none" is only said when it is so.
+    public static string Figure(double remaining, bool used) => remaining switch
     {
-        <= 0 => "All used",
-        < 1 => ">99% used",
-        _ => $"{100 - Math.Floor(Math.Min(remaining, 100)):0}% used",
+        <= 0 => used ? "100%" : "0%",
+        < 1 => used ? ">99%" : "<1%",
+        _ => $"{(used ? 100 - Math.Floor(Math.Min(remaining, 100)) : Math.Floor(Math.Min(remaining, 100))):0}%",
     };
 
     public static string Resets(DateTimeOffset? resets, DateTimeOffset now, CultureInfo? culture = null) =>

@@ -296,8 +296,8 @@ public sealed class PastNoticesModelTests
     public async Task A_notification_comes_while_the_list_is_still_being_saved_and_that_is_finished_on_quitting()
     {
         var model = await Loaded();
-        using var free = new ManualResetEventSlim();
-        backend.SavingNotices = () => free.Wait(TimeSpan.FromSeconds(30));
+        using ManualResetEventSlim free = new(), saving = new();
+        backend.SavingNotices = () => { saving.Set(); free.Wait(TimeSpan.FromSeconds(30)); };
         backend.Limits["work"] = [Five(4)];
         clock.Now += TimeSpan.FromMinutes(2);
         await model.RefreshOneAsync(model.Rows.Single(r => r.Name == "work"));
@@ -306,7 +306,9 @@ public sealed class PastNoticesModelTests
         // What is read or deleted now comes after it.
         var list = model.LoadNoticesAsync();
         Assert.False(list.IsCompleted);
-        _ = Task.Run(async () => { await Task.Delay(100); free.Set(); });
+        Assert.True(saving.Wait(TimeSpan.FromSeconds(30)));
+        // A thread of its own, because quitting doesn't wait long, and the shared ones can all be busy.
+        new Thread(() => { Thread.Sleep(100); free.Set(); }) { IsBackground = true }.Start();
         model.Quit();
         Assert.Single(backend.Notices);
         Assert.Single((await list).Notices);

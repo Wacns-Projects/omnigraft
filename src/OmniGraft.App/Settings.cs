@@ -141,6 +141,10 @@ internal sealed class Settings
     public bool MiniOnTop { get; set; } = true;
     public MiniPlace? MiniPlace { get; set; }
     public List<MiniLimit> MiniLimits { get; set; } = [];
+    /// As rings at the edge: at which one, a place on the screen that was chosen, and whether they slide away. No place stands for the main screen.
+    public MiniForm MiniForm { get; set; }
+    public ScreenSpot? MiniScreen { get; set; }
+    public bool MiniSlides { get; set; }
     /// Shows usage from any program, such as Ctrl+Shift+U. "" for off.
     public string UsageKey { get; set; } = "";
     /// Alerts already shown: account and limit, with the reset time of that window.
@@ -202,6 +206,8 @@ internal sealed class Settings
         settings.Limits = (settings.Limits ?? []).Where(l => l is { Name.Length: > 0 }).DistinctBy(l => (l.App, l.Name)).ToList();
         settings.MiniLimits = (settings.MiniLimits ?? []).Where(l => l is { Account.Length: > 0, Limit.Length: > 0 }).Distinct().ToList();
         if (settings.MiniPlace is { IsUsable: false }) settings.MiniPlace = null;
+        if (settings.MiniScreen is { IsUsable: false }) settings.MiniScreen = null;
+        if (!Enum.IsDefined(settings.MiniForm)) settings.MiniForm = MiniForm.Window;
         if (settings.WindowPlace is { IsUsable: false }) settings.WindowPlace = null;
         settings.LastPage ??= "";
         if (settings.Listed is not ['#', _, ..] && !Enum.GetNames<Filter>().Contains(settings.Listed)) settings.Listed = nameof(Filter.All);

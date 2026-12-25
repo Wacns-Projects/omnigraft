@@ -396,6 +396,17 @@ The **mini window** shows figures that were read anyway and never asks a service
 if there are others. Its place, size and limits are in `settings.json`. When the screen it was on is gone, it moves to the nearest one and goes back once the screen is there again. The time of a reset
 stands beside a limit when the window is wide enough, and otherwise under the mouse.
 
+Instead of a small window, it can be a **slim panel with rings** at the left or right edge of a screen (**Settings > Look > Show the mini window as**). There is only one of the two at a time, and both show the same accounts and limits.
+Each account has a ring for the lowest of its limits there. The details beside it have all of its limits, and a click shows the account in OmniGraft.
+While names are hidden, the rings and their details say "Claude 2" too, also when they are open at that moment. The note in the details, such as why there are no limits, can be copied like every message. The menu for that closes when you click elsewhere: while it is open, OmniGraft asks Windows whether a mouse button was pressed and which window is in front, and nothing more.
+
+- **It never takes the keyboard by itself.** It isn't in the taskbar or in Alt+Tab. **Go to the rings** in the menu of the icon by the clock and in the Ctrl+K list gives it the keyboard, and Escape gives it back.
+- **It can slide away** with the arrow at its lower end. A small handle stays at the edge, and the panel comes back while the mouse rests on it. Without animations in Windows, it comes and goes at once.
+- **It is gone while a program fills its screen,** such as a film, a game or a presentation. To see that, OmniGraft asks Windows once a second for the place and kind of the windows on screen, but not for their titles or what they show.
+  A small window that stays on top doesn’t bring it back. An ordinary window in front of the film does, also one of OmniGraft, as you work there then.
+- **The chosen screen** is kept in `settings.json` by the path that Windows gives the monitor, so it is found again when you move it or plug it in again, and with a place on it in case that path is another one then. While it is gone, the panel stands on the nearest one. The main screen is kept as “the main one”, whichever that is.
+- The panel stands beside a taskbar at the same edge. When the screen is too low for all accounts, it scrolls and says how many more there are.
+
 For the **shortcut key**, OmniGraft asks Windows for that one combination and sees no other key. It needs two of Ctrl, Alt and Shift with a letter, digit, F key, arrow or a few others. When another
 program has the combination, OmniGraft says so. If that happens at the start, it tries again every minute. Ctrl and Alt together are the same as AltGr, so a combination that types a sign on one of your keyboards isn't taken.
 Windows only knows those that are meant for every program: one that a program uses only in its own window, such as Ctrl+Shift+T in a browser, no longer works there.

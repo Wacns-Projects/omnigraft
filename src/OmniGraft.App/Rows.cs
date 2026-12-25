@@ -37,7 +37,7 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     }
 
     /// Inside a ring there is only room for the number.
-    public string Short => ShowsUsed ? $"{100 - Math.Floor(Remaining):0}%" : $"{Math.Floor(Remaining):0}%";
+    public string Short => Wording.Figure(Remaining, ShowsUsed);
     public string Caption => $"{Name} {(ShowsUsed ? "used" : "left")}";
     public bool ShowsUsed { get; private init; }
     public bool IsExtra { get; private init; }
