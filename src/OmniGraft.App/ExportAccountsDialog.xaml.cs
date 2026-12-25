@@ -61,7 +61,7 @@ internal partial class ExportAccountsDialog : Window
         SaveButton.IsEnabled = !busy && lines.Any(l => l.Chosen);
         Note.Text = lines.Count == 0 ? "There are no accounts to export yet. Those you add show up here."
             : withLogins ? "Logins of Claude and Antigravity can’t be moved. Sign in once to those accounts on the other PC. Conversations aren’t in the file either."
-            : "The file has their names, groups and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.";
+            : "The file has their names, tags and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.";
     }
 
     private void CopyPassword(object sender, RoutedEventArgs e)

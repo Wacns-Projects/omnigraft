@@ -9,7 +9,8 @@ does not change the apps, and it does not copy sign-ins between accounts.
     %USERPROFILE%\.omnigraft\
       accounts.json                       the list of accounts
       settings.json                       the desktop app's settings
-      defaults.json                       groups, notes and usage choices of the default accounts
+      defaults.json                       the first tag, note and usage choices of the default accounts
+      tags.json                           further tags of all accounts, only if you give any
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
@@ -181,7 +182,7 @@ They can't read the saved logins.
   OmniGraft does not renew it, because each refresh token works once and using it
   would sign Claude out. The app and Claude Code each have a sign-in, and they can belong to
   different people. OmniGraft uses the app's, and Claude Code's if the app has none that is
-  still valid. Under **…**, **Group and note**, you can choose one of them, and only that one
+  still valid. Under **…**, **Tags and note**, you can choose one of them, and only that one
   is then used. The list, the panel near the clock and `omnigraft usage` say so when the limits
   were read with Claude Code's sign-in, or with the one you chose.
 
@@ -409,11 +410,38 @@ If your usual Claude Code is later set to use the folder, the entry is left out 
 If the folder can't be found, such as on a drive that isn't connected, the last limits and counts stay.
 ChatGPT and Antigravity sign-ins can't be added, because their commands would run in the folder and could change it.
 
+## Order and tags
+
+The accounts of each app stand in your own order, with the app's own account always first. Change it by dragging an
+account, with **Alt+Up** and **Alt+Down**, or with **Move up** and **Move down** under **…**. The tray menu, the panel near the clock and
+the mini window follow it.
+
+- Accounts can only be moved among those of the same app, and only while **Sort by** says **My own order**. Another sorting
+  leaves your order as it was, for when you go back to it.
+- While a search or **Show** leaves some accounts out, an account lands right beside the one you see there. Those left out keep their order.
+- While you drag, a line shows where the account will land. Without a line, it stays where it is. Only places you can see count: hold the
+  account at the upper or lower edge to scroll the list. **Escape** cancels, and letting go afterwards does nothing.
+- With a finger, a swipe scrolls the list. Neither a finger nor a pen drags an account: use **Move up** and **Move down** there.
+- While the menu of an account is open, Alt+Up and Alt+Down move that account.
+- When several ChatGPT entries use the same account, the first of them in your own order decides which levels for notifications count.
+
+An account can have up to 20 tags of 40 characters each, under **…**, **Tags and note**. The list shows as many as there is
+room for and how many more there are, and the account's details show all. **Show** has each tag, to see only the accounts with it, and the search finds them too. Tags
+don't change the order.
+
+Commas separate tags as you type them. A tag that one of your accounts has already is taken whole, also with a comma or a # in it. Capital and small
+letters count as the same.
+
+Before 0.7, an account had one group. It is now the first tag. It is still saved where it was, in `accounts.json` and
+`defaults.json`, and the other tags are in `tags.json`. So an older version of OmniGraft shows the first tag as the group, and leaves the others alone. If
+`tags.json` can't be read, the accounts are still there, and **Tags and note** says so beside the tags, which can't be changed until the file is fixed or moved aside.
+Everything else there can be saved. If either file can't be written, both stay as they were.
+
 ## Moving accounts in a file
 
 **Settings > Accounts and files > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
 
-- It is a text file (JSON) with the app, name, group, note, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
+- It is a text file (JSON) with the app, name, tags, note, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
   of other tools aren't either.
 - **ChatGPT logins** go along only if you ask, and then the whole file is encrypted, names too: AES-256-GCM, with a key
   made from the password by PBKDF2-SHA256 in 600,000 rounds. The password can't be recovered.
@@ -436,7 +464,7 @@ ChatGPT and Antigravity sign-ins can't be added, because their commands would ru
   Older logins don't say whether they are the same one. Then it isn't ticked, and the window says that the login here would be lost. For Claude and Antigravity, OmniGraft doesn't check here whether two entries are the same account.
 - The email address is what the file says; OmniGraft can't check it. Import only files you made.
 - An imported login's limits are checked only once you say that you don't use it anywhere else, by the tick in the window or later
-  under **…**, **Group and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
+  under **…**, **Tags and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.
 - Delete the file afterwards. The Recycle Bin, backups and cloud folders can keep copies of it.
 - If the PC loses power during an import, an account can be listed without its login. Import the file again to add it.
 

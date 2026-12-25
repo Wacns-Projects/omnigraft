@@ -30,6 +30,8 @@ Decide the place before building. A feature without a fitting group gets a new g
 - Limits that several entries share say so beside the figures, in every view, so that nobody adds them up. Entries are joined only when that is certain. What can't be told is said in the details, and in any sum it could make wrong. All of them show the newest reading of any one.
 - A search or filter changes only the main window: `ListedAt`, `Limits` and `Badge` are for it. The tray icon, panel, mini window and notifications go by `StandsAt` and the `Panel…` texts.
 - The result of an action stands beside its control, not in a strip at the top.
+- An account has tags, and no group beside them, as two names for the same thing would have to be told apart. They stand on one line, as many as fit and then “+2” (`TagChips`). The details name them all, and **Show** narrows the list to one.
+- A list in the person's own order can be dragged, and always has Alt+Up and Alt+Down and two lines in the menu for the same. The handle shows under the mouse. The dragged row fades, and a line in the accent colour shows where it lands: across a list, upright between cards. The line only shows where it can be seen, no line means it stays, and letting go after Escape does nothing. A swipe always scrolls. While the list is sorted by something else, there is no handle, and a sentence beside the choice says why.
 - Things that can't be undone come last in their group, and ask first.
 - Two levels of boxes at most: page, then card. Inside a card, lines and space separate things.
 
@@ -66,6 +68,7 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 | | `SettingLine` | One choice: a name with its key, a short note, and the control on the right. `Below` is for what needs the full width |
 | | `Switch` (a check box) | A choice that is on or off and counts at once. It also says On or Off |
 | | `Choice` | One of a few values, on a settings line. `TokensPage.xaml` has one of its own for its filters |
+| `TagChips.cs` | `TagChips` | The person's own tags, on one line |
 | `Cards.xaml` | `Card` | A group in a dialog, in the panel near the clock or under Subscriptions |
 | | `CardRow`, `CardRowLine` | A list whose rows look like one card together |
 | | `AppDot` | A small square in the colour of the app, beside its name |

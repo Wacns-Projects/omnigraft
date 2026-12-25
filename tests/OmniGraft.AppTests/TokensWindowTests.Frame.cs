@@ -339,7 +339,7 @@ public sealed partial class TokensWindowTests
             var wanted = new (string, bool)[]
             {
                 ("Open _terminal as this account", row.OpensApart), (row.BrowserAction, row.OpensApart), ("Show _folder", row.IsExtra), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
-                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("_Group and note…", true), ("Re_name…", row.IsExtra),
+                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Ta_gs and note…", true), ("Re_name…", row.IsExtra),
                 ("Move _up", row.ShowsMove), ("Move do_wn", row.ShowsMove), ("Create _desktop shortcut", row.OpensApart), ("_Remove…", row.IsExtra),
             }.Where(w => w.Item2).Select(w => w.Item1).ToList();
             var menu = page.MenuFor(row);
@@ -383,11 +383,11 @@ public sealed partial class TokensWindowTests
         page.Choose(row);
         await Settle(window);
         string Held() => HeldIn(window) is Button { IsVisible: true } b ? b.DataContext is ActionLine l ? l.Text : b.Name : "nothing";
-        LinesIn(page.Pane).Single(b => ((ActionLine)b.DataContext).Text == "Group and note…").Focus();
+        LinesIn(page.Pane).Single(b => ((ActionLine)b.DataContext).Text == "Tags and note…").Focus();
         backend.Open.Add("work");
         await model.PollAsync();
         await Settle(window);
-        Assert.Equal("Group and note…", Held());
+        Assert.Equal("Tags and note…", Held());
         LinesIn(page.Pane).Single(b => ((ActionLine)b.DataContext).Text == "Quit…").Focus();
         backend.Open.Clear();
         await model.PollAsync();

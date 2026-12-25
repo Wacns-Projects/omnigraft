@@ -199,6 +199,42 @@ public sealed partial class TokensWindowTests
         Assert.Same(first, second.LevelsAt);
     });
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_the_own_order_changes_whose_levels_count(bool once) => OnWindowThread(async () =>
+    {
+        const string whose = "team|YOU@EXAMPLE.COM";
+        var backend = new FakeBackend { ChatGpts = { ["first"] = whose, ["second"] = whose }, Tags = { ["second"] = ("Client", "Berlin") } };
+        backend.Open.Add("second");
+        var model = new MainModel(backend) { ListOnce = once };
+        await model.LoadAsync();
+        await model.RefreshAsync();
+        await model.PollAsync();
+        AccountRow Named(string name) => model.AllRows.Single(r => r.Name == name);
+        void Check(AccountRow counts, AccountRow other)
+        {
+            foreach (var sort in Enum.GetValues<SortBy>())
+                foreach (var shown in Enum.GetValues<Filter>().Select(f => f.ToString()).Append("#Client").Append("#Berlin"))
+                    foreach (var search in new[] { "", "first", "second", "nobody" })
+                    {
+                        (model.Sort, model.Shown, model.Search) = (sort, shown, search);
+                        Assert.True(counts.LevelsAt is null && other.LevelsAt == counts, $"{sort}, {shown}, “{search}”");
+                    }
+            (model.Sort, model.Shown, model.Search) = (SortBy.MyOrder, "All", "");
+        }
+        Check(Named("first"), Named("second"));
+        await model.MoveAsync(Named("second"), up: true);
+        Check(Named("second"), Named("first"));
+        // They are still a pair.
+        var (own, other) = (Named("second"), Named("first"));
+        Assert.Same(own.Shares, other.Shares);
+        Assert.NotNull(own.Shares);
+        Assert.Equal((once ? "Also used by “first”." : "Uses the same allowance as “first”.", (once ? "Same account as" : "Uses the same allowance as") + " “second”."), (own.SharedText, other.SharedText));
+        Assert.Same(once ? own : null, other.ListedAt);
+        Assert.Null(own.ListedAt);
+    });
+
     [Fact]
     public void Settings_say_whether_the_program_runs_and_how_it_went() => OnWindowThread(async () =>
     {

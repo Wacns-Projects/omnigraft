@@ -122,8 +122,11 @@ internal interface IBackend
     /// Lists such a folder, only to show its limits.
     Account Watch(string folder);
     Account Rename(Account account, string name);
-    Account Describe(Account account, string group, string note, bool paused, string? readFrom);
-    void Move(Account account, bool up);
+    /// As they are saved now. Throws when they can't be read.
+    IReadOnlyList<string> TagsOf(Account account);
+    /// The group is the first tag. Null for more keeps the others.
+    Account Describe(Account account, string group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null);
+    void Move(Account account, Account beside, bool after);
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
     string? Warning(Account account);
@@ -433,8 +436,9 @@ internal sealed class LiveBackend : IBackend
     public IReadOnlyList<string> FindSignIns() => OtherSignIns.Find(store.Saved());
     public Account Watch(string folder) => store.Watch(folder);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
-    public Account Describe(Account account, string group, string note, bool paused, string? readFrom) => store.Describe(account.Provider, account.Name, group, note, paused, readFrom);
-    public void Move(Account account, bool up) => store.Move(account.Provider, account.Name, up);
+    public IReadOnlyList<string> TagsOf(Account account) => store.TagsOf(account);
+    public Account Describe(Account account, string group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) => store.Describe(account.Provider, account.Name, group, note, paused, readFrom, more);
+    public void Move(Account account, Account beside, bool after) => store.Move(account.Provider, account.Name, beside.Name, after);
 
     public void Remove(Account account, bool deleteFiles)
     {

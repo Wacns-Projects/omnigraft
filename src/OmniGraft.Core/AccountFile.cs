@@ -30,7 +30,10 @@ public sealed class AccountOffer
     /// As in Account, for the name it has at first.
     internal bool? NameFromEmail { get; init; }
     public OfferKind Kind { get; init; }
+    /// The first tag, and the others, one on each line.
     public string? Group { get; init; }
+    public string? MoreTags { get; init; }
+    public IReadOnlyList<string> Tags => AccountTags.Of(Group, MoreTags);
     public string? Note { get; init; }
     public string? ReadFrom { get; init; }
     /// Only what the file says.
@@ -113,6 +116,8 @@ public static partial class AccountFile
             {
                 var entry = new JsonObject { ["id"] = IdOf(account), ["app"] = Providers.Key(account.Provider), ["name"] = account.Name };
                 if (account.Group is not null) entry["group"] = account.Group;
+                // OmniGraft before 0.7 passes over them.
+                if (account.MoreTags is not null) entry["tags"] = new JsonArray([.. account.MoreTags.Split('\n').Select(t => (JsonNode)t)]);
                 if (account.Note is not null) entry["note"] = account.Note;
                 if (account.NameFromEmail is { } fromEmail) entry["nameFromEmail"] = fromEmail;
                 if (LimitSource.Known(account.ReadFrom) is { } from) entry["readFrom"] = from;
@@ -262,12 +267,13 @@ public static partial class AccountFile
         var twice = login is not null && before.Any(o => o.Login?.IsSame(login) == true);
         var kind = twice ? OfferKind.Known : canTake ? OfferKind.Login : here is not null || user is not null ? OfferKind.Known : OfferKind.New;
         var shares = kind == OfferKind.Known ? null : Sharing(login, all.Where(a => a != here), usualHomes);
+        var group = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("group").Text() ?? ""), 40) : null;
         return new()
         {
             App = app, Kind = kind, Here = here, Older = kind == OfferKind.Login ? older : null, IsGuess = kind == OfferKind.Login && isGuess, Source = FromFile + id, Login = kind == OfferKind.Known ? null : login, HasLogin = login is not null && kind != OfferKind.Known, Email = login?.Email,
             Name = kind == OfferKind.New ? Free(name, app, all, before) : here?.Name ?? name,
             // An account that is here keeps its own.
-            Group = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("group").Text() ?? ""), 40) : null, Note = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("note").Text() ?? ""), 200) : null,
+            Group = group, MoreTags = kind == OfferKind.New ? AccountTags.Join(group, entry.Field("tags").Items().Select(t => Plain(((JsonElement?)t).Text() ?? ""))) : null, Note = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("note").Text() ?? ""), 200) : null,
             ReadFrom = app == Provider.Claude ? LimitSource.Known(entry.Field("readFrom").Text()) : null,
             NameFromEmail = entry.Field("nameFromEmail") switch { { ValueKind: JsonValueKind.True } => true, { ValueKind: JsonValueKind.False } => false, _ => null },
             Remark = twice ? "The same login as another in this file" : kind == OfferKind.Login ? $"{(older is null ? "Puts the login back into" : isGuess ? "Replaces the login that is in" : "Replaces the older copy of this login in")} “{here!.Name}”{(isGuess ? ". Choose it only if you moved that login to the other PC, as one you signed in with here would be lost" : "")}{(shares is null ? "" : $". {shares}")}"

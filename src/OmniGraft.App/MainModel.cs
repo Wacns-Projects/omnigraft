@@ -219,7 +219,7 @@ internal sealed partial class MainModel : Observable
     public bool KeepHistory { get => Settings.KeepHistory; set => Choose(() => Settings.KeepHistory = value); }
     public SortBy Sort { get => Settings.Sort; set => Choose(() => Settings.Sort = value); }
     /// Not saved: a list that starts with accounts missing would only puzzle.
-    public Filter Filter { get => filter; set { filter = value; Changed(""); Arrange(); } }
+    public Filter Filter { get => filter; set { (filter, tag) = (value, ""); Changed(""); Arrange(); } }
     public Layout Layout { get => Settings.Layout; set => Choose(() => Settings.Layout = value); }
     public bool ShowsCards => Settings.Layout == Layout.Cards;
     public bool Rings { get => Settings.Rings; set => Choose(() => Settings.Rings = value); }
@@ -338,6 +338,7 @@ internal sealed partial class MainModel : Observable
         if (refreshNote.Length > 0 && now() - refreshNoted >= ReadAtMostEvery) SayRefresh("");
         foreach (var row in Rows.Where(r => !r.Reading && now() - r.AskedAt >= ReadAtMostEvery)) (row.Asked, row.AskedAt) = ("", null);
         foreach (var row in Rows.Where(r => now() - r.OpenedAt >= ReadAtMostEvery)) (row.Opened, row.OpenedAt) = ("", null);
+        foreach (var row in Rows.Where(r => now() - r.PlacedAt >= ReadAtMostEvery)) (row.Placed, row.PlacedAt) = ("", null);
         foreach (var group in Groups.Where(g => g.IsHidden == Shows(g.Provider))) group.IsHidden = !group.IsHidden;
         foreach (var row in AllRows)
         {
@@ -365,21 +366,22 @@ internal sealed partial class MainModel : Observable
     }
 
     public bool CanSearch => ShowsList && (search.Length > 0 || Rows.Count() > 5);
-    public bool CanSort => ShowsList && (filter != Filter.All || Settings.Sort != SortBy.MyOrder || Rows.Count() > 2);
-    public bool FindsNothing => ShowsList && !HidesEverything && (search.Trim().Length > 0 || filter != Filter.All) && !Rows.Any(r => r.IsMatch);
+    public bool CanSort => ShowsList && (LeavesOut || Settings.Sort != SortBy.MyOrder || Rows.Count() > 2);
+    public bool FindsNothing => ShowsList && !HidesEverything && LeavesOut && !Rows.Any(r => r.IsMatch);
     public void ShowAll() { search = ""; Filter = Filter.All; }
 
     private void Arrange()
     {
+        LookAtTags();
         foreach (var group in Groups)
         {
             Listing.Join(group.Rows, Settings);
             foreach (var row in group.Rows.Where(r => !r.WrittenFrom.Equals(r.Written))) ShowLimits(row);
             Listing.Rank(group.Rows, Settings, now());
-            group.Match(search.Trim(), filter);
+            group.Match(search.Trim(), filter, tag);
             Listing.Pair(group.Rows, Settings);
             group.Together = Listing.Together(group.Rows, Settings);
-            group.Arrange(search.Trim(), filter, Settings.Sort);
+            group.Arrange(!LeavesOut, Settings.Sort);
         }
         Changed(nameof(CanSort));
         Changed(nameof(HidesEverything));
@@ -1581,13 +1583,10 @@ internal sealed partial class MainModel : Observable
         return null;
     }
 
-    public IReadOnlyList<string> GroupNames =>
-        AllRows.Select(r => r.Group).Where(g => g.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).Order().ToList();
-
-    public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused, string? readFrom)
+    public async Task<string?> DescribeAsync(AccountRow row, string group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
         var (wasPaused, wasFrom) = (row.Account.Paused, row.Account.ReadFrom);
-        try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused, readFrom)); }
+        try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused, readFrom, more)); }
         catch (Exception e) { return Problem.Describe(e, "The details couldn’t be saved."); }
         edits++;
         Arrange();
@@ -1606,13 +1605,6 @@ internal sealed partial class MainModel : Observable
         if (!paused) row.UsageNote = "";
         _ = ReadUsageAsync(row);
         return null;
-    }
-
-    public async Task MoveAsync(AccountRow row, bool up)
-    {
-        try { await Task.Run(() => backend.Move(row.Account, up)); }
-        catch (Exception e) { Say(Problem.Describe(e, "The account couldn’t be moved."), true); return; }
-        await LoadAsync();
     }
 
     public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles)

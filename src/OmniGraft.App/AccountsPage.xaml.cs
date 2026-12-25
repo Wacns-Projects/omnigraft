@@ -22,6 +22,7 @@ internal partial class AccountsPage : AppPage
 
     private readonly MainModel model;
     private AccountRow? chosen;
+    internal AccountDrag Drag { get; }
 
     public AccountsPage(MainModel model)
     {
@@ -29,6 +30,9 @@ internal partial class AccountsPage : AppPage
         (Title, Wanted, Least) = ("Accounts", new(968, 780), new(360, 320));
         InitializeComponent();
         Actions = MakeActions();
+        Drag = new(model, Scroller);
+        model.Moved += (row, text) => { if (IsVisible) MainWindow.Tell(this, text); };
+        Unloaded += (_, _) => Drag.Cancel();
         SizeChanged += (_, _) => Fit();
         Pane.Leave += () => Choose(null);
         FilterButton.Checked += (_, _) => FilterPart.Visibility = Visibility.Visible;
@@ -68,10 +72,10 @@ internal partial class AccountsPage : AppPage
         new("Limits", "\uE9D2", _ => "L_imits in detail…", r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
         new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly, r => new StatusLineDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
-        new("Account", "\uE8EC", _ => "_Group and note…", _ => true, r => new DetailsDialog(Host, model, r).ShowDialog()),
+        new("Account", "\uE8EC", _ => "Ta_gs and note…", _ => true, r => new DetailsDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => NameDialog.Rename(Host, model, r).ShowDialog()),
-        new("Arrange", "\uE74A", _ => "Move _up", r => r.ShowsMove, async r => await model.MoveAsync(r, up: true)),
-        new("Arrange", "\uE74B", _ => "Move do_wn", r => r.ShowsMove, async r => await model.MoveAsync(r, up: false)),
+        new("Arrange", "\uE74A", _ => "Move _up", r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
+        new("Arrange", "\uE74B", _ => "Move do_wn", r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },
         new("Arrange", "\uE8E5", _ => "Create _desktop shortcut", r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), $"A shortcut to “{r.Name}” is on your desktop.", "The shortcut couldn’t be created.")),
         new("Remove", "\uE74D", _ => "_Remove…", r => r.IsExtra, r => new RemoveDialog(Host, model, r).ShowDialog()) { IsLast = true },
     ];
@@ -165,17 +169,83 @@ internal partial class AccountsPage : AppPage
         if (chosen is not null) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Pane.TakeKeyboard);
     }
 
-    private void ChooseRow(object sender, MouseButtonEventArgs e) => Choose(Row(sender));
+    /// For pictures: as if the mouse held the fifth Claude account over the third one.
+    internal void ShowDrag()
+    {
+        var listed = model.Groups[0].Listed;
+        UpdateLayout();
+        // First, as scrolling looks again where the mouse is. The mark is above what is brought on screen.
+        Parts(Scroller).OfType<Button>().First(b => b.DataContext == listed[2]).BringIntoView(new(0, -160, 1, 260));
+        UpdateLayout();
+        Drag.Hold(listed[4], listed[2], after: false, upright: model.ShowsCards && CardColumns > 1);
+    }
+
+    private void PressRow(object sender, MouseButtonEventArgs e) => Drag.Press(Row(sender), e.GetPosition(Scroller), e.StylusDevice is not null);
+
+    private static bool IsAlt(KeyEventArgs e) => (e.Key == Key.System ? e.SystemKey : e.Key) is Key.LeftAlt or Key.RightAlt;
+    private void LeaveAlt(object sender, KeyEventArgs e) { if (IsAlt(e)) menuRow = null; }
+
+    /// Alt with an arrow moves the account the keyboard is at, in the list or in its details. With a menu open, it is the one of the menu.
+    private void MoveKey(object sender, KeyEventArgs e)
+    {
+        // Pressed anew. That it was let go can have been told to another window.
+        if (IsAlt(e) && !e.IsRepeat && menu?.IsOpen != true) menuRow = null;
+        if (Keyboard.Modifiers != ModifierKeys.Alt || e.Key != Key.System || e.SystemKey is not (Key.Up or Key.Down)) return;
+        if (menuRow is null && (Held as FrameworkElement)?.DataContext is not (AccountRow or ActionLine)) return;
+        e.Handled = true;
+        _ = MoveHeldAsync(e.SystemKey == Key.Up);
+    }
+
+    internal Task MoveHeldAsync(bool up)
+    {
+        var row = menuRow ?? (Held as FrameworkElement)?.DataContext switch { AccountRow its => its, ActionLine line => line.Row, _ => null };
+        // Its row goes elsewhere.
+        if (menu is not null) menu.IsOpen = false;
+        return row is null ? Task.CompletedTask : MoveAsync(row, up);
+    }
+
+    private async Task MoveAsync(AccountRow row, bool up)
+    {
+        if (row.IsExtra && !row.ShowsMove) MainWindow.Tell(this, model.SortNote);
+        // The row may be made anew, and the keyboard would lose its place.
+        List<Button> Buttons() => Parts(Scroller).OfType<Button>().Where(b => b.DataContext == row).ToList();
+        var at = Held is Button held ? Buttons().IndexOf(held) : -1;
+        await model.MoveAsync(row, up);
+        UpdateLayout();
+        if (Buttons() is not { Count: > 0 } buttons) return;
+        if (at >= 0 && at < buttons.Count && !Has(Pane)) GiveKeyboard(buttons[at]);
+        // The whole row, not only its button.
+        ((FrameworkElement)VisualTreeHelper.GetParent(buttons[0])).BringIntoView(new(0, -60, 1, 140));
+    }
+
+    private void ChooseRow(object sender, MouseButtonEventArgs e) { if (Drag.Chooses(Row(sender))) Choose(Row(sender)); }
 
     private void ShowMenu(object sender, ContextMenuEventArgs e)
     {
-        var line = (FrameworkElement)sender;
-        line.ContextMenu = MenuFor(Row(sender));
-        line.ContextMenu.PlacementTarget = line;
-        // The keyboard asks for it without a place.
-        if (e.CursorLeft < 0) line.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
-        line.ContextMenu.IsOpen = true;
         e.Handled = true;
+        // The keyboard asks for it without a place.
+        OpenMenu((FrameworkElement)sender, byKeyboard: e.CursorLeft < 0);
+    }
+
+    /// The open one, and its account. Alt alone closes a menu, so the account counts until Alt is let go.
+    private ContextMenu? menu;
+    private AccountRow? menuRow;
+
+    internal ContextMenu OpenMenu(FrameworkElement line, bool byKeyboard)
+    {
+        var its = line.ContextMenu = MenuFor(Row(line));
+        its.PlacementTarget = line;
+        if (byKeyboard) its.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+        its.PreviewKeyDown += MoveKey;
+        its.Closed += (_, _) =>
+        {
+            if (menu != its) return;
+            menu = null;
+            if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) menuRow = null;
+        };
+        (menu, menuRow) = (its, Row(line));
+        its.IsOpen = true;
+        return its;
     }
 
     internal ContextMenu MenuFor(AccountRow row)
@@ -188,7 +258,7 @@ internal partial class AccountsPage : AppPage
             {
                 var icon = new TextBlock { Text = line.Icon };
                 icon.SetResourceReference(StyleProperty, "Glyph");
-                var item = new MenuItem { Header = line.Label, Icon = icon };
+                var item = new MenuItem { Header = line.Label, Icon = icon, InputGestureText = line.Action.Keys };
                 item.Click += (_, _) => line.Action.Do(row);
                 menu.Items.Add(item);
             }
@@ -240,7 +310,7 @@ internal partial class AccountsPage : AppPage
     private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);
 
     /// Open while something is left out, so that it is clear why.
-    private void ShowFilters() { if (model.Search.Length > 0 || model.Filter != Filter.All) FilterButton.IsChecked = true; }
+    private void ShowFilters() { if (model.LeavesOut) FilterButton.IsChecked = true; }
 
     private void Find(object sender, RoutedEventArgs e)
     {

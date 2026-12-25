@@ -10,7 +10,8 @@
       </ResourceDictionary.MergedDictionaries>
 
     <DataTemplate DataType="{x:Type local:AccountRow}">
-      <Border x:Name="Line" Padding="16,12" BorderThickness="0,1,0,0" Background="Transparent" MouseLeftButtonUp="ChooseRow" ContextMenuOpening="ShowMenu"
+      <Grid>
+      <Border x:Name="Line" Padding="16,12" BorderThickness="0,1,0,0" Background="Transparent" MouseLeftButtonDown="PressRow" MouseLeftButtonUp="ChooseRow" ContextMenuOpening="ShowMenu"
               BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
         <!-- The menu is made for the account when it is asked for. -->
         <Border.ContextMenu><ContextMenu /></Border.ContextMenu>
@@ -27,7 +28,11 @@
           </Grid.RowDefinitions>
           <Rectangle x:Name="Mark" Grid.RowSpan="3" Grid.ColumnSpan="3" Width="3" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Margin="-14,0,0,0"
                      Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" IsHitTestVisible="False" />
-
+          <!-- Only under the mouse. The menu and the details have Move up and Move down. -->
+          <Border x:Name="Grip" Grid.RowSpan="3" Width="12" HorizontalAlignment="Left" Margin="-13,0,0,0" Background="Transparent" Cursor="SizeAll" Visibility="Collapsed"
+                  ToolTip="{Binding DataContext.MoveHelp, ElementName=Main}">
+            <TextBlock Text="&#xE784;" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
           <DockPanel VerticalAlignment="Center" Margin="0,0,16,0">
             <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top" Style="{StaticResource AppTile}">
               <TextBlock Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
@@ -56,9 +61,7 @@
                   </Border.Style>
                   <TextBlock Text="{Binding Badge}" FontSize="12" TextWrapping="Wrap" ToolTip="{Binding BadgeHelp}" AutomationProperties.HelpText="{Binding BadgeHelp}" />
                 </Border>
-                <Border CornerRadius="4" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="6,2" Margin="0,4,0,0" Visibility="{Binding Group, Converter={StaticResource HasText}}">
-                  <TextBlock Text="{Binding Group}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                </Border>
+                <local:TagChips Tags="{Binding Tags}" Margin="0,4,0,0" />
               </WrapPanel>
             </StackPanel>
           </DockPanel>
@@ -128,7 +131,17 @@
           </StackPanel>
         </Grid>
       </Border>
+      <!-- Where a dragged account would land. Outside of the card, which can be higher than what is in it. -->
+      <Rectangle x:Name="Landing" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed" IsHitTestVisible="False" />
+      </Grid>
       <DataTemplate.Triggers>
+        <MultiDataTrigger>
+          <MultiDataTrigger.Conditions>
+            <Condition Binding="{Binding IsMouseOver, ElementName=Line}" Value="True" />
+            <Condition Binding="{Binding ShowsMove}" Value="True" />
+          </MultiDataTrigger.Conditions>
+          <Setter TargetName="Grip" Property="Visibility" Value="Visible" />
+        </MultiDataTrigger>
         <!-- Its place stays, so that the bars of all rows are as long. -->
         <DataTrigger Binding="{Binding CanOpen}" Value="False">
           <Setter TargetName="OpenButton" Property="Visibility" Value="Hidden" />
@@ -173,6 +186,35 @@
         <DataTrigger Binding="{Binding IsChosen}" Value="True">
           <Setter TargetName="Line" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
           <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsDragged}" Value="True">
+          <Setter TargetName="Line" Property="Opacity" Value="0.4" />
+          <Setter TargetName="Grip" Property="Visibility" Value="Visible" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Drop}" Value="{x:Static local:Drop.Above}">
+          <Setter TargetName="Landing" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Landing" Property="Height" Value="3" />
+          <Setter TargetName="Landing" Property="VerticalAlignment" Value="Top" />
+          <Setter TargetName="Landing" Property="Margin" Value="8,-2,8,0" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Drop}" Value="{x:Static local:Drop.Below}">
+          <Setter TargetName="Landing" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Landing" Property="Height" Value="3" />
+          <Setter TargetName="Landing" Property="VerticalAlignment" Value="Bottom" />
+          <Setter TargetName="Landing" Property="Margin" Value="8,0,8,0" />
+        </DataTrigger>
+        <!-- Cards stand beside each other, so the mark is in the gap. -->
+        <DataTrigger Binding="{Binding Drop}" Value="{x:Static local:Drop.Left}">
+          <Setter TargetName="Landing" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Landing" Property="Width" Value="3" />
+          <Setter TargetName="Landing" Property="HorizontalAlignment" Value="Left" />
+          <Setter TargetName="Landing" Property="Margin" Value="-6,4,0,12" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Drop}" Value="{x:Static local:Drop.Right}">
+          <Setter TargetName="Landing" Property="Visibility" Value="Visible" />
+          <Setter TargetName="Landing" Property="Width" Value="3" />
+          <Setter TargetName="Landing" Property="HorizontalAlignment" Value="Right" />
+          <Setter TargetName="Landing" Property="Margin" Value="0,4,2,12" />
         </DataTrigger>
         <DataTrigger Binding="{Binding IsFolded}" Value="True">
           <Setter TargetName="NoteText" Property="Visibility" Value="Collapsed" />
@@ -248,7 +290,7 @@
     <CommandBinding Command="ApplicationCommands.Find" Executed="Find" />
   </local:AppPage.CommandBindings>
 
-  <Grid x:Name="Root" Background="Transparent" KeyDown="LeavePane">
+  <Grid x:Name="Root" Background="Transparent" KeyDown="LeavePane" PreviewKeyDown="MoveKey" PreviewKeyUp="LeaveAlt">
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="*" />
       <ColumnDefinition x:Name="PaneColumn" Width="0" />
@@ -287,18 +329,13 @@
     <WrapPanel x:Name="FilterPart" DockPanel.Dock="Top" Margin="24,0,24,4" Visibility="Collapsed">
       <StackPanel Orientation="Horizontal" Visibility="{Binding CanSearch, Converter={StaticResource Shown}}">
         <Label Content="S_earch" Target="{Binding ElementName=SearchBox}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
-        <TextBox x:Name="SearchBox" Width="200" Margin="0,0,16,8" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" ToolTip="Name, email, group, note or plan (Ctrl+F)"
+        <TextBox x:Name="SearchBox" Width="200" Margin="0,0,16,8" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" ToolTip="Name, email, tag, note or plan (Ctrl+F)"
                  AutomationProperties.Name="Search accounts" PreviewKeyDown="SearchKey" />
       </StackPanel>
       <StackPanel Orientation="Horizontal">
       <Label Content="S_how" Target="{Binding ElementName=FilterChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
-      <ComboBox x:Name="FilterChoice" MinWidth="150" Margin="0,0,16,8" SelectedValuePath="Tag" SelectedValue="{Binding Filter}" AutomationProperties.Name="Show accounts">
-        <ComboBoxItem Content="Every account" Tag="{x:Static local:Filter.All}" />
-        <ComboBoxItem Content="Open" Tag="{x:Static local:Filter.Open}" />
-        <ComboBoxItem Content="Running low" Tag="{x:Static local:Filter.Low}" />
-        <ComboBoxItem Content="Plenty left" Tag="{x:Static local:Filter.Plenty}" />
-        <ComboBoxItem Content="Needs attention" Tag="{x:Static local:Filter.Attention}" />
-      </ComboBox>
+      <ComboBox x:Name="FilterChoice" MinWidth="150" MaxWidth="240" Margin="0,0,16,8" ItemsSource="{Binding ShownChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Shown}"
+                ToolTip="Accounts in one state, or with one tag" AutomationProperties.Name="Show accounts" />
       </StackPanel>
       <StackPanel Orientation="Horizontal">
       <Label Content="Sort _by" Target="{Binding ElementName=SortChoice}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
@@ -311,6 +348,7 @@
         <ComboBoxItem Content="Open first" Tag="{x:Static local:SortBy.OpenFirst}" />
       </ComboBox>
       </StackPanel>
+      <TextBlock Text="{Binding SortNote}" Style="{StaticResource Quiet}" Margin="16,0,0,8" VerticalAlignment="Center" Visibility="{Binding SortNote, Converter={StaticResource HasText}}" />
     </WrapPanel>
 
     <Grid>
@@ -321,7 +359,7 @@
         <TextBlock Text="{Binding LoadError}" TextWrapping="Wrap" Margin="0,8,0,16" />
         <Button Content="_Try again" Click="TryAgain" HorizontalAlignment="Left" />
       </StackPanel>
-      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
+      <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly"
                     Visibility="{Binding ShowsList, Converter={StaticResource Shown}}">
         <StackPanel x:Name="List" Margin="24,4,24,0" Grid.IsSharedSizeScope="True">
           <TextBlock TextWrapping="Wrap" Margin="2,0,0,16" Visibility="{Binding ShowsWelcome, Converter={StaticResource Shown}}"

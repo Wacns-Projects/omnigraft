@@ -55,7 +55,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.0 | Your account list | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 53 |
+| 0.7 | Account care and moving to another PC | 51 |
 | 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -416,6 +416,8 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.7.0: Your account list
 
 - [x] **List limits by account or by entry**: Claude entries that certainly use one account show its limits once, or at each entry. The details name both sign-ins of an entry.
+- [x] **Drag accounts into order**: Also with Alt+Up and Alt+Down.
+- [x] **Several tags for one account**: The group from before is the first tag. The list can show only the accounts with one tag.
 
 ## 0.5: Claude extras
 
@@ -451,8 +453,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.7: Account care and moving to another PC
 
 - [ ] **Limits of ChatGPT sign-ins in other folders**: Shows the limits of Codex sign-ins kept in other folders. First it must be clear that asking `codex` there can't change the folder or sign another copy out.
-- [ ] **Drag accounts into order**
-- [ ] **Several tags for one account**
 - [ ] **Hide account names too**: For sharing your screen.
 - [ ] **Use a profile folder you already have** *(partly there)*: Turn an existing profile folder, with its login, into an account instead of starting empty.
 - [ ] **Choose or move where accounts are stored** *(partly there)*: Keep one account, or all of them, in another folder or on another drive.
@@ -488,7 +488,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Tie a project folder to an account**: Always uses the right account when you work in a certain folder.
 - [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.
 - [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
-- [ ] **Groups, notes and order from the command line**: Sets the group, note and place of an account by typing a command.
+- [ ] **Tags, notes and order from the command line**: Sets the tags, note and place of an account by typing a command.
 - [ ] **Default account** *(partly there)*: Shows the login each app uses by itself, and lets you choose which account opens when you name none.
 - [ ] **Show which saved account the usual app uses** *(partly there)*: Marks the account your normal app or command is signed in to and notices when it changes.
 - [ ] **Add logins already on this PC**: Finds or saves the accounts already signed in to the apps, so you need not sign in again.

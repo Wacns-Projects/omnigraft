@@ -56,19 +56,24 @@ public sealed class AccountStoreTests : IDisposable
     }
 
     [Fact]
-    public void MovingSwapsWithTheNextAccountOfTheSameApp()
+    public void AnAccountIsPutBesideAnotherOneOfItsApp()
     {
-        foreach (var name in new[] { "a", "b" }) { _store.Add(Provider.Claude, name); _store.Add(Provider.ChatGpt, name + "2"); }
-        string Order() => string.Join(",", _store.Saved().Select(a => a.Name));
-        _store.Move(Provider.Claude, "a", up: true);
-        Assert.Equal("a,a2,b,b2", Order());
-        _store.Move(Provider.Claude, "b", up: true);
-        Assert.Equal("b,a2,a,b2", Order());
-        _store.Move(Provider.ChatGpt, "a2", up: false);
-        Assert.Equal("b,b2,a,a2", Order());
-        _store.Move(Provider.ChatGpt, "a2", up: false);
-        Assert.Equal("b,b2,a,a2", Order());
-        Assert.Throws<GraftException>(() => _store.Move(Provider.Claude, "default", up: false));
+        foreach (var name in new[] { "a", "b", "c" }) { _store.Add(Provider.Claude, name); _store.Add(Provider.ChatGpt, name + "2"); }
+        string Order(Provider app) => string.Join(",", new AccountStore(_store.Root).All().Where(a => a.Provider == app).Select(a => a.Name));
+        _store.Move(Provider.Claude, "c", "a", after: false);
+        Assert.Equal("default,c,a,b", Order(Provider.Claude), ignoreCase: true);
+        _store.Move(Provider.Claude, "c", "b", after: true);
+        Assert.Equal("default,a,b,c", Order(Provider.Claude), ignoreCase: true);
+        // The app's own account stays first.
+        _store.Move(Provider.Claude, "b", "default", after: false);
+        Assert.Equal("default,b,a,c", Order(Provider.Claude), ignoreCase: true);
+        _store.Move(Provider.Claude, "b", "B", after: true);
+        Assert.Equal("default,b,a,c", Order(Provider.Claude), ignoreCase: true);
+        Assert.Equal("default,a2,b2,c2", Order(Provider.ChatGpt), ignoreCase: true);
+        Assert.Throws<GraftException>(() => _store.Move(Provider.Claude, "default", "a", after: false));
+        // One of another app, or one that was removed meanwhile, is no place.
+        Assert.Throws<GraftException>(() => _store.Move(Provider.Claude, "a", "a2", after: false));
+        Assert.Equal("default,b,a,c", Order(Provider.Claude), ignoreCase: true);
     }
 
     [Fact]

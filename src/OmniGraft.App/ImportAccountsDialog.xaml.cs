@@ -21,7 +21,7 @@ internal sealed class OfferLine(AccountOffer offer, bool hidesEmail) : Observabl
     public string About => string.Join(". ", new[]
     {
         offer.Remark, offer.Kind == OfferKind.Known ? "" : offer.HasLogin ? "Comes with its login" : "Needs a sign-in",
-        offer.Email is { } email ? hidesEmail ? "Its email address is hidden, as chosen in Settings" : $"The file says it is {email}" : "", offer.Group is { } group ? $"Group: {group}" : "", offer.Note ?? "",
+        offer.Email is { } email ? hidesEmail ? "Its email address is hidden, as chosen in Settings" : $"The file says it is {email}" : "", offer.Tags.Count > 0 ? $"{(offer.Tags.Count == 1 ? "Tag" : "Tags")}: {string.Join(", ", offer.Tags)}" : "", offer.Note ?? "",
     }.Where(t => t.Length > 0));
 }
 

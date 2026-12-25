@@ -26,8 +26,11 @@ public sealed record Account
     /// Null for an account from before this was noted, or changed by an older version since.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? NameFromEmail { get; init; }
 
-    /// The person's own words, to find the account by.
+    /// The person's own words, to find the account by. The group is the first of the tags, and MoreTags has the others, one on each line.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Group { get; init; }
+    /// Text and not a list, so that two readings of an account are equal. AccountTags says why it isn't saved here.
+    [JsonIgnore] public string? MoreTags { get; init; }
+    [JsonIgnore] public IReadOnlyList<string> Tags => AccountTags.Of(Group, MoreTags);
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; init; }
     /// Its usage isn't checked.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Paused { get; init; }

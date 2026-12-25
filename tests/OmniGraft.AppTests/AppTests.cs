@@ -250,7 +250,7 @@ public class AppTests
         Assert.True(model.FindsNothing && model.CanSearch && !model.Groups[0].ShowsGroup);
         model.Search = "";
         Assert.All(model.Rows, r => Assert.True(r.IsMatch));
-        Assert.Equal(["Client"], model.GroupNames);
+        Assert.Equal(["Client"], model.TagNames);
     }
 
     [Fact]

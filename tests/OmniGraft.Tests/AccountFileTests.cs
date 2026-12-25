@@ -58,6 +58,18 @@ public sealed class AccountFileTests : IDisposable
         ? Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories).Where(f => !f.EndsWith(".lock")).Order().Select(f => f + (File.Exists(f) ? File.ReadAllText(f) : "")).ToArray() : [];
 
     [Fact]
+    public void TagsTravelAndAnOlderVersionStillFindsTheGroup()
+    {
+        here.Add(Provider.Claude, "Work");
+        here.Describe(Provider.Claude, "Work", "Client", null, false, null, ["Berlin", "Night"]);
+        Save();
+        Assert.Contains("\"group\": \"Client\"", File.ReadAllText(file).Replace("\":\"", "\": \""));
+        Assert.Equal(["Client", "Berlin", "Night"], Assert.Single(Look(there)).Tags);
+        Add(there, Look(there));
+        Assert.Equal(["Client", "Berlin", "Night"], new AccountStore(there.Root).Saved()[0].Tags);
+    }
+
+    [Fact]
     public void NamesAndDetailsComeBackInTheirOrder()
     {
         here.Add(Provider.Claude, "Work");
@@ -637,6 +649,26 @@ public sealed class AccountFileTests : IDisposable
         finally { File.SetAttributes(list, FileAttributes.Normal); }
         Assert.Equal("mine", Assert.Single(there.Saved()).Name);
         Assert.Empty(Directory.EnumerateFiles(there.Root, "auth.json", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData("accounts.json")]
+    [InlineData("tags.json")]
+    public void AnImportThatCannotSaveEitherListLeavesBothAsTheyWere(string name)
+    {
+        there.Add(Provider.Claude, "mine");
+        there.Describe(Provider.Claude, "mine", "Client", null, false, null, ["Berlin"]);
+        here.Add(Provider.Claude, "Work");
+        here.Describe(Provider.Claude, "Work", "Other", null, false, null, ["Paris"]);
+        Save();
+        var offers = Look(there);
+        string Lists() => File.ReadAllText(Path.Combine(there.Root, "accounts.json")) + File.ReadAllText(Path.Combine(there.Root, "tags.json"));
+        var (before, locked) = (Lists(), Path.Combine(there.Root, name));
+        File.SetAttributes(locked, FileAttributes.ReadOnly);
+        try { Assert.Throws<GraftException>(() => Add(there, offers)); }
+        finally { File.SetAttributes(locked, FileAttributes.Normal); }
+        Assert.Equal(before, Lists());
+        Assert.Equal(["Client", "Berlin"], Assert.Single(there.Saved()).Tags);
     }
 
     [Fact]

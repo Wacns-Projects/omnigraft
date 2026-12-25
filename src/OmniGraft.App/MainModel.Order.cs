@@ -1,0 +1,81 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>The person's own order of the accounts, and their tags.</summary>
+internal sealed partial class MainModel
+{
+    private readonly SemaphoreSlim moving = new(1);
+    private string tag = "";
+
+    /// Raised with what a screen reader should say about it.
+    public event Action<AccountRow, string>? Moved;
+
+    /// Goes past the next account on screen. Past one that is left out, nothing would be seen to happen.
+    public Task MoveAsync(AccountRow row, bool up) => MoveAsync(row, () =>
+    {
+        var listed = Groups.First(g => g.Provider == row.Provider).Listed;
+        var beside = listed.IndexOf(row) is >= 0 and var at ? listed.ElementAtOrDefault(up ? at - 1 : at + 1) : null;
+        return beside is { IsExtra: true } ? (beside, !up) : null;
+    });
+
+    /// One after the other, and each looks where to go only when it is its turn, as the one before changes that.
+    public async Task MoveAsync(AccountRow row, Func<(AccountRow Beside, bool After)?> where)
+    {
+        await moving.WaitAsync();
+        try
+        {
+            if (!row.ShowsMove) return;
+            if (where() is { } to && to.Beside != row && to.Beside.Provider == row.Provider)
+            {
+                try { await Task.Run(() => backend.Move(row.Account, to.Beside.Account, to.After)); }
+                catch (Exception e) { Say(Problem.Describe(e, "The account couldn’t be moved."), true); return; }
+                await LoadAsync();
+            }
+            var listed = Groups.First(g => g.Provider == row.Provider).Listed.Where(r => r.IsExtra).ToList();
+            if (!listed.Contains(row)) return;
+            (row.Placed, row.PlacedAt) = ($"Place {listed.IndexOf(row) + 1} of {listed.Count}{(LeavesOut ? " shown" : "")}", now());
+            Moved?.Invoke(row, $"{row.Name}: {char.ToLowerInvariant(row.Placed[0])}{row.Placed[1..]}");
+        }
+        finally { moving.Release(); }
+    }
+
+    /// Under the mouse on the grip of an account.
+    public string MoveHelp => "Drag to put accounts in your own order, or press Alt+Up and Alt+Down"
+        + (LeavesOut ? ". It goes right beside the account you see there. Those left out keep their order." : "");
+    /// Beside the choice, as the grips and Move up are gone then.
+    public string SortNote => Settings.Sort == SortBy.MyOrder ? "" : "To move accounts yourself, choose “My own order”.";
+
+    /// Something is left out of the list.
+    public bool LeavesOut => filter != Filter.All || tag.Length > 0 || search.Trim().Length > 0;
+    /// Not saved, like the filter. Only accounts with it are shown.
+    public string Tag { get => tag; set { (tag, filter) = (value, Filter.All); Changed(""); Arrange(); } }
+
+    /// What the list shows, for one box: the name of a Filter, or # and a tag.
+    public string? Shown
+    {
+        get => tag.Length > 0 ? "#" + tag : filter.ToString();
+        // A list that is made again hands back null.
+        set { if (value is null || value == Shown) return; if (value[0] == '#') Tag = value[1..]; else Filter = Enum.Parse<Filter>(value); }
+    }
+
+    public IReadOnlyList<Choice<string>> ShownChoices { get; private set; } = [];
+
+    private void LookAtTags()
+    {
+        var tags = Sorted(Rows);
+        // The last account with it is gone, or has it no more.
+        if (tag.Length > 0) tag = tags.FirstOrDefault(t => AccountTags.Same.Equals(t, tag)) ?? "";
+        List<Choice<string>> choices = [new("All", "Every account"), new("Open", "Open"), new("Low", "Running low"), new("Plenty", "Plenty left"), new("Attention", "Needs attention"), .. tags.Select(t => new Choice<string>("#" + t, "#" + t))];
+        // Made again only for another list, or it would close under the mouse every minute.
+        if (!choices.SequenceEqual(ShownChoices)) { ShownChoices = choices; Changed(nameof(ShownChoices)); }
+        Changed(nameof(Shown));
+    }
+
+    private static List<string> Sorted(IEnumerable<AccountRow> rows) =>
+        rows.SelectMany(r => r.Tags).Distinct(AccountTags.Same).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+    /// Every tag in use, to choose from.
+    public IReadOnlyList<string> TagNames => Sorted(AllRows);
+    /// Throws when they can't be read.
+    public Task<IReadOnlyList<string>> TagsOfAsync(AccountRow row) => Task.Run(() => backend.TagsOf(row.Account));
+}

@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.0
+
+- Drag accounts into your own order, or press Alt+Up and Alt+Down. A line shows where the account will land.
+- Give an account several tags, and show only the accounts with one of them. Your groups are now the first tag of each account.
+- Claude entries that use the same account now show its limits once, as ChatGPT's do. Or show them at each entry: **Settings > Limits > When entries use the same account**.
+  An account's details also say when the Claude app and Claude Code are both signed in. Where OmniGraft can't tell whose a sign-in is, it says so and keeps the entries apart.
+
 ## 0.6.1
 
 - Claude Code, the Claude app and Codex can look up your limits, tokens and costs in OmniGraft when you ask them, such as which account has the most left. **Settings > Agents > Asking about your usage** shows how. It is off until you add it there.
