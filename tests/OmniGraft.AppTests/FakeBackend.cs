@@ -7,7 +7,7 @@ namespace OmniGraft.AppTests;
 internal sealed class Clock { public DateTimeOffset Now = AppTests.Now; }
 
 /// One signed-in and one new Claude account; the other apps aren't installed.
-internal sealed class FakeBackend : IBackend
+internal sealed partial class FakeBackend : IBackend
 {
     private readonly Settings settings = new() { NewsSeen = MainModel.VersionNumber };
     public List<string> Reads { get; } = [];
@@ -363,6 +363,9 @@ internal sealed class FakeBackend : IBackend
     public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
         Described = (group, more);
+        DescribedFrom.Add(account);
+        if (DescribeProblem is { } problem) throw problem;
+        if (NoteMeanwhile is { } now && now != account.Note) throw new ChangedMeanwhileException(account with { Note = now });
         if (account.Name == "work") WorkReadFrom = readFrom;
         return account with { Group = group ?? account.Group, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note, Paused = paused, ReadFrom = readFrom };
     }

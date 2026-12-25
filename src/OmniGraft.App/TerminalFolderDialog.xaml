@@ -4,30 +4,35 @@
         xmlns:local="clr-namespace:OmniGraft.App"
         SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <Window.Resources>
-    <ResourceDictionary Source="Cards.xaml" />
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Cards.xaml" /></ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="FolderButton" DataType="{x:Type local:FolderLine}">
+        <Button Style="{StaticResource ListButton}" Click="OpenLast" ToolTip="{Binding Folder}" AutomationProperties.Name="{Binding Spoken}">
+          <DockPanel>
+            <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="16" Margin="4,0,12,0" VerticalAlignment="Center" />
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding Under}" Style="{StaticResource Quiet}" />
+            </StackPanel>
+          </DockPanel>
+        </Button>
+      </DataTemplate>
+    </ResourceDictionary>
   </Window.Resources>
   <Grid x:Name="Root" Background="Transparent">
     <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,16,24,0">
+        <StackPanel x:Name="Tied" Margin="0,0,0,16" Visibility="Collapsed">
+          <TextBlock Text="Project folders of this account" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
+          <Border Style="{StaticResource Card}" Padding="4">
+            <ItemsControl x:Name="TiedList" Focusable="False" ItemTemplate="{StaticResource FolderButton}" AutomationProperties.Name="Project folders of this account" />
+          </Border>
+        </StackPanel>
         <TextBlock x:Name="Heading" Text="Last folders" Style="{StaticResource GroupHeading}" Margin="0,0,0,8" />
         <TextBlock x:Name="None" Style="{StaticResource Quiet}" Text="The folders you choose here are offered again the next time." Visibility="Collapsed" />
         <Border x:Name="ListCard" Style="{StaticResource Card}" Padding="4" Visibility="Collapsed">
-          <ItemsControl x:Name="List" Focusable="False" AutomationProperties.Name="Last folders">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="{x:Type local:FolderLine}">
-                <Button Style="{StaticResource ListButton}" Click="OpenLast" ToolTip="{Binding Folder}" AutomationProperties.Name="{Binding Spoken}">
-                  <DockPanel>
-                    <TextBlock Text="&#xE8B7;" Style="{StaticResource Glyph}" FontSize="16" Margin="4,0,12,0" VerticalAlignment="Center" />
-                    <StackPanel>
-                      <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Text="{Binding Under}" Style="{StaticResource Quiet}" />
-                    </StackPanel>
-                  </DockPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <ItemsControl x:Name="List" Focusable="False" ItemTemplate="{StaticResource FolderButton}" AutomationProperties.Name="Last folders" />
         </Border>
         <WrapPanel Margin="0,12,0,0">
           <Button x:Name="BrowseButton" Content="_Choose a folder…" Click="Browse" Margin="0,2,8,2" AutomationProperties.Name="Choose a folder" />

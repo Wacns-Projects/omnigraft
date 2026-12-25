@@ -3,6 +3,21 @@ using System.Reflection;
 using System.Text.Json;
 using OmniGraft.Core;
 
+// Started by the short command of an account. First of all, because every word behind it belongs to the vendor's command.
+if (ShortCommands.CalledBy(Environment.ProcessPath) is not null)
+{
+    try { return Launcher.Run(new ShortCommands(Store()).AccountOf(Environment.ProcessPath!), args, new(AccountStore.DefaultRoot)); }
+    catch (Exception e)
+    {
+        Console.Error.WriteLine(e is GraftException ? e.Message : $"Something went wrong: {e.Message}");
+        return 1;
+    }
+}
+
+// Started by the word omnigraft in the same folder. The installed program does the work: what it writes down for others must lead there, it needs
+// the files beside it, and a file that is taken away while its program runs can't be read from any more.
+if (ShortCommands.InstalledFor(Environment.ProcessPath) is { } installed) return Launcher.HandOn(installed, args);
+
 // Claude Code calls this, not a person. It ends well whatever happens, because any other end could count as an answer.
 if (args is ["hook", ..])
 {
@@ -101,6 +116,19 @@ static async Task<int> Dispatch(string[] args)
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
         case "import": RefuseTypedPassword(rest); return Import(Read(rest, "omnigraft import claude-graft|codex-switcher|<file> [--with-logins] [--yes]", 1, 1, "--with-logins", "--yes"));
         case "export": RefuseTypedPassword(rest); return Export(Read(rest, "omnigraft export <file> [<app> [<name>]] [--with-logins]", 1, 3, "--with-logins"));
+        case "tags": return Say(AccountCommands.Tags(Store(), ReadText(rest, AccountCommands.TagsUsage, "--add", "--remove", "--clear")));
+        case "note": return Say(AccountCommands.Note(Store(), ReadText(rest, AccountCommands.NoteUsage, "--clear")));
+        case "move":
+            var (before, after) = (TakeValue(ref rest, "--before", "the name of an account"), TakeValue(ref rest, "--after", "the name of an account"));
+            return Say(AccountCommands.Move(Store(), Read(rest, AccountCommands.MoveUsage, 2, 2, "--first", "--last"), before, after));
+        case "alias":
+            var alias = Read(rest, AccountCommands.AliasUsage, 0, 3, "--remove", "--yes", "--json");
+            if (alias.Has("--json")) { WriteJson(AccountCommands.AliasList(Store(), alias)); return 0; }
+            return Say(AccountCommands.Alias(Store(), alias, Environment.ProcessPath!, AccountCommands.Asker(Console.IsInputRedirected, Console.IsErrorRedirected, Console.In, Console.Error)));
+        case "project":
+            var project = Read(rest, AccountCommands.ProjectUsage, 0, 3, "--remove", "--json");
+            if (project.Has("--json")) { WriteJson(AccountCommands.ProjectList(Store(), project)); return 0; }
+            return Say(AccountCommands.Project(Store(), project, Environment.CurrentDirectory));
         case "shortcut": return Shortcut(Read(rest, "omnigraft shortcut <app> <name>", 2, 2));
         case "web": return Web(Read(rest, "omnigraft web <app> <name>", 2, 2));
         case "hooks": return Hooks(Read(rest, "omnigraft hooks [remove]", 0, 1));
@@ -154,13 +182,21 @@ static Input Read(string[] args, string usage, int least, int most, params strin
     return new(words, chosen);
 }
 
+/// An app, a name and a text of the person's own, which can begin with a hyphen, such as "-20% until March".
+static Input ReadText(string[] args, string usage, params string[] options)
+{
+    if (args.Length < 3 || !args[2].StartsWith('-') || args[2].StartsWith("--")) return Read(args, usage, 2, 3, options);
+    var rest = Read([.. args[..2], .. args[3..]], usage, 2, 2, options);
+    return rest with { Words = [.. rest.Words, args[2]] };
+}
+
 static Provider App(string text)
 {
     try { return Providers.Parse(text); }
     catch (GraftException e) { throw new UsageError(e.Message); }
 }
 
-static AccountStore Store() => new(AccountStore.DefaultRoot);
+static AccountStore Store() => new(AccountStore.DefaultRoot) { UserPath = WindowsPath.OfThisPerson() };
 static Account Chosen(Input input) => Store().Find(App(input.Words[0]), input.Words[1]);
 static string Title(Account a) => $"{Providers.Label(a.Provider)} ({a.Name}{(a.IsPlace ? ", added folder" : "")})";
 static string Command(string verb, Account a) => $"omnigraft {verb} {Providers.Key(a.Provider)} {a.Name}";
@@ -262,9 +298,18 @@ static int Close(Input input)
 
 static int Run(string[] args)
 {
-    if (args.Length < 2) throw new UsageError("Usage: omnigraft run <app> <name> [--] [args...]");
+    if (args.Length == 0) throw new UsageError("Usage: omnigraft run <app> [<name>] [--] [args...]");
     var store = Store();
-    return Launcher.Run(store.Find(App(args[0]), args[1]), args[2..] is ["--", .. var after] ? after : args[2..], new(store.Root));
+    var (account, rest, why) = AccountCommands.WhomToRun(store, App(args[0]), args[1..], Environment.CurrentDirectory);
+    // Not on the output, which a script may read.
+    if (why is not null) Console.Error.WriteLine(why);
+    return Launcher.Run(account, rest, new(store.Root));
+}
+
+static int Say(IEnumerable<string> lines)
+{
+    foreach (var line in lines) Console.WriteLine(line);
+    return 0;
 }
 
 static int Resume(string[] args)
@@ -501,6 +546,7 @@ static int Rename(Input input)
 {
     var renamed = Store().Rename(App(input.Words[0]), input.Words[1], input.Words[2]);
     Console.WriteLine($"Renamed '{input.Words[1]}' to {Title(renamed)}.");
+    Say(AccountCommands.AfterRename(Store(), renamed));
     if (!renamed.LimitsOnly) Console.WriteLine($"A desktop shortcut with the old name no longer works. To make a new one, run '{Command("shortcut", renamed)}'.");
     return 0;
 }
@@ -580,6 +626,7 @@ static int Remove(Input input)
         foreach (var folder in own) Console.WriteLine("  " + folder);
     }
     else Console.WriteLine("Its files were deleted.");
+    Say(AccountCommands.AfterRemove(Store(), account));
     if (account.Imported) Console.WriteLine($"The app data still belongs to the tool it was imported from and was kept in {account.DataDir}.");
     return 0;
 }

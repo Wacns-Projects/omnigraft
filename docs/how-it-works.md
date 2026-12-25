@@ -13,6 +13,10 @@ does not change the apps, and it does not copy sign-ins between accounts.
       tags.json                           further tags of all accounts, only if you give any
       terminal.json                       the terminal you chose and the last folders, only if you choose one
       starts.json                         terminal options of the accounts, only if you save any. Values of variables are encrypted
+      short-commands.json                 the short commands and what was added to your PATH, only if you make one
+      short-commands\                     the files of the short commands, and nothing else
+      short-commands-old\                 files that were taken away while they ran, until they have ended
+      projects.json                       which folders are tied to which accounts, only if you tie one
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
@@ -104,6 +108,31 @@ is gone, OmniGraft says so and opens no other. An update of a command always ope
 - **Windows Terminal** gives a new tab its own variables. So an OmniGraft that is started with `OMNIGRAFT_HOME` doesn't open it, as the tab would use your usual accounts.
   The same goes for an app's own account when OmniGraft was started with another `CLAUDE_CONFIG_DIR` or `CODEX_HOME` than the one saved in Windows: the tab would use other files, and
   so perhaps another account, than the one shown.
+
+## Short commands and project folders
+
+Both are under **…**, **Short command and project folders…** of an account, and in the command as `omnigraft alias` and `omnigraft project`. Neither changes what plain `claude`, `codex` or `agy` do.
+
+- **A short command** such as `claude-work` starts the account's command from any terminal and hands on everything behind it, `--help` included, as `omnigraft run <app> <name>` does.
+  The exit code comes back. OmniGraft never makes one by itself. What you saved under **Terminal options…** is added in the same cases as with `omnigraft run`: without arguments, and when a conversation is continued by its ID.
+- **The file** is the `omnigraft` program under a second name (a hard link), in `short-commands` in OmniGraft's folder. Explorer shows its full size, but it takes no space of its own. A script can't do
+  the same: the Command Prompt reads what is behind the name of a script a second time, so a `&` or `%` in it could start something else, and Windows PowerShell runs no scripts until you allow it.
+  OmniGraft and its folder have to be on the same drive, formatted with NTFS.
+- **The word** has small letters, digits and at least one hyphen. Words of Git, PowerShell's own way of naming commands, names of the makers' tools, everything that your PATH finds already and the word of
+  another account are refused. A program of the same name that later comes to a folder behind OmniGraft's in the PATH changes nothing. One in a folder before it would start instead, and OmniGraft says so.
+- **Your PATH** is the list of folders that terminals search. OmniGraft changes it only after you agreed with the exact folder before you. It adds that folder at the end, leaves the rest as it is, and takes out only
+  what it added, once the last short command goes or OmniGraft is uninstalled. When `short-commands.json` was moved aside, nothing says any more who added the folder, so an entry of exactly this folder counts as OmniGraft's. An OmniGraft that is started with `OMNIGRAFT_HOME` never changes it.
+- **Renaming** an account keeps its word. **Removing** it takes the file away, also while the command runs. What runs goes on, and its file waits in `short-commands-old`, where no terminal looks, until it has ended. OmniGraft
+  deletes it a few minutes later, or when it starts the next time. After an update, OmniGraft renews all files when it starts. A file in that folder that OmniGraft didn't make is never changed or deleted.
+- **An account that is only missing from the list**, as when `accounts.json` was moved aside to repair it, keeps its word. Until it is back, the word starts nothing and says so. `omnigraft alias <word> --remove` takes away one that nobody needs any more.
+- **An update** waits for short commands that run, as it does for `omnigraft run`, and names the word. **Uninstalling** leaves only the files of what runs at that moment, and the next installation deletes them. A command counts as running also when Windows says nothing about it, as for one in a terminal that runs as administrator. When another copy of OmniGraft with the same accounts made the words from its own program and is still there, they stay with it.
+- **`omnigraft` itself** isn't in your PATH after installing. While that is so, the window offers under **Project folders** to make this word known, and `omnigraft alias omnigraft` does the same: with a file beside those of the
+  short commands, and the same question before the PATH changes. `omnigraft alias omnigraft --remove` takes it away. It counts as a short command, so the folder leaves the PATH with the last of them all. When another `omnigraft` comes first in the PATH, both say so.
+- **A project folder** is tied to one account for each app, for itself and all below it. The nearest one above counts. Capital letters and links make no difference. When a folder was tied through a link that is gone or leads elsewhere now, `omnigraft run` starts nothing in the folder it led to and says so. It has to be on a drive of this PC. When a folder was tied to another account before, OmniGraft names that one. Nothing is written into it.
+- **It counts for `omnigraft run <app>` without a name**, also when options follow, as in `omnigraft run claude --resume`. A word would be taken for a name, so put `--` before it: `omnigraft run codex -- exec "explain this project"`. One line on the error stream says which account is used and why. A name you give always wins. Without a
+  tied folder, or when its account isn't in the list any more, nothing starts and a message says what to do. OmniGraft never takes another account instead.
+- **Open terminal in another folder…** offers the account's own project folders first, and says when one of the last folders is tied to another account. It still opens as the account you chose.
+  Continuing a conversation, signing in and opening an app don't look at project folders, because there the account is chosen already.
 
 ## A browser for each account
 
@@ -476,6 +505,9 @@ Before 0.7, an account had one group. It is now the first tag. It is still saved
 `defaults.json`, and the other tags are in `tags.json`. So an older version of OmniGraft shows the first tag as the group, and leaves the others alone. If
 `tags.json` can't be read, the accounts are still there, and **Tags and note** says so beside the tags, which can't be changed until the file is fixed or moved aside.
 Everything else there can be saved. If either file can't be written, both stay as they were.
+
+`omnigraft tags`, `omnigraft note` and `omnigraft move` do the same from the command line, with the same limits. A tag or note that is too long is refused there and not cut. Every change starts from what is saved at that
+moment, and the window saves only what you changed in it, so a command and the window can change an account at the same time. If both changed the same note, the window says so and saves nothing until you press **Save** again.
 
 ## Moving accounts in a file
 

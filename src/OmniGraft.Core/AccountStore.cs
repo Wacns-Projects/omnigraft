@@ -72,25 +72,27 @@ public sealed partial class AccountStore(string root)
 
     /// Changes what the person noted about an account. Works for the default ones too. The group is the first tag.
     /// Null for more keeps the others, and null for both leaves all tags as they are saved now.
-    public Account Describe(Provider provider, string name, string? group, string? note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) => Locked(list =>
+    public Account Describe(Provider provider, string name, string? group, string? note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) => Edit(provider, name, a => a with
     {
-        Account With(Account a) => a with
-        {
-            // One that is as it was isn't cut either.
-            Group = group is null && more is null || group == a.Group ? a.Group : Tidy(group, 40), MoreTags = more is null ? a.MoreTags : AccountTags.Join(Tidy(group, 40), more), Note = Tidy(note, 200), Paused = paused,
-            ReadFrom = provider == Provider.Claude ? LimitSource.Known(readFrom) : null,
-        };
+        // One that is as it was isn't cut either.
+        Group = group is null && more is null || group == a.Group ? a.Group : Tidy(group, 40), MoreTags = more is null ? a.MoreTags : AccountTags.Join(Tidy(group, 40), more), Note = Tidy(note, LongestNote), Paused = paused,
+        ReadFrom = provider == Provider.Claude ? LimitSource.Known(readFrom) : null,
+    });
+
+    /// Changes what is noted about an account, from how it is saved now.
+    private Account Edit(Provider provider, string name, Func<Account, Account> change) => Locked(list =>
+    {
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
         {
             var defaults = Defaults();
             var before = defaults.GetValueOrDefault(provider) ?? Account.Default(provider);
-            var described = defaults[provider] = With(before);
+            var described = defaults[provider] = change(before);
             SaveWithTags([before], [described], () =>
                 Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.Where(a => a with { MoreTags = null } != Account.Default(a.Provider)).ToList(), Json)));
             return described;
         }
         var index = IndexOf(list, provider, name);
-        return list[index] = With(list[index]);
+        return list[index] = change(list[index]);
     });
 
     internal static string? Tidy(string? text, int longest) => ChatNote.Tidy(text ?? "", longest) is { Length: > 0 } tidy ? tidy : null;
@@ -325,6 +327,7 @@ public sealed partial class AccountStore(string root)
         // From now on it is the person's own.
         var renamed = old with { Name = CheckName(list, provider, to), NameFromEmail = false };
         list.Insert(index, renamed);
+        new ProjectFolders(this).Renamed(renamed);
         return renamed;
     });
 
@@ -366,6 +369,7 @@ public sealed partial class AccountStore(string root)
         }
         // Claude Code would go on calling us for an account that isn't here any more.
         HookFile.Leave(this, account);
+        new ShortCommands(this).Forget(account);
         // Nothing would show them again, not even a new account of this name.
         if (!IsCountedAnyway(account)) new TokenLog(Root).Forget(account);
         new LimitHistory(Root).Forget(account);

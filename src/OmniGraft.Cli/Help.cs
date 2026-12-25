@@ -22,6 +22,14 @@ internal static class Help
               --with-logins                  Take the logins of ChatGPT along, behind a password that is shown once.
                                              Stop using those accounts here
 
+          tags <app> <name> [<tags>]         Show the tags of an account, or set them: "client, Berlin"
+              --add, --remove                Only add these, or only take these away
+              --clear                        Take all away
+          note <app> <name> [<text>]         Show the note of an account, or set it
+              --clear                        Take it away
+          move <app> <name>                  Give an account another place in your own order
+              --before <name>, --after <name>, --first, --last
+
         Desktop apps
           open <app> <name>                  Open the app as an account
           close <app> <name> [--quit]        Ask the app to close, or stop it for good
@@ -44,7 +52,18 @@ internal static class Help
                                              account that holds the conversation
 
         Command line
-          run <app> <name> [--] [args...]    Run claude, codex or agy as an account
+          run <app> [<name>] [--] [args...]  Run claude, codex or agy as an account. Without a name, as the one that this
+                                             folder or the nearest one above it is tied to with 'project'. Then put -- before a word for that command
+          project [--json]                   Show which folders are tied to which accounts
+          project <app> <name> [<folder>]    Tie a folder, and all below it, to an account. This folder if you name none
+          project <app> --remove [<folder>]  Untie it
+          alias [--json]                     Show the short commands
+          alias <app> <name> <word>          Start this account's command from any terminal by a word such as claude-work.
+                                             Asks before it adds the folder of these commands to your PATH
+              --yes                          Don't ask
+          alias <app> <name> --remove        Take it away. The last one takes the folder out of your PATH
+          alias <word> --remove              The same by its word, also when its account is gone
+          alias omnigraft [--yes|--remove]   Let terminals find the omnigraft command itself, in the same way
           login <app> <name>                 Sign that command in
 
         Information
@@ -89,11 +108,15 @@ internal static class Help
           omnigraft open chatgpt work
           omnigraft login claude work
           omnigraft run claude work
+          omnigraft project claude work C:\Projects\client
+          omnigraft alias claude work claude-work
           omnigraft run codex work -- exec "explain this project"
+          omnigraft run codex -- exec "explain this project"    (in a folder that is tied to an account)
           omnigraft usage claude
 
         Exit codes: 0 worked, 1 failed, 2 the command was typed wrongly.
-        'run' and 'login' return the exit code of the command they run.
+        'run', 'login' and short commands return the exit code of the command they run.
+        A short command hands on everything behind it as you typed it, --help included.
         'run' adds the terminal options you saved for the account in OmniGraft when you give no arguments, and when you
         continue a conversation by its ID, such as with -- --resume <id>. With other arguments, only yours count.
         'usage' fails only when no account could be read.

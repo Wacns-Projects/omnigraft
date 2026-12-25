@@ -18,7 +18,7 @@ internal sealed record OpenAccount(Account Account, bool Hidden)
 }
 
 /// <summary>Everything the window does outside itself, so --demo can replace it all.</summary>
-internal interface IBackend
+internal partial interface IBackend
 {
     IReadOnlyList<Account> Accounts();
     bool Installed(Provider provider);
@@ -124,7 +124,7 @@ internal interface IBackend
     Account Rename(Account account, string name);
     /// As they are saved now. Throws when they can't be read.
     IReadOnlyList<string> TagsOf(Account account);
-    /// The group is the first tag. Null for more keeps the others.
+    /// The group is the first tag. Null for both keeps all. The account is as it was shown, and what the person left as it was stays as it is saved now.
     Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null);
     void Move(Account account, Account beside, bool after);
     void Remove(Account account, bool deleteFiles);
@@ -293,11 +293,11 @@ internal static class TokenCounting
     public static bool IsUnreadable(Exception e) => e is IOException or UnauthorizedAccessException or GraftException or AggregateException;
 }
 
-internal sealed class LiveBackend : IBackend
+internal sealed partial class LiveBackend : IBackend
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private static string StartCommand => $"\"{Environment.ProcessPath}\" --background";
-    private readonly AccountStore store = new(AccountStore.DefaultRoot);
+    private readonly AccountStore store = new(AccountStore.DefaultRoot) { UserPath = WindowsPath.OfThisPerson() };
     public string HookProgram { get; } = Path.Combine(AppContext.BaseDirectory, "cli", "omnigraft.exe");
     public LiveBackend() => ConsoleHelper.Shared ??= File.Exists(HookProgram) ? new(HookProgram) : null;
     public IReadOnlyList<SentName> NamesSent() => SentNames.All(store.Root);
@@ -456,7 +456,8 @@ internal sealed class LiveBackend : IBackend
     public Account Watch(string folder) => store.Watch(folder);
     public Account Rename(Account account, string name) => store.Rename(account.Provider, account.Name, name);
     public IReadOnlyList<string> TagsOf(Account account) => store.TagsOf(account);
-    public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) => store.Describe(account.Provider, account.Name, group, note, paused, readFrom, more);
+    public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) =>
+        store.Describe(account, group is null && more is null ? null : [.. new[] { group ?? account.Group ?? "" }.Concat(more ?? []).Where(t => t.Length > 0)], note, paused, readFrom);
     public void Move(Account account, Account beside, bool after) => store.Move(account.Provider, account.Name, beside.Name, after);
 
     public void Remove(Account account, bool deleteFiles)
@@ -557,7 +558,7 @@ internal sealed class LiveBackend : IBackend
     public bool HasWebSignIn(Account account) => OwnBrowser.Left(account).Count > 0;
     public string OpenBrowser(Account account) => OwnBrowser.Open(store, account);
 
-    private readonly Updates updates = new();
+    private readonly Updates updates = new(shorts: () => new ShortCommands(new(AccountStore.DefaultRoot)).Running());
     public Task<string?> FindUpdate() => updates.FindAsync();
     public Task<string?> NewestVersion() => Updates.NewestAsync();
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => ServiceStatus.ReadAsync(app, cancel, throwsOffline: true);

@@ -185,9 +185,9 @@ The installer does not add the command to your PATH. It is here:
 - Installed: `%LOCALAPPDATA%\OmniGraft\current\cli\omnigraft.exe`
 - Portable: `cli\omnigraft.exe` in the unpacked folder
 
-To type just `omnigraft`, open Start, search for "Edit environment variables for
-your account", and add that `cli` folder to `Path`. Add the `cli` folder, not the
-one above it, which holds the desktop app under the same name.
+To type just `omnigraft`, open **…** at an account, choose **Short command and project
+folders…**, and there **Add omnigraft and this folder to my PATH**. In the same place you can
+give the account a short command such as `claude-work`, and tie project folders to it.
 
 ```powershell
 omnigraft add chatgpt work

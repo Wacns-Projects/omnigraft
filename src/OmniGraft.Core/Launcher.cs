@@ -280,6 +280,14 @@ public static class Launcher
         using var login = LoginUse.Share(account);
         var start = StartInfo(TerminalPlan(account, exe, args, chosen, Console.Error.WriteLine));
         start.WorkingDirectory = Environment.CurrentDirectory;
+        return WaitFor(start);
+    }
+
+    /// Runs a program in this terminal, with the same input, output and exit code.
+    public static int HandOn(string program, IReadOnlyList<string> args) => WaitFor(new(program, args) { UseShellExecute = false });
+
+    private static int WaitFor(ProcessStartInfo start)
+    {
         ConsoleCancelEventHandler leaveToChild = (_, e) => e.Cancel = true;
         Console.CancelKeyPress += leaveToChild;
         try
