@@ -263,8 +263,8 @@ static int Close(Input input)
 static int Run(string[] args)
 {
     if (args.Length < 2) throw new UsageError("Usage: omnigraft run <app> <name> [--] [args...]");
-    var account = Store().Find(App(args[0]), args[1]);
-    return Launcher.Run(account, args[2..] is ["--", .. var after] ? after : args[2..]);
+    var store = Store();
+    return Launcher.Run(store.Find(App(args[0]), args[1]), args[2..] is ["--", .. var after] ? after : args[2..], new(store.Root));
 }
 
 static int Resume(string[] args)
@@ -281,7 +281,7 @@ static int Resume(string[] args)
     var arguments = signs ? ChatResume.FromAnywhere(account, input.Words[2], signer) : ChatResume.FromAnywhere(account, input.Words[2], input.Has("--copy"));
     // Nothing writes to the old one when it goes on as a copy.
     if (!input.Has("--copy") && ChatResume.Caution(new(account, input.Words[2], arguments[1], "", "", default), DateTimeOffset.Now, Store().All()) is { } caution) Console.Error.WriteLine(caution);
-    return Launcher.Run(signer, arguments);
+    return Launcher.Run(signer, arguments, new(Store().Root));
 }
 
 static int Login(Input input)
@@ -707,7 +707,7 @@ static int ImportFile(string file, bool yes)
     if (chosen.Any(o => !o.HasLogin)) Console.WriteLine("Open each one without a login and sign in once.");
     if (hasLogin)
     {
-        Console.WriteLine("A login works in one place only, so don't use it anywhere else any more. Once you have stopped, turn on checking its limits in OmniGraft's window, under … and Tags and note.");
+        Console.WriteLine("A login works in one place only, so don't use it anywhere else any more. Once you have stopped, turn on checking its limits in OmniGraft's window, with Tags and note in the account's menu.");
         Console.WriteLine(left.Any(o => o.HasLogin) ? "Keep the file: it still has a login that wasn't imported." : "Now delete the file: it still holds the login, also in the Recycle Bin and in backups.");
     }
     return 0;

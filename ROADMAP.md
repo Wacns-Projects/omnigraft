@@ -53,9 +53,10 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.6.0 | Clearer bars, icons, sounds and the status line | Done |
 | 0.6.1 | Ask about your usage | Done |
 | 0.7.0 | Your account list | Done |
+| 0.7.1 | Your terminal | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 51 |
+| 0.7 | Account care and moving to another PC | 49 |
 | 0.8 | The app itself | 43 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -419,6 +420,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Drag accounts into order**: Also with Alt+Up and Alt+Down.
 - [x] **Several tags for one account**: The group from before is the first tag. The list can show only the accounts with one tag.
 
+## 0.7.1: Your terminal
+
+- [x] **Choose the terminal and the folder**: Pick Command Prompt, Windows Terminal, PowerShell 7 or Windows PowerShell, and the folder each account starts in. The last five folders are offered again. Updates of the commands stay in the Command Prompt.
+- [x] **Extra start options for an account**: Save options, variables and a permission level for each account you added, and see the whole command before you save. No permission level for Antigravity.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -483,8 +489,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
 - [ ] **Storage use and cleanup**: Shows how much space accounts take and removes caches, leftover folders and forgotten logins.
 - [ ] **Short command for each account**: Lets you type something like claude-work to start that account from any terminal.
-- [ ] **Choose the terminal and the folder**: Pick Windows Terminal, PowerShell or another terminal, and the project folder it starts in.
-- [ ] **Extra start options for an account**: Save options, variables and a permission level for each account, and see the command before it runs.
 - [ ] **Tie a project folder to an account**: Always uses the right account when you work in a certain folder.
 - [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.
 - [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.

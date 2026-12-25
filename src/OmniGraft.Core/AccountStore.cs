@@ -369,6 +369,7 @@ public sealed class AccountStore(string root)
         // Nothing would show them again, not even a new account of this name.
         if (!IsCountedAnyway(account)) new TokenLog(Root).Forget(account);
         new LimitHistory(Root).Forget(account);
+        new AccountStarts(Root).Forget(account);
         new ReadGate(Root).ForgetAnswer(account, whose);
         list.RemoveAt(index);
         return account;
@@ -485,14 +486,16 @@ public sealed class AccountStore(string root)
         catch (GraftException) { return true; }
     }
 
-    /// Does something unless the account was removed meanwhile, which waits until it is done.
-    public void WhileListed(Account account, Action action)
+    /// Does something unless the account was removed meanwhile, which waits until it is done. Returns whether it was done.
+    public bool WhileListed(Account account, Action action)
     {
-        if (account.IsDefault) { action(); return; }
+        if (account.IsDefault) { action(); return true; }
         Directory.CreateDirectory(Root);
         using var gate = Gate();
         // The same folder can be added again, as another account.
-        if (Saved().Any(a => a.Created == account.Created && Files.Same(a.DataDir!, account.DataDir!))) action();
+        if (!Saved().Any(a => a.Created == account.Created && Files.Same(a.DataDir!, account.DataDir!))) return false;
+        action();
+        return true;
     }
 
     private T Locked<T>(Func<List<Account>, T> change)

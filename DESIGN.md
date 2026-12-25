@@ -17,6 +17,7 @@ Decide the place before building. A feature without a fitting group gets a new g
 | **Mini window** | A few limits that stay on screen beside other programs. Nothing to do there but choose them |
 
 - **Something to do with one account** goes in the list in `AccountsPage.MakeActions`, with a group: Open, Limits, Account, Arrange or Remove. It is then in the menu and in the details pane by itself.
+- **A choice for one account** goes in a dialog of its own from that list, such as **Terminal options…**, and what holds for all accounts in Settings. Each names the other place.
 - **A choice** goes in one category of Settings, on a line with a name, a short explanation and its control on the right.
 - **A new page** needs a question of its own that people ask often. Otherwise it is a tab, a card or a dialog of an existing page.
 - **A dialog** is for one task that is finished and closed. Never for looking something up often.
@@ -30,6 +31,8 @@ Decide the place before building. A feature without a fitting group gets a new g
 - Limits that several entries share say so beside the figures, in every view, so that nobody adds them up. Entries are joined only when that is certain. What can't be told is said in the details, and in any sum it could make wrong. All of them show the newest reading of any one.
 - A search or filter changes only the main window: `ListedAt`, `Limits` and `Badge` are for it. The tray icon, panel, mini window and notifications go by `StandsAt` and the `Panel…` texts.
 - The result of an action stands beside its control, not in a strip at the top.
+- What a choice leads to, such as the whole command, stands right below it and changes as the person types. A warning about it stands between the two, with the caution sign. A reason why it can't be saved has no sign.
+- A secret is typed into a password box and never shown again: only its name and **Value hidden**.
 - An account has tags, and no group beside them, as two names for the same thing would have to be told apart. They stand on one line, as many as fit and then “+2” (`TagChips`). The details name them all, and **Show** narrows the list to one.
 - A list in the person's own order can be dragged, and always has Alt+Up and Alt+Down and two lines in the menu for the same. The handle shows under the mouse. The dragged row fades, and a line in the accent colour shows where it lands: across a list, upright between cards. The line only shows where it can be seen, no line means it stays, and letting go after Escape does nothing. A swipe always scrolls. While the list is sorted by something else, there is no handle, and a sentence beside the choice says why.
 - Things that can't be undone come last in their group, and ask first.

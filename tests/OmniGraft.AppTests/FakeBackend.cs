@@ -394,7 +394,20 @@ internal sealed class FakeBackend : IBackend
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.GetValueOrDefault(app) ?? [];
     public Func<CommandCopy, Task> Updating { get; set; } = _ => throw new NotSupportedException();
     public Task UpdateCommandAsync(CommandCopy copy) => Updating(copy);
-    public void OpenTerminal(Account account) => throw new NotSupportedException();
+    public List<(string Name, string? Folder)> OpenedTerminals { get; } = [];
+    public Exception? TerminalProblem { get; set; }
+    public void OpenTerminal(Account account, string? folder = null) { if (TerminalProblem is { } e) throw e; OpenedTerminals.Add((account.Name, folder)); }
+    public List<TerminalApp> TerminalsHere { get; } = [new("", "Command Prompt", "cmd.exe"), new("pwsh", "PowerShell 7", "pwsh.exe")];
+    public IReadOnlyList<TerminalApp> FindTerminals() => TerminalsHere;
+    public Action<string>? SavingTerminal { get; set; }
+    public string Terminal { get; set { SavingTerminal?.Invoke(value); field = value; } } = "";
+    public List<string> LastFolders { get; } = [];
+    public IReadOnlyList<string> TerminalFolders() => LastFolders;
+    public void ForgetTerminalFolders() => LastFolders.Clear();
+    public string? FolderProblem(string folder) => folder.Contains("gone") ? folder + " isn’t there any more." : null;
+    public Dictionary<string, AccountStart> Starts { get; } = [];
+    public AccountStart StartOf(Account account) => Starts.GetValueOrDefault(account.Name) ?? new();
+    public void SaveStart(Account account, AccountStart start) => Starts[account.Name] = start;
     public HashSet<string> Browsers { get; } = [];
     public string? NoBrowser { get; set; }
     public bool HasBrowser(Account account) => Browsers.Contains(account.Name);

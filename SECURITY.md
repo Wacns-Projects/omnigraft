@@ -52,6 +52,10 @@ have been made from one before 0.6.1, is given as a number until you rename the 
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
 `.omnigraft\settings.json`, which a program running as your Windows user could change.
 
+**Terminal options…** of an account can hold variables. Their values are encrypted for your Windows user, which keeps them out of copies and backups, but not from a program running as
+that user. The command gets them, and so does everything it starts. Options you type there can turn off the questions or the sandbox of Claude Code or Codex. OmniGraft offers
+none that do and warns beside the box, but it can't know every option. They are kept in `.omnigraft\starts.json`, which a program running as your Windows user could change.
+
 **Settings > Dictation**, off until you turn it on, types into the program in front. It refuses a box that its program marks as one for a
 password, a button, a list, a page that is only for reading, and a window with more rights than OmniGraft. Not every program tells these things, so don't dictate where a password goes.
 The speech model comes from `huggingface.co` when you ask for it. That site may pass the download on to another server. After the download the file is

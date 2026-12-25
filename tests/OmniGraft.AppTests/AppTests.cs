@@ -594,6 +594,10 @@ public class AppTests
 
     private const string AnId = "0b7f8a52-3c1d-4f7e-9a55-1c2d3e4f5a6b";
 
+    private static readonly TerminalApp Cmd = new("", "", Path.Combine(Environment.SystemDirectory, "cmd.exe"));
+    private static System.Diagnostics.ProcessStartInfo InCmd(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null, bool copy = false, Account? signer = null) =>
+        Terminals.Line(Cmd, tool, CommandTool.Run(account, more, conversation, copy, signer), folder);
+
     /// Both commands go through the real terminals, with a tool that only says where it was started and with what.
     [Theory]
     [InlineData("plain")]
@@ -613,7 +617,7 @@ public class AppTests
             var work = new Account { Provider = Provider.Claude, Name = "work", DataDir = root, HomeDir = root };
             string[] more = ["--resume", AnId];
 
-            var start = CommandTool.Terminal(tool, work, folder, more);
+            var start = InCmd(tool, work, folder, more);
             Assert.Equal((Path.Combine(Environment.SystemDirectory, "cmd.exe"), true, folder), (start.FileName, start.UseShellExecute, start.WorkingDirectory));
             Assert.DoesNotContain(name, start.Arguments);
             System.Diagnostics.ProcessStartInfo Shell(string exe) => new(exe)
@@ -643,16 +647,16 @@ public class AppTests
     public void Only_plain_words_get_into_a_command()
     {
         var made = new Account { Provider = Provider.Claude, Name = "a&calc", DataDir = @"X:\a", HomeDir = @"X:\a" };
-        Assert.Throws<GraftException>(() => CommandTool.Terminal(@"X:\omnigraft.exe", made, @"X:\", []));
+        Assert.Throws<GraftException>(() => InCmd(@"X:\omnigraft.exe", made, @"X:\", []));
         Assert.Throws<GraftException>(() => CommandTool.ForPowerShell(@"X:\omnigraft.exe", made with { Name = "a" }, @"X:\", ["--resume", "1; calc"]));
-        Assert.Equal("/d /c \"\"X:\\omnigraft.exe\" run claude default || pause\"", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", []).Arguments);
-        Assert.EndsWith($"resume claude default {AnId} --as made || pause\"", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId, signer: new() { Provider = Provider.Claude, Name = "made" }).Arguments);
-        Assert.Equal($"/d /c \"\"X:\\omnigraft.exe\" resume claude default {AnId} || pause\"", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId).Arguments);
+        Assert.Equal("/d /c \"\"X:\\omnigraft.exe\" run claude default || pause\"", InCmd(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", []).Arguments);
+        Assert.EndsWith($"resume claude default {AnId} --as made || pause\"", InCmd(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId, signer: new() { Provider = Provider.Claude, Name = "made" }).Arguments);
+        Assert.Equal($"/d /c \"\"X:\\omnigraft.exe\" resume claude default {AnId} || pause\"", InCmd(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId).Arguments);
         Assert.EndsWith($"' resume claude default {AnId}", CommandTool.ForPowerShell(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId));
-        Assert.Throws<GraftException>(() => CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], "1&calc"));
-        Assert.Equal("/d /c \"\"X:\\omnigraft.exe\" login claude work || pause\"", CommandTool.SignIn(@"X:\omnigraft.exe", made with { Name = "work" }, @"X:\").Arguments);
-        Assert.Throws<GraftException>(() => CommandTool.SignIn(@"X:\omnigraft.exe", made, @"X:\"));
-        Assert.Contains($" resume claude default {AnId} --copy ", CommandTool.Terminal(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId, copy: true).Arguments);
+        Assert.Throws<GraftException>(() => InCmd(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], "1&calc"));
+        Assert.Equal("/d /c \"\"X:\\omnigraft.exe\" login claude work || pause\"", Terminals.Line(Cmd, @"X:\omnigraft.exe", CommandTool.Login(made with { Name = "work" }), @"X:\").Arguments);
+        Assert.Throws<GraftException>(() => CommandTool.Login(made));
+        Assert.Contains($" resume claude default {AnId} --copy ", InCmd(@"X:\omnigraft.exe", Account.Default(Provider.Claude), @"X:\", [], AnId, copy: true).Arguments);
     }
 
     private static async Task<(MainModel Model, FakeBackend Backend, Clock Clock)> Loaded()

@@ -94,6 +94,8 @@ internal static class Help
 
         Exit codes: 0 worked, 1 failed, 2 the command was typed wrongly.
         'run' and 'login' return the exit code of the command they run.
+        'run' adds the terminal options you saved for the account in OmniGraft when you give no arguments, and when you
+        continue a conversation by its ID, such as with -- --resume <id>. With other arguments, only yours count.
         'usage' fails only when no account could be read.
         'check' returns 0 when enough is left, 3 when less is left, and 4 when that isn't known or the figures are too
         old. A script that goes on only after 0 is safe: omnigraft check claude work --least 20 && npm run agent

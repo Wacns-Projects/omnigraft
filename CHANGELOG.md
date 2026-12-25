@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.1
+
+- Choose the terminal OmniGraft opens: Command Prompt, Windows Terminal, PowerShell 7 or Windows PowerShell, under **Settings > Windows and updates**.
+- Open a terminal in another folder, with the last five offered again.
+- **Terminal options** for each account you added: a folder, options, a permission level and variables, with the whole command shown before you save. They are used when OmniGraft opens the terminal or continues a conversation, and with `omnigraft run` when you give no arguments of your own.
+  Values of variables are encrypted and not shown again. An option that can skip permission questions gets a warning.
+
 ## 0.7.0
 
 - Drag accounts into your own order, or press Alt+Up and Alt+Down. A line shows where the account will land.

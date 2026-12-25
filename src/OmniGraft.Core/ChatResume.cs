@@ -36,7 +36,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         var folders = chat.Home.Provider == Provider.Claude ? new[] { chat.Folder, chat.Project } : [chat.Folder];
         if (folders.FirstOrDefault(IsHere) is { } folder) return new(null, folder)
         { Note = NoteOf(chat) };
-        return new ChatResume(folders.All(IsElsewhere) ? $"{chat.Folder} isn’t on a drive of this PC, so the conversation can’t be continued here."
+        return new ChatResume(folders.All(StartFolder.IsElsewhere) ? $"{chat.Folder} isn’t on a drive of this PC, so the conversation can’t be continued here."
             : $"{chat.Folder} isn’t there any more, so the conversation can’t be continued.") { NeedsFolder = can };
     }
 
@@ -93,15 +93,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
 
     internal static bool IsId(string id) => Guid.TryParseExact(id, "D", out _) && id.All(c => char.IsAsciiHexDigit(c) || c == '-');
 
-    /// Another PC isn't even asked, because Windows would sign in there.
-    private static bool IsElsewhere(string folder)
-    {
-        if (folder.Length < 3 || !char.IsAsciiLetter(folder[0]) || folder[1] != ':' || folder[2] is not ('\\' or '/')) return true;
-        try { return new DriveInfo(folder[..1]).DriveType == DriveType.Network; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { return true; }
-    }
-
-    private static bool IsHere(string folder) => !IsElsewhere(folder) && Directory.Exists(folder);
+    private static bool IsHere(string folder) => StartFolder.IsOnDrive(folder) && Directory.Exists(folder);
 
     /// Why continuing it may be a bad idea now, or null. Two programs that write to one conversation can lose parts of it.
     /// Any of the accounts can have a conversation of Claude open.

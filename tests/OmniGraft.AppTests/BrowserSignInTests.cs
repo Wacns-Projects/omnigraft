@@ -56,7 +56,7 @@ public sealed partial class TokensWindowTests
         await its.Model.LoadAsync();
         var row = its.Row("fresh");
         await its.Model.RefreshAsync();
-        Assert.StartsWith("Usage shows here once you sign in", row.UsageNote);
+        Assert.StartsWith("Usage shows here once you sign in: open this account, or choose “Sign in” in its menu.", row.UsageNote);
         var signIn = its.For("fresh");
         Assert.DoesNotContain("The old sign-in", signIn.Intro);
         its.Backend.Reads.Clear();
