@@ -455,6 +455,34 @@ public sealed class AccountStoreTests : IDisposable
         Assert.Empty(_store.Saved()); // Really gone.
     }
 
+    /// Seen on GitHub's PC: one that asked early waited more than ten seconds, because others who had just finished went first again and again.
+    [Fact]
+    public async Task WhoeverAsksFirstGoesFirst()
+    {
+        using var done = new CancellationTokenSource();
+        var others = 0;
+        var busy = Task.Factory.StartNew(() =>
+        {
+            for (var i = 0; !done.IsCancellationRequested; i++)
+            {
+                _store.Add(Provider.Claude, $"a{i}");
+                Interlocked.Increment(ref others);
+            }
+        }, TaskCreationOptions.LongRunning);
+        var worst = 0;
+        for (var i = 0; i < 8; i++)
+        {
+            for (var at = Volatile.Read(ref others); Volatile.Read(ref others) == at && !busy.IsCompleted;) Thread.Yield();
+            var before = Volatile.Read(ref others);
+            new AccountStore(_store.Root).Add(Provider.Claude, $"b{i}");
+            worst = Math.Max(worst, Volatile.Read(ref others) - before);
+        }
+        done.Cancel();
+        await busy;
+        // The one that is at it, one that asked just before, and one that ends while this is counted.
+        Assert.InRange(worst, 0, 3);
+    }
+
     [Fact]
     public async Task ManyWritersAndReadersLoseNothing()
     {

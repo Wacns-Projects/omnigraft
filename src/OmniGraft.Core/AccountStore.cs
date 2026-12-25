@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -513,17 +514,47 @@ public sealed class AccountStore(string root)
         }
     }
 
-    private FileStream Gate()
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Turns = new(StringComparer.OrdinalIgnoreCase);
+
+    /// The file keeps other programs out. Within this one it goes by turns, or whoever has just finished would take it again
+    /// while the others still sleep, and one of them could wait until everybody else is done.
+    private Turn Gate()
     {
-        for (var waited = Stopwatch.StartNew(); ;)
+        var waited = Stopwatch.StartNew();
+        var turn = Turns.GetOrAdd(Root, _ => new(1, 1));
+        // WaitAsync hands over in the order of asking. Wait lets whoever asks right after a release go first.
+        if (!turn.WaitAsync(LongestWait).GetAwaiter().GetResult()) throw Busy();
+        try
         {
-            try { return new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException e) when (Files.IsInUse(e))
+            while (true)
             {
-                if (waited.Elapsed > TimeSpan.FromSeconds(10))
-                    throw new GraftException("Another OmniGraft is busy. Try again in a moment.");
-                Thread.Sleep(Random.Shared.Next(10, 50));
+                try { return new(turn, new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+                catch (IOException e) when (Files.IsInUse(e))
+                {
+                    if (waited.Elapsed > LongestWait) throw Busy();
+                    Thread.Sleep(Random.Shared.Next(10, 50));
+                }
             }
+        }
+        catch
+        {
+            turn.Release();
+            throw;
+        }
+    }
+
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
+    private static GraftException Busy() => new("Another OmniGraft is busy. Try again in a moment.");
+
+    private sealed class Turn(SemaphoreSlim turn, FileStream file) : IDisposable
+    {
+        private int _over;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _over, 1) != 0) return;
+            try { file.Dispose(); }
+            finally { turn.Release(); }
         }
     }
 }
