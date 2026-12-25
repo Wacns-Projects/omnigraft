@@ -143,7 +143,8 @@ internal partial class EdgeWindow : Window
             var screen = Screen;
             const uint keepSizeOrderAndFocus = 0x0001 | 0x0004 | 0x0010;
             void Move(int left, int top) { if (GetWindowRect(window, out var r) && (r.Left, r.Top) != (left, top)) SetWindowPos(window, 0, left, top, 0, 0, keepSizeOrderAndFocus); }
-            GetWindowRect(window, out var now);
+            GetWindowRect(window, out var was);
+            var now = was;
             // Its scale is that of the screen it is on, so it goes there first.
             if (now.Left < screen.Whole.Left || now.Left >= screen.Whole.Right || now.Top < screen.Whole.Top || now.Top >= screen.Whole.Bottom) Move(screen.Area.Left, screen.Area.Top);
             MaxHeight = EdgePlace.MostHeight(screen);
@@ -151,7 +152,9 @@ internal partial class EdgeWindow : Window
             UpdateLayout();
             GetWindowRect(window, out now);
             var (left, top) = EdgePlace.At(screen, IsRight, now.Right - now.Left, now.Bottom - now.Top);
+            var moves = (now.Left, now.Top) != (left, top) || (was.Left, was.Top) != (left, top);
             Move(left, top);
+            if (moves) MoveDetails(cut: true);
         }
         finally { placing = false; }
     }
@@ -273,11 +276,12 @@ internal partial class EdgeWindow : Window
         Details.IsOpen = true;
     }
 
-    /// They don't follow a ring that is scrolled by themselves.
-    private void MoveDetails()
+    /// They don't follow a ring by themselves when it is scrolled, or when the panel moves.
+    /// A lower screen can cut off a ring that nobody scrolled, and its details stay while some of it is there.
+    private void MoveDetails(bool cut = false)
     {
         if (!Details.IsOpen) return;
-        if (Details.PlacementTarget is not Button cell || !IsInSight(cell)) { HideDetails(); return; }
+        if (Details.PlacementTarget is not Button cell || !(cut ? IsPartlyInSight(cell) : IsInSight(cell))) { HideDetails(); return; }
         var beside = Details.HorizontalOffset;
         Details.HorizontalOffset = beside + 1;
         Details.HorizontalOffset = beside;
@@ -338,10 +342,11 @@ internal partial class EdgeWindow : Window
 
     private void Scrolled(object sender, ScrollChangedEventArgs e)
     {
-        if (e.VerticalChange != 0) { if (IsActive) Later(MoveDetails); else HideDetails(); }
+        if (e.VerticalChange != 0) { if (IsActive) Later(() => MoveDetails()); else HideDetails(); }
         Count();
     }
 
+    private bool IsPartlyInSight(Button cell) => cell.IsDescendantOf(Scroller) && cell.TransformToAncestor(Scroller).Transform(new(0, 0)).Y is var top && top + cell.ActualHeight > 0 && top < Scroller.ViewportHeight;
     private bool IsInSight(Button cell) => cell.IsDescendantOf(Scroller) && cell.TransformToAncestor(Scroller).Transform(new(0, 0)).Y is var top && top >= -1 && top + cell.ActualHeight <= Scroller.ViewportHeight + 1;
 
     private void Count()

@@ -870,6 +870,31 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void Edge_details_go_with_the_panel_when_the_screens_change() => OnWindowThread(async () =>
+    {
+        var model = await AtEdge();
+        await WithEdge(model, async window =>
+        {
+            var screen = ScreenNow.All()[0];
+            MainModel.Screens = () => [screen with { Area = new(0, 0, 1000, (int)(600 * screen.Scale)) }];
+            window.Place();
+            await Settle(window);
+            var card = Part<Border>(window, "Card");
+            Point Beside() => (Point)(card.PointToScreen(new(0, 0)) - window.CellAt(0)!.PointToScreen(new(0, 0)));
+            window.ShowDetails(window.CellAt(0)!);
+            await Settle(window);
+            var (beside, before) = (Beside(), window.CellAt(0)!.PointToScreen(new(0, 0)));
+            MainModel.Screens = () => [screen with { Area = new(0, (int)(80 * screen.Scale), 900, (int)(680 * screen.Scale)) }];
+            window.Look();
+            await Settle(window);
+            Assert.NotEqual(before, window.CellAt(0)!.PointToScreen(new(0, 0)));
+            Assert.True(DetailsOf(window).IsOpen);
+            Assert.Equal(beside.X, Beside().X, 1.5);
+            Assert.Equal(beside.Y, Beside().Y, 1.5);
+        });
+    });
+
+    [Fact]
     public void Edge_details_that_are_higher_than_the_screen_can_be_read_to_the_end() => OnWindowThread(() => WithText(2.25, async () =>
     {
         var model = await AtEdge();
