@@ -158,7 +158,7 @@ public sealed class AskPipeTests : IDisposable
         async Task<string> WhileTaken()
         {
             // Its only place is taken for longer than the command waits for an app that may not be there.
-            var taken = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            var taken = await WhenFree();
             var other = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             await other.ConnectAsync(Wait, default);
             var call = Call(Asked());
@@ -168,6 +168,14 @@ public sealed class AskPipeTests : IDisposable
             taken.Dispose();
             using var pipe = Pipe(new HookAnswer(HookDecision.Allow));
             return await call;
+        }
+
+        // The app of the try before can still be closing its places.
+        async Task<NamedPipeServerStream> WhenFree()
+        {
+            for (var waited = System.Diagnostics.Stopwatch.StartNew(); ; await Task.Delay(20))
+                try { return new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly); }
+                catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && waited.Elapsed < Wait) { }
         }
     }
 
