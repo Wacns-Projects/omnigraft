@@ -16,7 +16,7 @@ public static class Launcher
          ".dotnet", ".m2", ".gradle", "go", "source", "Desktop", "Documents", "Downloads"];
 
     // Any of these would answer for the chosen account, or leak one app's session into another.
-    private static readonly string[] Overrides =
+    private static readonly string[] OverrideNames =
         ["GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS", "ELECTRON_RUN_AS_NODE", "CLAUDECODE"];
     // Whole families, because besides keys they hold addresses and headers that would send a login elsewhere.
     private static readonly string[] OverridePrefixes =
@@ -64,18 +64,31 @@ public static class Launcher
 
     internal static string? ChosenHome(string? folder, string root) => folder is not null && Path.IsPathFullyQualified(folder) && !Files.IsInside(folder, root) ? folder : null;
 
+    /// The variable that leads the command of an app's own account to other files when it gets what is saved in Windows and not what we have, or null.
+    /// One that leads into an account of OmniGraft counts for neither, because the command never gets it.
+    public static string? LostHome(Account account, Func<string, string?> ours, Func<string, string?> saved)
+    {
+        if (!account.IsDefault || account.Provider switch { Provider.Claude => "CLAUDE_CONFIG_DIR", Provider.ChatGpt => "CODEX_HOME", _ => null } is not { } name) return null;
+        static string? Counts(string? folder) => folder is not { Length: > 0 } || Files.IsInside(folder, AccountStore.DefaultRoot) ? null : folder;
+        var (here, there) = (Counts(ours(name)), Counts(saved(name)));
+        return here is null && there is null || here is not null && there is not null && Files.Same(here, there) ? null : name;
+    }
+
     internal static Dictionary<string, string?> Clean()
     {
         var env = Unredirected();
-        foreach (var name in Overrides) env[name] = null;
+        foreach (var name in OverrideNames) env[name] = null;
         foreach (DictionaryEntry entry in Environment.GetEnvironmentVariables())
         {
             var name = (string)entry.Key;
-            if (OverridePrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) && !DescribesMachine(name))
-                env[name] = null;
+            if (Overrides(name)) env[name] = null;
         }
         return env;
     }
+
+    /// Whether a variable would answer for the chosen account.
+    internal static bool Overrides(string name) => OverrideNames.Contains(name, StringComparer.OrdinalIgnoreCase)
+        || OverridePrefixes.Any(p => name.StartsWith(p, StringComparison.OrdinalIgnoreCase)) && !DescribesMachine(name);
 
     // Where Git Bash is, or which certificates a network needs, is the same for every account.
     private static bool DescribesMachine(string name) =>
@@ -258,14 +271,14 @@ public static class Launcher
         catch (Win32Exception e) { throw new GraftException($"{start.FileName} didn't start: {e.Message}"); }
     }
 
-    /// Runs the vendor's command in this console and returns its exit code.
-    public static int Run(Account account, IReadOnlyList<string> args)
+    /// Runs the vendor's command in this console and returns its exit code. With what the person chose for the account, where that is meant.
+    public static int Run(Account account, IReadOnlyList<string> args, AccountStarts? chosen = null)
     {
         account.RefuseIfOnlyRead();
         var exe = Apps.Cli(account.Provider);
         Prepare(account);
         using var login = LoginUse.Share(account);
-        var start = StartInfo(CliPlan(account, exe, ForTerminal(account, args)));
+        var start = StartInfo(TerminalPlan(account, exe, args, chosen, Console.Error.WriteLine));
         start.WorkingDirectory = Environment.CurrentDirectory;
         ConsoleCancelEventHandler leaveToChild = (_, e) => e.Cancel = true;
         Console.CancelKeyPress += leaveToChild;
@@ -276,6 +289,19 @@ public static class Launcher
             return process.ExitCode;
         }
         finally { Console.CancelKeyPress -= leaveToChild; }
+    }
+
+    /// The variables go only to the vendor's command, never to the terminal or to anything else OmniGraft starts.
+    internal static LaunchPlan TerminalPlan(Account account, string exe, IReadOnlyList<string> args, AccountStarts? chosen, Action<string> say)
+    {
+        if (chosen is null || !AccountStarts.Fits(account.Provider, args)) return CliPlan(account, exe, ForTerminal(account, args));
+        var start = chosen.Load(account);
+        var plan = CliPlan(account, exe, ForTerminal(account, AccountStarts.Together(account.Provider, args, start)));
+        var environment = new Dictionary<string, string?>(plan.Environment, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in start.Variables)
+            if (StartVariables.Problem(name) is null) environment[name] = value;
+            else say($"{name} was left out, because it can change whose account is used.");
+        return plan with { Environment = environment };
     }
 
     public static ProcessStartInfo StartInfo(LaunchPlan plan)

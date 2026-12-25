@@ -1,0 +1,82 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+
+namespace OmniGraft.App;
+
+internal sealed record FolderLine(string Folder, string? Problem)
+{
+    public string Name => Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
+    public string Under => Problem ?? Folder;
+    public string Spoken => $"Open a terminal in {Folder}" + (Problem is null ? "" : ". " + Problem);
+}
+
+/// <summary>Opens a terminal as an account in a folder for this time.</summary>
+internal partial class TerminalFolderDialog : Window
+{
+    private readonly MainModel model;
+    private readonly AccountRow row;
+    private bool isBusy;
+
+    public TerminalFolderDialog(Window? owner, MainModel model, AccountRow row)
+    {
+        (this.model, this.row) = (model, row);
+        InitializeComponent();
+        Owner = owner;
+        Title = $"Open a terminal as {row.FullName}";
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(440 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        SizeChanged += (_, _) => OnScreen.Keep(this);
+        Loaded += async (_, _) => { BrowseButton.Focus(); await ShowAsync(); };
+    }
+
+    private async Task ShowAsync()
+    {
+        try
+        {
+            var (last, usual) = await model.TerminalFoldersAsync(row);
+            List.ItemsSource = last.Select(l => new FolderLine(l.Folder, l.Problem)).ToList();
+            ListCard.Visibility = ForgetButton.Visibility = last.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            None.Visibility = last.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            Usual.Text = $"“Open terminal as this account” always uses {(usual.Length > 0 ? usual : "your own user folder")}. You can change that under Terminal options.";
+        }
+        catch (Exception e) { Fail(Problem.Describe(e, "The last folders couldn’t be read.")); }
+    }
+
+    private async void OpenLast(object sender, RoutedEventArgs e) => await OpenAsync(((FolderLine)((FrameworkElement)sender).DataContext).Folder);
+
+    private async void Browse(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which the terminal starts" };
+        if (dialog.ShowDialog(this) == true) await OpenAsync(dialog.FolderName);
+    }
+
+    internal async Task OpenAsync(string folder)
+    {
+        if (isBusy) return;
+        isBusy = true;
+        try
+        {
+            if (await model.OpenTerminalAsync(row, folder) is { } problem) Fail(problem);
+            else Close();
+        }
+        finally { isBusy = false; }
+    }
+
+    private async void Forget(object sender, RoutedEventArgs e)
+    {
+        if (await model.ForgetTerminalFoldersAsync() is { } problem) { Fail(problem); return; }
+        ProblemText.Visibility = Visibility.Collapsed;
+        await ShowAsync();
+        // The button is gone.
+        BrowseButton.Focus();
+    }
+
+    private void Fail(string problem)
+    {
+        (ProblemText.Text, ProblemText.Visibility) = (problem, Visibility.Visible);
+        UpdateLayout();
+        MainWindow.Announce(ProblemText);
+    }
+}

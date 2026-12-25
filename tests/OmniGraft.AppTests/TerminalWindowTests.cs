@@ -1,0 +1,216 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+public sealed partial class TokensWindowTests
+{
+    private static async Task<(FakeBackend Backend, MainModel Model, AccountRow Row)> WithTerminals()
+    {
+        var backend = new FakeBackend();
+        var model = new MainModel(backend);
+        await model.LoadAsync();
+        return (backend, model, model.Rows.First(r => r.OpensApart));
+    }
+
+    private static async Task Show(Window window)
+    {
+        (window.Left, window.Top, window.WindowStartupLocation) = (-20_000, 0, WindowStartupLocation.Manual);
+        window.Show();
+        await Soon(window, () => window is not StartDialog start || start.Parts.IsEnabled || start.SaveProblem.IsVisible);
+    }
+
+    private static async Task Soon(Window window, Func<bool> isSo)
+    {
+        for (var i = 0; i < 200 && !isSo(); i++) await Task.Delay(10);
+        await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        Assert.True(isSo());
+    }
+
+    [Fact]
+    public void Terminal_options_show_the_command_and_save_it_for_one_account() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        backend.Starts[row.Account.Name] = new() { Variables = [new("OLD", null)] };
+        var dialog = new StartDialog(null, model, row);
+        await Show(dialog);
+        Assert.Equal(Apps.CliName(row.Account.Provider), dialog.CommandText.Text);
+        dialog.OptionsBox.Text = "--model \"a b\"";
+        Assert.EndsWith(" --model 'a b'", dialog.CommandText.Text);
+        Assert.False(dialog.OptionsNews.IsVisible);
+        dialog.OptionsBox.Text = "--yolo";
+        dialog.UpdateLayout();
+        Assert.True(dialog.OptionsNews.IsVisible && dialog.CautionSign.IsVisible);
+        Assert.Contains("without asking you", dialog.OptionsText.Text);
+        // One that can't be used isn't saved.
+        dialog.OptionsBox.Text = "\"open";
+        await dialog.SaveAsync();
+        Assert.True(dialog.IsVisible);
+        Assert.False(dialog.CautionSign.IsVisible);
+        dialog.OptionsBox.Text = "--verbose";
+        dialog.FolderBox.Text = @"C:\gone";
+        await dialog.SaveAsync();
+        Assert.Contains("isn’t there any more", dialog.FolderProblem.Text);
+        Assert.True(dialog.FolderProblem.IsVisible);
+        dialog.FolderBox.Text = "\"C:\\work\"";
+        Assert.False(dialog.FolderProblem.IsVisible);
+        // Typed and not added yet.
+        dialog.NameBox.Text = "ANTHROPIC_API_KEY";
+        dialog.ValueBox.Password = "secret-4";
+        await dialog.SaveAsync();
+        Assert.Contains("who pays", dialog.VariableProblem.Text);
+        Assert.DoesNotContain("secret-4", dialog.VariableProblem.Text);
+        dialog.NameBox.Text = "MY_VALUE";
+        Assert.True(dialog.TryAdd());
+        Assert.Equal("", dialog.ValueBox.Password);
+        dialog.UpdateLayout();
+        Assert.DoesNotContain(Inside<TextBlock>(dialog).Select(t => t.Text).Concat(Inside<TextBox>(dialog).Select(t => t.Text)), t => t.Contains("secret-4"));
+        Assert.Contains("OLD, MY_VALUE, values hidden", dialog.RunText.Text);
+        Assert.False(backend.Starts[row.Account.Name].Options.Length > 0);
+        await dialog.SaveAsync();
+        Assert.False(dialog.IsVisible);
+        var saved = backend.Starts[row.Account.Name];
+        Assert.Equal((@"C:\work", "--verbose"), (saved.Folder, saved.Options));
+        Assert.Equal([("OLD", null), ("MY_VALUE", "secret-4")], saved.Variables.Select(v => (v.Name, v.Value)));
+        Assert.Single(backend.Starts);
+    });
+
+    [Fact]
+    public void What_the_options_lead_to_is_in_sight_in_a_low_window() => OnWindowThread(async () =>
+    {
+        var (_, model, row) = await WithTerminals();
+        var dialog = new StartDialog(null, model, row) { MaxHeight = 420 };
+        await Show(dialog);
+        bool IsSeen(FrameworkElement part) => part.IsVisible && part.TransformToAncestor(dialog.Scroller).Transform(new()).Y is var top && top >= 0 && top + part.ActualHeight <= dialog.Scroller.ViewportHeight + 1;
+        Assert.False(IsSeen(dialog.CommandText));
+        dialog.OptionsBox.Focus();
+        dialog.OptionsBox.Text = "--yolo";
+        await Soon(dialog, () => IsSeen(dialog.CommandText));
+        Assert.True(IsSeen(dialog.OptionsText) && IsSeen(dialog.OptionsBox));
+    });
+
+    [Fact]
+    public void A_value_is_never_cut() => OnWindowThread(async () =>
+    {
+        var (_, model, row) = await WithTerminals();
+        var dialog = new StartDialog(null, model, row);
+        await Show(dialog);
+        // What WPF raises before it puts a pasted text in. The clipboard of the person isn't touched.
+        DataObjectPastingEventArgs Paste(string text) { var e = new DataObjectPastingEventArgs(new DataObject(text), false, DataFormats.UnicodeText); dialog.ValueBox.RaiseEvent(e); return e; }
+        Assert.False(Paste("one line").CommandCancelled);
+        Assert.False(dialog.VariableProblem.IsVisible);
+        Assert.True(Paste("line one\r\nline two").CommandCancelled);
+        Assert.Contains("line breaks", dialog.VariableProblem.Text);
+        Assert.True(dialog.VariableProblem.IsVisible);
+        // Or a paste would be cut before anything could be said about it.
+        Assert.Equal((0, 0), (dialog.ValueBox.MaxLength, dialog.OptionsBox.MaxLength));
+        dialog.OptionsBox.Text = "--" + new string('x', StartOptions.Longest);
+        Assert.Contains("too long", dialog.OptionsText.Text);
+        dialog.NameBox.Text = "MY_VALUE";
+        dialog.ValueBox.Password = new('x', StartVariables.LongestValue + 1);
+        Assert.False(dialog.TryAdd());
+        Assert.Contains("too long", dialog.VariableProblem.Text);
+        dialog.Close();
+    });
+
+    [Fact]
+    public void What_didnt_change_is_saved_again_as_it_was() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        backend.Starts[row.Account.Name] = new() { Folder = @"C:\gone", Options = "--verbose", Level = "strictest" };
+        var dialog = new StartDialog(null, model, row);
+        await Show(dialog);
+        Assert.Contains("without arguments", dialog.Scope.Text);
+        Assert.Contains("a conversation is continued", dialog.Scope.Text);
+        Assert.Equal("Set by a newer version", ((Choice<string>)dialog.LevelChoice.SelectedItem).Value);
+        Assert.Contains("the command won’t start", dialog.LevelLine.Note);
+        Assert.DoesNotContain("--verbose", dialog.CommandText.Text);
+        dialog.OptionsBox.Text = "--debug";
+        await dialog.SaveAsync();
+        Assert.False(dialog.IsVisible);
+        var saved = backend.Starts[row.Account.Name];
+        Assert.Equal((@"C:\gone", "--debug", "strictest"), (saved.Folder, saved.Options, saved.Level));
+    });
+
+    [Fact]
+    public void The_last_choice_of_a_terminal_wins() => OnWindowThread(async () =>
+    {
+        var (backend, model, _) = await WithTerminals();
+        await model.LookForTerminalsAsync();
+        async Task Try(string first, string second)
+        {
+            using var isGoing = new ManualResetEventSlim();
+            var saved = 0;
+            backend.SavingTerminal = key => { if (key == first) isGoing.Wait(5000); Interlocked.Increment(ref saved); };
+            model.Terminal = first;
+            model.Terminal = second;
+            await Task.Delay(100);
+            isGoing.Set();
+            for (var i = 0; i < 200 && saved < 2; i++) await Task.Delay(10);
+            await Task.Delay(100);
+            backend.SavingTerminal = null;
+            Assert.Equal((second, second), (backend.Terminal, model.Terminal));
+        }
+        // Back to what it was, and on to another one.
+        await Try("pwsh", "");
+        await Try("pwsh", "wt");
+    });
+
+    [Fact]
+    public void A_terminal_opens_in_one_of_the_last_folders() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        backend.LastFolders.AddRange([@"C:\gone", @"C:\work"]);
+        var dialog = new TerminalFolderDialog(null, model, row);
+        await Show(dialog);
+        await Soon(dialog, () => dialog.List.HasItems);
+        var buttons = Inside<Button>(dialog.List).ToList();
+        Assert.Equal(["C:\\gone isn’t there any more.", @"C:\work"], buttons.Select(b => ((FolderLine)b.DataContext).Under));
+        backend.TerminalProblem = new GraftException("It is gone.");
+        buttons[0].RaiseEvent(new(ButtonBase.ClickEvent));
+        await Soon(dialog, () => dialog.ProblemText.IsVisible);
+        Assert.Equal("It is gone.", dialog.ProblemText.Text);
+        backend.TerminalProblem = null;
+        buttons[1].RaiseEvent(new(ButtonBase.ClickEvent));
+        await Soon(dialog, () => !dialog.IsVisible);
+        Assert.Equal((row.Account.Name, @"C:\work"), Assert.Single(backend.OpenedTerminals));
+    });
+
+    [Fact]
+    public void What_came_of_opening_a_terminal_stands_beside_the_account() => OnWindowThread(async () =>
+    {
+        var (backend, model, row) = await WithTerminals();
+        backend.TerminalProblem = new GraftException("PowerShell 7 is gone.");
+        await model.OpenTerminalAsync(row);
+        Assert.Equal("PowerShell 7 is gone.", row.Opened);
+        backend.TerminalProblem = null;
+        await model.OpenTerminalAsync(row);
+        Assert.Equal("Opened a terminal.", row.Opened);
+        Assert.Equal((row.Account.Name, null), Assert.Single(backend.OpenedTerminals));
+    });
+
+    [Fact]
+    public void The_terminal_is_chosen_in_the_settings_and_a_missing_one_is_named() => OnWindowThread(async () =>
+    {
+        var (backend, model, _) = await WithTerminals();
+        backend.Terminal = "wt";
+        var page = new SettingsPage(model);
+        var window = new PageWindow(page) { Left = -20_000, Top = 0, Width = 1000, Height = 700, WindowStartupLocation = WindowStartupLocation.Manual };
+        window.Show();
+        page.Choose(page.WindowsAndUpdates);
+        await Soon(window, () => page.TerminalState.IsVisible);
+        Assert.Contains("Windows Terminal isn’t on this PC any more", page.TerminalState.Text);
+        Assert.Equal(["Command Prompt", "PowerShell 7", "Windows Terminal (not found)"], page.TerminalChoice.Items.Cast<Choice<string>>().Select(c => c.Value));
+        Assert.Equal("wt", page.TerminalChoice.SelectedValue);
+        page.TerminalChoice.SelectedValue = "pwsh";
+        await Soon(window, () => backend.Terminal == "pwsh" && !page.TerminalState.IsVisible);
+        Assert.Equal("pwsh", page.TerminalChoice.SelectedValue);
+        Assert.Equal(2, page.TerminalChoice.Items.Count);
+        window.Close();
+    });
+}

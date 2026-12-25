@@ -119,7 +119,7 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     {
         if (InTerminal)
         {
-            Update(await model.SignInToCommandAsync(row) ?? "Finish the sign-in in the terminal, then choose Refresh usage under … beside the account.");
+            Update(await model.SignInToCommandAsync(row) ?? "Finish the sign-in in the terminal, then choose Refresh usage in the account’s menu.");
             return;
         }
         if (step is { } known) await OpenPageAsync(known);

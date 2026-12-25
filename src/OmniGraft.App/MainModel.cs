@@ -868,7 +868,7 @@ internal sealed partial class MainModel : Observable
             {
                 Forget(row);
                 row.UsageNote = account.LimitsOnly ? "There is no sign-in in this folder now. Usage shows here once you sign in with the tool it belongs to."
-                    : $"{(row.CanSignInHere ? "Usage shows here once you sign in: open this account, or choose “Sign in” under …." : "Usage shows here once you open this account and sign in.")} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
+                    : $"{(row.CanSignInHere ? "Usage shows here once you sign in: open this account, or choose “Sign in” in its menu." : "Usage shows here once you open this account and sign in.")} {(account.IsDefault ? null : SignIn.Caution(account.Provider))}".TrimEnd();
                 return null;
             }
             // "Sign in first" is no longer true.
@@ -1437,7 +1437,7 @@ internal sealed partial class MainModel : Observable
                     break;
                 case CloseResult.StillOpen:
                     ClaudeUpdates.StaysOpen(row.Account);
-                    Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit under … beside it.", true);
+                    Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.", true);
                     break;
             }
         }

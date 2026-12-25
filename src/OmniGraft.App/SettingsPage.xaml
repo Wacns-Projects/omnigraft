@@ -390,8 +390,15 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Command-line tools">
+            <local:SettingLine Text="T_erminal"
+                         Note="Used to open an account, to sign in and to continue a conversation. Each account you added has a folder and options of its own, under Terminal options.">
+              <ComboBox x:Name="TerminalChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TerminalChoices}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Terminal}" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="TerminalState" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
             <local:SettingLine Text="Commands claude, codex and agy"
-                         Note="See and update them">
+                         Note="See and update them. An update always opens in the Command Prompt.">
               <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
             </local:SettingLine>
           </local:SettingCard>

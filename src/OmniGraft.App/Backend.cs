@@ -136,7 +136,20 @@ internal interface IBackend
     CloseResult Close(Account account);
     void Quit(Account account);
     void CreateShortcut(Account account);
-    void OpenTerminal(Account account);
+    /// In the folder of the account, or in another one just this time.
+    void OpenTerminal(Account account, string? folder = null);
+    /// Those that are on this PC.
+    IReadOnlyList<TerminalApp> FindTerminals();
+    /// The key of the one that is opened.
+    string Terminal { get; set; }
+    /// Where terminals were opened last, the newest first.
+    IReadOnlyList<string> TerminalFolders();
+    void ForgetTerminalFolders();
+    /// Why a terminal can't start there, or null.
+    string? FolderProblem(string folder);
+    /// Without the values of its variables.
+    AccountStart StartOf(Account account);
+    void SaveStart(Account account, AccountStart start);
     /// Whether SignInAsync has the command it needs.
     bool CanSignIn { get; }
     /// Signs a ChatGPT account in, and shows what the person needs for it. Asked on another thread. Afterwards, also when it failed or was cancelled, the sign-in has to be read again.
@@ -457,17 +470,24 @@ internal sealed class LiveBackend : IBackend
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
-    public void OpenTerminal(Account account) =>
-        Process.Start(CommandTool.Terminal(Tool(account), account, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), []))?.Dispose();
+    private TerminalOpener Opener => field ??= new(store, Tool);
+    public void OpenTerminal(Account account, string? folder = null) => Opener.Open(account, folder);
+    public IReadOnlyList<TerminalApp> FindTerminals() => Terminals.Find();
+    public string Terminal { get => Opener.Key; set => Opener.Key = value; }
+    public IReadOnlyList<string> TerminalFolders() => Opener.Folders;
+    public void ForgetTerminalFolders() => Opener.ForgetFolders();
+    public string? FolderProblem(string folder) => StartFolder.Problem(folder);
+    public AccountStart StartOf(Account account) => Opener.StartOf(account);
+    public void SaveStart(Account account, AccountStart start) => Opener.SaveStart(account, start);
 
     public bool CanSignIn => Apps.FindCodexForLimits() is not null;
     public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel) => Usage.SignInToCodexAsync(account, withCode, show.Report, cancel);
     public void OpenPage(SignInStep step) => News.OpenPage(step.Link);
-    public void SignInToCommand(Account account) =>
-        Process.Start(CommandTool.SignIn(Tool(account), account, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)))?.Dispose();
+    public void SignInToCommand(Account account) => Opener.SignIn(account);
     /// A copy with accounts of its own, for a trial, keeps to the PATH it was given.
     private static string CommandPath => Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "" ? Commands.SavedPath() : Environment.GetEnvironmentVariable("PATH") ?? "";
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.Find(app, CommandPath);
+    /// Always in the Command Prompt: OmniGraft has to wait for its end, and Windows Terminal doesn't say when that is.
     public async Task UpdateCommandAsync(CommandCopy copy)
     {
         using var terminal = Process.Start(Commands.Updating(copy, CommandPath)) ?? throw new GraftException("The terminal didn’t open.");
@@ -488,29 +508,12 @@ internal sealed class LiveBackend : IBackend
     public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now, store.All());
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => ChatResume.WhoLists(accounts);
 
-    /// Looked at again, because the folder may be gone by now.
-    private static string FolderOf(Chat chat, string? chosen = null) => ChatResume.Of(chat, chosen) is var can && can.Refusal is { } why ? throw new GraftException(why) : can.Folder;
-
-    public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null)
-    {
-        var all = store.All();
-        var account = ChatResume.Current(chat, all);
-        var there = FolderOf(chat, folder);
-        if (signer is not null)
-        {
-            signer = ChatResume.Current(signer, all);
-            // Said here rather than in a terminal.
-            _ = ChatResume.FromAnywhere(account, chat.Id, signer);
-            Process.Start(CommandTool.Terminal(Tool(signer), account, there, [], chat.Id, signer: signer))?.Dispose();
-            return;
-        }
-        Process.Start(CommandTool.Terminal(Tool(account), account, there, ChatResume.Arguments(chat), !copy && ChatResume.IsKeptUnder(chat, there) ? null : chat.Id, copy))?.Dispose();
-    }
+    public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null) => Opener.Resume(chat, folder, copy, signer);
 
     public string ResumeCommand(Chat chat)
     {
         var account = ChatResume.Current(chat, store.All());
-        var there = FolderOf(chat);
+        var there = TerminalOpener.FolderOf(chat);
         return CommandTool.ForPowerShell(Tool(account), account, there, ChatResume.Arguments(chat), ChatResume.IsKeptUnder(chat, there) ? null : chat.Id);
     }
 
@@ -615,23 +618,17 @@ internal static class CommandTool
             .Select(folder => Path.Combine(folder, "omnigraft.exe"))
             .FirstOrDefault(IsConsoleProgram);
 
-    /// A terminal that runs the tool as the account. The folder can come from a conversation, so it is never part of the command's text.
-    /// Windows looks for a program without a path in that folder too, so cmd.exe has its whole one.
-    /// With a conversation, our own command looks up where its record is, so that no path comes into this text.
-    public static ProcessStartInfo Terminal(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null, bool copy = false, Account? signer = null) =>
-        Terminal(tool, Run(account, more, conversation, copy, signer), folder);
-
-    public static ProcessStartInfo SignIn(string tool, Account account, string folder) => Terminal(tool, Plain("login", Providers.Key(account.Provider), account.Name), folder);
-
-    // The pause keeps an error readable; without one the window closes with the command.
-    private static ProcessStartInfo Terminal(string tool, string run, string folder) =>
-        new(Path.Combine(Environment.SystemDirectory, "cmd.exe"), $"/d /c \"\"{tool}\" {run} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
-
     /// Without the folder the whole line stops, or the tool would start wherever the terminal is.
     public static string ForPowerShell(string tool, Account account, string folder, IReadOnlyList<string> more, string? conversation = null) =>
-        $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {Run(account, more, conversation)}";
+        InPowerShell(tool, Run(account, more, conversation), folder);
 
-    private static string Run(Account account, IReadOnlyList<string> more, string? conversation, bool copy = false, Account? signer = null)
+    internal static string InPowerShell(string tool, string run, string folder) => $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {run}";
+
+    internal static string Login(Account account) => Plain("login", Providers.Key(account.Provider), account.Name);
+
+    /// What our own command is told. The folder can come from a conversation, so it is never part of this text.
+    /// With a conversation, our command looks up where its record is, so that no path comes into it either.
+    internal static string Run(Account account, IReadOnlyList<string> more, string? conversation, bool copy = false, Account? signer = null)
     {
         string[] words = conversation is not null ? ["resume", Providers.Key(account.Provider), account.Name, conversation, .. copy ? ["--copy"] : Array.Empty<string>(), .. signer is null ? Array.Empty<string>() : ["--as", signer.Name]] : ["run", Providers.Key(account.Provider), account.Name, .. more.Count > 0 ? ["--", .. more] : more];
         return Plain(words);

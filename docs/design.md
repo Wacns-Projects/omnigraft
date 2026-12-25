@@ -62,6 +62,7 @@ would have its AppData writes redirected into a private copy.
 
     accounts.json
     tags.json                          tags after the first one, which an older version would drop from accounts.json
+    terminal.json, starts.json         the chosen terminal, and folder, options and variables of accounts, apart for the same reason
     profiles\<provider>\<name>\data    desktop data folder
     profiles\<provider>\<name>\home    CODEX_HOME, CLAUDE_CONFIG_DIR or home folder
 

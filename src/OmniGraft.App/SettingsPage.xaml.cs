@@ -47,7 +47,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); return; }
+            if (IsVisible) { ShowTrayChoices(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
             Keep();
             LogProblem.Text = "";
         };

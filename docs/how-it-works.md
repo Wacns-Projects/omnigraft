@@ -11,6 +11,8 @@ does not change the apps, and it does not copy sign-ins between accounts.
       settings.json                       the desktop app's settings
       defaults.json                       the first tag, note and usage choices of the default accounts
       tags.json                           further tags of all accounts, only if you give any
+      terminal.json                       the terminal you chose and the last folders, only if you choose one
+      starts.json                         terminal options of the accounts, only if you save any. Values of variables are encrypted
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
@@ -79,6 +81,29 @@ linked folder is saved in the real one.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
 The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
 It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
+
+## The terminal
+
+**Settings > Windows and updates > Terminal** chooses what OmniGraft opens: the Command Prompt, as long as you choose nothing, or Windows Terminal, PowerShell 7 or
+Windows PowerShell if they are on the PC. It counts for **Open terminal as this account**, for signing in to Claude Code and for continuing conversations. If the chosen one
+is gone, OmniGraft says so and opens no other. An update of a command always opens in the Command Prompt, because OmniGraft waits for its end, which Windows Terminal doesn't tell.
+
+- **The folder** is your own user folder, or the one you save under **Terminal options…** of the account. **Open terminal in another folder…** takes any other for once and offers
+  the last five again. A folder you choose that is gone, on a missing drive, on the network or inside Linux gets a message and no terminal.
+- **Terminal options…** also keeps options, variables and a permission level for the account's command, and shows the whole command before you save. They are added when
+  OmniGraft opens a terminal, with `omnigraft run <app> <name>` without arguments, and each time a conversation is continued by its ID: here, with **Copy command**, or when you type such a
+  command yourself, like `omnigraft run claude <name> -- --resume <id>`. With any other arguments, only yours count. Signing in, reading limits and the desktop app never get them.
+  The apps' own accounts have no terminal options. A permission level that a newer version set is kept, and the command doesn't start from here until you choose another one or update.
+- **What you type goes through no shell.** The terminal's line has only the path of the `omnigraft` command and plain words. That command reads the options from `starts.json` and hands
+  each one to `claude`, `codex` or `agy` as it is.
+- **Permission levels:** OmniGraft offers only ones that ask first or only read, for Claude Code and Codex. If you type an option that can end the questions or the sandbox, a warning
+  stands beside the box. It knows the options the makers describe and can miss a new one.
+- **Variables:** a value is encrypted for your Windows account (DPAPI) and isn't shown again, and nothing of this is exported. The command and all it starts can read it. Names that could change
+  whose account is used or who pays, such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CLAUDE_CONFIG_DIR` or `USERPROFILE`, are refused, and left out if they are put into the file by hand.
+  A value has one line and at most 4000 letters. A longer one is refused and not cut.
+- **Windows Terminal** gives a new tab its own variables. So an OmniGraft that is started with `OMNIGRAFT_HOME` doesn't open it, as the tab would use your usual accounts.
+  The same goes for an app's own account when OmniGraft was started with another `CLAUDE_CONFIG_DIR` or `CODEX_HOME` than the one saved in Windows: the tab would use other files, and
+  so perhaps another account, than the one shown.
 
 ## A browser for each account
 

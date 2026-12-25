@@ -1,0 +1,106 @@
+using System.Text.RegularExpressions;
+
+namespace OmniGraft.Core;
+
+/// <summary>What the person typed as options for the command of an account: the arguments they are, why they can't be used, and what to know about them.</summary>
+public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Problem = null, string? Warning = null)
+{
+    public const int Longest = 2000;
+
+    /// These choose a conversation, which is done elsewhere in OmniGraft. With each start they would go on with the same one, or clash with the chosen one.
+    private static readonly string[] Conversations =
+        ["--continue", "--resume", "--session-id", "--fork-session", "--from-pr", "--teleport", "--cloud", "--remote-control", "--rc", "--conversation", "--last", "--background", "--bg"];
+    // As on code.claude.com/docs/en/cli-reference and learn.chatgpt.com/docs/developer-commands, seen on 25 December 2026.
+    private static readonly string[] Levels = ["--permission-mode", "--sandbox", "--ask-for-approval", "--mode", "--approve-for-me", "--full-auto"];
+    private static readonly string[] Loose = ["--allowedtools", "--allowed-tools", "--permission-prompt-tool", "--approve-for-me", "--full-auto"];
+    private static readonly string[] Elsewhere = ["--settings", "--setting-sources", "--profile", "--oss", "--local-provider", "--remote"];
+
+    /// The levels that OmniGraft offers. None of them lets a tool do more without asking.
+    public static IReadOnlyList<(string Key, string Name, IReadOnlyList<string> Arguments)> LevelsOf(Provider app) => app switch
+    {
+        Provider.Claude => [("ask", "Ask before changes", ["--permission-mode", "default"]), ("plan", "Only read and plan", ["--permission-mode", "plan"])],
+        Provider.ChatGpt => [("read", "Only read, and ask for more", ["--sandbox", "read-only", "--ask-for-approval", "on-request"])],
+        // Its maker doesn't describe them.
+        _ => [],
+    };
+
+    /// One of a newer version isn't.
+    public static bool IsKnown(Provider app, string level) => level.Length == 0 || LevelsOf(app).Any(l => l.Key == level);
+
+    /// Never throws, as it runs while the person types.
+    public static StartOptions Of(Provider app, string text, string level = "")
+    {
+        text = text.Trim();
+        IReadOnlyList<string> chosen = [];
+        if (level.Length > 0)
+        {
+            if (LevelsOf(app).FirstOrDefault(l => l.Key == level).Arguments is not { } its) return new([], "The permission level was set by a newer version of OmniGraft. Choose another one, or update OmniGraft.");
+            chosen = its;
+        }
+        if (text.Length == 0) return new(chosen);
+        if (text.Length > Longest) return new([], $"These options are too long. At most {Longest} letters fit.");
+        if (text.Any(char.IsControl)) return new([], "Write the options on one line.");
+        if (HasOpenQuote(text)) return new([], "A quotation mark isn’t closed.");
+        // The first word would follow other rules, so one is put before it.
+        var typed = CommandLine.Parse("x " + text)[1..];
+        if (typed.Contains("--")) return new([], "Leave out “--”. What comes after it would be a message and not an option.");
+        if (!typed[0].StartsWith('-') || typed[0] == "-") return new([], "Begin with an option, such as --model. A word before it would be a message or another command.");
+        var all = typed.Select(w => Split(app, w)).ToList();
+        if (all.FirstOrDefault(o => PicksConversation(app, o.Name)).Name is { } picks)
+            return new([], $"{picks} chooses a conversation. Continue one from the Conversations page instead.");
+        if (level.Length > 0 && all.Any(o => Levels.Contains(Long(app, o.Name)) || IsLoose(app, o, null)))
+            return new([], "These options set permissions too. Choose the first line under Permissions, or leave them out here.");
+        string? warning = null;
+        for (var i = 0; i < all.Count && warning is null; i++)
+            if (IsLoose(app, all[i], i + 1 < typed.Length ? typed[i + 1] : null))
+                warning = $"Careful: {all[i].Name} can let {Apps.CliName(app)} change files and run commands without asking you, each time it starts as this account.";
+        if (warning is null && all.FirstOrDefault(o => Elsewhere.Contains(Long(app, o.Name))).Name is { } other)
+            warning = $"{other} can change which service is used, who pays, and what is done without asking. Check what it leads to.";
+        return new([.. chosen, .. typed], null, warning);
+    }
+
+    private static (string Name, string? Value) Split(Provider app, string word)
+    {
+        var at = word.StartsWith("--", StringComparison.Ordinal) || app == Provider.Antigravity ? word.IndexOf('=') : -1;
+        return at < 0 ? (word, null) : (word[..at], word[(at + 1)..]);
+    }
+
+    /// The long name of an option in small letters. The letter of a short one can have its value right behind it.
+    private static string Long(Provider app, string name) => name.StartsWith("--", StringComparison.Ordinal) ? name.ToLowerInvariant()
+        // For agy one line and two mean the same, and letters are never put together.
+        : app == Provider.Antigravity && name.Length > 2 && name[0] == '-' ? "-" + name.ToLowerInvariant()
+        : app != Provider.ChatGpt || name.Length < 2 || name[0] != '-' ? name : name[1] switch { 's' => "--sandbox", 'a' => "--ask-for-approval", 'c' => "--config", 'p' => "--profile", _ => name };
+
+    private static bool PicksConversation(Provider app, string name) => Conversations.Contains(Long(app, name))
+        // Claude Code takes several letters behind one line, such as -pc.
+        || app == Provider.Claude && Regex.IsMatch(name, "^-[pv]*[cr]") || app == Provider.Antigravity && name is "-c" or "-r";
+
+    /// One that may end the questions or the sandbox. Rather once too often: it only warns.
+    private static bool IsLoose(Provider app, (string Name, string? Value) option, string? next)
+    {
+        var name = Long(app, option.Name);
+        if (Regex.IsMatch(option.Name + "=" + option.Value, "danger|yolo|bypass", RegexOptions.IgnoreCase) || Loose.Contains(name)) return true;
+        var value = (option.Value ?? (option.Name.StartsWith("--", StringComparison.Ordinal) || option.Name.Length <= 2 || app == Provider.Antigravity ? next : option.Name[2..].TrimStart('=')) ?? "").ToLowerInvariant();
+        return name switch
+        {
+            "--permission-mode" => value is not ("default" or "manual" or "plan"),
+            "--mode" => value != "plan",
+            "--ask-for-approval" => value is not ("on-request" or "untrusted"),
+            "--sandbox" => app == Provider.ChatGpt && value is not ("read-only" or "workspace-write") || value is "false" or "off",
+            "--config" => Regex.IsMatch(value, "approv|sandbox|permission|provider|base_url|trust"),
+            _ => false,
+        };
+    }
+
+    /// As Windows counts them: one behind an odd number of backslashes is only a sign.
+    private static bool HasOpenQuote(string text)
+    {
+        var (open, slashes) = (false, 0);
+        foreach (var c in text)
+        {
+            if (c == '"' && slashes % 2 == 0) open = !open;
+            slashes = c == '\\' ? slashes + 1 : 0;
+        }
+        return open;
+    }
+}

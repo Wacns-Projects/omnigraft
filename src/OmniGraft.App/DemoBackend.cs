@@ -260,7 +260,22 @@ internal class DemoBackend : IBackend
     public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
     public void Quit(Account account) => Close(account);
     public void CreateShortcut(Account account) { }
-    public void OpenTerminal(Account account) => throw new GraftException("The demo doesn't open a terminal.");
+    public void OpenTerminal(Account account, string? folder = null) 
+    {
+        _ = Terminals.Chosen(Terminal, FindTerminals());
+        throw new GraftException("The demo doesn't open a terminal.");
+    }
+    public bool IsTerminalGone { get; init; }
+    public IReadOnlyList<TerminalApp> FindTerminals() => [.. new[] { Terminals.Usual, Terminals.Windows, Terminals.Newer, Terminals.Older }.Where(k => !IsTerminalGone || k != Terminal).Select(k => new TerminalApp(k, Terminals.NameOf(k), ""))];
+    public string Terminal { get; set; } = Terminals.Windows;
+    private bool hasFolders = true;
+    public IReadOnlyList<string> TerminalFolders() => hasFolders ? [@"C:\Projects\website", @"C:\Projects\shop & stock", @"D:\Old\notes"] : [];
+    public void ForgetTerminalFolders() => hasFolders = false;
+    public string? FolderProblem(string folder) => folder.StartsWith("D:") ? "Drive D: isn’t there now." : null;
+    public string StartLevel { get; init; } = "";
+    private readonly Dictionary<string, AccountStart> starts = [];
+    public AccountStart StartOf(Account account) => starts.GetValueOrDefault(Id(account)) ?? new() { Folder = @"C:\Projects\website", Level = StartLevel, Options = "--model sonnet --add-dir \"C:\\Projects\\shop & stock\"", Variables = [new("HTTPS_PROXY", null), new("NODE_EXTRA_CA_CERTS", null)] };
+    public void SaveStart(Account account, AccountStart start) => starts[Id(account)] = start;
     public bool CanSignIn => true;
     /// Nobody can finish it.
     public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel)

@@ -1,0 +1,182 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>How the command of one account starts. The whole command is shown before it is saved.</summary>
+internal partial class StartDialog : Window
+{
+    private readonly MainModel model;
+    private readonly AccountRow row;
+    private readonly ObservableCollection<StartVariable> variables = [];
+    private Provider App => row.Account.Provider;
+
+    public StartDialog(Window? owner, MainModel model, AccountRow row)
+    {
+        (this.model, this.row) = (model, row);
+        InitializeComponent();
+        Owner = owner;
+        var command = Apps.CliName(App);
+        Title = "Terminal options of " + row.FullName;
+        Scope.Text = $"For {command} as this account, when OmniGraft opens a terminal, and for “omnigraft run {Providers.Key(App)} {row.Account.Name}” without arguments. Also when a conversation is continued, here or with that command. With other arguments, only yours count. Signing in and the desktop app aren’t changed.";
+        OptionsLine.Note = App == Provider.Antigravity ? "Added behind the command" : "Added behind the command, such as --model and a name";
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        SizeChanged += (_, _) => OnScreen.Keep(this);
+        VariableList.ItemsSource = variables;
+        LevelChoice.ItemsSource = StartOptions.LevelsOf(App).Select(l => new Choice<string>(l.Key, l.Name)).Prepend(new("", "As set in " + App switch { Provider.Claude => "Claude Code", Provider.ChatGpt => "Codex", _ => command })).ToList();
+        LevelChoice.SelectedIndex = 0;
+        if (LevelChoice.Items.Count == 1) LevelLine.Visibility = Visibility.Collapsed;
+        DataObject.AddPastingHandler(ValueBox, Pasted);
+        Loaded += async (_, _) => await ReadAsync();
+    }
+
+    private async Task ReadAsync()
+    {
+        try { Fill(await model.StartOfAsync(row)); }
+        catch (Exception e) { Fail(SaveProblem, Problem.Describe(e, "The options couldn’t be read, so they can’t be changed now.")); return; }
+        Parts.IsEnabled = Accept.IsEnabled = true;
+        FolderBox.Focus();
+        FolderBox.CaretIndex = FolderBox.Text.Length;
+    }
+
+    /// As it was saved.
+    private string folder = "";
+
+    private void Fill(AccountStart start)
+    {
+        (FolderBox.Text, OptionsBox.Text) = (start.Folder, start.Options);
+        folder = start.Folder;
+        if (!StartOptions.IsKnown(App, start.Level))
+        {
+            LevelChoice.ItemsSource = LevelChoice.Items.Cast<Choice<string>>().Append(new(start.Level, "Set by a newer version")).ToList();
+            LevelLine.Visibility = Visibility.Visible;
+        }
+        LevelChoice.SelectedValue = start.Level;
+        variables.Clear();
+        foreach (var variable in start.Variables) variables.Add(variable);
+        ShowCommand();
+    }
+
+    private AccountStart Chosen => new() { Folder = FolderBox.Text.Trim().Trim('"'), Options = OptionsBox.Text.Trim(), Level = LevelChoice.SelectedValue as string ?? "", Variables = [.. variables] };
+
+    private void FolderTyped(object sender, TextChangedEventArgs e) { FolderProblem.Visibility = Visibility.Collapsed; ShowCommand(); }
+    private void Typed(object sender, RoutedEventArgs e)
+    {
+        ShowCommand();
+        // With large text it is below what is on screen, and it should be seen before Save. Later, because the box first scrolls to itself.
+        if (OptionsBox.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(() => CommandText.BringIntoView(), DispatcherPriority.Background);
+    }
+
+    private void ShowCommand()
+    {
+        // While the window is being made.
+        if (RunText is null) return;
+        var chosen = Chosen;
+        // One of a newer version is kept, and what is typed is judged without it.
+        var isKnown = StartOptions.IsKnown(App, chosen.Level);
+        LevelLine.Note = isKnown ? "Only levels that ask you first or only read are offered" : "This version doesn’t know the level, so the command won’t start. Choose another one, or update OmniGraft.";
+        var options = StartOptions.Of(App, chosen.Options, isKnown ? chosen.Level : "");
+        var news = options.Problem ?? options.Warning ?? "";
+        CautionSign.Visibility = options.Problem is null ? Visibility.Visible : Visibility.Collapsed;
+        OptionsNews.Visibility = news.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (news != OptionsText.Text)
+        {
+            OptionsText.Text = news;
+            if (news.Length > 0) MainWindow.Announce(OptionsText);
+        }
+        CommandText.Text = !isKnown ? "The permission level above can’t be used by this version." : options.Problem is null ? AccountStarts.Preview(row.Account, chosen) : "The options above can’t be used yet.";
+        RunText.Text = $"In {(chosen.Folder.Length > 0 ? chosen.Folder : "your own user folder")}."
+            + (variables.Count == 0 ? "" : $" With {string.Join(", ", variables.Select(v => v.Name))}, values hidden.")
+            + " A conversation that goes on has its ID before these options.";
+    }
+
+    private void Browse(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which the terminal starts" };
+        if (dialog.ShowDialog(this) == true) FolderBox.Text = dialog.FolderName;
+    }
+
+    private void AddWithEnter(object sender, KeyEventArgs e)
+    {
+        // An empty line leaves Enter to Save.
+        if (e.Key != Key.Enter || NameBox.Text.Length + ValueBox.Password.Length == 0) return;
+        e.Handled = true;
+        TryAdd();
+    }
+
+    /// The box has one line and would keep only the first one, where nobody can see it.
+    private void Pasted(object sender, DataObjectPastingEventArgs e)
+    {
+        if (e.SourceDataObject.GetData(DataFormats.UnicodeText, true) is not string text || !StartVariables.HasLineBreak(text)) return;
+        e.CancelCommand();
+        Fail(VariableProblem, StartVariables.ProblemOfValue(text)!);
+    }
+
+    private void AddVariable(object sender, RoutedEventArgs e) => TryAdd();
+
+    internal bool TryAdd()
+    {
+        var name = NameBox.Text.Trim();
+        var problem = StartVariables.Problem(name) ?? StartVariables.ProblemOfValue(ValueBox.Password)
+            ?? (variables.Any(v => v.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? $"{name} is in the list already. Remove it first to give it another value."
+                : variables.Count >= StartVariables.Most ? $"At most {StartVariables.Most} variables fit." : null);
+        if (problem is not null) { Fail(VariableProblem, problem); return false; }
+        variables.Add(new(name, ValueBox.Password));
+        NameBox.Clear();
+        ValueBox.Clear();
+        VariableProblem.Visibility = Visibility.Collapsed;
+        ShowCommand();
+        NameBox.Focus();
+        return true;
+    }
+
+    private void RemoveVariable(object sender, RoutedEventArgs e)
+    {
+        variables.Remove((StartVariable)((FrameworkElement)sender).DataContext);
+        ShowCommand();
+        // The button is gone.
+        NameBox.Focus();
+    }
+
+    private async void AcceptClick(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    internal async Task SaveAsync()
+    {
+        SaveProblem.Visibility = Visibility.Collapsed;
+        // Typed and not added yet, which would be lost.
+        if (NameBox.Text.Length + ValueBox.Password.Length > 0 && !TryAdd()) return;
+        var chosen = Chosen;
+        if (chosen.Folder.Length > 0 && chosen.Folder != folder && await model.FolderProblemAsync(chosen.Folder) is { } wrong) { Fail(FolderProblem, wrong + " Nothing was saved."); FolderBox.Focus(); return; }
+        if (StartOptions.Of(App, chosen.Options, StartOptions.IsKnown(App, chosen.Level) ? chosen.Level : "").Problem is not null) { OptionsBox.Focus(); OptionsText.BringIntoView(); MainWindow.Announce(OptionsText); return; }
+        Accept.IsEnabled = false;
+        var problem = await model.SaveStartAsync(row, chosen);
+        Accept.IsEnabled = true;
+        if (problem is null) Close(); else Fail(SaveProblem, problem);
+    }
+
+    /// For pictures.
+    internal void Show(string options) => Loaded += async (_, _) => { while (!Parts.IsEnabled) await Task.Delay(10); OptionsBox.Focus(); OptionsBox.Text = options; };
+
+    internal void ShowPasted(string text) => Loaded += async (_, _) =>
+    {
+        while (!Parts.IsEnabled) await Task.Delay(10);
+        NameBox.Text = "MY_CERTIFICATE";
+        ValueBox.Focus();
+        ValueBox.RaiseEvent(new DataObjectPastingEventArgs(new DataObject(text), false, DataFormats.UnicodeText));
+    };
+
+    private void Fail(TextBlock place, string problem)
+    {
+        (place.Text, place.Visibility) = (problem, Visibility.Visible);
+        UpdateLayout();
+        place.BringIntoView();
+        MainWindow.Announce(place);
+    }
+}

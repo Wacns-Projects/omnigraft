@@ -63,7 +63,8 @@ internal partial class AccountsPage : AppPage
 
     private IReadOnlyList<AccountAction> MakeActions() =>
     [
-        new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart, async r => await model.DoAsync(b => b.OpenTerminal(r.Account), "", "The terminal couldn’t be opened.")),
+        new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart, async r => await model.OpenTerminalAsync(r)),
+        new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart, r => new TerminalFolderDialog(Host, model, r).ShowDialog()),
         new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart, OpenBrowser),
         new("Open", "\uE8B7", _ => "Show _folder", r => r.IsExtra, async r => await model.DoAsync(b => b.ShowFolder(r.Account), "", "The folder couldn’t be opened.")),
         new("Open", "\uE711", _ => "_Close…", r => r.CanClose, async r => { if (AccountTray.Confirm(Host, r, "Close")) await model.CloseAsync(r); }),
@@ -73,6 +74,7 @@ internal partial class AccountsPage : AppPage
         new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly, r => new StatusLineDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
         new("Account", "\uE8EC", _ => "Ta_gs and note…", _ => true, r => new DetailsDialog(Host, model, r).ShowDialog()),
+        new("Account", "\uE713", _ => "Terminal _options…", r => r.OpensApart, r => new StartDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => NameDialog.Rename(Host, model, r).ShowDialog()),
         new("Arrange", "\uE74A", _ => "Move _up", r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
         new("Arrange", "\uE74B", _ => "Move do_wn", r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },

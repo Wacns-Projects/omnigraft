@@ -416,7 +416,7 @@ internal static class Screenshot
     /// The demo's accounts as an update of Claude left them, for the views that are about one.
     internal static DemoBackend Backend(string? view)
     {
-        var backend = new DemoBackend { HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
+        var backend = new DemoBackend { HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         return backend;
     }
@@ -439,7 +439,8 @@ internal static class Screenshot
         if (view is "many-lines") model.Layout = Layout.Lines;
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
+            "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
             "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
@@ -461,6 +462,12 @@ internal static class Screenshot
         var page = (window as MainWindow)?.Page;
         window.Show();
         if (view == "account" && page is AccountsPage accounts) accounts.Choose(model.Rows.First(r => r.Note.Length > 0));
+        if (view == "account-terminal-gone" && page is AccountsPage list)
+        {
+            var row = model.Rows.First(r => r.Note.Length > 0);
+            list.Choose(row);
+            await model.OpenTerminalAsync(row);
+        }
         if (view is "many-account") ((AccountsPage)page!).Choose(model.Rows.First(r => r.Tags.Count > 4));
         if (view is "many-sorted") ((AccountsPage)page!).FilterButton.IsChecked = true;
         if (view is "many-drag" or "many-cards-drag") ((AccountsPage)page!).ShowDrag();
@@ -495,6 +502,7 @@ internal static class Screenshot
         window.Close();
     }
 
+    private static StartDialog Typed(StartDialog dialog, string view) { if (view == "start-options-pasted") dialog.ShowPasted("-----BEGIN CERTIFICATE-----\nMIIB"); else dialog.Show(view == "start-options-warning" ? "--dangerously-skip-permissions" : "--continue"); return dialog; }
     private static PageWindow Setup(MainModel model) { model.Dictation.ExampleSetup(); return new(SettingsPage.AtDictation(model)); }
 
     private static MainModel Several(MainModel model) { (model.TrayShows, model.TrayStyle) = (Settings.SeveralAccounts, TrayStyle.Ring); return model; }
