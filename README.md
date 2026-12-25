@@ -28,6 +28,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Run the `claude`, `codex` and `agy` commands as an account you choose.
 - Give each extra account its own taskbar button, icon, Start menu entry and desktop shortcut.
 - Give accounts tags and notes, drag them into your own order and search.
+- Choose several accounts to open, close, restart, refresh, tag or remove them together.
 - Keep your own list of plans with their prices and renewal dates, and see the next 12 months.
 - Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
 - Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.

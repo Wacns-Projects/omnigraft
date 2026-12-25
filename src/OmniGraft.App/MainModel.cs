@@ -608,6 +608,16 @@ internal sealed partial class MainModel : Observable
         try
         {
             if (!UpdateIsReady) await DownloadAsync(version);
+            // An account that was closed to be restarted would stay closed.
+            if (!Several.IsIdle)
+            {
+                const string waits = "OmniGraft is still at work on your accounts, and restarts when that is done.";
+                SayUpdate(waits, again: () => waits);
+                await Several.IdleAsync();
+                ClearUpdateMessage();
+            }
+            // Whoever chose Quit meanwhile wants it closed, not started again.
+            if (Several.IsQuitting) return;
             RememberInstalling(version);
             await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(); });
             ReadyToUpdate?.Invoke();
@@ -703,10 +713,11 @@ internal sealed partial class MainModel : Observable
             group.Installed = installed[group.Provider];
             // With the app missing, its own account has nothing to open.
             var wanted = accounts.Where(a => a.Provider == group.Provider && (group.Installed || !a.IsDefault)).ToList();
-            foreach (var gone in group.Rows.Where(r => !wanted.Any(a => a.DataDir == r.Account.DataDir)).ToList()) group.Rows.Remove(gone);
+            // One that was made anew in the same folder is another account. It gets a row of its own, so that nothing a person began with the one before reaches it.
+            foreach (var gone in group.Rows.Where(r => !wanted.Any(a => LinkTo(a) == LinkTo(r))).ToList()) group.Rows.Remove(gone);
             for (var i = 0; i < wanted.Count; i++)
             {
-                var at = group.Rows.ToList().FindIndex(r => r.Account.DataDir == wanted[i].DataDir);
+                var at = group.Rows.ToList().FindIndex(r => LinkTo(r) == LinkTo(wanted[i]));
                 if (at < 0) group.Rows.Insert(i, new AccountRow(wanted[i], group.Installed));
                 else
                 {
@@ -796,19 +807,20 @@ internal sealed partial class MainModel : Observable
 
     private static TimeSpan Shorter(TimeSpan a, TimeSpan b) => a < b ? a : b;
 
-    /// Reads one account because the person asked for it. The answer shows with its figures.
-    public async Task RefreshOneAsync(AccountRow row)
+    /// Reads one account because the person asked for it. The answer shows with its figures. True when it was read.
+    public async Task<bool> RefreshOneAsync(AccountRow row)
     {
-        if (row.Asked == "Refreshing…") return;
+        if (row.Asked == "Refreshing…") return false;
         (row.Asked, row.AskedAt, row.Opened) = ("Refreshing…", now(), "");
         // One under way may only look at the sign-in. If it does read, the next one is refused.
         var before = row.LastSuccess;
         while (row.Reading) await Task.Delay(50);
         // Its sign-in isn't ours to use any more.
-        if (!AllRows.Contains(row)) { (row.Asked, row.AskedAt) = ("", null); return; }
+        if (!AllRows.Contains(row)) { (row.Asked, row.AskedAt) = ("", null); return false; }
         var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
         (row.Asked, row.AskedAt) = (read == true ? $"Updated {now():t}" : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? "" : Refusal(row), now());
         SaveFigures();
+        return read == true;
     }
 
     private string Refusal(AccountRow row) => row.WaitUntil > now()
@@ -1459,31 +1471,17 @@ internal sealed partial class MainModel : Observable
     public async Task CloseAsync(AccountRow row)
     {
         if (row.Busy) return;
-        (row.Closes, row.Busy) = (true, true);
-        ClaudeUpdates.Closes(row.Account);
-        try
-        {
-            switch (await Task.Run(() => backend.Close(row.Account)))
-            {
-                case CloseResult.Hidden:
-                // A ChatGPT that is signed out does not answer at all. It has no unsaved files to ask about.
-                case CloseResult.StillOpen when row.Account.Provider == Provider.ChatGpt:
-                    await Task.Run(() => backend.Quit(row.Account));
-                    break;
-                case CloseResult.StillOpen:
-                    ClaudeUpdates.StaysOpen(row.Account);
-                    Say(() => $"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.", true);
-                    break;
-            }
-        }
-        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
-        finally { (row.Closes, row.Busy) = (false, false); }
+        var (result, problem) = await EndAsync(row);
+        if (problem is not null) Say(() => Problem.Describe(problem, $"{row.FullName} couldn’t be closed."), true);
+        else if (result == CloseResult.StillOpen) Say(() => $"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.", true);
         await PollAsync();
     }
 
     public async Task QuitAsync(AccountRow row)
     {
         if (row.Busy) return;
+        // It can have been removed while the person was asked, and another one can use its folder now.
+        if (!AllRows.Contains(row)) { Say(() => $"{row.FullName} isn’t in the list any more, so nothing was done.", true); return; }
         (row.Closes, row.Busy) = (true, true);
         ClaudeUpdates.Closes(row.Account);
         try
@@ -1622,11 +1620,14 @@ internal sealed partial class MainModel : Observable
     }
 
     /// What is on the square of an account. "" takes the person's own away, and null leaves what is saved, which can be more than was read.
-    public async Task<string?> MarkAsync(AccountRow row, string? initials, string? colour)
+    public async Task<string?> MarkAsync(AccountRow row, string? initials, string? colour) => (await TryMarkAsync(row, initials, colour))?.Invoke();
+
+    /// These say what is wrong in words that are asked for when they are shown, as names can be hidden by then.
+    private async Task<Func<string>?> TryMarkAsync(AccountRow row, string? initials, string? colour)
     {
         if (initials is null && colour is null) return null;
         try { row.Account = await Task.Run(() => backend.Mark(row.Account, initials, colour)); }
-        catch (Exception e) { return Problem.Describe(e, "The initials and the colour couldn’t be saved."); }
+        catch (Exception e) { return () => Problem.Describe(e, "The initials and the colour couldn’t be saved."); }
         edits++;
         // The small window and the icons by the clock have it too.
         ShowUsage();
@@ -1634,12 +1635,15 @@ internal sealed partial class MainModel : Observable
     }
 
     /// <param name="told">Gets the account whose note the answer tells of, when someone else changed it meanwhile.</param>
-    public async Task<string?> DescribeAsync(AccountRow row, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null, Account? shown = null, Action<Account>? told = null)
+    public async Task<string?> DescribeAsync(AccountRow row, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null, Account? shown = null, Action<Account>? told = null) =>
+        (await TryDescribeAsync(row, group, note, paused, readFrom, more, shown, told))?.Invoke();
+
+    private async Task<Func<string>?> TryDescribeAsync(AccountRow row, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null, Account? shown = null, Action<Account>? told = null)
     {
         var (wasPaused, wasFrom) = (row.Account.Paused, row.Account.ReadFrom);
         try { row.Account = await Task.Run(() => backend.Describe(shown is null ? row.Account : shown with { Name = row.Account.Name }, group, note, paused, readFrom, more)); }
-        catch (ChangedMeanwhileException e) { row.Account = e.Now; edits++; told?.Invoke(e.Now); return e.Message; }
-        catch (Exception e) { return Problem.Describe(e, "The details couldn’t be saved."); }
+        catch (ChangedMeanwhileException e) { row.Account = e.Now; edits++; told?.Invoke(e.Now); return () => e.Message; }
+        catch (Exception e) { return () => Problem.Describe(e, "The details couldn’t be saved."); }
         edits++;
         Arrange();
         var choseAnother = LimitSource.Known(row.Account.ReadFrom) != LimitSource.Known(wasFrom);
@@ -1659,25 +1663,28 @@ internal sealed partial class MainModel : Observable
         return null;
     }
 
-    public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles)
+    /// <param name="says">False when whoever removes several says it for all of them.</param>
+    public async Task<string?> RemoveAsync(AccountRow row, bool deleteFiles, bool says = true) => (await TryRemoveAsync(row, deleteFiles, says))?.Invoke();
+
+    private async Task<Func<string>?> TryRemoveAsync(AccountRow row, bool deleteFiles, bool says)
     {
-        if (row.Busy) return $"“{row.Name}” is being opened or closed. Try again in a moment.";
+        if (row.Busy) return () => $"“{row.Name}” is being opened or closed. Try again in a moment.";
         // Until it is gone from the list, or an account that comes back after an update could open while its files are deleted.
         row.Busy = true;
-        try { return await RemoveNowAsync(row, deleteFiles); }
+        try { return await RemoveNowAsync(row, deleteFiles, says); }
         finally { row.Busy = false; }
     }
 
-    private async Task<string?> RemoveNowAsync(AccountRow row, bool deleteFiles)
+    private async Task<Func<string>?> RemoveNowAsync(AccountRow row, bool deleteFiles, bool says)
     {
         try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
-        catch (Exception e) { return Problem.Describe(e, "The account couldn’t be removed."); }
+        catch (Exception e) { return () => Problem.Describe(e, "The account couldn’t be removed."); }
         // The plan may still be paid, so what the person typed stays. A link left behind fits no account, so nothing is said when this fails.
         if (Subscriptions.Any(s => s.Account == LinkTo(row)))
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
-        Say(() => row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
+        if (says) Say(() => row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
     }
 

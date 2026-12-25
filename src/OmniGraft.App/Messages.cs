@@ -104,6 +104,7 @@ internal static class Messages
     }
 
     [ThreadStatic] private static bool rewrites;
+    internal static bool IsRewriting => rewrites;
     [ThreadStatic] private static HashSet<TextBlock>? justRewritten;
     private static HashSet<TextBlock> rewritten => justRewritten ??= [];
 

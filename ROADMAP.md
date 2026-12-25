@@ -60,9 +60,10 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.5 | The look of accounts | Done |
 | 0.7.6 | Notifications | Done |
 | 0.7.7 | Help and problems | Done |
+| 0.7.8 | Several accounts at once | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 43 |
+| 0.7 | Account care and moving to another PC | 41 |
 | 0.8 | The app itself | 34 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -467,6 +468,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Clean up OmniGraft's own files**: Shows by kind what OmniGraft itself keeps, under Settings > Storage. Logs and leftovers can be deleted there.
 - [x] **Say when Windows blocks the start**: Tells you if Windows has turned off starting with the PC, with a button to its list.
 
+## 0.7.8: Several accounts at once
+
+- [x] **Act on several accounts at once**: Choose accounts with boxes, or those a search or filter leaves, to open, refresh, tag or remove them, or turn their usage checks on or off.
+- [x] **Restart open accounts, or close them all**: Restarts or closes one account you added, several, or all that are open, after one question.
+- [x] **Show the account's folder**: Opens the account's data folder in File Explorer, for an app's own account too.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -509,7 +516,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Tell workspaces of one login apart** *(partly there)*: Keeps personal and team workspaces under one email as separate, clearly marked accounts and warns if the login lands in the wrong one.
 - [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks, choosing its Claude sign-in and its own alert levels are already there.
 - [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
-- [ ] **Act on several accounts at once**: Select many accounts to refresh, tag, turn off or delete them, or clear out those in a certain state.
 - [ ] **A picture for an account, and its mark on shortcuts and taskbar buttons**: So far they keep the letter of the name.
 - [ ] **Add an account with an API key or setup token**: Adds an account that uses a paid key or a long-lived token instead of a normal sign-in.
 - [ ] **Google Cloud and team accounts for Antigravity**: Signs in to Antigravity with a business account and chooses its Google Cloud project.
@@ -520,10 +526,9 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Protect saved logins on the PC** *(partly there)*: Encrypts saved logins, or lets only your Windows user read them.
 - [ ] **Lock the manager with a password or fingerprint**: Asks for a password or fingerprint before the account list opens.
 - [ ] **View and edit the login file**: Shows the ChatGPT login file and lets you change it by hand.
-- [ ] **Restart open accounts, or close them all**: Restarts one account or all of them, closes all at once, and warns when an account is used twice or has the wrong login.
+- [ ] **Warn about an account used twice or with the wrong login**: Says when an open account is used in two places at once, or is signed in as somebody else than before.
 - [ ] **Account name and icon on the app's own window**: Adds the account name to the window title, so copies differ when you switch with Alt+Tab.
 - [ ] **Show which account is in front**: The taskbar area names the account whose window you are using now.
-- [ ] **Show the account's folder** *(partly there)*: Opens the account's data folder in File Explorer.
 - [ ] **Choose which installed program is used**: Point to a program yourself, or pick between several copies or between Antigravity's app, editor and command.
 - [ ] **Choose the settings folder of your usual account** *(partly there)*: Tells the manager that your usual Claude or Codex settings are in another folder.
 - [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.

@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.8
+
+- Choose several accounts with **Choose several** above the list, with Ctrl or Shift and a click, or all with Ctrl+A. Open, close or restart them together, refresh their usage, turn their usage checks on or off, change their colour and tags, or remove them from OmniGraft. Removing leaves their files where they are.
+- Restart or close the accounts you chose, or all open ones, with one question that names them and says how many agents are at work there. “All open accounts” includes those of hidden apps. An app’s own account stays open.
+- Afterwards OmniGraft says with how many it worked, and names each account that failed with the reason. A Claude or Antigravity that doesn’t close is left open and isn’t started again.
+- **Restart…** is also in the menu of each account you added, and **Close…** asks the same fuller question there.
+- An update of OmniGraft, and quitting it, wait while accounts are closed or restarted. Quitting finishes only the account in hand.
+- **Show folder** is there for an app’s own account too.
+- Fixed: a change to an account in OmniGraft no longer reaches another one that got its name meanwhile, such as by a command.
+
 ## 0.7.7
 
 - Report a problem in **Settings > Help and about**. You see the whole report first: only versions, numbers and yes or no. Copy it, save it, or open an issue on GitHub with it filled in. OmniGraft sends nothing by itself.

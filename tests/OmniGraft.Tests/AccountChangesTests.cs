@@ -57,6 +57,31 @@ public sealed class AccountChangesTests : IDisposable
         Assert.Null(Now.Note);
     }
 
+    [Fact]
+    public void NothingIsDoneToAnotherAccountThatHasTheNameNow()
+    {
+        var (a, b, c) = (Now, store.Find(Provider.Claude, "b"), store.Find(Provider.Claude, "c"));
+        // “a” gets another name, and “b” gets its.
+        store.Rename(Provider.Claude, "a", "old");
+        store.Rename(Provider.Claude, "b", "a");
+        store.Mark(Provider.Claude, "a", "BB", "Pink");
+        var before = File.ReadAllText(Path.Combine(store.Root, "accounts.json"));
+        foreach (var act in new Action[] { () => store.Mark(a, null, "Teal"), () => store.Mark(a, "AA", null), () => store.Remove(a, deleteData: false), () => store.Remove(a, deleteData: true), () => store.Rename(a, "x"), () => store.Move(a, c, after: true), () => store.Move(c, a, after: true), () => store.Describe(a, null, "x", false, null) })
+            Assert.Equal("'a' is another account now. Nothing was changed.", Assert.Throws<GraftException>(act).Message);
+        Assert.Equal(before, File.ReadAllText(Path.Combine(store.Root, "accounts.json")));
+        Assert.True(Directory.Exists(b.DataDir));
+        // One of the same moment, as an import makes them, has another folder.
+        Assert.Throws<GraftException>(() => store.Remove(Now with { DataDir = c.DataDir }, deleteData: false));
+        // The right one, and an app's own account.
+        Assert.Equal("Teal", store.Mark(Now, null, "Teal").Colour);
+        Assert.Equal("Blue", store.Mark(Account.Default(Provider.Claude), null, "Blue").Colour);
+        store.Move(c, Account.Default(Provider.Claude), after: true);
+        Assert.StartsWith("c", Order);
+        Assert.Equal("z", store.Rename(Now, "z").Name);
+        store.Remove(store.Find(Provider.Claude, "z"), deleteData: false);
+        Assert.DoesNotContain(store.All(), one => one.Name == "z");
+    }
+
     [Theory]
     [InlineData("a")] [InlineData(Account.DefaultName)]
     public void CommandsLeaveTheSquareAndTheSquareLeavesWhatCommandsSet(string name)

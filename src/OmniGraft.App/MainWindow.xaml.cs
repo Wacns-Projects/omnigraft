@@ -102,10 +102,10 @@ internal partial class MainWindow : Window
     /// Keys of the page also work while the menu, or nothing at all, has the keyboard.
     private void PageKey(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Page is AccountsPage { Chosen: not null } accounts)
+        if (e.Key == Key.Escape && Page is AccountsPage { HasMore: true } accounts)
         {
             e.Handled = true;
-            accounts.Choose(null);
+            accounts.Leave();
             return;
         }
         if (Page.InputBindings.OfType<KeyBinding>().FirstOrDefault(k => k.Key == e.Key && k.Modifiers == Keyboard.Modifiers)?.Command is not RoutedCommand command || !command.CanExecute(null, Page)) return;

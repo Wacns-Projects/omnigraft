@@ -126,7 +126,7 @@ public sealed partial class TokensWindowTests
     private static List<Button> LinesIn(DependencyObject whole) => Inside<Button>(whole).Where(b => b.DataContext is ActionLine && b.IsVisible).ToList();
 
     /// Until the page itself is as wide as this.
-    private static async Task Widen(MainWindow window, double page)
+    internal static async Task Widen(MainWindow window, double page)
     {
         window.Width += (page - window.Page.ActualWidth) * TextSize.Scale;
         await Settle(window);
@@ -338,7 +338,7 @@ public sealed partial class TokensWindowTests
             // As it was in the menu before there were details.
             var wanted = new (string, bool)[]
             {
-                ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), (row.BrowserAction, row.OpensApart), ("Show _folder", row.IsExtra), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
+                ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), (row.BrowserAction, row.OpensApart), ("Show _folder", true), ("Restart…", row.CanQuit), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
                 ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Colour, ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("S_hort command and project folders…", row.OpensApart), ("Re_name…", row.IsExtra),
                 ("Move _up", row.ShowsMove), ("Move do_wn", row.ShowsMove), ("Create _desktop shortcut", row.OpensApart), ("_Remove…", row.IsExtra),
             }.Where(w => w.Item2).Select(w => w.Item1).ToList();

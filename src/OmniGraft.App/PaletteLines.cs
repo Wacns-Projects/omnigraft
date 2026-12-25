@@ -80,6 +80,12 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
         {
             yield return new(new("\uE72C", "Refresh usage", "Accounts", () => { window.GoTo(Place.Accounts); _ = model.RefreshAsync(asked: true); }) { Keys = "F5" }, "reload update limits all");
             yield return new(new("\uE710", "Add account", "Accounts", () => window.AddAccount(window, new())) { Keys = "Ctrl+N" }, "new create");
+            if (window.Accounts.CanPick) yield return new(new("\uE762", "Choose several accounts", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.StartPicking(); }), "select multiple many bulk tick");
+            if (model.AllRows.Any(r => r.CanQuit) && model.Several.IsIdle)
+            {
+                yield return new(new("\uE777", "Restart all open accounts…", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: true); }) { IsLast = true }, "reopen every");
+                yield return new(new("\uE711", "Close all open accounts…", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: false); }) { IsLast = true }, "quit end stop every");
+            }
         }
         yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini), "small show hide");
         yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");

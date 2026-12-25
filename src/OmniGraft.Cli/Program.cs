@@ -593,7 +593,7 @@ static int Remove(Input input)
     if (account.LimitsOnly)
     {
         if (delete) account.RefuseIfOnlyRead();
-        Store().Remove(account.Provider, account.Name, deleteData: false);
+        Store().Remove(account, deleteData: false);
         Console.WriteLine($"Removed {Title(account)} from the list. Its folder belongs to another tool and stays as it is: {account.HomeDir}");
         return 0;
     }
@@ -616,7 +616,7 @@ static int Remove(Input input)
         // It may have been opened while the question was on screen.
         RefuseIfOpen(account);
     }
-    Store().Remove(account.Provider, account.Name, delete);
+    Store().Remove(account, delete);
     if (delete) new DeletedChats(Store().Root, new KeptChats(Store().Root)).ForgetAll(account);
 
     Console.WriteLine($"Removed {Title(account)} from the list.");
