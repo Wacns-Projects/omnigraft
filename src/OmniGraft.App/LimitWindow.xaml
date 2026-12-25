@@ -6,10 +6,6 @@
   <Window.Resources>
     <ResourceDictionary Source="Cards.xaml" />
   </Window.Resources>
-  <!-- F5, as in the main window. -->
-  <Window.CommandBindings>
-    <CommandBinding Command="NavigationCommands.Refresh" Executed="Refresh" />
-  </Window.CommandBindings>
   <DockPanel x:Name="Root" Background="Transparent">
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <!-- Takes the keyboard, so that the arrow keys reach the lines when they don't all fit. -->
@@ -37,7 +33,7 @@
           </ItemsControl>
         </StackPanel>
         <DockPanel Margin="0,12,0,0">
-          <Button x:Name="RefreshButton" Content="_Refresh" Click="Refresh" ToolTip="F5" VerticalAlignment="Top" AutomationProperties.Name="Refresh this account’s usage" />
+          <Button x:Name="RefreshButton" Content="_Refresh" Click="Refresh" local:KeyTip.For="Refresh" VerticalAlignment="Top" AutomationProperties.Name="Refresh this account’s usage" />
           <TextBlock x:Name="Status" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="12,0,0,0" AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
         <StackPanel x:Name="History" Margin="0,24,0,8">

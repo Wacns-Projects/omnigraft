@@ -12,11 +12,10 @@
     </ResourceDictionary>
   </local:AppPage.Resources>
   <local:AppPage.InputBindings>
-    <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find" />
     <KeyBinding Key="Escape" Command="ApplicationCommands.Close" />
   </local:AppPage.InputBindings>
   <local:AppPage.CommandBindings>
-    <CommandBinding Command="ApplicationCommands.Find" Executed="FindSetting" />
+    <CommandBinding Command="local:AppCommands.Find" Executed="FindSetting" />
     <CommandBinding Command="ApplicationCommands.Close" CanExecute="CanLeaveSearch" Executed="LeaveSearch" />
   </local:AppPage.CommandBindings>
   <DockPanel x:Name="Root" Background="Transparent">
@@ -33,7 +32,7 @@
         <TextBlock Text="Settings" Style="{StaticResource PageTitle}" />
         <!-- It finds every SettingLine by itself. -->
         <Grid x:Name="SearchPart" Grid.Column="1" Margin="24,0,0,0" MaxWidth="860" VerticalAlignment="Center">
-          <TextBox x:Name="SearchBox" MaxLength="100" Padding="34,6,10,6" TextChanged="SearchChanged" ToolTip="A word of the setting, or of what it does (Ctrl+F)" AutomationProperties.Name="Search settings" />
+          <TextBox x:Name="SearchBox" MaxLength="100" Padding="34,6,10,6" TextChanged="SearchChanged" local:KeyTip.For="Find" local:KeyTip.Text="A word of the setting, or of what it does" AutomationProperties.Name="Search settings" />
           <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}" FontSize="14" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           <TextBlock Text="Search settings" Margin="36,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False">
             <TextBlock.Style>
@@ -102,7 +101,7 @@
                 <ComboBoxItem Content="Cards" Tag="{x:Static local:Layout.Cards}" />
               </ComboBox>
             </local:SettingLine>
-            <local:SettingLine Text="_Names and emails" Words="privacy private screenshot anonymous email addresses" Note="For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out. Ctrl+Shift+H in this window, or the menu of the icon by the clock, hides names and goes back to what you had. What a conversation says and what an agent asks stay readable. So do files you save, the usage log, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.">
+            <local:SettingLine Text="_Names and emails" Words="privacy private screenshot anonymous email addresses" Note="{Binding NamesNote}">
               <ComboBox x:Name="HidingChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Hiding}">
                 <ComboBoxItem Content="Show names and emails" Tag="{x:Static local:Hiding.Nothing}" />
                 <ComboBoxItem Content="Hide emails" Tag="{x:Static local:Hiding.Emails}" />
@@ -474,6 +473,12 @@
                 <ComboBoxItem Content="Quit OmniGraft"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
             </local:SettingLine>
+            <local:SettingLine Text="Keep the window above others" Note="Also conversations that are open in a window of their own. An app that you open from here comes up behind them." Words="always on top topmost float pin front">
+              <CheckBox x:Name="OnTopChoice" Style="{StaticResource Switch}" IsChecked="{Binding WindowOnTop}" />
+            </local:SettingLine>
+            <local:SettingLine Text="Leave the window out of the taskbar" Note="The icon by the clock brings it back. Minimizing then hides it as well." Words="button hide tray minimize">
+              <CheckBox x:Name="OutChoice" Style="{StaticResource Switch}" IsChecked="{Binding OutOfTaskbar}" />
+            </local:SettingLine>
             <local:SettingLine Text="A _click on the icon by the clock opens" Note="A right click always opens its menu" Words="tray taskbar notification area">
               <ComboBox x:Name="ClickChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ClickOpensWindow}">
                 <ComboBoxItem Content="The panel with your limits"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
@@ -482,8 +487,9 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Keyboard">
-            <local:SettingLine Text="_Keyboard shortcuts" Note="Ctrl+K finds every page, setting, account and action by typing" Words="keys hotkeys palette commands">
-              <Button x:Name="KeysButton" Content="Show…" Click="ShowKeys" AutomationProperties.Name="Show the keyboard shortcuts" />
+            <local:UsageKeyBox x:Name="OpenKeyBox" Label="Shortcut key to show OmniGraft" Words="hotkey keyboard combination global open window hide anywhere front" OffName="Turn off the shortcut key to show OmniGraft" DataContext="{Binding OpenKey}" />
+            <local:SettingLine Text="_Keyboard shortcuts" Note="{Binding PaletteNote}" Words="keys hotkeys palette commands change remap customize">
+              <Button x:Name="KeysButton" Content="See and change…" Click="ShowKeys" AutomationProperties.Name="See and change the keyboard shortcuts" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Updates of OmniGraft">

@@ -52,7 +52,8 @@ internal static class Covered
         window.SetValue(IsHidingProperty, true);
         try { window.Close(); }
         finally { window.SetValue(IsHidingProperty, false); }
-        if (window.IsVisible) Cover(window);
+        // One that is away now comes back later, and has names then too.
+        if (WindowFamily.Handle(window) != 0) Cover(window);
     }
 
     internal static void Cover(Window window)
@@ -76,8 +77,10 @@ internal static class Covered
         window.Content = new Border { Child = new StackPanel { Children = { said, buttons } }, Padding = new(24), Background = Brushes.Transparent, LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
         window.UpdateLayout();
         // Not a button, as Enter was maybe meant for what stood here.
-        said.Focus();
-        MainWindow.Announce(said);
+        void Say() { said.Focus(); MainWindow.Announce(said); }
+        if (window.IsVisible) { Say(); return; }
+        void Back(object sender, DependencyPropertyChangedEventArgs e) { said.IsVisibleChanged -= Back; Say(); }
+        said.IsVisibleChanged += Back;
     }
 
     public static void Show(Window window)

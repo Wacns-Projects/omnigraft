@@ -88,12 +88,23 @@ internal sealed class WindowKeeper
     {
         (this.window, this.model, leastWidth, leastHeight) = (window, model, window.MinWidth, window.MinHeight);
         window.StateChanged += (_, _) => { if (window.WindowState != WindowState.Minimized) before = window.WindowState; else on = Place()?.On ?? on; };
+        window.StateChanged += (_, _) =>
+        {
+            if (window.WindowState != WindowState.Minimized) { ShowFamily(); return; }
+            // Without a button there it would leave the end of a title bar on the desktop, and without the icon there has to be one.
+            StandInTaskbar();
+            if (!window.ShowInTaskbar) window.Hide();
+        };
+        model.PropertyChanged += (_, e) => { if (e.PropertyName is "" && wasShown) StandInTaskbar(); };
         // Hidden, nobody would see why there is no new version.
         model.UpdateAnswered += () => { if (endsAfterUpdate && model.UpdateFailed) Show(); };
     }
 
     /// Whether the icon by the clock is there to click.
     public Func<bool> HasIcon { get; init; } = () => true;
+    /// The window that has the keyboard, whosever it is.
+    public Func<nint> InFront { get; init; } = WindowFamily.InFront;
+    private nint Handle => WindowFamily.Handle(window);
     public Func<IReadOnlyList<ScreenNow>> Screens { get; init; } = ScreenNow.All;
 
     /// Windows starts it with an option that says so. Somebody who starts it by hand wants to see it.
@@ -104,13 +115,68 @@ internal sealed class WindowKeeper
         var (first, wasAway) = (!wasShown, !window.IsVisible || window.WindowState == WindowState.Minimized);
         if (first) PlaceAsBefore();
         (wasShown, endsAfterUpdate) = (true, false);
+        StandInTaskbar();
         window.Show();
         if (window.WindowState == WindowState.Minimized) window.WindowState = before;
-        window.Activate();
+        TakeKeyboard();
         if (window.WindowState != WindowState.Normal || !wasAway) return;
         // Windows can change its size as it comes on a screen with another scale. Later on, its screen can be gone.
         if (first && model.Settings.WindowPlace is { } saved) Put(saved);
         else if (!first && Place() is { } now && now with { On = on } is var left && !CanStay(left, Screens())) Put(left);
+    }
+
+    /// For the shortcut key: shows it, or hides it when it is in front. It never ends OmniGraft.
+    public void Toggle()
+    {
+        if (!window.IsVisible || !WindowFamily.Has(Handle, InFront())) { Show(); return; }
+        Remember();
+        on = Place()?.On ?? "";
+        PutAway();
+    }
+
+    /// Those that went away with the window, and that Windows wouldn't bring back by itself.
+    private readonly List<nint> gone = [];
+
+    /// To the clock, or without the icon there to the taskbar. Nothing that was opened from it stays behind alone.
+    private void PutAway()
+    {
+        var (others, waits) = (WindowFamily.Others(Handle), !WindowFamily.CanBeUsed(Handle));
+        if (others.Count > 0 || waits || !HasIcon()) window.WindowState = WindowState.Minimized;
+        // Windows does it with a dialog, but not with a question that was asked from the dialog.
+        foreach (var other in WindowFamily.Others(Handle)) { WindowFamily.Hide(other); gone.Add(other); }
+        // While a question waits, the taskbar still shows that there is something.
+        if (HasIcon() && !waits) window.Hide();
+    }
+
+    private void ShowFamily()
+    {
+        foreach (var other in gone) WindowFamily.ShowAgain(other);
+        gone.Clear();
+        // Opened from the taskbar, Windows gives the keyboard to the window itself.
+        if (!WindowFamily.CanBeUsed(Handle)) window.Dispatcher.BeginInvoke(TakeKeyboard);
+    }
+
+    /// While a question is open, only that can be answered. The window would take the keyboard from it, and do nothing with it.
+    private void TakeKeyboard()
+    {
+        if (WindowFamily.CanBeUsed(Handle)) window.Activate();
+        else if (WindowFamily.Others(Handle).Where(WindowFamily.CanBeUsed).ToList() is [var question, ..]) WindowFamily.Bring(question);
+        // One of the mini window, or of a conversation in a window of its own. This window was asked for, so it comes as well.
+        else if (WindowFamily.InTheWay() is not 0 and var dialog) { window.Activate(); WindowFamily.Lift(Handle); WindowFamily.Bring(dialog); }
+    }
+
+    /// Without the icon by the clock, only the taskbar leads back to the window, so it is there then whatever was chosen.
+    private void StandInTaskbar()
+    {
+        var wanted = !model.OutOfTaskbar || !HasIcon();
+        if (window.ShowInTaskbar == wanted) return;
+        if (!wanted && window.WindowState == WindowState.Minimized) window.Hide();
+        // Windows takes notice only while the window is hidden.
+        var (handle, wasActive) = (new WindowInteropHelper(window).Handle, window.IsActive);
+        const int hide = 0, show = 5, showWithoutFocus = 8;
+        if (window.IsVisible) ShowWindow(handle, hide);
+        window.ShowInTaskbar = wanted;
+        if (window.IsVisible) ShowWindow(handle, wasActive ? show : showWithoutFocus);
     }
 
     /// The X was pressed. False when that is to end OmniGraft.
@@ -122,18 +188,20 @@ internal sealed class WindowKeeper
         endsAfterUpdate = model.Settings.QuitOnClose && model.IsUpdating;
         if (model.Settings.QuitOnClose && !endsAfterUpdate) return false;
         // Without its icon nobody could get it back, so it stays in the taskbar.
-        if (HasIcon()) window.Hide(); else window.WindowState = WindowState.Minimized;
+        PutAway();
         return true;
     }
 
     /// Called every minute. Explorer takes the icon away while it starts anew, so once isn't enough.
     public void LookForIcon()
     {
+        if (window.IsVisible) StandInTaskbar();
         var isLost = !window.IsVisible && !HasIcon();
         (var show, wasMissing) = (isLost && wasMissing, isLost && !wasMissing);
         if (!show) return;
         if (!wasShown) PlaceAsBefore();
         wasShown = true;
+        StandInTaskbar();
         window.WindowState = WindowState.Minimized;
         var activates = window.ShowActivated;
         window.ShowActivated = false;
@@ -234,6 +302,7 @@ internal sealed class WindowKeeper
     [StructLayout(LayoutKind.Sequential)] private struct Placement { public int Length, Flags, Show, MinLeft, MinTop, MaxLeft, MaxTop; public Rect Normal; }
     [DllImport("user32.dll")] private static extern bool GetWindowPlacement(nint window, ref Placement placement);
     [DllImport("user32.dll")] private static extern bool SetWindowPlacement(nint window, ref Placement placement);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int how);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")] private static extern int GetSystemMetricsForDpi(int what, uint dpi);

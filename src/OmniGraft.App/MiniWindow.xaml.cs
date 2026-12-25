@@ -37,6 +37,7 @@ internal partial class MiniWindow : Window
         this.model = model;
         DataContext = model;
         InitializeComponent();
+        WindowFamily.KeepOnTop(this, OnTop.Limits);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = StartWidth * TextSize.Scale;
         (MinWidth, MinHeight) = (Math.Min(230 * TextSize.Scale, SystemParameters.WorkArea.Width), 90);

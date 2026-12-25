@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -123,6 +122,11 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    /// The time that this thread really worked, whatever else the PC does meanwhile.
+    private static TimeSpan Worked() => GetThreadTimes(GetCurrentThread(), out _, out _, out var system, out var own) ? new(system + own) : throw new System.ComponentModel.Win32Exception();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern nint GetCurrentThread();
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetThreadTimes(nint thread, out long made, out long ended, out long system, out long own);
+
     [Fact]
     public void Twenty_thousand_conversations_stay_quick() => OnWindowThread(async () =>
     {
@@ -137,11 +141,12 @@ public sealed partial class TokensWindowTests
         var times = new List<string>();
         async Task Timed(string what, Action act)
         {
-            var watch = Stopwatch.StartNew();
+            var before = Worked();
             act();
             await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-            times.Add($"{what} {watch.ElapsedMilliseconds} ms");
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), string.Join(", ", times));
+            var took = Worked() - before;
+            times.Add($"{what} {took.TotalMilliseconds:0} ms");
+            Assert.True(took < TimeSpan.FromSeconds(5), string.Join(", ", times));
         }
         await Timed("group by project", () => model.Group = GroupBy.Project);
         await Timed("group by date", () => model.Group = GroupBy.Date);

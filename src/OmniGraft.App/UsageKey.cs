@@ -5,70 +5,13 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>The key combination that shows usage from any program, and what there is to say about it.</summary>
-internal sealed class UsageKey(Settings settings, Action save) : Observable
+/// <summary>The key combination that shows usage from any program.</summary>
+internal sealed class UsageKey(Settings settings, Action save) : AnywhereKey(() => settings.UsageKey, key => settings.UsageKey = key, save)
 {
-    private const string Off = "Off. Click the box and press a combination. From any program, it then shows the limits by the clock, and puts them away again. "
+    public override string Name => "your shortcut key for usage";
+    protected override string Off => "Off. Click the box and press a combination. From any program, it then shows the limits by the clock, and puts them away again. "
         + "Two of Ctrl, Alt and Shift are needed, so that ordinary keys such as Ctrl+C stay free. A combination that a program uses only in its own window, such as Ctrl+Shift+T, no longer works there.";
-    /// Asks Windows for a combination in place of the last one, or gives it back for null. Says what is wrong, or null.
-    /// When something is, the last one stays.
-    private Func<KeyCombination?, string?> take = _ => null;
-    private bool works;
-    /// Reads State out. Set while the box for the combination has the keyboard.
-    public Action? Choosing { get; set; }
-
-    public string Text => IsOn ? settings.UsageKey : "None";
-    public bool IsOn => settings.UsageKey.Length > 0;
-    /// Windows has it, and no other program does.
-    public bool Works => IsOn && works;
-    public string State { get => field ?? (IsOn ? WorksNow : Off); private set { field = value; Changed(""); } }
-    private string WorksNow => $"{settings.UsageKey} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more.";
-
-    public void Start(Func<KeyCombination?, string?> from)
-    {
-        take = from;
-        TryAgain();
-    }
-
-    /// The other program may have given it back meanwhile.
-    public void TryAgain()
-    {
-        if (works || KeyCombination.Parse(settings.UsageKey) is not { } key) return;
-        var problem = take(key);
-        works = problem is null;
-        var state = works ? WorksNow : $"{key} doesn’t work now. {problem} OmniGraft keeps trying.";
-        if (state != State) State = state;
-    }
-
-    public void Choose(KeyCombination key)
-    {
-        if (works && key.ToString() == settings.UsageKey) { State = WorksNow; return; }
-        if ((key.Problem ?? (key.ToString() == KeyList.Names ? $"{KeyList.Names} hides names in OmniGraft." : take(key))) is { } problem)
-        {
-            State = problem + (key.Problem is null ? " Press another combination." : "") + (works ? $" {settings.UsageKey} still works." : "");
-            return;
-        }
-        (settings.UsageKey, works) = (key.ToString(), true);
-        save();
-        State = WorksNow;
-    }
-
-    /// Windows gives the key for dictation to nobody else, so the box doesn't see it. False when no combination is being chosen.
-    public bool IsDictationKey(string name)
-    {
-        if (Choosing is not { } tell) return false;
-        State = $"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key." + (works ? $" {settings.UsageKey} still works." : "");
-        tell();
-        return true;
-    }
-
-    public void TurnOff()
-    {
-        take(null);
-        (settings.UsageKey, works) = ("", false);
-        save();
-        State = Off;
-    }
+    protected override string On => $"{Text} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more.";
 }
 
 /// <summary>Has Windows tell when the combination is pressed. No other key is seen.</summary>

@@ -428,6 +428,9 @@ internal sealed class ChatModel : Observable
     /// The helper agents this conversation started, oldest first.
     public IReadOnlyList<Chat> Helpers { get; private set; } = [];
     public string HelpersText => Helpers.Count > 0 ? $"Helper _agents ({Helpers.Count:N0})…" : "";
+    /// The keys of its window.
+    public AppKeys Keys { get; init; } = AppKeys.Originals;
+    private string ReadAgain => Keys.Text(KeyAction.Refresh) is { Length: > 0 } key ? $"Press {key}" : "Open the conversation again";
     public string HelpersProblem { get; private set => Set(ref field, value); } = "";
 
     /// Beside the reading, which never waits for this.
@@ -456,7 +459,7 @@ internal sealed class ChatModel : Observable
             Changed(nameof(HelpersText));
         }
         catch (OperationCanceledException) when (closed.IsCancellationRequested) { }
-        catch (Exception) { if (all == rows) HelpersProblem = "The helper agents couldn’t be read. Press F5 to try again."; }
+        catch (Exception) { if (all == rows) HelpersProblem = $"The helper agents couldn’t be read. {ReadAgain} to try again."; }
     }
 
     /// A list of helpers of this conversation. Its is what the person asked for, such as those of one step.
@@ -617,7 +620,7 @@ internal sealed class ChatModel : Observable
                 }
                 finally { File.Delete(unfinished); }
             });
-            return $"Saved with the whole text of each step, the account’s name and the folder. {(complete ? "" : "Some of it is missing, because the app changed or deleted the conversation. Press F5 to see what is left. ")}{Secrets}";
+            return $"Saved with the whole text of each step, the account’s name and the folder. {(complete ? "" : $"Some of it is missing, because the app changed or deleted the conversation. {ReadAgain} to see what is left. ")}{Secrets}";
         }
         catch (OperationCanceledException) when (closed.IsCancellationRequested) { return ""; }
         catch (Exception e) { return App.Problem.Describe(e, "The conversation couldn’t be saved there."); }

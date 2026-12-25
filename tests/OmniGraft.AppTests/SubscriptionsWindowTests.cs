@@ -81,28 +81,31 @@ public sealed partial class TokensWindowTests
             // Refused in the question, then by the disk, then removed.
             var question = "";
             window.PageAs<SubscriptionsPage>().Confirm = text => { question = text; return false; };
-            async Task Press(Button button) { button.Focus(); button.RaiseEvent(new(ButtonBase.ClickEvent)); for (var i = 0; i < 20; i++) { await Task.Delay(5); await Settle(window); } }
-            await Press(Buttons("RemoveButton")[1]);
+            async Task Press(Button button, Func<bool> done) { button.Focus(); button.RaiseEvent(new(ButtonBase.ClickEvent)); await Until(window, done); }
+            string AnswerOf(int line) => ((SubscriptionLine)list.Items[line]).Answer;
+            await Press(Buttons("RemoveButton")[1], () => question.Length > 0);
+            // Time enough to remove it all the same.
+            await Task.Delay(100);
             Assert.Contains("doesn’t cancel the subscription itself", question);
             Assert.Equal(3, backend.Subscriptions.Count);
             window.PageAs<SubscriptionsPage>().Confirm = _ => true;
             backend.SubscriptionsProblem = new GraftException("The disk is full.");
-            await Press(Buttons("RemoveButton")[1]);
+            await Press(Buttons("RemoveButton")[1], () => AnswerOf(1).Length > 0);
             Assert.Equal(["", "The disk is full.", ""], list.Items.Cast<SubscriptionLine>().Select(l => l.Answer));
             // A change is answered beside its line, and a new one beside Add.
             Subscription? opened = null;
             window.PageAs<SubscriptionsPage>().OpenDialog = one => { opened = one; return "Mine"; };
-            await Press(add);
+            await Press(add, () => status.Text.Length > 0);
             Assert.Equal((null, "Added “Mine”."), (opened, status.Text));
             Assert.All(list.Items.Cast<SubscriptionLine>(), l => Assert.Equal("", l.Answer));
-            await Press(Buttons("EditButton")[0]);
+            await Press(Buttons("EditButton")[0], () => AnswerOf(0).Length > 0);
             Assert.Equal((backend.Subscriptions[0], ""), (opened, status.Text));
             Assert.Equal(["Saved.", "", ""], list.Items.Cast<SubscriptionLine>().Select(l => l.Answer));
             window.PageAs<SubscriptionsPage>().OpenDialog = _ => null;
-            await Press(Buttons("EditButton")[0]);
+            await Press(Buttons("EditButton")[0], () => AnswerOf(0).Length == 0);
             Assert.All(list.Items.Cast<SubscriptionLine>(), l => Assert.Equal("", l.Answer));
             backend.SubscriptionsProblem = null;
-            await Press(Buttons("RemoveButton")[1]);
+            await Press(Buttons("RemoveButton")[1], () => status.Text.Length > 0);
             Assert.StartsWith("Removed “Second", status.Text);
             Assert.Equal(["First", "Third"], backend.Subscriptions.Select(s => s.Name));
             // The keyboard goes to the line that took its place.
@@ -111,10 +114,10 @@ public sealed partial class TokensWindowTests
             backend.SubscriptionsProblem = new GraftException("Can’t be read.");
             await model.LoadSubscriptionsAsync();
             Assert.Equal(("Can’t be read.", false, false), (Find<TextBlock>("ProblemText").Text, add.IsEnabled, list.IsVisible));
-            await Press(Find<Button>("AgainButton"));
+            await Press(Find<Button>("AgainButton"), () => Find<TextBlock>("AgainAnswer").Text.Length > 0);
             Assert.Equal("It still can’t be read.", Find<TextBlock>("AgainAnswer").Text);
             backend.SubscriptionsProblem = null;
-            await Press(Find<Button>("AgainButton"));
+            await Press(Find<Button>("AgainButton"), () => list.IsVisible);
             Assert.Equal((true, true), (add.IsEnabled, list.IsVisible));
             window.Close();
         }
@@ -147,7 +150,8 @@ public sealed partial class TokensWindowTests
             async Task<string> Save()
             {
                 Find<Button>("Accept").RaiseEvent(new(ButtonBase.ClickEvent));
-                for (var i = 0; i < 20; i++) { await Task.Delay(5); await Settle(dialog); }
+                // It is off exactly while it saves.
+                await Until(dialog, () => Find<Button>("Accept").IsEnabled);
                 return Find<TextBlock>("Problem").Text;
             }
             await Settle(dialog);

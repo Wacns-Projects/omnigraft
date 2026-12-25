@@ -12,7 +12,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>Lets every message in every window be copied, with a right click on it or with Ctrl+Shift+C. A message is a text that a screen reader is told about
+/// <summary>Lets every message in every window be copied, with a right click on it or with a key (KeyAction.CopyMessage). A message is a text that a screen reader is told about
 /// when it changes (AutomationProperties.LiveSetting), so a new one can be copied without doing anything for it. IsMessage marks the few others.
 /// The newest is what was read out last, or what one of those others has said since. A text that shows something else by now is no news any more.
 /// One that is written with other names (Rewrite) says nothing new.</summary>
@@ -152,7 +152,7 @@ internal static class Messages
         EventManager.RegisterClassHandler(typeof(Window), Keyboard.KeyDownEvent, new KeyEventHandler(Pressed));
     }
 
-    /// Was just read out, so it is what Ctrl+Shift+C is about.
+    /// Was just read out, so it is what the key is about.
     public static void Told(UIElement text)
     {
         if (text is not TextBlock its) return;
@@ -241,14 +241,14 @@ internal static class Messages
 
     internal static ContextMenu MenuFor(TextBlock text)
     {
-        var item = new MenuItem { Header = "_Copy message", InputGestureText = "Ctrl+Shift+C" };
+        var item = new MenuItem { Header = "_Copy message", InputGestureText = KeyTip.Of(text).Text(KeyAction.CopyMessage) };
         item.Click += (_, _) => CopyOne(text);
         return new() { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale), Items = { item } };
     }
 
     private static void Pressed(object sender, KeyEventArgs e)
     {
-        if (KeyList.Of(e) != Key.C || e.IsRepeat || Keyboard.Modifiers != (ModifierKeys.Control | ModifierKeys.Shift)) return;
+        if (e.IsRepeat || KeyTip.Of((Window)sender).Pressed(e) != KeyAction.CopyMessage) return;
         e.Handled = CopyNext((Window)sender);
     }
 

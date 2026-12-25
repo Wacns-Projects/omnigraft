@@ -26,9 +26,10 @@ internal partial class PaletteWindow : Window
         Closed += (_, _) => lines.NamesChanged -= Again;
         PreviewKeyDown += (_, e) =>
         {
-            if (KeyList.IsForNames(e)) { e.Handled = true; lines.SwitchNames(); return; }
+            var action = lines.Keys.Pressed(e);
+            if (action == KeyAction.Names) { e.Handled = true; if (!e.IsRepeat) lines.SwitchNames(); return; }
             // The keys that opened it close it as well.
-            if (e.Key != Key.Escape && !(KeyList.Of(e) == Key.K && Keyboard.Modifiers == ModifierKeys.Control && !e.IsRepeat)) return;
+            if (e.Key != Key.Escape && !(action == KeyAction.Palette && !e.IsRepeat)) return;
             e.Handled = true;
             Close();
         };

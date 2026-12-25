@@ -179,10 +179,10 @@
           <WrapPanel Margin="0,4,0,0">
             <DockPanel Margin="0,2,10,2">
               <Label Content="_Find" MinWidth="50" Target="{Binding ElementName=FindBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
-              <TextBox x:Name="FindBox" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" Width="200" MaxLength="200" ToolTip="Words in this conversation (Ctrl+F)" AutomationProperties.Name="Find in this conversation" />
+              <TextBox x:Name="FindBox" Text="{Binding Words, UpdateSourceTrigger=PropertyChanged}" Width="200" MaxLength="200" local:KeyTip.For="Find" local:KeyTip.Text="Words in this conversation" AutomationProperties.Name="Find in this conversation" />
             </DockPanel>
-            <Button Content="_Previous" Click="FindPrevious" IsEnabled="{Binding CanStep}" ToolTip="Shift+F3" Margin="0,2,8,2" AutomationProperties.Name="Previous place" />
-            <Button x:Name="NextButton" Content="_Next" Click="FindNext" IsEnabled="{Binding CanStep}" ToolTip="F3" Margin="0,2,12,2" AutomationProperties.Name="Next place" />
+            <Button Content="_Previous" Click="FindPrevious" IsEnabled="{Binding CanStep}" local:KeyTip.For="PreviousPlace" Margin="0,2,8,2" AutomationProperties.Name="Previous place" />
+            <Button x:Name="NextButton" Content="_Next" Click="FindNext" IsEnabled="{Binding CanStep}" local:KeyTip.For="NextPlace" Margin="0,2,12,2" AutomationProperties.Name="Next place" />
             <TextBlock x:Name="FoundText" Text="{Binding FoundText}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
           </WrapPanel>
         </StackPanel>

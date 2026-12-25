@@ -92,7 +92,7 @@ public sealed class StorageModelTests
         }
     }
 
-    private static async Task Until(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 1000); await Task.Delay(10); } }
+    private static async Task Until(Func<bool> done) { for (var i = 0; !done(); i++) { Assert.True(i < 1000, "It never came."); await Task.Delay(10); } }
 
     [Fact]
     public async Task Coming_back_while_it_ends_starts_it_anew()
@@ -220,7 +220,8 @@ public sealed class StorageModelTests
             // A double click, and another button before the question is there.
             _ = model.CleanAsync(_ => { asked++; return true; });
             _ = model.MeasureOrStopAsync();
-            await Until(() => model.CleanState == "Deleting caches…");
+            // The text comes first, and what each line waits for comes last.
+            await Until(() => model.CleanState == "Deleting caches…" && model.Left[0].Waits == "Waits until the caches are deleted.");
             Off("Waits until the caches are deleted.", canMeasure: false);
             _ = model.MeasureOrStopAsync();
             end.Set();

@@ -60,6 +60,7 @@ internal partial class AskWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        WindowFamily.KeepOnTop(this, OnTop.Question);
         var window = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(window)!.AddHook((nint _, int message, nint enabled, nint _, ref bool _) =>
         {

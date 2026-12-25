@@ -15,7 +15,7 @@ namespace OmniGraft.AppTests;
 /// The mini window as rings at the edge of the screen.
 public sealed partial class TokensWindowTests
 {
-    private static async Task<MainModel> AtEdge(MainModel? model = null, MiniForm form = MiniForm.RightEdge)
+    internal static async Task<MainModel> AtEdge(MainModel? model = null, MiniForm form = MiniForm.RightEdge)
     {
         model ??= await Demo();
         model.MiniForm = form;
@@ -23,7 +23,7 @@ public sealed partial class TokensWindowTests
     }
 
     /// Without other programs, whatever this PC shows.
-    private static async Task WithEdge(MainModel model, Func<EdgeWindow, Task> work, Action<AccountRow?>? show = null, Action? choose = null)
+    internal static async Task WithEdge(MainModel model, Func<EdgeWindow, Task> work, Action<AccountRow?>? show = null, Action? choose = null)
     {
         var (fills, screens) = (FullScreen.Fills, MainModel.Screens);
         FullScreen.Fills = _ => false;
@@ -37,10 +37,10 @@ public sealed partial class TokensWindowTests
         finally { window.Close(); (FullScreen.Fills, MainModel.Screens) = (fills, screens); }
     }
 
-    private static T Part<T>(EdgeWindow window, string name) => (T)window.FindName(name);
-    private static Popup DetailsOf(EdgeWindow window) => Part<Popup>(window, "Details");
+    internal static T Part<T>(EdgeWindow window, string name) => (T)window.FindName(name);
+    internal static Popup DetailsOf(EdgeWindow window) => Part<Popup>(window, "Details");
     private static void Click(ButtonBase button) => button.RaiseEvent(new(ButtonBase.ClickEvent));
-    private static AccountRow RowOf(MainModel model, string name) => model.Rows.Single(r => MiniLimits.NameOf(r) == name);
+    internal static AccountRow RowOf(MainModel model, string name) => model.Rows.Single(r => MiniLimits.NameOf(r) == name);
     private static EdgeRing RingOf(MainModel model, string name) => EdgeRings.Of(model).Single(r => r.Name == name);
 
     [Fact]
@@ -393,12 +393,14 @@ public sealed partial class TokensWindowTests
         await WithEdge(model, async window =>
         {
             var (panel, handle, slide) = (Part<Border>(window, "Panel"), Part<Button>(window, "Handle"), Part<Button>(window, "SlideButton"));
-            async Task Slid() { await Task.Delay(400); await Settle(window); }
+            Task Away() => Until(window, () => window.IsAway && panel.Visibility == Visibility.Hidden);
+            // Time enough to slide away again, and then until it is all there.
+            async Task Back() { await Task.Delay(400); await Until(window, () => ((TranslateTransform)panel.RenderTransform).X == 0); }
             Assert.Equal((Visibility.Visible, Visibility.Collapsed), (panel.Visibility, handle.Visibility));
             Assert.Equal("Slide away. Rest the mouse on the handle to bring it back", AutomationProperties.GetName(slide));
             var width = At(window).Right - At(window).Left;
             Click(slide);
-            await Slid();
+            await Away();
             Assert.True(model.Settings.MiniSlides);
             Assert.Equal((Visibility.Hidden, Visibility.Visible, true), (panel.Visibility, handle.Visibility, window.IsAway));
             Assert.True(handle.ActualWidth * 4 < width);
@@ -406,18 +408,16 @@ public sealed partial class TokensWindowTests
             Assert.False(DetailsOf(window).IsOpen);
 
             window.Peek(true);
-            await Slid();
+            await Back();
             Assert.Equal((Visibility.Visible, Visibility.Collapsed, 0.0), (panel.Visibility, handle.Visibility, ((TranslateTransform)panel.RenderTransform).X));
             Assert.Equal("Keep on screen", AutomationProperties.GetName(slide));
             // Without a mouse over it, it goes again.
             Click(handle);
             Assert.False(window.IsAway);
-            await Task.Delay(3600);
-            await Settle(window);
-            Assert.True(window.IsAway);
+            await Away();
             window.Peek(true);
             Click(slide);
-            await Slid();
+            await Back();
             Assert.Equal((false, false), (model.Settings.MiniSlides, window.IsAway));
             Click(Part<Button>(window, "ChooseButton"));
         }, choose: () => chosen++);
@@ -491,74 +491,6 @@ public sealed partial class TokensWindowTests
     }));
 
     [Fact]
-    public void Edge_panel_follows_the_rules_for_hidden_names() => OnWindowThread(async () =>
-    {
-        var model = await AtEdge();
-        HiddenNames.Follow(model);
-        try
-        {
-            await WithEdge(model, async window =>
-            {
-                window.ShowDetails(window.CellAt(1)!);
-                await Settle(window);
-                string Words() => string.Join('|', Inside<TextBlock>(Part<Border>(window, "Card")).Select(t => t.Text).Concat(Inside<Button>(window).Select(AutomationProperties.GetName)).Concat(Inside<AccountMark>(window).Select(m => m.Sign)));
-                Assert.Contains("work", Words());
-                model.HideNames = true;
-                await Settle(window);
-                Assert.DoesNotContain("work", Words());
-                Assert.DoesNotContain("studio", Words());
-                Assert.Contains("Claude 1", Words());
-                Assert.True(DetailsOf(window).IsOpen);
-            });
-        }
-        finally { HiddenNames.Follow(null); }
-    });
-
-    [Fact]
-    public void Edge_panel_keeps_names_out_of_errors_and_shared_accounts_also_while_its_details_are_open() => OnWindowThread(async () =>
-    {
-        var model = await AtEdge();
-        HiddenNames.Follow(model);
-        try
-        {
-            var failed = RowOf(model, "ChatGPT work");
-            failed.Problem = failed.UsageNote = @"C:\x\profiles\codex\work\auth.json can’t be read.";
-            failed.UsageFailed = true;
-            model.ShowUsage();
-            await WithEdge(model, async window =>
-            {
-                string Words() => string.Join('|', Inside<TextBlock>(Part<Border>(window, "Card")).Select(t => t.Text));
-                var its = window.Lines.Single(l => l.Ring.Name == "ChatGPT work");
-                window.ShowDetails(window.CellAt(window.Lines.ToList().IndexOf(its))!);
-                await Settle(window);
-                Assert.Contains(@"\work\", Words());
-                Assert.Contains(@"\work\", its.ToString());
-                model.HideNames = true;
-                await Settle(window);
-                Assert.True(DetailsOf(window).IsOpen);
-                Assert.DoesNotContain("work", Words());
-                Assert.DoesNotContain("work", its.ToString());
-                model.HideNames = false;
-                await Settle(window);
-                Assert.Contains(@"\work\", Words());
-
-                // “Also used by” names the other entry.
-                var shared = window.Lines.Single(l => l.Ring.Shared.Contains("laptop"));
-                window.ShowDetails(window.CellAt(window.Lines.ToList().IndexOf(shared))!);
-                await Settle(window);
-                Assert.Contains("laptop", Words());
-                model.HideNames = true;
-                await Settle(window);
-                Assert.True(DetailsOf(window).IsOpen);
-                Assert.DoesNotContain("laptop", Words());
-                Assert.DoesNotContain("laptop", shared.ToString());
-                Assert.Contains("Also used by “ChatGPT ", Words());
-            });
-        }
-        finally { HiddenNames.Follow(null); }
-    });
-
-    [Fact]
     public void Edge_details_say_why_there_are_no_limits_in_a_message_that_can_be_copied() => OnWindowThread(async () =>
     {
         var model = await AtEdge();
@@ -598,8 +530,7 @@ public sealed partial class TokensWindowTests
             await Task.Delay(700);
             Assert.True(DetailsOf(window).IsOpen);
             Messages.CloseMenu();
-            await Task.Delay(1000);
-            Assert.False(DetailsOf(window).IsOpen);
+            await Until(window, () => !DetailsOf(window).IsOpen);
         });
     });
 
@@ -631,10 +562,8 @@ public sealed partial class TokensWindowTests
                 await Task.Delay(300);
                 Assert.True(Messages.MenuIsOpen);
                 now = click ? (true, 7) : (false, 8);
-                await Task.Delay(300);
-                Assert.False(Messages.MenuIsOpen);
-                await Task.Delay(1000);
-                Assert.False(DetailsOf(window).IsOpen);
+                await Until(window, () => !Messages.MenuIsOpen);
+                await Until(window, () => !DetailsOf(window).IsOpen);
             });
         }
         finally { Messages.Elsewhere = before; }

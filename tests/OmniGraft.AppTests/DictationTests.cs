@@ -543,21 +543,30 @@ public sealed class DictationTests : IDisposable
     [Fact]
     public async Task An_old_answer_about_the_box_is_not_used()
     {
-        using var first = new ManualResetEventSlim();
-        var asked = 0;
-        var question = new BoxQuestion(() =>
+        // Without an answer in time, this PC was too slow for the limit. The first two always wait for all of it, so it begins short.
+        var limit = TimeSpan.FromMilliseconds(300);
+        TypingBox? answer;
+        while ((answer = await Next()) is null) Assert.True((limit *= 5) < TimeSpan.FromSeconds(10), "The new answer never came.");
+        Assert.Equal(new TypingBox(true, "new"), answer);
+
+        async Task<TypingBox?> Next()
         {
-            if (Interlocked.Increment(ref asked) > 1) return new(true, "new");
-            first.Wait();
-            return new(false, "old");
-        }, TimeSpan.FromMilliseconds(300));
-        Assert.Null(await question.AskAsync());
-        // It still hangs, so it isn't asked again.
-        Assert.Null(await question.AskAsync());
-        Assert.Equal(1, asked);
-        var next = question.AskAsync();
-        first.Set();
-        Assert.Equal(new TypingBox(true, "new"), await next);
+            using var first = new ManualResetEventSlim();
+            var asked = 0;
+            var question = new BoxQuestion(() =>
+            {
+                if (Interlocked.Increment(ref asked) > 1) return new(true, "new");
+                first.Wait();
+                return new(false, "old");
+            }, limit);
+            Assert.Null(await question.AskAsync());
+            // It still hangs, so it isn't asked again.
+            Assert.Null(await question.AskAsync());
+            Assert.Equal(1, asked);
+            var next = question.AskAsync();
+            first.Set();
+            return await next;
+        }
     }
 
     [Fact]

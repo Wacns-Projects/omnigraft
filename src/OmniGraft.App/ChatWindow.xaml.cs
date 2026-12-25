@@ -207,27 +207,34 @@ internal partial class ChatWindow : Window
         if (GoToBox.IsDropDownOpen && e.Key == Key.Enter) GoToSamePrompt(this, e);
         if (e.Handled || GoToBox.IsDropDownOpen) return;
         var (keys, item) = (e.KeyboardDevice.Modifiers, e.OriginalSource as ListBoxItem);
-        switch (e.Key)
+        switch (KeyTip.Of(this).Pressed(e))
         {
-            case Key.F when keys == ModifierKeys.Control:
+            case KeyAction.Find:
                 e.Handled = true;
                 FindBox.BringIntoView();
                 FindBox.Focus();
                 FindBox.SelectAll();
                 break;
-            case Key.F3 when keys is ModifierKeys.None or ModifierKeys.Shift:
+            case (KeyAction.NextPlace or KeyAction.PreviousPlace) and var to:
+                e.Handled = true;
+                await model.StepAsync(back: to == KeyAction.PreviousPlace);
+                break;
+            case (KeyAction.NextMessage or KeyAction.PreviousMessage) and var to:
+                e.Handled = true;
+                await model.GoToPromptAsync(back: to == KeyAction.PreviousMessage);
+                FocusStep();
+                break;
+            case KeyAction.Refresh:
+                e.Handled = true;
+                await model.ReadAsync();
+                break;
+        }
+        if (e.Handled) return;
+        switch (e.Key)
+        {
             case Key.Enter when keys is ModifierKeys.None or ModifierKeys.Shift && FindBox.IsKeyboardFocusWithin:
                 e.Handled = true;
                 await model.StepAsync(back: keys == ModifierKeys.Shift);
-                break;
-            case Key.Down or Key.Up when keys == ModifierKeys.Control:
-                e.Handled = true;
-                await model.GoToPromptAsync(back: e.Key == Key.Up);
-                FocusStep();
-                break;
-            case Key.F5 when keys == ModifierKeys.None:
-                e.Handled = true;
-                await model.ReadAsync();
                 break;
             case Key.Escape when keys == ModifierKeys.None && (FindBox.IsKeyboardFocusWithin || e.OriginalSource is TextBox { DataContext: StepText }):
                 e.Handled = true;

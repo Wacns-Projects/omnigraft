@@ -306,15 +306,11 @@
   </local:AppPage.Resources>
 
   <local:AppPage.InputBindings>
-    <KeyBinding Key="F5" Command="NavigationCommands.Refresh" />
-    <KeyBinding Key="N" Modifiers="Control" Command="ApplicationCommands.New" />
-    <KeyBinding Key="F" Modifiers="Control" Command="ApplicationCommands.Find" />
     <KeyBinding Key="A" Modifiers="Control" Command="ApplicationCommands.SelectAll" />
   </local:AppPage.InputBindings>
   <local:AppPage.CommandBindings>
-    <CommandBinding Command="NavigationCommands.Refresh" Executed="Refresh" />
-    <CommandBinding Command="ApplicationCommands.New" Executed="AddAccount" />
-    <CommandBinding Command="ApplicationCommands.Find" Executed="Find" />
+    <CommandBinding Command="local:AppCommands.Refresh" Executed="Refresh" />
+    <CommandBinding Command="local:AppCommands.Find" Executed="Find" />
     <CommandBinding Command="ApplicationCommands.SelectAll" CanExecute="CanPickAll" Executed="PickAll" />
   </local:AppPage.CommandBindings>
 
@@ -339,24 +335,24 @@
         <TextBlock x:Name="RefreshText" Grid.Column="1" Text="{Binding RefreshState}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" VerticalAlignment="Center" />
         <StackPanel x:Name="HeaderButtons" Grid.Column="2" Orientation="Horizontal">
           <!-- Only while they are hidden, as nobody else would need it here. The menu by the clock hides them. -->
-          <Button x:Name="NamesButton" Click="ShowNames" Margin="0,0,8,0" ToolTip="Names, emails, tags and notes are hidden. Show them again (Ctrl+Shift+H)" AutomationProperties.Name="Show names again"
+          <Button x:Name="NamesButton" Click="ShowNames" Margin="0,0,8,0" local:KeyTip.For="Names" local:KeyTip.Text="Names, emails, tags and notes are hidden. Show them again" AutomationProperties.Name="Show names again"
                   Visibility="{Binding HideNames, Converter={StaticResource Shown}}">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xED1A;" Style="{StaticResource Glyph}" />
               <TextBlock x:Name="NamesText" Text="Names hidden" Margin="8,0,0,0" />
             </StackPanel>
           </Button>
-          <Button Click="Refresh" Margin="0,0,8,0" IsEnabled="{Binding ShowsList}" ToolTip="Refresh usage (F5)" AutomationProperties.Name="Refresh usage">
+          <Button Click="Refresh" Margin="0,0,8,0" IsEnabled="{Binding ShowsList}" local:KeyTip.For="Refresh" local:KeyTip.Text="Refresh usage" AutomationProperties.Name="Refresh usage">
             <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}" />
           </Button>
-          <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" ToolTip="Search, show only some accounts, or change their order (Ctrl+F)" AutomationProperties.Name="Filter and sort"
+          <ToggleButton x:Name="FilterButton" Margin="0,0,8,0" local:KeyTip.For="Find" local:KeyTip.Text="Search, show only some accounts, or change their order" AutomationProperties.Name="Filter and sort"
                         Visibility="{Binding CanSort, Converter={StaticResource Shown}}">
             <TextBlock Text="&#xE71C;" Style="{StaticResource ToggleGlyph}" />
           </ToggleButton>
           <ToggleButton x:Name="SeveralButton" Margin="0,0,8,0" ToolTip="Choose several accounts, to do something with all of them (Ctrl+A for all)" AutomationProperties.Name="Choose several accounts">
             <TextBlock Text="&#xE762;" Style="{StaticResource ToggleGlyph}" />
           </ToggleButton>
-          <Button x:Name="AddButton" Click="AddAccount" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding ShowsList}" ToolTip="Add account (Ctrl+N)" AutomationProperties.Name="Add account">
+          <Button x:Name="AddButton" Click="AddAccount" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding ShowsList}" local:KeyTip.For="AddAccount" AutomationProperties.Name="Add account">
             <!-- The accent style doesn't read "_" as a shortcut key by itself. -->
             <Grid>
               <AccessText x:Name="AddWords" Text="_Add account" />
@@ -385,7 +381,7 @@
     <WrapPanel x:Name="FilterPart" DockPanel.Dock="Top" Margin="24,0,24,4" Visibility="Collapsed">
       <StackPanel Orientation="Horizontal" Visibility="{Binding CanSearch, Converter={StaticResource Shown}}">
         <Label Content="S_earch" Target="{Binding ElementName=SearchBox}" Padding="0" Margin="0,0,10,8" VerticalAlignment="Center" />
-        <TextBox x:Name="SearchBox" Width="200" Margin="0,0,16,8" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" ToolTip="Name, email, tag, note or plan (Ctrl+F)"
+        <TextBox x:Name="SearchBox" Width="200" Margin="0,0,16,8" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" local:KeyTip.For="Find" local:KeyTip.Text="Name, email, tag, note or plan"
                  AutomationProperties.Name="Search accounts" PreviewKeyDown="SearchKey" />
       </StackPanel>
       <StackPanel Orientation="Horizontal">

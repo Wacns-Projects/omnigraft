@@ -62,10 +62,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.7 | Help and problems | Done |
 | 0.7.8 | Several accounts at once | Done |
 | 0.7.9 | Rings at the edge | Done |
+| 0.7.10 | Your window and your keys | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 34 |
+| 0.8 | The app itself | 32 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -474,9 +475,16 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Act on several accounts at once**: Choose accounts with boxes, or those a search or filter leaves, to open, refresh, tag or remove them, or turn their usage checks on or off.
 - [x] **Restart open accounts, or close them all**: Restarts or closes one account you added, several, or all that are open, after one question.
 - [x] **Show the account's folder**: Opens the account's data folder in File Explorer, for an app's own account too.
+
 ## 0.7.9: Rings at the edge
 
 - [x] **Edge panel with usage rings**: Shows the mini window as a slim panel at the left or right edge of a chosen screen, with a ring per account and details on hover or by keyboard. It can slide away, and goes while a program fills the screen.
+
+## 0.7.10: Your window and your keys
+
+- [x] **Shortcut that opens the app from anywhere**: One key combination of your choice shows or hides OmniGraft while you work in another program. Off at first.
+- [x] **Change the keyboard shortcuts**: Choose other keys for what the app does, in the list of keys itself. Dictation asks before it takes one of them.
+- [x] **Place the window your way**: Keep it above other windows, or leave it out of the taskbar.
 
 ## 0.5: Claude extras
 
@@ -558,9 +566,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Size and grouping of the tray panel**
 - [ ] **Sidebar and choice of visible pages** *(partly there)*: Hide or reorder the pages and tray items you do not use. The menu at the side is there.
 - [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
-- [ ] **Place the window your way**: Let it float on top, open on a chosen screen or stay out of the taskbar.
-- [ ] **Change the keyboard shortcuts**: Choose other keys for what the app does.
-- [ ] **Shortcut that opens the app from anywhere**: One key combination shows or hides OmniGraft while you work in another program.
+- [ ] **Open the window on a chosen screen**: So far it opens where it was last.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
 - [ ] **Colour themes**: Choose accent colours or a ready-made colour scheme, sometimes with your own colours or a theme file.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.

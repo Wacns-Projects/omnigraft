@@ -26,7 +26,7 @@ internal sealed class MenuPlace(Place place, string label, string icon) : Observ
     /// How many there need the person. Empty for none.
     public string Count { get => count; set { if (count == value) return; count = value; Changed(""); } }
     public string Keys { get => keys; set { if (keys == value) return; keys = value; Changed(""); } }
-    public string Hint => $"{Label} ({keys})";
+    public string Hint => KeyTip.In(Label, keys, "");
     public bool IsReady { get => isReady; set => Set(ref isReady, value); }
     public string Spoken => count.Length > 0 ? $"{Label}, {count} waiting for you" : Label;
     public override string ToString() => Spoken;
@@ -51,6 +51,8 @@ internal partial class MainWindow : Window
         this.model = model;
         Confirm = question => QuestionBox.Asks(this, question, image: MessageBoxImage.Question);
         DataContext = model;
+        KeyTip.SetKeys(this, model.Keys);
+        WindowFamily.Follow(this, model);
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         // Narrower than this, or lower, large text would leave no room for a page beside the menu.
@@ -72,31 +74,33 @@ internal partial class MainWindow : Window
         model.NamesChanged += NamesChanged;
         PreviewKeyDown += (_, e) =>
         {
-            if (KeyList.IsForNames(e) && model.UsageKey.Choosing is null)
-            {
-                e.Handled = true;
-                SwitchNames();
-                return;
-            }
-            // Exactly Ctrl, as Ctrl+Alt is the AltGr that types signs.
-            if (Keyboard.Modifiers != ModifierKeys.Control) return;
-            var key = KeyList.Of(e);
             // A box that takes a combination says itself what is wrong with this one.
-            if (key == Key.K && model.UsageKey.Choosing is null)
-            {
-                e.Handled = true;
-                if (!e.IsRepeat) FindOrDo();
-                return;
-            }
-            var at = key - Key.D1;
-            if (at < 0 || at >= places.Count || !places[at].IsReady) return;
-            e.Handled = true;
-            GoTo(places[at].Place);
+            if (!model.IsChoosingKey && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat);
         };
         Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo(at); } };
         KeyDown += PageKey;
         Closed += (_, _) => { model.NamesChanged -= NamesChanged; foreach (var page in pages.Values) page.Close(); CloseReaders(); };
         Go(Place.Accounts);
+    }
+
+    /// False when it does nothing here. While the key is held, it counts once.
+    private bool Do(KeyAction action, bool held)
+    {
+        if (action is KeyAction.Find or KeyAction.Refresh)
+        {
+            var command = action == KeyAction.Find ? AppCommands.Find : AppCommands.Refresh;
+            if (!command.CanExecute(null, Page)) return false;
+            if (!held) command.Execute(null, Page);
+            return true;
+        }
+        var place = places.FirstOrDefault(p => p.IsReady && p.Place.ToString() == action.ToString());
+        if (place is null && action is not (KeyAction.Palette or KeyAction.Names or KeyAction.AddAccount)) return false;
+        if (held) return true;
+        if (place is not null) GoTo(place.Place);
+        else if (action == KeyAction.Palette) FindOrDo();
+        else if (action == KeyAction.Names) SwitchNames();
+        else AddAccount(this, new());
+        return true;
     }
 
     /// Keys of the page also work while the menu, or nothing at all, has the keyboard.
@@ -165,7 +169,7 @@ internal partial class MainWindow : Window
         for (var i = 0; i < wanted.Count; i++)
         {
             if (places.Count <= i || places[i] != wanted[i]) places.Insert(i, wanted[i]);
-            wanted[i].Keys = $"Ctrl+{i + 1}";
+            wanted[i].Keys = model.Keys.Text(Enum.Parse<KeyAction>(wanted[i].Place.ToString()));
             wanted[i].IsReady = model.ShowsList || wanted[i].Place is Place.Accounts or Place.Settings;
         }
         ShowWaiting();
@@ -285,7 +289,7 @@ internal partial class MainWindow : Window
         else new NewsWindow(model) { Owner = this }.ShowDialog();
     }
 
-    private static void BringForward(Window window)
+    internal static void BringForward(Window window)
     {
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
@@ -333,7 +337,7 @@ internal partial class MainWindow : Window
     private Window? waitedFor;
 
     /// The only window of ours that can be used now, or null when all can.
-    private Window? OpenDialog()
+    internal Window? OpenDialog()
     {
         static IEnumerable<Window> Under(Window window) => window.OwnedWindows.Cast<Window>().SelectMany(o => Under(o).Append(o));
         return ComponentDispatcher.IsThreadModal ? readers.Values.Append<Window>(this).SelectMany(Under).FirstOrDefault(w => w.IsVisible && IsWindowEnabled(new WindowInteropHelper(w).Handle)) : null;
@@ -356,6 +360,9 @@ internal partial class MainWindow : Window
             open.Close();
         }
         var reader = new ChatWindow(model.Conversation(chat, words, place)) { OpenChat = OpenChat };
+        KeyTip.SetKeys(reader, model.Keys);
+        // Or it would open behind this one.
+        WindowFamily.Follow(reader, model);
         readers[chat.Key] = reader;
         reader.Closed += (_, _) => readers.Remove(chat.Key);
         OnScreen.Centre(reader, this);

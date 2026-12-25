@@ -86,7 +86,10 @@ public sealed class SayPipeTests : IDisposable
         Assert.Equal(("user", "s-1", "h\u00e9llo\nthere"), (said.RootElement.GetProperty("type").GetString(), said.RootElement.GetProperty("session_id").GetString(), said.RootElement.GetProperty("message").GetProperty("content").GetString()));
         // Each comes on its own, and one that isn't taken doesn't end it.
         got = Inbox(inbox, refuses: true);
+        // Hanging up is seen at once, so only a slow PC needs this long.
+        HookListen.ToRefuse = Wait;
         Assert.False(await app.SayAsync(agent, new("2", "s-1", "again")));
+        HookListen.ToRefuse = TimeSpan.FromSeconds(2);
         await got;
         got = Inbox(inbox);
         Assert.True(await app.SayAsync(agent, new("3", "s-1", "third")));

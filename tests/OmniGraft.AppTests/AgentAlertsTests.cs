@@ -304,20 +304,31 @@ public sealed class AgentAlertsTests
     [InlineData(false, false, 1)]
     public async Task OneThatMayAskHereIsToldOnlyWhenItDoesNot(bool asks, bool answered, int count)
     {
-        var isAsking = false;
-        var later = new AgentAlerts(backend, () => [Home], () => wanted, default) { MayAsk = _ => true, IsAsking = _ => isAsking, Moment = TimeSpan.FromMilliseconds(300) };
-        later.Told += (title, text, agents) => told.Add((title, text, agents.Count));
-        backend.Sessions = _ => [One("a", AgentState.Working)];
-        await later.LookAsync();
-        backend.Sessions = _ => [One("a", AgentState.Waiting)];
-        await later.LookAsync();
-        Assert.Empty(told);
-        isAsking = asks;
-        if (answered) { backend.Sessions = _ => [One("a", AgentState.Working)]; await later.LookAsync(); }
-        // A busy PC can take much longer.
-        for (var i = 0; i < 200 && told.Count < count; i++) await Task.Delay(100);
-        if (count == 0) await Task.Delay(1000);
-        Assert.Equal(count, told.Count);
+        // It has to be shown or answered before the moment is over. When this PC was slower, that says nothing, and it is done again with a longer one.
+        var moment = TimeSpan.FromMilliseconds(300);
+        while (!await InTime()) Assert.True((moment *= 3) < TimeSpan.FromSeconds(30), "This PC was never in time.");
+
+        async Task<bool> InTime()
+        {
+            var (isAsking, news) = (false, 0);
+            var later = new AgentAlerts(backend, () => [Home], () => wanted, default) { MayAsk = _ => true, IsAsking = _ => isAsking, Moment = moment };
+            later.Told += (_, _, _) => Interlocked.Increment(ref news);
+            backend.Sessions = _ => [One("a", AgentState.Working)];
+            await later.LookAsync();
+            backend.Sessions = _ => [One("a", AgentState.Waiting)];
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            await later.LookAsync();
+            var early = news;
+            isAsking = asks;
+            if (answered) { backend.Sessions = _ => [One("a", AgentState.Working)]; await later.LookAsync(); }
+            if (watch.Elapsed >= moment) return false;
+            Assert.Equal(0, early);
+            // A busy PC can take much longer.
+            for (var i = 0; i < 200 && news < count; i++) await Task.Delay(100);
+            if (count == 0) await Task.Delay(moment + TimeSpan.FromMilliseconds(700));
+            Assert.Equal(count, news);
+            return true;
+        }
     }
 
     [Fact]

@@ -54,7 +54,8 @@ public sealed partial class TokensWindowTests
             for (var i = 0; asked.Count == count || model.Storage.CleanState == "Deleting caches…"; i++) { Assert.True(i < 500); await Task.Delay(10); }
             await Idle(window);
             Press(DeleteLeft());
-            await Task.Delay(100);
+            // After a no, time enough to delete it all the same.
+            if (answer) await Until(window, () => model.Storage.Left.Count == 1); else await Task.Delay(100);
             await Idle(window);
         }
         await Both();

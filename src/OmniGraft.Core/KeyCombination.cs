@@ -15,13 +15,16 @@ public sealed record KeyCombination(bool Ctrl, bool Alt, bool Shift, int Key)
         : (Ctrl ? 1 : 0) + (Alt ? 1 : 0) + (Shift ? 1 : 0) < 2 ? "Hold two of Ctrl, Alt and Shift with the key." : null;
 
     /// What ToString wrote, or null.
-    public static KeyCombination? Parse(string? text)
+    public static KeyCombination? Parse(string? text) => Read(text) is { Problem: null } read ? read : null;
+
+    /// The same for a key that counts only in a window of ours, such as F5 or Ctrl+K.
+    public static KeyCombination? Read(string? text)
     {
         var parts = (text ?? "").Split('+');
         bool Has(string name) => parts[..^1].Contains(name, StringComparer.OrdinalIgnoreCase);
         var key = Names.FirstOrDefault(n => n.Value.Equals(parts[^1], StringComparison.OrdinalIgnoreCase)).Key;
         var read = new KeyCombination(Has("Ctrl"), Has("Alt"), Has("Shift"), key);
-        return read.Problem is null && read.ToString().Equals(text, StringComparison.OrdinalIgnoreCase) ? read : null;
+        return key != 0 && read.ToString().Equals(text, StringComparison.OrdinalIgnoreCase) ? read : null;
     }
 
     public override string ToString() => $"{(Ctrl ? "Ctrl+" : "")}{(Alt ? "Alt+" : "")}{(Shift ? "Shift+" : "")}{Names.GetValueOrDefault(Key, "?")}";

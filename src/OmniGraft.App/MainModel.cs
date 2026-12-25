@@ -56,7 +56,8 @@ internal sealed partial class MainModel : Observable
         ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
-        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = UsageKey.IsDictationKey };
+        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey };
+        StartKeys();
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
@@ -121,7 +122,7 @@ internal sealed partial class MainModel : Observable
     /// After a restart, as it was chosen.
     public void StayAwake() { if (Settings.AwakeForAgents && ShowConversations) Awake.Choice = Awake.WhileWorking; }
     /// One conversation. With a place, it opens where these words were found.
-    public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now) { Resumed = resumed };
+    public ChatModel Conversation(Chat chat, string words, StepPlace? place) => new(backend, chat, words, place, now) { Resumed = resumed, Keys = Keys };
     private readonly Dictionary<string, DateTimeOffset> resumed = [];
 
     /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
