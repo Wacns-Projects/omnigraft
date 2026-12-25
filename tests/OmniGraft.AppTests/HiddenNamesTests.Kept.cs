@@ -260,6 +260,21 @@ public sealed partial class HiddenNamesTests
     }
 
     [Fact]
+    public void The_choice_of_the_menu_by_the_clock_has_no_names_and_stays_open() => OnWindowThread(async () =>
+    {
+        var (model, window) = await OpenFrame(Planted(), before: HiddenNames.Follow);
+        var dialog = new TrayMenuDialog(model) { Owner = window };
+        Placed(dialog);
+        await Settle(dialog);
+        Assert.Empty(Leaks(Words(dialog)));
+        model.HideNames = true;
+        await Settle(dialog);
+        Assert.Equal((true, false), (dialog.IsVisible, Covered.Is(dialog)));
+        dialog.Close();
+        window.Close();
+    });
+
+    [Fact]
     public void An_icon_by_the_clock_never_has_the_number_of_another_account()
     {
         AccountRow Row(Account account) => new(account, true);

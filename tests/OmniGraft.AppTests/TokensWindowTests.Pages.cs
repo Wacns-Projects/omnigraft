@@ -361,6 +361,16 @@ public sealed partial class TokensWindowTests
         await Settle(window);
         Assert.Equal(Enum.GetValues<Place>(), Lines().Select(l => l.Page));
 
+        Assert.False(page.PagesBox.PutBackButton.IsEnabled);
+        model.MovePage(Place.Settings, Place.Accounts, after: false);
+        await Settle(window);
+        page.PagesBox.PutBackButton.Focus();
+        Press(page.PagesBox.PutBackButton);
+        await Settle(window);
+        Assert.Equal("Accounts,Usage,Conversations,Subscriptions,Settings", MenuOf(window));
+        Assert.Same(Part<Button>(Place.Accounts, "DownButton"), HeldIn(window));
+        Assert.Equal("Ctrl+5", model.Keys.Text(KeyAction.Settings));
+
         // What is off can't be shown here, and the line says where it can.
         model.ShowConversations = false;
         await Settle(window);

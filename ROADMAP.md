@@ -65,10 +65,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.10 | Your window and your keys | Done |
 | 0.7.11 | Your menu and your panel | Done |
 | 0.7.12 | Your colours, size and clock | Done |
+| 0.7.13 | Your menu by the clock | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 30 |
+| 0.8 | The app itself | 29 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -500,6 +501,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Interface zoom**: Make every window larger or smaller, from 80% to 200%, in Settings or with the keyboard.
 - [x] **12 or 24 hour clock**: Choose how times are written, whatever Windows has.
 
+## 0.7.13: Your menu by the clock
+
+- [x] **Choice and order of the tray items**: Hide what you don't use in the menu of the icon by the clock and put the rest in your own order. Show OmniGraft and Quit always stay.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -577,7 +582,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
-- [ ] **Choice and order of the tray items**: Hide or reorder what the menu of the icon by the clock has, as you can with the pages.
 - [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
 - [ ] **Open the window on a chosen screen**: So far it opens where it was last.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.

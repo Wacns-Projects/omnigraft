@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.13
+
+- Choose what the menu of the icon by the clock has, and in what order: **Settings > Look > By the clock > Menu of the icon**. **Show OmniGraft** and **Quit** always stay, and each hidden item says where else it is. **Restart to update** still comes when an update is ready.
+- **Put back** returns to the original order, there and under **Pages in the menu**.
+
 ## 0.7.12
 
 - Choose the accent colour under **Settings > Look > Theme and colours**: that of Windows, or blue, teal, violet or grey.

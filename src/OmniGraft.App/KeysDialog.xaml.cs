@@ -11,8 +11,8 @@ internal partial class KeysDialog : Window
 {
     private readonly MainModel model;
     private readonly List<ChangingKey> changing = [];
-    /// By what they do. A line can name a key that is changed in another one.
-    private readonly Dictionary<string, TextBlock> others = [];
+    /// By their Id. A line can name a key that is changed in another one.
+    private readonly Dictionary<string, (SettingLine Line, TextBlock Keys)> others = [];
 
     public KeysDialog(MainModel model)
     {
@@ -31,7 +31,13 @@ internal partial class KeysDialog : Window
                     changing.Add(its);
                     card.Items.Add(its.Line);
                 }
-                else card.Items.Add(new SettingLine { Text = line.Does, Content = others[line.Does] = new() { Text = line.Keys, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap } });
+                else
+                {
+                    var keys = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+                    var its = new SettingLine { Content = keys };
+                    others.Add(line.Id, (its, keys));
+                    card.Items.Add(its);
+                }
             }
             Groups.Children.Add(card);
         }
@@ -63,7 +69,7 @@ internal partial class KeysDialog : Window
     {
         AllText.Visibility = Visibility.Collapsed;
         foreach (var its in changing) its.Show();
-        foreach (var line in KeyList.Of(model).SelectMany(g => g.Lines)) if (others.TryGetValue(line.Does, out var text)) text.Text = line.Keys;
+        foreach (var line in KeyList.Of(model).SelectMany(g => g.Lines)) if (others.TryGetValue(line.Id, out var its)) (its.Line.Text, its.Keys.Text) = (line.Does, line.Keys);
         AllButton.IsEnabled = model.Keys.AnyChanged;
     }
 

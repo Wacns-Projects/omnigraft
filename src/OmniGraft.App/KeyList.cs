@@ -7,6 +7,8 @@ internal sealed record KeyLine(string Keys, string Does)
 {
     /// For one that the person can change. It is listed without a key too.
     public KeyAction? Action { get; init; }
+    /// Stays the same while the list is open. Needed when what it does is said in other words after a change.
+    public string Id { get; init; } = Does;
 }
 
 /// <summary>The keys of OmniGraft. A new one is added here too, and to nothing that Windows, a text box or a screen reader uses. One that can be changed is a KeyAction.</summary>
@@ -71,7 +73,7 @@ internal static class KeyList
         ]);
         if (model.GoToRings is not null) all.Add(("In the rings at the edge",
         [
-            new(model.Keys.Text(KeyAction.Palette) is { Length: > 0 } palette ? $"{palette}, Go to the rings" : None, "Give them the keyboard. Go to the rings is also in the menu of the icon by the clock"),
+            new(model.Keys.Text(KeyAction.Palette) is { Length: > 0 } palette ? $"{palette}, Go to the rings" : None, "Give them the keyboard" + (model.TrayHasRings ? ". Go to the rings is also in the menu of the icon by the clock" : "")) { Id = "Rings" },
             new("Up, Down", "Go to another account and see its limits"),
             new("Page Up, Page Down", "Read on, when its limits don’t fit"),
             new("Enter", "Show the account in OmniGraft"),

@@ -400,7 +400,7 @@ Instead of a small window, it can be a **slim panel with rings** at the left or 
 Each account has a ring for the lowest of its limits there. The details beside it have all of its limits, and a click shows the account in OmniGraft.
 While names are hidden, the rings and their details say "Claude 2" too, also when they are open at that moment. The note in the details, such as why there are no limits, can be copied like every message. The menu for that closes when you click elsewhere: while it is open, OmniGraft asks Windows whether a mouse button was pressed and which window is in front, and nothing more.
 
-- **It never takes the keyboard by itself.** It isn't in the taskbar or in Alt+Tab. **Go to the rings** in the menu of the icon by the clock and in the Ctrl+K list gives it the keyboard, and Escape gives it back.
+- **It never takes the keyboard by itself.** It isn't in the taskbar or in Alt+Tab. **Go to the rings** in the Ctrl+K list and in the menu of the icon by the clock gives it the keyboard, and Escape gives it back. If you hide **Mini window** from that menu, **Go to the rings** goes with it, unless you took the key of the list away.
 - **It can slide away** with the arrow at its lower end. A small handle stays at the edge, and the panel comes back while the mouse rests on it. Without animations in Windows, it comes and goes at once.
 - **It is gone while a program fills its screen,** such as a film, a game or a presentation. To see that, OmniGraft asks Windows once a second for the place and kind of the windows on screen, but not for their titles or what they show.
   A small window that stays on top doesn’t bring it back. An ordinary window in front of the film does, also one of OmniGraft, as you work there then.
@@ -446,6 +446,16 @@ A hidden page still works and loses nothing. **Ctrl+K** finds it and says where 
 **Settings > Conversations > Show conversations** is something else: turned off, **Conversations** and **Agents** are gone everywhere. When you turn it on again, both are back where they were, and one you had hidden stays hidden.
 
 The order and the hidden pages are in `settings.json`. A page that a later version adds appears after the one it follows originally.
+
+### Menu of the icon
+
+A right-click on the icon by the clock opens a menu. Under **Settings > Look > By the clock > Menu of the icon** you choose what it has and in what order, in the same way as the pages. This only shows or hides a line there and turns nothing else on or off. **Put back** returns to the original order, and what you had hidden stays hidden.
+
+- **Always there:** **Show OmniGraft** and **Quit**. They can be moved but not hidden.
+- **There when needed, whatever you hide:** **Restart to update** once an update is ready, a line when the account list can’t be read, and cancel and copy for the dictation. **Go to the rings** belongs to **Mini window**, but stays while the Ctrl+K list has no key, as nothing else leads there with the keyboard then.
+- **What you hide is still in OmniGraft:** the accounts and **Refresh** in the window, **Check for updates** at its bottom, **Mini window** and **Hide names and emails** under **Settings > Look**, and **Start with Windows** under **Settings > Windows and updates**.
+
+The order and what is hidden are in `settings.json`. A line that a later version adds appears after the one it follows originally.
 
 ### The panel by the clock
 
@@ -635,7 +645,7 @@ The label **Most left** is in the list then.
 
 **Settings > Look > Names and emails** is for sharing your screen. It has three choices: show both, hide only email addresses, or hide names and
 email addresses. **Ctrl+Shift+H** in the main window, unless you chose another key, or the command in the list that **Ctrl+K** opens, hides names, and pressed again goes back to the choice you had. In any other window, use
-**Hide names and emails** in the menu of the icon by the clock, which does the same.
+**Hide names and emails** in the menu of the icon by the clock, which does the same. If you hid that line from the menu, the key, the list and Settings are left.
 
 With names hidden:
 

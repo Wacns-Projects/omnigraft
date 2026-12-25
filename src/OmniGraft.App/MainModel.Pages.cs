@@ -31,10 +31,14 @@ internal sealed partial class MainModel
     /// Past the next one of these. False at the end.
     public bool MovePage(Place page, bool up, IReadOnlyList<Place> among)
     {
-        var at = among.ToList().IndexOf(page);
-        var to = up ? at - 1 : at + 1;
-        if (at < 0 || to < 0 || to >= among.Count) return false;
-        MovePage(page, among[to], after: !up);
+        if (OwnOrder<Place>.Next(page, up, among) is not { } beside) return false;
+        MovePage(page, beside, after: !up);
         return true;
+    }
+
+    public void PutBackPages()
+    {
+        Choose(() => Settings.PageOrder = []);
+        Keys.Again();
     }
 }
