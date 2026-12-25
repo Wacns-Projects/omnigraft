@@ -1,0 +1,40 @@
+namespace OmniGraft.App;
+
+/// <summary>The person's choice of pages in the menu.</summary>
+internal sealed partial class MainModel
+{
+    public string PagesNote => "The menu has them in this order. You can also drag them there"
+        + (Keys.Text(KeyAction.Palette) is { Length: > 0 } key ? $". {key} still opens a hidden page." : ", or use Alt+Up and Alt+Down.");
+
+    /// Which key opens a page while it is hidden: its own, when the person chose one, or that of the palette. "" for none.
+    public string OpensHidden(Place page)
+    {
+        var its = MenuPages.KeyOf(page);
+        var own = Keys.IsChanged(its) ? Keys.Text(its) : "";
+        return own.Length > 0 ? own : Keys.Text(KeyAction.Palette);
+    }
+
+    public void ShowPage(Place page, bool shown)
+    {
+        if (MenuPages.Stays(page) || shown != MenuPages.IsHidden(Settings, page)) return;
+        Choose(() => { if (shown) Settings.HiddenPages.Remove(page.ToString()); else Settings.HiddenPages.Add(page.ToString()); });
+        Keys.Again();
+    }
+
+    public void MovePage(Place page, Place beside, bool after)
+    {
+        Choose(() => MenuPages.Move(Settings, page, beside, after));
+        // Their numbers are others now.
+        Keys.Again();
+    }
+
+    /// Past the next one of these. False at the end.
+    public bool MovePage(Place page, bool up, IReadOnlyList<Place> among)
+    {
+        var at = among.ToList().IndexOf(page);
+        var to = up ? at - 1 : at + 1;
+        if (at < 0 || to < 0 || to >= among.Count) return false;
+        MovePage(page, among[to], after: !up);
+        return true;
+    }
+}

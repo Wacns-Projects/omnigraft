@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
 
 namespace OmniGraft.App;
 
@@ -10,13 +9,13 @@ namespace OmniGraft.App;
 internal sealed class AccountDrag
 {
     /// So far beside the accounts of the app, it still counts as at their edge.
-    private const double Near = 24, Edge = 36;
+    private const double Near = 24;
     /// Half of the line, and a little.
     private const double Line = 3;
 
     private readonly MainModel model;
     private readonly ScrollViewer scroller;
-    private readonly DispatcherTimer scrolling = new() { Interval = TimeSpan.FromMilliseconds(30) };
+    private readonly EdgeScroll scrolling = new();
     /// What a drag would begin with, what letting go would choose, and what has the line.
     private AccountRow? pressed, clicked, marked;
     private Point from, at;
@@ -45,11 +44,6 @@ internal sealed class AccountDrag
         };
         scroller.LostMouseCapture += (_, e) => { if (e.OriginalSource == scroller) Cancel(); };
         scroller.ScrollChanged += (_, e) => { if (Dragged is not null) Look(); else if (isTouch && e.VerticalChange != 0) clicked = null; };
-        scrolling.Tick += (_, _) =>
-        {
-            var by = at.Y < Edge ? -1 : at.Y > scroller.ViewportHeight - Edge ? 1 : 0;
-            if (by != 0) scroller.ScrollToVerticalOffset(scroller.VerticalOffset + by * 12);
-        };
     }
 
     public AccountRow? Dragged { get; private set; }
@@ -79,8 +73,8 @@ internal sealed class AccountDrag
             (scroller.ForceCursor, host) = (true, Window.GetWindow(scroller));
             if (host is not null) host.PreviewKeyDown += Key;
             scroller.CaptureMouse();
-            scrolling.Start();
         }
+        scrolling.Over(scroller, point.Y);
         Look();
     }
 

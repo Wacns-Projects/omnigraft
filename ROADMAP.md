@@ -63,10 +63,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.8 | Several accounts at once | Done |
 | 0.7.9 | Rings at the edge | Done |
 | 0.7.10 | Your window and your keys | Done |
+| 0.7.11 | Your menu and your panel | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 32 |
+| 0.8 | The app itself | 31 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -486,6 +487,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Change the keyboard shortcuts**: Choose other keys for what the app does, in the list of keys itself. Dictation asks before it takes one of them.
 - [x] **Place the window your way**: Keep it above other windows, or leave it out of the taskbar.
 
+## 0.7.11: Your menu and your panel
+
+- [x] **Choice and order of the pages**: Hide the pages of the menu that you don't use and put the others in your own order, with the mouse or the keyboard. A hidden page still opens with Ctrl+K.
+- [x] **Size and grouping of the tray panel**: Group its accounts by app, by tag or not at all, and make it roomy or compact.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -563,8 +569,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
-- [ ] **Size and grouping of the tray panel**
-- [ ] **Sidebar and choice of visible pages** *(partly there)*: Hide or reorder the pages and tray items you do not use. The menu at the side is there.
+- [ ] **Choice and order of the tray items**: Hide or reorder what the menu of the icon by the clock has, as you can with the pages.
 - [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
 - [ ] **Open the window on a chosen screen**: So far it opens where it was last.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.

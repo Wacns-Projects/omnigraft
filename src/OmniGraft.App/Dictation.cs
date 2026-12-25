@@ -92,10 +92,14 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Says what in OmniGraft's windows has a key, or null, and takes it from there.
     public Func<string, string?> UsedFor { get; set; } = _ => null;
     public Action<string> GiveUp { get; set; } = _ => { };
+    /// What becomes of it then.
+    public Func<string, string> AfterGivingUp { get; set; } = _ => "";
+    /// The keys of the windows were changed.
+    public void LookAtKeys() { if (!IsKeyUsed) return; if (UsedFor(settings.Key) is null) Renew(); else Changed(nameof(KeyWays)); }
     /// Why dictation doesn't have its key, beside the choice, or "". It never takes one by itself that the person gave to something else.
     public string KeyProblem { get; private set; } = "";
     public bool IsKeyUsed => KeyProblem.Length > 0;
-    public string KeyWays => isTakenTwice ? $"{KeyProblem} Choose another key above." : $"{KeyProblem} Choose another key above, or use {settings.Key} for dictation. That then goes back to its original key.";
+    public string KeyWays => isTakenTwice ? $"{KeyProblem} Choose another key above." : $"{KeyProblem} Choose another key above, or use {settings.Key} for dictation. {AfterGivingUp(settings.Key)}";
     public string TakeKeyText => $"Use {settings.Key} for dictation";
     /// Windows is asked first, so that the action keeps its key when dictation can't have it either. False then.
     public bool TakeKey()

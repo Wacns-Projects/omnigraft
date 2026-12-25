@@ -350,12 +350,12 @@ public sealed partial class TokensWindowTests
             Assert.All(window.Page.CommandBindings.Cast<CommandBinding>().Select(b => (RoutedCommand)b.Command), c => Assert.All(c.InputGestures.OfType<KeyGesture>(), g => Assert.Contains(g.Key, new[] { Key.Escape, Key.A })));
         }
         Assert.Contains("Ctrl+K", listed);
-        Assert.Equal(6, KeyList.Of(model)[1].Lines.Count);
+        Assert.Equal(("Alt+Up, Alt+Down", 7), (KeyList.Of(model)[1].Lines[^1].Keys, KeyList.Of(model)[1].Lines.Count));
         Assert.Equal("Ctrl+6", KeyList.Of(model)[1].Lines[5].Keys);
         Assert.All(Enum.GetValues<KeyAction>(), a => Assert.Contains(model.Keys.Text(a), listed));
         Assert.Equal(Enum.GetValues<KeyAction>().Length, Enum.GetValues<KeyAction>().Select(model.Keys.Text).Distinct().Count());
         model.ShowConversations = false;
-        Assert.Equal(window.PlacesNow.Select(p => p.Keys), KeyList.Of(model)[1].Lines.Select(l => l.Keys));
+        Assert.Equal(window.PlacesNow.Select(p => p.Keys), KeyList.Of(model)[1].Lines.SkipLast(1).Select(l => l.Keys));
         Assert.Equal("Ctrl+4", window.PlacesNow[^1].Keys);
         // What can't be used now isn't there.
         Assert.Equal(["Everywhere in the window", "Pages of the menu"], KeyList.Of(new MainModel(new DemoBackend()) { ShowConversations = false }).Select(g => g.Name));

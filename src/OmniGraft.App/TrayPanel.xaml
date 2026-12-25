@@ -9,9 +9,51 @@
       <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="Cards.xaml" />
       </ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="PanelBadge">
+        <Border CornerRadius="4" Padding="6,0" HorizontalAlignment="Left" BorderThickness="1">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsUrgent}" Value="True">
+                  <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                  <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+          <TextBlock Text="{Binding PanelBadge}" FontSize="12" />
+        </Border>
+      </DataTemplate>
+      <!-- One limit on one line, with its bar. When it is low, the time it comes back is what matters next. -->
+      <DataTemplate x:Key="CompactLimit">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
+            <TextBlock x:Name="Left" DockPanel.Dock="Right" Text="{Binding LeftText}" FontSize="12" Margin="12,0,0,0" />
+            <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <TextBlock x:Name="Resets" DockPanel.Dock="Bottom" Text="{Binding Resets}" Style="{StaticResource Quiet}" Visibility="Collapsed" />
+          <Grid Height="12">
+            <ProgressBar Style="{StaticResource UsageBar}" Value="{Binding Bar, Mode=OneWay}" AutomationProperties.Name="{Binding SpokenWithMark}" />
+            <Grid Visibility="{Binding ShowsPace, Converter={StaticResource Shown}}">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{Binding BeforePace}" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="{Binding AfterPace}" />
+              </Grid.ColumnDefinitions>
+              <Rectangle Grid.Column="1" Width="2" Height="12" Fill="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Grid>
+          </Grid>
+        </DockPanel>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsLow}" Value="True">
+            <Setter TargetName="Left" Property="FontWeight" Value="SemiBold" />
+            <Setter TargetName="Resets" Property="Visibility" Value="{Binding Resets, Converter={StaticResource HasText}}" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
       <DataTemplate DataType="{x:Type local:AccountRow}">
-        <Border BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Padding="12,8" Background="Transparent"
-                Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
+        <Border x:Name="Line" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Padding="12,8" Background="Transparent" ToolTip="{Binding PanelTip}">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
@@ -19,43 +61,33 @@
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <local:AccountMark Margin="0,0,10,0" VerticalAlignment="Center" />
+            <local:AccountMark x:Name="Mark" Margin="0,0,10,0" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+              <TextBlock Text="{Binding PanelApp}" Style="{StaticResource Quiet}" Visibility="{Binding PanelApp, Converter={StaticResource HasText}}" />
               <WrapPanel>
                 <Ellipse Width="8" Height="8" Margin="0,1,5,0" VerticalAlignment="Center" Fill="{DynamicResource SystemFillColorSuccessBrush}"
-                         Visibility="{Binding ShowsOpen, Converter={StaticResource Shown}}" />
-                <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxHeight="32" />
+                         Visibility="{Binding ShowsOpenInPanel, Converter={StaticResource Shown}}" />
+                <TextBlock x:Name="Brief" VerticalAlignment="Center" Text="{Binding PanelBrief}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxHeight="32" />
+                <ContentControl x:Name="BadgeBeside" Margin="0,3" Content="{Binding}" ContentTemplate="{StaticResource PanelBadge}" Focusable="False" Visibility="Collapsed" />
               </WrapPanel>
               <!-- The first limit beside it can be a pinned one, so this tells that another is low. -->
-              <Border CornerRadius="4" Padding="6,0" Margin="0,3,0,0" HorizontalAlignment="Left" BorderThickness="1" Visibility="{Binding PanelBadge, Converter={StaticResource HasText}}">
-                <Border.Style>
-                  <Style TargetType="Border">
-                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
-                    <Style.Triggers>
-                      <DataTrigger Binding="{Binding IsUrgent}" Value="True">
-                        <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                        <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
-                      </DataTrigger>
-                    </Style.Triggers>
-                  </Style>
-                </Border.Style>
-                <TextBlock Text="{Binding PanelBadge}" FontSize="12" />
-              </Border>
+              <ContentControl x:Name="Badge" Content="{Binding}" ContentTemplate="{StaticResource PanelBadge}" Focusable="False" Margin="0,3,0,0" Visibility="{Binding PanelBadge, Converter={StaticResource HasText}}" />
             </StackPanel>
             <StackPanel Grid.Column="2" VerticalAlignment="Center">
-              <ContentControl Content="{Binding PanelTightest}" ContentTemplate="{StaticResource CardLimit}" Focusable="False">
-                <ContentControl.Style>
-                  <Style TargetType="ContentControl">
+              <local:PanelLimit x:Name="First" Content="{Binding PanelTightest}" ContentTemplate="{StaticResource CardLimit}" Focusable="{Binding PanelLimitsStop}"
+                                AutomationProperties.Name="{Binding PanelLimitsSpoken}" ToolTip="{Binding PanelTip}" FocusVisualStyle="{DynamicResource DefaultControlFocusVisualStyle}">
+                <local:PanelLimit.Style>
+                  <Style TargetType="local:PanelLimit">
                     <Style.Triggers>
                       <Trigger Property="Content" Value="{x:Null}">
                         <Setter Property="Visibility" Value="Collapsed" />
                       </Trigger>
                     </Style.Triggers>
                   </Style>
-                </ContentControl.Style>
-              </ContentControl>
-              <ItemsControl x:Name="Others" ItemsSource="{Binding PanelOthers}" Focusable="False" Margin="0,0,0,4">
+                </local:PanelLimit.Style>
+              </local:PanelLimit>
+              <ItemsControl x:Name="Others" ItemsSource="{Binding PanelListed}" Focusable="False" Margin="0,0,0,4">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="{x:Type local:LimitRow}">
                     <DockPanel Margin="0,4,0,0">
@@ -86,7 +118,7 @@
               </DockPanel>
             </StackPanel>
             <Button x:Name="OpenButton" Grid.Column="3" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" MinWidth="64" Margin="12,0,0,0" VerticalAlignment="Center"
-                    AutomationProperties.Name="{Binding PanelActionSpoken}" />
+                    AutomationProperties.Name="{Binding PanelActionSpoken}" AutomationProperties.HelpText="{Binding PanelMore}" ToolTip="{Binding PanelTip}" />
           </Grid>
         </Border>
         <DataTemplate.Triggers>
@@ -94,8 +126,20 @@
           <DataTrigger Binding="{Binding SignIn.SignedIn}" Value="False">
             <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
           </DataTrigger>
-          <DataTrigger Binding="{Binding PanelOthers.Count}" Value="0">
+          <DataTrigger Binding="{Binding PanelListed.Count}" Value="0">
             <Setter TargetName="Others" Property="Visibility" Value="Collapsed" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding PanelBrief}" Value="">
+            <Setter TargetName="Brief" Property="Visibility" Value="Collapsed" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsCompactInPanel}" Value="True">
+            <Setter TargetName="Line" Property="Padding" Value="12,5" />
+            <Setter TargetName="Mark" Property="Side" Value="24" />
+            <Setter TargetName="First" Property="ContentTemplate" Value="{StaticResource CompactLimit}" />
+            <Setter TargetName="Others" Property="Margin" Value="0" />
+            <Setter TargetName="Badge" Property="Visibility" Value="Collapsed" />
+            <Setter TargetName="Brief" Property="Margin" Value="0,0,6,0" />
+            <Setter TargetName="BadgeBeside" Property="Visibility" Value="{Binding PanelBadge, Converter={StaticResource HasText}}" />
           </DataTrigger>
           <!-- Its place stays, so that the bars of all rows are as long. -->
           <DataTrigger Binding="{Binding CanOpen}" Value="False">
@@ -103,16 +147,16 @@
           </DataTrigger>
         </DataTemplate.Triggers>
       </DataTemplate>
-      <DataTemplate DataType="{x:Type local:AppGroup}">
-        <StackPanel Margin="0,0,0,12" Visibility="{Binding ShowsInPanel, Converter={StaticResource Shown}}">
-          <DockPanel Margin="2,0,0,6">
-            <Border DockPanel.Dock="Left" Style="{StaticResource AppDot}" />
-            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level2" />
+      <DataTemplate DataType="{x:Type local:PanelGroup}">
+        <StackPanel Margin="0,0,0,12">
+          <DockPanel Margin="2,0,0,6" Visibility="{Binding Label, Converter={StaticResource HasText}}">
+            <Border DockPanel.Dock="Left" Style="{StaticResource AppDot}" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
+            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" AutomationProperties.HeadingLevel="Level2" />
           </DockPanel>
-          <!-- Which row is the last one shown isn't known, so the line below it is cut off. -->
+          <!-- Every row has a line below it, and that of the last one is cut off. -->
           <Border Style="{StaticResource Card}" Padding="0">
             <Grid ClipToBounds="True">
-              <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,0,0,-1" AutomationProperties.Name="{Binding Label}" />
+              <ItemsControl ItemsSource="{Binding Rows}" Focusable="False" Margin="0,0,0,-1" AutomationProperties.Name="{Binding Spoken}" />
             </Grid>
           </Border>
         </StackPanel>
@@ -142,7 +186,7 @@
           </StackPanel>
           <TextBlock x:Name="Nothing" Style="{StaticResource Quiet}" Margin="2,8,0,20" Visibility="Collapsed" />
           <ContentControl x:Name="BarKey" Focusable="False" />
-          <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
+          <ItemsControl ItemsSource="{Binding PanelGroups}" Focusable="False" />
         </StackPanel>
       </ScrollViewer>
     </DockPanel>

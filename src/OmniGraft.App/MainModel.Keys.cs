@@ -24,7 +24,7 @@ internal sealed partial class MainModel
     private void StartKeys()
     {
         Keys = new(Settings, SaveSettings) { Elsewhere = key => Whose(key, null) };
-        Keys.PropertyChanged += (_, _) => { Changed(nameof(PaletteNote)); Changed(nameof(NamesNote)); Changed(nameof(CopyNote)); };
+        Keys.PropertyChanged += (_, _) => { Changed(nameof(PaletteNote)); Changed(nameof(NamesNote)); Changed(nameof(CopyNote)); Changed(nameof(PagesNote)); };
         OpenKey = new(Settings, SaveSettings);
         foreach (var its in new AnywhereKey[] { UsageKey, OpenKey })
         {
@@ -33,8 +33,9 @@ internal sealed partial class MainModel
         }
         Dictation.UsedFor = name => KeyCombination.Read(name) is { } key ? Keys.WhoHas(key) : null;
         Dictation.GiveUp = name => { if (KeyCombination.Read(name) is { } key) Keys.GiveUp(key); };
+        Dictation.AfterGivingUp = name => KeyCombination.Read(name) is { } key ? Keys.AfterGivingUp(key) : "";
         // Given another key, the action leaves this one free.
-        Keys.PropertyChanged += (_, _) => { if (Dictation.IsKeyUsed && Dictation.UsedFor(Dictation.Key!) is null) Dictation.Renew(); };
+        Keys.PropertyChanged += (_, _) => Dictation.LookAtKeys();
         var was = (Dictation.Works, Dictation.Key);
         Dictation.PropertyChanged += (_, _) => { if (was == (was = (Dictation.Works, Dictation.Key))) return; Keys.Again(); };
     }

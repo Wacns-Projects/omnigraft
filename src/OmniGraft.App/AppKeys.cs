@@ -25,8 +25,6 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
     public static AppKeys Originals { get; } = new(new(), () => { });
 
     private static readonly KeyAction[] all = Enum.GetValues<KeyAction>();
-    /// In the order of the menu.
-    private static readonly KeyAction[] pages = [KeyAction.Accounts, KeyAction.Usage, KeyAction.Conversations, KeyAction.Agents, KeyAction.Subscriptions, KeyAction.Settings];
 
     /// Says what else has a combination in every program, such as "Ctrl+Shift+U is your shortcut key for usage.", or null.
     public Func<KeyCombination, string?> Elsewhere { get; init; } = _ => null;
@@ -55,17 +53,22 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
 
     /// Those that do something now, in the order of the list.
     public IEnumerable<KeyAction> There => all.Where(IsThere);
-    public IEnumerable<KeyAction> Pages => pages.Where(IsThere);
+    /// As they stand in the menu, and then those that are hidden from it.
+    public IEnumerable<KeyAction> Pages => MenuPages.InMenu(settings).Concat(MenuPages.LeftOut(settings)).Select(MenuPages.KeyOf);
+    /// The number that opens the page, whichever is there. 0 for one that isn't in the menu, or is no page.
+    private int NumberOf(KeyAction action) => MenuPages.InMenu(settings).Select(MenuPages.KeyOf).ToList().IndexOf(action) + 1;
+    public static bool IsPage(KeyAction action) => Enum.TryParse<Place>(action.ToString(), out _);
+    public bool IsHiddenPage(KeyAction action) => IsPage(action) && NumberOf(action) == 0;
     private bool IsThere(KeyAction action) => settings.ShowConversations
         || action is not (KeyAction.Conversations or KeyAction.Agents or KeyAction.NextPlace or KeyAction.PreviousPlace or KeyAction.PreviousMessage or KeyAction.NextMessage);
 
-    /// The pages are counted from the top of the menu.
-    public KeyCombination Original(KeyAction action) => KeyCombination.Read(action switch
+    /// The pages are counted from the top of the menu. Null for one that is hidden from it, so that a number always opens what the menu shows there.
+    public KeyCombination? Original(KeyAction action) => KeyCombination.Read(action switch
     {
         KeyAction.Palette => "Ctrl+K", KeyAction.Names => KeyList.Names, KeyAction.Find => "Ctrl+F", KeyAction.Refresh => "F5", KeyAction.CopyMessage => "Ctrl+Shift+C", KeyAction.AddAccount => "Ctrl+N",
         KeyAction.NextPlace => "F3", KeyAction.PreviousPlace => "Shift+F3", KeyAction.PreviousMessage => "Ctrl+Up", KeyAction.NextMessage => "Ctrl+Down",
-        _ => $"Ctrl+{Array.IndexOf([.. Pages], action) + 1}",
-    })!;
+        _ => NumberOf(action) is > 0 and var number ? $"Ctrl+{number}" : "",
+    });
 
     public bool IsChanged(KeyAction action) => settings.Keys.ContainsKey(action.ToString());
     public bool AnyChanged => all.Any(IsChanged);
@@ -126,11 +129,17 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
 
     public string? GoBack(KeyAction action)
     {
-        if (Choose(action, Original(action)) is { } taken) return taken;
+        if (Original(action) is { } original && Choose(action, original) is { } taken) return taken;
         // Chosen by hand before it became the original.
         if (settings.Keys.Remove(action.ToString())) Saved();
         return null;
     }
+
+    /// What becomes of what has a key when it is given up, as a sentence.
+    public string AfterGivingUp(KeyCombination key) => Holder(key) is not { } holder ? ""
+        : Original(holder) is not { } original ? "That page then has no key, as it is hidden from the menu."
+        : original != key && (Elsewhere(original) ?? WhoHas(original)) is not null ? $"That then has no key, as something else has {original}."
+        : "That then goes back to its original key.";
 
     /// Something else gets the key. What had it goes back to its original one, or has none if that is taken.
     public void GiveUp(KeyCombination key) { if (Holder(key) is { } action && GoBack(action) is not null) TakeAway(action); }

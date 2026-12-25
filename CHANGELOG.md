@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.11
+
+- Hide the pages of the menu that you don’t use and put the others in your own order: drag a page, press Alt+Up or Alt+Down on it, right-click it, or go to **Settings > Look > Pages in the menu**. Accounts and Settings always stay. A hidden page still opens with Ctrl+K, which says where to show it again.
+- Ctrl+1 and the next numbers follow the menu as you arranged it. A key you chose yourself for a page stays with it, also while the page is hidden.
+- Group the accounts in the panel by the clock by app, by tag or not at all, and make it roomy or compact, under **Settings > Look > By the clock**.
+  Compact shows one limit for each account, and every other one that is low or used up, with the time it comes back. The rest are under the mouse, and the keyboard and a screen reader reach them too.
+
 ## 0.7.10
 
 - Show OmniGraft from any program with a key of your choice, and hide it with the same key: **Settings > Windows and updates > Shortcut key to show OmniGraft**. Off until you choose one.

@@ -1,0 +1,110 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace OmniGraft.App;
+
+/// What the person can do with the lines of the menu.
+internal partial class MainWindow
+{
+    internal MenuDrag Dragging { get; private set; } = null!;
+
+    /// Every page that can be opened now, those of the menu first.
+    internal IReadOnlyList<MenuPlace> Reachable => [.. MenuPages.InMenu(model.Settings).Concat(MenuPages.LeftOut(model.Settings)).Select(p => all[(int)p])];
+
+    private void StartMenu()
+    {
+        Dragging = new(Menu, place => { Go(place.Place); FocusPlace(place); }, (place, beside, after) => { model.MovePage(place.Place, beside.Place, after); TellPlace(place); });
+        // The list would open the page that only its menu is wanted of.
+        Menu.PreviewMouseRightButtonDown += (_, e) => e.Handled = MenuDrag.LineAt(e.OriginalSource) is not null;
+        Menu.ContextMenuOpening += (_, e) =>
+        {
+            if (MenuDrag.LineAt(e.OriginalSource) is not { } line) return;
+            e.Handled = true;
+            // So that the keyboard is there afterwards, and the keys shown in the menu work on this one.
+            line.Focus();
+            var menu = line.ContextMenu = MenuFor((MenuPlace)line.DataContext);
+            menu.PlacementTarget = line;
+            // The keyboard asks for it without a place.
+            if (e.CursorLeft < 0) menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Center;
+            menu.IsOpen = true;
+        };
+        Menu.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.System || e.SystemKey is not (Key.Up or Key.Down) || Keyboard.Modifiers != ModifierKeys.Alt || MenuDrag.LineAt(e.OriginalSource) is not { DataContext: MenuPlace place }) return;
+            e.Handled = true;
+            MovePlace(place, e.SystemKey == Key.Up);
+        };
+    }
+
+    internal void MovePlace(MenuPlace place, bool up)
+    {
+        if (place.IsLeftOut) { Tell(Menu, $"{place.Label} is hidden from the menu. Settings › Look shows it there again, and then it can be moved"); return; }
+        model.MovePage(place.Place, up, MenuPages.InMenu(model.Settings));
+        FocusPlace(place);
+        TellPlace(place);
+    }
+
+    private void TellPlace(MenuPlace place)
+    {
+        var menu = MenuPages.InMenu(model.Settings).ToList();
+        Tell(Menu, $"{place.Label}: place {menu.IndexOf(place.Place) + 1} of {menu.Count}");
+    }
+
+    /// The line may be made anew, and the keyboard would lose its place.
+    private void FocusPlace(MenuPlace place)
+    {
+        UpdateLayout();
+        (Menu.ItemContainerGenerator.ContainerFromItem(place) as ListBoxItem)?.Focus();
+    }
+
+    internal ContextMenu MenuFor(MenuPlace place)
+    {
+        var menu = new ContextMenu { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
+        var inMenu = MenuPages.InMenu(model.Settings);
+        void Add(string label, string icon, Action does, bool can = true, string keys = "", string? tip = null)
+        {
+            var glyph = new TextBlock { Text = icon };
+            glyph.SetResourceReference(StyleProperty, "Glyph");
+            var item = new MenuItem { Header = label, Icon = glyph, InputGestureText = keys, IsEnabled = can, ToolTip = tip };
+            System.Windows.Automation.AutomationProperties.SetHelpText(item, tip ?? "");
+            item.Click += (_, _) => does();
+            menu.Items.Add(item);
+        }
+        if (place.IsLeftOut) Add("_Show in the menu", "\uE7B3", () => { model.ShowPage(place.Place, true); FocusPlace(place); TellPlace(place); });
+        else
+        {
+            Add("Move _up", "\uE74A", () => MovePlace(place, up: true), inMenu[0] != place.Place, "Alt+Up");
+            Add("Move _down", "\uE74B", () => MovePlace(place, up: false), inMenu[^1] != place.Place, "Alt+Down");
+            if (!MenuPages.Stays(place.Place))
+            {
+                menu.Items.Add(new Separator());
+                Add("_Hide from the menu", "\uED1A", () => HidePlace(place),
+                    // Afterwards there is no line left that could say it.
+                    tip: (model.OpensHidden(place.Place) is { Length: > 0 } key ? $"{key} still opens it, and " : "") + "“Choose pages…” shows it again" + (place.Place == Place.Agents ? ". The menu then doesn’t say how many sessions wait for you" : ""));
+            }
+        }
+        menu.Items.Add(new Separator());
+        Add("_Choose pages…", "\uE713", () => ChoosePages(place.Place));
+        return menu;
+    }
+
+    internal void HidePlace(MenuPlace place)
+    {
+        var line = places.IndexOf(place);
+        // Else its line would only go to the end of the menu, as if nothing had been hidden.
+        var wasOpen = at == place.Place;
+        if (wasOpen) Go(Place.Accounts);
+        model.ShowPage(place.Place, false);
+        FocusPlace(wasOpen ? all[(int)at] : places[Math.Min(line, places.Count - 1)]);
+        Tell(Menu, $"{place.Label} is hidden from the menu. " + (model.OpensHidden(place.Place) is { Length: > 0 } key ? $"{key} still opens it" : "Settings › Look shows it there again") + (wasOpen ? $". {all[(int)at].Label} is open now" : ""));
+    }
+
+    /// Where a hidden page comes back, with the keyboard on the switch of this one.
+    internal void ChoosePages(Place page)
+    {
+        var settings = (SettingsPage)Go(Place.Settings);
+        settings.Go(settings.PagesBox.SettingOf(settings.Look, page));
+    }
+}
