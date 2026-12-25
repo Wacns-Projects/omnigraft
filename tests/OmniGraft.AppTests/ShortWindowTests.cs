@@ -184,7 +184,13 @@ public sealed partial class TokensWindowTests
         dialog.Close();
     });
 
-    [Fact]
+    /// A program can be closed to these tests.
+    private sealed class ClosedAttribute : FactAttribute
+    {
+        public ClosedAttribute() { if (Environment.IsPrivilegedProcess) Skip = "Nothing is closed to an administrator with every right, as GitHub's PC runs tests."; }
+    }
+
+    [Closed]
     public void An_update_waits_for_an_omnigraft_that_Windows_says_nothing_about()
     {
         var folder = Directory.CreateTempSubdirectory("omnigraft closed ");

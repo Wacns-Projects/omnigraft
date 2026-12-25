@@ -232,7 +232,13 @@ public sealed class ShortCommandsRunningTests : IDisposable
 
     [DllImport("advapi32.dll")] private static extern bool SetKernelObjectSecurity(SafeHandle handle, int what, byte[] its);
 
-    [Theory]
+    /// A program can be closed to these tests.
+    private sealed class ClosedAttribute : TheoryAttribute
+    {
+        public ClosedAttribute() { if (Environment.IsPrivilegedProcess) Skip = "Nothing is closed to an administrator with every right, as GitHub's PC runs tests."; }
+    }
+
+    [Closed]
     [InlineData("(A;;0x1000;;;WD)", true)]
     [InlineData("", false)]
     public void ACommandThatWindowsSaysLittleOrNothingAboutCountsAsRunning(string rights, bool isPathTold)
