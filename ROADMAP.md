@@ -54,6 +54,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.6.1 | Ask about your usage | Done |
 | 0.7.0 | Your account list | Done |
 | 0.7.1 | Your terminal | Done |
+| 0.7.2 | Space on the disk | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 49 |
@@ -425,6 +426,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Choose the terminal and the folder**: Pick Command Prompt, Windows Terminal, PowerShell 7 or Windows PowerShell, and the folder each account starts in. The last five folders are offered again. Updates of the commands stay in the Command Prompt.
 - [x] **Extra start options for an account**: Save options, variables and a permission level for each account you added, and see the whole command before you save. No permission level for Antigravity.
 
+## 0.7.2: Space on the disk
+
+- [x] **Storage use and cleanup**: Shows how much space accounts take, by account and by kind, deletes caches, and puts folders of removed accounts into the Recycle Bin when it can take them. Says when a sign-in is still in one.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -487,7 +492,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Choose the settings folder of your usual account** *(partly there)*: Tells the manager that your usual Claude or Codex settings are in another folder.
 - [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
 - [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
-- [ ] **Storage use and cleanup**: Shows how much space accounts take and removes caches, leftover folders and forgotten logins.
+- [ ] **Clean up OmniGraft's own files**: Shows and removes copies and logs that OmniGraft itself keeps, under Settings > Storage.
 - [ ] **Short command for each account**: Lets you type something like claude-work to start that account from any terminal.
 - [ ] **Tie a project folder to an account**: Always uses the right account when you work in a certain folder.
 - [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.

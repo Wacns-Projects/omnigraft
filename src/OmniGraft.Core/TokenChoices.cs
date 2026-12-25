@@ -57,7 +57,7 @@ public sealed record TokenChoices
     {
         try
         {
-            var text = Files.Retry(() => File.ReadAllText(PathIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
+            var text = Files.ReadIfThere(PathIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)) ?? throw new FileNotFoundException();
             var saved = JsonSerializer.Deserialize<TokenChoices>(text, Json);
             if (saved is not { Prices: not null, SameAs: not null, Places: not null } || saved.Prices.Values.Any(p => p is not { IsUsable: true }) || saved.SameAs.Values.Any(n => n is null)
                 || !saved.Places.All(TokenPlaces.IsUsable) || saved.Currency is null || !IsCurrency(saved.Currency) || !FitsRate(saved.Rate)

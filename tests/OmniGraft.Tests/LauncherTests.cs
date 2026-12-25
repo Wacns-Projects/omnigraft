@@ -342,6 +342,10 @@ public sealed class LauncherTests : IDisposable
         Assert.False(start.ContainsKey("OPENAI_API_KEY"));
         Assert.Equal(new SignIn(true, null), SignIn.Read(Account.Default(Provider.ChatGpt)));
         Assert.Equal(_temp.At("claude"), Usage.DefaultClaudeHome);
+        // The app may still use the one in the home folder.
+        Assert.Equal(2, Launcher.UsualCodexHomes.Count);
+        Assert.Equal([codex, .. Launcher.UsualCodexHomes.Skip(1)], Space.UsualOf(Provider.ChatGpt).Homes);
+        Assert.Equal([_temp.At("claude")], Space.UsualOf(Provider.Claude).Homes);
         Assert.Equal(Home, Usage.CodexStart(Extra(Provider.ChatGpt), "codex.exe").Environment["CODEX_HOME"]);
 
         foreach (var other in new[] { _temp.At("omnigraft", "profiles", "chatgpt", "work", "home"), "relative", "" })

@@ -3,7 +3,7 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>Made-up accounts held in memory, one for each state a row can be in.</summary>
-internal class DemoBackend : IBackend
+internal partial class DemoBackend : IBackend
 {
     private readonly Lock gate = new();
     private readonly List<Account> accounts;

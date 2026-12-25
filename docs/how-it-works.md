@@ -493,6 +493,47 @@ Everything else there can be saved. If either file can't be written, both stay a
 - Delete the file afterwards. The Recycle Bin, backups and cloud folders can keep copies of it.
 - If the PC loses power during an import, an account can be listed without its login. Import the file again to add it.
 
+## Storage
+
+**Settings > Storage** measures the folders of all accounts, also of the default ones, and OmniGraft's own folder.
+
+- It starts when you open it, and stops when you leave it or choose **Stop**. When you come back, it starts again if it hadn't finished, or if accounts were added, removed or changed since.
+- Only one thing runs at a time: measuring, choosing and deleting caches, or deleting a folder. The other buttons are off meanwhile, and the page says why.
+- Measuring runs in Windows' background mode, so other programs get the disk first.
+- Every file counts once, by its size on the disk, also one with several names (hard links). What OmniGraft doesn't know is shown as **Other**.
+- Links and mount points are never followed. Folders inside Linux and on other computers aren't looked at, as that could start Linux or wait for a network.
+
+### What can be deleted
+
+Only caches that Chromium makes again by itself. Claude, ChatGPT, Antigravity, Edge and Chrome are all built on it.
+OmniGraft looks for them only in a data folder with Chromium's `Local State` file, and only in these places:
+
+| Folder | Where | What it is | Source |
+|---|---|---|---|
+| `Cache` | Profile, partition | Parts of web pages | `chrome/common/chrome_constants.h` in Chromium |
+| `Shared Dictionary` | Profile, partition | Dictionaries that compress web pages | `content/browser/storage_partition_impl.cc` in Chromium, `clearSharedDictionaryCache` in Electron |
+| `Code Cache` | Profile, partition | Scripts, prepared to start faster | The same file, and `setCodeCachePath` in Electron |
+| `GPUCache`, `DawnWebGPUCache`, `DawnGraphiteCache` | Profile, partition | Prepared graphics | `gpu/ipc/common/gpu_disk_cache_type.cc` in Chromium |
+| `ShaderCache`, `GrShaderCache`, `GraphiteDawnCache` | Data folder | Prepared graphics | `chrome/browser/chrome_content_browser_client.cc` in Chromium, `shell/browser/electron_browser_client.cc` in Electron |
+
+A profile is the data folder itself, `Default` or `Profile 1` and so on. A partition is a folder in its `Partitions`.
+
+- Nothing goes while the app, or the account's own browser, is open. Every installed copy of the app counts. When Windows can't say what is open, for example because the app was started as administrator, nothing goes either.
+- Each cache is renamed first, which Windows refuses while a file in it is in use. So a cache in use stays whole.
+- Right before a cache is emptied, and again for each folder in it, OmniGraft checks that the folder is still in its place and no link leads elsewhere. If not, it stops, gives the caches that aren't emptied their names back, and says so.
+- The account is looked up again first. If it was removed or changed since the measuring, nothing is deleted.
+- Caches are deleted for good. The next start of the app takes longer.
+- Nothing in the folders of Claude Code, Codex and `agy` is deleted: their caches are tiny, not documented, or beside things you added.
+- Folders of other tools that are only read for their limits are measured, but never cleaned.
+
+### Folders of removed accounts
+
+An account that was removed without its files leaves a folder. The page lists those that nothing uses, and says when a sign-in is still in one. They are named by the folder, as an account keeps its folder when you rename it. In use are the folders of all accounts, those of the apps' own accounts, added folders, and where `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `CODEX_ELECTRON_USER_DATA_PATH` lead, for OmniGraft itself or as saved in Windows. This is checked again right before one is deleted.
+
+- **Delete…** puts the folder into the Recycle Bin, or leaves it as it was. In the bin its name ends in `.1`. Links to your own folders, which accounts of Antigravity have, are taken out first, and what they lead to stays.
+- One with paths too long for the Recycle Bin (over 240 characters) can't be deleted here. Open the folder to do it yourself.
+- When it can't be told which folders are in use, none is listed. That is so when the list of accounts is missing or can't be read, when one of these variables holds no full path, or when an account or OmniGraft's own folder is on a network.
+
 ## Subscriptions
 
 **Subscriptions** is a list you type in yourself: a name, a price, whether it is paid each month or

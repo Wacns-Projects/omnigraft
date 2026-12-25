@@ -127,7 +127,10 @@ public sealed class HookCallTests
         {
             its.Kill(entireProcessTree: true);
             await its.WaitForExitAsync();
-            Files.DeleteTree(folder);
+            // Windows can hold a program for a moment after it has ended.
+            for (var waited = Stopwatch.StartNew(); ; await Task.Delay(100))
+                try { Files.DeleteTree(folder); break; }
+                catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && waited.Elapsed < TimeSpan.FromSeconds(30)) { }
         }
     }
 }

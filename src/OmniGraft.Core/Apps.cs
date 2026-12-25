@@ -11,7 +11,7 @@ public static class Apps
     public sealed record Desktop(string Exe, string? AppUserModelId);
 
     internal static readonly string[] ClaudeFamilies = ["Claude_pzs8sxrjxfjjc", "AnthropicPBC.Claude_fnn82j28hfe8t"];
-    private static readonly string[] ChatGptFamilies = ["OpenAI.Codex_2p2nqsd0c76g0"];
+    internal static readonly string[] ChatGptFamilies = ["OpenAI.Codex_2p2nqsd0c76g0"];
 
     // Windows works these folders out from USERPROFILE, which is an account's own folder
     // when OmniGraft is started from inside an Antigravity account.

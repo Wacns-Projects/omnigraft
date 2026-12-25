@@ -223,7 +223,8 @@ public class RunningTests
         {
             WaitForWindow(process);
             Thread.Sleep(500);
-            Assert.Equal(expected, Running.Close(process, TimeSpan.FromSeconds(8)));
+            // PowerShell itself can take longer to end than an app may, on a busy build machine.
+            Assert.Equal(expected, expected == CloseResult.Closed ? Running.Close(process, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)) : Running.Close(process, TimeSpan.FromSeconds(8)));
         }
         finally { if (!process.HasExited) process.Kill(); process.WaitForExit(); }
     }

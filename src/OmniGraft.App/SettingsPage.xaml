@@ -374,6 +374,9 @@
             </local:SettingLine>
           </local:SettingCard>
         </local:SettingCategory>
+        <local:SettingCategory x:Name="Storage" Title="Storage" Icon="&#xEDA2;">
+          <local:StorageBox x:Name="StoragePart" DataContext="{Binding Storage}" />
+        </local:SettingCategory>
         <local:SettingCategory x:Name="WindowsAndUpdates" Title="Windows and updates" Icon="&#xE977;">
           <local:SettingCard Heading="Windows">
             <local:SettingLine Text="_Start with Windows">

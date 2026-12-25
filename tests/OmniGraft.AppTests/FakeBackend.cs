@@ -430,6 +430,16 @@ internal sealed class FakeBackend : IBackend
     public Func<Chat, Account?> Lister { get; set; } = _ => null;
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => Lister;
     public void ShowFolder(Account account) => throw new NotSupportedException();
+    /// Runs on another thread.
+    public Func<IReadOnlyList<Account>, IProgress<SpaceReport>, CancellationToken, SpaceReport> Measuring { get; set; } = (_, _, _) => new([], SpaceUse.None, [], true, default);
+    public SpaceReport MeasureSpace(IReadOnlyList<Account> accounts, IProgress<SpaceReport> progress, CancellationToken cancel) => Measuring(accounts, progress, cancel);
+    public List<string> Cleaned { get; } = [];
+    public Func<Account, CleanResult> Cleaning { get; set; } = _ => new(0, 0, []);
+    public CleanResult DeleteCaches(Account account) { Cleaned.Add(account.Name); return Cleaning(account); }
+    public List<string> Recycled { get; } = [];
+    public Exception? RecycleProblem { get; set; }
+    public void ShowLeftFolder(string folder) => throw new GraftException("The folder is missing.");
+    public void RecycleLeft(string folder) { if (RecycleProblem is { } e) throw e; Recycled.Add(folder); }
     public Func<Account, StatusLineSetup?> StatusLines { get; set; } = _ => null;
     public StatusLineSetup? StatusLineOf(Account account) => StatusLines(account);
     public void ShowStatusLineFile(Account account) => throw new GraftException("The folder isn’t there yet.");

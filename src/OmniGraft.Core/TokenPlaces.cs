@@ -16,7 +16,7 @@ public static class TokenPlaces
     internal static bool HasDrive(string path) =>
         path.Length > 2 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '\\' or '/' && !path.Contains('\0');
 
-    private static bool IsLocal(string path) => HasDrive(path) && new DriveInfo(path[..1]).DriveType != DriveType.Network;
+    internal static bool IsLocal(string path) => HasDrive(path) && new DriveInfo(path[..1]).DriveType != DriveType.Network;
 
     /// Such as on a drive that isn't connected, or in a Linux that doesn't run. What was counted of it before still holds. This can take a moment.
     public static bool IsGone(Account account) => (account.IsPlace || account.LimitsOnly)

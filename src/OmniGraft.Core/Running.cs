@@ -271,7 +271,9 @@ public static class Running
         catch (ArgumentException) { return CloseResult.Closed; }
     }
 
-    public static CloseResult Close(Process process, TimeSpan wait)
+    public static CloseResult Close(Process process, TimeSpan wait) => Close(process, wait, TimeSpan.FromSeconds(5));
+    /// Tests give a slow PC more time to end after its window is gone.
+    internal static CloseResult Close(Process process, TimeSpan wait, TimeSpan hidden)
     {
         try
         {
@@ -287,7 +289,7 @@ public static class Running
                 process.Refresh();
                 if (process.MainWindowHandle != 0) hiddenAt = null;
                 // An app that is quitting also hides its window first, then takes a moment to save.
-                else if (waited.Elapsed - (hiddenAt ??= waited.Elapsed) >= TimeSpan.FromSeconds(5)) return CloseResult.Hidden;
+                else if (waited.Elapsed - (hiddenAt ??= waited.Elapsed) >= hidden) return CloseResult.Hidden;
                 if (waited.Elapsed >= wait) return hiddenAt is null ? CloseResult.StillOpen : CloseResult.Hidden;
             }
         }

@@ -39,7 +39,7 @@ public sealed partial class TokensWindowTests
         {
             var (window, page, _) = await Settings(width);
             var all = page.Categories.Children.Cast<SettingCategory>().ToList();
-            Assert.Equal(["Look", "Limits", "Notifications", "Conversations", "Agents", "Dictation", "Accounts and files", "Windows and updates"], all.Select(c => c.Title));
+            Assert.Equal(["Look", "Limits", "Notifications", "Conversations", "Agents", "Dictation", "Accounts and files", "Storage", "Windows and updates"], all.Select(c => c.Title));
             Assert.Same(page.Look, page.Category);
             foreach (var category in all)
             {
