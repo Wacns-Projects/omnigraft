@@ -274,6 +274,31 @@ public sealed class SeveralWorkTests
     }
 
     [Fact]
+    public async Task One_that_leaves_the_list_while_it_closes_is_not_opened_again()
+    {
+        var (backend, model, rows) = await Make("second");
+        var started = new List<string>();
+        backend.Launching = a => started.Add(a.Name);
+        backend.Lingers.Add("second");
+        var row = rows(["second"])[0];
+        Func<string>? refused = null;
+        model.Several.Wait = async () =>
+        {
+            // Nobody else may touch it between closing and opening. A command can still take it from the list.
+            Assert.True(row.Busy);
+            refused = await model.ForgetOneAsync(row);
+            backend.Lingers.Clear();
+            backend.Open.Remove("second");
+            backend.ChatGpts.Remove("second");
+        };
+        await model.Several.EndAsync([row], restarts: true, _ => true);
+        Assert.Contains("being opened or closed", refused?.Invoke());
+        Assert.Empty(started);
+        Assert.EndsWith("it was closed. It isn’t in the list any more, so it wasn’t started again.", model.Several.Newest);
+        Assert.False(row.Busy);
+    }
+
+    [Fact]
     public async Task Quitting_finishes_the_account_in_hand_and_leaves_the_others()
     {
         var (backend, model, rows) = await Make("work", "new", "second");

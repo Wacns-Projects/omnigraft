@@ -39,14 +39,16 @@ internal sealed partial class MainModel
         finally { (row.Closes, row.Busy) = (false, false); }
     }
 
-    private static readonly Func<string> StillOpen = () => "it is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.";
-
-    internal async Task<Func<string>?> CloseOneAsync(AccountRow row) => row.Busy ? AtWork : await EndAsync(row) switch
+    private async Task<Func<string>?> CloseNowAsync(AccountRow row) => await EndAsync(row) switch
     {
         (_, { } e) => () => Problem.Describe(e, "it couldn’t be closed."),
         (CloseResult.StillOpen, _) => StillOpen,
         _ => null,
     };
+
+    private static readonly Func<string> StillOpen = () => "it is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.";
+
+    internal async Task<Func<string>?> CloseOneAsync(AccountRow row) => row.Busy ? AtWork : await CloseNowAsync(row);
 
     /// Closes it and opens it again. One that is still there would only be brought forward, so Windows is asked first whether it has ended.
     /// Together are the accounts that were open just before, beside which it may open again without a question.
@@ -55,16 +57,26 @@ internal sealed partial class MainModel
         if (row.Busy) return AtWork;
         // The person can have closed it since they were asked.
         if (await IsOpenAsync(row) == false) return () => "it was closed already, so it wasn’t started.";
-        if (await CloseOneAsync(row) is { } problem) return problem == AtWork ? problem : () => problem() + " It wasn’t started again.";
-        for (var i = 0; ; i++)
+        if (row.Busy) return AtWork;
+        try
         {
-            var isOpen = await IsOpenAsync(row);
-            if (isOpen == false) break;
-            if (i == 4) return () => isOpen == true ? "it is still open, so it wasn’t started again." : "Windows doesn’t say whether it has closed, so it wasn’t started again.";
-            await wait();
+            if (await CloseNowAsync(row) is { } problem) return () => problem() + " It wasn’t started again.";
+            // Until it is open again, nobody may remove, rename or open it here.
+            row.Busy = true;
+            for (var i = 0; ; i++)
+            {
+                var isOpen = await IsOpenAsync(row);
+                if (isOpen == false) break;
+                if (i == 4) return () => isOpen == true ? "it is still open, so it wasn’t started again." : "Windows doesn’t say whether it has closed, so it wasn’t started again.";
+                await wait();
+            }
+            row.IsOpen = false;
+            // A command can have removed it meanwhile, and opening would make its folder again.
+            await LoadAsync();
+            if (!AllRows.Contains(row)) return () => "it was closed. It isn’t in the list any more, so it wasn’t started again.";
+            return await OpenNowAsync(row, together) is { } failed ? () => "it was closed. " + SeveralWork.Capital(failed()) : null;
         }
-        row.IsOpen = false;
-        return await OpenOneAsync(row, together) is { } failed ? () => "it was closed. " + SeveralWork.Capital(failed()) : null;
+        finally { row.Busy = false; }
     }
 
     /// Null when Windows doesn't say.
@@ -78,6 +90,12 @@ internal sealed partial class MainModel
     {
         if (row.Busy) return AtWork;
         row.Busy = true;
+        try { return await OpenNowAsync(row, together); }
+        finally { row.Busy = false; }
+    }
+
+    private async Task<Func<string>?> OpenNowAsync(AccountRow row, IReadOnlyList<Account>? together)
+    {
         try
         {
             if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return () => "it stays closed, as you chose.";
@@ -86,7 +104,6 @@ internal sealed partial class MainModel
             return null;
         }
         catch (Exception e) { return () => Problem.Describe(e, "it couldn’t be opened."); }
-        finally { row.Busy = false; }
     }
 
     /// What to know about an account that opens, once for each.
