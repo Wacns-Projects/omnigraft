@@ -38,5 +38,9 @@ internal sealed partial class LiveBackend
     public Checkup CheckUp() => Checkup.Of(store);
     public bool FromSetup => updates.IsInstalled;
     public void OpenPage(string page) => News.OpenPage(page);
-    public CleanResult DeleteOwn(IReadOnlyCollection<OwnKind> kinds) => new Space(store).CleanOwn(kinds);
+    public CleanResult DeleteOwn(IReadOnlyCollection<OwnKind> kinds) 
+    {
+        try { return new Space(store).CleanOwn(kinds); }
+        finally { if (kinds.Contains(OwnKind.Logs)) problems.Forget(); }
+    }
 }

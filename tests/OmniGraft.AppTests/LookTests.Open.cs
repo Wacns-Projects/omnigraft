@@ -260,6 +260,30 @@ public sealed partial class LookTests
         foreach (var dialog in dialogs) dialog.Close();
     });
 
+    [Fact]
+    public void An_open_report_follows_the_zoom_and_keeps_its_buttons_on_the_screen() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        TextSize.Scale = 1;
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        model.Zoom = 200;
+        var room = SystemParameters.WorkArea;
+        var report = new ReportDialog(model) { WindowStartupLocation = WindowStartupLocation.Manual, ShowActivated = false };
+        report.Show();
+        await report.Looked;
+        foreach (var zoom in new[] { 200, 100, 150 })
+        {
+            model.Zoom = zoom;
+            await Idle(report);
+            Assert.Equal((zoom / 100.0, Math.Min(5.2 * zoom, room.Width)), (((ScaleTransform)report.Root.LayoutTransform).ScaleX, report.Width));
+            Assert.InRange(report.ActualHeight, 200, room.Height);
+            var end = report.CloseButton.TranslatePoint(new(0, report.CloseButton.ActualHeight), report);
+            Assert.InRange(end.Y, 0, report.ActualHeight);
+        }
+        report.Close();
+        model.Zoom = 100;
+    });
+
     /// The screen says another scale than the window has, as when most of a new one lies on the next screen.
     [Theory]
     [InlineData(true)]

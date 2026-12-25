@@ -27,7 +27,7 @@ public sealed partial class TokensWindowTests
         Messages.Listen();
     }
 
-    private static async Task<(PageWindow Window, SettingsPage Page, MainModel Model)> SettingsOf(IBackend backend, Func<SettingsPage, SettingCategory> category)
+    internal static async Task<(PageWindow Window, SettingsPage Page, MainModel Model)> SettingsOf(IBackend backend, Func<SettingsPage, SettingCategory> category)
     {
         var model = new MainModel(backend, () => AppTests.Now);
         await model.LoadAsync();
@@ -502,6 +502,13 @@ public sealed partial class TokensWindowTests
         await Idle(dialog);
         Assert.Equal("Copied.", dialog.Status.Text);
         Assert.True(InSight(dialog.Status, dialog.Scroller), "Copied");
+        backend.LogLines.Add("2026-12-25 10:00:00  app  started");
+        dialog.Scroller.ScrollToTop();
+        await Idle(dialog);
+        dialog.LogBox.IsChecked = true;
+        await Until(dialog, () => dialog.Status.Text.StartsWith("Added 1 line"));
+        await Idle(dialog);
+        Assert.True(InSight(dialog.Status, dialog.Scroller), "Added");
         backend.ShowProblem = new System.ComponentModel.Win32Exception(2, @"An error occurred trying to start process 'https://x' with working directory 'C:\Users\jane'.");
         dialog.Scroller.ScrollToTop();
         Press(dialog.IssueButton);

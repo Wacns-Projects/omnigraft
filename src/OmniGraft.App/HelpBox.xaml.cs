@@ -15,10 +15,18 @@ internal partial class HelpBox : UserControl
     {
         InitializeComponent();
         Show = window => { window.Owner = Window.GetWindow(this); window.ShowDialog(); };
-        IsVisibleChanged += (_, _) => { if (!IsVisible) ProjectText.Text = ""; };
+        // Both ways, as an answer can come after the person went to another category.
+        IsVisibleChanged += (_, _) => ProjectText.Text = LogProblem.Text = "";
     }
 
     private MainModel Model => (MainModel)DataContext;
+
+    private async void ShowLog(object sender, RoutedEventArgs e)
+    {
+        LogProblem.Text = "";
+        LogProblem.Text = await Model.ShowLogFolderAsync();
+        if (LogProblem.Text.Length > 0) MainWindow.Announce(LogProblem);
+    }
 
     private void ShowReport(object sender, RoutedEventArgs e) => Show(new ReportDialog(Model));
     private void ShowNews(object sender, RoutedEventArgs e) => Show(new NewsWindow(Model));

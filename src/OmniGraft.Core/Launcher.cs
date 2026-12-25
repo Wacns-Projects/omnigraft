@@ -221,42 +221,10 @@ public static class Launcher
     [DllImport("kernel32.dll")] private static extern nint GetStdHandle(int which);
     [DllImport("kernel32.dll")] private static extern bool SetHandleInformation(nint handle, uint mask, uint flags);
 
-    // These choose who pays or where requests go. The rest of the family are preferences.
-    private static readonly string[] ClaudeKeys =
-        ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_OAUTH_TOKEN"];
-
-    /// What to know before opening an account, or null. Windows starts a packaged Claude with
-    /// the person's saved variables, which can't be taken out as they are for the other apps.
+    /// What to know before opening an account, or null. Windows starts a packaged Claude with the person's saved variables,
+    /// but its app doesn't sign in with a key in them: https://code.claude.com/docs/en/authentication
     public static string? Warning(Account account) =>
-        account.Provider == Provider.Claude && !account.IsDefault && Apps.FindDesktop(Provider.Claude)?.AppUserModelId is not null
-            ? KeyWarning(SavedVariables())
-            : account is { IsDefault: false, Provider: Provider.ChatGpt } ? CodexSandbox.Warning(account.HomeDir!, DefaultCodexHome) : null;
-
-    internal static string? KeyWarning(IEnumerable<string> saved)
-    {
-        var found = ClaudeKeys.Intersect(saved, StringComparer.OrdinalIgnoreCase).ToList();
-        return found.Count == 0 ? null
-            : $"Windows has {string.Join(" and ", found)} saved for every program. Claude Code inside this Claude may use "
-                + "that instead of the account. To prevent that, delete it in Windows' environment variable settings.";
-    }
-
-    /// Names only: the values can be secret.
-    private static IEnumerable<string> SavedVariables()
-    {
-        foreach (var (root, path) in new[] { (Registry.CurrentUser, "Environment"),
-                     (Registry.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment") })
-        {
-            string[] names = [];
-            try
-            {
-                using var key = root.OpenSubKey(path);
-                names = key?.GetValueNames() ?? [];
-            }
-            // Not a reason to keep the account from opening.
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
-            foreach (var name in names) yield return name;
-        }
-    }
+        account is { IsDefault: false, Provider: Provider.ChatGpt } ? CodexSandbox.Warning(account.HomeDir!, DefaultCodexHome) : null;
 
     /// The arguments as the single string that activation takes.
     public static string ActivationArguments(LaunchPlan plan) => string.Join(' ', plan.Arguments.Select(Quoted));

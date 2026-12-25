@@ -22,7 +22,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       limits.json                         the last limits that were read
       history\                            past limits of each account, in percent, for 90 days
       notices.jsonl                       the last notifications, for about 30 days and at most 200, unless you turn that off
-      usage-log.txt                       a log of usage checks, only if you turn it on
+      log.txt, log.old.txt                the log for problems, up to 1 MB together, unless you turn it off
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       tokens\                             token counts, without any text
       hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
@@ -169,8 +169,12 @@ The Claude app has its own sign-in: open the account and sign in there.
 These are removed when OmniGraft starts an extra account, or a desktop app, because
 they could answer for the wrong account. This does not cover a desktop app that
 Windows itself has to start, which is Claude installed as a Windows package and the
-`default` ChatGPT. Those get the variables saved for your PC. OmniGraft warns you
-before it opens an extra Claude account if one of them is a key or an address.
+`default` ChatGPT. Those get the variables saved for your PC. By
+[its documentation](https://code.claude.com/docs/en/authentication) the Claude app
+doesn't use `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL`, unless
+it is set up for another provider. It says nothing of `CLAUDE_CODE_OAUTH_TOKEN` and
+`ANTHROPIC_CUSTOM_HEADERS`.
+[Checking for problems](#checking-for-problems) names what is saved.
 
 - Variables that begin with `ANTHROPIC_`, `OPENAI_`, `GEMINI_`, `GOOGLE_GEMINI_`,
   `CLAUDE_`, `CODEX_`, `AGY_`, `ANTIGRAVITY_` or `JETSKI_`. These hold API keys, but
@@ -236,6 +240,7 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
   **Once a day** and **Once a week** count from the last answer, also over a restart, and ask nothing in between. A check without an answer is tried again after 15 minutes.
   A time in `settings.json` that is still to come, as after a wrong clock, doesn't count. **Only when I ask** leaves it to the button.
   A version that was found and is neither installed nor skipped is offered again at each start, whatever you chose, and nobody is asked for that.
+- **If your settings can't be read when OmniGraft starts**, or the file is damaged, it doesn't know what you chose. It then checks for updates only when you ask, and downloads none by itself, until you choose otherwise or open it again. This is not saved.
 - **Before every install OmniGraft asks GitHub anew**, when you choose **Install and restart** or **Restart now**, because the version can be withdrawn, replaced or have a successor since the last check. What is there already isn't downloaded again.
   If another version is out by then, nothing is installed: it is offered in place of the first, with its own **What's new** and **Skip this version**, and waits for you to choose it. The same version with other contents is downloaded again and installed.
   Without an answer from GitHub, a download that is there and fits the last answer since OmniGraft started is still installed.
@@ -503,6 +508,33 @@ What is copied has `%USERPROFILE%` in place of your user folder, so that your Wi
 Windows' own list of startup apps can turn OmniGraft off, and then **Start with Windows** alone does nothing. OmniGraft reads that from `StartupApproved\Run` in the registry of your user and says so below the switch, with a button to the list. It never changes that value.
 Microsoft doesn't describe the value. OmniGraft says something only when it is the one that Windows is known to write when an entry is turned off.
 
+### Checking for problems
+
+**Settings > Help and about > Check for problems** looks for what keeps OmniGraft or your accounts from working. `omnigraft doctor` makes the same check and says the same, except that it has a short code for an account and only the name of a file, unless you add `--names`. It runs only when you start it, and it repairs nothing: each finding has one next step, such as a button to a page of Windows.
+
+- **Apps:** which apps and commands are there. One that is missing needs you only if you added accounts of it. If only its command is there, that is worth knowing then. A `codex` that a removed ChatGPT app left behind doesn't count.
+- **OmniGraft's files:** whether the list of accounts, the settings, the terminal options and the other lists can be read, and if not, whether they are damaged, in use or closed to you.
+- **The disk:** whether less than 1 GB, or less than 200 MB, is free where OmniGraft keeps its files.
+- **Saved keys:** what stands in for a sign-in or changes where requests go, set for you, for everybody on the PC or only for this start of OmniGraft. It uses the names only, and leaves out those with nothing in them.
+  - Claude Code: `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID` together with `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_BASE_URL` and `ANTHROPIC_CUSTOM_HEADERS`. Also the switches for a cloud provider that aren't off: `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, `_ANTHROPIC_AWS`, `_ANTHROPIC_GOOGLE_CLOUD` and `_MANTLE`. What a company usually sets up is named, and you aren't told to delete it.
+  - Codex: `CODEX_API_KEY`, which counts in runs that ask nothing, such as `codex exec`, and `CODEX_ACCESS_TOKEN`. Codex doesn't sign in with `OPENAI_API_KEY`, so that one isn't mentioned.
+  - The same names and an `apiKeyHelper` in the settings of Claude Code: the `settings.json` of each account, and [those of an organisation](https://code.claude.com/docs/en/managed-settings) in `remote-settings.json`, in Program Files and in the registry. Settings inside a project aren't looked at. Accounts inside Linux are left out, as looking would start it.
+- **The internet:** it asks the addresses that OmniGraft also uses for [faults](#faults-of-the-services) and updates, on `status.claude.com`, `status.openai.com` and `github.com`, once each and without a sign-in. This also happens when you turned those off. The servers of your accounts aren't asked. A proxy is mentioned, never its address: that of the environment variable `HTTPS_PROXY` or `ALL_PROXY` if one is set, as Windows' own setting doesn't count then. With only `HTTP_PROXY`, OmniGraft uses no proxy, and says so without a connection. An answer that OmniGraft can't use, such as the page of a network that blocks the site, is worth knowing, but shows that there is a connection.
+- **The clock:** whether it is more than 5 minutes off, by the time in those answers.
+- **The start with Windows:** whether Windows blocks it.
+
+The checks run beside each other. One that takes over 15 seconds is given up, and the others are shown. `omnigraft doctor` ends with 1 when something needs you, also without a connection.
+
+### The log for problems
+
+OmniGraft writes down what went wrong in `log.txt`. **Settings > Help and about > Write down in a log** chooses how much: nothing, problems, also what you did (such as opening or adding an account, and updates), or also every usage check. If `settings.json` is there but can't be read, nothing is written down. OmniGraft replaces that file only if it is damaged. If it was in use or closed to you at the start, OmniGraft uses the original settings, hides names and emails, and says so above the settings. It also doesn't look for updates or download them until you ask or choose so. What you change is then added to your own ones as soon as the file can be read, and the rest of the file stays. Your own settings count again after you quit OmniGraft and open it again. The command goes by the same choice and writes only problems and its health checks.
+
+A line holds the time, whether the app or the command wrote it, what happened, the app it was about, a short code for the account, and for an error its kind, its number and the names of the parts of OmniGraft's code it came from. It never holds the text of an error, as that can have a folder or a name in it. So there are no names, emails, folders, sign-ins or conversations in the log.
+
+What goes wrong in the same way again and again is one line with how often and since when. The time in front of it is that of the last one. Usage checks that worked are each a line of their own.
+
+At 500 KB the file becomes `log.old.txt`, in place of the one before. If that one can't be written, only the newest 250 KB stay. What can't be written, for example on a full disk, is left out without a message. If you kept the log of usage checks from before, everything is written down as you had it, and `usage-log.txt`, which does have names of accounts in it, stays until you delete it under **Settings > Storage**.
+
 ### Reporting a problem
 
 **Settings > Help and about > Report a problem** shows a report before you share it. It is built only from a fixed list of versions, numbers and yes or no:
@@ -511,8 +543,10 @@ Microsoft doesn't describe the value. OmniGraft says something only when it is t
 - For each app: whether the app and the command are there, their versions, an update that waits, how many accounts there are and for how many the last usage check failed. When the list of accounts can't be read, it says "not known".
 - Whether the list of accounts can be read, which browser is used for accounts on the web, and whether OmniGraft starts with Windows.
 
-No text from a file, a folder, a notification or a service gets in, so there are no names, emails, paths, sign-ins or conversations in it. Of a version only its numbers are taken.
-You can copy the report, save it, or open a new issue on GitHub in your browser with the report filled in. The report is then in the address of that page, so GitHub gets it when the page opens, and everybody can read it once you post it. OmniGraft itself sends nothing. If the address would be over 2,000 characters, the report is left out and you paste it. If the page doesn't open, copy the report and paste it into a new issue yourself.
+**Add the last lines of the log** puts up to 20 of them at the end, and you see them before you share anything. Lines that OmniGraft didn't write itself are left out.
+
+No other text from a file, a folder, a notification or a service gets in, so there are no names, emails, paths, sign-ins or conversations in it. Of a version only its numbers are taken.
+You can copy the report, save it, or open a new issue on GitHub in your browser with the report filled in. The report is then in the address of that page, so GitHub gets it when the page opens, and everybody can read it once you post it. OmniGraft itself sends nothing. If the address would be over 2,000 characters, the report is left out, OmniGraft says so, and you paste it. If the page doesn't open, copy the report and paste it into a new issue yourself.
 
 ### Faults of the services
 
@@ -665,6 +699,9 @@ The label **Most left** is in the list then.
 email addresses. **Ctrl+Shift+H** in the main window, unless you chose another key, or the command in the list that **Ctrl+K** opens, hides names, and pressed again goes back to the choice you had. In any other window, use
 **Hide names and emails** in the menu of the icon by the clock, which does the same. If you hid that line from the menu, the key, the list and Settings are left.
 
+If your settings can't be read when OmniGraft starts, it can't know your choice, so names and emails are hidden. This is not saved. You can show them by hand; the first time, emails stay hidden until you choose
+**Show names and emails** in Settings. Otherwise your own choice counts again after you quit OmniGraft and open it again. If the file was damaged, that is the original one, which shows both.
+
 With names hidden:
 
 - Every account gets a neutral name, such as "Claude 2", and keeps it until OmniGraft is closed. The app's own account stays "Default".
@@ -682,7 +719,7 @@ With names hidden:
   never has a name, whether names are hidden or not.
 - When an update waits for a short command that is running, OmniGraft says "A short command" and not which one.
 - **What stays readable:** what is said in a conversation, what an agent did or asks you to allow, a name inside a longer word of a title, an account called
-  "a" or "i" in a title, files you save or export, `omnigraft` on the command line, the usage log, what your own command for limits is told, and the
+  "a" or "i" in a title, files you save or export, `omnigraft` on the command line, what your own command for limits is told, and the
   windows, shortcuts and taskbar buttons of the apps. A notification that Windows shows already stays as it is.
 
 If you had email addresses hidden before there were three choices, still only those are hidden. Version 0.7.4 and older know only that choice, so they show
@@ -764,7 +801,7 @@ An account that was removed without its files leaves a folder. The page lists th
 
 At the end of the page, one line says how much OmniGraft keeps in its own folder and how much of it can be deleted. **Show…** opens the list by kind. Only two kinds can be chosen and deleted there, and none is chosen at first:
 
-- **Logs of usage checks**: `usage-log.txt` and `usage-log.old.txt`.
+- **Logs**: `log.txt` and `log.old.txt`, and `usage-log.txt` and `usage-log.old.txt` from earlier versions.
 - **Leftovers**: files that OmniGraft was writing when it or the PC stopped. They end in 32 letters and digits and `.tmp`, are at least a day old, and are in the folder itself, `tokens`, `history` or `checks`.
 
 They are deleted for good. Links are not followed, and a file in use stays. Kept, deleted and exported conversations, counted tokens, accounts, settings and backups are only shown, because they can be the only copy. The past notifications are only shown as well: **Settings > Notifications** has **Show…** and **Clear list…** for them. So is every file that OmniGraft doesn't know, and every folder of an account that can't be matched to the list of accounts, for example because that list can't be read.

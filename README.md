@@ -224,7 +224,7 @@ letters, digits, `-` and `_`.
 | `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
 | `omnigraft commands` | Lists every copy of `claude`, `codex` and `agy`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
 | `omnigraft status` | Shows whether Anthropic or OpenAI reports a fault. Add `--json` for other programs |
-| `omnigraft doctor` | Checks what is installed and what OmniGraft can find |
+| `omnigraft doctor [--names]` | Checks what is installed, looks for problems and says what to do about them. Names of accounts and your user folder show only with `--names` |
 | `omnigraft help` | Shows every command and option |
 
 ## What each account keeps to itself
@@ -235,11 +235,13 @@ letters, digits, `-` and `_`.
 | ChatGPT | Its data folder and its Codex folder | The same Codex folder as the desktop app | Your project folders |
 | Antigravity | Its data folder, a home folder and a sign-in file | The same home folder and sign-in file | `.ssh`, git and npm settings, cloud and build tool folders, Desktop, Documents and Downloads |
 
-API keys set in your environment, such as `OPENAI_API_KEY`, are not passed to
-extra accounts, because they would be used instead of the account you chose. The
-exception is Claude installed as a Windows package: Windows starts it with the
-variables saved for your PC, so Claude Code inside it may use a saved
-`ANTHROPIC_API_KEY`. OmniGraft warns you when it finds one.
+API keys set in your environment, such as `ANTHROPIC_API_KEY`, are not passed to
+extra accounts, because some of them would be used instead of the account you chose.
+The exception is Claude installed as a Windows package: Windows starts it with the
+variables saved for your PC. By [its documentation](https://code.claude.com/docs/en/authentication)
+the Claude app signs in with your account and doesn't use a saved `ANTHROPIC_API_KEY`
+or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
+**Settings > Help and about > Check for problems** names what is saved.
 
 [How it works](docs/how-it-works.md) has the details.
 
@@ -298,6 +300,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
 - To show faults of the services, it reads the public pages `status.claude.com` and `status.openai.com`, at most every 10 minutes and only while
   the list of accounts is on screen and has an account of that app. No sign-in and nothing about you or your accounts is sent; as with any page, its
   maker sees your IP address. This is on at first. Turn it off under **Settings > Limits > Faults of the services**.
+  The health check asks these two pages and GitHub once each time you start it, to see whether the internet works.
   `omnigraft status` also reads them, each time you run it, whatever is chosen there.
 - **Dictation** is off until you turn it on. It needs a speech model, a file of 60 or 190 MB, which OmniGraft downloads from
   `huggingface.co` only when you choose **Download**. That site, and any server it hands the download on to, sees your IP address, as with any download, and nothing about you or your
@@ -330,7 +333,7 @@ variables saved for your PC, so Claude Code inside it may use a saved
   removed once a day while OmniGraft runs. A line holds the time,
   the limit's name, the percentage left, when it resets, which sign-in was used and a short code
   that tells people, workspaces and organisations apart without naming them. You can clear them for each account,
-  turn this off in **Settings**, or remove that folder to erase them all. A log of usage checks is kept only if you turn it on. `.omnigraft\checks` holds
+  turn this off in **Settings**, or remove that folder to erase them all. A log of problems, without names, emails or folders, is in `.omnigraft\log.txt`, and you can turn it off. `.omnigraft\checks` holds
   when each account was last asked for, how long it is left alone and how often in a row the
   service asked for that, so that the app and the command together read it at most once a minute.
   Entries signed in to the same ChatGPT account have such a file together. It is named by a code

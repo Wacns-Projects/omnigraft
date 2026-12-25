@@ -46,7 +46,10 @@ public static class Apps
         _ => Path.Combine(Local, "agy", "bin", "agy.exe"),
     };
 
-    public static string? FindCli(Provider provider)
+    public static string? FindCli(Provider provider) => FindCli(provider, appInstalled: true);
+
+    /// Without its app, a command that only the app brought isn't an installed one: that copy was left behind and never updates.
+    internal static string? FindCli(Provider provider, bool appInstalled)
     {
         var exe = CliName(provider) + ".exe";
         var known = OwnPlace(provider);
@@ -56,7 +59,7 @@ public static class Apps
             // A relative entry would run whatever is in the current folder.
             .Where(Path.IsPathFullyQualified).Select(folder =>
                 Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider switch { Provider.ChatGpt => CodexOfNpm(folder), Provider.Claude => ClaudeOfNpm(folder), _ => null })
-            .FirstOrDefault(found => found is not null) ?? (provider == Provider.ChatGpt ? CodexOfTheApp(exe) : null);
+            .FirstOrDefault(found => found is not null) ?? (provider == Provider.ChatGpt && appInstalled ? CodexOfTheApp(exe) : null);
     }
 
     /// The app's own goes first here: the app saved the sign-in, and an installed command can be too old for it.

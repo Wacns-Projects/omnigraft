@@ -67,10 +67,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.12 | Your colours, size and clock | Done |
 | 0.7.13 | Your menu by the clock | Done |
 | 0.7.14 | Your choice of updates | Done |
+| 0.7.15 | Finding what is wrong | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 29 |
+| 0.8 | The app itself | 27 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -510,6 +511,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **More choices for updates**: Cancel a download, skip a version and take that back, and choose how often to check: every 15 minutes, once a day, once a week or only when you ask.
 
+## 0.7.15: Finding what is wrong
+
+- [x] **Health check with suggested fixes**: Checks installed apps, OmniGraft's files, the disk, conflicting saved keys, the clock and the internet connection, in the window and with `omnigraft doctor`, and says one next step for each. It repairs nothing by itself.
+- [x] **Log file for problems**: Records what failed and, if you choose so, what the app did and every usage check, without names, emails or folders. Its last lines can go into a report.
+- [x] **Settings that can't be read are never lost**: When another program holds the file at the start, what you change is added to your own settings later. Until then, names are hidden and updates wait for you.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -607,8 +614,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Help inside the app**: Short how-to pages with steps, small info buttons beside settings, and warnings about risky actions.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Demo from inside the app, with rare situations**: Opens the demo without a start option, and lets you choose situations to see, such as an update or an error.
-- [ ] **Log file for problems** *(partly there)*: Records what the app did and what failed, not only usage checks, with a level of detail.
-- [ ] **Health check with suggested fixes** *(partly there)*: Checks installed apps, settings, conflicting saved keys and the internet connection, and suggests how to repair them.
 - [ ] **Internet proxy for the app** *(partly there)*: Send the app's own internet traffic through a proxy, for example at work, with exceptions and a test.
 - [ ] **Offline switch** *(partly there)*: One switch stops all internet connections the app makes itself.
 - [ ] **Back up, restore and export settings**: Saves the app's settings and account list, by hand or automatically, and restores them later or from a file.

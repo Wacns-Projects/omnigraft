@@ -63,6 +63,14 @@ public static class Files
     /// So that Windows takes a very long one too.
     private static string AsItIs(string path) => Plain(path) is var plain && plain.StartsWith(@"\\") ? @"\\?\UNC\" + plain[2..] : @"\\?\" + plain;
 
+    /// What tells an open file from every other, or null when the drive doesn't say.
+    internal static (long, long)? IdOf(SafeFileHandle file)
+    {
+        // FileIdInfo: the volume, then 16 bytes of the file.
+        var data = new byte[24];
+        return GetFileInformationByHandleEx(file, 18, data, data.Length) ? (BitConverter.ToInt64(data, 8), BitConverter.ToInt64(data, 16)) : null;
+    }
+
     /// What tells the files in a folder apart by name, as one file can have several names. Read for the whole folder at once, since opening each file takes far longer. Empty when Windows doesn't say.
     internal static Dictionary<string, (uint Volume, long File)> IdsIn(string folder)
     {
@@ -96,7 +104,7 @@ public static class Files
     }
 
     /// Windows won't replace a file while someone reads it, or open it while it is replaced.
-    internal static T Retry<T>(Func<T> action)
+    public static T Retry<T>(Func<T> action)
     {
         for (var attempt = 0; ; attempt++)
         {

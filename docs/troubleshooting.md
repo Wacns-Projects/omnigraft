@@ -6,8 +6,9 @@ Start with:
 omnigraft doctor
 ```
 
-It shows which apps and commands OmniGraft can find, and whether the account list
-can be read.
+It shows which apps and commands OmniGraft can find, looks for problems and says
+what to do next about each. **Settings > Help and about > Check for problems** does
+the same in the window. See [Checking for problems](how-it-works.md#checking-for-problems).
 
 ## Windows says the installer is not recognised
 
@@ -97,6 +98,8 @@ account's folder by hand to start again, because of those links. Use
 Choose **Show report** under **Settings > Help and about**. It shows all that you would
 share, without names, emails or folders, and can open an issue on GitHub with it filled in.
 
-If the window doesn't open, use the output of `omnigraft doctor` instead. Its paths
-contain your Windows user name, so replace that first. Leave out tokens, emails and
-the contents of `.omnigraft`.
+If the window doesn't open, use the output of `omnigraft doctor` instead. It has a short
+code for each account and `%USERPROFILE%` for your user folder. A folder elsewhere, such as
+one you chose with `OMNIGRAFT_HOME`, is shown as it is. Don't share the output of
+`omnigraft doctor --names`, which has the names of your accounts and your Windows user name.
+Leave out tokens, emails and the contents of `.omnigraft`.

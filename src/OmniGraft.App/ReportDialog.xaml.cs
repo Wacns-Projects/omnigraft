@@ -27,7 +27,7 @@ internal partial class ReportDialog : Window, IWritesNames
         InitializeComponent();
         AskForFile = () => new Microsoft.Win32.SaveFileDialog { Title = "Save the report", Filter = "Text file (*.txt)|*.txt", DefaultExt = ".txt", FileName = $"omnigraft-report-{DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}.txt" } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
-        Width = Math.Min(520 * TextSize.Scale, SystemParameters.WorkArea.Width);
+        OpenDialogs.Fit(this, 520);
         MaxHeight = SystemParameters.WorkArea.Height;
         Loaded += (_, _) => CloseButton.Focus();
         SizeChanged += (_, _) => OnScreen.Keep(this);
@@ -46,7 +46,24 @@ internal partial class ReportDialog : Window, IWritesNames
             return;
         }
         ReportText.Text = report.Text;
-        CopyButton.IsEnabled = SaveButton.IsEnabled = IssueButton.IsEnabled = true;
+        LogBox.IsEnabled = CopyButton.IsEnabled = SaveButton.IsEnabled = IssueButton.IsEnabled = true;
+    }
+
+    /// With what the person added. It is all in the box, so nothing is shared unseen.
+    private string Whole => ReportText.Text.ReplaceLineEndings("\n");
+
+    private async void LogChosen(object sender, RoutedEventArgs e)
+    {
+        Say(() => "");
+        if (LogBox.IsChecked != true) { ReportText.Text = report!.Text; return; }
+        IReadOnlyList<string> lines;
+        try { lines = await model.LastOfLogAsync(); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { LogBox.IsChecked = false; Say(() => Problem.Describe(ex, "The log couldn’t be read.")); return; }
+        // Taken back meanwhile.
+        if (LogBox.IsChecked != true) return;
+        if (lines.Count == 0) { LogBox.IsChecked = false; Say(() => "The log is empty."); return; }
+        ReportText.Text = $"{report!.Text}\n\nLast lines of the log:\n{string.Join("\n", lines)}";
+        Say(() => $"Added {(lines.Count == 1 ? "1 line" : $"{lines.Count} lines")} at the end of the report.");
     }
 
     private void NamesChanged() => (Status.Text, IssueStatus.Text) = (status(), issue());
@@ -74,7 +91,7 @@ internal partial class ReportDialog : Window, IWritesNames
 
     private void CopyReport(object sender, RoutedEventArgs e)
     {
-        try { Copy(report!.Text); Say(() => "Copied."); }
+        try { Copy(Whole); Say(() => "Copied."); }
         catch (ExternalException) { Say(() => "Another program is using the clipboard. Try again."); }
     }
 
@@ -82,14 +99,15 @@ internal partial class ReportDialog : Window, IWritesNames
     {
         Say(() => "");
         if (AskForFile() is not { } file) return;
-        try { File.WriteAllText(file, report!.Text.ReplaceLineEndings()); Say(() => $"Saved as “{HiddenNames.Folder(Path.GetFileName(file))}”."); }
+        try { File.WriteAllText(file, Whole.ReplaceLineEndings()); Say(() => $"Saved as “{HiddenNames.Folder(Path.GetFileName(file))}”."); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { Say(() => Problem.Describe(ex, "The report couldn’t be saved.")); }
     }
 
     private async void OpenIssue(object sender, RoutedEventArgs e)
     {
         SayIssue(() => "");
-        var problem = await model.OpenPageAsync(report!.IssueAddress(Updates.Project));
-        SayIssue(() => problem.Length > 0 ? $"{HiddenNames.Said(problem, "The page couldn’t be opened.")} Copy the report instead, and paste it into a new issue at {HelpBox.ProjectName}." : "GitHub opens in your browser.");
+        var (address, isWhole) = report!.IssueAddress(Updates.Project, Whole);
+        var problem = await model.OpenPageAsync(address);
+        SayIssue(() => problem.Length > 0 ? $"{HiddenNames.Said(problem, "The page couldn’t be opened.")} Copy the report instead, and paste it into a new issue at {HelpBox.ProjectName}." : isWhole ? "GitHub opens in your browser." : "GitHub opens in your browser. The report is too long to be filled in there, so copy it here and paste it into the form.");
     }
 }

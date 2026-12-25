@@ -67,18 +67,6 @@ public sealed class LastFiguresTests : IDisposable
     }
 
     [Fact]
-    public void The_log_stays_small_and_on_one_line_each()
-    {
-        var log = new UsageLog(root);
-        log.Write("one\r\ntwo");
-        Assert.Equal(["one two"], File.ReadAllLines(log.Place));
-        File.WriteAllText(log.Place, new string('x', 600_000));
-        log.Write("three");
-        Assert.Equal(["three"], File.ReadAllLines(log.Place));
-        Assert.True(File.Exists(Path.Combine(root, "usage-log.old.txt")));
-    }
-
-    [Fact]
     public void How_long_to_wait_is_taken_from_the_service_but_never_more_than_a_day()
     {
         Assert.Null(Usage.WaitAsked(null, Now));
