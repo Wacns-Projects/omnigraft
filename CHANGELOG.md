@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.14
+
+- Cancel a download of an update with **Cancel download**. Nothing of it is kept, and the version is offered again in the same place.
+- Skip a version with **Skip this version** beside the update button. It isn't offered, downloaded or announced again, and the next one is. **Offer it again** takes that back.
+- Choose how often OmniGraft checks for updates under **Settings > Windows and updates**: every 15 minutes as before, once a day, once a week, or only when you ask.
+- An update that was found stays on offer after a restart. OmniGraft asks GitHub again before it installs one: what was withdrawn, replaced or damaged since isn't installed, and if another version is out by then, that is offered first.
+
 ## 0.7.13
 
 - Choose what the menu of the icon by the clock has, and in what order: **Settings > Look > By the clock > Menu of the icon**. **Show OmniGraft** and **Quit** always stay, and each hidden item says where else it is. **Restart to update** still comes when an update is ready.

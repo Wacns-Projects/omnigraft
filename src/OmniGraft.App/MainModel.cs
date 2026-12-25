@@ -65,6 +65,7 @@ internal sealed partial class MainModel : Observable
         Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
         OrderGroups();
+        OfferFound();
     }
 
     /// Raised with a title and text when a limit runs low, the budget is reached or there is an update.
@@ -432,6 +433,7 @@ internal sealed partial class MainModel : Observable
         {
             Settings.CheckForUpdates = value;
             Changed();
+            Changed(nameof(LooksForUpdates));
             SaveSettings();
         }
     }
@@ -449,11 +451,11 @@ internal sealed partial class MainModel : Observable
 
     /// Raised when a downloaded update is waiting for the app to quit.
     public event Action? ReadyToUpdate;
-    public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); } }
+    public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); Changed(nameof(OffersInstall)); Changed(nameof(HasSkipped)); } }
     public bool OffersUpdate => updateOffer.Length > 0;
     /// Beside the button, so that the answer is where the person looks for it.
     public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…"
-        : HasNews ? $"Updated to {Version}." : Version;
+        : HasSkipped ? $"{Version}. You skipped {Skipped}." : HasNews ? $"Updated to {Version}." : Version;
     public bool HasNews => Settings.NewsSeen != VersionNumber;
     /// The page about the version on offer, whose changes this copy can't know yet. Null when the news is in the app.
     public string? NewsPage => OffersUpdate && newVersion is { } version ? $"{News.Releases}/tag/v{version}" : null;
@@ -469,6 +471,8 @@ internal sealed partial class MainModel : Observable
     public bool UpdateFailed => updateFailed;
     /// Raised when the person asked and there is an answer.
     public event Action? UpdateAnswered;
+    /// Raised when nothing is installed after all: there is nothing any more, or the person has to choose again.
+    public event Action? UpdateStopped;
     /// Downloaded, so that only a restart is left.
     public bool UpdateIsReady => newVersion is not null && readyVersion == newVersion;
     public string UpdateAction => UpdateIsReady ? "Restart now" : "Install and restart";
@@ -485,10 +489,9 @@ internal sealed partial class MainModel : Observable
         if (checking || updating) return;
         if (!asked)
         {
-            if (!Settings.CheckForUpdates || now() - lastLooked < LooksForUpdatesEvery) return;
+            if (!Settings.CheckForUpdates || IsWithin(lastLooked, LooksForUpdatesEvery)) return;
             lastLooked = now();
-            // Counted from the last answer, so that a check without a connection is tried again soon.
-            if (now() - lastChecked < ChecksEvery && !await IsNewerOutAsync()) return;
+            if (!await IsCheckDueAsync()) return;
             // The person may have asked meanwhile.
             if (checking || updating) return;
         }
@@ -499,22 +502,16 @@ internal sealed partial class MainModel : Observable
         try
         {
             var found = await Task.Run(backend.FindUpdate);
-            lastChecked = now();
-            if (found is null)
-            {
-                UpdateOffer = "";
-                if (checkAsked) SayUpdate($"{Version} is the newest version.");
-            }
-            newVersion = found;
-            if (found is null || UpdateIsReady) return;
-            UpdateOffer = Offered(found);
-            var ready = Settings.DownloadUpdates && await Task.Run(() => !backend.Metered) && await FetchAsync(found);
+            if (!await TakeAnswerAsync(found) || found is null) { if (checkAsked) SayNotOffered(); return; }
+            var before = stopped;
+            var ready = UpdateIsReady || Settings.DownloadUpdates && stopped != found && await Task.Run(() => !backend.Metered) && await FetchAsync(found);
+            if (stopped != before) return;
             // Told once for each version, and once more if it could only be downloaded later.
             if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
             if (checkAsked) { UpdateAnswered?.Invoke(); return; }
-            if (ready) Tell(NoticeKind.Update, $"OmniGraft {found} is ready", "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
-            else Tell(NoticeKind.Update, $"OmniGraft {found} is available", "Open OmniGraft to install it.", keep: false);
+            if (ready) Tell(NoticeKind.Update, ReadyTitle(found), "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
+            else Tell(NoticeKind.Update, AvailableTitle(found), "Open OmniGraft to install it.", keep: false);
         }
         // Nobody asked, and the next check is hours away.
         catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
@@ -527,7 +524,7 @@ internal sealed partial class MainModel : Observable
 
     /// Whether a version is out that isn't on offer yet.
     private async Task<bool> IsNewerOutAsync() =>
-        await Task.Run(backend.NewestVersion) is { } newest && newest != newVersion && System.Version.TryParse(newest, out var there) && there > System.Version.Parse(VersionNumber);
+        await Task.Run(backend.NewestVersion) is { } newest && newest != newVersion && IsNewer(newest);
 
     private string Offered(string version) =>
         UpdateIsReady ? $"OmniGraft {version} is ready. Restart to install it." : $"OmniGraft {version} is available.";
@@ -536,6 +533,7 @@ internal sealed partial class MainModel : Observable
     private async Task<bool> FetchAsync(string version)
     {
         try { await DownloadAsync(version); }
+        catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version); return false; }
         catch (Exception) { }
         UpdateOffer = Offered(version);
         return UpdateIsReady;
@@ -544,15 +542,25 @@ internal sealed partial class MainModel : Observable
     private async Task DownloadAsync(string version)
     {
         var running = true;
+        // Each download deletes the one before.
+        readyVersion = null;
+        using var its = CancellationTokenSource.CreateLinkedTokenSource(quitting.Token);
+        download = its;
+        UpdateStateChanged();
         UpdateOffer = $"Downloading OmniGraft {version}…";
         // The last reports can arrive after the end.
-        var progress = new Progress<int>(done => { if (running) UpdateOffer = $"Downloading OmniGraft {version}… {done}%"; });
+        var progress = new Progress<int>(done => { if (running && !its.IsCancellationRequested) UpdateOffer = $"Downloading OmniGraft {version}… {done}%"; });
         try
         {
-            await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, quitting.Token));
+            await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, its.Token));
+            its.Token.ThrowIfCancellationRequested();
             readyVersion = version;
         }
-        finally { running = false; }
+        finally
+        {
+            (running, download) = (false, null);
+            UpdateStateChanged();
+        }
     }
 
     private void UpdateStateChanged()
@@ -562,6 +570,12 @@ internal sealed partial class MainModel : Observable
         Changed(nameof(UpdateActionName));
         Changed(nameof(CanUpdate));
         Changed(nameof(CanCheck));
+        Changed(nameof(IsDownloading));
+        Changed(nameof(CanCancelDownload));
+        Changed(nameof(OffersInstall));
+        Changed(nameof(HasSkipped));
+        Changed(nameof(SkipName));
+        Changed(nameof(OfferAgainName));
         Changed(nameof(UpdateStatus));
     }
 
@@ -604,13 +618,15 @@ internal sealed partial class MainModel : Observable
 
     public async Task UpdateAsync()
     {
-        if (updating || checking || newVersion is not { } version) return;
+        if (updating || checking || newVersion is not { } version || IsSkipped(version)) return;
         updating = true;
         UpdateStateChanged();
         ClearUpdateMessage();
         try
         {
+            if (!await IsStillOfferedAsync(version)) { UpdateStopped?.Invoke(); return; }
             if (!UpdateIsReady) await DownloadAsync(version);
+            UpdateOffer = $"Installing OmniGraft {version}…";
             // An account that was closed to be restarted would stay closed.
             if (!Several.IsIdle)
             {
@@ -625,6 +641,7 @@ internal sealed partial class MainModel : Observable
             await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(); });
             ReadyToUpdate?.Invoke();
         }
+        catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version); }
         catch (OperationCanceledException) { }
         catch (Exception e)
         {

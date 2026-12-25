@@ -501,10 +501,15 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Updates of OmniGraft">
-            <local:SettingLine Text="Check for updates automaticall_y">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ChecksForUpdates}" />
+            <local:SettingLine Text="Check for _updates" Note="Every 15 minutes also checks at each start." Words="new version automatically how often interval daily weekly never frequency">
+              <ComboBox x:Name="UpdateChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding LooksForUpdates}">
+                <ComboBoxItem Content="Every 15 minutes"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Once a day"><ComboBoxItem.Tag><sys:Int32>1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Once a week"><ComboBoxItem.Tag><sys:Int32>7</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Only when I ask"><ComboBoxItem.Tag><sys:Int32>-1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+              </ComboBox>
             </local:SettingLine>
-            <local:SettingLine Text="Download updates by itself" IsEnabled="{Binding ChecksForUpdates}"
+            <local:SettingLine Text="Download updates by itself"
                          Note="And only ask to restart. Not on a metered connection.">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding DownloadsUpdates}" />
             </local:SettingLine>

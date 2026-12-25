@@ -144,10 +144,10 @@
     </Border>
 
     <!-- Everything about updates is told here, beside the button. Below the page when the menu is too narrow for words. Last, so that the keyboard goes from the menu to the page. -->
-    <DockPanel x:Name="Updates" Grid.Row="1" Margin="16,8,8,14">
-      <WrapPanel x:Name="UpdateButtons" DockPanel.Dock="Bottom" Margin="0,6,0,0">
+    <DockPanel x:Name="Updates" Grid.Row="1" Margin="16,8,8,14" KeyboardNavigation.TabNavigation="Local">
+      <WrapPanel x:Name="UpdateButtons" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1" DockPanel.Dock="Bottom" Margin="0,6,0,0">
         <Grid Margin="0,0,8,0">
-          <Button Content="Check for updates" Padding="8,5,8,6" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}">
+          <Button x:Name="CheckButton" Content="Check for updates" Padding="8,5,8,6" Click="CheckForUpdate" IsEnabled="{Binding CanCheck}">
             <Button.Style>
               <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                 <Style.Triggers>
@@ -160,19 +160,27 @@
           </Button>
           <!-- Takes the place of the check once there is something to install. -->
           <Button Click="Update" Style="{DynamicResource AccentButtonStyle}" IsEnabled="{Binding CanUpdate}"
-                  AutomationProperties.Name="{Binding UpdateActionName}" Visibility="{Binding OffersUpdate, Converter={StaticResource Shown}}">
+                  x:Name="UpdateButton" AutomationProperties.Name="{Binding UpdateActionName}" Visibility="{Binding OffersInstall, Converter={StaticResource Shown}}">
             <TextBlock Text="{Binding UpdateAction}" />
           </Button>
+          <Button x:Name="CancelButton" Content="Cancel download" Padding="8,5,8,6" Click="CancelDownload" IsEnabled="{Binding CanCancelDownload}" Visibility="{Binding IsDownloading, Converter={StaticResource Shown}}" />
         </Grid>
+        <TextBlock x:Name="SkipPart" VerticalAlignment="Center" Margin="0,4,12,4" Visibility="{Binding OffersInstall, Converter={StaticResource Shown}}">
+          <Hyperlink Click="SkipUpdate" IsEnabled="{Binding CanUpdate}" AutomationProperties.Name="{Binding SkipName}">Skip this version</Hyperlink>
+        </TextBlock>
+        <TextBlock x:Name="OfferAgainPart" VerticalAlignment="Center" Margin="0,4,12,4" Visibility="{Binding HasSkipped, Converter={StaticResource Shown}}">
+          <Hyperlink Click="OfferAgain" IsEnabled="{Binding CanUpdate}" AutomationProperties.Name="{Binding OfferAgainName}">Offer it again</Hyperlink>
+        </TextBlock>
         <TextBlock VerticalAlignment="Center" Margin="0,4">
-          <Hyperlink Click="ShowNews" AutomationProperties.Name="What’s new in OmniGraft">What’s new</Hyperlink>
+          <Hyperlink Click="NewsOfUpdate" AutomationProperties.Name="What’s new in OmniGraft">What’s new</Hyperlink>
         </TextBlock>
       </WrapPanel>
-      <DockPanel VerticalAlignment="Center">
+      <DockPanel VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
         <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0"
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                    Visibility="{Binding UpdateFailed, Converter={StaticResource Shown}}" />
-        <TextBlock x:Name="UpdateText" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+        <!-- Takes the keyboard when its button went and the next one would install. -->
+        <TextBlock x:Name="UpdateText" Focusable="True" KeyboardNavigation.IsTabStop="False" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
       </DockPanel>
     </DockPanel>
   </Grid>

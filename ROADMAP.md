@@ -66,6 +66,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.11 | Your menu and your panel | Done |
 | 0.7.12 | Your colours, size and clock | Done |
 | 0.7.13 | Your menu by the clock | Done |
+| 0.7.14 | Your choice of updates | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -505,6 +506,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Choice and order of the tray items**: Hide what you don't use in the menu of the icon by the clock and put the rest in your own order. Show OmniGraft and Quit always stay.
 
+## 0.7.14: Your choice of updates
+
+- [x] **More choices for updates**: Cancel a download, skip a version and take that back, and choose how often to check: every 15 minutes, once a day, once a week or only when you ask.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -593,7 +598,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
-- [ ] **More choices for updates**: Cancel a download, skip a version, choose how often to check, or try test versions.
+- [ ] **Test versions**: Try a version before everyone gets it. This needs test versions to be published first.
 - [ ] **Install updates without asking**: New versions install quietly when no window is open. Off by default.
 - [ ] **Update notification with buttons and icon mark** *(partly there)*: A Windows notification offers Install and shows progress, and a small dot on the icon says an update is waiting.
 - [ ] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor.

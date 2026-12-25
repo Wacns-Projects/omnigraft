@@ -408,7 +408,9 @@ internal partial class DemoBackend : IBackend
     public Settings LoadSettings() => settings;
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }
-    public Task<string?> FindUpdate() => Task.FromResult<string?>(null);
+    /// Only for the views about it. Its download never ends.
+    public string? NewVersion { get; init; }
+    public Task<string?> FindUpdate() => Task.FromResult(NewVersion);
     public Task<string?> NewestVersion() => Task.FromResult<string?>(null);
     /// Only for the view about it.
     public bool HasFaults { get; init; }
@@ -416,7 +418,9 @@ internal partial class DemoBackend : IBackend
         ? [new("Elevated errors for several models in Claude Code and on claude.ai", "major", DateTimeOffset.Now.AddMinutes(-40), false), new("Slow sign-in", "minor", DateTimeOffset.Now.AddHours(-2), false)]
         : [new("File uploads fail for some people", "minor", DateTimeOffset.Now.AddHours(-3), true)]);
     public bool Metered => false;
-    public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => Task.CompletedTask;
+    public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) { progress(42); return Task.Delay(Timeout.Infinite, cancel); }
+    public bool HasUpdate() => false;
+    public void DropUpdate() { }
     public void InstallUpdateAfterExit() { }
 
     private Account Insert(Account account) { lock (gate) accounts.Add(account); return account; }
