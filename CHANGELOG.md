@@ -10,6 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Choose whether OmniGraft shows its window or only its icon when Windows starts it.
 - The window reopens exactly where you left it, with the same page and the same filter of accounts. It moves only when a screen changed or its title bar can't be reached.
 - Starting OmniGraft again while it is just ending now waits and opens it.
+- Fixed: a question of Claude Code or Codex could be missed in OmniGraft if answering them there was turned off and on again quickly. They still asked it themselves.
 
 ## 0.7.2
 
