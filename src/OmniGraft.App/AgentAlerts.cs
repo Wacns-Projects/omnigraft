@@ -22,6 +22,8 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     public Func<Agent, bool> MayAsk { get; init; } = _ => false;
     /// Those of a muted app are told apart from the others.
     public Func<Agent, bool> IsMuted { get; init; } = _ => false;
+    /// What is held back now is told apart for each app, as one of them can be muted before it is shown.
+    public Func<bool> IsQuiet { get; init; } = () => false;
     /// The sessions as the person sees them, with what is asked in a window of ours. Called on another thread.
     public Func<IReadOnlyList<Agent>, IReadOnlyList<Agent>> WithAsked { get; init; } = agents => agents;
     public TimeSpan Moment { get; init; } = TimeSpan.FromSeconds(2.5);
@@ -190,7 +192,9 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
 
     private void Tell(List<Agent> news, List<Agent> warned)
     {
-        foreach (var muted in new[] { true, false }) TellTogether(news.Where(a => IsMuted(a) == muted).ToList(), warned.Where(a => IsMuted(a) == muted).ToList());
+        var isQuiet = IsQuiet();
+        foreach (var its in warned.Concat(news).ToLookup(a => (IsMuted(a), isQuiet ? a.Home.Provider : (Provider?)null)).OrderByDescending(g => g.Key.Item1))
+            TellTogether(news.Where(its.Contains).ToList(), warned.Where(its.Contains).ToList());
     }
 
     /// All of one look together, because a click on a notification can only mean the last one. The title is saved in the list of past notifications, so it never has anything of a conversation in it.

@@ -71,6 +71,28 @@ public sealed class PastNoticesModelTests
         Assert.All((await List(model)).Rows, r => Assert.Equal("Held back in your quiet hours", r.Reason));
     }
 
+    [Theory]
+    [InlineData(Provider.Claude, "ChatGPT waits for you")]
+    [InlineData(Provider.ChatGpt, "Claude waits for you")]
+    public async Task What_agents_of_two_apps_did_at_once_in_quiet_hours_is_held_apart(Provider muted, string left)
+    {
+        var model = await Loaded(s => (s.QuietAtNight, s.QuietFrom, s.QuietTo) = (true, 9 * 60, 11 * 60));
+        model.AlertWhenAgentWaits = true;
+        model.AgentAlerts.Told += (title, text, agents) => { if (model.MayTell(title, text, agents)) told.Add($"{title}: {text}"); };
+        foreach (var state in new[] { AgentState.Working, AgentState.Waiting })
+        {
+            backend.Sessions = _ => [Session(model) with { State = state }, Session(model, Provider.ChatGpt) with { State = state }];
+            await model.AgentAlerts.LookAsync();
+        }
+        Assert.Empty(told);
+        model.Settings.MutedApps.Add(muted);
+        clock.Now = Now.AddHours(1);
+        model.TellHeld();
+        Assert.StartsWith(left + ": ", Assert.Single(told));
+        await model.Saved;
+        Assert.Equal(["chatgpt", "claude"], backend.Notices.Select(n => n.App!).Order());
+    }
+
     [Fact]
     public async Task What_was_held_of_an_app_that_is_muted_then_isnt_told_and_stays_in_the_list()
     {
