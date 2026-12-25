@@ -236,8 +236,9 @@ public sealed partial class TokensWindowTests
             Assert.Equal(("Open page", "_Copy code", "_Use the browser instead"), (AutomationProperties.GetName(main), copy.Content, change.Content));
             main.RaiseEvent(new(ButtonBase.ClickEvent));
             await Came(() => its.Backend.Pages.Count == 1);
+            // It is said after the page is open.
+            await Came(() => status.Text.StartsWith("Waiting"));
             await Settled();
-            Assert.StartsWith("Waiting", status.Text);
             dialog.Close();
             await Came(() => its.Cancelled == 1);
         }
