@@ -18,6 +18,8 @@
     <Resource Include="Assets\OmniGraft.ico" />
     <!-- Shown as "What's new". -->
     <EmbeddedResource Include="..\..\CHANGELOG.md" LogicalName="CHANGELOG.md" />
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="THIRD-PARTY-NOTICES.md" />
     <InternalsVisibleTo Include="OmniGraft.AppTests" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- Recognises speech. -->

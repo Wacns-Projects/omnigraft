@@ -46,7 +46,7 @@
             <TextBlock TextWrapping="Wrap" Text="This moves a login and is no backup: it works in one place only. Here, the limits of these accounts aren’t checked any more. Don’t open them here again, also not in a terminal, and don’t sign out, which can end the login on the other PC too." />
           </DockPanel>
         </StackPanel>
-        <TextBlock x:Name="Note" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="Note" local:Messages.Announces="True" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

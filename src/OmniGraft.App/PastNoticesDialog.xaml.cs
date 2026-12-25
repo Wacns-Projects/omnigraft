@@ -62,12 +62,23 @@ internal partial class PastNoticesDialog : Window, IWritesNames
 
     private void Write(Action rows)
     {
+        var said = past.Rows.Where(r => r.Answer.Length > 0).Select(r => (r.Notice.Id, At: AnswerOf(r) is { } text ? Messages.NewsAt(text) : 0)).ToList();
         var (chosen, hadKeyboard, place) = ((List.SelectedItem as PastNoticeRow)?.Notice.Id, List.IsKeyboardFocusWithin, TopRow());
         rows();
         List.SelectedItem = past.Rows.FirstOrDefault(r => r.Notice.Id == chosen);
         // This brings the chosen one into sight, which the person may have scrolled away from.
         if (hadKeyboard) TakeKeyboard();
         ScrollBack(place);
+        foreach (var (id, at) in said) if (past.Rows.FirstOrDefault(r => r.Notice.Id == id) is { } row && AnswerOf(row) is { } text) Messages.GiveAge(text, at);
+    }
+
+    /// Null while the row is out of sight.
+    private TextBlock? AnswerOf(PastNoticeRow row) => List.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item ? TextIn(item, "Answer") : null;
+    private static TextBlock? TextIn(DependencyObject part, string name)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++)
+            if (VisualTreeHelper.GetChild(part, i) is var child && ((child is TextBlock its && its.Name == name ? its : null) ?? TextIn(child, name)) is { } found) return found;
+        return null;
     }
 
     private ScrollViewer? Scroller => Under(List);
@@ -146,6 +157,7 @@ internal partial class PastNoticesDialog : Window, IWritesNames
             // Now, so that one that comes at this moment finds the list where it will be.
             List.UpdateLayout();
             MainWindow.Tell(List, answer);
+            if (AnswerOf(row) is { } text) Messages.Told(text);
         }
         finally { leading = false; }
     }

@@ -34,6 +34,7 @@ internal static class KeyList
                 new("Ctrl+F", "Search, on a page that has a search"),
                 new("F5", "Refresh, on a page that can be refreshed"),
                 new("Escape", "Clear a search, or close what was opened last"),
+                new("Ctrl+Shift+C", "Copy the newest message, and pressed again the next one"),
                 new("Alt", "Show the letters that press buttons together with Alt"),
             ]),
             ("Accounts",

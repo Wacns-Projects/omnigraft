@@ -36,7 +36,7 @@
           </StackPanel>
         </WrapPanel>
       </Border>
-      <local:SettingLine Text="Measure the space" Note="{Binding Status}">
+      <local:SettingLine x:Name="MeasureLine" Text="Measure the space" Note="{Binding Status}" NoteIsMessage="True">
         <Button x:Name="MeasureButton" Content="{Binding MeasureButton}" Click="MeasureOrStop" MinWidth="112" IsEnabled="{Binding CanMeasure}" AutomationProperties.Name="{Binding MeasureSpoken}" />
       </local:SettingLine>
       <local:SettingLine Text="Delete caches" Note="{Binding CleanNote}">
@@ -49,9 +49,9 @@
     <StackPanel Visibility="{Binding HasReport, Converter={StaticResource Shown}}">
       <local:SettingCard x:Name="AccountCard" Heading="By account" ItemsSource="{Binding ByAccount}" ItemTemplate="{StaticResource SpaceBar}" />
       <local:SettingCard x:Name="KindCard" Heading="By kind" ItemsSource="{Binding ByKind}" ItemTemplate="{StaticResource SpaceBar}"
-                         Note="Only caches can be deleted, and those of removed accounts go with their folder. Folders inside Linux, on other computers and behind links aren’t measured." />
+                         Note="Only caches, and OmniGraft’s logs and leftovers, can be deleted. The caches of removed accounts go with their folder. Folders inside Linux, on other computers and behind links aren’t measured." />
     </StackPanel>
-    <TextBlock Text="{Binding LeftProblem}" TextWrapping="Wrap" Margin="0,0,0,24" Visibility="{Binding LeftProblem, Converter={StaticResource HasText}}" />
+    <TextBlock Text="{Binding LeftProblem}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,0,0,24" Visibility="{Binding LeftProblem, Converter={StaticResource HasText}}" />
     <local:SettingCard x:Name="LeftCard" Heading="Left from removed accounts" ItemsSource="{Binding Left}" Visibility="{Binding HasLeft, Converter={StaticResource Shown}}"
                        Note="{Binding LeftNote}">
       <local:SettingCard.ItemTemplate>
@@ -62,11 +62,19 @@
               <Button Content="Delete…" Click="DeleteLeft" Margin="0,2" IsEnabled="{Binding IsFree}" AutomationProperties.Name="{Binding DeleteSpoken}" AutomationProperties.HelpText="{Binding Waits}" />
             </WrapPanel>
             <local:SettingLine.Below>
-              <TextBlock Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+              <TextBlock x:Name="LineAnswer" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
             </local:SettingLine.Below>
           </local:SettingLine>
         </DataTemplate>
       </local:SettingCard.ItemTemplate>
+    </local:SettingCard>
+    <local:SettingCard x:Name="OwnCard" Heading="OmniGraft itself">
+      <local:SettingLine Text="OmniGraft’s own files" Note="{Binding OwnNote}" Words="{x:Static local:StorageModel.OwnWords}">
+        <Button x:Name="OwnButton" Content="Show…" Click="ShowOwn" MinWidth="112" IsEnabled="{Binding CanShowOwn}" AutomationProperties.Name="Show OmniGraft’s own files by kind" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="OwnText" Text="{Binding OwnState}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding OwnState, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
     </local:SettingCard>
   </StackPanel>
 </UserControl>

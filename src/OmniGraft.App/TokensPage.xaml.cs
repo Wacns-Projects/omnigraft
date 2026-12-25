@@ -1,7 +1,6 @@
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -143,7 +142,7 @@ internal partial class TokensPage : AppPage
                 nameof(TokensModel.DateProblem) when model.DateProblem.Length > 0 => DateText,
                 _ => null,
             };
-            if (text is not null) Tell(text);
+            if (text is not null) MainWindow.Announce(text);
             // It can take a line of its own, below what is on screen.
             if (text == BudgetAnswer) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BudgetAnswer.BringIntoView());
         };
@@ -153,7 +152,7 @@ internal partial class TokensPage : AppPage
             DayText.BringIntoView();
             Scroller.UpdateLayout();
             Calendar.ShowChosen();
-            Tell(DayText);
+            MainWindow.Announce(DayText);
         };
         Closed += (_, _) => { minute.Stop(); model.Close(); };
     }
@@ -251,9 +250,6 @@ internal partial class TokensPage : AppPage
 
     private void ShowMany(object sender, RoutedEventArgs e) => model.ShowMany();
 
-    private static void Tell(UIElement text) =>
-        (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-
     private static UIElement? Holder(IInputElement held) => held as UIElement ?? (held as Hyperlink)?.Parent as UIElement;
 
     internal void FindPlace()
@@ -334,7 +330,7 @@ internal partial class TokensPage : AppPage
         await model.EraseAsync();
         // What had the keyboard may be gone.
         if (model.IsOff && IsActive && Held != MoreButton) OnButton.Focus();
-        Tell(StateText);
+        MainWindow.Announce(StateText);
     }
 
     private async void TurnOn(object sender, RoutedEventArgs e)
@@ -343,7 +339,7 @@ internal partial class TokensPage : AppPage
         MoreButton.Focus();
         await model.TurnOnAsync();
         if (model.IsOff) OnButton.Focus();
-        else Tell(StateText);
+        else MainWindow.Announce(StateText);
     }
 
     private async void Export(object sender, RoutedEventArgs e)

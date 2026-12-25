@@ -677,7 +677,8 @@ internal static class Problem
     {
         GraftException => HiddenNames.Said(e.Message, fallback),
         UnauthorizedAccessException => fallback + " Windows denied access to a file it needs.",
-        IOException or Win32Exception => HiddenNames.Said(e.Message, "") is { Length: > 0 } said ? $"{fallback} Windows said: {said}" : fallback,
+        Win32Exception windows => $"{fallback} Windows said: {Files.Reason(windows)}",
+        IOException => HiddenNames.Said(e.Message, "") is { Length: > 0 } said ? $"{fallback} Windows said: {said}" : fallback,
         _ => fallback,
     };
 }

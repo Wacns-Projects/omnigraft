@@ -144,6 +144,10 @@ internal static partial class HiddenNames
         return its.Clear.Replace(Quoted().Replace(text, m => $"“{(NeutralOf(m.Groups[1].Value, "") is { } name ? name : InPath().IsMatch(m.Value) ? Folder(m.Groups[1].Value) : Own(m.Groups[1].Value))}”"), Replace);
     }
 
+    /// A message that leaves OmniGraft, whatever stands on screen: also in a window that was opened with its real names. Better a sentence with a word too few than a name.
+    public static string Copied(string text) => !Hides ? text : Said(text, "") is { Length: > 0 } said ? said
+        : InPath().Replace(Own(text), part => Made().Glued.IsMatch(part.Value) ? part.Value[0] + Unclear : part.Value);
+
     /// A notification from before, of which each line can begin with a name.
     public static string Notice(string text) => !Hides ? text : string.Join("\n", text.Split('\n').Select(line =>
         line.IndexOf(": ", StringComparison.Ordinal) is > 0 and var at && NeutralOf(line[..at], "") is { } name ? name + Own(line[at..]) : Own(line)));

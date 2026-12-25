@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using OmniGraft.Core;
@@ -124,7 +123,7 @@ internal partial class NameDialog : Window
         }
         Problem.Text = problem;
         Problem.Visibility = Visibility.Visible;
-        UIElementAutomationPeer.CreatePeerForElement(Problem).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        MainWindow.Announce(Problem);
         NameBox.Focus();
         NameBox.SelectAll();
     }

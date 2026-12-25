@@ -21,6 +21,8 @@ internal partial class SettingsPage
     public override void NamesChanged()
     {
         if (HiddenNames.Hides) { SearchBox.Clear(); results.Show([], null); FoundText.Text = ""; }
+        LogProblem.Text = HiddenNames.Said(LogProblem.Text, "The log couldn’t be opened.");
+        HelpPart.ProjectText.Text = HiddenNames.Said(HelpPart.ProjectText.Text, "The page couldn’t be opened.");
         SearchChanged(this, null);
     }
 

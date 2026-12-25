@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.7
+
+- Report a problem in **Settings > Help and about**. You see the whole report first: only versions, numbers and yes or no. Copy it, save it, or open an issue on GitHub with it filled in. OmniGraft sends nothing by itself.
+- Messages and errors can be copied: right-click one, or press Ctrl+Shift+C for the newest and again for the next. Your Windows user folder is copied as `%USERPROFILE%`, so your user name isn't pasted with it.
+- **Settings > Storage** shows how much OmniGraft itself keeps. **Show…** lists it by kind, and you can delete its logs and leftovers there.
+- OmniGraft says when Windows blocks its start, with a button to the list where you can allow it.
+- **Help and about** also has the version, the source code, the licence and the credits.
+
 ## 0.7.6
 
 - Mute the notifications of Claude, ChatGPT or Antigravity. Questions of its agents still open, without a sound.

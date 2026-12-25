@@ -314,8 +314,9 @@ internal sealed partial class FakeBackend : IBackend
     /// A folder to really save the settings in.
     public string? SettingsIn { get; set; }
     public Settings LoadSettings() => SettingsIn is null ? settings : Settings.Load(SettingsIn);
+    public Exception? SettingsProblem { get; set; }
     public int SettingsSaves { get; private set; }
-    public void SaveSettings(Settings changed) { SettingsSaves++; if (SettingsIn is not null) changed.Save(SettingsIn); }
+    public void SaveSettings(Settings changed) { SettingsSaves++; if (SettingsProblem is { } e) throw e; if (SettingsIn is not null) changed.Save(SettingsIn); }
     public bool StartsWithWindows { get; set; }
     public string? NewVersion { get; set; }
     public Exception? UpdateProblem { get; set; }

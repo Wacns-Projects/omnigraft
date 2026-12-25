@@ -32,7 +32,7 @@
             <TextBlock Text="{Binding Place}" Style="{StaticResource Quiet}" />
             <!-- The tile and the edge are amber. As a colour of text on that card, it would be too faint to read. -->
             <TextBlock Text="{Binding WaitText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WaitText, Converter={StaticResource HasText}}" />
-            <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WarningText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding WarningText}" local:Messages.IsMessage="True" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WarningText, Converter={StaticResource HasText}}" />
             <!-- Without room beside the list, the chosen one shows its last steps here, and the others only the newest. -->
             <TextBlock x:Name="Last" Text="{Binding Last}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" Visibility="{Binding Last, Converter={StaticResource HasText}}" />
             <ItemsControl x:Name="Steps" ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepLine}" Focusable="False" Visibility="Collapsed" />

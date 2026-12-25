@@ -153,6 +153,7 @@ internal static class Program
         // Or a picture made while the PC is locked would be empty.
         if (options.Screenshot is not null) AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        Messages.Listen();
         // Gives the tray menu its arrow keys and Enter, which WPF would otherwise swallow.
         Forms.Integration.WindowsFormsHost.EnableWindowsFormsInterop();
         Forms.Application.EnableVisualStyles();
@@ -289,7 +290,7 @@ internal sealed class Session
         model.ReadyToUpdate += Quit;
 
         Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
-        model.RefreshAnswered += () => { if (!SeesAccounts) tray.Tell("OmniGraft", model.RefreshState, "", ShowAccounts); };
+        TellOfRefresh(model, window, text => tray.Tell("OmniGraft", text, "", ShowAccounts));
         Every(TimeSpan.FromMinutes(1), model.WatchBudgetAsync);
         Every(TimeSpan.FromMinutes(1), LookForFaults);
         Every(TimeSpan.FromMinutes(1), model.KeepOldChatsAsync);
@@ -353,6 +354,9 @@ internal sealed class Session
 
     /// Some news stands only on that page.
     private bool SeesAccounts => window.ShowsAccounts;
+
+    /// Only when the answer stands nowhere on screen, neither on the page nor in the panel.
+    internal static void TellOfRefresh(MainModel model, MainWindow window, Action<string> tell) => model.RefreshAnswered += () => { if (!window.ShowsAccounts && !model.PanelIsOpen) tell(model.RefreshState); };
 
     private void ShowAccounts() { Show(); window.GoTo(Place.Accounts); }
 
@@ -449,7 +453,7 @@ internal static class Screenshot
     internal static DemoBackend Backend(string? view)
     {
         (view, var more) = Split(view);
-        var backend = new DemoBackend { HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
+        var backend = new DemoBackend { HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
         backend.HasNotices = view is not ("past-empty" or "past-off");
@@ -490,11 +494,16 @@ internal static class Screenshot
             // One of them is open by then.
             await model.Storage.CleanAsync(lines => { foreach (var line in lines) line.Chosen = true; return true; });
         }
+        if (view is "storage-own")
+        {
+            await model.Storage.ComeAsync();
+            await model.Storage.CleanOwnAsync(lines => { foreach (var line in lines) line.Chosen = true; return true; });
+        }
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => new KeysDialog(model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "start-blocked" => ShownAt(new(Starting(model)), p => p.WindowsAndUpdates), "help" => ShownAt(new(model), p => p.Help), "report" or "report-issue" => await Reported(new(model), view == "report-issue"), "licence" => LegalWindow.Licence(), "credits" => LegalWindow.Credits(), "own-files" => new CachesDialog(CachesDialog.Own, StorageModel.OwnLines(DemoBackend.OwnFiles)), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => new KeysDialog(model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
-            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
+            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
@@ -559,6 +568,11 @@ internal static class Screenshot
             ((System.Windows.Controls.ScrollViewer)(page ?? (FrameworkElement)window).FindName("Scroller")).ScrollToEnd();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
+        if (view is "storage-own" && page is SettingsPage storage)
+        {
+            storage.StoragePart.OwnCard.BringIntoView();
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        }
         // Windows makes no window higher than the screen.
         if (scroller is { ScrollableHeight: > 0 })
         {
@@ -574,6 +588,9 @@ internal static class Screenshot
 
     private static StartDialog Typed(StartDialog dialog, string view) { if (view == "start-options-pasted") dialog.ShowPasted("-----BEGIN CERTIFICATE-----\nMIIB"); else dialog.Show(view == "start-options-warning" ? "--dangerously-skip-permissions" : "--continue"); return dialog; }
     private static PageWindow Setup(MainModel model) { model.Dictation.ExampleSetup(); return new(SettingsPage.AtDictation(model)); }
+
+    private static MainModel Starting(MainModel model) { model.StartsWithWindows = true; return model; }
+    private static async Task<Window> Reported(ReportDialog dialog, bool asks) { await dialog.Looked; if (asks) dialog.IssueButton.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); return dialog; }
 
     private static MainModel Several(MainModel model) { (model.TrayShows, model.TrayStyle) = (Settings.SeveralAccounts, TrayStyle.Ring); return model; }
 

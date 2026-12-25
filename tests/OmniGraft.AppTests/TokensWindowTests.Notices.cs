@@ -374,4 +374,45 @@ public sealed partial class TokensWindowTests
         levels.Close();
         window.Close();
     });
+
+    [Fact]
+    public void What_is_held_back_and_what_was_not_saved_is_read_out_in_Settings_once() => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend();
+        var (window, page, model) = await SettingsOf(backend, p => p.Notifications);
+        async Task<string[]> Said(Action change) => [.. (await Heard(async () => { change(); await Idle(window); })).Cast<TextBlock>().Select(t => t.Name)];
+        model.IsInFront = () => true;
+        model.QuietInFront = true;
+        void Hold() { model.Quiet.Hold("Claude usage is low", "work: 4% left.", keep: false, aboutLimit: true); model.TellHeld(); }
+        Assert.Equal(["FrontState"], await Said(Hold));
+        Assert.StartsWith("1 notification is held back until", await Newest(window));
+        // It looks again every few seconds.
+        Assert.Empty(await Said(model.TellHeld));
+        Assert.Empty(await Said(() => model.HideNames = true));
+        Assert.StartsWith("1 notification is held back until", await Newest(window));
+        (model.QuietFrom, model.QuietTo) = (0, 0);
+        await Idle(window);
+        Assert.Equal(["QuietState"], await Said(() => model.QuietAtNight = true));
+        Assert.StartsWith("Choose two different times", await Newest(window));
+        backend.NoticesProblem = new GraftException("The disk is full.");
+        var agent = new Agent(backend.Accounts().First(a => a.Name == "work"), "a", AgentState.Waiting, null);
+        // Saving is in turn, so after a read that came later, the answer is there.
+        async Task<string[]> Failed() => [.. (await Heard(async () =>
+        {
+            model.MayTell("An agent waits", "", [agent]);
+            await Assert.ThrowsAsync<GraftException>(model.LoadNoticesAsync);
+            await Idle(window);
+        })).Cast<TextBlock>().Select(t => t.Name)];
+        Assert.Equal(["NoticesProblem"], await Failed());
+        Assert.Equal("The disk is full.", await Newest(window));
+        // The next one fails in the same way.
+        Assert.Empty(await Failed());
+        Assert.Empty(await Said(() => model.HideNames = false));
+        Assert.Equal("The disk is full.", await Newest(window));
+        // Another category is on screen.
+        page.Choose(page.Look);
+        await Idle(window);
+        Assert.Empty(await Said(Hold));
+        window.Close();
+    });
 }

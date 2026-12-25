@@ -65,7 +65,7 @@
             <DockPanel Margin="0,4,0,0" Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
-              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" />
+              <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
             </DockPanel>
             <!-- The answer to Refresh, beside the button. -->
             <TextBlock Text="{Binding LimitNote}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitNote, Converter={StaticResource HasText}}" />

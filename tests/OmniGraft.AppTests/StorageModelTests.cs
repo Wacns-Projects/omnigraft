@@ -41,6 +41,37 @@ public sealed class StorageModelTests
         Assert.Contains("A sign-in is still in it.", model.Left[0].Text);
     }
 
+    [Fact]
+    public async Task Own_files_that_were_not_measured_are_not_said_to_be_missing()
+    {
+        // Stopped before it came to them, and failed.
+        var (stopped, _) = await Made(b => b.Measuring = (all, _, _) => Report(all, isWhole: false) with { Own = SpaceUse.None });
+        var (failed, _) = await Made(b => b.Measuring = (_, _, _) => throw new GraftException("No."));
+        Assert.All([stopped, failed], m => Assert.Equal(("Not measured yet.", false), (m.OwnNote, m.CanShowOwn)));
+        var (none, _) = await Made(b => b.Measuring = (all, _, _) => Report(all) with { Own = SpaceUse.None });
+        Assert.Equal("None were found.", none.OwnNote);
+        var change = new Changing();
+        using var end = change.Hold();
+        var measuring = change.Model.ComeAsync();
+        Assert.Equal("Waits until the space is measured.", change.Model.OwnNote);
+        end.Set();
+        await measuring;
+    }
+
+    [Fact]
+    public async Task After_deleting_the_figures_are_what_is_there_and_not_what_was_measured()
+    {
+        var own = new Dictionary<OwnKind, long> { [OwnKind.Kept] = 100 * MB, [OwnKind.Logs] = 4 * MB, [OwnKind.Leftovers] = 10 * MB };
+        var (model, backend) = await Made(b => b.Measuring = (all, _, _) => Report(all) with { OwnKinds = own, Own = SpaceUse.None with { Kinds = new Dictionary<SpaceKind, long> { [SpaceKind.Copies] = 114 * MB } } });
+        // The log grew to 6 MB since, and its older half is in use and stays. The leftovers went by themselves.
+        backend.OwnCleaning = () => new(3 * MB, 1, []) { Own = new Dictionary<OwnKind, long> { [OwnKind.Logs] = 3 * MB, [OwnKind.Leftovers] = 0 } };
+        await model.CleanOwnAsync(lines => { foreach (var line in lines) line.Chosen = true; return true; });
+        Assert.Equal([OwnKind.Leftovers, OwnKind.Logs], backend.OwnDeleted);
+        Assert.Equal("103 MB in all. 3.0 MB of it, logs and leftovers, can be deleted.", model.OwnNote);
+        Assert.Equal(103 * MB, model.ByAccount.Single(l => l.Name == "OmniGraft itself").Bytes);
+        Assert.Equal("3.0 MB deleted. What a program is using stayed.", model.OwnState);
+    }
+
     /// Accounts and a clock that a test can change, and a measuring that goes on until it is told to end.
     private sealed class Changing
     {
@@ -235,7 +266,7 @@ public sealed class StorageModelTests
         var (model, backend) = await Made(b => { b.Open.Add("new"); b.Cleaning = a => new(49 * MB, 1, []) { Caches = new Dictionary<CacheKind, long> { [CacheKind.Pages] = 1 * MB } }; });
         IReadOnlyList<CacheLine> lines = [];
         await model.CleanAsync(asked => { lines = asked; return false; });
-        Assert.Equal([("Claude (work)", true, true), ("Claude (new)", false, false)], lines.Select(l => (l.Name, l.IsClosed, l.Chosen)));
+        Assert.Equal([("Claude (work)", true, true), ("Claude (new)", false, false)], lines.Select(l => (l.Name, l.CanChoose, l.Chosen)));
         Assert.Equal((0, "", true), (backend.Cleaned.Count, model.CleanState, model.CanClean));
         await model.CleanAsync(_ => true);
         Assert.Equal(["work"], backend.Cleaned);

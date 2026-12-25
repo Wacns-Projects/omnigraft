@@ -45,26 +45,44 @@ internal sealed class LeftLine(LeftSpace left) : Observable
     public bool IsFree => waits.Length == 0 && !left.IsTooLong;
 }
 
-/// <summary>An account in the question before its caches are deleted.</summary>
-internal sealed class CacheLine(AccountSpace space, bool isOpen) : Observable
+/// <summary>One line in the question before something is deleted.</summary>
+internal abstract class DeleteLine(string name, long bytes, string text, bool canChoose) : Observable
 {
-    private bool chosen = !isOpen;
-    public AccountSpace Space => space;
-    public string Name => StorageModel.NameOf(space.Account);
-    public string Size => StorageModel.Size(space.CanFree);
-    public bool IsClosed => !isOpen;
-    public bool Chosen { get => chosen; set => Set(ref chosen, value); }
-    public string Text => isOpen ? "Open now. Quit it first, then its caches can be deleted."
-        : string.Join(" · ", space.Use.Caches.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Select(c => StorageModel.Whole($"{Words(c.Key)} {StorageModel.Size(c.Value)}")));
+    private bool? chosen;
+    public string Name => name;
+    public long Bytes => bytes;
+    public string Size => StorageModel.Size(bytes);
+    public string Text => text;
+    public bool CanChoose => canChoose;
+    /// Has no box, as it is never deleted here.
+    public virtual bool IsOnlyShown => false;
+    /// All that can be, until the person says otherwise.
+    public bool Chosen { get => chosen ?? canChoose; set => Set(ref chosen, value); }
     public string Spoken => $"{Name}, {Size}. {Text}";
+}
+
+/// <summary>An account in the question before its caches are deleted.</summary>
+internal sealed class CacheLine(AccountSpace space, bool isOpen) : DeleteLine(StorageModel.NameOf(space.Account), space.CanFree, isOpen ? "Open now. Quit it first, then its caches can be deleted." : About(space), !isOpen)
+{
+    public AccountSpace Space => space;
+    private static string About(AccountSpace space) =>
+        string.Join(" · ", space.Use.Caches.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Select(c => StorageModel.Whole($"{Words(c.Key)} {StorageModel.Size(c.Value)}")));
     private static string Words(CacheKind kind) => kind switch { CacheKind.Pages => "Web pages", CacheKind.Scripts => "Scripts", _ => "Graphics" };
+}
+
+/// <summary>A kind of OmniGraft's own files, in the list of them. Whoever opens the list may only want to look, so none is chosen at first.</summary>
+internal sealed class OwnLine : DeleteLine
+{
+    public OwnLine(OwnKind kind, long bytes, string text) : base(StorageModel.NameOf(kind), bytes, text, Space.DeletableOwn.Contains(kind)) => (Kind, Chosen) = (kind, false);
+    public OwnKind Kind { get; }
+    public override bool IsOnlyShown => !CanChoose;
 }
 
 /// <summary>What takes the space, and what of it can go. Nothing is measured before the person looks.</summary>
 internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
 {
     /// One at a time, from the press of a button to the end of what it does. The question in between belongs to it.
-    private enum Work { None, Measuring, Choosing, Cleaning, Recycling }
+    private enum Work { None, Measuring, Choosing, Cleaning, ChoosingOwn, CleaningOwn, Recycling }
     private Work work;
     private SpaceReport? report;
     private DateTimeOffset measuredAt;
@@ -76,7 +94,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private bool showsOld;
     private int shownAccounts;
     /// Written when they are read, as names can be hidden or shown meanwhile.
-    private Func<string> said = Nothing, cleanState = Nothing;
+    private Func<string> said = Nothing, cleanState = Nothing, ownState = Nothing;
     private static readonly Func<string> Nothing = () => "";
     /// What a program or Windows says, or ours alone when a name may be left in it.
     private static string Told(Exception e, string ours) => HiddenNames.Said(Problem.Describe(e, ours), ours);
@@ -105,6 +123,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private string Waits => work switch
     {
         Work.Measuring => "Waits until the space is measured.", Work.Choosing => "Waits until the caches are chosen.", Work.Cleaning => "Waits until the caches are deleted.",
+        Work.ChoosingOwn => "Waits until OmniGraft’s files are chosen.", Work.CleaningOwn => "Waits until OmniGraft’s files are deleted.",
         Work.Recycling => "Waits until the folder is in the Recycle Bin.", _ => "",
     };
     public string MeasureButton => IsMeasuring ? "Stop" : "Measure again";
@@ -116,6 +135,12 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     /// What came of the last deleting, beside its button.
     public string CleanState => cleanState();
     private void SayClean(Func<string> its) { cleanState = its; Changed(nameof(CleanState)); }
+    public bool CanShowOwn => work == Work.None && report?.Own.Total > 0;
+    public string OwnNote => Joined(report is null or { IsWhole: false, Own.Total: 0 } ? IsMeasuring ? "" : "Not measured yet." : report.Own.Total == 0 ? "None were found." : $"{Size(report.Own.Total)} in all. {(report.CanFreeOwn > 0 ? $"{Size(report.CanFreeOwn)} of it, logs and leftovers, can be deleted." : "There are no logs or leftovers to delete now.")}", work is Work.ChoosingOwn or Work.CleaningOwn ? "" : Waits);
+    /// For the search of the settings, as the kinds stand only in the list that the button opens.
+    public static string OwnWords { get; } = string.Join(' ', Enum.GetValues<OwnKind>().Where(k => k is not (OwnKind.Other or OwnKind.Notices)).SelectMany(k => NameOf(k).Split(' ')).Select(w => w.ToLowerInvariant()).Where(w => w is not ("and" or "of" or "from")).Concat(["clean", "up", "cleanup", "delete", "copies", "temporary", "model"]).Distinct());
+    public string OwnState => ownState();
+    private void SayOwn(Func<string> its) { ownState = its; Changed(nameof(OwnState)); }
     public string LeftProblem => report?.LeftProblem is { } problem ? $"Folders of removed accounts can’t be told apart now. {HiddenNames.Said(problem, "")}".TrimEnd() : "";
     public IReadOnlyList<SpaceLine> ByAccount { get; private set; } = [];
     public IReadOnlyList<SpaceLine> ByKind { get; private set; } = [];
@@ -130,6 +155,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         ShowState();
         if (!wasLeft && !IsOld && (stoppedByPerson || report is { IsWhole: true })) return Task.CompletedTask;
         SayClean(Nothing);
+        SayOwn(Nothing);
         return MeasureAsync();
     }
 
@@ -143,7 +169,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
 
     public Task MeasureOrStopAsync()
     {
-        if (work == Work.None) { SayClean(Nothing); return MeasureAsync(); }
+        if (work == Work.None) { SayClean(Nothing); SayOwn(Nothing); return MeasureAsync(); }
         if (!IsMeasuring) return Task.CompletedTask;
         (stoppedByPerson, wasLeft) = (true, false);
         stop!.Cancel();
@@ -213,7 +239,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private void ShowState()
     {
         foreach (var line in Left) line.Waits = Waits;
-        foreach (var name in new[] { nameof(IsMeasuring), nameof(CanMeasure), nameof(MeasureButton), nameof(MeasureSpoken), nameof(Status), nameof(CanClean), nameof(CleanNote), nameof(LeftNote), nameof(Total), nameof(CanFree) }) Changed(name);
+        foreach (var name in new[] { nameof(IsMeasuring), nameof(CanMeasure), nameof(MeasureButton), nameof(MeasureSpoken), nameof(Status), nameof(CanClean), nameof(CleanNote), nameof(CanShowOwn), nameof(OwnNote), nameof(LeftNote), nameof(Total), nameof(CanFree) }) Changed(name);
     }
 
     /// After deleting, which the page may have been left and come back to meanwhile.
@@ -236,7 +262,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     {
         var lines = shown.Accounts.Where(a => a.Use.Total > 0 || a.Notes.Count > 0)
             .Select(a => (Name: NameOf(a.Account), a.Use, Notes: string.Join(" ", a.Notes.Select(n => HiddenNames.Said(n, "A part of it wasn’t measured."))), App: (Provider?)a.Account.Provider)).ToList();
-        if (shown.Left.Count > 0) lines.Add(("Removed accounts", Sum(shown.Left.Select(l => l.Use)), "Listed at the end of this page", null));
+        if (shown.Left.Count > 0) lines.Add(("Removed accounts", Sum(shown.Left.Select(l => l.Use)), "Listed below, folder by folder", null));
         if (shown.Own.Total > 0) lines.Add(("OmniGraft itself", shown.Own, "", null));
         var most = Math.Max(1, lines.Select(l => l.Use.Total).DefaultIfEmpty().Max());
         ByAccount = lines.OrderByDescending(l => l.Use.Total).Select(l => new SpaceLine(l.Name, l.Use.Total, 100.0 * l.Use.Total / most, string.Join(". ", new[] { Parts(l.Use), l.Notes }.Where(t => t.Length > 0)), l.App)).ToList();
@@ -267,6 +293,39 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
             await DeleteAsync(lines.Where(l => l.Chosen).Select(l => l.Space).ToList());
         }
         finally { End(); }
+    }
+
+    /// OmniGraft's own files by kind, the largest first.
+    internal static IReadOnlyList<OwnLine> OwnLines(IReadOnlyDictionary<OwnKind, long> own) => own.Where(k => k.Value > 0).OrderByDescending(k => k.Value).Select(k => new OwnLine(k.Key, k.Value, About(k.Key))).ToList();
+
+    /// Shows them, and deletes the logs and leftovers that the person chose there.
+    public async Task CleanOwnAsync(Func<IReadOnlyList<OwnLine>, bool> ask)
+    {
+        if (!CanShowOwn) return;
+        SayOwn(Nothing);
+        Begin(Work.ChoosingOwn);
+        try
+        {
+            var lines = OwnLines(report!.OwnKinds);
+            if (!ask(lines) || lines.Where(l => l.Chosen && l.CanChoose).Select(l => l.Kind).ToList() is not { Count: > 0 } kinds) return;
+            SayOwn(() => "Deleting…");
+            Begin(Work.CleaningOwn);
+            var result = await Task.Run(() => backend.DeleteOwn(kinds));
+            if (result.Own is { } now) ShowOwn(now);
+            SayOwn(() => Joined(result.Freed > 0 ? $"{Size(result.Freed)} deleted." : "Nothing was deleted.", result.Stayed > 0 ? "What a program is using stayed." : "", HiddenNames.Said(result.Problem ?? "", "Not all of it could be deleted.")));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayOwn(() => Told(e, "The files couldn’t be deleted.")); }
+        finally { End(); }
+    }
+
+    /// With what is there now of the kinds that can be deleted. A log can have grown or gone since the measuring, so what was freed doesn't say it.
+    private void ShowOwn(IReadOnlyDictionary<OwnKind, long> now)
+    {
+        var own = new Dictionary<OwnKind, long>(report!.OwnKinds);
+        foreach (var (kind, bytes) in now) own[kind] = bytes;
+        var all = new Dictionary<SpaceKind, long>(report.Own.Kinds);
+        all[SpaceKind.Copies] = Math.Max(0, all.GetValueOrDefault(SpaceKind.Copies) + own.Values.Sum() - report.OwnKinds.Values.Sum());
+        Show(report with { OwnKinds = own, Own = report.Own with { Kinds = all } });
     }
 
     /// The accounts with caches, or null when it can't be told which are open.
@@ -348,6 +407,30 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         SpaceKind.Browser => "Sign-ins and history of the browsers that belong to one account",
         SpaceKind.Copies => "Kept, exported and deleted conversations, the counted tokens and settings",
         _ => "Settings, sign-ins and everything that OmniGraft doesn’t know. It is never deleted here",
+    };
+
+    internal static string NameOf(OwnKind kind) => kind switch
+    {
+        OwnKind.Kept => "Kept conversations", OwnKind.Deleted => "Deleted conversations", OwnKind.Exports => "Conversations from exports", OwnKind.Counts => "Counted tokens and past limits",
+        OwnKind.Lists => "Accounts and settings", OwnKind.Backups => "Backups of app settings", OwnKind.Speech => "Speech model", OwnKind.Logs => "Logs of usage checks", OwnKind.Leftovers => "Leftovers",
+        OwnKind.Unmatched => "Folders of unknown accounts", OwnKind.Notices => "Past notifications", _ => "Everything else",
+    };
+
+    /// What it is, and for what can be deleted also what is lost.
+    private static string About(OwnKind kind) => kind switch
+    {
+        OwnKind.Kept => "Copies of conversations. They can be the only ones that are left.",
+        OwnKind.Deleted => "Conversations you deleted and can still bring back.",
+        OwnKind.Exports => "What you opened from the files that claude.ai or ChatGPT sent you.",
+        OwnKind.Counts => "They can’t be counted again once the apps have deleted old conversations. You can erase the tokens on the page Usage and cost, and past limits at each limit.",
+        OwnKind.Lists => "Your accounts, tags, start options, subscriptions and choices.",
+        OwnKind.Backups => "Settings of Claude Code and Codex from before OmniGraft changed them.",
+        OwnKind.Speech => "Types what you say. You can remove it in Settings, Dictation.",
+        OwnKind.Logs => "When each account was read, and what failed. Once it is deleted, you can’t look back at that. A new log begins with the next check, if it is on.",
+        OwnKind.Leftovers => "Half-written files from when OmniGraft or the PC stopped in the middle, at least a day old. Nothing uses them.",
+        OwnKind.Unmatched => "They couldn’t be matched to the list of accounts, and can hold sign-ins and conversations.",
+        OwnKind.Notices => "What OmniGraft told you, for about 30 days. You can clear the list in Settings, Notifications.",
+        _ => "Pictures for shortcuts, notes about the last checks, and what OmniGraft doesn’t know.",
     };
 
     /// As the Explorer counts, so that both say the same.

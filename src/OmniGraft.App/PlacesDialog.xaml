@@ -25,7 +25,7 @@
               <StackPanel>
                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
                 <TextBlock Text="{Binding Folder}" Style="{StaticResource Quiet}" />
-                <TextBlock Text="{Binding State}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+                <TextBlock Text="{Binding State}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                 <WrapPanel Margin="0,8,0,0">
                   <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,8,0" />
                   <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="170" MaxLength="40" Margin="0,2,8,2" AutomationProperties.Name="{Binding NameSpoken}" />

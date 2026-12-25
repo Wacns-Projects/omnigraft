@@ -3,16 +3,37 @@ using System.Windows.Media;
 
 namespace OmniGraft.App;
 
-/// <summary>Asks before caches are deleted: whose, how much, and what it means.</summary>
-internal partial class CachesDialog : Window
-{
-    private readonly IReadOnlyList<CacheLine> lines;
+/// <summary>What the dialog asks, and what it means.</summary>
+internal sealed record DeleteQuestion(string Title, string Question, string Meaning, bool HasNames);
 
-    public CachesDialog(IReadOnlyList<CacheLine> lines)
+/// <summary>Asks before caches or OmniGraft's own files are deleted: which, how much, and what it means. Lines that are only shown stand below those with a box.</summary>
+internal partial class CachesDialog : Window, IWritesNames
+{
+    public static readonly DeleteQuestion Caches = new("Delete caches", "Delete the caches of these accounts?",
+        "The apps make them again, so the next start and the first pages take longer. Sign-ins, conversations, settings and extensions stay. Caches are deleted for good and don’t go into the Recycle Bin.", true),
+        Own = new("OmniGraft’s own files", "What OmniGraft keeps on this PC",
+        "Logs and leftovers can be deleted, for good and without the Recycle Bin. Everything else stays, as it can be the only copy.", false);
+
+    private readonly IReadOnlyList<DeleteLine> lines;
+    private readonly DeleteQuestion about;
+    /// The question about accounts is about those it names, so it goes with them.
+    public bool StaysOpen => !about.HasNames;
+
+    public CachesDialog(DeleteQuestion about, IReadOnlyList<DeleteLine> lines)
     {
-        this.lines = lines;
+        (this.about, this.lines) = (about, lines);
         InitializeComponent();
-        List.ItemsSource = lines;
+        (Title, Question.Text, Meaning.Text) = (about.Title, about.Question, about.Meaning);
+        var (shown, canGo) = (lines.Where(l => l.IsOnlyShown).ToList(), lines.Where(l => !l.IsOnlyShown).ToList());
+        (List.ItemsSource, StaysList.ItemsSource) = (canGo, shown);
+        if (shown.Count > 0)
+        {
+            Stays.Visibility = Visibility.Visible;
+            // Nothing in those lines takes the keyboard, so the list does, to be moved with it.
+            Scroller.Focusable = true;
+            if (canGo.Count > 0) CanGo.Visibility = Visibility.Visible;
+            else (Accept.Visibility, Cancel.Content) = (Visibility.Collapsed, "Close");
+        }
         Count(this, new());
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(460 * TextSize.Scale, SystemParameters.WorkArea.Width);
@@ -23,7 +44,7 @@ internal partial class CachesDialog : Window
 
     private void Count(object sender, RoutedEventArgs e)
     {
-        var chosen = lines.Where(l => l.Chosen).Sum(l => l.Space.CanFree);
+        var chosen = lines.Where(l => l.Chosen).Sum(l => l.Bytes);
         Accept.IsEnabled = chosen > 0;
         Accept.Content = chosen > 0 ? $"Delete {StorageModel.Size(chosen)}" : "Delete";
     }

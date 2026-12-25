@@ -263,7 +263,7 @@
                          Note="No sounds then, and notifications come afterwards. Those about agents are lost if you quit OmniGraft before.">
               <CheckBox x:Name="QuietSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietAtNight}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="QuietState" Text="{Binding QuietState}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding QuietState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="QuietState" local:Messages.Announces="True" Text="{Binding QuietState}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding QuietState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Quiet hours, every day from" Words="night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
@@ -276,7 +276,7 @@
             <local:SettingLine Text="Hold limit notifications back while I use OmniGraft" Words="window in front" Note="They come when you use another program, after 5 minutes at the latest.">
               <CheckBox x:Name="FrontSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietInFront}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="FrontState" Text="{Binding FrontState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FrontState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="FrontState" local:Messages.Announces="True" Text="{Binding FrontState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FrontState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
@@ -305,7 +305,7 @@
             <local:SettingLine Text="Keep a list of notifications" Words="history save remember privacy">
               <CheckBox x:Name="PastSwitch" Style="{StaticResource Switch}" IsChecked="{Binding KeepNotices}" AutomationProperties.HelpText="{Binding Note, ElementName=PastCard}" />
               <local:SettingLine.Below>
-                <TextBlock Text="{Binding NoticesProblem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding NoticesProblem, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="NoticesProblem" local:Messages.Announces="True" Text="{Binding NoticesProblem}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding NoticesProblem, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
@@ -444,6 +444,15 @@
           <local:SettingCard Heading="Windows">
             <local:SettingLine Text="_Start with Windows" Words="autostart automatic boot login sign in startup launch">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartsWithWindows}" />
+              <local:SettingLine.Below>
+                <StackPanel x:Name="BlockedPart" Margin="0,4,0,0" Visibility="{Binding StartIsBlocked, Converter={StaticResource Shown}}">
+                  <TextBlock x:Name="BlockedText" Text="Windows blocks this now. Turn OmniGraft on in the list Startup apps of Windows." FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                  <WrapPanel Margin="0,6,0,0">
+                    <Button x:Name="StartupButton" Content="Open Startup apps" Click="ShowStartupApps" Margin="0,2,12,2" AutomationProperties.Name="Open Startup apps in the settings of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=BlockedText}" />
+                    <TextBlock x:Name="StartupText" Text="{Binding StartAnswer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+                  </WrapPanel>
+                </StackPanel>
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Show when Windows starts it" Words="autostart startup hidden minimized" IsEnabled="{Binding StartsWithWindows}">
               <ComboBox x:Name="StartChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ShowAtSignIn}">
@@ -485,7 +494,7 @@
                          Note="Used to open an account, to sign in and to continue a conversation. Each account you added has a folder and options of its own, under Terminal options.">
               <ComboBox x:Name="TerminalChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TerminalChoices}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Terminal}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="TerminalState" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="TerminalState" local:Messages.Announces="True" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Commands claude, codex and agy"
@@ -493,6 +502,9 @@
               <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
             </local:SettingLine>
           </local:SettingCard>
+        </local:SettingCategory>
+        <local:SettingCategory x:Name="Help" Title="Help and about" Icon="&#xE897;">
+          <local:HelpBox x:Name="HelpPart" />
         </local:SettingCategory>
       </Grid>
     </ScrollViewer>

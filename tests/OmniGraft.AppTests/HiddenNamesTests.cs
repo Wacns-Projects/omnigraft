@@ -286,7 +286,7 @@ public sealed partial class HiddenNamesTests : IDisposable
         row = model.Rows.First(r => r.RealName.StartsWith(name));
         var usage = model.Tokens();
         foreach (var dialog in new Window[] { new LimitWindow(null, model, row), new LevelsDialog(model), new TrayAccountsDialog(model), new ExportAccountsDialog(model), new AnswersDialog(model),
-            new BrowserDialog(null, model, row), new MiniLimitsDialog(model), new LimitsDialog(model), new BrowserSignInDialog(null, new(model, row)), new CachesDialog([new(new(row.Account, Takes(7), []), false)]), new SubscriptionDialog(null, model, null), new SharePictureDialog(usage) })
+            new BrowserDialog(null, model, row), new MiniLimitsDialog(model), new LimitsDialog(model), new BrowserSignInDialog(null, new(model, row)), new CachesDialog(CachesDialog.Caches, [new CacheLine(new(row.Account, Takes(7), []), false)]), new SubscriptionDialog(null, model, null), new SharePictureDialog(usage) })
         {
             Placed(dialog);
             await Settle(dialog);

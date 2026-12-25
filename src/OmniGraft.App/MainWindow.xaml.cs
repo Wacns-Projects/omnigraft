@@ -113,9 +113,12 @@ internal partial class MainWindow : Window
         command.Execute(null, Page);
     }
 
-    /// WPF doesn't tell a screen reader about new text by itself.
+    /// WPF doesn't tell a screen reader about new text by itself. What isn't on screen is told by a notification or not at all, so that nothing is heard twice.
     internal static void Announce(UIElement text)
     {
+        if (Messages.IsOnlyRewritten(text)) return;
+        Messages.Told(text);
+        if (!text.IsVisible || GetWindow(text) is { WindowState: WindowState.Minimized }) return;
         (UIElementAutomationPeer.FromElement(text) ?? UIElementAutomationPeer.CreatePeerForElement(text)).RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         Announced?.Invoke(text);
     }

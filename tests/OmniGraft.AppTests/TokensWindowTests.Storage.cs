@@ -80,14 +80,14 @@ public sealed partial class TokensWindowTests
         page.TakeKeyboard();
         await Idle(window);
         var passed = new List<string>();
-        for (var i = 0; i < 7; i++)
+        for (var i = 0; i < 8; i++)
         {
             var at = (FrameworkElement)System.Windows.Input.FocusManager.GetFocusedElement(window);
             passed.Add(AutomationProperties.GetName(at));
             at.MoveFocus(new(System.Windows.Input.FocusNavigationDirection.Next));
         }
         Assert.Equal(["Storage", "Measure the space again", "Choose the caches to delete", "Open the folder “old-client” of a removed Claude account", "Delete the folder “old-client” of a removed Claude account",
-            "Open the folder “trial” of a removed ChatGPT account", "Delete the folder “trial” of a removed ChatGPT account"], passed);
+            "Open the folder “trial” of a removed ChatGPT account", "Delete the folder “trial” of a removed ChatGPT account", "Show OmniGraft’s own files by kind"], passed);
         window.Close();
     });
 
@@ -143,13 +143,13 @@ public sealed partial class TokensWindowTests
     public void The_question_about_caches_starts_at_Cancel_and_counts_what_is_chosen() => OnWindowThread(async () =>
     {
         var lines = DemoBackend.CacheLines(new DemoBackend().Accounts());
-        var dialog = new CachesDialog(lines) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
+        var dialog = new CachesDialog(CachesDialog.Caches, lines) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual };
         dialog.Show();
         await Idle(dialog);
         Assert.True(dialog.Cancel.IsDefault && dialog.Cancel.IsCancel && dialog.Cancel.IsFocused);
         var boxes = Inside<CheckBox>(dialog.List).ToList();
-        Assert.Equal(lines.Select(l => (l.IsClosed, l.IsClosed)), boxes.Select(b => (b.IsEnabled, b.IsChecked == true)));
-        Assert.Equal($"Delete {StorageModel.Size(lines.Where(l => l.IsClosed).Sum(l => l.Space.CanFree))}", dialog.Accept.Content);
+        Assert.Equal(lines.Select(l => (l.CanChoose, l.CanChoose)), boxes.Select(b => (b.IsEnabled, b.IsChecked == true)));
+        Assert.Equal($"Delete {StorageModel.Size(lines.Where(l => l.CanChoose).Sum(l => l.Space.CanFree))}", dialog.Accept.Content);
         foreach (var box in boxes) box.IsChecked = false;
         Assert.Equal((false, "Delete"), (dialog.Accept.IsEnabled, dialog.Accept.Content));
         dialog.Close();

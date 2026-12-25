@@ -8,7 +8,7 @@
   </Window.Resources>
   <DockPanel x:Name="Root" Background="Transparent">
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
-    <TextBlock x:Name="State" DockPanel.Dock="Bottom" Style="{StaticResource Quiet}" Margin="24,8,24,0" AutomationProperties.LiveSetting="Polite" />
+    <TextBlock x:Name="State" local:Messages.Announces="True" DockPanel.Dock="Bottom" Style="{StaticResource Quiet}" Margin="24,8,24,0" AutomationProperties.LiveSetting="Polite" />
     <TextBlock x:Name="Intro" DockPanel.Dock="Top" TextWrapping="Wrap" Margin="24,24,24,16" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,0">

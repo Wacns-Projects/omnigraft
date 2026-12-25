@@ -21,13 +21,13 @@
           <!-- What is about no app has the bell, in the place of its square. -->
           <TextBlock x:Name="Bell" Text="&#xEA8F;" Style="{StaticResource Glyph}" FontSize="16" Width="28" TextAlignment="Center" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,9,0,0" Visibility="Collapsed" />
           <StackPanel Grid.Column="1">
-            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Text}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding Text, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" local:Messages.IsMessage="True" local:Messages.Copies="{Binding Copied}" />
+            <TextBlock Text="{Binding Text}" Style="{StaticResource Quiet}" Margin="0,2,0,0" local:Messages.Copies="{Binding Copied}" Visibility="{Binding Text, Converter={StaticResource HasText}}" />
             <DockPanel Margin="0,4,0,0" Visibility="{Binding Reason, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="{Binding ReasonIcon}" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" />
               <TextBlock Text="{Binding Reason}" FontSize="12" TextWrapping="Wrap" />
             </DockPanel>
-            <TextBlock Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+            <TextBlock x:Name="Answer" local:Messages.IsMessage="True" Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
           </StackPanel>
           <TextBlock Grid.Column="2" Text="{Binding Time}" Style="{StaticResource Quiet}" Margin="12,2,0,0" />
         </Grid>
@@ -49,7 +49,7 @@
       <DockPanel Visibility="{Binding HasRows, Converter={StaticResource Shown}}">
         <StackPanel DockPanel.Dock="Top" Margin="26,16,26,8">
           <TextBlock Style="{StaticResource Quiet}" Text="Choose a notification to see what it is about. For agents, the conversation isn’t kept here." />
-          <TextBlock Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+          <TextBlock local:Messages.IsMessage="True" Text="{Binding Note}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
         </StackPanel>
         <ListBox x:Name="List" ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource PastNotice}" Background="Transparent" BorderThickness="0" Padding="0,0,0,12"
                  PreviewKeyDown="ListKey" TextSearch.TextPath="Title" AutomationProperties.Name="Past notifications" AutomationProperties.HelpText="Enter shows what a notification is about"
@@ -64,9 +64,9 @@
       </DockPanel>
       <StackPanel Style="{StaticResource Nothing}" Margin="24" VerticalAlignment="Center" Visibility="{Binding EmptyTitle, Converter={StaticResource HasText}}">
         <TextBlock Text="&#xEA8F;" Style="{StaticResource Glyph}" FontSize="28" HorizontalAlignment="Center" Margin="0,0,0,12" />
-        <TextBlock x:Name="EmptyTitle" Text="{Binding EmptyTitle}" Style="{StaticResource NothingTitle}" AutomationProperties.LiveSetting="Polite" />
-        <TextBlock Text="{Binding EmptyHint}" Style="{StaticResource NothingHint}" />
-        <TextBlock Text="{Binding Note}" Style="{StaticResource NothingHint}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
+        <TextBlock x:Name="EmptyTitle" Text="{Binding EmptyTitle}" Style="{StaticResource NothingTitle}" local:Messages.Copies="{Binding EmptyCopied}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="EmptyHint" local:Messages.Copies="{Binding EmptyCopied}" Text="{Binding EmptyHint}" Style="{StaticResource NothingHint}" />
+        <TextBlock local:Messages.IsMessage="True" Text="{Binding Note}" Style="{StaticResource NothingHint}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
       </StackPanel>
     </Grid>
   </DockPanel>

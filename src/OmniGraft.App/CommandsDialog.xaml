@@ -69,7 +69,7 @@
             <DataTemplate DataType="{x:Type local:CommandPart}">
               <StackPanel>
                 <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" />
-                <TextBlock x:Name="State" Text="{Binding State}" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="State" Text="{Binding State}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                 <TextBlock x:Name="Note" Text="{Binding Note, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
                 <ItemsControl x:Name="Copies" ItemsSource="{Binding Copies}" ItemTemplate="{StaticResource Copy}" Focusable="False" AutomationProperties.Name="{Binding Title}" />
                 <Border Style="{StaticResource Card}" Visibility="{Binding IsMissing, Converter={StaticResource Shown}}">

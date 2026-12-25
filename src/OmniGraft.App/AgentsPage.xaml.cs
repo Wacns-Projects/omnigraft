@@ -37,6 +37,18 @@ internal partial class AgentsPage : AppPage
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(AgentsModel.Selected) or nameof(AgentsModel.EmptyText)) Fit(); };
         Fit();
         timer.Tick += async (_, _) => { if (IsVisible && Host is { WindowState: not WindowState.Minimized }) await model.LookAsync(); };
+        // The answer to a choice. What changes later by itself, with every agent that begins or ends, must not take the place of a newer message.
+        // When Windows refuses, the choice changes a second time, and only the last one is answered.
+        var choices = 0;
+        if (model.Awake is { } awake) awake.PropertyChanged += async (_, e) =>
+        {
+            if (e.PropertyName != nameof(Awake.Choice)) return;
+            var its = ++choices;
+            await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
+            await awake.Begun;
+            UpdateLayout();
+            if (its == choices && AwakeText.IsVisible && awake.Status.Length > 0) MainWindow.Announce(AwakeText);
+        };
         model.Told += () => { if (IsActive) MainWindow.Announce(StatusText); };
         // A row that moves gets a new container, and the keyboard goes to the list instead.
         var (inList, inMessage, later) = (false, false, false);
