@@ -21,13 +21,36 @@
         <Setter Property="Template">
           <Setter.Value>
             <ControlTemplate TargetType="ListBoxItem">
+              <Grid>
+              <!-- Above a page that is only here while it is open. -->
+              <Rectangle x:Name="Apart" Height="1" VerticalAlignment="Top" Margin="8,2,8,0" Fill="{DynamicResource ControlStrokeColorDefaultBrush}" Visibility="Collapsed" />
               <Border x:Name="Back" CornerRadius="4" MinHeight="38" Background="Transparent">
                 <Grid>
                   <Rectangle x:Name="Mark" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
                   <ContentPresenter VerticalAlignment="Center" />
                 </Grid>
               </Border>
+              <!-- Where a dragged page would land. -->
+              <Rectangle x:Name="Landing" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Collapsed" IsHitTestVisible="False" />
+              </Grid>
               <ControlTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsLeftOut}" Value="True">
+                  <Setter TargetName="Apart" Property="Visibility" Value="Visible" />
+                  <Setter TargetName="Back" Property="Margin" Value="0,7,0,0" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsDragged}" Value="True">
+                  <Setter TargetName="Back" Property="Opacity" Value="0.4" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Drop}" Value="{x:Static local:Drop.Above}">
+                  <Setter TargetName="Landing" Property="Visibility" Value="Visible" />
+                  <Setter TargetName="Landing" Property="VerticalAlignment" Value="Top" />
+                  <Setter TargetName="Landing" Property="Margin" Value="4,-3,4,0" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Drop}" Value="{x:Static local:Drop.Below}">
+                  <Setter TargetName="Landing" Property="Visibility" Value="Visible" />
+                  <Setter TargetName="Landing" Property="VerticalAlignment" Value="Bottom" />
+                  <Setter TargetName="Landing" Property="Margin" Value="4,0,4,-3" />
+                </DataTrigger>
                 <Trigger Property="IsMouseOver" Value="True">
                   <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
                 </Trigger>
@@ -78,7 +101,7 @@
 
     <!-- The menu: one place for each kind of thing. It becomes a strip of pictures when there isn't room for the names. -->
     <ListBox x:Name="Menu" Width="212" Padding="6,14,6,6" Background="Transparent" BorderThickness="0" SelectionChanged="PlaceChosen" AutomationProperties.Name="Menu"
-             ItemContainerStyle="{StaticResource Place}" ItemTemplate="{StaticResource PlaceLine}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
+             ItemContainerStyle="{StaticResource Place}" ItemTemplate="{StaticResource PlaceLine}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" />
 
     <Border x:Name="PagePart" Grid.Column="1" Grid.RowSpan="2" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <DockPanel>

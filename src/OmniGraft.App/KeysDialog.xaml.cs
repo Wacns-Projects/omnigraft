@@ -154,12 +154,13 @@ internal sealed class ChangingKey
 
     public void Show()
     {
-        var original = keys.Original(Action).ToString();
+        var (original, isHidden) = (keys.Original(Action)?.ToString(), keys.IsHiddenPage(Action));
         Button.Content = IsWaiting ? "Press a key…" : Now;
         System.Windows.Automation.AutomationProperties.SetName(Button, $"{AppKeys.Does(Action)}, {(Now == KeyList.None ? "no key" : Now)}{(IsWaiting ? ", press a key" : "")}");
         Line.NoteIsMessage = keys.WhyNone(Action).Length > 0;
-        Line.Note = keys.WhyNone(Action) is { Length: > 0 } why ? why : keys.IsChanged(Action) ? $"Originally {original}" : "";
-        Back.Content = $"Original: {original}";
+        Line.Note = keys.WhyNone(Action) is { Length: > 0 } why ? why : isHidden ? "Hidden from the menu, so it has no number. " + (Now != KeyList.None ? "Your key still opens it" : keys.IsChanged(Action) ? "You chose no key, so it gets none in the menu either" : "You can choose a key for it")
+            : !keys.IsChanged(Action) ? "" : $"Originally {original}" + (AppKeys.IsPage(Action) ? ", its place in the menu. " + (Now == KeyList.None ? "No key stays when you move it" : "Your key stays when you move it") : "");
+        Back.Content = $"Original: {original ?? "its number in the menu"}";
         Back.Visibility = keys.IsChanged(Action) ? Visibility.Visible : Visibility.Collapsed;
         None.Visibility = Now != KeyList.None ? Visibility.Visible : Visibility.Collapsed;
     }

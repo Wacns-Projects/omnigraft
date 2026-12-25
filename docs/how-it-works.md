@@ -437,6 +437,24 @@ Only what you changed is saved, in `settings.json`. A key you chose goes before 
 
 Enter counts when you let it go, so holding it never answers a question that opens. Before something is done with an account, the list of accounts is read again. If the account is gone or has another name, nothing is done and the list says so. Quitting OmniGraft from there asks first.
 
+### Pages in the menu
+
+You can put the pages in your own order and hide those you don't use, under **Settings > Look > Pages in the menu**, or in the menu itself: drag a page, press **Alt+Up** or **Alt+Down** on it, or right-click it. With a finger, use Settings. When the menu is higher than the window, it scrolls while you hold the page at its top or bottom.
+**Accounts** and **Settings** can be moved but not hidden. Ctrl+1 and the next numbers count the pages as they stand in the menu, so they change with it, and a hidden page has none. A key you chose yourself for a page stays with it when it moves, and still opens it while it is hidden. **No key** counts for a hidden page too: shown again, it has no number until you go back to the original. The list under **Keyboard shortcuts** has the pages in the same order, those that are hidden last.
+
+A hidden page still works and loses nothing. **Ctrl+K** finds it and says where to show it again, and links and notifications open it as before. While it is open, it stands at the end of the menu. If you take the key of that list away, give a page a key of its own or show it again in Settings.
+**Settings > Conversations > Show conversations** is something else: turned off, **Conversations** and **Agents** are gone everywhere. When you turn it on again, both are back where they were, and one you had hidden stays hidden.
+
+The order and the hidden pages are in `settings.json`. A page that a later version adds appears after the one it follows originally.
+
+### The panel by the clock
+
+Under **Settings > Look > By the clock** you choose what the accounts in the panel stand under, and its size. This changes only the panel, and a search or **Show** in the window changes nothing in it.
+
+- **By app** has the order of your apps. **By tag** has the tags in alphabetical order, with each account once, under its first tag, and those without one at the end. While names are hidden, or as long as no account has a tag, it is by app. **Nothing** is one list. Where the app isn't the heading, it stands at each account.
+- **Roomy** shows every limit. **Compact** shows one for each account: the one you pinned, or else the one with least left. When it is low, the time it comes back is there too. Every other limit that is low or used up stands below it, with the time it comes back, and one for a single model too. The rest and the plan are left out. All limits are under the mouse, and the keyboard and a screen reader get them at the button, or at the limit where there is no button.
+  That figures are old and why a check failed are always shown.
+
 ### Copying a message
 
 Messages and errors in a window, such as why something failed, can be copied: right-click one, or press **Ctrl+Shift+C**, or the key you chose instead, for the newest one and again for the next. The newest is the last answer to something you did or the last new error, as long as it still stands there. What OmniGraft looks up by itself without a problem doesn't count. After two minutes, or when there is a new message, the key begins at the newest again. A right click on the line of an account or a conversation opens its own menu instead, so use the key there. In the list of past notifications, a title and what stands under it are copied together.
@@ -1015,7 +1033,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 
 **Agents** lists the sessions of Claude Code and Codex that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
 themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing. It looks again every two seconds while it is open.
-The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, or when conversations are turned off.
+The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, when conversations are turned off, or when you hid **Agents** from the menu. Notifications about agents come all the same.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
   or waits, and for what. OmniGraft checks that its program still runs, because a file can be left behind. A command that still runs in the
@@ -1040,7 +1058,7 @@ setting is changed, and Windows ends the request when OmniGraft closes. `powercf
 
 **Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
 a terminal can't be chosen from outside. For Codex it is the terminal of the program that has the session open. When that isn't known, the window is only found when all `codex` programs are in the same one.
-`omnigraft agents` prints the same list. **Agents** is gone from the menu when **Settings > Conversations > Show conversations** is off.
+`omnigraft agents` prints the same list. **Agents** is gone when **Settings > Conversations > Show conversations** is off.
 
 ### Messages to Codex
 

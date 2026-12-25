@@ -21,12 +21,12 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
             return ([.. Pages().Concat(Accounts()).Concat(Commands()).Select(o => o.Line)], 0);
         }
         var fits = Pages().Concat(Accounts()).Concat(Commands()).Concat(OfAccounts())
-            .Select(o => (Line: o.Line with { Why = Why(typed, o) }, Rank: TypedWords.Rank(typed, o.Line.Name, o.Line.Place, o.Words + " " + string.Join(' ', o.Tags ?? []))))
+            .Select(o => (Line: o.Line with { Why = o.Line.Why.Length > 0 ? o.Line.Why : Why(typed, o) }, Rank: TypedWords.Rank(typed, o.Line.Name, o.Line.Place, o.Words + " " + string.Join(' ', o.Tags ?? []))))
             .Where(l => l.Rank is not null).Select(l => (l.Line, Rank: l.Rank!.Value))
             .Concat(Settings(typed)).OrderBy(l => l.Rank).ThenBy(l => l.Line.IsLast).Select(l => l.Line).ToList();
         var lines = fits.Take(Most).ToList();
         // Only leads to the search there. Reading them takes longer than typing.
-        if (window.PlacesNow.Any(p => p is { Place: Place.Conversations, IsReady: true }))
+        if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
             lines.Add(new("\uE8BD", $"Search conversations for “{text}”", "Conversations", () => { if (window.GoTo(Place.Conversations) is ChatsPage page) page.SearchBox.Text = text; }));
         return (lines, fits.Count);
     }
@@ -46,8 +46,8 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
         return "";
     }
 
-    private IEnumerable<Offer> Pages() => window.PlacesNow.Where(p => p.IsReady)
-        .Select(p => new Offer(new(p.Icon, p.Label, "Page", () => window.GoTo(p.Place)) { Keys = p.Keys }, "go open"));
+    private IEnumerable<Offer> Pages() => window.Reachable.Where(p => p.IsReady)
+        .Select(p => new Offer(new(p.Icon, p.Label, "Page", () => window.GoTo(p.Place)) { Keys = p.Keys, Why = p.IsLeftOut ? "Hidden from the menu. Settings › Look shows it there again" : "" }, "go open"));
 
     private IEnumerable<Offer> Accounts() => !model.ShowsList ? [] : model.Rows.Where(CanOpen)
         .Select(r => new Offer(new("\uE8A7", r.ActionSpoken, "Accounts", () => { At(r); _ = model.OpenAsync(r); }) { Look = Again(r, () => CanOpen(r)) }, "open show", r.Tags));

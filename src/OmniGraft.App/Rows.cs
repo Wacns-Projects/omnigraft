@@ -59,7 +59,7 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     public string SpokenMark => ShowsPace ? $", {char.ToLowerInvariant(EvenUse[0])}{EvenUse[1..]}" : "";
 }
 
-internal sealed class AccountRow(Account account, bool installed) : Observable
+internal sealed partial class AccountRow(Account account, bool installed) : Observable
 {
     private Account account = account;
     private bool installed = installed;
@@ -83,7 +83,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
     /// Empty where another entry lists them in the main window.
-    public IReadOnlyList<LimitRow> Limits { get => listedAt is null ? limits : []; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(OtherLimits)); Changed(nameof(HasLimits)); Changed(nameof(PanelTightest)); Changed(nameof(PanelOthers)); } }
+    public IReadOnlyList<LimitRow> Limits { get => listedAt is null ? limits : []; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(OtherLimits)); Changed(nameof(HasLimits)); PanelLimitsChanged(); } }
     /// The same, whatever the main window lists or leaves out.
     public IReadOnlyList<LimitRow> AllLimits => limits;
     public bool HasLimits => Chosen.Count > 0;

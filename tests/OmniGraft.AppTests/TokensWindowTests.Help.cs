@@ -94,7 +94,8 @@ public sealed partial class TokensWindowTests
         Assert.Equal(("_Copy message", "Ctrl+Shift+C"), (item.Header, item.InputGestureText));
         item.RaiseEvent(new(MenuItem.ClickEvent));
         Assert.Equal(["The folder is gone."], messagesCopied);
-        Assert.False(RightClick(Inside<TextBlock>(window).First(t => t.IsVisible && t.Text.Length > 0 && !Messages.IsMessage(t))));
+        // A page in the menu has a menu of its own.
+        Assert.False(RightClick(Inside<TextBlock>(window).First(t => t.IsVisible && t.Text.Length > 0 && !Messages.IsMessage(t) && MenuDrag.LineAt(t) is null)));
         window.Close();
         // What has a menu of its own, such as the line of an account, keeps that.
         var text = new TextBlock { Text = "Couldn’t be read." };

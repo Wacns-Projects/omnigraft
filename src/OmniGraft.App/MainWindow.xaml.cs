@@ -18,7 +18,8 @@ internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Set
 internal sealed class MenuPlace(Place place, string label, string icon) : Observable
 {
     private string count = "", keys = "";
-    private bool isReady = true;
+    private bool isReady = true, isLeftOut, isDragged;
+    private Drop drop;
 
     public Place Place { get; } = place;
     public string Label { get; } = label;
@@ -26,9 +27,14 @@ internal sealed class MenuPlace(Place place, string label, string icon) : Observ
     /// How many there need the person. Empty for none.
     public string Count { get => count; set { if (count == value) return; count = value; Changed(""); } }
     public string Keys { get => keys; set { if (keys == value) return; keys = value; Changed(""); } }
-    public string Hint => KeyTip.In(Label, keys, "");
+    public string Hint => KeyTip.In(isLeftOut ? $"{Label}{{key}}. In the menu only while it is open" : Label, keys, "");
     public bool IsReady { get => isReady; set => Set(ref isReady, value); }
-    public string Spoken => count.Length > 0 ? $"{Label}, {count} waiting for you" : Label;
+    /// Hidden by the person, and here only while it is open.
+    public bool IsLeftOut { get => isLeftOut; set { if (isLeftOut == value) return; isLeftOut = value; Changed(""); } }
+    public bool IsDragged { get => isDragged; set => Set(ref isDragged, value); }
+    /// Where the page that is dragged would land beside this one.
+    public Drop Drop { get => drop; set => Set(ref drop, value); }
+    public string Spoken => (count.Length > 0 ? $"{Label}, {count} waiting for you" : Label) + (isLeftOut ? ", in the menu only while it is open" : "");
     public override string ToString() => Spoken;
 }
 
@@ -40,11 +46,8 @@ internal partial class MainWindow : Window
     private readonly MainModel model;
     private readonly System.Collections.ObjectModel.ObservableCollection<MenuPlace> places = [];
     private readonly Dictionary<Place, AppPage> pages = [];
-    private readonly MenuPlace[] all =
-    [
-        new(Place.Accounts, "Accounts", "\uE716"), new(Place.Usage, "Usage and cost", "\uE9D9"), new(Place.Conversations, "Conversations", "\uE8BD"),
-        new(Place.Agents, "Agents", "\uE99A"), new(Place.Subscriptions, "Subscriptions", "\uE8C7"), new(Place.Settings, "Settings", "\uE713"),
-    ];
+    /// By the number of the place, whatever the order in the menu is.
+    private readonly MenuPlace[] all = [.. Enum.GetValues<Place>().Select(p => new MenuPlace(p, MenuPages.Label(p), MenuPages.Icon(p)))];
 
     public MainWindow(MainModel model)
     {
@@ -62,6 +65,7 @@ internal partial class MainWindow : Window
         Height = Math.Min(780 * TextSize.Scale, SystemParameters.WorkArea.Height);
         SizeChanged += (_, _) => Fit();
         Menu.ItemsSource = places;
+        StartMenu();
         ShowPlaces();
         model.PropertyChanged += (_, _) => { if (!model.ShowConversations) CloseChats(); ShowPlaces(); LookIfShown(); GoBack(); };
         model.AgentAlerts.WaitingChanged += ShowWaiting;
@@ -77,7 +81,7 @@ internal partial class MainWindow : Window
             // A box that takes a combination says itself what is wrong with this one.
             if (!model.IsChoosingKey && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat);
         };
-        Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo(at); } };
+        Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo((MenuDrag.LineAt(e.OriginalSource)?.DataContext as MenuPlace)?.Place ?? at); } };
         KeyDown += PageKey;
         Closed += (_, _) => { model.NamesChanged -= NamesChanged; foreach (var page in pages.Values) page.Close(); CloseReaders(); };
         Go(Place.Accounts);
@@ -93,7 +97,8 @@ internal partial class MainWindow : Window
             if (!held) command.Execute(null, Page);
             return true;
         }
-        var place = places.FirstOrDefault(p => p.IsReady && p.Place.ToString() == action.ToString());
+        // Also one that is hidden from the menu, as only a key of the person's own choice gets here for it.
+        var place = Reachable.FirstOrDefault(p => p.IsReady && MenuPages.KeyOf(p.Place) == action);
         if (place is null && action is not (KeyAction.Palette or KeyAction.Names or KeyAction.AddAccount)) return false;
         if (held) return true;
         if (place is not null) GoTo(place.Place);
@@ -164,19 +169,26 @@ internal partial class MainWindow : Window
 
     private void ShowPlaces()
     {
-        var wanted = all.Where(p => model.ShowConversations || p.Place is not (Place.Conversations or Place.Agents)).ToList();
-        foreach (var gone in places.Except(wanted).ToList()) places.Remove(gone);
-        for (var i = 0; i < wanted.Count; i++)
+        var inMenu = MenuPages.InMenu(model.Settings);
+        // One that is hidden stands at the end while it is open, as a program that isn't pinned does in the taskbar. So the numbers of the others stay.
+        var wanted = inMenu.Concat(MenuPages.LeftOut(model.Settings).Where(p => p == at)).Select(p => all[(int)p]).ToList();
+        isPlacing = true;
+        places.Follow(wanted);
+        foreach (var place in all)
         {
-            if (places.Count <= i || places[i] != wanted[i]) places.Insert(i, wanted[i]);
-            wanted[i].Keys = model.Keys.Text(Enum.Parse<KeyAction>(wanted[i].Place.ToString()));
-            wanted[i].IsReady = model.ShowsList || wanted[i].Place is Place.Accounts or Place.Settings;
+            place.Keys = model.Keys.Text(MenuPages.KeyOf(place.Place));
+            place.IsReady = model.ShowsList || MenuPages.Stays(place.Place);
+            place.IsLeftOut = MenuPages.IsHidden(model.Settings, place.Place);
         }
+        Menu.SelectedItem = all[(int)at];
+        isPlacing = false;
         ShowWaiting();
     }
 
+    /// The list says what it lost and got while the lines are put in their places. Nobody chose that.
+    private bool isPlacing;
     private bool wasShown;
-    private bool IsMenuShown() => IsVisible && WindowState != WindowState.Minimized && model.ShowConversations;
+    private bool IsMenuShown() => IsVisible && WindowState != WindowState.Minimized && places.Contains(all[(int)Place.Agents]);
     private void LookIfShown()
     {
         if (wasShown == IsMenuShown()) return;
@@ -189,17 +201,17 @@ internal partial class MainWindow : Window
 
     private void PlaceChosen(object sender, SelectionChangedEventArgs e)
     {
-        if (Menu.SelectedItem is MenuPlace place) Open(place.Place);
+        if (isPlacing) return;
+        // A page that is dragged past others opens none of them, whatever the list chooses meanwhile.
+        if (Dragging?.Dragged is null && Menu.SelectedItem is MenuPlace place) Open(place.Place);
         // A click with Ctrl takes the choice away, but the page is still there.
-        else if (places.Contains(all[(int)at])) Menu.SelectedItem = all[(int)at];
+        else if (places.Contains(all[(int)at]) && Menu.SelectedItem != all[(int)at]) Menu.SelectedItem = all[(int)at];
     }
 
-    /// Opens a page from anywhere, unless the menu doesn't have it now.
+    /// Opens a page from anywhere, also one that is hidden from the menu, unless its feature is turned off.
     internal AppPage Go(Place place)
     {
-        if (!places.Contains(all[(int)place])) return Page;
-        Menu.SelectedItem = all[(int)place];
-        Open(place);
+        if (MenuPages.IsThere(model.Settings, place)) Open(place);
         return Page;
     }
 
@@ -217,9 +229,13 @@ internal partial class MainWindow : Window
     {
         var page = PageOf(place);
         (at, wished) = (place, null);
-        if (page == Page) return;
-        if (Page is not null) Page.Visibility = Visibility.Collapsed;
-        (Page = page).Visibility = Visibility.Visible;
+        if (page != Page)
+        {
+            if (Page is not null) Page.Visibility = Visibility.Collapsed;
+            (Page = page).Visibility = Visibility.Visible;
+        }
+        ShowPlaces();
+        LookIfShown();
     }
 
     /// The page of the last time. It waits until the window and the accounts are there, and for nobody who goes elsewhere meanwhile.

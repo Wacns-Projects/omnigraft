@@ -493,6 +493,7 @@ internal static class Screenshot
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
+        Example(model, more);
         if (view == "claude-hidden") model.Show(Provider.Claude, false);
         // After a click on a notification whose details were hidden.
         if (view == "past-hidden-many") for (var i = 1; i <= 21; i++) model.Withhold("ChatGPT has finished", $"Report {i} of the month");
@@ -574,6 +575,9 @@ internal static class Screenshot
             if (view.StartsWith("several-failed")) await model.Several.RefreshAsync(its.Picked);
             if (view == "several-busy") model.Several.Hold(its.Picked);
         }
+        if (more.Contains("moving") && window is MainWindow moving) moving.Dragging.Hold(moving.PlacesNow[4], moving.PlacesNow[1], after: false);
+        if (more.Contains("pages") && page is SettingsPage pages) { pages.PagesCard.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
+        if (more.Contains("ownkey") && window is KeysDialog keys) { keys.Of(KeyAction.Subscriptions).Line.BringIntoView(); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
         if (view is "many-sorted") ((AccountsPage)page!).FilterButton.IsChecked = true;
         if (view is "many-drag" or "many-cards-drag") ((AccountsPage)page!).ShowDrag();
         var scroller = page?.FindName("Scroller") as System.Windows.Controls.ScrollViewer;
@@ -610,6 +614,19 @@ internal static class Screenshot
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         Picture.Save(Picture.Render(root, new(root.ActualWidth * TextSize.Scale, root.ActualHeight * TextSize.Scale), Sharpness), path);
         window.Close();
+    }
+
+    /// How a person can have set up the panel by the clock and the menu.
+    private static void Example(MainModel model, string[] more)
+    {
+        if (more.Contains("tags")) model.PanelGrouping = PanelGrouping.Tag;
+        if (more.Contains("ungrouped")) model.PanelGrouping = PanelGrouping.Nothing;
+        if (more.Contains("compact")) model.PanelSize = PanelSize.Compact;
+        if (more.Contains("ownkey")) model.Keys.Choose(KeyAction.Agents, KeyCombination.Read("F7")!);
+        if (!more.Contains("hiding")) return;
+        model.ShowPage(Place.Subscriptions, false);
+        model.ShowPage(Place.Agents, false);
+        model.MovePage(Place.Conversations, Place.Usage, after: false);
     }
 
     private static StartDialog Typed(StartDialog dialog, string view) { if (view == "start-options-pasted") dialog.ShowPasted("-----BEGIN CERTIFICATE-----\nMIIB"); else dialog.Show(view == "start-options-warning" ? "--dangerously-skip-permissions" : "--continue"); return dialog; }

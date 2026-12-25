@@ -13,7 +13,7 @@ namespace OmniGraft.AppTests;
 /// <summary>The person's own order, by dragging and by keyboard, and the tags of accounts.</summary>
 public sealed partial class TokensWindowTests
 {
-    private static FakeBackend Four() => new() { ChatGpts = { ["one"] = null, ["two"] = null, ["three"] = null, ["four"] = null }, Tags = { ["two"] = ("Client", "Berlin\nNight"), ["four"] = ("Berlin", null) } };
+    internal static FakeBackend Four() => new() { ChatGpts = { ["one"] = null, ["two"] = null, ["three"] = null, ["four"] = null }, Tags = { ["two"] = ("Client", "Berlin\nNight"), ["four"] = ("Berlin", null) } };
     private static AppGroup ChatGptIn(MainModel model) => model.Groups.Single(g => g.Provider == Provider.ChatGpt);
     private static string OrderIn(MainModel model) => string.Join(",", ChatGptIn(model).Rows.Where(r => r.IsExtra).Select(r => r.Name));
 

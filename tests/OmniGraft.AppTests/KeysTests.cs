@@ -135,6 +135,84 @@ public sealed class KeysTests : IDisposable
     }
 
     [Fact]
+    public void The_numbers_follow_the_menu_and_a_chosen_key_stays_with_its_page()
+    {
+        var settings = new Settings();
+        var keys = new AppKeys(settings, () => { });
+        MenuPages.Move(settings, Place.Subscriptions, Place.Accounts, after: true);
+        settings.HiddenPages = ["Usage"];
+        Assert.Equal([KeyAction.Accounts, KeyAction.Subscriptions, KeyAction.Conversations, KeyAction.Agents, KeyAction.Settings, KeyAction.Usage], keys.Pages);
+        Assert.Equal(["Ctrl+1", "Ctrl+2", "Ctrl+3", "Ctrl+4", "Ctrl+5", ""], keys.Pages.Select(keys.Text));
+        Assert.Equal((null, "", true, false), (keys.Original(KeyAction.Usage), keys.WhyNone(KeyAction.Usage), keys.IsHiddenPage(KeyAction.Usage), keys.IsHiddenPage(KeyAction.Palette)));
+        // The number that a hidden page had is free for it, and it has no other.
+        Assert.Null(keys.Choose(KeyAction.Usage, Read("Ctrl+6")));
+        Assert.Null(keys.Choose(KeyAction.Agents, Read("F7")));
+        MenuPages.Move(settings, Place.Agents, Place.Accounts, after: false);
+        Assert.Equal(("Ctrl+6", "F7", "Ctrl+2"), (keys.Text(KeyAction.Usage), keys.Text(KeyAction.Agents), keys.Text(KeyAction.Accounts)));
+        Assert.Null(keys.GoBack(KeyAction.Usage));
+        Assert.Equal((false, ""), (keys.IsChanged(KeyAction.Usage), keys.Text(KeyAction.Usage)));
+        settings.HiddenPages = [];
+        Assert.Equal("Ctrl+4", keys.Text(KeyAction.Usage));
+    }
+
+    [Fact]
+    public void A_hidden_page_opens_with_its_own_key_and_every_text_names_the_key_in_use() => OnWindowThread(async () =>
+    {
+        var (model, window) = await OpenFrame();
+        var told = new List<string>();
+        MainWindow.Told += told.Add;
+        window.Closed += (_, _) => MainWindow.Told -= told.Add;
+        MenuPlace Line(Place its) => window.Reachable.Single(p => p.Place == its);
+        string Tip(Place its) => (string)window.MenuFor(Line(its)).Items.OfType<MenuItem>().Single(i => (string)i.Header == "_Hide from the menu").ToolTip;
+
+        Assert.Null(model.Keys.Choose(KeyAction.Palette, Read("Ctrl+J")));
+        Assert.Contains("Ctrl+J still opens a hidden page", model.PagesNote);
+        Assert.StartsWith("Ctrl+J still opens it, and", Tip(Place.Usage));
+        window.HidePlace(Line(Place.Usage));
+        Assert.Equal("Usage and cost is hidden from the menu. Ctrl+J still opens it", told[^1]);
+        await Settle(window);
+        // The number is that of the page that is there now.
+        Assert.True(await Press(window, "Ctrl+2"));
+        Assert.IsType<ChatsPage>(window.Page);
+        Assert.False(await Press(window, "Ctrl+6"));
+
+        Assert.Null(model.Keys.Choose(KeyAction.Subscriptions, Read("F7")));
+        window.HidePlace(Line(Place.Subscriptions));
+        Assert.Equal("Subscriptions is hidden from the menu. F7 still opens it", told[^1]);
+        await Settle(window);
+        Assert.True(await Press(window, "F7"));
+        Assert.IsType<SubscriptionsPage>(window.Page);
+        Assert.Equal("Subscriptions (F7). In the menu only while it is open", Line(Place.Subscriptions).Hint);
+
+        var dialog = Shown(new KeysDialog(model));
+        await Settle(dialog);
+        Assert.Equal("Hidden from the menu, so it has no number. Your key still opens it", dialog.Of(KeyAction.Subscriptions).Line.Note);
+        Assert.Equal("Hidden from the menu, so it has no number. You can choose a key for it", dialog.Of(KeyAction.Usage).Line.Note);
+        Assert.Equal((Visibility.Collapsed, KeyList.None), (dialog.Of(KeyAction.Usage).Back.Visibility, dialog.Of(KeyAction.Usage).Button.Content));
+        // “No key” is kept when the page is shown again, so the line says so and offers the way back.
+        var own = dialog.Of(KeyAction.Subscriptions);
+        void Click(Button button) => button.RaiseEvent(new(ButtonBase.ClickEvent));
+        Click(own.Button);
+        Click(own.None);
+        Assert.Equal("Hidden from the menu, so it has no number. You chose no key, so it gets none in the menu either", own.Line.Note);
+        Assert.Equal((Visibility.Visible, "Original: its number in the menu"), (own.Back.Visibility, own.Back.Content));
+        Click(own.Button);
+        Click(own.Back);
+        Assert.Equal("Hidden from the menu, so it has no number. You can choose a key for it", own.Line.Note);
+        model.ShowPage(Place.Subscriptions, true);
+        Assert.Equal(("Ctrl+4", "Ctrl+4"), (own.Button.Content, model.Keys.Text(KeyAction.Subscriptions)));
+        Assert.Null(model.Keys.Choose(KeyAction.Agents, Read("F8")));
+        Assert.Equal("Originally Ctrl+3, its place in the menu. Your key stays when you move it", dialog.Of(KeyAction.Agents).Line.Note);
+        dialog.Close();
+
+        model.Keys.TakeAway(KeyAction.Palette);
+        window.HidePlace(Line(Place.Conversations));
+        Assert.Equal("Conversations is hidden from the menu. Settings › Look shows it there again", told[^1]);
+        Assert.DoesNotContain("Ctrl", model.PagesNote);
+        window.Close();
+    });
+
+    [Fact]
     public void A_chosen_key_goes_before_the_original_of_a_page_that_comes_later()
     {
         var settings = new Settings { ShowConversations = false };
@@ -302,7 +380,7 @@ public sealed class KeysTests : IDisposable
     {
         var (model, window) = await OpenFrame();
         var actions = Enum.GetValues<KeyAction>();
-        var originals = actions.Select(a => model.Keys.Original(a).ToString()).ToList();
+        var originals = actions.Select(a => model.Keys.Original(a)!.ToString()).ToList();
         // Of the keys on the pages, these can't be changed, and hold one that can: Ctrl+Enter, Alt+Up.
         var pattern = new System.Text.RegularExpressions.Regex($@"(?<![\w+])({string.Join('|', originals.Select(System.Text.RegularExpressions.Regex.Escape))})(?![\w+])");
         List<string> Seen()
@@ -819,6 +897,49 @@ public sealed class KeysTests : IDisposable
     });
 
     [Fact]
+    public void The_panel_by_the_clock_lies_over_the_limits_and_a_page_is_dragged_on_while_they_rise() => OnWindowThread(async () =>
+    {
+        var (model, window) = await OpenFrame();
+        model.WindowOnTop = true;
+        var mini = new MiniWindow(model);
+        mini.Open();
+        var ask = new AskWindow(AskModel.Of(AskModelTests.Request("Bash", new { command = "dir" }), () => "work")!, 0);
+        ask.Show();
+        await Settle(window);
+        // All at one place, as only what is covered moves.
+        var at = PlaceOf(window);
+        foreach (var other in new Window[] { ask, mini }) MoveTo(WindowFamily.Handle(other), at.Left, at.Top);
+        void Rise() => SetWindowPos(WindowFamily.Handle(window), 0, 0, 0, 0, 0, 0x13);
+        int At(Window its) => OnScreen().IndexOf(WindowFamily.Handle(its));
+
+        MenuPlace Line(Place its) => window.Reachable.Single(p => p.Place == its);
+        Point Middle(Place its, double down) { var item = (ListBoxItem)window.Menu.ItemContainerGenerator.ContainerFromItem(Line(its)); return item.TranslatePoint(new(20, item.ActualHeight / 2 + down), window.Menu); }
+        var drag = window.Dragging;
+        drag.Press(Line(Place.Subscriptions), Middle(Place.Subscriptions, 0));
+        drag.Over(Middle(Place.Usage, -8));
+        var spot = drag.Spot;
+        Rise();
+        await Settle(window);
+        Assert.True(At(mini) < At(window));
+        Assert.Equal((Line(Place.Subscriptions), spot), (drag.Dragged, drag.Spot));
+        drag.Let();
+        Assert.Equal(Place.Subscriptions, window.PlacesNow[1].Place);
+
+        var panel = new TrayPanel(model, () => { }) { Left = -20_000, Top = 0 };
+        panel.Show();
+        panel.Activate();
+        await Settle(panel);
+        MoveTo(WindowFamily.Handle(panel), at.Left, at.Top);
+        // Whatever makes the limits look where they are.
+        panel.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, null, panel) { RoutedEvent = Keyboard.GotKeyboardFocusEvent });
+        await Settle(panel);
+        Assert.True(panel.IsVisible);
+        Assert.True(At(ask) < At(panel) && At(panel) < At(mini) && At(mini) < At(window), $"{At(ask)} {At(panel)} {At(mini)} {At(window)}");
+        panel.Hide();
+        foreach (var other in new Window[] { panel, ask, mini, window }) other.Close();
+    });
+
+    [Fact]
     public void The_window_comes_forward_behind_a_dialog_of_the_mini_window() => OnWindowThread(async () =>
     {
         var (model, window) = await OpenFrame();
@@ -1147,6 +1268,24 @@ public sealed class KeysTests : IDisposable
         await Settle(window);
         var (text, take) = ((TextBlock)box.FindName("KeyText"), (Button)box.FindName("TakeKeyButton"));
         Assert.Equal((true, true, "Use F9 for dictation"), (text.IsVisible, text.Text.Contains(names), take.Content));
+
+        Assert.EndsWith("or use F9 for dictation. That then goes back to its original key.", text.Text);
+        // What would really become of it.
+        Assert.Null(model.Keys.Choose(KeyAction.Palette, Read("Ctrl+Shift+H")));
+        Assert.EndsWith("That then has no key, as something else has Ctrl+Shift+H.", text.Text);
+        Assert.Null(model.Keys.GoBack(KeyAction.Palette));
+        Assert.Null(model.Keys.Choose(KeyAction.Names, Read("Ctrl+J")));
+        model.Dictation.On = false;
+        Assert.Null(model.Keys.Choose(KeyAction.Subscriptions, Read("F9")));
+        model.Dictation.On = true;
+        Assert.EndsWith("That then goes back to its original key.", text.Text);
+        model.ShowPage(Place.Subscriptions, false);
+        Assert.EndsWith("That page then has no key, as it is hidden from the menu.", text.Text);
+        model.Dictation.TakeKey();
+        Assert.Equal((true, ""), (model.Dictation.Works, model.Keys.Text(KeyAction.Subscriptions)));
+        model.Dictation.On = false;
+        Assert.Null(model.Keys.Choose(KeyAction.Names, Read("F9")));
+        model.Dictation.On = true;
 
         // Another key, and back to that one while dictation works.
         model.Dictation.Key = "F8";

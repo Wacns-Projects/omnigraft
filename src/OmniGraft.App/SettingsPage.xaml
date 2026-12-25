@@ -76,6 +76,7 @@
               <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
             </local:SettingLine>
             <local:TrayIconBox x:Name="TrayIconBox" />
+            <local:PanelBox x:Name="PanelBox" />
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
           </local:SettingCard>
           <local:SettingCard x:Name="MiniCard" Heading="Mini window">
@@ -127,6 +128,9 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+          </local:SettingCard>
+          <local:SettingCard x:Name="PagesCard" Heading="Pages in the menu" Note="{Binding PagesNote}">
+            <local:PagesBox x:Name="PagesBox" />
           </local:SettingCard>
         </local:SettingCategory>
         <local:SettingCategory x:Name="Limits" Title="Limits" Icon="&#xE9D9;">
@@ -330,7 +334,7 @@
         <local:SettingCategory x:Name="Conversations" Title="Conversations" Icon="&#xE8BD;">
           <local:SettingCard Heading="Conversations" x:Name="ChatsCard"
                        Note="This is for the pages Conversations and Agents. Conversations are read while one of them is open, while agents keep the PC awake, and for what you choose under Agents. No copy is kept except what you save or keep yourself. Usage and cost reads the same files to count tokens.">
-            <local:SettingLine Text="Show conversations">
+            <local:SettingLine Text="Show conversations" Note="Off, both pages are gone everywhere. To only hide one from the menu, use Look, Pages in the menu">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowConversations}" x:Name="ChatsChoice" AutomationProperties.HelpText="{Binding Note, ElementName=ChatsCard}" />
             </local:SettingLine>
             <local:SettingLine Text="Keep copies of conversations before Claude Code deletes them" IsEnabled="{Binding ShowConversations}"

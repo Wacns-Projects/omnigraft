@@ -401,6 +401,7 @@ internal sealed partial class MainModel : Observable
             group.Arrange(!LeavesOut, Settings.Sort);
         }
         ShowStrip();
+        ArrangePanel();
         Changed(nameof(CanSort));
         Changed(nameof(HidesEverything));
         Changed(nameof(ShowsUpdateOnTop));

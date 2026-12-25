@@ -43,7 +43,7 @@ internal static class KeyList
                 Its(KeyAction.CopyMessage),
                 new("Alt", "Show the letters that press buttons together with Alt"),
             ]),
-            ("Pages of the menu", [.. model.Keys.Pages.Select(Its)]),
+            ("Pages of the menu", [.. model.Keys.Pages.Select(Its), new("Alt+Up, Alt+Down", "Move the page you are at in the menu")]),
             ("Accounts",
             [
                 .. model.ShowsList ? [Its(KeyAction.AddAccount)] : Array.Empty<KeyLine>(),

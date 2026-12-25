@@ -1,0 +1,23 @@
+<UserControl x:Class="OmniGraft.App.PanelBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingLine Text="Group the accounts in the panel by" Note="{Binding PanelNote, Mode=OneWay}" NoteIsMessage="True" Words="tray sort order sections heading">
+      <ComboBox x:Name="GroupingChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding PanelGrouping}" SelectionChanged="GroupingChosen">
+        <ComboBoxItem Content="App" Tag="{x:Static local:PanelGrouping.App}" />
+        <ComboBoxItem Content="Tag" Tag="{x:Static local:PanelGrouping.Tag}" />
+        <ComboBoxItem Content="Nothing" Tag="{x:Static local:PanelGrouping.Nothing}" />
+      </ComboBox>
+    </local:SettingLine>
+    <local:SettingLine Text="Size of the panel" Words="tray small big dense density spacing">
+      <ComboBox x:Name="SizeChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding PanelSize}">
+        <ComboBoxItem Content="Roomy, with every limit" Tag="{x:Static local:PanelSize.Roomy}" />
+        <ComboBoxItem Content="Compact, one limit each" Tag="{x:Static local:PanelSize.Compact}" />
+      </ComboBox>
+    </local:SettingLine>
+  </StackPanel>
+</UserControl>
