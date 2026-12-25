@@ -41,6 +41,50 @@ public sealed class InFrontTests
     }
 
     [Fact]
+    public void One_of_an_app_that_was_muted_since_isnt_told_any_more_also_after_a_restart()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            var first = Quiet();
+            foreach (var (text, app) in new (string, OmniGraft.Core.Provider?)[] { ("one", OmniGraft.Core.Provider.Claude), ("two", OmniGraft.Core.Provider.ChatGpt), ("three", null) })
+                first.Hold("Low", text, keep: true, aboutLimit: true, app: app);
+            settings.Save(folder);
+            // One from before the app was saved with it.
+            var file = Path.Combine(folder, "settings.json");
+            Assert.Contains("\"App\"", File.ReadAllText(file));
+            var saved = Settings.Load(folder);
+            var quiet = Quiet(saved);
+            quiet.Hold("Agent", "four", keep: false, aboutLimit: true, app: OmniGraft.Core.Provider.Claude);
+            saved.MutedApps = [OmniGraft.Core.Provider.Claude];
+            Assert.Equal((2, 2), (quiet.Count, quiet.CountInFront));
+            // On again before they come, it is told after all.
+            saved.MutedApps = [];
+            Assert.Equal(4, quiet.Count);
+            saved.MutedApps = [OmniGraft.Core.Provider.Claude];
+            front = false;
+            var text2 = quiet.Next()?.Text;
+            Assert.Equal((false, true, true, false), (text2!.Contains("one"), text2.Contains("two"), text2.Contains("three"), text2.Contains("four")));
+            saved.MutedApps = [];
+            Assert.Null(quiet.Next());
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
+    public void One_of_an_app_that_a_newer_version_knows_is_told_as_one_without_an_app()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            Quiet().Hold("Low", "one", keep: true, aboutLimit: true, app: (OmniGraft.Core.Provider)99);
+            settings.Save(folder);
+            Assert.Null(Assert.Single(Settings.Load(folder).Held).App);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    [Fact]
     public void Quiet_hours_come_first_and_a_restart_loses_nothing()
     {
         var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;

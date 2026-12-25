@@ -59,6 +59,12 @@ internal sealed class Settings
     public int QuietTo { get; set; } = 7 * 60;
     /// Notifications that wait for the end of the quiet hours.
     public List<HeldNotice> Held { get; set; } = [];
+    /// Apps whose notifications aren't shown at all.
+    public List<Provider> MutedApps { get; set; } = [];
+    /// Notifications say only that there is news.
+    public bool HideDetails { get; set; }
+    /// Keeps a list of the last notifications, in a file of its own.
+    public bool KeepNotices { get; set; } = true;
     /// Holds notifications about limits back while OmniGraft is in front.
     public bool QuietInFront { get; set; }
     /// The path of the person's own sound for them, also while another one is chosen.
@@ -184,7 +190,9 @@ internal sealed class Settings
         // The window offers every half hour.
         if (settings.QuietFrom is < 0 or >= 1440 || settings.QuietFrom % 30 != 0) settings.QuietFrom = 22 * 60;
         if (settings.QuietTo is < 0 or >= 1440 || settings.QuietTo % 30 != 0) settings.QuietTo = 7 * 60;
-        settings.Held = (settings.Held ?? []).Where(h => h is { Title: not null, Text: not null } && Enum.IsDefined(h.About) && h.Times?.Contains(null!) != true).ToList();
+        settings.Held = (settings.Held ?? []).Where(h => h is { Title: not null, Text: not null } && Enum.IsDefined(h.About) && h.Times?.Contains(null!) != true)
+            .Select(h => h.App is { } app && !Enum.IsDefined(app) ? h with { App = null } : h).ToList();
+        settings.MutedApps = (settings.MutedApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
         settings.CommandProgram ??= "";
         settings.CommandArguments ??= "";
         settings.WarnOfCost = Math.Clamp(settings.WarnOfCost, 0, 1000);

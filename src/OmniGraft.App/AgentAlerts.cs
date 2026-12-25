@@ -20,6 +20,10 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     public Func<Agent, bool> IsAsking { get; init; } = _ => false;
     /// It can still be on the way, because the command that brings it needs a moment.
     public Func<Agent, bool> MayAsk { get; init; } = _ => false;
+    /// Those of a muted app are told apart from the others.
+    public Func<Agent, bool> IsMuted { get; init; } = _ => false;
+    /// What is held back now is told apart for each app, as one of them can be muted before it is shown.
+    public Func<bool> IsQuiet { get; init; } = () => false;
     /// The sessions as the person sees them, with what is asked in a window of ours. Called on another thread.
     public Func<IReadOnlyList<Agent>, IReadOnlyList<Agent>> WithAsked { get; init; } = agents => agents;
     public TimeSpan Moment { get; init; } = TimeSpan.FromSeconds(2.5);
@@ -36,6 +40,9 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
 
     /// A title, a text and the sessions it is about.
     public event Action<string, string, IReadOnlyList<Agent>>? Told;
+    /// Writes the text of the last one, with the names of accounts as they are by then.
+    public Func<string>? Words { get; private set; }
+    private void Tell(string title, Func<string> text, IReadOnlyList<Agent> agents) { Words = text; Told?.Invoke(title, text(), agents); }
     /// The title of the conversation in the window in front, or "". When a window has several, it is the one used last.
     public string OnScreen { get; private set; } = "";
     public event Action? OnScreenChanged;
@@ -183,17 +190,25 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         return (news, marks, name, found);
     }
 
-    /// All of one look together, because a click on a notification can only mean the last one.
     private void Tell(List<Agent> news, List<Agent> warned)
+    {
+        var isQuiet = IsQuiet();
+        foreach (var its in warned.Concat(news).ToLookup(a => (IsMuted(a), isQuiet ? a.Home.Provider : (Provider?)null)).OrderByDescending(g => g.Key.Item1))
+            TellTogether(news.Where(its.Contains).ToList(), warned.Where(its.Contains).ToList());
+    }
+
+    /// All of one look together, because a click on a notification can only mean the last one. The title is saved in the list of past notifications, so it never has anything of a conversation in it.
+    private void TellTogether(List<Agent> news, List<Agent> warned)
     {
         if (warned.Count > 0)
         {
             var others = news.Where(n => warned.All(w => w.Key != n.Key)).ToList();
-            Told?.Invoke(warned.Count + others.Count == 1 ? $"Have a look at {Providers.Label(warned[0].Home.Provider)}" : $"Have a look at {warned.Count + others.Count} agents",
-                string.Join("\n", warned.Select(a => $"{NameOf(a)}: {warnings[a.Key]}").Concat(others.Select(a => $"{NameOf(a)}: {(a.State == AgentState.Waiting ? "waits for you" : "has finished")}")).Take(3)), [.. warned, .. others]);
+            var why = warned.ToDictionary(a => a.Key, a => warnings[a.Key]);
+            Tell(warned.Count + others.Count == 1 ? $"Have a look at {Providers.Label(warned[0].Home.Provider)}" : $"Have a look at {warned.Count + others.Count} agents",
+                () => string.Join("\n", warned.Select(a => $"{NameOf(a)}: {why[a.Key]}").Concat(others.Select(a => $"{NameOf(a)}: {(a.State == AgentState.Waiting ? "waits for you" : "has finished")}")).Take(3)), [.. warned, .. others]);
         }
-        else if (news.Count == 1) Told?.Invoke($"{Providers.Label(news[0].Home.Provider)} {(news[0].State == AgentState.Waiting ? "waits for you" : "has finished")}", NameOf(news[0]) + (news[0].WaitingFor.Length > 0 ? $": {news[0].WaitingFor}" : ""), news);
-        else if (news.Count > 1) Told?.Invoke($"{news.Count} agents wait for you or have finished", string.Join("\n", news.Take(3).Select(NameOf)), news);
+        else if (news.Count == 1) Tell($"{Providers.Label(news[0].Home.Provider)} {(news[0].State == AgentState.Waiting ? "waits for you" : "has finished")}", () => NameOf(news[0]) + (news[0].WaitingFor.Length > 0 ? $": {news[0].WaitingFor}" : ""), news);
+        else if (news.Count > 1) Tell($"{news.Count} agents wait for you or have finished", () => string.Join("\n", news.Take(3).Select(NameOf)), news);
     }
 
     private void Mark(Dictionary<nint, AgentState> wished)

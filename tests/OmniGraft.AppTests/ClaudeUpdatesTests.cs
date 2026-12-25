@@ -199,9 +199,9 @@ public sealed class ClaudeUpdatesTests
         var group = model.Groups[0];
         Assert.Equal((true, false), (group.ShowsGroup, group.HasMatch));
         Assert.Equal([true], shown);
-        // Then only a notification can tell it.
+        // Then it stands over the list.
         model.Show(Provider.Claude, false);
-        Assert.Equal((false, false), (group.ShowsGroup, model.ShowsClaudeUpdate));
+        Assert.Equal((false, false, true), (group.ShowsGroup, model.ShowsClaudeUpdate, model.ShowsUpdateOnTop));
         model.Show(Provider.Claude, true);
         Assert.True(group.ShowsGroup && model.ShowsClaudeUpdate);
         model.Search = "nobody";

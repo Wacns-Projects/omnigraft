@@ -101,8 +101,21 @@
         <Button DockPanel.Dock="Right" Content="Dismiss" Click="Dismiss" Margin="12,0,0,0" AutomationProperties.Name="Dismiss message" />
         <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,10,0"
                    AutomationProperties.Name="Problem" Visibility="{Binding MessageIsError, Converter={StaticResource Shown}}" />
-        <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center"
-                   AutomationProperties.LiveSetting="Assertive" />
+        <!-- Several pieces of news can be long, and the page must stay in sight. -->
+        <ScrollViewer x:Name="MessageScroller" MaxHeight="168" VerticalScrollBarVisibility="Auto" VerticalAlignment="Center" AutomationProperties.Name="Message">
+          <ScrollViewer.Style>
+            <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+              <Setter Property="Focusable" Value="False" />
+              <Style.Triggers>
+                <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Visible">
+                  <Setter Property="Focusable" Value="True" />
+                  <Setter Property="IsTabStop" Value="True" />
+                </Trigger>
+              </Style.Triggers>
+            </Style>
+          </ScrollViewer.Style>
+          <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,16,0" AutomationProperties.LiveSetting="Assertive" />
+        </ScrollViewer>
       </DockPanel>
     </Border>
         <!-- Each page stays as it was left while another one is open. -->

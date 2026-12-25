@@ -123,6 +123,7 @@ internal partial class SettingsPage : AppPage
 
     private void ChooseMiniLimits(object sender, RoutedEventArgs e) => new MiniLimitsDialog(model) { Owner = Host }.ShowDialog();
     private void ShowLevels(object sender, RoutedEventArgs e) => new LevelsDialog(model) { Owner = Host }.ShowDialog();
+    private void ShowNotices(object sender, RoutedEventArgs e) { if (Host is MainWindow window) window.ShowNotices(); else new PastNoticesDialog(model) { Owner = Host }.ShowDialog(); }
     private void ShowCommand(object sender, RoutedEventArgs e) => new CommandDialog(model) { Owner = Host }.ShowDialog();
     private void TrySound(object sender, RoutedEventArgs e) => model.TryLimitSound();
 

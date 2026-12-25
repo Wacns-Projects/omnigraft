@@ -35,6 +35,7 @@ internal sealed partial class MainModel
         if (!isOther) return;
         foreach (var row in AllRows) row.NamesChanged();
         if (updateWords is not null) { updateMessage = updateWords(); Changed(nameof(UpdateStatus)); }
+        NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
         ClaudeUpdates.NamesChanged();
         Storage.NamesChanged();
         foreach (var ask in Asks.All) ask.NamesChanged();

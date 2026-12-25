@@ -83,6 +83,7 @@ internal sealed class AskModel : Observable
     private string feedback = "";
 
     public AskKind Kind { get; }
+    public Provider App => request.App;
     private bool IsCodex => request.App == Provider.ChatGpt;
     private string Who => IsCodex ? "Codex" : "Claude";
     public string Title => IsCodex ? "Codex asks for permission" : Kind switch { AskKind.Questions => "Claude has a question for you", AskKind.Plan => "Claude has a plan", _ => "Claude asks for permission" };

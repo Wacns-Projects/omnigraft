@@ -51,6 +51,7 @@ internal partial class LevelsDialog : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
+        Muted.Text = model.MutedNote;
         List<LevelLine> lines = [];
         void Again() { foreach (var line in lines) { line.Short.Again(); line.Long.Again(); } }
         // The card of every account has that as its heading already.

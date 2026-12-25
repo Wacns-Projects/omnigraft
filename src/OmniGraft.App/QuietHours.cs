@@ -43,13 +43,16 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     /// Two equal times are no hours at all, or nothing would ever be shown.
     public static bool Covers(int from, int to, TimeSpan time) => time.TotalMinutes is var at && (from <= to ? at >= from && at < to : at >= from || at < to);
     public bool IsOn => settings.QuietAtNight && Covers(settings.QuietFrom, settings.QuietTo, now().TimeOfDay);
-    public int Count => settings.Held.Count + brief.Count;
-    public int CountInFront => settings.Held.Count(h => h.InFront);
+    /// One of an app that was muted since then isn't told any more, unless it is on again by then.
+    private bool Comes(HeldNotice held) => held.App is not { } app || !settings.MutedApps.Contains(app);
+    private IEnumerable<HeldNotice> Coming => settings.Held.Concat(brief).Where(Comes);
+    public int Count => Coming.Count();
+    public int CountInFront => Coming.Count(h => h.InFront);
     /// Whether the person is using a window of OmniGraft. Only asked for notifications about limits, which can be seen there.
     public Func<bool> IsInFront { get; init; } = () => false;
     public bool IsLooking => settings.QuietInFront && IsInFront();
     /// What the quiet hours held doesn't wait any longer for that.
-    private bool Waits => IsOn || settings.Held.Concat(brief).All(h => h.InFront && (now() - h.At).Duration() < InFrontAtMost) && IsLooking;
+    private bool Waits => IsOn || Coming.All(h => h.InFront && (now() - h.At).Duration() < InFrontAtMost) && IsLooking;
 
     /// Whether it was held back. With keep, it is among the settings, which the caller saves.
     public bool Hold(string title, string text, bool keep, IReadOnlyList<HeldTime>? times = null, Place about = Place.Accounts, bool aboutLimit = false, OmniGraft.Core.Provider? app = null, string? name = null, string? key = null)
@@ -64,21 +67,29 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
 
     /// Where to read more about what Next gave last. Accounts when that is about several things.
     public Place NextWasAbout { get; private set; }
+    /// Writes its text again, with the names of accounts as they are by then.
+    public Func<string> NextWords { get; private set; } = () => "";
 
     /// The next notification for what was held, with as much as fits in one. Null when there is none, or it is still quiet.
     public (string Title, string Text)? Next()
     {
-        if (Count == 0 || Waits) return null;
-        var all = settings.Held.Concat(brief).OrderBy(h => h.At).ToList();
+        if (Waits) return null;
+        var all = Coming.OrderBy(h => h.At).ToList();
+        settings.Held.RemoveAll(h => !Comes(h));
+        brief.RemoveAll(h => !Comes(h));
+        if (all.Count == 0) return null;
         var taken = new List<HeldNotice>();
         var text = "";
+        var at = now();
+        string Line(HeldNotice held) => $"{Wording.Capital(Wording.At(held.At, at))}: {(all.Count == 1 ? "" : held.Heading + ". ")}{held.Worded(at)}";
         foreach (var held in all)
         {
-            var line = $"{Wording.Capital(Wording.At(held.At, now()))}: {(all.Count == 1 ? "" : held.Heading + ". ")}{held.Worded(now())}";
+            var line = Line(held);
             if (taken.Count > 0 && text.Length + line.Length + 1 > Fits) break;
             text += (taken.Count > 0 ? "\n" : "") + line;
             taken.Add(held);
         }
+        NextWords = () => string.Join("\n", taken.Select(Line));
         NextWasAbout = taken.Select(h => h.About).Distinct().ToList() is [var one] ? one : Place.Accounts;
         foreach (var held in taken) if (!settings.Held.Remove(held)) brief.Remove(held);
         return (all.Count == 1 ? all[0].Heading : taken.All(h => h.InFront) ? "While you used OmniGraft" : taken.Any(h => h.InFront) ? "Held back for you" : "In your quiet hours", text);

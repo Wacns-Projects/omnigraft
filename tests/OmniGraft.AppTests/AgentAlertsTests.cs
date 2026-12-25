@@ -60,6 +60,21 @@ public sealed class AgentAlertsTests
     }
 
     [Fact]
+    public async Task Those_of_a_muted_app_are_told_apart_from_the_others()
+    {
+        var codex = new Account { Provider = Provider.ChatGpt, Name = "other", DataDir = @"C:\c", HomeDir = @"C:\d" };
+        var its = new AgentAlerts(backend, () => [Home, codex], () => wanted, default) { IsMuted = a => a.Home.Provider == Provider.ChatGpt };
+        List<string> titles = [];
+        its.Told += (title, _, _) => titles.Add(title);
+        foreach (var state in new[] { AgentState.Working, AgentState.Waiting })
+        {
+            backend.Sessions = _ => [One("a", state), new(codex, "b", state, null)];
+            await its.LookAsync();
+        }
+        Assert.Equal(["ChatGPT waits for you", "Claude waits for you"], titles);
+    }
+
+    [Fact]
     public async Task OneThatIsLookedAtIsNotTold()
     {
         (backend.Windows["a"], backend.Windows["b"], backend.InFront) = (7, 8, (7, true));

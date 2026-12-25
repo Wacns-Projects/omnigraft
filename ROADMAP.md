@@ -58,10 +58,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.3 | Find it by typing | Done |
 | 0.7.4 | Accounts from any terminal | Done |
 | 0.7.5 | The look of accounts | Done |
+| 0.7.6 | Notifications | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 44 |
-| 0.8 | The app itself | 40 |
+| 0.8 | The app itself | 39 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -453,6 +454,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Best and tightest account at the top**: A line above the account list tells which account has most left and which one runs out first.
 - [x] **Hide account names too**: For sharing your screen, hide only emails, or names, emails, tags and notes as well. A key and the menu by the clock switch it.
 
+## 0.7.6: Notifications
+
+- [x] **Choose when notifications appear, and see past ones**: Mute the notifications of one app, hide details in them, and look back at a list of earlier ones.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -540,7 +545,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Change the keyboard shortcuts**: Choose other keys for what the app does.
 - [ ] **Shortcut that opens the app from anywhere**: One key combination shows or hides OmniGraft while you work in another program.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
-- [ ] **Choose when notifications appear, and see past ones** *(partly there)*: Mute the alerts of one app, hide details in them, and look back at a list of earlier alerts.
 - [ ] **Colour themes**: Choose accent colours or a ready-made colour scheme, sometimes with your own colours or a theme file.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
 - [ ] **Interface zoom and fonts** *(partly there)*: Make the whole window larger or smaller, or change its font and spacing.

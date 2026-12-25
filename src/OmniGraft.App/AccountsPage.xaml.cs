@@ -306,18 +306,6 @@ internal partial class AccountsPage : AppPage
         catch (Exception ex) when (ex is not OutOfMemoryException) { group.Fault = $"The page couldn’t be opened. It is at {page}"; }
     }
 
-    private void UpdateNoteChanged(object? sender, DataTransferEventArgs e)
-    {
-        // The other changes of the group come here as well, every minute at least.
-        if (sender is not TextBlock text || Equals(text.Tag, text.Text)) return;
-        text.Tag = text.Text;
-        if (text.Text.Length > 0) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => MainWindow.Announce(text));
-    }
-
-    private async void OpenAgain(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.OpenAgainAsync();
-    private async void CloseStray(object sender, RoutedEventArgs e) => await model.ClaudeUpdates.CloseStrayAsync();
-    private void KeepStray(object sender, RoutedEventArgs e) => model.ClaudeUpdates.KeepStray();
-
     private void Fold(object sender, RoutedEventArgs e) { Row(sender).Fold(); ExplainMark(); }
     private void ShowAll(object sender, RoutedEventArgs e) => model.ShowAll();
     private async void Refresh(object sender, RoutedEventArgs e) => await model.RefreshAsync(asked: true);

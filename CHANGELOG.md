@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.6
+
+- Mute the notifications of Claude, ChatGPT or Antigravity. Questions of its agents still open, without a sound.
+- Hide details in notifications while others see your screen. A click shows everything that was left out since the last one, with its time.
+- Look back at past notifications: at most 200 from the last 30 days, on this PC only and never with a conversation or a question. **Clear list…** deletes all of them.
+- **Settings > Notifications** is grouped by question: about limits, which apps, when they come, how they look and sound, past notifications, and more.
+
 ## 0.7.5
 
 - Tell accounts apart: give each one of six colours, and initials or an emoji, under **Colour, tags and note** in its menu. The square keeps the colour of the app.
