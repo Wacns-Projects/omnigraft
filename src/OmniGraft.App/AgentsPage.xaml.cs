@@ -32,7 +32,7 @@ internal partial class AgentsPage : AppPage
         DataContext = this.model = model;
         (Title, Wanted, Least) = ("Agents", new(620, 640), new(360, 300));
         InitializeComponent();
-        model.Confirm = text => MessageBox.Show(Host, text, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        model.Confirm = text => QuestionBox.Asks(Host, text);
         Root.SizeChanged += (_, _) => Fit();
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(AgentsModel.Selected) or nameof(AgentsModel.EmptyText)) Fit(); };
         Fit();
@@ -123,6 +123,7 @@ internal partial class AgentsPage : AppPage
 
     /// Until the first look has shown what there is.
     private bool wantsKeyboard, hasLooked;
+    public override void NamesChanged() => model.NamesChanged();
     public override void TakeKeyboard()
     {
         wantsKeyboard = !hasLooked;

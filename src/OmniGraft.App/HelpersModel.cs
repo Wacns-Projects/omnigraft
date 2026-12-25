@@ -10,7 +10,7 @@ internal sealed class HelperRow(Chat chat, string heading, string time, bool isF
 
     public Chat Chat => chat;
     public string Key { get; } = HelpersModel.KeyOf(chat);
-    public string Title { get; } = ChatModel.OneLine(chat.Title, 300) is { Length: > 0 } title ? title : HelpersModel.Untitled;
+    public string Title { get; } = ChatModel.OneLine(HiddenNames.Own(chat.Title), 300) is { Length: > 0 } title ? title : HelpersModel.Untitled;
     /// Over the first one of a workflow, otherwise "".
     public override string Heading => heading;
     public override bool IsFirst => isFirst;

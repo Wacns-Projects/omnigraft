@@ -25,7 +25,7 @@ internal sealed class AnswersLine(Account account, HookKind kind, MainModel mode
     public Thickness Outside => new(0, IsFirst ? 8 : 0, 0, 0);
     public Thickness Inside => new(16, IsFirst ? 12 : 0, 16, IsLast ? 12 : 4);
     public string Label => IsFirst ? "Let me answer here" : "Let me write to its sessions here";
-    public string Name => account.IsDefault ? "Default" : account.Name;
+    public string Name => HiddenNames.Name(account);
     public string Spoken => IsFirst ? $"Let me answer {Whose} here" : $"Let me write to the sessions of {Name} here";
     /// The same name can be in both lists.
     private string Whose => IsCodex ? $"{Name} of Codex" : Name;
@@ -36,6 +36,7 @@ internal sealed class AnswersLine(Account account, HookKind kind, MainModel mode
         get => look?.State is HookState.On or HookState.Elsewhere;
         set { if (value != IsOn) wished(this, value); Changed(); }
     }
+    public bool IsBusy => busy;
     public bool CanSwitch => !busy && look is not null and not { State: HookState.Unreadable } and not { State: HookState.Off, Blocked: not null };
     public bool CanRepair => !busy && look?.State == HookState.Elsewhere;
     /// What came of the last click, or how things are, beside the switch.
@@ -114,7 +115,7 @@ internal partial class AnswersDialog : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        Confirm = text => MessageBox.Show(this, text, Title, MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(this, text, Title);
         lines = model.AskAccounts.SelectMany(a => (a.Provider == Provider.ChatGpt ? new[] { HookKind.Ask } : [HookKind.Ask, HookKind.Say]).Select(k => new AnswersLine(a, k, model, (line, on) => Dispatcher.BeginInvoke(() => Switch(line, on))))).ToList();
         foreach (var (list, none, isCodex) in new[] { (List, NoClaude, false), (CodexList, NoCodex, true) })
             if (lines.Where(l => l.IsCodex == isCodex).ToList() is { Count: > 0 } its) list.ItemsSource = its; else none.Visibility = Visibility.Visible;
@@ -122,6 +123,8 @@ internal partial class AnswersDialog : Window
         void Came() { foreach (var line in lines) { line.Again(); if (line.IsCodex) _ = line.LookAsync(); } }
         model.Asks.Came += Came;
         Closed += (_, _) => model.Asks.Came -= Came;
+        // What goes wrong would be said to nobody.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && lines.Any(l => l.IsBusy);
         Loaded += async (_, _) => { CloseButton.Focus(); await LookAsync(); };
         // The person can have trusted an entry in Codex meanwhile.
         Activated += async (_, _) => { if (IsLoaded) await Task.WhenAll(lines.Where(l => l.IsCodex).Select(l => l.LookAsync())); };
@@ -143,7 +146,7 @@ internal partial class AnswersDialog : Window
 
     private async void Repair(object sender, RoutedEventArgs e) => await ((AnswersLine)((FrameworkElement)sender).DataContext).SetAsync(true);
 
-    internal string Question(Account account, HookKind kind) => $"Add this entry to {HookFile.FileOf(account)}?\n\n{model.HookLines(account, kind).Trim()}\n\n"
+    internal string Question(Account account, HookKind kind) => $"Add this entry to {HiddenNames.Folder(HookFile.FileOf(account))}?\n\n{model.HookLines(account, kind).Trim()}\n\n"
         + "A copy of the file as it is now is kept in OmniGraft’s folder until you turn this off.\n\n"
         + (IsCodex(account) ? $"Codex runs it only after you trust it: open Codex and choose Review hooks, or enter /hooks there, open PermissionRequest and press t on “{HookFile.NameInCodex}”. “Trust all” would also trust what other programs added.\n\n" : "")
         + (kind == HookKind.Ask ? "Commands you allow in the window run on this PC. Anybody who sees your screen can read what is asked."

@@ -226,5 +226,5 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         AgentState.Idle => was is { State: not AgentState.Idle, Otherwise: not AgentState.Idle }, _ => false,
     };
 
-    private static string NameOf(Agent agent) => agent.Chat?.Title is { Length: > 0 } title ? ChatModel.OneLine(title, 80) : ChatsModel.NameOf(agent.Folder) is { Length: > 0 } folder ? folder : "A session without a title";
+    private static string NameOf(Agent agent) => agent.Chat?.Title is { Length: > 0 } title ? ChatModel.OneLine(HiddenNames.Own(title), 80) : ChatsModel.NameOf(agent.Folder) is { Length: > 0 } folder ? folder : "A session without a title";
 }

@@ -126,6 +126,8 @@ internal partial interface IBackend
     IReadOnlyList<string> TagsOf(Account account);
     /// The group is the first tag. Null for both keeps all. The account is as it was shown, and what the person left as it was stays as it is saved now.
     Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null);
+    /// Null takes the person's own away.
+    Account Mark(Account account, string? initials, string? colour);
     void Move(Account account, Account beside, bool after);
     void Remove(Account account, bool deleteFiles);
     /// What to know before opening the account, or null.
@@ -458,6 +460,7 @@ internal sealed partial class LiveBackend : IBackend
     public IReadOnlyList<string> TagsOf(Account account) => store.TagsOf(account);
     public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) =>
         store.Describe(account, group is null && more is null ? null : [.. new[] { group ?? account.Group ?? "" }.Concat(more ?? []).Where(t => t.Length > 0)], note, paused, readFrom);
+    public Account Mark(Account account, string? initials, string? colour) => store.Mark(account.Provider, account.Name, initials, colour);
     public void Move(Account account, Account beside, bool after) => store.Move(account.Provider, account.Name, beside.Name, after);
 
     public void Remove(Account account, bool deleteFiles)
@@ -663,9 +666,9 @@ internal static class Problem
     /// The message for the person: our own words when we have them, a plain fallback otherwise.
     public static string Describe(Exception e, string fallback) => e switch
     {
-        GraftException => e.Message,
+        GraftException => HiddenNames.Said(e.Message, fallback),
         UnauthorizedAccessException => fallback + " Windows denied access to a file it needs.",
-        IOException or Win32Exception => $"{fallback} Windows said: {e.Message}",
+        IOException or Win32Exception => HiddenNames.Said(e.Message, "") is { Length: > 0 } said ? $"{fallback} Windows said: {said}" : fallback,
         _ => fallback,
     };
 }

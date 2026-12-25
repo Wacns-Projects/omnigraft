@@ -42,7 +42,7 @@ internal partial class TokensPage : AppPage
 
     public TokensPage(TokensModel model)
     {
-        Confirm = text => MessageBox.Show(Host, text, "Erase counts", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(Host, text, "Erase counts");
         DataContext = this.model = model;
         (Title, Wanted, Least) = ("Usage and cost", new(720, 760), new(460, 360));
         InitializeComponent();
@@ -181,6 +181,19 @@ internal partial class TokensPage : AppPage
         YearColumns = ActualWidth < 330 ? 1 : IsNarrow ? 2 : 3;
     }
 
+    /// The old lines stay out of sight until the others are there. The page itself stays, and the keyboard with it.
+    public override async void NamesChanged()
+    {
+        Opacity = 0;
+        try
+        {
+            Task shown = model.NamesChanged();
+            while (!shown.IsCompleted) { await shown; shown = model.Showing; }
+        }
+        catch (Exception e) when (e is OperationCanceledException) { }
+        finally { Opacity = 1; }
+    }
+
     /// Work begins at the tabs, or at the one button there is while counting is off.
     public override void TakeKeyboard()
     {
@@ -306,13 +319,13 @@ internal partial class TokensPage : AppPage
     private void ShowSubscriptions(object sender, RoutedEventArgs e) => OpenSubscriptions();
     private void ShowPrices(object sender, RoutedEventArgs e) => new PricesDialog(model) { Owner = Host }.ShowDialog();
 
-    private void ShowPlaces(object sender, RoutedEventArgs e) => new PlacesDialog(model) { Owner = Host }.ShowDialog();
+    private void ShowPlaces(object sender, RoutedEventArgs e) { if (HiddenNames.MayShowReal(Host)) new PlacesDialog(model) { Owner = Host }.ShowDialog(); }
 
     private async void CountAgain(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(Host, "Forget the counts and make them again from the chats still on this PC?\n\n"
+        if (QuestionBox.Asks(Host, "Forget the counts and make them again from the chats still on this PC?\n\n"
             + "Claude Code deletes old chats after a while. Chats that are gone can’t be counted again, so older totals may drop.",
-            "Start over", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK) await model.CountAsync(again: true);
+            "Start over")) await model.CountAsync(again: true);
     }
 
     private async void Erase(object sender, RoutedEventArgs e)
@@ -345,7 +358,7 @@ internal partial class TokensPage : AppPage
         }
         catch (Exception problem) when (problem is System.IO.IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(Host, Problem.Describe(problem, "The file couldn’t be saved."), "OmniGraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+            QuestionBox.Tell(Host, Problem.Describe(problem, "The file couldn’t be saved."));
         }
     }
 }

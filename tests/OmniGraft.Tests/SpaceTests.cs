@@ -38,6 +38,16 @@ public sealed class SpaceTests : IDisposable
         return file;
     }
 
+    [Fact]
+    public void It_says_which_account_it_is_at_and_not_only_its_name()
+    {
+        var account = Made();
+        var seen = new List<SpaceReport>();
+        Measure(told: seen.Add);
+        Assert.Contains(seen, r => r is { At: { } at, Now: "" } && at == account);
+        Assert.DoesNotContain(seen, r => r.Now.Contains(account.Name));
+    }
+
     /// An account whose app was used once.
     private Account Made(string name = "work", Provider app = Provider.Claude)
     {

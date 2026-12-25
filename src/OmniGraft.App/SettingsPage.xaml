@@ -96,8 +96,12 @@
                 <ComboBoxItem Content="Cards" Tag="{x:Static local:Layout.Cards}" />
               </ComboBox>
             </local:SettingLine>
-            <local:SettingLine Text="Hide _email addresses" Words="privacy private screenshot">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HideEmails}" />
+            <local:SettingLine Text="_Names and emails" Words="privacy private screenshot anonymous email addresses" Note="For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out. Ctrl+Shift+H in this window, or the menu of the icon by the clock, hides names and goes back to what you had. What a conversation says and what an agent asks stay readable. So do files you save, the usage log, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.">
+              <ComboBox x:Name="HidingChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding Hiding}">
+                <ComboBoxItem Content="Show names and emails" Tag="{x:Static local:Hiding.Nothing}" />
+                <ComboBoxItem Content="Hide emails" Tag="{x:Static local:Hiding.Emails}" />
+                <ComboBoxItem Content="Hide names and emails" Tag="{x:Static local:Hiding.Names}" />
+              </ComboBox>
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Apps in the list" Note="They are listed in this order. One that is left out isn’t checked either.">

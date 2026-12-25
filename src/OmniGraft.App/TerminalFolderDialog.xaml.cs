@@ -29,6 +29,8 @@ internal partial class TerminalFolderDialog : Window
         Width = Math.Min(440 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         SizeChanged += (_, _) => OnScreen.Keep(this);
+        // What goes wrong would be said to nobody.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && isBusy;
         Loaded += async (_, _) => { BrowseButton.Focus(); await ShowAsync(); };
     }
 
@@ -47,7 +49,7 @@ internal partial class TerminalFolderDialog : Window
             Tied.Visibility = own.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Once is enough.
             last = [.. last.Where(l => !own.Any(o => Files.Same(o.Folder, l.Folder)))];
-            List.ItemsSource = last.Select(l => new FolderLine(l.Folder, l.Problem, others.GetValueOrDefault(l.Folder))).ToList();
+            List.ItemsSource = last.Select(l => new FolderLine(l.Folder, l.Problem, others.GetValueOrDefault(l.Folder) is { } whose ? HiddenNames.Name(row.Provider, whose, null) : null)).ToList();
             Heading.Visibility = last.Count > 0 || own.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             ListCard.Visibility = ForgetButton.Visibility = last.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             None.Visibility = last.Count > 0 || own.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -60,8 +62,14 @@ internal partial class TerminalFolderDialog : Window
 
     private async void Browse(object sender, RoutedEventArgs e)
     {
+        if (isBusy) return;
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which the terminal starts" };
-        if (dialog.ShowDialog(this) == true) await OpenAsync(dialog.FolderName);
+        // Its window must not close under it when names are hidden.
+        isBusy = true;
+        bool isChosen;
+        try { isChosen = dialog.ShowDialog(this) == true; }
+        finally { isBusy = false; }
+        if (isChosen) await OpenAsync(dialog.FolderName);
     }
 
     internal async Task OpenAsync(string folder)

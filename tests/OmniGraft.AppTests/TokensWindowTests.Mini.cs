@@ -285,8 +285,7 @@ public sealed partial class TokensWindowTests
             var texts = Inside<TextBlock>(content).Where(t => t.IsVisible && t.ActualWidth > 0).ToList();
             Assert.True(texts.Count > 5);
             // The square of each account has the colour of its app.
-            var tiles = Inside<Border>(content).Where(b => b.DataContext is MiniAccount && b.CornerRadius.TopLeft == 5).ToList();
-            Assert.Equal(MiniLimits.Of(model).Select(a => (a.Provider, a.Letter)), tiles.Select(b => (((MiniAccount)b.DataContext).Provider, ((TextBlock)b.Child).Text)));
+            Assert.Equal(MiniLimits.Of(model).Select(a => (a.Provider, a.Letter)), Inside<AccountMark>(content).Select(m => (((MiniAccount)m.DataContext).Provider, m.Sign)));
             foreach (var text in texts) Assert.InRange(text.TransformToAncestor(content).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
             foreach (var bar in Inside<ProgressBar>(content)) Assert.True(bar.ActualWidth >= 29, $"{bar.ActualWidth}");
             window.Close();

@@ -43,7 +43,7 @@ internal sealed class UsageKey(Settings settings, Action save) : Observable
     public void Choose(KeyCombination key)
     {
         if (works && key.ToString() == settings.UsageKey) { State = WorksNow; return; }
-        if ((key.Problem ?? take(key)) is { } problem)
+        if ((key.Problem ?? (key.ToString() == KeyList.Names ? $"{KeyList.Names} hides names in OmniGraft." : take(key))) is { } problem)
         {
             State = problem + (key.Problem is null ? " Press another combination." : "") + (works ? $" {settings.UsageKey} still works." : "");
             return;

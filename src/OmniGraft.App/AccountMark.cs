@@ -1,0 +1,83 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Media;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>The square of an account, the same everywhere: the colour of the square is the app, the sign on it the account, and a stripe under it the
+/// colour the person chose for the account. For anything with Provider, Letter and Colour. The name always stands beside it.</summary>
+internal sealed class AccountMark : Grid
+{
+    public static readonly DependencyProperty SideProperty = DependencyProperty.Register(nameof(Side), typeof(double), typeof(AccountMark), new(32.0, Changed));
+    public static readonly DependencyProperty ProviderProperty = DependencyProperty.Register("Provider", typeof(Provider?), typeof(AccountMark), new(null, Changed));
+    public static readonly DependencyProperty HasAppProperty = DependencyProperty.Register(nameof(HasApp), typeof(bool), typeof(AccountMark), new(true, Changed));
+    public static readonly DependencyProperty LetterProperty = DependencyProperty.Register("Letter", typeof(string), typeof(AccountMark), new("", Changed));
+    public static readonly DependencyProperty ColourProperty = DependencyProperty.Register("Colour", typeof(string), typeof(AccountMark), new(null, Changed));
+    private static readonly DependencyProperty ShowsColoursProperty = DependencyProperty.Register("ShowsColours", typeof(bool), typeof(AccountMark), new(true, Changed));
+
+    private const double Gap = 2;
+    private readonly TextBlock sign = new() { FontWeight = FontWeights.SemiBold };
+    private readonly Border tile = new() { VerticalAlignment = VerticalAlignment.Top }, stripe = new() { VerticalAlignment = VerticalAlignment.Bottom };
+
+    public AccountMark()
+    {
+        // Two wide signs are made smaller, never cut.
+        tile.Child = new Viewbox { Child = sign, StretchDirection = StretchDirection.DownOnly, Margin = new(2, 0, 2, 0) };
+        Children.Add(tile);
+        Children.Add(stripe);
+        SetBinding(ProviderProperty, new Binding("Provider"));
+        SetBinding(LetterProperty, new Binding("Letter"));
+        SetBinding(ColourProperty, new Binding("Colour"));
+        SetResourceReference(ShowsColoursProperty, AppColours.ShowsAccounts);
+        Draw();
+    }
+
+    public double Side { get => (double)GetValue(SideProperty); set => SetValue(SideProperty, value); }
+    /// Without one, there is no app's colour either.
+    public bool HasApp { get => (bool)GetValue(HasAppProperty); set => SetValue(HasAppProperty, value); }
+    internal string Sign => sign.Text;
+    /// The colour of the stripe, or null for none.
+    internal string? Stripe => stripe.Visibility == Visibility.Visible ? (string?)GetValue(ColourProperty) : null;
+
+    /// Its own initials, or the first sign of its name. What is shown comes from HiddenNames.
+    public static string LetterOf(Account account) => account.Initials ?? (account.IsDefault || account.Name.Length == 0 ? "D" : First(account.Name));
+    public static string First(string text) => text.Length == 0 ? "?" : StringInfo.GetNextTextElement(text).ToUpper(CultureInfo.CurrentCulture);
+
+    private static void Changed(DependencyObject mark, DependencyPropertyChangedEventArgs e) => ((AccountMark)mark).Draw();
+
+    private void Draw()
+    {
+        var (side, colour) = (Side, AccountMarks.Colour((string?)GetValue(ColourProperty)));
+        var isStriped = colour is not null && (bool)GetValue(ShowsColoursProperty);
+        var (round, thick) = (side / 4, Math.Max(4, Math.Round(side / 7)));
+        (Width, Height, sign.Text, sign.FontSize) = (side, side, (string?)GetValue(LetterProperty) ?? "", side < 32 ? 12 : 14);
+        (tile.Height, tile.CornerRadius) = isStriped ? (side - thick - Gap, new CornerRadius(round, round, 1, 1)) : (side, new CornerRadius(round));
+        (stripe.Height, stripe.CornerRadius, stripe.Visibility) = (thick, new(1, 1, thick, thick), isStriped ? Visibility.Visible : Visibility.Collapsed);
+        if (isStriped) stripe.SetResourceReference(Border.BackgroundProperty, AppColours.KeyOf(colour!));
+        var app = HasApp ? (Provider?)GetValue(ProviderProperty) : null;
+        tile.SetResourceReference(Border.BackgroundProperty, app is { } its ? AppColours.KeyOf(its) : "SubtleFillColorSecondaryBrush");
+        tile.SetResourceReference(Border.BorderBrushProperty, "ControlStrongStrokeColorDefaultBrush");
+        tile.BorderThickness = new(app is null ? 1 : 0);
+        sign.SetResourceReference(TextBlock.ForegroundProperty, app is null ? "TextFillColorPrimaryBrush" : "OnAppBrush");
+    }
+}
+
+/// <summary>One of the colours beside its name in a list. Nothing for a word that is none of them, and the same room, so that the words stand under each other.</summary>
+internal sealed class ColourStripe : Border
+{
+    public static readonly DependencyProperty ColourProperty = DependencyProperty.Register(nameof(Colour), typeof(string), typeof(ColourStripe), new(null, (its, e) =>
+    {
+        if (AccountMarks.Colour((string?)e.NewValue) is { } known) ((ColourStripe)its).SetResourceReference(BackgroundProperty, AppColours.KeyOf(known));
+        else ((ColourStripe)its).ClearValue(BackgroundProperty);
+    }));
+
+    public ColourStripe()
+    {
+        (Width, Height, CornerRadius, Margin, VerticalAlignment) = (20, 6, new(1, 1, 3, 3), new(0, 0, 10, 0), VerticalAlignment.Center);
+    }
+
+    public string? Colour { get => (string?)GetValue(ColourProperty); set => SetValue(ColourProperty, value); }
+}

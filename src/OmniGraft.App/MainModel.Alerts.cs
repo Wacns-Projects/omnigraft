@@ -70,9 +70,9 @@ internal sealed partial class MainModel
         foreach (var (limit, label, alert) in due)
             if (alert is { } its) told.Add(Worded(row, listed, limit, label, its));
         if (expires && row.SavedResets is { FirstExpires: { } end } saved)
-            told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.Name}: {SavedCount(saved)}", [Expiry(saved, end)]),
-                new(LimitEvent.ResetExpires, row.Account.Provider, listed.Name) { Expires = end }));
-        var shown = told.Select(t => t.Notice).Where(n => !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true)).ToList();
+            told.Add((new(now(), $"A saved reset of {Providers.Label(row.Account.Provider)} expires soon", $"{listed.RealName}: {SavedCount(saved)}", [Expiry(saved, end)], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)),
+                new(LimitEvent.ResetExpires, row.Account.Provider, listed.RealName) { Expires = end }));
+        var shown = told.Select(t => t.Notice).Where(n => !Quiet.Hold(n.Title, n.Text, keep: true, n.Times, aboutLimit: true, app: n.App, name: n.Name, key: n.Key)).ToList();
         if (marked || told.Count > 0) SaveSettings();
         if (told.Count > shown.Count) { Changed(nameof(QuietState)); Changed(nameof(FrontState)); }
         foreach (var notice in shown) Raise(notice.Title, notice.Worded(notice.At), Place.Accounts);
@@ -85,7 +85,7 @@ internal sealed partial class MainModel
     private (HeldNotice, LimitEvent) Worded(AccountRow row, AccountRow listed, Limit limit, string label, UsageAlert alert)
     {
         var app = Providers.Label(row.Account.Provider);
-        var name = $"{listed.Name}: {Wording.Capital(label)} limit";
+        var name = $"{listed.RealName}: {Wording.Capital(label)} limit";
         var left = $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}.";
         var at = now();
         List<HeldTime> times = limit.Resets is { } end && alert != UsageAlert.Back ? [new(HeldKind.Resets, end)] : [];
@@ -98,7 +98,7 @@ internal sealed partial class MainModel
             UsageAlert.MuchLeft => ($"Much is left of a {app} limit", left, LimitEvent.MuchLeft),
             _ => ($"{app} limit is back", left + string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")), LimitEvent.Back),
         };
-        return (new(at, title, text, times), new(kind, row.Account.Provider, listed.Name) { Limit = limit.Name, Left = limit.Remaining, Resets = limit.Resets });
+        return (new(at, title, text, times, App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account)), new(kind, row.Account.Provider, listed.RealName) { Limit = limit.Name, Left = limit.Remaining, Resets = limit.Resets });
     }
 
     private static string SavedCount(SavedResets saved) => $"{(saved.Count == 1 ? "1 saved reset" : $"{saved.Count} saved resets")} to use in ChatGPT.";

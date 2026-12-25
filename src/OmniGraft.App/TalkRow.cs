@@ -13,8 +13,7 @@ internal abstract class TalkRow : Observable
     /// What the group is about: its picture beside the heading, and its colour. "" for groups that only sort.
     public virtual string Tone => "";
 
-    internal static string LetterOf(Account account) => account.Name is { Length: > 0 } name && !account.IsDefault
-        ? System.Globalization.StringInfo.GetNextTextElement(name).ToUpper(System.Globalization.CultureInfo.CurrentCulture) : "D";
+    internal static string LetterOf(Account account) => HiddenNames.Letter(account);
 }
 
 /// <summary>Something to do with the chosen conversations. The letter after _ is its key in the menu.</summary>

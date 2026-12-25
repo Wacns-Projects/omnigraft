@@ -112,6 +112,8 @@ internal sealed class Settings
     public bool ShowCountdown { get; set; }
     public bool ShowPace { get; set; } = true;
     public bool HideEmails { get; set; }
+    /// The names of the accounts too, with their tags and notes. Apart from the other, which is what to go back to, and which an older version knows.
+    public bool HideNames { get; set; }
     /// Without this, there is no button for conversations, and none is opened.
     public bool ShowConversations { get; set; } = true;
     /// Keeps copies of conversations that Claude Code deletes soon.

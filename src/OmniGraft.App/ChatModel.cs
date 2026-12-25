@@ -106,7 +106,7 @@ internal sealed class StepRow : Observable
     public IReadOnlyList<Chat> Helpers { get; private set; } = [];
     public string HelperHelp => Helpers.Count > 0 ? "Ctrl+Enter opens what was started" : Earlier is not null ? "Ctrl+Enter goes to the earlier version" : "";
     public string HelperText => Helpers.Count switch { 0 => "", 1 => "Open helper agent", _ => $"Helper agents ({Helpers.Count:N0})…" };
-    public string HelperSpoken => Helpers.Count == 1 ? $"Open helper agent: {ChatModel.OneLine(Helpers[0].Title, 200)}" : $"Show {Helpers.Count:N0} helper agents";
+    public string HelperSpoken => Helpers.Count == 1 ? $"Open helper agent: {ChatModel.OneLine(HiddenNames.Own(Helpers[0].Title), 200)}" : $"Show {Helpers.Count:N0} helper agents";
     public void ShowHelpers(IReadOnlyList<Chat> helpers) { if (helpers.Count + Helpers.Count == 0) return; Helpers = helpers; Changed(""); }
 
     /// The same prompt as it was sent before, or another one from the same point. Only while the list is made.
@@ -244,12 +244,15 @@ internal sealed class ChatModel : Observable
     {
         (this.backend, Chat, wanted, this.words) = (backend, chat, place, words);
         this.now = now ?? (() => DateTimeOffset.Now);
-        Title = OneLine(chat.Title, 300) is { Length: > 0 } title ? title : chat.Helper is null ? "Conversation without a title" : HelpersModel.Untitled;
+        realTitle = OneLine(chat.Title, 300) is { Length: > 0 } title ? title : chat.Helper is null ? "Conversation without a title" : HelpersModel.Untitled;
+        Title = HiddenNames.Own(realTitle);
         About = Describe(chat, this.now());
     }
 
     public Chat Chat { get; }
     public string Title { get; }
+    /// For a file, which is no screen that others see.
+    private readonly string realTitle;
     public string About { get; }
 
     /// The steps of the kinds that are shown.
@@ -414,7 +417,7 @@ internal sealed class ChatModel : Observable
             var chats = await Task.Run(() => backend.Sharing(Chat, lines, closed.Token));
             if (all != rows || closed.IsCancellationRequested) return;
             var time = now();
-            Others = chats.Take(MostOthers).Select(c => new OtherChat(c, $"{(OneLine(c.Title, 60) is { Length: > 0 } title ? title : "Conversation without a title")} ({ChatsModel.TimeOf(c.Last, time)})")).ToList();
+            Others = chats.Take(MostOthers).Select(c => new OtherChat(c, $"{(OneLine(HiddenNames.Own(c.Title), 60) is { Length: > 0 } title ? title : "Conversation without a title")} ({ChatsModel.TimeOf(c.Last, time)})")).ToList();
             OthersText = chats.Count == 0 ? "" : chats.Count > MostOthers ? $"Shares a part with {chats.Count:N0} conversations. The newest are:" : "Shares a part with:";
             Changed(nameof(Others));
             Changed(nameof(OthersText));
@@ -479,12 +482,12 @@ internal sealed class ChatModel : Observable
 
     private static string Describe(Chat chat, DateTimeOffset now)
     {
-        static string Title(Account a) => $"{Providers.Label(a.Provider)}: {(a.IsDefault ? "Default" : a.Name)}";
+        static string Title(Account a) => HiddenNames.WithApp(a, ": ");
         var last = $"{Wording.Day(chat.Last, now)}, {Clock(chat.Last, now)}";
         if (chat.Started is { } start)
             last = Wording.Here(start, now).Date == Wording.Here(chat.Last, now).Date ? $"{Wording.Day(start, now)}, {Clock(start, now)} to {Clock(chat.Last, now)}"
                 : $"{Wording.Day(start, now)}, {Clock(start, now)} to {last}";
-        return string.Join(" · ", new[] { chat.Helper is null ? "" : "Helper agent", Title(chat.Home), chat.ListedBy is { } other ? $"listed by {Title(other)}" : "", OneLine(chat.Folder, 300), OneLine(chat.Branch, 100), chat.Archived ? "archived" : "", last }.Where(p => p.Length > 0));
+        return string.Join(" · ", new[] { chat.Helper is null ? "" : "Helper agent", Title(chat.Home), chat.ListedBy is { } other ? $"listed by {Title(other)}" : "", OneLine(HiddenNames.Folder(chat.Folder), 300), OneLine(HiddenNames.Own(chat.Branch), 100), chat.Archived ? "archived" : "", last }.Where(p => p.Length > 0));
     }
 
     /// Shows a step, also when its kind is hidden. Open shows all of its text, because the words can be in what was left out.
@@ -608,7 +611,7 @@ internal sealed class ChatModel : Observable
                 {
                     bool all;
                     using (var file = new StreamWriter(unfinished))
-                        all = ChatExport.Write(file, ChatExport.IsPage(path), Title, about, rows, use => backend.ReadWhole(Chat, use, progress, closed.Token));
+                        all = ChatExport.Write(file, ChatExport.IsPage(path), realTitle, about, rows, use => backend.ReadWhole(Chat, use, progress, closed.Token));
                     File.Move(unfinished, path, true);
                     return all;
                 }
@@ -628,7 +631,7 @@ internal sealed class ChatModel : Observable
         var when = start.Date == last.Date ? last.ToString("D") : $"{start:D} to {last:D}";
         var kinds = new[] { (ShowsMessages, "messages"), (ShowsCommands, "commands"), (ShowsChanges, "file changes"), (ShowsPictures, "pictures"), (ShowsThinking, "thinking") }.Where(k => !k.Item1).Select(k => k.Item2).ToList();
         if (VersionText.Length > 0) kinds.Add("other versions");
-        return [string.Join(" · ", new[] { ChatsModel.TitleOf(Chat.Home), OneLine(Chat.Folder, 300), when }.Where(p => p.Length > 0)),
+        return [string.Join(" · ", new[] { ChatsModel.RealTitleOf(Chat.Home), OneLine(Chat.Folder, 300), when }.Where(p => p.Length > 0)),
             .. Midway.Length > 0 ? [Midway] : Array.Empty<string>(), .. kinds.Count > 0 ? [$"Left out: {string.Join(", ", kinds)}."] : Array.Empty<string>()];
     }
 
@@ -791,7 +794,7 @@ internal sealed class ChatModel : Observable
     public bool CanResumeCopy { get; private set => Set(ref field, value); }
     public bool CanResumeElsewhere { get; private set => Set(ref field, value); }
     /// For a conversation in the Claude app of an account that doesn't hold it. Otherwise "".
-    public string ListerText => Chat.ListedBy is { } other ? $"Resume as {(other.IsDefault ? "Default" : other.Name.Replace("_", "__"))}" : "";
+    public string ListerText => Chat.ListedBy is { } other ? $"Resume as {HiddenNames.Name(other).Replace("_", "__")}" : "";
 
     private async Task LookAtResumeAsync()
     {
@@ -802,7 +805,8 @@ internal sealed class ChatModel : Observable
         CanResume = found.Refusal is null;
         CanResumeCopy = CanResume && ChatResume.CanCopy(Chat.Home.Provider);
         CanResumeElsewhere = Chat.Home.Provider != Provider.Antigravity && (CanResume || found.NeedsFolder);
-        ResumeText = found.Refusal ?? $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {found.Folder}{(found.Note.Length > 0 ? $"\n{found.Note}" : "")}";
+        ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, "This conversation can’t be continued now.")
+            : $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}{(HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "")}";
     }
 
     private bool resuming;
@@ -823,7 +827,9 @@ internal sealed class ChatModel : Observable
             await Task.Run(() => backend.Resume(Chat, folder, signer: signer));
             Resumed[Chat.Key] = now();
             if (signer is not null) return $"Opened in a terminal as {ChatsModel.TitleOf(signer)}, whose limits are used. The tokens still count for {ChatsModel.TitleOf(Chat.Home)}, which holds the conversation. If Claude Code asks, sign in as that account.";
-            return folder is null ? "Opened in a terminal." : $"Opened in {folder}." + (Chat.Home.Provider == Provider.Claude ? $" The conversation stays with its old project. To move it, type /cd {folder} in Claude Code." : " Codex may ask which folder to use.");
+            if (folder is null) return "Opened in a terminal.";
+            var shown = HiddenNames.Folder(folder);
+            return $"Opened in {shown}." + (Chat.Home.Provider == Provider.Claude ? $" The conversation stays with its old project. To move it, type /cd {(shown == folder ? folder : "and the folder")} in Claude Code." : " Codex may ask which folder to use.");
         }
         catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }
         finally { resuming = false; }
@@ -857,7 +863,8 @@ internal sealed class ChatModel : Observable
     }
 
     /// Claude Code takes a moment to say that it opened a conversation, and the others never do.
-    private async Task<string?> CautionAsync() => await Task.Run(() => backend.ResumeCaution(Chat))
+    private async Task<string?> CautionAsync() => (await Task.Run(() => backend.ResumeCaution(Chat)) is { } its
+        ? HiddenNames.Said(its, "This conversation may be open somewhere else too. If it goes on in two places at once, parts of it can be lost.") : null)
         ?? (Resumed.TryGetValue(Chat.Key, out var at) && (Chat.Home.Provider != Provider.Claude || now() - at < TimeSpan.FromMinutes(1)) ? "OmniGraft already opened this conversation in a terminal. If it goes on in two places at once, parts of it can be lost." : null);
 
     public void Close()

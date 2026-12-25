@@ -43,9 +43,7 @@
         <Button x:Name="LeaveButton" DockPanel.Dock="Right" Click="Close" VerticalAlignment="Top" Width="32" Height="32" Padding="0" ToolTip="Close details (Esc)" AutomationProperties.Name="Close details">
           <TextBlock Text="&#xE711;" Style="{StaticResource Glyph}" />
         </Button>
-        <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="0,0,12,0" VerticalAlignment="Top" Style="{StaticResource AppTile}">
-          <TextBlock Text="{Binding Letter}" Style="{StaticResource AppLetter}" />
-        </Border>
+        <local:AccountMark DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Top" />
         <StackPanel Margin="0,0,8,0">
           <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
           <TextBlock Text="{Binding AppAndState}" Style="{StaticResource Quiet}" />

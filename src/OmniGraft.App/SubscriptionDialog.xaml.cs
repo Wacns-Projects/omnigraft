@@ -41,8 +41,13 @@ internal partial class SubscriptionDialog : Window
         DateBox.Text = before is null ? "" : Written(before.NextFrom(model.Today));
         DateHelp.Text = $"For example {Written(model.Today.AddMonths(1))}";
         NoteBox.Text = before?.Note ?? "";
+        var begun = Boxes;
+        // What was typed stays under a cover.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && (!Accept.IsEnabled || !Equals(Boxes, begun));
         Loaded += (_, _) => AccountBox.Focus();
     }
+
+    private object Boxes => (AccountBox.SelectedIndex, NameBox.Text, PriceBox.Text, CurrencyBox.Text, EveryBox.SelectedValue, RenewsBox.IsChecked, DateBox.Text, NoteBox.Text);
 
     private static string Written(DateOnly day) => day.ToDateTime(default).ToString("d", Wording.Dates);
 
@@ -50,7 +55,7 @@ internal partial class SubscriptionDialog : Window
     {
         if (NameBox.Text.Trim() != filledIn) return;
         var row = model.AllRows.FirstOrDefault(r => MainModel.LinkTo(r) == AccountBox.SelectedValue as AccountLink);
-        NameBox.Text = filledIn = row is null ? "" : row.Plan.Length > 0 ? $"{Providers.Label(row.Account.Provider)} {row.Plan}" : row.FullName;
+        NameBox.Text = filledIn = row is null ? "" : row.Plan.Length > 0 ? $"{Providers.Label(row.Account.Provider)} {row.Plan}" : HiddenNames.Hides && row.IsExtra ? Providers.Label(row.Account.Provider) : row.FullName;
     }
 
     private void RenewsChanged(object sender, RoutedEventArgs e)

@@ -704,7 +704,7 @@ static int Export(Input input)
     var password = withLogins ? AccountFile.NewPassword() : null;
     var saved = AccountFile.Save(store, file, accounts, password, replace: false);
     Console.WriteLine($"Saved {(saved.Count == 1 ? "1 account" : $"{saved.Count} accounts")} in {Path.GetFullPath(file)}.");
-    foreach (var (name, why) in saved.Without) Console.WriteLine($"{name} went without its login: {why}");
+    foreach (var (account, why) in saved.Without) Console.WriteLine($"{account.Name} went without its login: {why}");
     if (password is null)
     {
         Console.WriteLine("It has names, tags and notes, which anyone who has it can read. On the other PC, sign in once to each.");
@@ -713,7 +713,7 @@ static int Export(Input input)
     Console.WriteLine($"Password: {password}");
     Console.WriteLine("Write it down: OmniGraft doesn't keep it, and without it the file can't be opened.");
     if (saved.Logins.Count > 0 || saved.Without.Count == 0) Console.WriteLine(saved.Logins.Count == 0 ? "None of these accounts has a login of ChatGPT to take along."
-        : $"Holds the ChatGPT login of {string.Join(", ", saved.Logins)}. A login works in one place only: import it on the other PC, and don't use or sign out of "
+        : $"Holds the ChatGPT login of {string.Join(", ", saved.Logins.Select(a => a.Name))}. A login works in one place only: import it on the other PC, and don't use or sign out of "
             + $"{(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more. Their limits aren't checked here from now on.");
     return 0;
 }

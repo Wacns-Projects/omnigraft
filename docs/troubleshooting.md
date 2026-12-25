@@ -64,7 +64,7 @@ ChatGPT account also has an icon near the clock with the same two choices.
 
 - **Claude:** if it says the login has expired, open that Claude once and try again.
   If it names Claude Code, use Claude Code once as that account instead. You can also
-  choose the other sign-in under **…**, **Tags and note**.
+  choose the other sign-in under **…**, **Colour, tags and note**.
   If it says there were too many checks, wait a few minutes.
 - **ChatGPT:** the `codex` command must be installed and the account signed in with
   a ChatGPT plan, not an API key.

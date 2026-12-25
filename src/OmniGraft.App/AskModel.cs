@@ -71,6 +71,9 @@ internal sealed class AskModel : Observable
     /// More than anybody reads.
     internal const int Longest = 200_000;
     private readonly HookRequest request;
+    /// Asked each time, as the names can be hidden while the window is open.
+    private readonly Func<string> account;
+    private readonly string chat;
     private readonly TaskCompletionSource<HookAnswer> answered = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DateTimeOffset? until;
     private readonly Func<DateTimeOffset> now;
@@ -87,9 +90,12 @@ internal sealed class AskModel : Observable
     /// For a screen reader, because the window takes no focus that would make it read the title.
     public string Spoken => string.Join(" ", new[] { Title + ".", AccountLine + ".", Heading }.Where(t => t.Length > 0));
     /// Beside what the agent wrote, and never mixed with it.
-    public string AccountLine { get; }
-    public string FolderLine { get; }
-    public string ChatLine { get; }
+    public string AccountLine => $"Account: {Marked(account(), 100)}";
+    /// That of the session, and nothing says that the command runs there.
+    public string FolderLine => !IsCodex && request.Folder.Length > 0 ? $"Folder: {Marked(HiddenNames.Folder(request.Folder), 300)}" : "";
+    public string ChatLine => chat.Length > 0 ? $"Conversation: {Marked(HiddenNames.Own(chat), 200)}" : "";
+    /// What is asked stays as it is, since nobody should allow what they can't read.
+    public void NamesChanged() { foreach (var line in new[] { nameof(AccountLine), nameof(FolderLine), nameof(ChatLine), nameof(Spoken) }) Changed(line); }
     public string HelperLine { get; }
     public string ServerLine { get; }
     public string SecretLine { get; }
@@ -151,14 +157,10 @@ internal sealed class AskModel : Observable
         Changed(nameof(SeveralLine));
     }
 
-    private AskModel(HookRequest request, AskKind kind, string account, string chat, DateTimeOffset? until, Func<DateTimeOffset>? now)
+    private AskModel(HookRequest request, AskKind kind, Func<string> account, string chat, DateTimeOffset? until, Func<DateTimeOffset>? now)
     {
-        (this.request, Kind, this.until, this.now) = (request, kind, until, now ?? (() => DateTimeOffset.Now));
+        (this.request, Kind, this.account, this.chat, this.until, this.now) = (request, kind, account, chat, until, now ?? (() => DateTimeOffset.Now));
         Began = this.now();
-        AccountLine = $"Account: {Marked(account, 100)}";
-        // That of the session, and nothing says that the command runs there.
-        FolderLine = !IsCodex && request.Folder.Length > 0 ? $"Folder: {Marked(request.Folder, 300)}" : "";
-        ChatLine = chat.Length > 0 ? $"Conversation: {Marked(chat, 200)}" : "";
         HelperLine = IsCodex ? request.HelperId.Length > 0 ? "Asked by a helper agent of this session" : "" : request.Helper.Length > 0 ? $"Asked by a helper agent of the kind “{Marked(request.Helper, 100)}”" : "";
         ServerLine = !request.Tool.StartsWith("mcp__") ? "" : request.Server.Length > 0 && request.Source.Length > 0
             ? $"From the MCP server “{Marked(request.Server, 100)}”, set up in: {Marked(request.Source, 100)}" : "From an MCP server. Claude Code doesn’t say where that comes from.";
@@ -173,7 +175,7 @@ internal sealed class AskModel : Observable
     }
 
     /// Null when it is nothing that can be shown and answered faithfully here.
-    public static AskModel? Of(HookRequest request, string account, string chat = "", DateTimeOffset? until = null, Func<DateTimeOffset>? now = null) => request.Tool switch
+    public static AskModel? Of(HookRequest request, Func<string> account, string chat = "", DateTimeOffset? until = null, Func<DateTimeOffset>? now = null) => request.Tool switch
     {
         _ when request.App == Provider.ChatGpt => request.Tool is "Bash" or "apply_patch" && request.Input.TryGetProperty("command", out var command) && command.ValueKind == JsonValueKind.String ? new(request, AskKind.Permission, account, chat, until, now) : null,
         "AskUserQuestion" => Read(request.Input, () => { }) is null ? null : new(request, AskKind.Questions, account, chat, until, now),

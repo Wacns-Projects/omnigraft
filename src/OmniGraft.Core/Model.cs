@@ -32,6 +32,9 @@ public sealed record Account
     [JsonIgnore] public string? MoreTags { get; init; }
     [JsonIgnore] public IReadOnlyList<string> Tags => AccountTags.Of(Group, MoreTags);
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; init; }
+    /// What the person chose for its square, one of AccountMarks. AccountMarks says why they aren't saved here.
+    [JsonIgnore] public string? Initials { get; init; }
+    [JsonIgnore] public string? Colour { get; init; }
     /// Its usage isn't checked.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Paused { get; init; }
     /// The sign-in its limits are read with, one of LimitSource. Null, or a word from a newer version, means automatic.

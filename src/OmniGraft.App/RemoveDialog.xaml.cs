@@ -9,14 +9,15 @@ internal partial class RemoveDialog : Window
     private readonly MainModel model;
     private readonly AccountRow row;
 
+    /// With the real name, so that nobody deletes another account than they mean. Whoever opens it asks first while names are hidden.
     public RemoveDialog(Window? owner, MainModel model, AccountRow row)
     {
         this.model = model;
         this.row = row;
         InitializeComponent();
         Owner = owner;
-        Title = $"Remove {row.FullName}";
-        Question.Text = $"Remove “{row.Name}” from OmniGraft?";
+        Title = $"Remove {row.RealFullName}";
+        Question.Text = $"Remove “{row.RealName}” from OmniGraft?";
         if (row.Account.Imported)
         {
             Choices.Visibility = Visibility.Collapsed;
@@ -37,8 +38,8 @@ internal partial class RemoveDialog : Window
         {
             Choices.Visibility = Visibility.Collapsed;
             Fail(row.IsHidden
-                ? $"“{row.Name}” is still running without a window. Choose Quit in its menu first, then remove it."
-                : $"“{row.Name}” is open. Close it first, then remove it.");
+                ? $"“{row.RealName}” is still running without a window. Choose Quit in its menu first, then remove it."
+                : $"“{row.RealName}” is open. Close it first, then remove it.");
         }
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
@@ -56,8 +57,10 @@ internal partial class RemoveDialog : Window
     private async void AcceptClick(object sender, RoutedEventArgs e)
     {
         Accept.IsEnabled = false;
-        if (await model.RemoveAsync(row, Delete.IsChecked == true) is { } problem) Fail(problem);
-        else Close();
+        if (await model.RemoveAsync(row, Delete.IsChecked == true) is not { } problem) Close();
+        // The window can be gone by now, as hiding the names closes it.
+        else if (IsVisible) Fail(problem);
+        else model.Say(problem, true);
     }
 
     private void Fail(string problem)

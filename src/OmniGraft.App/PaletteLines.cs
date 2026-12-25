@@ -31,6 +31,10 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
         return (lines, fits.Count);
     }
 
+    /// The names were hidden or can be seen again, so the lines have to be made anew.
+    public event Action NamesChanged { add => model.NamesChanged += value; remove => model.NamesChanged -= value; }
+    public void SwitchNames() => window.SwitchNames();
+
     private static string Why(IReadOnlyList<string> typed, Offer offer)
     {
         foreach (var word in typed.Where(w => TypedWords.With(w, [offer.Line.Name, offer.Line.Place]) is null))
@@ -58,9 +62,9 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
     /// The palette can be open for long, while the account is removed, renamed or closed elsewhere.
     private Func<Task<string>> Again(AccountRow row, Func<bool> fits)
     {
-        var (was, name) = (row.Account, row.FullName);
-        return async () => await model.LookAgainAsync(row, was, name) is { Length: > 0 } problem ? problem
-            : fits() ? "" : $"{name} has changed, and this can’t be done with it now.";
+        var was = row.Account;
+        return async () => await model.LookAgainAsync(row, was) is { Length: > 0 } problem ? problem
+            : fits() ? "" : $"{HiddenNames.FullName(was)} has changed, and this can’t be done with it now.";
     }
 
     /// Shows the account with its details, where the answer to most actions stands.
@@ -83,6 +87,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
         yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini), "small show hide");
         if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
+        yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, window.SwitchNames) { Keys = KeyList.Names }, "privacy private screenshot anonymous sharing");
         yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
         yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help");
         if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");

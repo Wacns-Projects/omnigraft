@@ -86,7 +86,7 @@ internal sealed partial class MainModel
     private TrayIcon IconOf(AccountRow row, string mark)
     {
         var label = Settings.TrayLimit.Length == 0 ? "" : ", " + Inside(row.Chosen.Where(l => l.Limit.Name == Settings.TrayLimit).Select(l => l.Label).FirstOrDefault(Settings.TrayLimit));
-        var name = $"{Providers.Label(row.Account.Provider)} {row.Name}{label}: ";
+        var name = $"{HiddenNames.WithApp(row.Account)}{label}: ";
         if (TrayLeftOf(row) is not { } left) return new(TrayStyle!.Value, mark, null, false, name + "no figures of now", row);
         var low = left < Settings.RedBelow;
         // Rounded the same way as in the window. A bar or a ring still shows the last bit, as only nothing looks empty.
@@ -95,15 +95,26 @@ internal sealed partial class MainModel
             name + (Settings.ShowUsed ? Wording.Used(left) : Wording.Left(left)).ToLowerInvariant() + (low && left > 0 ? ", low" : ""), row);
     }
 
-    /// The first letter of the name, or that of the app for its own account. When another icon has it already, the next one that is free.
+    /// The first of the person's own initials when that is a letter, else the first letter of the name, or that of the app for its own account. When another icon has it already, the next one that is free.
     internal static IReadOnlyList<string> MarksOf(IEnumerable<AccountRow> rows)
     {
+        // Never the number of another account. Where two apps have a first account, one of them has a letter of its app, as the apps’ own accounts do.
+        if (HiddenNames.Hides)
+        {
+            var all = rows.ToList();
+            var taken = new string?[all.Count];
+            for (var i = 0; i < all.Count; i++) if (!all[i].Account.IsDefault && !taken.Contains(all[i].Letter)) taken[i] = all[i].Letter;
+            for (var i = 0; i < all.Count; i++) taken[i] ??= (all[i].Provider switch { Provider.Claude => "CLUDE", Provider.ChatGpt => "GHTPB", _ => "ANTIV" }).Select(c => $"{c}").First(c => !taken.Contains(c));
+            return taken!;
+        }
         var marks = new List<string>();
         foreach (var row in rows)
         {
             var app = row.Account.Provider switch { Provider.Claude => "C", Provider.ChatGpt => "G", _ => "A" };
-            var name = row.Account.IsDefault ? app + Providers.Label(row.Account.Provider) : row.Name[..Math.Min(1, row.Name.Length)] + app + row.Name;
-            marks.Add((name + "ABCDE").Where(char.IsLetter).Select(c => char.ToUpperInvariant(c).ToString()).First(m => !marks.Contains(m)));
+            // Whole signs, or an accent would be cut off its letter.
+            string[] first = [row.Account.Initials ?? "", row.Account.IsDefault ? "" : row.Name];
+            var others = (app + (row.Account.IsDefault ? Providers.Label(row.Account.Provider) : row.Name) + "ABCDE").Where(char.IsLetter).Select(c => char.ToUpperInvariant(c).ToString());
+            marks.Add(first.Where(t => t.Length > 0 && char.IsLetter(t[0])).Select(AccountMark.First).Concat(others).First(m => !marks.Contains(m)));
         }
         return marks;
     }

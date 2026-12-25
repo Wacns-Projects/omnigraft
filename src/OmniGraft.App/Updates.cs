@@ -10,6 +10,13 @@ using Velopack.Sources;
 
 namespace OmniGraft.App;
 
+/// <summary>An update waits for a command. The word of an account's own command says whose it is, also when it hasn't the name in it.</summary>
+internal sealed class StillRunsException(string word) : GraftException(Text($"The {word} command"))
+{
+    private static string Text(string what) => $"{what} is still running in a terminal. Finish there and close it, then install the update.";
+    public string Shown => HiddenNames.Hides && word != ShortCommands.Itself ? Text("A short command") : Message;
+}
+
 /// <summary>New versions, from the releases of the project on GitHub. Nothing about the person or their accounts is sent.</summary>
 /// <param name="shorts">The short commands that run now, with their processes.</param>
 internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null)
@@ -83,7 +90,7 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
             for (var wait = 0; wait < waits && WordInUse(folder, which) is not null; wait++) Thread.Sleep(100);
             return WordInUse(folder, which);
         }
-        static GraftException InTerminal(string word) => new($"The {word} command is still running in a terminal. Finish there and close it, then install the update.");
+        static StillRunsException InTerminal(string word) => new(word);
     }
 
     /// What the person typed for the command that still runs, or null. What stands behind a short command is for the maker's command, so that one never ends when asked.

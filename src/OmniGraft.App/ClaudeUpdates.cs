@@ -276,7 +276,15 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
             + (problem.Length == 0 ? "" : " " + problem);
     }
 
-    private string Named(IReadOnlyList<Account> accounts) => MainModel.Listed(accounts.Select(a => rowOf(a)?.Name ?? a.Name).ToList());
+    /// The names were hidden, or can be seen again.
+    public void NamesChanged()
+    {
+        if (text.Length == 0) return;
+        problem = HiddenNames.Said(problem, "It didn’t open. Try again, or open Claude yourself.");
+        Text = working ? "One moment…" : version is null ? HiddenNames.Said(text, "") : Say();
+    }
+
+    private string Named(IReadOnlyList<Account> accounts) => MainModel.Listed(accounts.Select(a => HiddenNames.Name(rowOf(a)?.Account ?? a)).ToList());
 
     /// One with a button stays until it is answered.
     public void ForgetOldAnswer()

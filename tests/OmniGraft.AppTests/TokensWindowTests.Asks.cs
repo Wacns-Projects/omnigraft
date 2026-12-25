@@ -21,7 +21,7 @@ public sealed partial class TokensWindowTests
     public void A_long_command_is_allowed_only_after_scrolling_through_it() => OnWindowThread(async () =>
     {
         var command = string.Join("\n", Enumerable.Range(1, 200).Select(i => $"echo {i}"));
-        var model = AskModel.Of(AskModelTests.Request("Bash", new { command }), "work")!;
+        var model = AskModel.Of(AskModelTests.Request("Bash", new { command }), () => "work")!;
         var window = new AskWindow(model, 0);
         window.Show();
         var (scroller, allow, deny) = ((ScrollViewer)window.FindName("Scroller"), (Button)window.FindName("AllowButton"), (Button)window.FindName("DenyButton"));
@@ -62,7 +62,7 @@ public sealed partial class TokensWindowTests
                 ("mcp__mail__send", new { text = "Hello, see .env" }),
             })
             {
-                var model = tool == "Codex" ? AskModel.Of(AskModelTests.Request("Bash", input) with { App = Provider.ChatGpt, HelperId = "h" }, "work", new string('t', 150), DateTimeOffset.Now.AddSeconds(30))! : AskModel.Of(AskModelTests.Request(tool, input, "a-helper-with-a-long-name", "mail", "user settings") with { Folder = @"C:\Users\you\Documents\Projects\a-shop-with-a-long-name\.claude\worktrees\another-long-name" }, "work")!;
+                var model = tool == "Codex" ? AskModel.Of(AskModelTests.Request("Bash", input) with { App = Provider.ChatGpt, HelperId = "h" }, () => "work", new string('t', 150), DateTimeOffset.Now.AddSeconds(30))! : AskModel.Of(AskModelTests.Request(tool, input, "a-helper-with-a-long-name", "mail", "user settings") with { Folder = @"C:\Users\you\Documents\Projects\a-shop-with-a-long-name\.claude\worktrees\another-long-name" }, () => "work")!;
                 model.Feedback = tool == "ExitPlanMode" ? "1\n2\n3\n4" : "";
                 model.IsOneOfSeveral();
                 // The room on a small screen at 150%.
@@ -129,7 +129,7 @@ public sealed partial class TokensWindowTests
     [Fact]
     public void After_an_answer_to_Codex_the_keyboard_goes_back_and_Esc_closes_the_window() => OnWindowThread(async () =>
     {
-        var model = AskModel.Of(AskModelTests.OfCodex("dir"), "work")!;
+        var model = AskModel.Of(AskModelTests.OfCodex("dir"), () => "work")!;
         var brought = new List<nint>();
         var window = new AskWindow(model, 0) { Front = () => 77, Bring = to => { brought.Add(to); return true; } };
         var isClosed = false;
@@ -154,7 +154,7 @@ public sealed partial class TokensWindowTests
     public void What_came_of_an_answer_to_Codex_is_said_and_then_the_window_goes() => OnWindowThread(async () =>
     {
         var now = AppTests.Now;
-        var model = AskModel.Of(AskModelTests.OfCodex("dir"), "work", until: now.AddSeconds(20), now: () => now)!;
+        var model = AskModel.Of(AskModelTests.OfCodex("dir"), () => "work", until: now.AddSeconds(20), now: () => now)!;
         var window = new AskWindow(model, 0);
         var isClosed = false;
         window.Closed += (_, _) => isClosed = true;
@@ -246,7 +246,7 @@ public sealed partial class TokensWindowTests
         var options = new[] { new { label = "Red" }, new { label = "Blue" } };
         foreach (var request in new[] { AskModelTests.OfCodex("dir"), AskModelTests.Request("AskUserQuestion", new { questions = new[] { new { question = "Which color?", options } } }) })
         {
-            var window = new AskWindow(AskModel.Of(request, "work", until: AppTests.Now.AddSeconds(20), now: () => AppTests.Now)!, 0);
+            var window = new AskWindow(AskModel.Of(request, () => "work", until: AppTests.Now.AddSeconds(20), now: () => AppTests.Now)!, 0);
             window.Show();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             var names = Inside<ItemsControl>(window).SelectMany(l => l.Items.Cast<object>()).Select(i => i.ToString()!).ToList();
@@ -260,7 +260,7 @@ public sealed partial class TokensWindowTests
     public void Several_choices_stay_chosen_in_the_window() => OnWindowThread(async () =>
     {
         var options = new[] { "A", "B", "C" }.Select(label => new { label });
-        var model = AskModel.Of(AskModelTests.Request("AskUserQuestion", new { questions = new object[] { new { question = "Several?", multiSelect = true, options }, new { question = "One?", options } } }), "work")!;
+        var model = AskModel.Of(AskModelTests.Request("AskUserQuestion", new { questions = new object[] { new { question = "Several?", multiSelect = true, options }, new { question = "One?", options } } }), () => "work")!;
         var window = new AskWindow(model, 0);
         window.Show();
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
@@ -275,7 +275,7 @@ public sealed partial class TokensWindowTests
     {
         var wide = string.Join("\n", Enumerable.Repeat("+" + new string('-', 150) + "+", 40));
         var options = new[] { new { label = "Wide", preview = wide }, new { label = "Small", preview = "[ok]" } };
-        var window = new AskWindow(AskModel.Of(AskModelTests.Request("AskUserQuestion", new { questions = new[] { new { question = "Which layout?", options } } }), "work")!, 0);
+        var window = new AskWindow(AskModel.Of(AskModelTests.Request("AskUserQuestion", new { questions = new[] { new { question = "Which layout?", options } } }), () => "work")!, 0);
         window.Show();
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         var all = (ScrollViewer)window.FindName("Scroller");
@@ -392,7 +392,7 @@ public sealed partial class TokensWindowTests
         SetActiveWindow(new System.Windows.Interop.WindowInteropHelper(mine).Handle);
         text.Focus();
         var before = GetActiveWindow();
-        var window = new AskWindow(AskModel.Of(AskModelTests.Request("Bash", new { command = "dir" }), "work")!, 0);
+        var window = new AskWindow(AskModel.Of(AskModelTests.Request("Bash", new { command = "dir" }), () => "work")!, 0);
         window.Show();
         await Task.Delay(200);
         Assert.Equal(before, GetActiveWindow());

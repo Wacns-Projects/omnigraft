@@ -32,17 +32,19 @@ internal static class Program
 
         if (options.Open is { } open)
         {
+            // Only the running app knows which number stands for which account, so nothing here has a name or a number then.
+            var hides = Settings.Load(AccountStore.DefaultRoot).HideNames;
             try
             {
                 var account = ForShortcut(new AccountStore(AccountStore.DefaultRoot), open.Provider, open.Name);
-                if (SameChats.Question(account, new AccountStore(AccountStore.DefaultRoot).All()) is { } question && !Confirms(question)) return 0;
+                if (SameChats.Question(account, new AccountStore(AccountStore.DefaultRoot).All()) is { } question && !Confirms(hides ? SharesChats : question)) return 0;
                 Launcher.Open(account);
                 Taskbar.DressWhenShown(account, Environment.ProcessPath!, AccountStore.DefaultRoot, TimeSpan.FromSeconds(30));
                 return 0;
             }
             catch (Exception e)
             {
-                return Fail(Problem.Describe(e, $"The {Providers.Label(open.Provider)} account “{open.Name}” couldn’t be opened."), false);
+                return Fail(WhyNotOpened(e, open.Provider, open.Name, hides), false);
             }
         }
         if (options.Demo) return Run(options, Screenshot.Backend(options.View), null, null);
@@ -68,6 +70,10 @@ internal static class Program
     /// A copy with an OMNIGRAFT_HOME of its own must not hand over to the installed one, which shows the real accounts.
     internal static string InstanceName(string root) => @"Local\OmniGraft.App."
         + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Files.Full(root).ToUpperInvariant())))[..16];
+
+    internal static string WhyNotOpened(Exception e, Provider app, string name, bool hides) =>
+        hides ? $"The {Providers.Label(app)} account of this shortcut couldn’t be opened. Open OmniGraft and show names again to see more, then try once more."
+            : Problem.Describe(e, $"The {Providers.Label(app)} account “{name}” couldn’t be opened.");
 
     /// A shortcut keeps the name an account had when it was made.
     internal static Account ForShortcut(AccountStore store, Provider provider, string name) =>
@@ -131,12 +137,14 @@ internal static class Program
         if (backend.StartsWithWindows) backend.StartsWithWindows = false;
     }
 
-    private static bool Confirms(string question) => MessageBox.Show($"{question}\n\nOpen it anyway?", "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+    private static bool Confirms(string question) => QuestionBox.Asks(null, $"{HiddenNames.Said(question, SharesChats)}\n\nOpen it anyway?");
+    /// The same question without a name.
+    internal const string SharesChats = "The Claude app of another account is open and lists conversations that this one lists too. Don’t continue the same conversation in both: parts of it can be lost.";
 
     private static int Fail(string message, bool quietly)
     {
         if (quietly) Console.Error.WriteLine(message);
-        else MessageBox.Show(message, "OmniGraft", MessageBoxButton.OK, MessageBoxImage.Warning);
+        else QuestionBox.Tell(null, message);
         return 1;
     }
 
@@ -151,6 +159,7 @@ internal static class Program
         if (options.TextScale is { } scale) TextSize.Scale = scale;
 
         var model = new MainModel(backend) { ConfirmOpen = Confirms };
+        HiddenNames.Follow(model);
         void Dress()
         {
             app.ThemeMode = model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System };
@@ -225,6 +234,7 @@ internal sealed class Session
         // The demo's accounts aren't real, so nothing by the clock should stand for them.
         var accounts = new AccountTray(model, a => shown is null ? null : AccountIcon.For(a, AccountStore.DefaultRoot));
         model.Polled += accounts.Update;
+        model.NamesChanged += accounts.Update;
         var key = new HotKey(panel.ToggleByKey);
         model.UsageKey.Start(key.Take);
         Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); return Task.CompletedTask; });
@@ -417,7 +427,7 @@ internal static class Screenshot
     {
         using var read = System.Text.Json.JsonDocument.Parse("""{"command":"git push origin main","description":"Do you want to allow the push, so that the others can see the change?"}""");
         var now = DateTimeOffset.Now;
-        var model = AskModel.Of(new("", "", "Bash", read.RootElement.Clone(), "", "", "default", "", "") { App = Provider.ChatGpt }, "work", "Send the monthly report", now.AddSeconds(24), () => now)!;
+        var model = AskModel.Of(new("", "", "Bash", read.RootElement.Clone(), "", "", "default", "", "") { App = Provider.ChatGpt }, () => "work", "Send the monthly report", now.AddSeconds(24), () => now)!;
         model.Unlock();
         return model;
     }
@@ -425,15 +435,19 @@ internal static class Screenshot
     private static AskModel DemoAsk(string tool, string input)
     {
         using var read = System.Text.Json.JsonDocument.Parse(input);
-        var model = AskModel.Of(new("", "", tool, read.RootElement.Clone(), @"C:\Projects\shop", "", "default", "", ""), "work")!;
+        var model = AskModel.Of(new("", "", tool, read.RootElement.Clone(), @"C:\Projects\shop", "", "default", "", ""), () => "work")!;
         model.Unlock();
         return model;
     }
 
+    /// What a view is to be shown with stands after it: "panel+marks+4" has marks on the squares and four accounts, and "details+covered" is covered as when names are hidden.
+    private static (string? View, string[] More) Split(string? view) => view?.Split('+') is [var first, .. var more] ? (first is "" or "main" ? null : first, more) : (null, []);
+
     /// The demo's accounts as an update of Claude left them, for the views that are about one.
     internal static DemoBackend Backend(string? view)
     {
-        var backend = new DemoBackend { HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
+        (view, var more) = Split(view);
+        var backend = new DemoBackend { HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true, IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         return backend;
     }
@@ -448,7 +462,9 @@ internal static class Screenshot
 
     public static async Task Take(MainModel model, string path, string? view, System.Windows.Size? size = null)
     {
+        (view, var more) = Split(view);
         await model.LoadAsync();
+        if (more.Contains("hidden")) model.HideNames = true;
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
@@ -462,11 +478,11 @@ internal static class Screenshot
         }
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "palette" or "palette-typed" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => new KeysDialog(model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => new KeysDialog(model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
             "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
-            "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Note.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
+            "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             "status-line" or "status-line-space" or "status-line-end" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, IsDefault: true })), "status-line-other" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, Name: "work" })),
             "status-line-ours" => new StatusLineDialog(null, model, model.Rows.First(r => r.Name == "studio")), "status-line-agy" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.Antigravity)), "status-line-codex" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.ChatGpt)),
@@ -484,7 +500,12 @@ internal static class Screenshot
         if (size is { } wanted) (window.Width, window.Height) = (wanted.Width, wanted.Height);
         var page = (window as MainWindow)?.Page;
         window.Show();
-        if (view == "account" && page is AccountsPage accounts) accounts.Choose(model.Rows.First(r => r.Note.Length > 0));
+        if (more.Contains("covered"))
+        {
+            Covered.Cover(window);
+            root = (FrameworkElement)window.Content;
+        }
+        if (view == "account" && page is AccountsPage accounts) accounts.Choose(model.Rows.First(r => r.Account.Note?.Length > 0));
         if (view == "storage-stopped")
         {
             while (!model.Storage.HasReport) await Task.Delay(50);
@@ -493,11 +514,11 @@ internal static class Screenshot
         }
         if (view == "account-terminal-gone" && page is AccountsPage list)
         {
-            var row = model.Rows.First(r => r.Note.Length > 0);
+            var row = model.Rows.First(r => r.Account.Note?.Length > 0);
             list.Choose(row);
             await model.OpenTerminalAsync(row);
         }
-        if (view is "many-account") ((AccountsPage)page!).Choose(model.Rows.First(r => r.Tags.Count > 4));
+        if (view is "many-account") ((AccountsPage)page!).Choose(model.Rows.First(r => r.Account.Tags.Count > 4));
         if (view is "many-sorted") ((AccountsPage)page!).FilterButton.IsChecked = true;
         if (view is "many-drag" or "many-cards-drag") ((AccountsPage)page!).ShowDrag();
         var scroller = page?.FindName("Scroller") as System.Windows.Controls.ScrollViewer;
@@ -565,7 +586,7 @@ internal static class Screenshot
         window.Dispatcher.Invoke(() => { window.MakePalette(); }, DispatcherPriority.Send);
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         var palette = window.MakePalette();
-        palette.Box.Text = view switch { "palette-typed" => "work", "palette-nothing" => "printer", _ => "" };
+        palette.Box.Text = view switch { "palette-typed" => "work", "palette-account" => "details claude", "palette-names" => "names", "palette-nothing" => "printer", _ => "" };
         return palette;
     }
 

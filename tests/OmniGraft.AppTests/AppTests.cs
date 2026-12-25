@@ -102,6 +102,8 @@ public class AppTests
             Write("""{ "AlertBelow": 5, "Theme": "Purple", "ShowUsed": "yes", "HideEmails": true, "TrayShows": null, "GroupChats": 7, "ShowConversations": 1 }""");
             var bad = Settings.Load(folder);
             Assert.Equal((5, Theme.System, false, true, ""), (bad.AlertBelow, bad.Theme, bad.ShowUsed, bad.HideEmails, bad.TrayShows));
+            // It hid only emails before there were three choices, and nobody’s names go with an update.
+            Assert.False(bad.HideNames);
             Assert.Equal((GroupBy.Date, true), (bad.GroupChats, bad.ShowConversations));
             new Settings { Theme = Theme.Dark, TrayShows = Settings.LowestLimit }.Save(folder);
             Assert.Equal((Theme.Dark, Settings.LowestLimit), (Settings.Load(folder).Theme, Settings.Load(folder).TrayShows));
@@ -142,7 +144,7 @@ public class AppTests
         Assert.Equal(("Low: 94% used", 94), (row.Limits[0].LeftText, row.Limits[0].Bar));
         row.SignIn = new(true, "someone@example.com");
         Assert.Equal("someone@example.com", row.Identity);
-        model.HideEmails = true;
+        model.Hiding = Hiding.Emails;
         Assert.DoesNotContain("example", row.Identity + row.Spoken);
         Assert.False(row.Matches("example"));
     }
@@ -2694,8 +2696,8 @@ public class AppTests
         using var menu = new System.Windows.Forms.ContextMenuStrip();
         Tray.Fill(menu.Items, model, () => { }, () => { });
         var items = menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Select(i => i.Text!.Trim()).Where(t => t.Length > 0);
-        Assert.Equal(["Show OmniGraft", "Mini window", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Check for updates", "Quit"], items);
-        Assert.False(menu.Items[3].Enabled);
+        Assert.Equal(["Show OmniGraft", "Mini window", "Hide names and emails", "Claude", "Default", "work: 6% left", "new", "Refresh", "Start with Windows", "Check for updates", "Quit"], items);
+        Assert.False(Assert.Single(menu.Items.Cast<System.Windows.Forms.ToolStripItem>(), i => i.Text == "Claude").Enabled);
     }
 
     [Fact]

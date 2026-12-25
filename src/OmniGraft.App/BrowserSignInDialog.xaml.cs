@@ -6,8 +6,8 @@ using System.Windows.Threading;
 
 namespace OmniGraft.App;
 
-/// <summary>Signs an account in, with every answer beside the buttons. Closing it cancels.</summary>
-internal partial class BrowserSignInDialog : Window
+/// <summary>Signs an account in, with every answer beside the buttons. Closing it cancels, so it stays open when the names are hidden.</summary>
+internal partial class BrowserSignInDialog : Window, IWritesNames
 {
     private readonly BrowserSignIn model;
 
@@ -20,7 +20,8 @@ internal partial class BrowserSignInDialog : Window
         Width = Math.Min(500 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         Loaded += (_, _) => MainButton.Focus();
-        Closed += (_, _) => model.Cancel();
+        model.FollowNames(true);
+        Closed += (_, _) => { model.FollowNames(false); model.Cancel(); };
     }
 
     private async void Open(object sender, RoutedEventArgs e) => await model.OpenAsync();

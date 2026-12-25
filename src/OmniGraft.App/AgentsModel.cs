@@ -21,7 +21,8 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     public override bool IsLast => isLast;
     public override string Tone => $"{Agent.State}";
     public Provider Provider => Agent.Home.Provider;
-    public string Letter => LetterOf(Agent.Home);
+    public string Letter { get; private set; } = "";
+    public string? Colour => Agent.Home.Colour;
     /// Its account and project, without what it waits for.
     public string Place { get; private set; } = "";
     /// Only while it waits, because that is what the person came for.
@@ -47,16 +48,19 @@ internal sealed class AgentRow(Agent agent) : TalkRow
 
     public void Show(Agent agent, int first, bool isLast, DateTimeOffset now, string warning, bool isGone = false, bool takesMessages = false)
     {
-        (Agent, Warning, IsGone) = (agent, warning, isGone);
+        // It can name a file or what is asked.
+        agent = agent with { WaitingFor = HiddenNames.Own(agent.WaitingFor) };
+        (Agent, Warning, IsGone) = (agent, HiddenNames.Own(warning), isGone);
         this.isLast = isLast;
         HadBox |= takesMessages;
-        Title = agent.Chat?.Title is { Length: > 0 } title ? title : "Without a title";
+        Title = agent.Chat?.Title is { Length: > 0 } title ? HiddenNames.Own(title) : "Without a title";
         Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
         Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
         Place = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent is { WaitingFor.Length: 0, IsBackground: true } ? "only a command in the background" : "" }.Where(p => p.Length > 0));
         heading = first > 0 ? $"{StateText} ({first:N0})" : "";
-        Steps = agent.Steps;
-        var next = string.Join("\n", [Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
+        Steps = agent.Steps.Select(HiddenNames.Own).ToList();
+        Letter = LetterOf(agent.Home);
+        var next = string.Join("\n", [Letter, Colour ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);
         if (next == shown) return;
         shown = next;
         Changed("");
@@ -111,8 +115,18 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         finally { looking = false; }
     }
 
+    private IReadOnlyList<Agent> last = [];
+
+    /// The names were hidden, or can be seen again.
+    public void NamesChanged()
+    {
+        Problem = HiddenNames.Said(Problem, "");
+        if (looked) Show(last);
+    }
+
     private void Show(IReadOnlyList<Agent> open)
     {
+        last = open;
         Changing?.Invoke();
         var chosen = Selected;
         Messages.Listed(open);
@@ -245,7 +259,7 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             if (Selected?.Agent is not { } agent || !HasMessages) return "";
             var talk = Talk;
             if (talk?.Doing is { Length: > 0 } doing) return doing;
-            if (talk?.Problem is { Length: > 0 } problem) return problem;
+            if (talk?.Problem is { Length: > 0 } problem) return HiddenNames.Said(problem, "That didn’t work.");
             if (talk?.Waiting is { } waiting) return SaidOf(waiting, agent);
             var why = CanWrite ? WhyNot(agent) ?? "" : Message.Trim().Length > 0 ? $"{(IsClaude(agent) ? "Claude Code" : "Codex")} can take no message for this session now. What you wrote is kept until OmniGraft closes." : "";
             return string.Join(" ", new[] { talk?.Sent is [.., var last] ? SaidOf(last, agent) : "", why }.Where(t => t.Length > 0));

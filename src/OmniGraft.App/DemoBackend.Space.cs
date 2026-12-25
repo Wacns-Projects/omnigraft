@@ -36,7 +36,7 @@ internal partial class DemoBackend
     public SpaceReport MeasureSpace(IReadOnlyList<Account> accounts, IProgress<SpaceReport> progress, CancellationToken cancel)
     {
         SpaceReport Report(int count, bool isWhole) => new(accounts.Take(count).Select(SpaceOf).ToList(), isWhole ? Use(copies: 236, app: 182) : SpaceUse.None, isWhole ? LeftFolders() : [], isWhole, TimeSpan.FromSeconds(isWhole ? 14 : 5),
-            isWhole ? 84_210 : 31_874, isWhole ? "" : "Claude (studio)");
+            isWhole ? 84_210 : 31_874) { At = isWhole ? null : accounts.FirstOrDefault(a => a.Name == "studio") };
         if (MeasuringFails) throw new UnauthorizedAccessException();
         if (Measures) return Report(accounts.Count, true);
         progress.Report(Report(2, false));

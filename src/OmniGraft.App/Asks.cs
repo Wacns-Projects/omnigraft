@@ -30,6 +30,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
 
     /// The one to answer now, or null.
     public AskModel? Current => open.Count > 0 ? open[0].Model : null;
+    public IEnumerable<AskModel> All => open.Select(o => o.Model);
     public int Others => Math.Max(open.Count - 1, 0);
     public event Action? Changed;
     /// Another one came for an account, or it couldn't be shown.
@@ -134,11 +135,11 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         if (Find(all, request.App, request.Home) is not { } account) return HookAnswer.None;
         var isCodex = request.App == Provider.ChatGpt;
         // In the usual folder, the Claude app keeps the sessions of all its accounts together.
-        var who = asked.IsOfApp && account.IsDefault && all.Count(a => a is { Provider: Provider.Claude, LimitsOnly: false }) > 1 ? "of the Claude app, which doesn’t say which" : account.IsDefault ? "Default" : account.Name;
+        var unclear = asked.IsOfApp && account.IsDefault && all.Count(a => a is { Provider: Provider.Claude, LimitsOnly: false }) > 1 ? "of the Claude app, which doesn’t say which" : null;
         AskModel? model = null;
         var (agent, problem) = isCodex ? await OnScreenAsync(account, request, all, gone)
             : (new Agent(account, request.Session, AgentState.Waiting, now()) { Process = asked.Process, Folder = request.Folder }, "");
-        try { model = AskModel.Of(request, who, agent?.Chat?.Title ?? "", asked.Until, now); }
+        try { model = AskModel.Of(request, () => unclear ?? HiddenNames.Name(account), agent?.Chat?.Title ?? "", asked.Until, now); }
         // Whatever an agent thinks of, Claude Code can still ask by itself.
         catch (Exception e) when (e is not OutOfMemoryException) { }
         if (problem.Length > 0) { }

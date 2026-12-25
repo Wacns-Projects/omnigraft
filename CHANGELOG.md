@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.5
+
+- Tell accounts apart: give each one of six colours, and initials or an emoji, under **Colour, tags and note** in its menu. The square keeps the colour of the app.
+- A line above the list names the account with most left and the one that runs out first. A click shows it.
+- Hide names too, for sharing your screen: **Settings > Look > Names and emails** shows both, hides emails, or hides names and emails. Ctrl+Shift+H in the window and **Hide names and emails** in the menu by the clock switch names off and on. If you had emails hidden, only those stay hidden.
+
 ## 0.7.4
 
 - Start an account from any terminal with a short command such as `claude-work`: choose the word under **Short command and project folders…** in the account’s menu, or with `omnigraft alias`.

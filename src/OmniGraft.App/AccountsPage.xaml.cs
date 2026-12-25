@@ -64,23 +64,23 @@ internal partial class AccountsPage : AppPage
     private IReadOnlyList<AccountAction> MakeActions() =>
     [
         new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart, async r => await model.OpenTerminalAsync(r)),
-        new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart, r => new TerminalFolderDialog(Host, model, r).ShowDialog()),
+        new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
         new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart, OpenBrowser),
-        new("Open", "\uE8B7", _ => "Show _folder", r => r.IsExtra, async r => await model.DoAsync(b => b.ShowFolder(r.Account), "", "The folder couldn’t be opened.")),
+        new("Open", "\uE8B7", _ => "Show _folder", r => r.IsExtra, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, "The folder couldn’t be opened.")),
         new("Open", "\uE711", _ => "_Close…", r => r.CanClose, async r => { if (AccountTray.Confirm(Host, r, "Close")) await model.CloseAsync(r); }),
         new("Open", "\uE7E8", _ => "_Quit…", r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r, "Quit")) await model.QuitAsync(r); }),
         new("Limits", "\uE72C", _ => "Refr_esh usage", r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
         new("Limits", "\uE9D2", _ => "L_imits in detail…", r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
-        new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly, r => new StatusLineDialog(Host, model, r).ShowDialog()),
+        new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly, r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
         new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
-        new("Account", "\uE8EC", _ => "Ta_gs and note…", _ => true, r => new DetailsDialog(Host, model, r).ShowDialog()),
-        new("Account", "\uE713", _ => "Terminal _options…", r => r.OpensApart, r => new StartDialog(Host, model, r).ShowDialog()),
-        new("Account", "\uE943", _ => "S_hort command and project folders…", r => r.OpensApart, r => new ShortDialog(Host, model, r).ShowDialog()),
-        new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => NameDialog.Rename(Host, model, r).ShowDialog()),
+        new("Account", "\uE8EC", _ => "Colour, ta_gs and note…", _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),
+        new("Account", "\uE713", _ => "Terminal _options…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),
+        new("Account", "\uE943", _ => "S_hort command and project folders…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new ShortDialog(Host, model, r).ShowDialog(); }),
+        new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) NameDialog.Rename(Host, model, r).ShowDialog(); }),
         new("Arrange", "\uE74A", _ => "Move _up", r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
         new("Arrange", "\uE74B", _ => "Move do_wn", r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },
-        new("Arrange", "\uE8E5", _ => "Create _desktop shortcut", r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), $"A shortcut to “{r.Name}” is on your desktop.", "The shortcut couldn’t be created.")),
-        new("Remove", "\uE74D", _ => "_Remove…", r => r.IsExtra, r => new RemoveDialog(Host, model, r).ShowDialog()) { IsLast = true },
+        new("Arrange", "\uE8E5", _ => "Create _desktop shortcut", r => r.OpensApart, async r => await model.DoAsync(b => b.CreateShortcut(r.Account), () => $"A shortcut to “{r.Name}” is on your desktop.", "The shortcut couldn’t be created.")),
+        new("Remove", "\uE74D", _ => "_Remove…", r => r.IsExtra, r => { if (HiddenNames.MayShowReal(Host)) new RemoveDialog(Host, model, r).ShowDialog(); }) { IsLast = true },
     ];
 
     private async void OpenBrowser(AccountRow row)
@@ -108,6 +108,8 @@ internal partial class AccountsPage : AppPage
         KeyboardNavigation.SetTabNavigation(Body, shows && !beside ? KeyboardNavigationMode.None : KeyboardNavigationMode.Continue);
         if (shows && !beside && Has(Body)) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (IsCovered && Has(Body)) Pane.TakeKeyboard(); });
         var width = ActualWidth - PaneColumn.Width.Value;
+        // The words would push Add account out of the window. The tooltip and a screen reader still have them.
+        NamesText.Visibility = width < 560 ? Visibility.Collapsed : Visibility.Visible;
         (IsNarrow, IsTight, CardColumns) = (width < 720, width < 500, Math.Max(1, (int)((width - 48) / 350)));
         // What came of a refresh gets a line of its own when it would push the title away.
         var below = width < 620;
@@ -181,6 +183,13 @@ internal partial class AccountsPage : AppPage
         Parts(Scroller).OfType<Button>().First(b => b.DataContext == listed[2]).BringIntoView(new(0, -160, 1, 260));
         UpdateLayout();
         Drag.Hold(listed[4], listed[2], after: false, upright: model.ShowsCards && CardColumns > 1);
+    }
+
+    private void ShowNamed(object sender, RoutedEventArgs e)
+    {
+        var row = ((StripLine)((FrameworkElement)sender).DataContext).Row;
+        Choose(row);
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { DetailsButton(row)?.BringIntoView(); Pane.TakeKeyboard(); });
     }
 
     private void PressRow(object sender, MouseButtonEventArgs e) => Drag.Press(Row(sender), e.GetPosition(Scroller), e.StylusDevice is not null);
@@ -274,6 +283,7 @@ internal partial class AccountsPage : AppPage
     private void PaneOpens(object sender, RoutedEventArgs e) { if (chosen is { } row) _ = model.OpenAsync(row); }
 
     private void AddAccount(object sender, RoutedEventArgs e) => Add();
+    private void ShowNames(object sender, RoutedEventArgs e) { model.HideNames = false; GiveKeyboard(AddButton); }
     public void Add() { if (model.ShowsList) NameDialog.Add(Host, model).ShowDialog(); }
 
     private void NoteChanged(object? sender, DataTransferEventArgs e)
@@ -346,8 +356,8 @@ internal partial class AccountsPage : AppPage
         var withLogins = false;
         if (model.SavedLogins is { Count: > 0 } names)
         {
-            var answer = MessageBox.Show(Host,
-                $"Bring the saved logins for {string.Join(", ", names)} too, so you don’t have to sign in again?\n\n"
+            var answer = QuestionBox.Ask(Host,
+                $"Bring the saved logins for {(HiddenNames.Hides ? names.Count == 1 ? "1 account" : $"{names.Count} accounts" : string.Join(", ", names))} too, so you don’t have to sign in again?\n\n"
                 + "Quit Codex Account Switcher first, and stop using it for these accounts afterwards: a login used by both apps can stop working.\n\n"
                 + "Choose No to add only the names and sign in to each once.",
                 "Import accounts", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);

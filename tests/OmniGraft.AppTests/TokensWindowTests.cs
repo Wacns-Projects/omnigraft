@@ -19,7 +19,7 @@ public sealed partial class TokensWindowTests
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void DrawWithoutScreen() => AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);
 
-    private static IEnumerable<T> Inside<T>(DependencyObject parent) where T : DependencyObject =>
+    internal static IEnumerable<T> Inside<T>(DependencyObject parent) where T : DependencyObject =>
         Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(parent)).Select(i => VisualTreeHelper.GetChild(parent, i))
             .SelectMany(c => c is T found ? Inside<T>(c).Prepend(found) : Inside<T>(c));
 
@@ -35,7 +35,7 @@ public sealed partial class TokensWindowTests
         return new(Keyboard.PrimaryDevice, PresentationSource.FromVisual(on)!, 0, key) { RoutedEvent = half };
     }
 
-    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetKeyboardState(byte[] keys);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] internal static extern bool SetKeyboardState(byte[] keys);
 
     /// On a thread with windows, which xUnit doesn't have.
     internal static void OnWindowThread(Func<Task> action, string? culture = null, int minutes = 1)
@@ -142,6 +142,8 @@ public sealed partial class TokensWindowTests
                 await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 var list = window.Accounts.List;
                 var shown = Inside<Button>(list).Where(b => b.IsVisible).ToList();
+                // The two statements above the accounts are the same in every layout.
+                Assert.Equal(2, shown.RemoveAll(b => b.DataContext is StripLine));
                 // Without the two of the offer to import, which is below the accounts.
                 var count = shown.Count(b => b.DataContext is not MainModel);
                 Assert.True(count >= 16, $"{layout}: {count} buttons");

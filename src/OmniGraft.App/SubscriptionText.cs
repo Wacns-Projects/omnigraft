@@ -6,8 +6,8 @@ namespace OmniGraft.App;
 /// <summary>One subscription in the list, with what came of its last change.</summary>
 internal sealed record SubscriptionLine(Subscription Subscription, string About, string Account, string Answer)
 {
-    public string Name => Subscription.Name;
-    public string Note => Subscription.Note ?? "";
+    public string Name => HiddenNames.Own(Subscription.Name);
+    public string Note => HiddenNames.Hides ? "" : Subscription.Note ?? "";
     /// The app of its account. Null when it has none in the list.
     public Provider? App { get; init; }
     /// For the colour of its square.
@@ -15,6 +15,7 @@ internal sealed record SubscriptionLine(Subscription Subscription, string About,
     public bool HasApp => App is not null;
     /// On its square: the account's, or the plan's own.
     public string Letter { get; init; } = "";
+    public string? Colour { get; init; }
     /// Over the first one of each app.
     public string Heading { get; init; } = "";
     public bool IsFirst => Heading.Length > 0;
@@ -61,7 +62,7 @@ internal static class SubscriptionText
             .Select(s => new SubscriptionLine(s, About(s, today, Wording.Dates), account(s), answer(s)));
 
     /// By app, in the person's own order. Those of no account come last.
-    public static IReadOnlyList<SubscriptionLine> Grouped(IEnumerable<Subscription> list, DateOnly today, IReadOnlyList<Provider> order, Func<Subscription, string> account, Func<Subscription, (Provider? App, string Letter)> app, Func<Subscription, string> answer)
+    public static IReadOnlyList<SubscriptionLine> Grouped(IEnumerable<Subscription> list, DateOnly today, IReadOnlyList<Provider> order, Func<Subscription, string> account, Func<Subscription, (Provider? App, string Letter)> app, Func<Subscription, string> answer, Func<Subscription, string?>? colour = null)
     {
         var lines = new List<SubscriptionLine>();
         foreach (var group in Lines(list, today, account, answer).GroupBy(l => app(l.Subscription).App).OrderBy(g => g.Key is { } its ? order.TakeWhile(p => p != its).Count() : int.MaxValue))
@@ -69,7 +70,7 @@ internal static class SubscriptionText
             var its = group.ToList();
             lines.AddRange(its.Select((line, i) => line with
             {
-                App = group.Key, Letter = app(line.Subscription).Letter, IsLast = i == its.Count - 1, When = When(line.Subscription, today, Wording.Dates), Soon = Away(line.Subscription.NextFrom(today), today),
+                App = group.Key, Letter = app(line.Subscription).Letter, Colour = colour?.Invoke(line.Subscription), IsLast = i == its.Count - 1, When = When(line.Subscription, today, Wording.Dates), Soon = Away(line.Subscription.NextFrom(today), today),
                 Heading = i > 0 ? "" : group.Key is { } known ? Providers.Label(known) : "No account",
             }));
         }
@@ -101,7 +102,7 @@ internal static class SubscriptionText
         if (renewing.Count == 0) return ("None", "No plan renews by itself.");
         var day = renewing.Min(s => s.NextFrom(today));
         var its = renewing.Where(s => s.NextFrom(today) == day).ToList();
-        var names = string.Join("\n", its.Take(2).Select(s => s.Price is { } price ? $"{s.Name}, {Wording.Money(price)}" : s.Name)) + (its.Count > 2 ? $"\nand {its.Count - 2} more" : "");
+        var names = string.Join("\n", its.Take(2).Select(s => s.Price is { } price ? $"{HiddenNames.Own(s.Name)}, {Wording.Money(price)}" : HiddenNames.Own(s.Name))) + (its.Count > 2 ? $"\nand {its.Count - 2} more" : "");
         return (day == today ? "Today" : Wording.Capital(Wording.Day(day, today, Wording.Dates)), Away(day, today) is { Length: > 0 } away ? $"{Wording.Capital(away)}: {names}" : names);
     }
 
@@ -134,7 +135,7 @@ internal static class SubscriptionText
             var part = i == 0 && today.Day > 1 ? $"{name}, from today" : i == 12 ? $"{name}, until {last.ToDateTime(default).ToString("M", dates)}" : name;
             return new MonthColumn(month, part, month.ToDateTime(default).ToString("MMM", dates), string.Join(" and ", paid[month].Select(m => Wording.Money(m))),
                 currencies.Select(top => new MonthBar(Height(paid[month].Find(m => m.Currency == top.Currency)?.Amount ?? 0, top.Amount), room, i % across == 0 ? $"Highest: {Wording.Money(top)}" : "")).ToList(),
-                days[month].Select(d => new PaymentLine(d.Day.ToDateTime(default).ToString("M", dates), d.One.Renews ? d.One.Name : $"{d.One.Name} ends",
+                days[month].Select(d => new PaymentLine(d.Day.ToDateTime(default).ToString("M", dates), d.One.Renews ? HiddenNames.Own(d.One.Name) : $"{HiddenNames.Own(d.One.Name)} ends",
                     !d.One.Renews ? "" : d.One.Price is { } price ? Wording.Money(price) : "No price")).ToList(),
                 days[month].Any(d => d.One is { Renews: false } or { Price: null }));
         }).ToList();
@@ -156,7 +157,7 @@ internal static class SubscriptionText
     public static string OnRow(Subscription s, DateOnly today)
     {
         var about = About(s, today, CultureInfo.CurrentCulture.DateTimeFormat);
-        return $"In your own list: {s.Name}, {char.ToLowerInvariant(about[0])}{about[1..]}";
+        return $"In your own list: {HiddenNames.Own(s.Name)}, {char.ToLowerInvariant(about[0])}{about[1..]}";
     }
 
     public static bool TryDay(string text, out DateOnly day) =>

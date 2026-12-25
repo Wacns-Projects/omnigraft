@@ -2,7 +2,8 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// The short command and the project folders of an account. Each change returns what is wrong, or nothing.
+/// The short command and the project folders of an account. Each change returns what is wrong, or nothing. With names hidden, the window for them asks before
+/// it opens, so an answer keeps the word and the folder it is about. Only another account isn't named in it.
 internal sealed partial class MainModel
 {
     public Task<ShortLook> ShortOfAsync(AccountRow row) => Task.Run(() => backend.ShortOf(row.Account));
@@ -17,7 +18,7 @@ internal sealed partial class MainModel
         IReadOnlyList<string> from = [];
         return (await TryAsync(() => from = backend.TieProject(row.Account, folder), "The folder couldn’t be tied to this account."), from);
     }
-    public Task<string?> UntieProjectAsync(AccountRow row, string folder) => TryAsync(() => { if (!backend.UntieProject(row.Account, folder)) throw new GraftException($"{folder} was untied meanwhile."); }, "The folder couldn’t be untied.");
+    public Task<string?> UntieProjectAsync(AccountRow row, string folder) => TryAsync(() => { if (!backend.UntieProject(row.Account, folder)) throw new GraftException($"{folder} was untied meanwhile."); }, "The folder couldn’t be untied.", text => HiddenNames.Said(text, "This folder is tied to another account by now, so nothing was changed."));
 
     /// The folders of this account with what is wrong with each, and which of the others are tied to another account.
     public Task<(IReadOnlyList<(string Folder, string? Problem)> Own, IReadOnlyDictionary<string, string> Others)> TiedFoldersAsync(AccountRow row, IReadOnlyList<string> others) => Task.Run(() =>
@@ -26,9 +27,10 @@ internal sealed partial class MainModel
 
     private static bool IsOf(ProjectFolder project, Account account) => project.App == account.Provider && project.Account is { } its && its.Created == account.Created && its.DataDir == account.DataDir;
 
-    private static async Task<string?> TryAsync(Action change, string failed)
+    private static async Task<string?> TryAsync(Action change, string failed, Func<string, string>? shown = null)
     {
         try { await Task.Run(change); return null; }
+        catch (GraftException e) { return shown?.Invoke(e.Message) ?? e.Message; }
         catch (Exception e) { return Problem.Describe(e, failed); }
     }
 }

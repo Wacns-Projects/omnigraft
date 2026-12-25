@@ -49,7 +49,7 @@ internal partial class MainWindow : Window
     public MainWindow(MainModel model)
     {
         this.model = model;
-        Confirm = question => MessageBox.Show(this, question, "OmniGraft", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK;
+        Confirm = question => QuestionBox.Asks(this, question, image: MessageBoxImage.Question);
         DataContext = model;
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
@@ -68,8 +68,15 @@ internal partial class MainWindow : Window
         StateChanged += (_, _) => LookIfShown();
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
+        model.NamesChanged += NamesChanged;
         PreviewKeyDown += (_, e) =>
         {
+            if (KeyList.IsForNames(e) && model.UsageKey.Choosing is null)
+            {
+                e.Handled = true;
+                SwitchNames();
+                return;
+            }
             // Exactly Ctrl, as Ctrl+Alt is the AltGr that types signs.
             if (Keyboard.Modifiers != ModifierKeys.Control) return;
             var key = KeyList.Of(e);
@@ -87,7 +94,7 @@ internal partial class MainWindow : Window
         };
         Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo(at); } };
         KeyDown += PageKey;
-        Closed += (_, _) => { foreach (var page in pages.Values) page.Close(); CloseReaders(); };
+        Closed += (_, _) => { model.NamesChanged -= NamesChanged; foreach (var page in pages.Values) page.Close(); CloseReaders(); };
         Go(Place.Accounts);
     }
 
@@ -228,6 +235,12 @@ internal partial class MainWindow : Window
     internal SettingsPage SettingsHere => (SettingsPage)PageOf(Place.Settings);
     internal PaletteWindow MakePalette() => new(new PaletteLines(this, model));
 
+    internal void SwitchNames()
+    {
+        model.HideNames = !model.HideNames;
+        Tell(this, model.HideNames ? "Names are hidden" : "Names are shown");
+    }
+
     private void FindOrDo()
     {
         var palette = MakePalette();
@@ -355,6 +368,25 @@ internal partial class MainWindow : Window
             page.Close();
         }
         CloseReaders();
+    }
+
+    /// The pages write their names anew. Hiding also closes or covers what is open over any window, as that can be a real name in a box.
+    private void NamesChanged()
+    {
+        // The small window has dialogs of its own.
+        var all = readers.Values.Append<Window>(this).Union(Application.Current?.Windows.Cast<Window>().Where(w => w.Owner is null) ?? []).ToList();
+        if (model.HideNames)
+        {
+            QuestionBox.CloseAll();
+            Covered.CloseOver(all);
+            foreach (var reader in readers.Values.ToList()) Covered.Close(reader);
+        }
+        else
+        {
+            foreach (var reader in readers.Values) Covered.Show(reader);
+            Covered.ShowOver(all);
+        }
+        foreach (var page in pages.Values) page.NamesChanged();
     }
 
     private async void CheckForUpdate(object sender, RoutedEventArgs e) => await model.CheckForUpdateAsync(asked: true);

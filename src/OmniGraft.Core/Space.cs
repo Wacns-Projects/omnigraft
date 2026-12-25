@@ -31,13 +31,14 @@ public sealed record LeftSpace(string Folder, Provider App, string Name, SpaceUs
     public bool IsTooLong { get; init; }
 }
 
-/// <summary>What was measured so far. Files and Now are of the measuring itself.</summary>
+/// <summary>What was measured so far. Files, Now and At are of the measuring itself: an account is At, and anything else that is measured has its name in Now.</summary>
 public sealed record SpaceReport(IReadOnlyList<AccountSpace> Accounts, SpaceUse Own, IReadOnlyList<LeftSpace> Left, bool IsWhole, TimeSpan Took, int Files = 0, string Now = "")
 {
     public long Total => Accounts.Sum(a => a.Use.Total) + Own.Total + Left.Sum(l => l.Use.Total);
     public long CanFree => Accounts.Sum(a => a.CanFree);
     /// Why there may be leftover folders that aren't listed.
     public string? LeftProblem { get; init; }
+    public Account? At { get; init; }
 }
 
 /// <summary>What came of deleting caches. Stayed counts files and folders that were in use.</summary>
@@ -128,8 +129,8 @@ public sealed class Space
         var done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // The files that were counted, as Claude Code gives some of them several names.
         var known = new HashSet<(uint, long)>();
-        var (files, told, now) = (0, TimeSpan.MinValue, "");
-        SpaceReport Report(bool isWhole) => new([.. measured], own, [.. left], isWhole, watch.Elapsed, files, now) { LeftProblem = problem };
+        var (files, told, now, at) = (0, TimeSpan.MinValue, "", (Account?)null);
+        SpaceReport Report(bool isWhole) => new([.. measured], own, [.. left], isWhole, watch.Elapsed, files, now) { LeftProblem = problem, At = at };
         void Seen()
         {
             files++;
@@ -141,7 +142,7 @@ public sealed class Space
         {
             foreach (var (account, folders) in places)
             {
-                now = $"{Providers.Label(account.Provider)} ({account.Name})";
+                at = account;
                 var (tally, notes) = (new Tally(), new List<string>());
                 foreach (var place in folders)
                     if (done.Add(place.Folder) && WhyNot(place.Folder) is var why)
@@ -149,6 +150,7 @@ public sealed class Space
                 measured.Add(new(account, tally.ToUse(), notes));
                 progress.Report(Report(false));
             }
+            at = null;
             foreach (var folder in leftFolders)
             {
                 now = "Folders of removed accounts";

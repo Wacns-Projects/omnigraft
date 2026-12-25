@@ -14,7 +14,7 @@ namespace OmniGraft.AppTests;
 /// In the same class as the other windows, as they all set the text size.
 public sealed partial class TokensWindowTests
 {
-    private static async Task Settle(Window window) => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+    internal static async Task Settle(Window window) => await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 
     [Theory]
     [InlineData(360, 1)]

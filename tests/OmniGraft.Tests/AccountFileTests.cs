@@ -98,7 +98,7 @@ public sealed class AccountFileTests : IDisposable
     {
         SignedIn(here, "work", "acc", "secret-token");
         here.Add(Provider.ChatGpt, "empty");
-        Assert.Equal(["work"], Save(Password).Logins);
+        Assert.Equal(["work"], Save(Password).Logins.Select(a => a.Name));
         var text = File.ReadAllText(file);
         Assert.All(["secret-token", "work", "example", "chatgpt"], w => Assert.DoesNotContain(w, text));
         Assert.Equal([true, false], here.Saved().Select(a => a.Paused));
@@ -318,8 +318,8 @@ public sealed class AccountFileTests : IDisposable
         SignedIn(here, "good", "acc3", "good", "good@example.com");
         File.WriteAllText(LoginOf(here.Add(Provider.ChatGpt, "key")), """{"auth_mode":"apikey","OPENAI_API_KEY":"sk-made-up"}""");
         var saved = Save(Password);
-        Assert.Equal((4, "good"), (saved.Count, Assert.Single(saved.Logins)));
-        Assert.Equal(["one", "two", "key"], saved.Without.Select(w => w.Name));
+        Assert.Equal((4, "good"), (saved.Count, Assert.Single(saved.Logins).Name));
+        Assert.Equal(["one", "two", "key"], saved.Without.Select(w => w.Account.Name));
         Assert.Contains("“two” has the same login", saved.Without[0].Why);
         Assert.DoesNotContain("sk-made-up", saved.Without[2].Why);
         Assert.Equal([false, false, true, false], here.Saved().Select(a => a.Paused));

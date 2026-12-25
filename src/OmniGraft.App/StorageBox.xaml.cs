@@ -15,7 +15,7 @@ internal partial class StorageBox : UserControl
     {
         InitializeComponent();
         Ask = lines => new CachesDialog(lines) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
-        Confirm = text => MessageBox.Show(Window.GetWindow(this)!, text, "Delete folder", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(Window.GetWindow(this), text, "Delete folder");
         IsVisibleChanged += (_, _) => { if (IsVisible) _ = Model?.ComeAsync(); else Model?.Leave(); };
         // The page can be there before it knows its model.
         DataContextChanged += (_, e) =>
@@ -62,7 +62,7 @@ internal partial class StorageBox : UserControl
     {
         var line = (LeftLine)((FrameworkElement)sender).DataContext;
         var at = Model!.Left.ToList().IndexOf(line);
-        var isGone = await Model.RecycleAsync(line, Confirm);
+        var isGone = await Model.RecycleAsync(line, text => HiddenNames.MayShowReal(Window.GetWindow(this)) && Confirm(text));
         if (isGone || line.Answer.Length > 0) MainWindow.Tell(MeasureButton, isGone ? "The folder is in the Recycle Bin." : line.Answer);
         UpdateLayout();
         // The one that took its place, at its harmless button.

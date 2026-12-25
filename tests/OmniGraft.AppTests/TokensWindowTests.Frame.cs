@@ -17,7 +17,7 @@ namespace OmniGraft.AppTests;
 /// The window around the pages: its menu, and the details beside the accounts.
 public sealed partial class TokensWindowTests
 {
-    private static async Task<(MainModel Model, MainWindow Window)> OpenFrame(IBackend? backend = null, double width = 1180, double height = 780, Action<MainModel>? before = null)
+    internal static async Task<(MainModel Model, MainWindow Window)> OpenFrame(IBackend? backend = null, double width = 1180, double height = 780, Action<MainModel>? before = null)
     {
         var model = new MainModel(backend ?? new DemoBackend(), backend is FakeBackend ? () => AppTests.Now : null);
         before?.Invoke(model);
@@ -339,7 +339,7 @@ public sealed partial class TokensWindowTests
             var wanted = new (string, bool)[]
             {
                 ("Open _terminal as this account", row.OpensApart), ("Open terminal in _another folder…", row.OpensApart), (row.BrowserAction, row.OpensApart), ("Show _folder", row.IsExtra), ("_Close…", row.CanClose), ("_Quit…", row.CanQuit),
-                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("S_hort command and project folders…", row.OpensApart), ("Re_name…", row.IsExtra),
+                ("Refr_esh usage", row.ChecksUsage), ("L_imits in detail…", row.HasLimits), ("Status _line in the terminal…", !row.Account.LimitsOnly), (row.SignInAction, row.SignsIn), ("Colour, ta_gs and note…", true), ("Terminal _options…", row.OpensApart), ("S_hort command and project folders…", row.OpensApart), ("Re_name…", row.IsExtra),
                 ("Move _up", row.ShowsMove), ("Move do_wn", row.ShowsMove), ("Create _desktop shortcut", row.OpensApart), ("_Remove…", row.IsExtra),
             }.Where(w => w.Item2).Select(w => w.Item1).ToList();
             var menu = page.MenuFor(row);
@@ -383,11 +383,11 @@ public sealed partial class TokensWindowTests
         page.Choose(row);
         await Settle(window);
         string Held() => HeldIn(window) is Button { IsVisible: true } b ? b.DataContext is ActionLine l ? l.Text : b.Name : "nothing";
-        LinesIn(page.Pane).Single(b => ((ActionLine)b.DataContext).Text == "Tags and note…").Focus();
+        LinesIn(page.Pane).Single(b => ((ActionLine)b.DataContext).Text == "Colour, tags and note…").Focus();
         backend.Open.Add("work");
         await model.PollAsync();
         await Settle(window);
-        Assert.Equal("Tags and note…", Held());
+        Assert.Equal("Colour, tags and note…", Held());
         LinesIn(page.Pane).Single(b => ((ActionLine)b.DataContext).Text == "Quit…").Focus();
         backend.Open.Clear();
         await model.PollAsync();
@@ -564,25 +564,26 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    private static double ContrastOf(Color a, Color b)
+    {
+        static double Part(byte b) => b / 255.0 is var v && v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        static double Light(Color c) => 0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B);
+        return (Math.Max(Light(a), Light(b)) + 0.05) / (Math.Min(Light(a), Light(b)) + 0.05);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void The_colours_of_the_apps_can_be_told_from_the_page_and_carry_their_letter(bool isDark)
     {
-        static double Light(Color c)
-        {
-            static double Part(byte b) => b / 255.0 is var v && v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
-            return 0.2126 * Part(c.R) + 0.7152 * Part(c.G) + 0.0722 * Part(c.B);
-        }
-        static double Contrast(Color a, Color b) => (Math.Max(Light(a), Light(b)) + 0.05) / (Math.Min(Light(a), Light(b)) + 0.05);
         var its = new ResourceDictionary();
         AppColours.Dress(its, isDark, isHighContrast: false);
         Color Of(string key) => ((SolidColorBrush)its[key]).Color;
         var page = isDark ? Color.FromRgb(0x20, 0x20, 0x20) : Color.FromRgb(0xF3, 0xF3, 0xF3);
         var all = Enum.GetValues<Provider>().Select(p => Of(AppColours.KeyOf(p))).ToList();
         Assert.Equal(3, all.Distinct().Count());
-        Assert.All(all, c => Assert.True(Contrast(c, page) >= 3, $"{c} on the page: {Contrast(c, page):0.00}"));
-        Assert.All(all, c => Assert.True(Contrast(c, Of("OnAppBrush")) >= 4.5, $"the letter on {c}: {Contrast(c, Of("OnAppBrush")):0.00}"));
+        Assert.All(all, c => Assert.True(ContrastOf(c, page) >= 3, $"{c} on the page: {ContrastOf(c, page):0.00}"));
+        Assert.All(all, c => Assert.True(ContrastOf(c, Of("OnAppBrush")) >= 4.5, $"the letter on {c}: {ContrastOf(c, Of("OnAppBrush")):0.00}"));
 
         // Only the person's own colours count there.
         AppColours.Dress(its, isDark, isHighContrast: true);

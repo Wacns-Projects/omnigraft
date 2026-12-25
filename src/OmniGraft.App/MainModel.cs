@@ -60,7 +60,7 @@ internal sealed partial class MainModel : Observable
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
-        Storage = new(backend, () => Counted, this.now, quitting.Token);
+        Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
         OrderGroups();
     }
 
@@ -178,7 +178,7 @@ internal sealed partial class MainModel : Observable
     private bool importPutOff;
 
     public string ImportOffer => importPutOff ? "" : string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
-        $"{g.Key} has {(g.Count() == 1 ? "an account that isn’t" : $"{g.Count()} accounts that aren’t")} listed here: {string.Join(", ", g.Select(i => i.Name))}."));
+        $"{g.Key} has {(g.Count() == 1 ? "an account that isn’t" : $"{g.Count()} accounts that aren’t")} listed here{(HiddenNames.Hides ? "" : ": " + string.Join(", ", g.Select(i => i.Name)))}."));
 
     public int AlertBelow { get => Settings.AlertBelow; set => Choose(() => Settings.AlertBelow = value); }
     public bool AlertWhenUsedUp { get => Settings.AlertWhenUsedUp; set => Choose(() => Settings.AlertWhenUsedUp = value); }
@@ -221,7 +221,7 @@ internal sealed partial class MainModel : Observable
     public bool KeepHistory { get => Settings.KeepHistory; set => Choose(() => Settings.KeepHistory = value); }
     public SortBy Sort { get => Settings.Sort; set => Choose(() => Settings.Sort = value); }
     /// Comes back at the next start, with the box that says so open. What is typed in the search doesn't.
-    public Filter Filter { get => filter; set { (filter, tag) = (value, ""); KeepListed(); Changed(""); Arrange(); } }
+    public Filter Filter { get => filter; set { if (value != filter || tag.Length > 0) aside.Tag = ""; (filter, tag) = (value, ""); KeepListed(); Changed(""); Arrange(); } }
     public Layout Layout { get => Settings.Layout; set => Choose(() => Settings.Layout = value); }
     public bool ShowsCards => Settings.Layout == Layout.Cards;
     public bool Rings { get => Settings.Rings; set => Choose(() => Settings.Rings = value); }
@@ -269,7 +269,6 @@ internal sealed partial class MainModel : Observable
     public bool ReopenAfterUpdate { get => Settings.ReopenAfterUpdate; set => Choose(() => Settings.ReopenAfterUpdate = value); }
     public bool ShowFaults { get => Settings.ShowFaults; set { Choose(() => Settings.ShowFaults = value); Faults.Show(); } }
     public static string FaultsNote => Faults.Note;
-    public bool HideEmails { get => Settings.HideEmails; set => Choose(() => Settings.HideEmails = value); }
     public bool ShowConversations { get => Settings.ShowConversations; set { Choose(() => Settings.ShowConversations = value); OfferLinks(); if (!value) Awake.Choice = Awake.No; } }
     public bool KeepOldChats { get => Settings.KeepOldChats; set { Choose(() => Settings.KeepOldChats = value); keptLast = null; if (value) _ = KeepOldChatsAsync(); else KeepState = ""; } }
     /// What the last look for old conversations did, beside the choice.
@@ -345,7 +344,7 @@ internal sealed partial class MainModel : Observable
         foreach (var row in AllRows)
         {
             (row.Layout, row.CanMove) = (Settings.Layout, Settings.Sort == SortBy.MyOrder);
-            row.HidesEmail = Settings.HideEmails;
+            row.HidesEmail = HidesEmails;
             row.ShowsUsed = Settings.ShowUsed;
             ShowPaid(row);
             ShowSubscribed(row);
@@ -364,13 +363,14 @@ internal sealed partial class MainModel : Observable
     public string Search
     {
         get => search;
-        set { search = value; Changed(""); Arrange(); }
+        set { if (value != search) aside.Search = ""; search = value; Changed(""); Arrange(); }
     }
 
-    public bool CanSearch => ShowsList && (search.Length > 0 || Rows.Count() > 5);
+    /// The box stays while its words are put aside, as the keyboard can be in it.
+    public bool CanSearch => ShowsList && (search.Length > 0 || aside.Search.Length > 0 || Rows.Count() > 5);
     public bool CanSort => ShowsList && (LeavesOut || Settings.Sort != SortBy.MyOrder || Rows.Count() > 2);
     public bool FindsNothing => ShowsList && !HidesEverything && LeavesOut && !Rows.Any(r => r.IsMatch);
-    public void ShowAll() { search = ""; Filter = Filter.All; }
+    public void ShowAll() { search = ""; aside = ("", ""); Filter = Filter.All; }
 
     private void Arrange()
     {
@@ -385,6 +385,7 @@ internal sealed partial class MainModel : Observable
             group.Together = Listing.Together(group.Rows, Settings);
             group.Arrange(!LeavesOut, Settings.Sort);
         }
+        ShowStrip();
         Changed(nameof(CanSort));
         Changed(nameof(HidesEverything));
         Changed(nameof(CanSearch));
@@ -545,8 +546,11 @@ internal sealed partial class MainModel : Observable
         Changed(nameof(UpdateStatus));
     }
 
+    /// The answer on screen, when it has a name that can be written anew.
+    private Func<string>? updateWords;
     public void SayUpdate(string text, bool isError = false)
     {
+        updateWords = null;
         (updateMessage, updateFailed, answered, installFailed) = (text, isError, now(), false);
         Changed(nameof(UpdateStatus));
         Changed(nameof(UpdateFailed));
@@ -597,7 +601,9 @@ internal sealed partial class MainModel : Observable
         {
             RememberInstalling("");
             UpdateOffer = Offered(version);
-            SayUpdate(Problem.Describe(e, "The update couldn’t be installed."), true);
+            var runs = e as StillRunsException;
+            SayUpdate(runs?.Shown ?? Problem.Describe(e, "The update couldn’t be installed."), true);
+            if (runs is not null) updateWords = () => runs.Shown;
             _ = Asks.StartAgainAsync();
         }
         finally
@@ -607,8 +613,17 @@ internal sealed partial class MainModel : Observable
         }
     }
 
+    /// The message on screen, when it has a name that can be written anew.
+    private Func<string>? words;
+    /// For a text with the name of an account.
+    public void Say(Func<string> text, bool isError = false)
+    {
+        Say(text(), isError);
+        words = text;
+    }
     public void Say(string text, bool isError = false)
     {
+        words = null;
         MessageIsError = isError;
         Message = text;
         if (text.Length > 0) MessageShown?.Invoke();
@@ -667,6 +682,7 @@ internal sealed partial class MainModel : Observable
 
     private void Merge(IReadOnlyList<Account> accounts, Dictionary<Provider, bool> installed)
     {
+        HiddenNames.Learn(this, accounts);
         foreach (var group in Groups)
         {
             group.Installed = installed[group.Provider];
@@ -1255,7 +1271,7 @@ internal sealed partial class MainModel : Observable
     private void Log(AccountRow row, string what)
     {
         if (!Settings.KeepUsageLog) return;
-        var line = $"{now():yyyy-MM-dd HH:mm:ss}  {row.FullName}: {what}";
+        var line = $"{now():yyyy-MM-dd HH:mm:ss}  {(row.Account.IsDefault ? row.FullName : $"{Providers.Label(row.Provider)} account {row.RealName}")}: {what}";
         _ = Task.Run(() => { try { backend.LogUsage(line); } catch (Exception) { } });
     }
 
@@ -1291,9 +1307,7 @@ internal sealed partial class MainModel : Observable
         // Another entry can have brought newer figures since it failed. While it is read, the note says that.
         if (row.UsageFailed && !row.Reading && row.Problem.Length > 0) row.UsageNote = AsRead(row, row.Problem);
         row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.ReadAt, l.Label) with { IsPinned = l.Pinned }).ToList();
-        // An old figure says nothing about the pace now.
-        var lines = !row.IsCurrent ? [] : row.Chosen.Where(_ => Settings.ShowPace)
-            .Select(l => (Name: l.Label, End: Forecast.RunsOut(l.Limit, row.ReadAt ?? now()))).Where(l => l.End > now())
+        var lines = row.Chosen.Select(l => (Name: l.Label, End: EndOf(row, l.Limit))).Where(l => l.End is not null)
             .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
         var soon = lines.ToList();
         // Once one has expired, only a new reading can say how many are left.
@@ -1406,21 +1420,21 @@ internal sealed partial class MainModel : Observable
         catch (Exception e) when (TokenCounting.IsUnreadable(e)) { return true; }
     }
 
-    public Task OpenAsync(AccountRow row) => OpenAsync(row, "");
+    public Task OpenAsync(AccountRow row) => OpenAsync(row, null);
 
-    private async Task OpenAsync(AccountRow row, string said)
+    private async Task OpenAsync(AccountRow row, Func<string>? said)
     {
         if (row.Busy) return;
         row.Busy = true;
         try
         {
             if (await Task.Run(() => backend.OpenQuestion(row.Account)) is { } question && !ConfirmOpen(question)) return;
-            if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said.Length > 0 || warned.Add(row)))
-                Say($"{said} {warning}".TrimStart());
+            if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said is not null || warned.Add(row)))
+                Say(() => $"{said?.Invoke()} {warning}".TrimStart());
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
             await Task.Run(() => backend.Open(row.Account));
         }
-        catch (Exception e) { Say(Problem.Describe(e, $"{row.FullName} couldn’t be opened."), true); }
+        catch (Exception e) { Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be opened."), true); }
         finally { row.Busy = false; }
         await PollAsync();
     }
@@ -1442,11 +1456,11 @@ internal sealed partial class MainModel : Observable
                     break;
                 case CloseResult.StillOpen:
                     ClaudeUpdates.StaysOpen(row.Account);
-                    Say($"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.", true);
+                    Say(() => $"“{row.Name}” is still open. It may be asking you something: check its window. To stop it anyway, choose Quit in its menu.", true);
                     break;
             }
         }
-        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
+        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be closed."), true); }
         finally { (row.Closes, row.Busy) = (false, false); }
         await PollAsync();
     }
@@ -1461,7 +1475,7 @@ internal sealed partial class MainModel : Observable
             await Task.Run(() => backend.Quit(row.Account));
             Say("");
         }
-        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
+        catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
         finally { (row.Closes, row.Busy) = (false, false); }
         await PollAsync();
     }
@@ -1474,11 +1488,11 @@ internal sealed partial class MainModel : Observable
         var account = row.Account;
         if (row.Installed)
         {
-            var said = $"Added “{account.Name}”. Sign in once in the {Providers.Label(provider)} window that opens. {SignIn.Caution(provider)}".TrimEnd();
+            string said() => $"Added “{HiddenNames.Name(account)}”. Sign in once in the {Providers.Label(provider)} window that opens. {SignIn.Caution(provider)}".TrimEnd();
             Say(said);
             _ = OpenAsync(row, said);
         }
-        else Say($"Added “{account.Name}”. {Providers.Label(provider)} for Windows isn’t installed, so for now only a terminal can use it.");
+        else Say(() => $"Added “{HiddenNames.Name(account)}”. {Providers.Label(provider)} for Windows isn’t installed, so for now only a terminal can use it.");
         return null;
     }
 
@@ -1499,22 +1513,22 @@ internal sealed partial class MainModel : Observable
     /// Accounts that can be saved in a file, in their order.
     public IReadOnlyList<AccountRow> Exportable => AllRows.Where(r => AccountFile.CanSave(r.Account)).ToList();
 
-    /// Saves accounts in a file. Says what came of it.
-    public async Task<string> ExportAccountsAsync(string file, IReadOnlyList<AccountRow> rows, string? password)
+    /// Saves accounts in a file. Says what came of it, with the names as they are when it is asked.
+    public async Task<Func<string>> ExportAccountsAsync(string file, IReadOnlyList<AccountRow> rows, string? password)
     {
         SavedAccounts saved;
         try
         {
             saved = await Task.Run(() => backend.ExportAccounts(file, rows.Select(r => r.Account).ToList(), password));
         }
-        catch (Exception e) { return Problem.Describe(e, "The accounts couldn’t be exported."); }
+        catch (Exception e) { return () => Problem.Describe(e, "The accounts couldn’t be exported."); }
         await LoadAsync();
         // Says beside each that its checks are off now.
         foreach (var row in rows.Where(r => r.Account.Paused)) _ = ReadUsageAsync(row);
-        return $"Saved {(saved.Count == 1 ? "1 account" : $"{saved.Count} accounts")} in {Path.GetFileName(file)}."
-            + string.Concat(saved.Without.Select(w => $" “{w.Name}” went without its login: {w.Why}"))
+        return () => $"Saved {(saved.Count == 1 ? "1 account" : $"{saved.Count} accounts")} in {HiddenNames.Folder(Path.GetFileName(file))}."
+            + string.Concat(saved.Without.Select(w => $" “{HiddenNames.Name(w.Account)}” went without its login{HiddenNames.Said($": {w.Why}", ".")}"))
             + (password is null ? "" : saved.Logins.Count == 0 ? saved.Without.Count > 0 ? "" : " None of them has a login of ChatGPT to take along."
-                : $" The login of {Listed(saved.Logins)} is in it. Import it on the other PC, and don’t use {(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more.");
+                : $" The login of {Listed(saved.Logins.Select(HiddenNames.Name).ToList())} is in it. Import it on the other PC, and don’t use {(saved.Logins.Count == 1 ? "that account" : "those accounts")} here any more.");
     }
 
     internal static string Listed(IReadOnlyList<string> names) => string.Join(" and ", new[] { string.Join(", ", names.SkipLast(1).Select(n => $"“{n}”")), $"“{names[^1]}”" }.Where(t => t.Length > 0));
@@ -1527,20 +1541,23 @@ internal sealed partial class MainModel : Observable
         catch (Exception e) { return ([], Problem.Describe(e, "The file couldn’t be read."), false); }
     }
 
-    /// Imports accounts of a file, all or none. Says what came of it. Left are those not chosen whose login is in the file too.
-    public async Task<(bool Done, string Answer)> ImportAccountsAsync(IReadOnlyList<AccountOffer> offers, bool onlyHere, IReadOnlyList<string>? left = null)
+    /// Imports accounts of a file, all or none. Says what came of it, with the names as they are when it is asked. Left are those not chosen whose login is in the file too.
+    public async Task<(bool Done, Func<string> Answer)> ImportAccountsAsync(IReadOnlyList<AccountOffer> offers, bool onlyHere, IReadOnlyList<string>? left = null)
     {
         IReadOnlyList<Account> added;
         try { added = await Task.Run(() => backend.ImportAccounts(offers, onlyHere)); }
-        catch (Exception e) { return (false, Problem.Describe(e, "The accounts couldn’t be imported.")); }
+        catch (Exception e) { return (false, () => Problem.Describe(e, "The accounts couldn’t be imported.")); }
         // They would seem lost in a hidden app.
         foreach (var app in added.Select(a => a.Provider).Distinct()) Show(app, true);
         await LoadAsync();
         foreach (var row in Rows.Where(r => added.Any(a => a.DataDir == r.Account.DataDir)).ToList()) _ = ReadUsageAsync(row);
-        var toSignIn = offers.Where(o => !o.HasLogin).Select(o => o.Name).ToList();
-        return (true, $"Imported {Listed(offers.Select(o => o.Name).ToList())}."
-            + (toSignIn.Count == 0 ? "" : $" Open {Listed(toSignIn)} and sign in once.")
-            + (left is { Count: > 0 } ? $" Keep the file: it still has the login of {Listed(left)}, which you didn’t import."
+        // They come back in the order of the offers.
+        var toSignIn = added.Where((_, i) => !offers[i].HasLogin).ToList();
+        static string Names(IEnumerable<Account> its) => Listed(its.Select(HiddenNames.Name).ToList());
+        return (true, () => $"Imported {Names(added)}."
+            + (toSignIn.Count == 0 ? "" : $" Open {Names(toSignIn)} and sign in once.")
+            // Those have no other name than the one in the file.
+            + (left is { Count: > 0 } ? $" Keep the file: it still has the login of {(!HiddenNames.Hides ? Listed(left) : left.Count == 1 ? "1 account" : $"{left.Count} accounts")}, which you didn’t import."
                 : offers.All(o => !o.HasLogin) ? "" : " Now delete the file: it still holds the login, also in the Recycle Bin and in backups."));
     }
 
@@ -1584,7 +1601,19 @@ internal sealed partial class MainModel : Observable
         edits++;
         // Other entries may name it.
         ShowUsage();
-        Say($"Renamed to “{row.Name}”.{(row.CanOpen ? " Desktop shortcuts made before this still use the old name." : "")}");
+        Say(() => $"Renamed to “{row.Name}”.{(row.CanOpen ? " Desktop shortcuts made before this still use the old name." : "")}");
+        return null;
+    }
+
+    /// What is on the square of an account. "" takes the person's own away, and null leaves what is saved, which can be more than was read.
+    public async Task<string?> MarkAsync(AccountRow row, string? initials, string? colour)
+    {
+        if (initials is null && colour is null) return null;
+        try { row.Account = await Task.Run(() => backend.Mark(row.Account, initials, colour)); }
+        catch (Exception e) { return Problem.Describe(e, "The initials and the colour couldn’t be saved."); }
+        edits++;
+        // The small window and the icons by the clock have it too.
+        ShowUsage();
         return null;
     }
 
@@ -1632,7 +1661,7 @@ internal sealed partial class MainModel : Observable
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
         await LoadAsync();
         SaveFigures();
-        Say(row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
+        Say(() => row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
     }
 
@@ -1652,26 +1681,27 @@ internal sealed partial class MainModel : Observable
         var folders = new List<string?>();
         try
         {
-            var signIn = new List<string>();
-            var problems = new List<string>();
+            var (shown, signIn, problems) = (new List<Account>(), new List<Account>(), new List<Func<string>>());
             foreach (var offer in imports)
             {
                 var name = ClaudeGraft.AccountName(offer.Name,
                     AllRows.Where(r => r.Account.Provider == offer.Provider).Select(r => r.Account.Name).Concat(added));
                 var account = await Task.Run(() => backend.Import(name, offer));
                 folders.Add(account.DataDir);
+                HiddenNames.Learn(this, [account]);
                 added.Add(name);
+                shown.Add(account);
                 if (offer.DataDir is not null) continue;
                 if (withLogins && offer.Login is not null)
                 {
                     try { await Task.Run(() => backend.BringLogin(account, offer)); continue; }
-                    catch (Exception e) { problems.Add(Problem.Describe(e, $"The login for “{name}” couldn’t be brought.")); }
+                    catch (Exception e) { problems.Add(() => Problem.Describe(e, $"The login for “{HiddenNames.Name(account)}” couldn’t be brought.")); }
                 }
-                signIn.Add(name);
+                signIn.Add(account);
             }
-            Say($"Imported {string.Join(", ", added)}. The other tools keep their own accounts."
-                + (signIn.Count == 0 ? "" : $" Open {string.Join(" and ", signIn)} and sign in once.")
-                + string.Concat(problems.Distinct().Select(p => " " + p)), problems.Count > 0);
+            Say(() => $"Imported {string.Join(", ", shown.Select(HiddenNames.Name))}. The other tools keep their own accounts."
+                + (signIn.Count == 0 ? "" : $" Open {string.Join(" and ", signIn.Select(HiddenNames.Name))} and sign in once.")
+                + string.Concat(problems.Select(p => p()).Distinct().Select(p => " " + p)), problems.Count > 0);
         }
         catch (Exception e) { Say(Problem.Describe(e, "The accounts couldn’t be imported."), true); }
         await LoadAsync();
@@ -1695,12 +1725,12 @@ internal sealed partial class MainModel : Observable
         catch (Exception e) { return Problem.Describe(e, "The browser couldn’t be opened."); }
     }
 
-    public async Task DoAsync(Action<IBackend> action, string done, string fallback)
+    public async Task DoAsync(Action<IBackend> action, Func<string>? done, string fallback)
     {
         try
         {
             await Task.Run(() => action(backend));
-            if (done.Length > 0) Say(done);
+            if (done is not null) Say(done);
         }
         catch (Exception e) { Say(Problem.Describe(e, fallback), true); }
     }

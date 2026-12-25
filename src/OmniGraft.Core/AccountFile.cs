@@ -35,6 +35,9 @@ public sealed class AccountOffer
     public string? MoreTags { get; init; }
     public IReadOnlyList<string> Tags => AccountTags.Of(Group, MoreTags);
     public string? Note { get; init; }
+    /// What is on its square, as AccountMarks allows it.
+    public string? Initials { get; init; }
+    public string? Colour { get; init; }
     public string? ReadFrom { get; init; }
     /// Only what the file says.
     public string? Email { get; init; }
@@ -52,11 +55,11 @@ public sealed class AccountOffer
     public bool IsGuess { get; init; }
 }
 
-/// <summary>What was saved: how many accounts, and the names of those whose login is in the file.</summary>
-public sealed record SavedAccounts(int Count, IReadOnlyList<string> Logins)
+/// <summary>What was saved: how many accounts, and those whose login is in the file.</summary>
+public sealed record SavedAccounts(int Count, IReadOnlyList<Account> Logins)
 {
     /// Those with a login that couldn't go along, and why. They were saved without it, and their checks go on here.
-    public IReadOnlyList<(string Name, string Why)> Without { get; init; } = [];
+    public IReadOnlyList<(Account Account, string Why)> Without { get; init; } = [];
 }
 
 /// <summary>The file has a password, and none was given.</summary>
@@ -111,7 +114,7 @@ public static partial class AccountFile
         var (paused, held) = (new List<Account>(), new List<IDisposable?>());
         try
         {
-            var (list, logins, without) = (new JsonArray(), new List<string>(), new List<(string, string)>());
+            var (list, logins, without) = (new JsonArray(), new List<Account>(), new List<(Account, string)>());
             foreach (var account in accounts)
             {
                 var entry = new JsonObject { ["id"] = IdOf(account), ["app"] = Providers.Key(account.Provider), ["name"] = account.Name };
@@ -119,6 +122,8 @@ public static partial class AccountFile
                 // OmniGraft before 0.7 passes over them.
                 if (account.MoreTags is not null) entry["tags"] = new JsonArray([.. account.MoreTags.Split('\n').Select(t => (JsonNode)t)]);
                 if (account.Note is not null) entry["note"] = account.Note;
+                if (account.Initials is not null) entry["initials"] = account.Initials;
+                if (account.Colour is not null) entry["colour"] = account.Colour;
                 if (account.NameFromEmail is { } fromEmail) entry["nameFromEmail"] = fromEmail;
                 if (LimitSource.Known(account.ReadFrom) is { } from) entry["readFrom"] = from;
                 if (password is not null && account.Provider == Provider.ChatGpt && File.Exists(CodexLogin.FileIn(account.HomeDir!)))
@@ -133,19 +138,19 @@ public static partial class AccountFile
                         if (login.UserOf(store.All().Where(a => a.IsDefault || !Files.Same(a.DataDir!, account.DataDir!)), usualHomes) is { } holder)
                             throw new GraftException($"“{holder.Name}” has the same login and would go on using it here.");
                         entry["login"] = login.ToJson();
-                        logins.Add(account.Name);
+                        logins.Add(account);
                     }
                     // One that can't go along doesn't keep the others here.
                     catch (GraftException e)
                     {
                         if (paused.Contains(account)) { store.Pause(account, false); paused.Remove(account); }
-                        without.Add((account.Name, e.Message));
+                        without.Add((account, e.Message));
                     }
                 }
                 list.Add((JsonNode)entry);
             }
             // One can have been opened while another was waited for.
-            if (accounts.FirstOrDefault(a => logins.Contains(a.Name) && a.Provider == Provider.ChatGpt && isInUse(a)) is { } opened)
+            if (logins.FirstOrDefault(isInUse) is { } opened)
                 throw new GraftException($"“{opened.Name}” was opened meanwhile. Quit it, then try again.");
             var bytes = Encoding.UTF8.GetBytes(Document(new() { ["accounts"] = list }));
             if (password is not null) bytes = Seal(bytes, password);
@@ -274,6 +279,7 @@ public static partial class AccountFile
             Name = kind == OfferKind.New ? Free(name, app, all, before) : here?.Name ?? name,
             // An account that is here keeps its own.
             Group = group, MoreTags = kind == OfferKind.New ? AccountTags.Join(group, entry.Field("tags").Items().Select(t => Plain(((JsonElement?)t).Text() ?? ""))) : null, Note = kind == OfferKind.New ? AccountStore.Tidy(Plain(entry.Field("note").Text() ?? ""), 200) : null,
+            Initials = kind == OfferKind.New ? AccountMarks.Initials(entry.Field("initials").Text()) : null, Colour = kind == OfferKind.New ? AccountMarks.Colour(entry.Field("colour").Text()) : null,
             ReadFrom = app == Provider.Claude ? LimitSource.Known(entry.Field("readFrom").Text()) : null,
             NameFromEmail = entry.Field("nameFromEmail") switch { { ValueKind: JsonValueKind.True } => true, { ValueKind: JsonValueKind.False } => false, _ => null },
             Remark = twice ? "The same login as another in this file" : kind == OfferKind.Login ? $"{(older is null ? "Puts the login back into" : isGuess ? "Replaces the login that is in" : "Replaces the older copy of this login in")} “{here!.Name}”{(isGuess ? ". Choose it only if you moved that login to the other PC, as one you signed in with here would be lost" : "")}{(shares is null ? "" : $". {shares}")}"

@@ -109,7 +109,7 @@ internal partial class CommandsDialog : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        Confirm = text => MessageBox.Show(this, text, Title, MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+        Confirm = text => QuestionBox.Asks(this, text, Title, MessageBoxImage.Question);
         List.ItemsSource = parts;
         Closed += (_, _) => isClosed = true;
         Loaded += async (_, _) =>

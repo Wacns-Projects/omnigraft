@@ -136,17 +136,17 @@ public sealed partial class TokensWindowTests
         string[] Items()
         {
             Tray.Fill(menu.Items, model, () => { }, () => { });
-            return [.. menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Take(3).Select(i => i.Text ?? "")];
+            return [.. menu.Items.Cast<System.Windows.Forms.ToolStripItem>().Take(4).Select(i => i.Text ?? "")];
         }
-        Assert.Equal(["Show OmniGraft", "Mini window", ""], Items());
+        Assert.Equal(["Show OmniGraft", "Mini window", "Hide names and emails", ""], Items());
         var desk = new FakeDesk();
         var folder = Directory.CreateTempSubdirectory("og-speech-").FullName;
         model.Dictation.Start(desk, new FakeMicrophone(), new FakeRecogniser(), new(folder));
         await model.Dictation.Tidied;
         Directory.Delete(folder, true);
         model.Dictation.Example("Send me the notes.");
-        Assert.Equal(["Show OmniGraft", "Mini window", "Copy dictated words"], Items());
-        menu.Items[2].PerformClick();
+        Assert.Equal(["Show OmniGraft", "Mini window", "Hide names and emails", "Copy dictated words"], Items());
+        menu.Items[3].PerformClick();
         Assert.Equal("Send me the notes.", desk.Clipboard);
         model.Dictation.ExampleLate();
         Assert.Contains("Cancel dictation", Items());
@@ -155,7 +155,7 @@ public sealed partial class TokensWindowTests
         // The words can go while the menu is open.
         model.Dictation.Close();
         desk.Clipboard = "something else";
-        menu.Items[2].PerformClick();
+        menu.Items[3].PerformClick();
         Assert.Equal(("something else", DictationStage.Idle), (desk.Clipboard, model.Dictation.Stage));
     });
 

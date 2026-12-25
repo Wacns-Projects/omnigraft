@@ -43,6 +43,8 @@ internal partial class SignInsDialog : Window
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder with a Claude sign-in", ShowHiddenItems = true };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
+        // What goes wrong would be said to nobody.
+        Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && busy;
         Loaded += async (_, _) => { ChooseButton.Focus(); await FindAsync(); };
     }
 
@@ -85,7 +87,7 @@ internal partial class SignInsDialog : Window
         busy = false;
         // A folder that was chosen can be one of those found.
         if (added is not null && (List.ItemsSource as IEnumerable<SignInLine>)?.FirstOrDefault(l => Files.Same(l.Folder, added.DataDir!)) is { } line) line.CanAdd = false;
-        say(added is null ? problem : $"Added as “{added.Name}”. Its limits show in the list of accounts.");
+        say(added is null ? problem : $"Added as “{HiddenNames.Name(added)}”. Its limits show in the list of accounts.");
         return added is not null;
     }
 
