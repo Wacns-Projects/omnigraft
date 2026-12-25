@@ -82,22 +82,30 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// Open, but with no window.
     public bool IsHidden { get => isHidden; set { if (isHidden != value) { isHidden = value; Changed(""); } } }
     public SignIn? SignIn { get => signIn; set { if (signIn != value) { signIn = value; Changed(""); } } }
-    public IReadOnlyList<LimitRow> Limits { get => limits; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(OtherLimits)); Changed(nameof(HasLimits)); } }
+    /// Empty where another entry lists them in the main window.
+    public IReadOnlyList<LimitRow> Limits { get => listedAt is null ? limits : []; set { Set(ref limits, value); Changed(nameof(Tightest)); Changed(nameof(OtherLimits)); Changed(nameof(HasLimits)); Changed(nameof(PanelTightest)); Changed(nameof(PanelOthers)); } }
+    /// The same, whatever the main window lists or leaves out.
+    public IReadOnlyList<LimitRow> AllLimits => limits;
     public bool HasLimits => Chosen.Count > 0;
     /// Stands in for the bars, or explains why they are old.
     public string UsageNote { get => usageNote; set { if (usageNote != value) { usageNote = value; Changed(""); } } }
-    /// The entry that shows the limits says it for both.
-    public string ShownNote => listedAt is null ? usageNote : "";
+    /// The entry that shows the limits says it for both. But each entry of Claude is read by itself, and its own sign-in can be what failed.
+    public string ShownNote => NoteAt(listedAt);
+    private string NoteAt(AccountRow? at) => at is null ? OwnNote : usageFailed && Provider == Provider.Claude ? Problem : "";
+    /// What is only said of its own reading doesn't belong beside newer figures, except that it failed.
+    public string OwnNote => Newest == this || usageFailed ? usageNote : "";
+    /// Why the last reading failed, without what is shown instead.
+    public string Problem { get; set; } = "";
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
     /// What to expect: when a limit runs out, and resets that are saved up.
-    public string Outlook { get => outlook; set => Set(ref outlook, value); }
+    public string Outlook { get => listedAt is null ? outlook : ""; set => Set(ref outlook, value); }
     /// The part of it that changes how the figures are to be read, which stands with them in the list.
-    public string Soon { get => soon; set => Set(ref soon, value); }
+    public string Soon { get => listedAt is null ? soon : ""; set => Set(ref soon, value); }
     private string soon = "";
     /// Which sign-in the figures come from, when that is worth saying.
-    public string ReadWith { get => readWith; set { if (readWith != value) { readWith = value; Changed(""); } } }
+    public string ReadWith { get => listedAt is null ? readWith : ""; set { if (readWith != value) { readWith = value; Changed(""); } } }
     public string Plan { get => plan; set { if (plan != value) { plan = value; Changed(""); } } }
     /// Until when the plan is paid, in words.
     public string Paid { get => paid; set { if (paid != value) { paid = value; Changed(""); } } }
@@ -111,9 +119,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool IsFirst { get => isFirst; set => Set(ref isFirst, value); }
 
     /// Beside the figures: the answer to what the person did, or how old they are.
-    public string ReadNote => Answer.Length > 0 ? Answer : age;
+    public string ReadNote => Answer.Length > 0 ? Answer : Age;
     /// The same without what was opened, for where that has a place of its own.
-    public string LimitNote => asked.Length > 0 ? asked : age;
+    public string LimitNote => asked.Length > 0 ? asked : Age;
     /// A refresh clears what was opened, so that is always the later one.
     public string Answer => opened.Length > 0 ? opened : asked;
     /// How a refresh of this account goes.
@@ -121,7 +129,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// That its web page was opened. Apart from Asked, because it says nothing about the limits.
     public string Opened { get => opened; set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); Changed(nameof(Opened)); } } }
     public DateTimeOffset? OpenedAt { get; set; }
-    public string Age { get => age; set { if (age != value) { age = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
+    public string Age { get => listedAt is null ? age : ""; set { if (age != value) { age = value; Changed(nameof(PanelAge)); Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
     public DateTimeOffset? AskedAt { get; set; }
 
     public bool Reading { get; set; }
@@ -154,6 +162,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool NoShortLimit { get; set; }
     /// A mark of whose figures these are.
     public string? Who { get; set; }
+    /// The Claude sign-in they were read with.
+    public ClaudeLogin? ReadAs { get; set; }
     /// The same for the history, with the ChatGPT workspace where the service names it.
     public string? WhosePast { get; set; }
     /// The mark of the person last seen with a free plan. Kept when the figures are not.
@@ -163,12 +173,28 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// What the sign-in itself says goes first, as that is known before anything is read.
     public string? Shares => account.Paused ? null : signIn?.Allowance ?? Allowance;
     public AccountRow? SharesWith { get; set; }
+    /// All entries that certainly use its allowance, itself among them. Empty when it is alone.
+    public IReadOnlyList<AccountRow> Joined { get; set; } = [];
+    /// The one of them with the newest reading, whose figures all of them show. What an entry has read stays its own, so that nothing is left when they part.
+    public AccountRow Newest { get => newest ?? this; set { if (Newest != value) { newest = value; Changed(""); } } }
+    private AccountRow? newest;
+    /// When the figures shown were read.
+    public DateTimeOffset? ReadAt => Newest.lastSuccess;
+    /// What its limits were last written from, to know when that has to be done again.
+    public object? Written { get; set; }
+    public object WrittenFrom => (Newest, ReadAt, IsCurrent, SharesWith);
+    /// The entry that stands for all of them everywhere but in the main window, so that no filter or search there changes it. Null when it is this one.
+    public AccountRow? StandsAt { get => standsAt; set { if (standsAt != value) { standsAt = value; Changed(""); } } }
+    private AccountRow? standsAt;
     /// The entry whose levels count for the account that both use. Only one of them is read, so without this it would depend on which.
     public AccountRow? LevelsAt { get; set; }
-    /// The entry for the same account that shows the limits in place of this one.
+    /// The entry for the same account that shows the limits in place of this one in the main window.
     public AccountRow? ListedAt { get => listedAt; set { if (listedAt != value) { listedAt = value; Changed(""); } } }
     /// Which other entries are signed in to the same account, when its limits are listed once.
     public string SharedText { get => sharedText; set { if (sharedText != value) { sharedText = value; Changed(""); } } }
+    /// More about whose the sign-ins are, for the details only.
+    public string UsesText { get => usesText; set { if (usesText != value) { usesText = value; Changed(""); } } }
+    private string usesText = "";
     /// Set while the service is asked. Ends with what came of it, as ReadUsageAsync returns it.
     public Task<bool?>? Asking { get; set; }
 
@@ -237,14 +263,17 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private IEnumerable<Limit> Main => Chosen.Any(l => !l.Limit.Extra) ? Chosen.Where(l => !l.Limit.Extra).Select(l => l.Limit) : Chosen.Select(l => l.Limit);
     public double? LowestLeft => Chosen.Count == 0 ? null : Main.Min(l => l.Remaining);
     /// Nothing can be used once the service has stopped the account, whatever its limits say.
-    public double? Usable => IsCurrent && Stopped is not null && LowestLeft is not null ? 0 : LowestLeft;
+    public double? Usable => IsCurrent && Newest.Stopped is not null && LowestLeft is not null ? 0 : LowestLeft;
     public DateTimeOffset? SoonestReset => Main.Min(l => l.Resets);
     /// Read by this run of OmniGraft, and the last reading worked.
-    public bool IsCurrent => !usageFailed && !Restored && !IsOutdated;
+    public bool ReadingIsCurrent => !usageFailed && !Restored && !IsOutdated;
+    /// The same for the figures shown. They are at least as new as those of any entry whose last reading worked.
+    public bool IsCurrent => Joined.Count == 0 ? ReadingIsCurrent : Joined.Any(r => r.ReadingIsCurrent && r.lastSuccess is not null);
     public bool HasPlenty => IsCurrent && LowestLeft is not null && Standing is not (Standing.Low or Standing.UsedUp);
 
     public Standing Standing { get => standing; set { if (standing != value) { standing = value; Changed(""); } } }
-    public string Badge => listedAt is not null ? "" : standing switch
+    public string Badge => listedAt is null ? StandingText : "";
+    private string StandingText => standing switch
     {
         Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Use soon", Standing.MostLeft => "Most left", _ => "",
     };
@@ -259,27 +288,36 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
     /// The limit with the least left, for the one line. A pinned one goes first, as the badge still tells that another is low.
     /// Old figures have no badge, so there it does not hide a low one.
-    public LimitRow? Tightest
+    public LimitRow? Tightest => TightestOf(Limits);
+    /// The same, whatever the main window lists or leaves out.
+    public LimitRow? TightestOfAll => TightestOf(limits);
+    private LimitRow? TightestOf(IReadOnlyList<LimitRow> limits)
     {
-        get
-        {
-            var lowest = (limits.Any(l => !l.IsExtra) ? limits.Where(l => !l.IsExtra) : limits).MinBy(l => l.Remaining);
-            return !IsCurrent && lowest is { IsLow: true } ? lowest : limits.Where(l => l.IsPinned).MinBy(l => l.Remaining) ?? lowest;
-        }
+        var lowest = (limits.Any(l => !l.IsExtra) ? limits.Where(l => !l.IsExtra) : limits).MinBy(l => l.Remaining);
+        return !IsCurrent && lowest is { IsLow: true } ? lowest : limits.Where(l => l.IsPinned).MinBy(l => l.Remaining) ?? lowest;
     }
     /// What goes below it in the panel by the clock.
-    public IReadOnlyList<LimitRow> OtherLimits => Tightest is { } first ? limits.Where(l => !ReferenceEquals(l, first)).ToList() : [];
+    public IReadOnlyList<LimitRow> OtherLimits => Others(Limits, Tightest);
+    private static List<LimitRow> Others(IReadOnlyList<LimitRow> limits, LimitRow? first) => first is null ? [] : limits.Where(l => !ReferenceEquals(l, first)).ToList();
     /// Only the person's own order can be changed by hand.
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;
     /// In a small space, "sign in first" says it all.
-    public string ShortNote => signIn is { SignedIn: false } ? "Not signed in" : ShownNote;
+    public string PanelNote => signIn is { SignedIn: false } ? "Not signed in" : NoteAt(standsAt);
+    // The panel by the clock and the main window can each list the limits at another entry.
+    public LimitRow? PanelTightest => standsAt is null ? TightestOf(limits) : null;
+    public IReadOnlyList<LimitRow> PanelOthers => Others(limits, PanelTightest);
+    public string PanelBadge => standsAt is null ? StandingText : "";
+    public string PanelAge => standsAt is null ? age : "";
+    public string PanelReadWith => standsAt is null ? readWith : "";
+    public string PanelShared { get => panelShared; set { if (panelShared != value) { panelShared = value; Changed(""); } } }
+    private string panelShared = "";
     public bool ShowsInPanel => !account.Paused;
     public bool ChecksUsage => !account.Paused;
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";
-    public string TrayText => listedAt is null && Usable is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
+    public string TrayText => standsAt is null && Usable is { } left ? $"{Name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : Name;
 }
 
 internal sealed class AppGroup(Provider provider) : Observable

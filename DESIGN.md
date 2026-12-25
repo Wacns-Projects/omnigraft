@@ -27,6 +27,8 @@ Decide the place before building. A feature without a fitting group gets a new g
 - The page title is at the top left. What is done with the whole page is at the top right, with at most one button in the accent colour.
 - A row shows only what helps to choose: name, state, figures, and the one thing done most often. All else is in the details beside it.
 - What changes how a figure must be read, such as that it is old or another person's, stays with the figure.
+- Limits that several entries share say so beside the figures, in every view, so that nobody adds them up. Entries are joined only when that is certain. What can't be told is said in the details, and in any sum it could make wrong. All of them show the newest reading of any one.
+- A search or filter changes only the main window: `ListedAt`, `Limits` and `Badge` are for it. The tray icon, panel, mini window and notifications go by `StandsAt` and the `Panel…` texts.
 - The result of an action stands beside its control, not in a strip at the top.
 - Things that can't be undone come last in their group, and ask first.
 - Two levels of boxes at most: page, then card. Inside a card, lines and space separate things.

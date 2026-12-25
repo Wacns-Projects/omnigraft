@@ -64,7 +64,8 @@ internal sealed partial class MainModel
     /// The marks, and what is held back, are saved together, so that nothing is told twice or lost after a restart.
     private void TellAbout(AccountRow row, IReadOnlyList<(Limit Limit, string Label, UsageAlert? Alert)> due, bool expires, bool marked)
     {
-        var listed = row.ListedAt ?? row;
+        // Each entry of Claude is read and told about by itself.
+        var listed = row.Shares is null ? row : row.StandsAt ?? row;
         var told = new List<(HeldNotice Notice, LimitEvent What)>();
         foreach (var (limit, label, alert) in due)
             if (alert is { } its) told.Add(Worded(row, listed, limit, label, its));
@@ -95,7 +96,7 @@ internal sealed partial class MainModel
             UsageAlert.UsedUp => ($"{app} limit used up", $"{name}.", LimitEvent.UsedUp),
             UsageAlert.TooFast => ($"{app} limit may run out early", left, LimitEvent.TooFast),
             UsageAlert.MuchLeft => ($"Much is left of a {app} limit", left, LimitEvent.MuchLeft),
-            _ => ($"{app} limit is back", left + string.Concat(row.Chosen.Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")), LimitEvent.Back),
+            _ => ($"{app} limit is back", left + string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up.")), LimitEvent.Back),
         };
         return (new(at, title, text, times), new(kind, row.Account.Provider, listed.Name) { Limit = limit.Name, Left = limit.Remaining, Resets = limit.Resets });
     }

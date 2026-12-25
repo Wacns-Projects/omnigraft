@@ -21,7 +21,7 @@ public static partial class Usage
     private static readonly ConcurrentDictionary<string, DateTimeOffset> RefusedLogins = new();
 
     /// Not a record, so that nothing prints the value by accident.
-    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage, string? plan, string? organisation = null)
+    internal sealed class ClaudeToken(string value, DateTimeOffset expires, bool readsUsage, string? plan, string? organisation = null, string? person = null)
     {
         public string Value => value;
         public DateTimeOffset Expires => expires;
@@ -29,6 +29,8 @@ public static partial class Usage
         public string? Plan => plan;
         /// Only to compare. Never shown, saved or sent; only a mark of it is saved.
         public string? Organisation => organisation;
+        /// The account, which only some versions of the app name. The same goes for it.
+        public string? Person => person;
         public string Hash => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     }
 
@@ -82,7 +84,7 @@ public static partial class Usage
                 });
             refused.TryRemove(token.Hash, out _);
             var body = await response.Content.ReadAsStringAsync(cancel);
-            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body), Source = source, Who = Figures.Mark(account, token.Organisation) };
+            return new(ParseClaude(body), token.Plan) { Spending = ParseClaudeSpending(body), Source = source, Who = Figures.Mark(account, token.Organisation), ReadAs = new(Whose(token.Person, token.Organisation), token.Hash[..16]) };
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
@@ -190,6 +192,25 @@ public static partial class Usage
         return Figures.Mark(account, Organisations(tokens) is [var only] ? only : Best(tokens, now)?.Organisation);
     }
 
+    /// Both sign-ins of an entry, whichever its limits are read with. Null for one whose checks are off, as it isn't compared.
+    public static ClaudeLogins? ClaudeLoginsOf(Account account) => account.Provider != Provider.Claude || account.Paused || TokenPlaces.IsGone(account) ? null
+        : ClaudeLoginsOf(account.DataDir ?? DefaultClaudeData(), account.HomeDir ?? DefaultClaudeHome);
+
+    internal static ClaudeLogins ClaudeLoginsOf(string dataDir, string homeDir)
+    {
+        var tokens = InUse(DesktopTokens(dataDir, out var unreadable), () => NewestOrganisation(dataDir));
+        var command = CommandLineToken(JsonFields.ReadFile(Path.Combine(homeDir, ".credentials.json")));
+        var people = tokens.Select(t => (Person: t.Person?.ToUpperInvariant(), Organisation: t.Organisation?.ToUpperInvariant())).Distinct().ToList();
+        // With logins of several people, nothing says for sure which one the limits are read with.
+        var app = people.Count == 1 ? new ClaudeLogin(Whose(people[0].Person, people[0].Organisation), tokens.MaxBy(t => t.Expires)!.Hash[..16])
+            : people.Count > 1 || unreadable ? new(null, null) : null;
+        return new(app, command is null ? null : new(null, command.Hash[..16]));
+    }
+
+    // Anything but two IDs could be a word that is the same for everybody.
+    private static string? Whose(string? person, string? organisation) => Guid.TryParse(person, out var who) && Guid.TryParse(organisation, out var where)
+        ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{who}|{where}")))[..16] : null;
+
     private static List<ClaudeToken> DesktopTokens(string dataDir, out bool unreadable)
     {
         unreadable = false;
@@ -237,7 +258,7 @@ public static partial class Usage
         var tokens = new List<ClaudeToken>();
         if (root.ValueKind != JsonValueKind.Object) return tokens;
         foreach (var entry in root.EnumerateObject())
-            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name), ClaudePlan(entry.Value), OrganisationIn(entry.Name)) is { } token)
+            if (Token(entry.Value.Field("token"), entry.Value.Field("expiresAt"), ReadsUsage(entry.Name), ClaudePlan(entry.Value), OrganisationIn(entry.Name), PersonIn(entry.Name)) is { } token)
                 tokens.Add(token);
         return tokens;
     }
@@ -258,15 +279,17 @@ public static partial class Usage
         return plan == "Max" && size.Success ? $"Max {size.Groups[1].Value}" : plan;
     }
 
-    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage, string? plan, string? organisation = null) =>
+    private static ClaudeToken? Token(JsonElement? value, JsonElement? expires, bool readsUsage, string? plan, string? organisation = null, string? person = null) =>
         // Anything else can't go in a header, and the error for trying could quote it.
         value.Text() is { } text && text.All(c => c is > ' ' and < '\x7f')
             && expires.Number() is >= 0 and <= 253402300799999 and var milliseconds
-            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage, plan, organisation) : null;
+            ? new(text, DateTimeOffset.FromUnixTimeMilliseconds((long)milliseconds), readsUsage, plan, organisation, person) : null;
 
     // "client:organisation:https://host", with "acct:account|" before it in some versions.
     private static string? OrganisationIn(string name) =>
         Regex.Match(name, @"^(?:acct:[^|]*\|)?[^:|]+:([^:|]+):https://") is { Success: true } match ? match.Groups[1].Value : null;
+
+    private static string? PersonIn(string name) => Regex.Match(name, @"^acct:([^|]+)\|") is { Success: true } match ? match.Groups[1].Value : null;
 
     // An entry's name ends in "https://host:scope scope". One that names no host gets the benefit of the doubt,
     // but a token from another host must never be sent to this one.

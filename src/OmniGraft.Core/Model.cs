@@ -100,6 +100,8 @@ public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = nul
     public string? Source { get; init; }
     /// A mark of the organisation they are for, as in Figures. Null when the sign-in doesn't say.
     public string? Who { get; init; }
+    /// The Claude sign-in it was really read with, as another one can have come meanwhile.
+    public ClaudeLogin? ReadAs { get; init; }
     /// The same for two entries that use up one allowance. Never shown, and only a mark of it is saved.
     public string? Allowance { get; init; }
     public bool? IsTeam => Plan is null ? null : TeamPlan(Plan);

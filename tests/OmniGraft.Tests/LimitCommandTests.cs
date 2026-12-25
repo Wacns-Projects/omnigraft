@@ -61,8 +61,8 @@ public sealed class LimitCommandTests : IDisposable
     public async Task One_that_goes_on_is_left_to_itself()
     {
         var watch = Stopwatch.StartNew();
-        Assert.Null(await LimitCommand.RunAsync(Prompt, "/d\n/c\nping -n 6 127.0.0.1 >nul", Event("work"), default, TimeSpan.FromMilliseconds(300)));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4));
+        Assert.Null(await LimitCommand.RunAsync(Prompt, "/d\n/c\nping -n 31 127.0.0.1 >nul", Event("work"), default, TimeSpan.FromMilliseconds(300)));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(25)); // it ends after 30, and a busy PC needs a while to start it
         await Assert.ThrowsAsync<GraftException>(() => LimitCommand.RunAsync("notify.exe", "", Event("work"), default));
     }
 

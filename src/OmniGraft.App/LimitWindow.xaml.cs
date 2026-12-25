@@ -44,7 +44,7 @@ internal partial class LimitWindow : Window
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
         PeriodBox.ItemsSource = LimitPast.Periods;
-        chosen = limit ?? row.Chosen.ElementAtOrDefault(row.Limits.ToList().IndexOf(row.Tightest!)).Limit?.Name ?? row.Chosen.FirstOrDefault().Limit?.Name;
+        chosen = limit ?? row.Chosen.ElementAtOrDefault(row.AllLimits.ToList().IndexOf(row.TightestOfAll!)).Limit?.Name ?? row.Chosen.FirstOrDefault().Limit?.Name;
         ShowLimit();
         LookUp();
         asked = row.Asked;
@@ -67,7 +67,7 @@ internal partial class LimitWindow : Window
     private void ShowLimit()
     {
         // Somebody else can have signed in since it was read, and theirs is still to come.
-        history = history.Where(r => r.Source == row.Source && r.Who == row.WhosePast).ToList();
+        history = history.Where(r => MainModel.IsPastOf(row, r)).ToList();
         var isListed = model.AllRows.Contains(row);
         (LimitBox.IsEnabled, RefreshButton.IsEnabled) = (isListed, isListed);
         var choices = row.Chosen.Select(l => KeyValuePair.Create(l.Limit.Name, Wording.Capital(l.Label))).DistinctBy(l => l.Key).ToList();
@@ -88,7 +88,7 @@ internal partial class LimitWindow : Window
         }
         Gone.Text = "";
         // The reset has a line of its own below.
-        var figure = LimitRow.From(shown.Limit!, model.Settings, model.Now, row.LastSuccess, shown.Label) with { Resets = "" };
+        var figure = LimitRow.From(shown.Limit!, model.Settings, model.Now, row.ReadAt, shown.Label) with { Resets = "" };
         (BarKey.Content, Figure.Content) = (MarkKey.For([figure]), figure);
         var lines = LimitDetail.Lines(row, shown.Limit!, shown.Label, model.Settings, model.Now).ToList();
         // A screen reader would lose its place in lines that are made again.
@@ -99,7 +99,7 @@ internal partial class LimitWindow : Window
     private void UsageShown()
     {
         ShowLimit();
-        if (lookedUp == row.LastSuccess) return;
+        if (lookedUp == row.ReadAt) return;
         HistoryStatus.Text = "";
         LookUp();
     }
@@ -107,7 +107,7 @@ internal partial class LimitWindow : Window
     private async void LookUp()
     {
         var turn = ++lookups;
-        lookedUp = row.LastSuccess;
+        lookedUp = row.ReadAt;
         IReadOnlyList<LimitReading> found = [];
         var problem = "";
         try { found = await model.HistoryAsync(row); }
@@ -156,7 +156,8 @@ internal partial class LimitWindow : Window
 
     private async void Clear(object sender, RoutedEventArgs e)
     {
-        if (!Confirm($"Clear the history of {row.FullName}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone.")) return;
+        if (!Confirm($"Clear the history of {row.FullName}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone."
+            + (MainModel.PastsOf(row).Where(r => r != row).Select(r => $"“{r.Name}”").ToList() is { Count: > 0 } others ? $"\n\nWhat was read at {string.Join(" and ", others)} for the same account is kept." : ""))) return;
         var problem = await model.ClearHistoryAsync(row);
         SayHistory(problem ?? "History cleared.");
         LookUp();
@@ -174,7 +175,7 @@ internal partial class LimitWindow : Window
     /// How a refresh goes, or why there are no new figures.
     private void ShowStatus()
     {
-        var text = row.Asked.Length > 0 ? row.Asked : row.UsageNote;
+        var text = row.Asked.Length > 0 ? row.Asked : row.OwnNote;
         // Only what the person waits for is read out, and not a reason that was there before.
         var answers = row.Asked.Length > 0 || asked == "Refreshing…";
         asked = row.Asked;

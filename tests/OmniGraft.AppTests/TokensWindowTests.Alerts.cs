@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using System.Windows.Threading;
 using OmniGraft.App;
 using OmniGraft.Core;
@@ -152,6 +153,32 @@ public sealed partial class TokensWindowTests
         (boxes, texts) = await Shown();
         Assert.DoesNotContain(boxes, b => b.StartsWith(second.FullName + ","));
         Assert.Contains("Same account as “first”, so the levels of “first” count.", texts);
+    });
+
+    [Fact]
+    public void A_search_moves_the_bars_to_an_entry_that_is_on_screen() => OnWindowThread(async () =>
+    {
+        const string whose = "team|YOU@EXAMPLE.COM";
+        var (model, window) = await OpenFrame(new FakeBackend { ChatGpts = { ["first"] = whose, ["second"] = whose } });
+        var second = model.Rows.Single(r => r.Name == "second");
+        window.Accounts.Choose(second);
+        await Settle(window);
+        List<string> Bars() => Inside<TextBlock>(window.Accounts).Where(t => t.IsVisible && t.DataContext is LimitRow l && t.Text == l.LeftText && Whose(t) == second).Select(t => t.Text).ToList();
+        Assert.Empty(Bars());
+        model.Search = "second";
+        await Settle(window);
+        // In the list and in the details.
+        Assert.Equal(2 * second.AllLimits.Count, Bars().Count);
+        model.Search = "";
+        await Settle(window);
+        Assert.Empty(Bars());
+        window.Close();
+
+        static AccountRow? Whose(DependencyObject? part)
+        {
+            for (; part is not null; part = VisualTreeHelper.GetParent(part)) if (part is FrameworkElement { DataContext: AccountRow row }) return row;
+            return null;
+        }
     });
 
     [Theory]

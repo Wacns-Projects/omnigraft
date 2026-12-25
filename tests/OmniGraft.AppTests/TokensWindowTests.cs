@@ -183,14 +183,14 @@ public sealed partial class TokensWindowTests
             page.Choose(page.Limits);
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
             var content = (FrameworkElement)((ScrollViewer)window.FindName("Scroller")).Content;
-            var box = Assert.Single(Inside<CheckBox>(content), b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Show limits once"));
+            var box = Assert.Single(Inside<ComboBox>(content), b => System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("When entries use the same account"));
             var line = Assert.Single(Inside<SettingLine>(content), l => l.Content == box);
-            var text = Assert.Single(Inside<TextBlock>(line), t => t.Text == "When several ChatGPT entries use the same account. For Claude and Antigravity, OmniGraft can’t tell.");
+            var text = Assert.Single(Inside<TextBlock>(line), t => t.Text == "Antigravity and some sign-ins of Claude don’t say whose they are. Those are always listed apart.");
             Assert.InRange(text.TransformToAncestor(content).TransformBounds(new(0, 0, text.ActualWidth, 1)).Right, 1, content.ActualWidth + 0.5);
             Assert.True(text.ActualHeight > text.FontSize * 2);
             var laptop = model.Rows.Single(r => r.Name == "laptop");
-            Assert.True(box.IsChecked == true && laptop.Limits.Count == 0);
-            box.IsChecked = false;
+            Assert.True(box.SelectedIndex == 0 && laptop.Limits.Count == 0);
+            box.SelectedIndex = 1;
             Assert.Equal(2, laptop.Limits.Count);
             window.Close();
         }

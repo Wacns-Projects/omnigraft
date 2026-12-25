@@ -20,6 +20,8 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     public string? Who { get; init; }
     /// The mark that the past readings of the same allowance have.
     public string? WhosePast { get; init; }
+    /// The Claude sign-in they were read with, to compare with others on this PC.
+    public ClaudeLogin? ReadAs { get; init; }
 
     public static string? Mark(Account account, string? who) => string.IsNullOrEmpty(who) ? null
         : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.DataDir}|{account.Created:O}|{who.ToUpperInvariant()}")))[..8];

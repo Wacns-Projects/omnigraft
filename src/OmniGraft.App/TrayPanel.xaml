@@ -30,7 +30,7 @@
                 <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxHeight="32" />
               </WrapPanel>
               <!-- The first limit beside it can be a pinned one, so this tells that another is low. -->
-              <Border CornerRadius="4" Padding="6,0" Margin="0,3,0,0" HorizontalAlignment="Left" BorderThickness="1" Visibility="{Binding Badge, Converter={StaticResource HasText}}">
+              <Border CornerRadius="4" Padding="6,0" Margin="0,3,0,0" HorizontalAlignment="Left" BorderThickness="1" Visibility="{Binding PanelBadge, Converter={StaticResource HasText}}">
                 <Border.Style>
                   <Style TargetType="Border">
                     <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
@@ -42,11 +42,11 @@
                     </Style.Triggers>
                   </Style>
                 </Border.Style>
-                <TextBlock Text="{Binding Badge}" FontSize="12" />
+                <TextBlock Text="{Binding PanelBadge}" FontSize="12" />
               </Border>
             </StackPanel>
             <StackPanel Grid.Column="2" VerticalAlignment="Center">
-              <ContentControl Content="{Binding Tightest}" ContentTemplate="{StaticResource CardLimit}" Focusable="False">
+              <ContentControl Content="{Binding PanelTightest}" ContentTemplate="{StaticResource CardLimit}" Focusable="False">
                 <ContentControl.Style>
                   <Style TargetType="ContentControl">
                     <Style.Triggers>
@@ -57,7 +57,7 @@
                   </Style>
                 </ContentControl.Style>
               </ContentControl>
-              <ItemsControl x:Name="Others" ItemsSource="{Binding OtherLimits}" Focusable="False" Margin="0,0,0,4">
+              <ItemsControl x:Name="Others" ItemsSource="{Binding PanelOthers}" Focusable="False" Margin="0,0,0,4">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="{x:Type local:LimitRow}">
                     <DockPanel Margin="0,4,0,0">
@@ -78,13 +78,13 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Text="{Binding Age}" Style="{StaticResource Quiet}" Visibility="{Binding Age, Converter={StaticResource HasText}}" />
-              <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
-              <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
-              <DockPanel x:Name="Note" Visibility="{Binding ShortNote, Converter={StaticResource HasText}}">
+              <TextBlock Text="{Binding PanelAge}" Style="{StaticResource Quiet}" Visibility="{Binding PanelAge, Converter={StaticResource HasText}}" />
+              <TextBlock Text="{Binding PanelShared}" Style="{StaticResource Quiet}" Visibility="{Binding PanelShared, Converter={StaticResource HasText}}" />
+              <TextBlock Text="{Binding PanelReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding PanelReadWith, Converter={StaticResource HasText}}" />
+              <DockPanel x:Name="Note" Visibility="{Binding PanelNote, Converter={StaticResource HasText}}">
                 <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                            AutomationProperties.Name="Problem" Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
-                <TextBlock Text="{Binding ShortNote}" Style="{StaticResource Quiet}" />
+                <TextBlock Text="{Binding PanelNote}" Style="{StaticResource Quiet}" />
               </DockPanel>
             </StackPanel>
             <Button x:Name="OpenButton" Grid.Column="3" Content="{Binding PanelAction}" Click="Open" IsEnabled="{Binding Installed}" MinWidth="64" Margin="12,0,0,0" VerticalAlignment="Center"
@@ -96,7 +96,7 @@
           <DataTrigger Binding="{Binding SignIn.SignedIn}" Value="False">
             <Setter TargetName="Note" Property="Visibility" Value="Collapsed" />
           </DataTrigger>
-          <DataTrigger Binding="{Binding OtherLimits.Count}" Value="0">
+          <DataTrigger Binding="{Binding PanelOthers.Count}" Value="0">
             <Setter TargetName="Others" Property="Visibility" Value="Collapsed" />
           </DataTrigger>
           <!-- Its place stays, so that the bars of all rows are as long. -->

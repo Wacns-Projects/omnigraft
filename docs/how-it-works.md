@@ -234,10 +234,30 @@ answer is used for every entry signed in to it. They share the minute and any wa
 the ID and the address. If one entry's sign-in brings no answer, the next reading uses another
 one's. A limit that runs low is told once. What was told is remembered in `settings.json` under the
 same code. The list shows the limits at one of the entries, one that fits the search and filter if there
-is one, and the others say which one that is. **Settings** can show them at each entry instead. Tokens are
+is one, and the others say which one that is. The tray icon, the panel, the mini window and notifications always go by the first of
+them in your order, whatever you search for or filter in the window. **Settings** can show them at each entry instead. Tokens are
 still counted for each entry. An entry with its checks off isn't read, used or compared, but the minute
-and a wait hold for it too. For Claude and Antigravity, OmniGraft
-can't tell that two entries are the same account, so it reads and lists each.
+and a wait hold for it too. For Antigravity, OmniGraft can't tell that two entries are the same account, so it
+reads and lists each.
+
+Claude entries are joined only when it is certain, from what is saved on this PC. No request is sent for it.
+
+- **The Claude app's sign-in:** some versions of the app save the IDs of the account and of the organisation with it.
+  Both must be the same, as each person in a team has limits of their own. The organisation alone isn't enough.
+- **Claude Code's sign-in** names nobody. It is the same only if it has the very same access token, as after another
+  tool copied it. That ends when one of the two is renewed.
+
+What counts is the sign-in an entry's limits were read with, not the other one it may have. Entries that can't be matched stay
+apart, and the details say that OmniGraft can't tell. The average over all entries then says so too, and
+counts what is known to be one allowance once. Each entry of Claude is still read by itself, keeps its own notifications and levels, and says when its own check fails.
+All joined entries show the newest reading of any of them, with its time, also when another one's check has failed since. **Limits in detail** then draws what each of them has read, but readings with Claude Code's sign-in only at the entry that made them, as nothing says whose they were. The same goes for readings from before 0.7.0, which name only the organisation.
+When a reading comes in, OmniGraft looks at the saved sign-ins of the other joined entries again. Once one is of another account, they part, and figures that are certainly of the account before are taken away. `omnigraft usage` lists each.
+An entry with its checks off isn't compared.
+
+A Claude entry can have two sign-ins, one of the app and one of Claude Code. The limits of only one are read. The details name the other one, and the
+entry whose limits it uses if that is certain. With **Settings > Limits > When entries use the same account** set to
+**Show them at each entry**, the list says it too. To compare after a restart, `limits.json` keeps two short codes for each Claude entry, made from
+the IDs and from the access token its limits were read with. They can't be turned back into them.
 
 Under **…**, **Limits in detail** shows everything known about one limit. What it covers is the name
 the service gives: a model for Claude, a model or kind of work for ChatGPT, and a group of models for
@@ -249,7 +269,7 @@ The same window draws the past of a limit over 24 hours, or 7, 30 or 90 days. Om
 each time it reads an account, and never reads one for it. `omnigraft usage` adds nothing. Each account
 has a file in `history` with a line for each limit: the time, the limit's name, the percentage left, when
 it resets, which sign-in was used and a short code of the person, and of their ChatGPT
-workspace, or of the Claude organisation. No email address, name,
+workspace, or of the Claude organisation, and from 0.7.0 one of the Claude account. No email address, name,
 plan or money is in it. A limit that didn't change gets a line about once an hour, so a longer gap means that nothing
 was read. A reset is marked at the time the service gave, or at the first reading with clearly more left
 when it came early.
@@ -383,7 +403,7 @@ tool the folder belongs to once.
 
 Only folders on this PC are taken, as for counting chats. Refused are a folder that is the same as, inside or around one
 in the list or OmniGraft's own, and one with the same access token as a Claude account in the list.
-Two separate sign-ins to one Claude account can't be told apart on this PC, so don't add both: each would be read once a minute.
+Two separate sign-ins to one Claude account can't always be recognised as one, so don't add both: each would be read once a minute.
 If another tool later copies one sign-in into two of the folders, it is still read only once a minute, and a wait Claude asked for holds for both.
 If your usual Claude Code is later set to use the folder, the entry is left out of the list for as long as that lasts.
 If the folder can't be found, such as on a drive that isn't connected, the last limits and counts stay.
@@ -413,7 +433,7 @@ ChatGPT and Antigravity sign-ins can't be added, because their commands would ru
 - A login that another account here uses already isn't added again. OmniGraft never opens sign-ins in folders added under **Other folders**, so
   it can't tell when one there is the same. An account that is in the list without its login gets it
   back, and one that comes back after it was moved away gets the newer login in place of the old copy that stopped working.
-  Older logins don't say whether they are the same one. Then it isn't ticked, and the window says that the login here would be lost. For Claude and Antigravity, OmniGraft can't tell whether two entries are the same account.
+  Older logins don't say whether they are the same one. Then it isn't ticked, and the window says that the login here would be lost. For Claude and Antigravity, OmniGraft doesn't check here whether two entries are the same account.
 - The email address is what the file says; OmniGraft can't check it. Import only files you made.
 - An imported login's limits are checked only once you say that you don't use it anywhere else, by the tick in the window or later
   under **…**, **Group and note**, by **Check this account's usage**. That is also when you see whether it still works. ChatGPT may still ask you to sign in.

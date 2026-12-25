@@ -85,7 +85,7 @@ internal sealed class Tray : IDisposable
 
     /// For an icon that stands for one account: what it shows, and every limit of that account.
     internal static string Hint(TrayIcon its, string onScreen = "") =>
-        Fit(onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) + "\n" + its.Words : its.Words, its.Shown is null || its.Row!.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
+        Fit(onScreen.Length > 0 ? ChatModel.OneLine(onScreen, 60) + "\n" + its.Words : its.Words, its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
 
     private static string Fit(string text, IEnumerable<string> lines)
     {

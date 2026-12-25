@@ -128,8 +128,8 @@ internal sealed partial class MainModel : Observable
          select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100)
          {
              // Its reset is told already. Without a text that counts down, the same reading stays the same.
-             Read = LimitRow.From(shown.Limit, Settings, now(), row.LastSuccess, shown.Label) with { Resets = "" },
-             AsOf = row.LastSuccess is { } read && (!row.IsCurrent || IsOld(now() - read)) ? $" as of {Wording.At(read, now())}" : "",
+             Read = LimitRow.From(shown.Limit, Settings, now(), row.ReadAt, shown.Label) with { Resets = "" },
+             AsOf = row.ReadAt is { } read && (!row.IsCurrent || IsOld(now() - read)) ? $" as of {Wording.At(read, now())}" : "",
          }).ToList();
 
     public ObservableCollection<AppGroup> Groups { get; }
@@ -354,7 +354,7 @@ internal sealed partial class MainModel : Observable
 
     /// Accounts whose figures are current, the one with the least left first.
     public IReadOnlyList<AccountRow> Lowest =>
-        Rows.Where(r => r.IsCurrent && r.Usable is not null && r.ListedAt is null).OrderBy(r => r.Usable).ToList();
+        Rows.Where(r => r.IsCurrent && r.Usable is not null && r.StandsAt is null).OrderBy(r => r.Usable).ToList();
 
     internal static string Key(Account account) => Figures.KeyOf(account);
 
@@ -373,11 +373,11 @@ internal sealed partial class MainModel : Observable
     {
         foreach (var group in Groups)
         {
-            var before = group.Rows.Select(r => (r.SharesWith, r.ListedAt)).ToList();
+            Listing.Join(group.Rows, Settings);
+            foreach (var row in group.Rows.Where(r => !r.WrittenFrom.Equals(r.Written))) ShowLimits(row);
             Listing.Rank(group.Rows, Settings, now());
             group.Match(search.Trim(), filter);
             Listing.Pair(group.Rows, Settings);
-            foreach (var (row, was) in group.Rows.Zip(before).Where(r => (r.First.SharesWith, r.First.ListedAt) != r.Second)) ShowLimits(row);
             group.Together = Listing.Together(group.Rows, Settings);
             group.Arrange(search.Trim(), filter, Settings.Sort);
         }
@@ -849,7 +849,9 @@ internal sealed partial class MainModel : Observable
             held = true;
             account = row.Account;
             var wasOut = row.SignIn is { SignedIn: false };
-            row.SignIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
+            var signIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
+            var isNew = signIn != row.SignIn;
+            row.SignIn = signIn;
             ShowPaid(row);
             // Whoever signs in next may be somebody else, and not every sign-in says who that is. Each time, as it may have failed before.
             if (row.SignIn.SignedIn == false) Save(() => backend.ClearUnknownHistory(account, now(), null));
@@ -876,14 +878,8 @@ internal sealed partial class MainModel : Observable
                 if (!row.UsageFailed) row.UsageNote = "Once you have signed in to this account, choose Refresh to see its usage.";
                 return null;
             }
-            // The mark of an allowance only matters for a sign-in that names nobody.
-            var namesNobody = account.Provider == Provider.ChatGpt && row.SignIn is { SignedIn: true, Email: null };
-            if (Figures.AreOf(account, row.SignIn, namesNobody ? row.Who ?? row.Allowance : row.Who) == false)
-            {
-                // Somebody else has signed in since, or another organisation is in use, so the old figures aren't theirs.
-                Forget(row);
-                (row.LastSuccess, row.UsageNote) = (null, "");
-            }
+            // Before the service answers, so that nobody sees figures of an account that is no longer theirs.
+            if (ForgetAnothers(row) || isNew) Arrange();
             Follow(row);
             if (!service)
             {
@@ -902,7 +898,7 @@ internal sealed partial class MainModel : Observable
             if (now() - row.LastRead < ReadAtMostEvery || row.WaitUntil > now())
             {
                 // Another entry brought the figures just now.
-                if (row.LastSuccess is { } given && given != before && row.IsCurrent) return true;
+                if (row.LastSuccess is { } given && given != before && row.ReadingIsCurrent) return true;
                 LeaveOut(row);
                 return null;
             }
@@ -924,6 +920,7 @@ internal sealed partial class MainModel : Observable
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
             // Claude Code's sign-in doesn't say whose it is, and the app's may be for another organisation than a moment ago.
             row.Who = report.Source is null ? WhoIs(row) : report.Who;
+            row.ReadAs = report.ReadAs;
             // One email address can have a plan of its own and a place in some workspaces.
             row.WhosePast = Figures.Mark(account, row.Allowance) ?? row.Who;
             row.FreeFor = row.Plan == "Free" ? row.Who ?? "" : null;
@@ -957,6 +954,7 @@ internal sealed partial class MainModel : Observable
             // Nothing failed, and nothing is known about what failed before. The next look in a minute tries again.
             (row.LastRead, row.HeldBack, row.AtWork) = (lastRead, true, true);
             row.IsOutdated = row.LastSuccess is { } last && IsOld(now() - last);
+            row.Problem = e.Message;
             ShowOlder(row, e.Message);
             if (!wasAtWork) Log(row, "not read, as Antigravity is at work");
             await ShareAsync(row);
@@ -979,6 +977,7 @@ internal sealed partial class MainModel : Observable
                 problem = $"{Providers.Label(row.Account.Provider)} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(row.WaitUntil.Value, now())}.";
             }
             Log(row, "failed: " + problem);
+            row.Problem = problem;
             ShowOlder(row, problem);
             await ShareAsync(row);
             var paused = row.Account.Paused;
@@ -988,8 +987,8 @@ internal sealed partial class MainModel : Observable
         }
         finally
         {
-            row.Reading = false;
-            row.Asking = null;
+            // The note may have changed too.
+            (row.Reading, row.Asking, row.Written) = (false, null, null);
             asking?.SetResult(outcome);
             if (held) readers.Release();
             // It may only now be known whose account it is.
@@ -998,14 +997,31 @@ internal sealed partial class MainModel : Observable
         }
     }
 
+    /// Forgets figures of somebody who was signed in before, or of another organisation. Only when that is certain.
+    private static bool ForgetAnothers(AccountRow row)
+    {
+        if (row.SignIn is not { } signIn) return false;
+        // The mark of an allowance only matters for a sign-in that names nobody.
+        var namesNobody = row.Account.Provider == Provider.ChatGpt && signIn is { SignedIn: true, Email: null };
+        // Who names the organisation only, and two people can be in one.
+        var isAnother = row.ReadAs is { } was && signIn.Claude?.Of(row.Source) is { } its && its.IsAnother(was);
+        if (!isAnother && Figures.AreOf(row.Account, signIn, namesNobody ? row.Who ?? row.Allowance : row.Who) != false) return false;
+        Forget(row);
+        (row.LastSuccess, row.UsageNote) = (null, "");
+        return true;
+    }
+
     /// Keeps what was read before, with why there is nothing newer.
     private void ShowOlder(AccountRow row, string why)
     {
         // A limit that has reset since says nothing about now.
         row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
         ShowLimits(row);
-        row.UsageNote = row.Chosen.Count > 0 && row.LastSuccess is { } last ? $"Shown as of {Wording.At(last, now())}. {why}" : why;
+        row.UsageNote = AsRead(row, why);
     }
+
+    /// Why there is nothing newer, with the time of the figures unless they are current all the same.
+    private string AsRead(AccountRow row, string why) => row.Chosen.Count > 0 && !(row.UsageFailed && row.IsCurrent) && row.ReadAt is { } last ? $"Shown as of {Wording.At(last, now())}. {why}" : why;
 
     /// The other entries signed in to the same account.
     private IEnumerable<AccountRow> Same(AccountRow row) => row.Shares is { } whose ? AllRows.Where(r => r != row && r.Shares == whose) : [];
@@ -1037,6 +1053,18 @@ internal sealed partial class MainModel : Observable
             other.SignIn = signIn;
             Give(row, other);
         }
+        // Entries of Claude keep their own readings. But whoever has signed in there since must not get this one.
+        foreach (var other in row.Joined.Where(r => r != row && r.Shares is null).ToList())
+        {
+            var account = other.Account;
+            var signIn = await Task.Run(() => backend.ReadSignIn(account));
+            // A reading under way has looked by itself.
+            if (other.Reading || other.SigningIn || other.Account != account || signIn == other.SignIn) continue;
+            other.SignIn = signIn;
+            ForgetAnothers(other);
+            Arrange();
+            if (!other.Joined.Contains(row)) other.LastTried = null;
+        }
     }
 
     private void Give(AccountRow from, AccountRow to)
@@ -1046,6 +1074,7 @@ internal sealed partial class MainModel : Observable
         (to.Source, to.Allowance, to.NoShortLimit) = (from.Source, from.Allowance, from.NoShortLimit);
         (to.LastTried, to.LastRead, to.LastSuccess, to.WaitUntil) = (from.LastTried, from.LastRead, from.LastSuccess, from.WaitUntil);
         (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated, to.UsageNote) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated, from.UsageNote);
+        to.Problem = from.Problem;
         // Each entry has marks of its own.
         to.Who = WhoIs(to);
         to.WhosePast = Figures.Mark(to.Account, to.Allowance) ?? to.Who;
@@ -1059,7 +1088,7 @@ internal sealed partial class MainModel : Observable
     private void Record(AccountRow row)
     {
         if (!Settings.KeepHistory || row.LastSuccess is not { } read) return;
-        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast)).ToList());
+        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast, PersonOf(row))).ToList());
         Save(() => backend.AddHistory(account, readings));
     }
 
@@ -1152,6 +1181,7 @@ internal sealed partial class MainModel : Observable
             if (limits.Count == 0 || row.Account.Paused) continue;
             (row.RawLimits, row.Plan, row.SavedResets) = (limits, known.Plan ?? "", known.SavedResets);
             (row.Spending, row.Who, row.WhosePast, row.Source) = (known.Spending, known.Who, known.WhosePast ?? known.Who, known.Source);
+            row.ReadAs = known.ReadAs;
             (row.Restored, row.LastSuccess, row.LastRead) = (true, known.Read, row.LastRead ?? known.Read);
         }
     }
@@ -1165,7 +1195,7 @@ internal sealed partial class MainModel : Observable
         var all = AllRows.Where(r => r.LastSuccess is not null && r.RawLimits.Count > 0 || r.WaitUntil > now() || now() - r.LastRead < ReadAtMostEvery || r.FreeFor is not null).ToDictionary(r => Key(r.Account), r =>
             new Figures(r.LastSuccess ?? now(), r.Account.Created, r.RawLimits)
             {
-                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), WhosePast = r.WhosePast, Source = r.Source,
+                Plan = r.Plan.Length > 0 ? r.Plan : r.FreeFor is null ? null : "Free", SavedResets = r.SavedResets, Spending = r.Spending, WaitUntil = r.WaitUntil, Asked = r.LastRead, Who = r.Who ?? (r.FreeFor is { Length: > 0 } free ? free : null), WhosePast = r.WhosePast, Source = r.Source, ReadAs = r.ReadAs,
             });
         // One after the other, so that the newest is what stays. Without them, the next start only shows less.
         Save(() => backend.SaveFigures(all));
@@ -1184,14 +1214,25 @@ internal sealed partial class MainModel : Observable
         Save(() => backend.TrimHistory(at));
     }
 
+    /// The entries whose past readings belong to the figures a row shows. ChatGPT's all have every reading already.
+    internal static IReadOnlyList<AccountRow> PastsOf(AccountRow row) => row.Shares is null && row.Joined.Count > 0 ? row.Joined : [row];
+    /// Whether a reading that HistoryAsync gave still belongs there, as somebody else can have signed in since.
+    internal static bool IsPastOf(AccountRow row, LimitReading reading) => PastsOf(row).Any(r => IsFrom(r, row, reading));
+    private static string? PersonOf(AccountRow row) => Figures.Mark(row.Account, row.ReadAs?.Who);
+    /// Marks are different at each entry. Two people of one organisation differ only in Person. Without that it isn't certain whose
+    /// a reading is, so it only counts at the entry itself.
+    private static bool IsFrom(AccountRow read, AccountRow row, LimitReading reading) =>
+        read.LastSuccess is not null && reading.Source == read.Source && reading.Who == read.WhosePast
+        && (reading.Person is { } person && PersonOf(read) is { } its ? person == its : read == row);
+
     /// The past readings of the person and organisation whose figures the row shows, and of the sign-in they were read with. The oldest first.
     public async Task<IReadOnlyList<LimitReading>> HistoryAsync(AccountRow row)
     {
         await saving;
-        var account = row.Account;
-        var all = await Task.Run(() => backend.LoadHistory(account));
+        var from = PastsOf(row).Select(r => (Row: r, r.Account)).ToList();
+        var all = await Task.Run(() => from.SelectMany(f => backend.LoadHistory(f.Account).Select(r => (f.Row, Reading: r))).ToList());
         // Compared last, as somebody else can have signed in meanwhile.
-        return row.LastSuccess is null ? [] : all.Where(r => r.Source == row.Source && r.Who == row.WhosePast && r.At > now().AddDays(-LimitHistory.KeptDays)).ToList();
+        return all.Where(r => PastsOf(row).Contains(r.Row) && IsFrom(r.Row, row, r.Reading)).Select(r => r.Reading).Where(r => r.At > now().AddDays(-LimitHistory.KeptDays)).OrderBy(r => r.At).ToList();
     }
 
     /// Erases the past readings of an account, whoever they are of. Returns what is wrong, or null.
@@ -1215,44 +1256,51 @@ internal sealed partial class MainModel : Observable
     private string Age(AccountRow row)
     {
         // The note says it then.
-        if (row.UsageFailed || row.AtWork || row.Limits.Count == 0 || row.LastSuccess is not { } read) return "";
-        return row.Restored || IsOld(now() - read) ? $"As of {Wording.At(read, now())}" : "";
+        if (row.UsageFailed && !row.IsCurrent || row.AtWork || row.Chosen.Count == 0 || row.ReadAt is not { } read) return "";
+        return !row.IsCurrent || IsOld(now() - read) ? $"As of {Wording.At(read, now())}" : "";
     }
 
     private bool IsOld(TimeSpan age) => age >= GetsOld && age >= TimeSpan.FromMinutes(Settings.RefreshEvery + 2);
 
-    private void ShowLimits(AccountRow row)
+    /// The limits of its own last reading that the person wants to see.
+    private IReadOnlyList<(Limit Limit, string Label, bool Pinned)> OwnChosen(AccountRow row) => Listing.Choose(row.RawLimits, row.Account.Provider, Settings);
+
+    private void DropOver(AccountRow row)
     {
         if (row.LastSuccess is { } read && now() - read >= GetsOld && row.RawLimits.Any(l => !Figures.StillHolds(l, read, now())))
         {
             row.RawLimits = row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList();
             if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
         }
-        row.Chosen = Listing.Choose(row.RawLimits, row.Account.Provider, Settings);
-        if (row.ListedAt is not null)
-        {
-            (row.Limits, row.Outlook, row.Soon, row.ReadWith, row.Age) = ([], "", "", "", "");
-            return;
-        }
-        row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.LastSuccess, l.Label) with { IsPinned = l.Pinned }).ToList();
+    }
+
+    private void ShowLimits(AccountRow row)
+    {
+        DropOver(row);
+        var from = row.Newest;
+        if (from != row) DropOver(from);
+        row.Chosen = OwnChosen(from);
+        row.Written = row.WrittenFrom;
+        // Another entry can have brought newer figures since it failed. While it is read, the note says that.
+        if (row.UsageFailed && !row.Reading && row.Problem.Length > 0) row.UsageNote = AsRead(row, row.Problem);
+        row.Limits = row.Chosen.Select(l => LimitRow.From(l.Limit, Settings, now(), row.ReadAt, l.Label) with { IsPinned = l.Pinned }).ToList();
         // An old figure says nothing about the pace now.
         var lines = !row.IsCurrent ? [] : row.Chosen.Where(_ => Settings.ShowPace)
-            .Select(l => (Name: l.Label, End: Forecast.RunsOut(l.Limit, row.LastSuccess ?? now()))).Where(l => l.End > now())
+            .Select(l => (Name: l.Label, End: Forecast.RunsOut(l.Limit, row.ReadAt ?? now()))).Where(l => l.End > now())
             .Select(l => $"At this pace, the {Inside(l.Name)} limit runs out about {Wording.When(l.End!.Value, now())}.").ToList();
         var soon = lines.ToList();
         // Once one has expired, only a new reading can say how many are left.
-        if (row.SavedResets is { } saved && !(saved.FirstExpires <= now()))
+        if (from.SavedResets is { } saved && !(saved.FirstExpires <= now()))
             lines.Add(SavedText(saved));
-        lines.AddRange(Wording.Spending(row.Spending));
-        if (row.IsCurrent && row.Stopped is { } stopped) lines.Insert(0, stopped);
-        if (row.SharesWith is { } other && !Settings.ListOnce) lines.Add($"Uses the same allowance as “{other.Name}”.");
+        lines.AddRange(Wording.Spending(from.Spending));
+        if (row.IsCurrent && from.Stopped is { } stopped) lines.Insert(0, stopped);
         // Claude and ChatGPT normally have one, so that its absence could look like a fault.
-        if (row.IsCurrent && row.Account.Provider != Provider.Antigravity && row.RawLimits.Count > 0 && row.NoShortLimit)
+        if (row.IsCurrent && row.Account.Provider != Provider.Antigravity && from.RawLimits.Count > 0 && from.NoShortLimit)
             lines.Add("This account has no 5-hour limit.");
-        if (row.RawLimits.Count > 0 && row.Chosen.Count == 0) lines.Add("Every limit of this account is hidden. Choose in Settings which ones to show.");
+        if (from.RawLimits.Count > 0 && row.Chosen.Count == 0) lines.Add("Every limit of this account is hidden. Choose in Settings which ones to show.");
         row.Outlook = string.Join("\n", lines);
-        row.Soon = string.Join("\n", soon.Concat(lines.Where(l => l == row.Stopped || l.StartsWith("Every limit", StringComparison.Ordinal))).Distinct());
-        row.ReadWith = row.RawLimits.Count > 0 ? Wording.ReadWith(row.Source, row.Account.ReadFrom) : "";
+        row.Soon = string.Join("\n", soon.Concat(lines.Where(l => l == from.Stopped || l.StartsWith("Every limit", StringComparison.Ordinal))).Distinct());
+        row.ReadWith = from == row && row.RawLimits.Count > 0 ? Wording.ReadWith(row.Source, row.Account.ReadFrom) : "";
         row.Age = Age(row);
     }
 
@@ -1270,7 +1318,8 @@ internal sealed partial class MainModel : Observable
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
         (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
         (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
-        (row.AtWork, row.IsOutdated) = (false, false);
+        (row.AtWork, row.IsOutdated, row.ReadAs, row.Problem) = (false, false, null, "");
+        (row.Joined, row.Newest, row.Written) = ([], row, null);
     }
 
     private void Warn(AccountRow row)
@@ -1291,7 +1340,8 @@ internal sealed partial class MainModel : Observable
         }
         moved |= LowUsage.Clean(Settings, now());
         var link = LinkTo(row.LevelsAt ?? row);
-        var due = row.Chosen.Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now(), Levels.Of(Levels.Holds(Settings, link, Levels.IsLong(l.Limit)))))).ToList();
+        // Only what it has read itself, as the others are told about by themselves.
+        var due = OwnChosen(row).Select(l => (l.Limit, l.Label, Alert: LowUsage.Check(Settings, account, l.Limit, now(), Levels.Of(Levels.Holds(Settings, link, Levels.IsLong(l.Limit)))))).ToList();
         var expires = LowUsage.Expires(Settings, account, row.SavedResets, now());
         TellAbout(row, due, expires, moved || known != Settings.Alerted.Count);
     }
@@ -1548,6 +1598,8 @@ internal sealed partial class MainModel : Observable
             // The two sign-ins can be different people. When it may be read again stays as it was.
             Forget(row);
             row.LastSuccess = null;
+            // The others go back to their own.
+            Arrange();
             SaveFigures();
         }
         // It says that checks are off, which is over, or is about the other sign-in.

@@ -799,6 +799,20 @@ public class AppTests
     }
 
     [Fact]
+    public async Task That_Antigravity_is_at_work_is_still_said_later_when_a_reading_had_failed()
+    {
+        var (model, backend, clock) = await Loaded();
+        foreach (var problem in new GraftException[] { new("It is down."), new AtWorkException("It is at work.") })
+        {
+            backend.UsageProblem = problem;
+            clock.Now += TimeSpan.FromMinutes(2);
+            await model.RefreshOneAsync(Row(model, "work"));
+        }
+        model.ShowUsage();
+        Assert.EndsWith("It is at work.", Row(model, "work").UsageNote);
+    }
+
+    [Fact]
     public async Task A_first_check_that_waits_for_Antigravity_is_still_made()
     {
         var (backend, clock) = (new FakeBackend { Antigravity = true }, new Clock());

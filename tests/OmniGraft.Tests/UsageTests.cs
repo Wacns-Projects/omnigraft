@@ -519,6 +519,58 @@ public sealed class UsageTests : IDisposable
         Assert.Equal(organisation, Assert.Single(Usage.ParseTokenCache(cache)).Organisation);
     }
 
+    [Fact]
+    public void Two_Claude_sign_ins_are_the_same_only_when_that_is_certain()
+    {
+        const string A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222", Team = "99999999-9999-9999-9999-999999999999";
+        var place = 0;
+        ClaudeLogins Look(string? command, params (string? Person, string? Organisation, string Token)[] app)
+        {
+            foreach (var file in new[] { ".credentials.json", "config.json" }) File.Delete(Path.Combine(_root, file));
+            if (command is not null) WriteCommandLineLogin(command, 60);
+            if (app.Length > 0) WriteDesktopLogins(app.Select(a => ($"{(a.Person is null ? "" : $"acct:{a.Person}|")}client{place++}:{(a.Organisation is null ? "" : a.Organisation + ":")}https://api.anthropic.com:user:profile", a.Token, 60, (string?)null)).ToArray());
+            return Usage.ClaudeLoginsOf(_root, _root);
+        }
+        ClaudeLogin App(params (string?, string?, string)[] app) => Look(null, app).App!;
+
+        var own = App((A, Team, "one"));
+        // A renewed token is still theirs, and so are two of one person.
+        Assert.True(own.IsSame(App((A.ToUpperInvariant(), Team, "two"))));
+        Assert.True(own.IsSame(App((A, Team, "two"), (A, Team, "three"))));
+        // In a team, each person has an allowance of their own. A person can be in two teams.
+        Assert.True(own.IsAnother(App((B, Team, "two"))) && own.IsAnother(App((A, B, "two"))));
+        // The organisation alone, words instead of IDs and logins of two people say too little.
+        foreach (var unknown in new[] { App((null, Team, "two")), App((A, null, "two")), App((A, Team, "two"), (B, Team, "three")) })
+            Assert.False(own.IsSame(unknown) || own.IsAnother(unknown) || unknown.Who is not null);
+        Assert.Null(App(("default", "default", "two")).Who);
+        // Claude Code names nobody. Only the very same token is certain.
+        Assert.True(own.IsSame(Look("one").Command!));
+        Assert.False(own.IsSame(Look("two").Command!));
+        Assert.Equal(new(null, null), Look(null));
+        Assert.DoesNotContain(A, own.ToString());
+
+        var account = Account(Provider.Claude) with { DataDir = _root, HomeDir = _root };
+        Look("one", (A, Team, "two"));
+        Assert.True(own.IsSame(Usage.ClaudeLoginsOf(account)!.App!));
+        Assert.Null(Usage.ClaudeLoginsOf(account with { Paused = true }));
+    }
+
+    [Fact]
+    public async Task A_report_says_which_Claude_sign_in_it_was_really_read_with()
+    {
+        const string A = "11111111-1111-1111-1111-111111111111", Team = "99999999-9999-9999-9999-999999999999";
+        void App(string person, string token) => WriteDesktopLogins(($"acct:{person}|client:{Team}:https://api.anthropic.com:user:inference user:profile", token, 60, null));
+        App(A, "one");
+        var before = Usage.ClaudeLoginsOf(_root, _root).App!;
+        Assert.Equal(before, (await ReadClaude(new Web(HttpStatusCode.OK, FiveHourOnly))).ReadAs);
+        // Another person of the same organisation, after the look.
+        App(Team, "two");
+        Assert.True((await ReadClaude(new Web(HttpStatusCode.OK, FiveHourOnly))).ReadAs!.IsAnother(before));
+        File.Delete(Path.Combine(_root, "config.json"));
+        WriteCommandLineLogin("three", 60);
+        Assert.Equal(Usage.ClaudeLoginsOf(_root, _root).Command, (await ReadClaude(new Web(HttpStatusCode.OK, FiveHourOnly))).ReadAs);
+    }
+
     private static (string Name, string Token, int Minutes, string? Plan) Login(string organisation, int minutes, string plan) =>
         ($"client:{organisation}:https://api.anthropic.com:user:inference user:profile", organisation + "-token", minutes, plan);
 

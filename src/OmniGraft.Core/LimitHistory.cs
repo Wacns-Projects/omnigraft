@@ -6,10 +6,12 @@ using System.Text.Json.Serialization;
 namespace OmniGraft.Core;
 
 /// <summary>What was left of one limit at one time. Source and Who are as in UsageReport: they tell sign-ins, people and
-/// organisations apart without naming them.</summary>
+/// organisations apart without naming them. Person is a mark of the Claude account together with its organisation, as Who is only the
+/// organisation there. Null when the sign-in didn't say, and in readings from before 0.7.0.</summary>
 public sealed record LimitReading(DateTimeOffset At, string Name, double Left, DateTimeOffset? Resets,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Source = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Who = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Who = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Person = null);
 
 /// <summary>The readings between two resets. Reset is when the limit reset after them, or null when it hasn't yet.</summary>
 public sealed record LimitSpan(DateTimeOffset From, DateTimeOffset To, double Least, DateTimeOffset LeastAt, DateTimeOffset? Reset);
@@ -26,7 +28,7 @@ public sealed class LimitHistory(string root)
     /// Less than this could be a rounding difference between two readings.
     private const double TrulyBack = 5;
 
-    private sealed record Known(long Length, DateTimeOffset Trimmed, Dictionary<(string, string?, string?), LimitReading> Last);
+    private sealed record Known(long Length, DateTimeOffset Trimmed, Dictionary<(string, string?, string?, string?), LimitReading> Last);
 
     private readonly Lock gate = new();
     private readonly Dictionary<string, Known> files = [];
@@ -45,7 +47,7 @@ public sealed class LimitHistory(string root)
             var text = new StringBuilder();
             foreach (var reading in readings.Select(Tidy))
             {
-                var key = (reading.Name, reading.Source, reading.Who);
+                var key = (reading.Name, reading.Source, reading.Who, reading.Person);
                 if (known.Last.TryGetValue(key, out var last) && Same(last, reading) && (reading.At - last.At).Duration() < AtLeastEvery) continue;
                 known.Last[key] = reading;
                 text.Append(JsonSerializer.Serialize(reading)).Append('\n');
@@ -157,7 +159,7 @@ public sealed class LimitHistory(string root)
         var (all, whole) = Read(path);
         var kept = all.Where(r => r.At > now.AddDays(-KeptDays)).ToList();
         if (kept.Count < all.Count || !whole) Write(path, kept);
-        return new(Length(path), now, kept.GroupBy(r => (r.Name, r.Source, r.Who)).ToDictionary(g => g.Key, g => g.Last()));
+        return new(Length(path), now, kept.GroupBy(r => (r.Name, r.Source, r.Who, r.Person)).ToDictionary(g => g.Key, g => g.Last()));
     }
 
     private static void Write(string path, IEnumerable<LimitReading> readings) => Files.WriteAtomic(path, string.Concat(readings.Select(r => JsonSerializer.Serialize(r) + "\n")));
