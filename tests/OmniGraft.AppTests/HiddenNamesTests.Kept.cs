@@ -282,6 +282,32 @@ public sealed partial class HiddenNamesTests
     }
 
     [Fact]
+    public void Why_a_terminal_did_not_open_loses_the_names_when_they_are_hidden_later() => OnWindowThread(async () =>
+    {
+        var backend = Planted();
+        var (model, _) = await OpenFrame(backend, before: HiddenNames.Follow);
+        var row = model.Rows.First(r => r.RealName == Name);
+        foreach (var folder in new[] { $@"C:\Projects\{Name}", $@"C:\Projects\my{Name}site" })
+        {
+            backend.TerminalProblem = new GraftException($"{folder} is missing.");
+            await model.OpenTerminalAsync(row);
+            Assert.Equal($"{folder} is missing.", row.Opened);
+            model.HideNames = true;
+            Assert.All([row.Opened, row.Answer, row.ReadNote], t => Assert.DoesNotContain(Name, t));
+            Assert.NotEmpty(row.Opened);
+            model.HideNames = false;
+            Assert.Equal($"{folder} is missing.", row.Opened);
+        }
+        // Said as an error, as nothing was opened.
+        model.HideNames = true;
+        Assert.Equal("The terminal couldn’t be opened.", row.Opened);
+        backend.TerminalProblem = null;
+        await model.OpenTerminalAsync(row);
+        Assert.Equal("Opened a terminal.", row.Opened);
+        model.HideNames = false;
+    });
+
+    [Fact]
     public void A_shortcut_names_nobody_while_names_are_hidden()
     {
         var problem = new GraftException("There is no Claude account called “zebra” any more.");

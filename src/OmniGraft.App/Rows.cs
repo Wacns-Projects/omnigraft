@@ -130,8 +130,8 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string Answer => opened.Length > 0 ? Opened : Asked;
     /// How a refresh of this account goes.
     public string Asked { get => asked; set { if (asked != value) { asked = value; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
-    /// That its web page was opened. Apart from Asked, because it says nothing about the limits.
-    public string Opened { get => opened; set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); Changed(nameof(Opened)); } } }
+    /// That its web page or a terminal was opened, or why not. Apart from Asked, because it says nothing about the limits. An error can be from before the names were hidden.
+    public string Opened { get => HiddenNames.Said(opened, opened.StartsWith("Opened ", StringComparison.Ordinal) ? "Opened." : "The terminal couldn’t be opened."); set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); Changed(nameof(Opened)); } } }
     public DateTimeOffset? OpenedAt { get; set; }
     /// Its place in the list after a move, to say so beside the button.
     public string Placed { get => placed; set => Set(ref placed, value); }
