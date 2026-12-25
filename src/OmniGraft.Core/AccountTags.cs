@@ -26,7 +26,7 @@ public static class AccountTags
 
     /// Tags as they are typed, with commas between them, in that order. Those of the account and other known ones stay whole, whatever is in them.
     /// The account's own come first, each once and best in their order, as “A, B” can be two of them and also one tag of another account.
-    public static IReadOnlyList<string> In(string text, IReadOnlyList<string> own, IReadOnlyList<string> known)
+    public static IReadOnlyList<string> In(string text, IReadOnlyList<string> own, IReadOnlyList<string> known, int most = ChatNote.MostTags)
     {
         var (found, left, next) = (new List<string>(), own.ToList(), 0);
         known = [.. known.OrderByDescending(t => t.Length)];
@@ -41,7 +41,7 @@ public static class AccountTags
             bool Begins(string tag) => rest.StartsWith(tag, StringComparison.OrdinalIgnoreCase) && rest[tag.Length..].TrimStart(' ') is var after && (after.Length == 0 || Separators.Contains(after[0]));
             rest = end < 0 ? "" : rest[(end + 1)..].TrimStart();
         }
-        return found.Distinct(Same).Take(ChatNote.MostTags).ToList();
+        return found.Distinct(Same).Take(most).ToList();
     }
 
     private static string FileIn(string root) => Path.Combine(root, "tags.json");

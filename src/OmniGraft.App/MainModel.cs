@@ -1588,10 +1588,12 @@ internal sealed partial class MainModel : Observable
         return null;
     }
 
-    public async Task<string?> DescribeAsync(AccountRow row, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
+    /// <param name="told">Gets the account whose note the answer tells of, when someone else changed it meanwhile.</param>
+    public async Task<string?> DescribeAsync(AccountRow row, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null, Account? shown = null, Action<Account>? told = null)
     {
         var (wasPaused, wasFrom) = (row.Account.Paused, row.Account.ReadFrom);
-        try { row.Account = await Task.Run(() => backend.Describe(row.Account, group, note, paused, readFrom, more)); }
+        try { row.Account = await Task.Run(() => backend.Describe(shown is null ? row.Account : shown with { Name = row.Account.Name }, group, note, paused, readFrom, more)); }
+        catch (ChangedMeanwhileException e) { row.Account = e.Now; edits++; told?.Invoke(e.Now); return e.Message; }
         catch (Exception e) { return Problem.Describe(e, "The details couldn’t be saved."); }
         edits++;
         Arrange();

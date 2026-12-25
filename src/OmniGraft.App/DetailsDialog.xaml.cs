@@ -13,6 +13,8 @@ internal partial class DetailsDialog : Window
     /// Those that are saved, and those the box was last filled with.
     private IReadOnlyList<string> saved, filled;
     private bool isReading;
+    /// As the person saw it, so that only what they changed is saved.
+    private Account shown;
 
     public DetailsDialog(Window? owner, MainModel model, AccountRow row)
     {
@@ -23,6 +25,7 @@ internal partial class DetailsDialog : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
+        shown = row.Account;
         saved = filled = row.Tags;
         Fill(saved);
         Lock(true);
@@ -97,10 +100,17 @@ internal partial class DetailsDialog : Window
         // Null leaves them, whatever is in the file.
         var same = TagsBox.IsReadOnly || tags.SequenceEqual(saved);
         Accept.IsEnabled = false;
-        var problem = await model.DescribeAsync(row, same ? null : tags.FirstOrDefault() ?? "", NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue), same ? null : [.. tags.Skip(1)]);
+        var isNote = false;
+        var problem = await model.DescribeAsync(row, same ? null : tags.FirstOrDefault() ?? "", NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue), same ? null : [.. tags.Skip(1)], shown with { Group = saved.FirstOrDefault(), MoreTags = AccountTags.Join(saved.FirstOrDefault(), saved.Skip(1)) },
+            // Its note is seen now, so the next time counts. After any other problem nobody saw it.
+            now => { shown = shown with { Note = now.Note }; isNote = true; });
         Accept.IsEnabled = true;
         if (problem is null) { Close(); return; }
         Problem.Text = problem;
         Problem.Visibility = Visibility.Visible;
+        // Save lost the focus while it was off.
+        if (isNote) NoteBox.Focus(); else Accept.Focus();
+        UpdateLayout();
+        MainWindow.Announce(Problem);
     }
 }

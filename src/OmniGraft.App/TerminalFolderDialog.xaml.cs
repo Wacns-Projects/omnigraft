@@ -1,14 +1,15 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-internal sealed record FolderLine(string Folder, string? Problem)
+internal sealed record FolderLine(string Folder, string? Problem, string? TiedTo = null)
 {
     public string Name => Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
-    public string Under => Problem ?? Folder;
-    public string Spoken => $"Open a terminal in {Folder}" + (Problem is null ? "" : ". " + Problem);
+    public string Under => Problem ?? (TiedTo is null ? Folder : $"{Folder}, tied to “{TiedTo}”");
+    public string Spoken => $"Open a terminal in {Folder}" + (Problem is null ? "" : ". " + Problem) + (TiedTo is null ? "" : $". It is tied to “{TiedTo}”");
 }
 
 /// <summary>Opens a terminal as an account in a folder for this time.</summary>
@@ -36,9 +37,20 @@ internal partial class TerminalFolderDialog : Window
         try
         {
             var (last, usual) = await model.TerminalFoldersAsync(row);
-            List.ItemsSource = last.Select(l => new FolderLine(l.Folder, l.Problem)).ToList();
+            // Whoever opens it here has named the account, so another one that the folder is tied to is only told.
+            IReadOnlyList<(string Folder, string? Problem)> own = [];
+            IReadOnlyDictionary<string, string> others = new Dictionary<string, string>();
+            try { (own, others) = await model.TiedFoldersAsync(row, [.. last.Select(l => l.Folder)]); }
+            // The last folders can still be used without that.
+            catch (Exception e) { Fail(Problem.Describe(e, "The project folders couldn’t be read.")); }
+            TiedList.ItemsSource = own.Select(l => new FolderLine(l.Folder, l.Problem)).ToList();
+            Tied.Visibility = own.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Once is enough.
+            last = [.. last.Where(l => !own.Any(o => Files.Same(o.Folder, l.Folder)))];
+            List.ItemsSource = last.Select(l => new FolderLine(l.Folder, l.Problem, others.GetValueOrDefault(l.Folder))).ToList();
+            Heading.Visibility = last.Count > 0 || own.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             ListCard.Visibility = ForgetButton.Visibility = last.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            None.Visibility = last.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            None.Visibility = last.Count > 0 || own.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             Usual.Text = $"“Open terminal as this account” always uses {(usual.Length > 0 ? usual : "your own user folder")}. You can change that under Terminal options.";
         }
         catch (Exception e) { Fail(Problem.Describe(e, "The last folders couldn’t be read.")); }

@@ -67,6 +67,7 @@ Write-Host 'The files are whole.'
 $portable = Join-Path $env:RUNNER_TEMP 'portable'
 Expand-Archive (Join-Path $Release "OmniGraft-$Version-win-x64-portable.zip") $portable
 Test-Copy $portable $Version 'portable'
+& (Join-Path $PSScriptRoot 'try-short-commands.ps1') (Join-Path $portable 'cli/omnigraft.exe') (Join-Path $env:RUNNER_TEMP 'short')
 
 if ((Split-Path $Before -Leaf) -notmatch '^OmniGraft-(\d+\.\d+\.\d+)-win-x64-Setup\.exe$') { throw "$Before isn't an installer of OmniGraft." }
 $old = $Matches[1]
@@ -76,16 +77,31 @@ $update = Join-Path $installed 'Update.exe'
 Invoke-Program $Before @('--silent')
 Wait-Installed $old
 Stop-App
+# As a short command that runs meanwhile: a second name of the program, in another folder. The update has to get past it.
+$linked = (New-Item (Join-Path $env:LOCALAPPDATA 'og-trial-link') -ItemType Directory).FullName
+$null = New-Item (Join-Path $linked 'claude-trial.exe') -ItemType HardLink -Target (Join-Path $installed 'current/cli/omnigraft.exe')
+$start = [Diagnostics.ProcessStartInfo]::new((Join-Path $linked 'claude-trial.exe'), 'mcp')
+$start.RedirectStandardInput = $start.RedirectStandardOutput = $start.CreateNoWindow = $true
+$start.Environment['OMNIGRAFT_HOME'] = $linked
+$running = [Diagnostics.Process]::Start($start)
+Start-Sleep 3
+if ($running.HasExited) { throw 'The second name of omnigraft.exe did not run.' }
 Invoke-Program $update @('--silent', 'apply', '--norestart', '--package', "`"$package`"")
 Wait-Installed $Version
 Test-Copy (Join-Path $installed 'current') $Version "updated-from-$old"
+if ($running.HasExited) { throw 'The update ended a short command that ran.' }
+$running.StandardInput.Close()
+if (-not $running.WaitForExit(20000)) { $running.Kill() }
+Remove-Item $linked -Recurse -Force
 Stop-App
 
-Invoke-Program $update @('--silent', 'uninstall')
-# The folder itself goes a few seconds after the program has ended, and would take a new installation with it.
-foreach ($attempt in 1..60) { if (-not (Test-Path $installed)) { break }; Start-Sleep 1 }
-if (Test-Path $installed) { throw "OmniGraft was removed, but left $((Get-ChildItem $installed -Recurse -Name) -join ', ')." }
-Write-Host "Removed after $attempt seconds."
+& (Join-Path $PSScriptRoot 'try-short-commands.ps1') (Join-Path $installed 'current/cli/omnigraft.exe') (Join-Path $env:LOCALAPPDATA 'og-trial') {
+    Invoke-Program $update @('--silent', 'uninstall')
+    # The folder itself goes a few seconds after the program has ended, and would take a new installation with it.
+    foreach ($attempt in 1..60) { if (-not (Test-Path $installed)) { break }; Start-Sleep 1 }
+    if (Test-Path $installed) { throw "OmniGraft was removed, but left $((Get-ChildItem $installed -Recurse -Name) -join ', ')." }
+    Write-Host "Removed after $attempt seconds."
+}
 
 Invoke-Program (Join-Path $Release "OmniGraft-$Version-win-x64-Setup.exe") @('--silent')
 Wait-Installed $Version

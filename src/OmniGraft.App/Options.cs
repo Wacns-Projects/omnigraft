@@ -23,7 +23,7 @@ internal sealed record Options
     private static readonly string[] Views =
     [
         "panel", "account", "settings", "settings-search", "settings-nothing", "settings-found", "window-settings", "palette", "palette-typed", "palette-nothing", "keys", "agent-settings", "limit-settings", "usage-settings", "tray-settings", "tray-accounts", "sound-settings", "storage", "storage-end", "storage-measuring", "storage-stopped", "storage-failed", "storage-result", "many-storage", "caches", "mini", "mini-limits", "alert-settings", "alert-levels", "alert-command", "dictation-settings", "dictation-setup", "dictation", "dictation-late", "dictation-words", "details", "details-broken", "browser", "remove", "tokens", "tokens-plans", "tokens-limits", "tokens-activity", "prices", "folders", "signins", "browser-signin", "code-signin", "claude-signin", "export-accounts", "import-accounts", "picture",
-        "terminal-settings", "terminal-gone", "account-terminal-gone", "terminal-folder", "start-options", "start-options-warning", "start-options-wrong", "start-options-newer", "start-options-pasted",
+        "terminal-settings", "terminal-gone", "account-terminal-gone", "terminal-folder", "short", "short-path", "short-none", "short-problem", "short-other", "short-missing", "start-options", "start-options-warning", "start-options-wrong", "start-options-newer", "start-options-pasted",
         "news", "limits", "limit", "subscriptions", "commands", "chats", "chat", "helpers", "agents", "answers", "ask", "ask-codex", "ask-question",
         "ask-plan", "claude-update", "claude-closed", "faults", "ask-usage", "ask-usage-space",
         "many", "many-cards", "many-lines", "many-drag", "many-cards-drag", "many-tag", "many-sorted", "many-details", "many-account",

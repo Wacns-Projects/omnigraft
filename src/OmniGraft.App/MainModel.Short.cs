@@ -1,0 +1,34 @@
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// The short command and the project folders of an account. Each change returns what is wrong, or nothing.
+internal sealed partial class MainModel
+{
+    public Task<ShortLook> ShortOfAsync(AccountRow row) => Task.Run(() => backend.ShortOf(row.Account));
+    /// <param name="shown">The word that the person saw.</param>
+    public Task<string?> SetShortAsync(AccountRow row, string? word, string shown) => TryAsync(() => backend.SetShort(row.Account, word, shown), "The short command couldn’t be changed.");
+    public Task<ShortLook> ItselfShortAsync() => Task.Run(backend.ItselfShort);
+    public Task<string?> SetItselfShortAsync(bool on) => TryAsync(() => backend.SetItselfShort(on), "The word omnigraft couldn’t be changed.");
+    public Task<string?> AddShortsToPathAsync() => TryAsync(backend.AddShortsToPath, "The PATH couldn’t be changed.");
+    /// With the names of the other accounts that it was tied to until now.
+    public async Task<(string? Problem, IReadOnlyList<string> From)> TieProjectAsync(AccountRow row, string folder)
+    {
+        IReadOnlyList<string> from = [];
+        return (await TryAsync(() => from = backend.TieProject(row.Account, folder), "The folder couldn’t be tied to this account."), from);
+    }
+    public Task<string?> UntieProjectAsync(AccountRow row, string folder) => TryAsync(() => { if (!backend.UntieProject(row.Account, folder)) throw new GraftException($"{folder} was untied meanwhile."); }, "The folder couldn’t be untied.");
+
+    /// The folders of this account with what is wrong with each, and which of the others are tied to another account.
+    public Task<(IReadOnlyList<(string Folder, string? Problem)> Own, IReadOnlyDictionary<string, string> Others)> TiedFoldersAsync(AccountRow row, IReadOnlyList<string> others) => Task.Run(() =>
+        ((IReadOnlyList<(string, string?)>)[.. backend.Projects().Where(p => IsOf(p, row.Account)).Select(p => (p.Folder, backend.FolderProblem(p.Folder)))],
+            (IReadOnlyDictionary<string, string>)others.Distinct().Select(f => (Folder: f, Tied: backend.ProjectAt(row.Provider, f))).Where(f => f.Tied is not null && !IsOf(f.Tied, row.Account)).ToDictionary(f => f.Folder, f => f.Tied!.Name)));
+
+    private static bool IsOf(ProjectFolder project, Account account) => project.App == account.Provider && project.Account is { } its && its.Created == account.Created && its.DataDir == account.DataDir;
+
+    private static async Task<string?> TryAsync(Action change, string failed)
+    {
+        try { await Task.Run(change); return null; }
+        catch (Exception e) { return Problem.Describe(e, failed); }
+    }
+}

@@ -75,6 +75,7 @@ internal partial class AccountsPage : AppPage
         new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
         new("Account", "\uE8EC", _ => "Ta_gs and note…", _ => true, r => new DetailsDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE713", _ => "Terminal _options…", r => r.OpensApart, r => new StartDialog(Host, model, r).ShowDialog()),
+        new("Account", "\uE943", _ => "S_hort command and project folders…", r => r.OpensApart, r => new ShortDialog(Host, model, r).ShowDialog()),
         new("Account", "\uE8AC", _ => "Re_name…", r => r.IsExtra, r => NameDialog.Rename(Host, model, r).ShowDialog()),
         new("Arrange", "\uE74A", _ => "Move _up", r => r.ShowsMove, async r => await MoveAsync(r, up: true)) { Keys = "Alt+Up" },
         new("Arrange", "\uE74B", _ => "Move do_wn", r => r.ShowsMove, async r => await MoveAsync(r, up: false)) { Keys = "Alt+Down" },

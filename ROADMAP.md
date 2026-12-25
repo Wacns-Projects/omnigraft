@@ -56,9 +56,10 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.1 | Your terminal | Done |
 | 0.7.2 | Space on the disk | Done |
 | 0.7.3 | Find it by typing | Done |
+| 0.7.4 | Accounts from any terminal | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 49 |
+| 0.7 | Account care and moving to another PC | 46 |
 | 0.8 | The app itself | 40 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
@@ -439,6 +440,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Choose to start hidden or with the window**: Decide whether signing in to Windows opens the window or only the icon near the clock.
 - [x] **Remember the last view and window position**: The window reopens where you left it, with the same page and filter of accounts.
 
+## 0.7.4: Accounts from any terminal
+
+- [x] **Short command for each account**: Lets you type something like claude-work to start that account from any terminal. `omnigraft` itself can be made known too.
+- [x] **Tie a project folder to an account**: `omnigraft run` without a name uses the account of the folder you are in. Plain `claude` and `codex` don’t change.
+- [x] **Tags, notes and order from the command line**: Sets the tags, note and place of an account by typing a command.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -502,11 +509,8 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
 - [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
 - [ ] **Clean up OmniGraft's own files**: Shows and removes copies and logs that OmniGraft itself keeps, under Settings > Storage.
-- [ ] **Short command for each account**: Lets you type something like claude-work to start that account from any terminal.
-- [ ] **Tie a project folder to an account**: Always uses the right account when you work in a certain folder.
 - [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.
 - [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
-- [ ] **Tags, notes and order from the command line**: Sets the tags, note and place of an account by typing a command.
 - [ ] **Default account** *(partly there)*: Shows the login each app uses by itself, and lets you choose which account opens when you name none.
 - [ ] **Show which saved account the usual app uses** *(partly there)*: Marks the account your normal app or command is signed in to and notices when it changes.
 - [ ] **Add logins already on this PC**: Finds or saves the accounts already signed in to the apps, so you need not sign in again.

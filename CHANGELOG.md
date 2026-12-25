@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.4
+
+- Start an account from any terminal with a short command such as `claude-work`: choose the word under **Short command and project folders…** in the account’s menu, or with `omnigraft alias`.
+  OmniGraft asks before it adds its folder for these to your PATH, and takes it out with the last short command. `omnigraft` itself can be made known in the same way.
+- Tie a project folder to an account: in it and in all folders below, `omnigraft run claude` uses that account when you name none. When the folder was tied to another account before, OmniGraft names it.
+  Put `--` before options for the command itself: `omnigraft run codex -- exec "..."`.
+- `omnigraft tags`, `note` and `move` set the tags, the note and the place of an account.
+- An update waits for short commands that are running, and says which one it is.
+- Fixed: saving **Tags and note** no longer overwrites what a command changed meanwhile.
+
 ## 0.7.3
 
 - Search the settings: type a word at the top of **Settings**, such as "dark" or "sound", and go straight to the setting.
