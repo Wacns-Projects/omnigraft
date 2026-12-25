@@ -256,6 +256,10 @@ internal partial interface IBackend
     Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel);
     bool Metered { get; }
     Task DownloadUpdate(Action<int> progress, CancellationToken cancel);
+    /// Whether the version that was found last lies here whole, with the contents that are offered now. Deletes anything else that waits to be installed.
+    bool HasUpdate();
+    /// Deletes what was downloaded and isn't installed yet.
+    void DropUpdate();
     void InstallUpdateAfterExit();
 }
 
@@ -572,6 +576,8 @@ internal sealed partial class LiveBackend : IBackend
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => ServiceStatus.ReadAsync(app, cancel, throwsOffline: true);
     public bool Metered => Updates.IsMetered();
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
+    public bool HasUpdate() => updates.HasDownload();
+    public void DropUpdate() => updates.Drop();
     public void InstallUpdateAfterExit() => updates.InstallAfterExit();
 
     private LastFigures Last { get; } = new(AccountStore.DefaultRoot);

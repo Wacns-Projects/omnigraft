@@ -326,7 +326,7 @@ internal sealed partial class FakeBackend : IBackend
     public bool Metered { get; set; }
     public int Downloads { get; private set; }
     public int UpdateChecks { get; private set; }
-    public bool Installing { get; private set; }
+    public bool Installing { get; set; }
     public int Looks { get; private set; }
     /// Null for a page that can't be read.
     public IReadOnlyList<ServiceFault>? Faults { get; set; } = [];
@@ -334,12 +334,43 @@ internal sealed partial class FakeBackend : IBackend
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) { lock (FaultReads) FaultReads.Add(app); return FaultsError is { } error ? Task.FromException<IReadOnlyList<ServiceFault>?>(error) : Task.FromResult(Faults); }
     public Exception? FaultsError { get; set; }
     public Task<string?> NewestVersion() { Looks++; return Task.FromResult(NewVersion); }
-    public Task<string?> FindUpdate() { UpdateChecks++; return CheckAnswer?.Task ?? Task.FromResult(NewVersion); }
+    public async Task<string?> FindUpdate()
+    {
+        UpdateChecks++;
+        var found = CheckAnswer is { } answer ? await answer.Task : NewVersion;
+        lastAnswer = (found, Published);
+        return found;
+    }
+    /// As in Updates, what is here is only ever compared with the last answer, not with what is out by now.
+    private (string? Version, int Published) lastAnswer;
     public TaskCompletionSource<string?>? CheckAnswer { get; set; }
-    public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => ++Downloads > 0 && UpdateProblem is { } e ? Task.FromException(e) : Task.CompletedTask;
+    /// Holds a download until it is set or cancelled.
+    public TaskCompletionSource? DownloadEnds { get; set; }
+    /// As one that came to its end just before it was cancelled.
+    public bool IgnoresCancel { get; set; }
+    public int Dropped { get; private set; }
+    public void DropUpdate() { Dropped++; OnDisk = null; }
+    /// Goes up when a version is published again with other contents.
+    public int Published { get; set; }
+    /// The package that waits to be installed.
+    public (string? Version, int Published)? OnDisk { get; set; }
+    public bool HasUpdate() { if (lastAnswer.Version is null || OnDisk != lastAnswer) OnDisk = null; return OnDisk is not null; }
+    public async Task DownloadUpdate(Action<int> progress, CancellationToken cancel)
+    {
+        Downloads++;
+        if (UpdateProblem is { } e) throw e;
+        if (DownloadEnds is { } ends)
+        {
+            progress(40);
+            await ends.Task.WaitAsync(IgnoresCancel ? default : cancel);
+        }
+        OnDisk = lastAnswer;
+    }
     /// Runs on another thread.
     public Action? Preparing { get; set; }
-    public void InstallUpdateAfterExit() { Preparing?.Invoke(); if (InstallProblem is { } e) throw e; Installing = true; }
+    /// What was handed to the installer.
+    public (string? Version, int Published)? Applied { get; private set; }
+    public void InstallUpdateAfterExit() { Preparing?.Invoke(); if (InstallProblem is { } e) throw e; (Installing, Applied) = (true, OnDisk); }
     public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
     public Func<string, string?, IReadOnlyList<AccountOffer>> LookingAtFile { get; set; } = (_, _) => [];
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => LookingAtFile(file, password);

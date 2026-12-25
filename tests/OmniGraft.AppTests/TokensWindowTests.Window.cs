@@ -276,6 +276,27 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("9.1.0")]
+    public void The_window_comes_back_when_the_update_it_was_closed_for_is_not_installed(string? now) => OnWindowThread(async () =>
+    {
+        var backend = new FakeBackend { NewVersion = "9.0.0" };
+        var model = new MainModel(backend) { QuitOnClose = true };
+        await model.LoadAsync();
+        await model.CheckForUpdateAsync();
+        var window = Unshown(model);
+        var keeper = new WindowKeeper(window, model);
+        keeper.Show();
+        backend.CheckAnswer = new();
+        var update = model.UpdateAsync();
+        Assert.Equal((true, false), (keeper.Close(), window.IsVisible));
+        backend.CheckAnswer.SetResult(now);
+        await update.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal((true, false), (window.IsVisible, backend.Installing));
+        window.Close();
+    });
+
+    [Theory]
     [InlineData(false, false, true)]
     [InlineData(false, true, true)]
     [InlineData(true, false, false)]

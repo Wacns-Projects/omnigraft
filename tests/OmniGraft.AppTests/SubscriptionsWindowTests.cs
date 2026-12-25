@@ -235,7 +235,7 @@ public sealed partial class TokensWindowTests
             // Without enough room they keep their size and are cut off by the panel around them.
             Assert.All(Inside<ListBoxItem>(window.Menu), i => Assert.InRange(i.TransformToAncestor(window.Menu).Transform(new(i.ActualWidth, 0)).X, 1, window.Menu.ActualWidth + 0.5));
             var panel = window.UpdateButtons;
-            Assert.All(panel.Children.OfType<FrameworkElement>(), b => Assert.InRange(b.TransformToAncestor(panel).Transform(new(b.ActualWidth, 0)).X, 1, panel.ActualWidth + 0.5));
+            Assert.All(panel.Children.OfType<FrameworkElement>().Where(b => b.IsVisible), b => Assert.InRange(b.TransformToAncestor(panel).Transform(new(b.ActualWidth, 0)).X, 1, panel.ActualWidth + 0.5));
             foreach (var one in buttons)
             {
                 Assert.InRange(one.Right, 0, root.ActualWidth + 0.5);

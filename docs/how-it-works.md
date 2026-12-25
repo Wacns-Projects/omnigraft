@@ -228,6 +228,24 @@ From that log it uses only the time, the kind of entry and whether it is about C
 
 The version under the Claude heading comes from Windows' list of installed apps. OmniGraft asks no server for it.
 
+## Updates of OmniGraft
+
+The installed app looks at the releases on GitHub. The portable copy doesn't update itself, and neither offers nor skips a version, as it shares its settings with the installed one.
+
+- **How often** is up to you, under **Settings > Windows and updates > Check for updates**. Without a choice, it checks at each start and every 12 hours, and looks every 15 minutes at one small file that names the newest version.
+  **Once a day** and **Once a week** count from the last answer, also over a restart, and ask nothing in between. A check without an answer is tried again after 15 minutes.
+  A time in `settings.json` that is still to come, as after a wrong clock, doesn't count. **Only when I ask** leaves it to the button.
+  A version that was found and is neither installed nor skipped is offered again at each start, whatever you chose, and nobody is asked for that.
+- **Before every install OmniGraft asks GitHub anew**, when you choose **Install and restart** or **Restart now**, because the version can be withdrawn, replaced or have a successor since the last check. What is there already isn't downloaded again.
+  If another version is out by then, nothing is installed: it is offered in place of the first, with its own **What's new** and **Skip this version**, and waits for you to choose it. The same version with other contents is downloaded again and installed.
+  Without an answer from GitHub, a download that is there and fits the last answer since OmniGraft started is still installed.
+- **Cancel download** stops it at once and deletes the part that was there. The version is offered again in the same place, and OmniGraft doesn't begin that download again by itself until it is restarted.
+- **A download only counts when it is whole**: its checksum must fit what the release has now. That is looked at after each check, also the one before it is installed. One that was cut off, damaged, withdrawn or published again with other contents is deleted.
+- **The buttons take each other's place**, so for one second after a change a press there does nothing. A double click on **Cancel download** therefore can't install. The keyboard is never moved to the button that installs, but to the text beside it, one Tab before.
+- **Skip this version** leaves that one version alone: it isn't offered, downloaded or told of again, and the next one is. If it was downloaded already and waited for the restart, the download is deleted. Below the menu it then says which version you skipped, with **Offer it again**.
+  A check by hand says that the version is out and that you skipped it.
+- **Nothing is installed by itself.** That happens when you choose **Restart now** or **Install and restart**.
+
 ## ChatGPT's sandbox
 
 ChatGPT can run commands as two restricted Windows users, `CodexSandboxOffline` and

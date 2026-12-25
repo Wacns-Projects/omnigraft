@@ -116,6 +116,7 @@ internal sealed class WindowKeeper
         model.PropertyChanged += (_, e) => { if (e.PropertyName is "" && wasShown) StandInTaskbar(); };
         // Hidden, nobody would see why there is no new version.
         model.UpdateAnswered += () => { if (endsAfterUpdate && model.UpdateFailed) Show(); };
+        model.UpdateStopped += () => { if (endsAfterUpdate) Show(); };
     }
 
     /// Whether the icon by the clock is there to click.

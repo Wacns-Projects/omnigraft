@@ -96,6 +96,16 @@ internal sealed class Settings
     public bool ShowFaults { get; set; } = true;
     public bool CheckForUpdates { get; set; } = true;
     public bool DownloadUpdates { get; set; } = true;
+    public const int OnlyWhenAsked = -1;
+    /// Days between two checks for a new version. 0 is at each start and every few minutes. Whether there are any at all is CheckForUpdates.
+    public static readonly int[] UpdateChoices = [0, 1, 7];
+    public int UpdatesEvery { get; set; }
+    /// When GitHub answered last.
+    public DateTimeOffset? UpdatesChecked { get; set; }
+    /// The newer version of that answer, unless it was skipped. It is offered at each start without asking anybody, until it is installed. "" for none.
+    public string FoundVersion { get; set; } = "";
+    /// The version that the person doesn't want. "" for none.
+    public string SkippedVersion { get; set; } = "";
     public bool ToldAboutTray { get; set; }
     /// The X ends OmniGraft instead of hiding its window.
     public bool QuitOnClose { get; set; }
@@ -208,6 +218,9 @@ internal sealed class Settings
         settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.TrayStyle)) settings.TrayStyle = TrayStyle.Number;
         settings.Installing ??= "";
+        settings.SkippedVersion ??= "";
+        settings.FoundVersion ??= "";
+        if (!UpdateChoices.Contains(settings.UpdatesEvery)) settings.UpdatesEvery = 0;
         settings.AgentSound ??= "";
         settings.WarnOfWords ??= "";
         settings.OwnLevels = (settings.OwnLevels ?? []).Where(l => l is { Account: not null } && Levels.Choices.Contains(l.Below)).ToList();

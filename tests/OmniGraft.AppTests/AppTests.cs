@@ -1514,7 +1514,7 @@ public class AppTests
         Assert.Equal((false, model.UpdateOffer), (model.UpdateFailed, model.UpdateStatus));
         Assert.False(Start().UpdateFailed);
 
-        backend.LoadSettings().Installing = MainModel.VersionNumber;
+        backend.LoadSettings().Installing = backend.LoadSettings().FoundVersion = MainModel.VersionNumber;
         Assert.Equal((false, MainModel.Version, ""), (Start() is var m ? m.UpdateFailed : true, m.UpdateStatus, backend.LoadSettings().Installing));
     }
 

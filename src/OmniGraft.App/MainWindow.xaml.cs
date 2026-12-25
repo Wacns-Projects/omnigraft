@@ -71,6 +71,7 @@ internal partial class MainWindow : Window
         StateChanged += (_, _) => LookIfShown();
         model.MessageShown += () => Announce(MessageText);
         model.UpdateAnswered += () => Announce(UpdateText);
+        FollowUpdates();
         model.WithheldShown += SayWithheld;
         model.NamesChanged += NamesChanged;
         FollowLook();
@@ -419,8 +420,6 @@ internal partial class MainWindow : Window
         foreach (var page in pages.Values) page.NamesChanged();
     }
 
-    private async void CheckForUpdate(object sender, RoutedEventArgs e) => await model.CheckForUpdateAsync(asked: true);
-    private async void Update(object sender, RoutedEventArgs e) => await model.UpdateAsync();
     private void Dismiss(object sender, RoutedEventArgs e) => model.Say("");
 }
 

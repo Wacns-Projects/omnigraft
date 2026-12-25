@@ -65,6 +65,9 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
         return true;
     }
 
+    /// What was held under one of these titles is no news any more.
+    public void Drop(params string[] titles) => brief.RemoveAll(h => titles.Contains(h.Title));
+
     /// Where to read more about what Next gave last. Accounts when that is about several things.
     public Place NextWasAbout { get; private set; }
     /// Writes its text again, with the names of accounts as they are by then.

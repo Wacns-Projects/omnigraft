@@ -475,7 +475,7 @@ internal static class Screenshot
     internal static DemoBackend Backend(string? view)
     {
         (view, var more) = Split(view);
-        var backend = new DemoBackend { HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
+        var backend = new DemoBackend { HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : "", StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
         backend.HasNotices = view is not ("past-empty" or "past-off");
@@ -491,6 +491,20 @@ internal static class Screenshot
         else model.ClaudeUpdates.Show(DemoBackend.Newest, extra.Where(r => r.IsOpen == true).Select(r => r.Account).ToList(), [], new(Account.Default(Provider.Claude), new(1, model.Now, null)));
     }
 
+    /// Beside the button for updates, on every page: "main+update-loading".
+    private static async Task ShowNewVersion(MainModel model, string[] more)
+    {
+        if (!more.Any(m => m.StartsWith("update"))) return;
+        model.DownloadsUpdates = more.Contains("update-loading") || more.Contains("update-cancelled");
+        var check = model.CheckForUpdateAsync(asked: true);
+        while (model.DownloadsUpdates && !model.UpdateOffer.EndsWith('%')) await Task.Delay(20);
+        if (more.Contains("update-loading")) return;
+        model.CancelDownload();
+        await check;
+        if (more.Contains("update-skipped")) model.SkipUpdate();
+        if (more.Contains("update-skipped-later")) { model.SkipUpdate(); model.SayUpdate(""); }
+    }
+
     public static async Task Take(MainModel model, string path, string? view, System.Windows.Size? size = null)
     {
         (view, var more) = Split(view);
@@ -502,6 +516,7 @@ internal static class Screenshot
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
         Example(model, more);
+        await ShowNewVersion(model, more);
         if (view == "claude-hidden") model.Show(Provider.Claude, false);
         // After a click on a notification whose details were hidden.
         if (view == "past-hidden-many") for (var i = 1; i <= 21; i++) model.Withhold("ChatGPT has finished", $"Report {i} of the month");

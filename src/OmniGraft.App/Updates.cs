@@ -1,10 +1,13 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
 using OmniGraft.Core;
 using Velopack;
+using Velopack.Exceptions;
 using Velopack.Locators;
 using Velopack.Sources;
 
@@ -17,12 +20,16 @@ internal sealed class StillRunsException(string word) : GraftException(Text($"Th
     public string Shown => HiddenNames.Hides && word != ShortCommands.Itself ? Text("A short command") : Message;
 }
 
+/// <summary>GitHub gave no answer, so nothing is known about what is out now.</summary>
+internal sealed class NoConnectionException(string message) : GraftException(message);
+
 /// <summary>New versions, from the releases of the project on GitHub. Nothing about the person or their accounts is sent.</summary>
 /// <param name="shorts">The short commands that run now, with their processes.</param>
-internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null)
+/// <param name="source">Only for tests.</param>
+internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null, IUpdateSource? source = null)
 {
     public const string Project = "https://github.com/Wacns-Projects/omnigraft";
-    private readonly Lazy<UpdateManager> manager = new(() => new(new GithubSource(Project, null, prerelease: false), null, locator));
+    private readonly Lazy<UpdateManager> manager = new(() => new(source ?? new GithubSource(Project, null, prerelease: false), null, locator));
     private UpdateInfo? found;
 
     public bool IsInstalled => manager.Value.IsInstalled;
@@ -33,7 +40,8 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
         if (!IsInstalled)
             throw new GraftException($"This copy wasn't installed, so it can't update itself. New versions are at {Project}/releases.");
         try { found = await manager.Value.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromMinutes(1)); }
-        catch (Exception e) when (IsConnection(e)) { throw new GraftException("GitHub couldn't be reached to check for updates. Try again later."); }
+        catch (Exception e) when (IsGone(e)) { throw new GraftException("GitHub has no list of versions at the moment. Try again later."); }
+        catch (Exception e) when (IsConnection(e)) { throw new NoConnectionException("GitHub couldn't be reached to check for updates. Try again later."); }
         return found?.TargetFullRelease.Version.ToString();
     }
 
@@ -62,8 +70,59 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     public async Task DownloadAsync(Action<int> progress, CancellationToken cancel)
     {
         var update = found ?? throw new GraftException("Check for updates first.");
+        // Velopack takes a file with this name for the whole package, whatever is in it.
+        if (!HasDownload() && File.Exists(FileOf(update))) throw new GraftException("An older download of this version couldn't be deleted. Restart the PC, then try again.");
         try { await manager.Value.DownloadUpdatesAsync(update, progress, cancel); }
+        catch (Exception) when (cancel.IsCancellationRequested) { throw new OperationCanceledException(cancel); }
+        catch (Exception e) when (IsGone(e)) { throw new GraftException($"OmniGraft {update.TargetFullRelease.Version} can't be downloaded any more. Try again to see what is out now."); }
+        catch (ChecksumFailedException)
+        {
+            Drop();
+            throw new GraftException($"The download of OmniGraft {update.TargetFullRelease.Version} isn't what was published. It was deleted. Try again to see what is out now.");
+        }
         catch (Exception e) when (IsConnection(e)) { throw new GraftException("The update couldn't be downloaded. Check your connection, then try again."); }
+    }
+
+    private IVelopackLocator Place => locator ?? VelopackLocator.Current;
+    private string FileOf(UpdateInfo update) => Path.Combine(Place.PackagesDir ?? "", Path.GetFileName(update.TargetFullRelease.FileName));
+
+    /// Whether the version that was found last lies here whole, with the contents that are offered now. Anything else that waits to be
+    /// installed was withdrawn, replaced or damaged, and is deleted.
+    public bool HasDownload()
+    {
+        var file = found is null ? null : FileOf(found);
+        if (file is not null && !IsAsOffered(file, found!.TargetFullRelease)) file = null;
+        DeleteWaiting(except: file);
+        return file is not null;
+    }
+
+    /// By the same checksums as Velopack after a download.
+    private static bool IsAsOffered(string file, VelopackAsset offered)
+    {
+        try
+        {
+            using var its = File.OpenRead(file);
+            if (its.Length != offered.Size) return false;
+            var (sum, wanted) = string.IsNullOrEmpty(offered.SHA256) ? (SHA1.HashData(its), offered.SHA1) : (SHA256.HashData(its), offered.SHA256);
+            return Convert.ToHexString(sum).Equals(wanted, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// Deletes what was downloaded and isn't installed yet.
+    public void Drop() => DeleteWaiting(except: null);
+
+    /// Never the package of the running version, which Velopack needs, or one before it. A file that can't be deleted now does no harm:
+    /// nothing installs it by itself, and the next download looks at it again.
+    private void DeleteWaiting(string? except)
+    {
+        if (!IsInstalled || Place is not { PackagesDir: { } folder, CurrentlyInstalledVersion: { } runs }) return;
+        var here = Place.GetLocalPackages().ToLookup(p => p.Version > runs, p => Path.Combine(folder, Path.GetFileName(p.FileName)));
+        // One that is damaged isn't among them, as its version can't be read.
+        var waiting = here[true].Concat(found is null ? [] : [FileOf(found)]).Except(here[false], StringComparer.OrdinalIgnoreCase);
+        foreach (var file in waiting.SelectMany(f => new[] { f, f + ".partial" }))
+            try { if (!file.Equals(except, StringComparison.OrdinalIgnoreCase)) File.Delete(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// Waits for this program to end, installs the update and opens it again, or the old version if that fails. Without the
@@ -126,6 +185,8 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     [ComImport, Guid("DCB00008-570F-4A9B-8D69-199FDBA5723B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface INetworkCostManager { void GetCost(out uint cost, nint address); }
 
+    /// GitHub answered, and it isn't there.
+    private static bool IsGone(Exception e) => e is HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.Gone };
     private static bool IsConnection(Exception e) => e is HttpRequestException or HttpIOException or TimeoutException
         or IOException { InnerException: SocketException } or TaskCanceledException { InnerException: TimeoutException };
 }
