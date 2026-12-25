@@ -19,5 +19,8 @@
         <ComboBoxItem Content="Compact, one limit each" Tag="{x:Static local:PanelSize.Compact}" />
       </ComboBox>
     </local:SettingLine>
+    <local:SettingLine Text="Menu of the icon" Note="What a right-click on the icon shows, and in what order" Words="tray context hide show items reorder order move">
+      <Button x:Name="MenuButton" Content="Choose…" Click="ChooseMenu" AutomationProperties.Name="Choose what the menu of the icon by the clock has" />
+    </local:SettingLine>
   </StackPanel>
 </UserControl>

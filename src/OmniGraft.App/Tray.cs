@@ -200,17 +200,50 @@ internal sealed class Tray : IDisposable
     {
         foreach (var old in items.Cast<Forms.ToolStripItem>().ToList()) old.Dispose();
         items.Clear();
-        items.Add("Show OmniGraft", null, (_, _) => show());
-        items.Add(new Forms.ToolStripMenuItem("Mini window", null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
-        // Nothing else brings the keyboard there.
-        if (model.GoToRings is { } go) items.Add("Go to the rings", null, (_, _) => go());
-        // Here too, as it is wanted just before a screen is shared, whatever window is open.
-        items.Add(new Forms.ToolStripMenuItem("Hide names and emails", null, (_, _) => model.HideNames = !model.HideNames) { Checked = model.HideNames });
-        // The bar can only be clicked, so what it offers is here for the keyboard too.
-        if (model.Dictation.CanCancel) items.Add("Cancel dictation", null, (_, _) => model.Dictation.Cancel());
-        if (model.Dictation.HasWords) items.Add("Copy dictated words", null, (_, _) => model.Dictation.CopyWords());
-        items.Add(new Forms.ToolStripSeparator());
-        if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem("The account list can’t be read") { Enabled = false });
+        // A line stands on either side of the accounts, also while they are hidden, and never at an end or beside another.
+        void Line() { if (items.Count > 0 && items[^1] is not Forms.ToolStripSeparator) items.Add(new Forms.ToolStripSeparator()); }
+        foreach (var item in TrayMenu.Order(model.Settings))
+        {
+            var has = TrayMenu.Has(model.Settings, item);
+            var label = TrayMenu.Label(item);
+            switch (item)
+            {
+                case TrayItem.Open: items.Add(label, null, (_, _) => show()); break;
+                case TrayItem.Mini:
+                    if (has) items.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => model.ShowMini = !model.ShowMini) { Checked = model.ShowMini });
+                    if (model.TrayHasRings) items.Add("Go to the rings", null, (_, _) => model.GoToRings?.Invoke());
+                    break;
+                // Here too, as it is wanted just before a screen is shared, whatever window is open.
+                case TrayItem.Names when has: items.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => model.HideNames = !model.HideNames) { Checked = model.HideNames }); break;
+                // The bar can only be clicked, so what it offers is here for the keyboard too.
+                case TrayItem.Dictation:
+                    if (model.Dictation.CanCancel) items.Add("Cancel dictation", null, (_, _) => model.Dictation.Cancel());
+                    if (model.Dictation.HasWords) items.Add("Copy dictated words", null, (_, _) => model.Dictation.CopyWords());
+                    break;
+                case TrayItem.Accounts:
+                    Line();
+                    if (model.LoadError.Length > 0) items.Add(new Forms.ToolStripMenuItem("The account list can’t be read") { Enabled = false });
+                    if (has) AddAccounts(items, model);
+                    Line();
+                    break;
+                case TrayItem.Refresh when has: items.Add(label, null, async (_, _) => await model.RefreshAsync(asked: true)); break;
+                case TrayItem.StartWithWindows when has:
+                    items.Add(new Forms.ToolStripMenuItem(label, null, (_, _) => model.StartsWithWindows = !model.StartsWithWindows) { Checked = model.StartsWithWindows });
+                    break;
+                case TrayItem.Updates:
+                    if (model.UpdateIsReady) items.Add("Restart to update", null, async (_, _) => { show(); await model.UpdateAsync(); });
+                    else if (has) items.Add(label, null, async (_, _) => { show(); await model.CheckForUpdateAsync(asked: true); });
+                    break;
+                case TrayItem.Quit: items.Add(label, null, (_, _) => quit()); break;
+            }
+        }
+        if (items[^1] is not Forms.ToolStripSeparator last) return;
+        items.Remove(last);
+        last.Dispose();
+    }
+
+    private static void AddAccounts(Forms.ToolStripItemCollection items, MainModel model)
+    {
         foreach (var group in model.Groups.Where(g => g.HasRows))
         {
             items.Add(new Forms.ToolStripMenuItem(group.Installed ? group.Label : $"{group.Label} (not installed)") { Enabled = false });
@@ -220,16 +253,6 @@ internal sealed class Tray : IDisposable
                     Enabled = group.Installed && row.CanOpen, AccessibleName = $"{(row.CanOpen ? "Open " : "")}{row.FullName}, {row.TrayText}",
                 });
         }
-        items.Add(new Forms.ToolStripSeparator());
-        items.Add("Refresh", null, async (_, _) => await model.RefreshAsync(asked: true));
-        items.Add(new Forms.ToolStripMenuItem("Start with Windows", null, (_, _) => model.StartsWithWindows = !model.StartsWithWindows)
-        {
-            Checked = model.StartsWithWindows,
-        });
-        if (model.UpdateIsReady)
-            items.Add("Restart to update", null, async (_, _) => { show(); await model.UpdateAsync(); });
-        else items.Add("Check for updates", null, async (_, _) => { show(); await model.CheckForUpdateAsync(asked: true); });
-        items.Add("Quit", null, (_, _) => quit());
     }
 
     public void Dispose()

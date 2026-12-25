@@ -138,6 +138,9 @@ internal sealed class Settings
     /// The pages of the menu by name: all of them in the person's order, or none for the original one, and those hidden from the menu. MenuPages reads both.
     public List<string> PageOrder { get; set; } = [];
     public List<string> HiddenPages { get; set; } = [];
+    /// The same for the menu of the icon by the clock. TrayMenu reads both.
+    public List<string> TrayMenuOrder { get; set; } = [];
+    public List<string> HiddenTrayItems { get; set; } = [];
     /// The panel by the clock.
     public PanelGrouping PanelGrouping { get; set; }
     public PanelSize PanelSize { get; set; }
@@ -239,6 +242,8 @@ internal sealed class Settings
         if (!Enum.IsDefined(settings.GroupChats)) settings.GroupChats = GroupBy.Date;
         settings.PageOrder = (settings.PageOrder ?? []).Where(p => p is { Length: > 0 }).Distinct().ToList();
         settings.HiddenPages = (settings.HiddenPages ?? []).Where(p => p is { Length: > 0 }).Distinct().ToList();
+        settings.TrayMenuOrder = (settings.TrayMenuOrder ?? []).Where(i => i is { Length: > 0 }).Distinct().ToList();
+        settings.HiddenTrayItems = (settings.HiddenTrayItems ?? []).Where(i => i is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.PanelGrouping)) settings.PanelGrouping = PanelGrouping.App;
         if (!Enum.IsDefined(settings.PanelSize)) settings.PanelSize = PanelSize.Roomy;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;

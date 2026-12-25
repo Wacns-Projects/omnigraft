@@ -84,7 +84,7 @@
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
           </local:SettingCard>
           <local:SettingCard x:Name="MiniCard" Heading="Mini window">
-            <local:SettingLine Text="Keep limits on screen" Words="mini small window widget overlay always on top floating" Note="Also in the menu of the icon by the clock">
+            <local:SettingLine Text="Keep limits on screen" Words="mini small window widget overlay always on top floating" Note="{Binding MiniNote, Mode=OneWay}">
               <CheckBox x:Name="MiniChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowMini}" />
             </local:SettingLine>
             <local:SettingLine Text="Show the mini window as" Words="edge panel ring circle gauge side sidebar dock" Note="At the edge, each account has a ring for its lowest limit">

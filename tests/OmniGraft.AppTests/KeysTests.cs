@@ -1398,6 +1398,32 @@ public sealed class KeysTests : IDisposable
     });
 
     [Fact]
+    public void With_the_mini_window_hidden_from_the_menu_the_line_of_the_rings_follows_the_key_too() => OnWindowThread(async () =>
+    {
+        const string Give = "Give them the keyboard", InMenu = Give + ". Go to the rings is also in the menu of the icon by the clock";
+        foreach (var hasKey in new[] { true, false })
+        {
+            var model = new MainModel(new DemoBackend()) { GoToRings = () => { } };
+            await model.LoadAsync();
+            model.ShowTrayItem(TrayItem.Mini, false);
+            if (!hasKey) model.Keys.TakeAway(KeyAction.Palette);
+            var dialog = Shown(new KeysDialog(model));
+            (string, string) Line() { var line = Inside<SettingLine>(dialog).Single(l => l.Text.StartsWith(Give)); return (line.Text, ((TextBlock)line.Content).Text); }
+            Assert.Equal(hasKey ? (Give, "Ctrl+K, Go to the rings") : (InMenu, "None"), Line());
+            if (hasKey)
+            {
+                model.Keys.TakeAway(KeyAction.Palette);
+                await Settle(dialog);
+                Assert.Equal((InMenu, "None"), Line());
+            }
+            Assert.Null(model.Keys.Choose(KeyAction.Palette, Read("Ctrl+J")));
+            await Settle(dialog);
+            Assert.Equal((Give, "Ctrl+J, Go to the rings"), Line());
+            dialog.Close();
+        }
+    });
+
+    [Fact]
     public void The_rings_at_the_edge_are_no_part_of_the_window_that_the_key_hides() => OnWindowThread(async () =>
     {
         var model = await AtEdge();

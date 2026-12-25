@@ -6,8 +6,6 @@ namespace OmniGraft.App;
 /// A page can be hidden, which only takes it out of the menu, or turned off with its feature, and then it is nowhere.</summary>
 internal static class MenuPages
 {
-    private static readonly Place[] all = Enum.GetValues<Place>();
-
     public static string Label(Place page) => page == Place.Usage ? "Usage and cost" : page.ToString();
     public static string Icon(Place page) => page switch
     {
@@ -22,35 +20,14 @@ internal static class MenuPages
     public static bool IsThere(Settings settings, Place page) => settings.ShowConversations || page is not (Place.Conversations or Place.Agents);
     public static bool IsHidden(Settings settings, Place page) => !Stays(page) && settings.HiddenPages.Contains(page.ToString());
 
-    /// Every page. One that the saved order doesn't know, as it is new, comes after the one it follows originally.
-    public static IReadOnlyList<Place> Order(Settings settings)
-    {
-        var names = Enum.GetNames<Place>();
-        return [.. Names(settings).Where(names.Contains).Select(Enum.Parse<Place>)];
-    }
-
-    /// Also those that only a newer version has, in their places.
-    private static List<string> Names(Settings settings)
-    {
-        var order = settings.PageOrder.ToList();
-        for (var i = 0; i < all.Length; i++)
-            if (!order.Contains($"{all[i]}")) order.Insert(i == 0 ? 0 : order.IndexOf($"{all[i - 1]}") + 1, $"{all[i]}");
-        return order;
-    }
+    /// Every page, also those that are hidden or off.
+    public static IReadOnlyList<Place> Order(Settings settings) => OwnOrder<Place>.Of(settings.PageOrder);
 
     public static IReadOnlyList<Place> InMenu(Settings settings) => [.. Order(settings).Where(p => IsThere(settings, p) && !IsHidden(settings, p))];
     /// Those that can only be opened from elsewhere.
     public static IReadOnlyList<Place> LeftOut(Settings settings) => [.. Order(settings).Where(p => IsThere(settings, p) && IsHidden(settings, p))];
 
-    /// Only this page moves, also among pages that only a newer version has.
-    public static void Move(Settings settings, Place page, Place beside, bool after)
-    {
-        if (page == beside) return;
-        var order = Names(settings);
-        order.Remove($"{page}");
-        order.Insert(order.IndexOf($"{beside}") + (after ? 1 : 0), $"{page}");
-        settings.PageOrder = order;
-    }
+    public static void Move(Settings settings, Place page, Place beside, bool after) => settings.PageOrder = OwnOrder<Place>.Moved(settings.PageOrder, page, beside, after);
 }
 
 internal static class InPlace

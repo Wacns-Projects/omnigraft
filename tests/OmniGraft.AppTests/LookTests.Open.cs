@@ -242,18 +242,20 @@ public sealed partial class LookTests
     [Fact]
     public void Dialogs_that_opened_cut_by_the_screen_get_their_own_size_with_smaller_text() => TokensWindowTests.OnWindowThread(async () =>
     {
-        TextSize.Scale = 1;
         var model = new MainModel(new DemoBackend());
         await model.LoadAsync();
-        model.Zoom = 200;
-        var most = SystemParameters.WorkArea.Height;
-        Window[] dialogs = [new KeysDialog(model), new NewsWindow(model)];
+        // The most there is, or the narrowest of them would fit.
+        TextSize.Scale = 2.25;
+        var (most, widest) = (SystemParameters.WorkArea.Height, SystemParameters.WorkArea.Width);
+        Window[] dialogs = [new KeysDialog(model), new NewsWindow(model), new TrayMenuDialog(model)];
         foreach (var dialog in dialogs) (dialog.WindowStartupLocation, dialog.ShowActivated) = (WindowStartupLocation.Manual, false);
         foreach (var dialog in dialogs) dialog.Show();
         await Idle(dialogs[1]);
-        Assert.Equal((Math.Min(1520, most), Math.Min(1120, most)), (dialogs[0].MaxHeight, dialogs[1].Height));
-        model.Zoom = 100;
+        Assert.Equal((Math.Min(1710, most), Math.Min(1260, most)), (dialogs[0].MaxHeight, dialogs[1].Height));
+        Assert.Equal((Math.Min(1080, widest), most), (dialogs[2].Width, dialogs[2].MaxHeight));
+        TextSize.Windows = 1;
         await Idle(dialogs[1]);
+        Assert.Equal((480.0, most), (dialogs[2].Width, dialogs[2].MaxHeight));
         Assert.Equal((Math.Min(760, most), Math.Min(560, most), 320.0), (dialogs[0].MaxHeight, dialogs[1].Height, dialogs[1].MinWidth));
         foreach (var dialog in dialogs) dialog.Close();
     });
