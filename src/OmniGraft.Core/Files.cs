@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -51,6 +52,29 @@ public static class Files
         {
             try { return action(); }
             catch (Exception e) when (attempt < 100 && (e is UnauthorizedAccessException || IsInUse(e))) { Thread.Sleep(20); }
+        }
+    }
+
+    private static readonly ConcurrentDictionary<string, bool> Seen = new(StringComparer.OrdinalIgnoreCase);
+
+    /// The text of a file that WriteAtomic replaces, or null without one. For a moment Windows can say that a file isn't there while it is
+    /// replaced, so one that was there before counts as gone only when it stays away for half a second.
+    internal static string? ReadIfThere(string path, Encoding? encoding = null)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                var text = Retry(() => File.ReadAllText(path, encoding ?? Encoding.UTF8));
+                Seen[path] = true;
+                return text;
+            }
+            catch (FileNotFoundException) when (attempt < 25 && Seen.ContainsKey(path)) { Thread.Sleep(20); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                Seen.TryRemove(path, out _);
+                return null;
+            }
         }
     }
 

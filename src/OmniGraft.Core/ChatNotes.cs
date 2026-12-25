@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -20,11 +21,16 @@ public sealed record ChatNote
     /// Tags as they are typed, with commas between them.
     public static IReadOnlyList<string> TagsIn(string text) => text.Split([',', ';', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
         .Select(t => Tidy(t.TrimStart('#'), LongestTag)).Where(t => t.Length > 0).Distinct(StringComparer.CurrentCultureIgnoreCase).Take(MostTags).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
-    /// On one line.
+    /// On one line. A sign of several parts, such as an emoji or a letter with its accent, is kept whole or left out.
     public static string Tidy(string text, int longest)
     {
         var line = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return line.Length <= longest ? line : line[..(char.IsHighSurrogate(line[longest - 1]) ? longest - 1 : longest)].TrimEnd();
+        if (line.Length <= longest) return line;
+        var end = 0;
+        for (int next; (next = end + StringInfo.GetNextTextElementLength(line, end)) <= longest;) end = next;
+        // One sign can have any number of parts.
+        if (end == 0) end = char.IsHighSurrogate(line[longest - 1]) ? longest - 1 : longest;
+        return line[..end].TrimEnd();
     }
 }
 

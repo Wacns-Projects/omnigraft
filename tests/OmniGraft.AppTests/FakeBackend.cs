@@ -144,7 +144,8 @@ internal sealed class FakeBackend : IBackend
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
             .Concat(ChatGpts.Keys.Select(n => Made(n) with { Provider = Provider.ChatGpt, Paused = n == PausedChatGpt }))
             .Concat(SignedOutChatGpts.Except(ChatGpts.Keys).Select(n => Made(n) with { Provider = Provider.ChatGpt }))
-            .Where(a => a.Name != Hidden).ToList();
+            .Where(a => a.Name != Hidden).Select(a => Tags.TryGetValue(a.Name, out var tags) ? a with { Group = tags.First, MoreTags = tags.More } : a)
+            .OrderBy(a => Order is null ? 0 : a.IsDefault ? -1 : Order.IndexOf(a.Name)).ToList();
     public bool NewIsImported { get; set; }
     public bool SignedOut { get; set; }
     public string? Email { get; set; }
@@ -353,12 +354,28 @@ internal sealed class FakeBackend : IBackend
     public List<string> Brought { get; } = [];
     public void BringLogin(Account account, Offer offer) { if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
     public Account Rename(Account account, string name) => account with { Name = name };
-    public Account Describe(Account account, string group, string note, bool paused, string? readFrom)
+    public Exception? TagsProblem { get; set; }
+    public IReadOnlyList<string> TagsOf(Account account) => TagsProblem is { } e ? throw e : Tags.TryGetValue(account.Name, out var tags) ? (account with { Group = tags.First, MoreTags = tags.More }).Tags : account.Tags;
+    /// What was saved last: the group, and the other tags or null for unchanged.
+    public (string? Group, IReadOnlyList<string>? More)? Described { get; private set; }
+    public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
+        Described = (group, more);
         if (account.Name == "work") WorkReadFrom = readFrom;
-        return account with { Group = group, Note = note, Paused = paused, ReadFrom = readFrom };
+        return account with { Group = group ?? account.Group, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note, Paused = paused, ReadFrom = readFrom };
     }
-    public void Move(Account account, bool up) => throw new NotSupportedException();
+    /// The names in the order after a move. Until then it is that of Accounts.
+    public List<string>? Order { get; set; }
+    public Exception? MoveProblem { get; set; }
+    public void Move(Account account, Account beside, bool after)
+    {
+        if (MoveProblem is { } e) throw e;
+        var names = Accounts().Where(a => !a.IsDefault && a.Name != account.Name).Select(a => a.Name).ToList();
+        names.Insert(beside.IsDefault ? 0 : names.IndexOf(beside.Name) + (after ? 1 : 0), account.Name);
+        Order = names;
+    }
+    /// By name: the first tag, and the others one on each line.
+    public Dictionary<string, (string First, string? More)> Tags { get; } = [];
     public Action<Account>? Removing { get; set; }
     public void Remove(Account account, bool deleteFiles) => (Removing ?? throw new NotSupportedException())(account);
     public string? Warning(Account account) => Caution;

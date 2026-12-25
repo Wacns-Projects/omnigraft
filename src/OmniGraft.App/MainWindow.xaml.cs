@@ -101,6 +101,15 @@ internal partial class MainWindow : Window
         Announced?.Invoke(text);
     }
 
+    /// Says something that isn't written anywhere, such as a new place in a list.
+    internal static void Tell(UIElement about, string text)
+    {
+        (UIElementAutomationPeer.FromElement(about) ?? UIElementAutomationPeer.CreatePeerForElement(about))?.RaiseNotificationEvent(System.Windows.Automation.AutomationNotificationKind.ActionCompleted, System.Windows.Automation.AutomationNotificationProcessing.MostRecent, text, "OmniGraft.Moved");
+        Told?.Invoke(text);
+    }
+
+    internal static event Action<string>? Told;
+
     /// For the tests, as Windows doesn't tell what was read out.
     internal static event Action<UIElement>? Announced;
 

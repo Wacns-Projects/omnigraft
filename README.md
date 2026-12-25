@@ -27,7 +27,7 @@ change account. OmniGraft also shows how much of each account's limits is left.
 - Open the desktop apps as any of your accounts, with several open at once.
 - Run the `claude`, `codex` and `agy` commands as an account you choose.
 - Give each extra account its own taskbar button, icon, Start menu entry and desktop shortcut.
-- Sort accounts into groups, add notes, set your own order and search.
+- Give accounts tags and notes, drag them into your own order and search.
 - Keep your own list of plans with their prices and renewal dates, and see the next 12 months.
 - Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
 - Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.
@@ -284,9 +284,9 @@ variables saved for your PC, so Claude Code inside it may use a saved
   plan is paid if it says so, to show them in the list. It does not send them anywhere. The sign-in of your usual
   Antigravity is one entry in Windows Credential Manager, and OmniGraft reads only that one. For Claude it shows
   only whether the account is signed in, where it can tell.
-- The apps save their sign-ins in each account's folder there, and your groups and notes
+- The apps save their sign-ins in each account's folder there, and your tags and notes
   are plain text. Treat the `.omnigraft` folder as private, and do not share or upload it.
-- A file you export has the names, groups and notes of your accounts, and anyone who has it can read them. ChatGPT
+- A file you export has the names, tags and notes of your accounts, and anyone who has it can read them. ChatGPT
   logins go into it only if you ask, and then the whole file is encrypted with your password. OmniGraft sends the file
   nowhere and doesn't keep the password.
 - If you choose a program of your own under **Settings > Notifications**, OmniGraft starts it each time it tells you something about a limit,

@@ -76,7 +76,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     private string sharedText = "";
     private string outlook = "", readWith = "", plan = "", paid = "", subscribed = "", asked = "", opened = "", age = "";
 
-    public Account Account { get => account; set { account = value; Changed(""); } }
+    public Account Account { get => account; set { (account, tags) = (value, null); Changed(""); } }
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
     public bool? IsOpen { get => isOpen; set { if (isOpen != value) { isOpen = value; Changed(""); } } }
     /// Open, but with no window.
@@ -129,6 +129,15 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     /// That its web page was opened. Apart from Asked, because it says nothing about the limits.
     public string Opened { get => opened; set { if (opened != value) { opened = value; Changed(nameof(ReadNote)); Changed(nameof(Opened)); } } }
     public DateTimeOffset? OpenedAt { get; set; }
+    /// Its place in the list after a move, to say so beside the button.
+    public string Placed { get => placed; set => Set(ref placed, value); }
+    private string placed = "";
+    public DateTimeOffset? PlacedAt { get; set; }
+    public bool IsDragged { get => isDragged; set => Set(ref isDragged, value); }
+    private bool isDragged;
+    /// Where the account that is dragged would land beside this one.
+    public Drop Drop { get => drop; set => Set(ref drop, value); }
+    private Drop drop;
     public string Age { get => listedAt is null ? age : ""; set { if (age != value) { age = value; Changed(nameof(PanelAge)); Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); } } }
     public DateTimeOffset? AskedAt { get; set; }
 
@@ -226,7 +235,9 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
-    public string Group => account.Group ?? "";
+    public IReadOnlyList<string> Tags => tags ??= account.Tags;
+    private IReadOnlyList<string>? tags;
+    public string TagText => Tags.Count == 0 ? "" : $"{(Tags.Count == 1 ? "Tag" : "Tags")}: {string.Join(", ", Tags)}";
     public string Note => account.Note ?? "";
     /// The default account is the app's own, so it can't be renamed, moved or removed here.
     public bool IsExtra => !account.IsDefault;
@@ -241,7 +252,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public string BrowserAction => $"O_pen {OwnBrowser.Site(account.Provider).Name} as this account";
 
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
-        new[] { FullName, Origin, Group, Note, PlanText, hidesEmail ? "" : Identity }.Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase)));
+        new[] { FullName, Origin, Note, PlanText, hidesEmail ? "" : Identity }.Concat(Tags.Select(t => "#" + t)).Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase)));
 
     // The default account belongs to the app, so it can be brought forward but not closed from here.
     // With no window there is nothing to close, and the person needs a way to get the window back.
@@ -252,7 +263,7 @@ internal sealed class AccountRow(Account account, bool installed) : Observable
     public bool Closes { get; set; }
     public string ActionSpoken => $"{Action} {FullName}";
     public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Badge, Group, Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(", ", new[] { FullName, Badge, string.Join(", ", Tags), Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
@@ -360,13 +371,13 @@ internal sealed class AppGroup(Provider provider) : Observable
     /// What came of an update is said here, also when no account fits. It may have closed them all.
     public bool ShowsGroup => !IsHidden && (isWanted || updates is { Text.Length: > 0 });
 
-    public void Match(string search, Filter filter)
+    public void Match(string search, Filter filter, string tag = "")
     {
-        foreach (var row in Rows) row.IsMatch = !IsHidden && row.Matches(search) && Listing.Fits(row, filter);
+        foreach (var row in Rows) row.IsMatch = !IsHidden && row.Matches(search) && Listing.Fits(row, filter) && (tag.Length == 0 || row.Tags.Contains(tag, AccountTags.Same));
     }
 
-    /// Lists the rows that fit, and the app itself when nothing is searched for.
-    public void Arrange(string search, Filter filter, SortBy sort)
+    /// Lists the rows that fit, and the app itself when nothing is left out.
+    public void Arrange(bool all, SortBy sort)
     {
         var wanted = Listing.Sort(Rows.Where(r => r.IsMatch), sort).ToList();
         foreach (var gone in Listed.Except(wanted).ToList()) Listed.Remove(gone);
@@ -379,7 +390,7 @@ internal sealed class AppGroup(Provider provider) : Observable
         }
         foreach (var row in Rows) row.IsFirst = wanted.Count > 0 && row == wanted[0];
         HasMatch = wanted.Count > 0;
-        isWanted = HasMatch || search.Length == 0 && filter == Filter.All;
+        isWanted = HasMatch || all;
         Changed("");
     }
 }

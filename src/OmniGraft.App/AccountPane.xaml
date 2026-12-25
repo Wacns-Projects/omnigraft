@@ -18,7 +18,7 @@
         <Setter Property="ItemTemplate">
           <Setter.Value>
             <DataTemplate DataType="{x:Type local:ActionLine}">
-              <Button Click="Do" Style="{StaticResource ListButton}" AutomationProperties.Name="{Binding Spoken}">
+              <Button Click="Do" Style="{StaticResource ListButton}" AutomationProperties.Name="{Binding Spoken}" ToolTip="{Binding Keys, Mode=OneTime}">
                 <DockPanel>
                   <TextBlock x:Name="Icon" DockPanel.Dock="Left" Text="{Binding Icon, Mode=OneTime}" Style="{StaticResource Glyph}" FontSize="14" Width="28" VerticalAlignment="Center" />
                   <TextBlock x:Name="Label" Text="{Binding Text, Mode=OneTime}" TextWrapping="Wrap" />
@@ -79,7 +79,7 @@
           <TextBlock Text="{Binding PlanText}" Style="{StaticResource Fact}" Visibility="{Binding PlanText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding PaidText}" Style="{StaticResource Fact}" Visibility="{Binding PaidText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Subscribed}" Style="{StaticResource Fact}" Visibility="{Binding Subscribed, Converter={StaticResource HasText}}" />
-          <TextBlock Text="{Binding Group, StringFormat=Group: {0}}" Style="{StaticResource Fact}" Visibility="{Binding Group, Converter={StaticResource HasText}}" />
+          <TextBlock Text="{Binding TagText}" Style="{StaticResource Fact}" Visibility="{Binding TagText, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Note}" Style="{StaticResource Fact}" Visibility="{Binding Note, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding Origin}" Style="{StaticResource Quiet}" Margin="0,2" Visibility="{Binding Origin, Converter={StaticResource HasText}}" />
           <TextBlock Text="{Binding UsesText}" Style="{StaticResource Quiet}" Margin="0,2" Visibility="{Binding UsesText, Converter={StaticResource HasText}}" />
@@ -93,6 +93,7 @@
                   <ItemsControl ItemsSource="{Binding Lines, Mode=OneTime}" Style="{StaticResource Lines}" AutomationProperties.Name="{Binding Name, Mode=OneTime}" />
                   <TextBlock Text="{Binding Opens.Opened}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
                              Visibility="{Binding Opens.Opened, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
+                  <TextBlock Text="{Binding Moves.Placed}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Moves.Placed, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

@@ -12,13 +12,26 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <TextBlock Text="In the list" Style="{StaticResource GroupHeading}" Margin="0,0,0,12" />
-        <Label Content="_Group" Target="{Binding ElementName=GroupBox}" Padding="0,0,0,6" />
-        <ComboBox x:Name="GroupBox" IsEditable="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Group"
-                  AutomationProperties.HelpText="For example Work or Personal" />
+        <Label Content="_Tags, with commas between them" Target="{Binding ElementName=TagsBox}" Padding="0,0,0,6" />
+        <TextBox x:Name="TagsBox" MaxLength="900" TextWrapping="Wrap" TextChanged="ShowKnown" AutomationProperties.Name="Tags, with commas between them"
+                 AutomationProperties.HelpText="For example Work, Client. The list shows the first ones when there isn’t room for all." />
+        <!-- Beside what can't be changed then. -->
+        <TextBlock x:Name="TagsProblem" TextWrapping="Wrap" Visibility="Collapsed" FontWeight="SemiBold" Margin="0,8,0,0" AutomationProperties.LiveSetting="Assertive" />
+        <!-- So that nobody types one a little differently. -->
+        <ItemsControl x:Name="Known" Focusable="False" Margin="0,8,0,0" AutomationProperties.Name="Tags of your accounts">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Click="AddKnown" Margin="0,0,6,6" Padding="8,3" MaxWidth="240" ToolTip="{Binding}" AutomationProperties.Name="{Binding StringFormat=Add the tag {0}}">
+                <TextBlock FontSize="12" TextTrimming="CharacterEllipsis"><Run Text="+ " /><Run Text="{Binding Mode=OneWay}" /></TextBlock>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
         <Label Content="_Note" Target="{Binding ElementName=NoteBox}" Padding="0,16,0,6" />
         <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
         <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                   Text="Both show in the list and can be searched for. They are saved as plain text, so don’t put passwords here." />
+                   Text="The list shows both, the first tags when there isn’t room for all. You can search for them, and show only accounts with one tag. They are saved as plain text, so don’t put passwords here." />
         <TextBlock Text="Usage" Style="{StaticResource GroupHeading}" Margin="0,24,0,4" />
         <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" />
         <!-- With checks off too: the omnigraft command still reads an account that is named. -->

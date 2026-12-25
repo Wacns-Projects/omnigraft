@@ -61,6 +61,7 @@ and similar folders, and git and npm are pointed at the real config files.
 would have its AppData writes redirected into a private copy.
 
     accounts.json
+    tags.json                          tags after the first one, which an older version would drop from accounts.json
     profiles\<provider>\<name>\data    desktop data folder
     profiles\<provider>\<name>\home    CODEX_HOME, CLAUDE_CONFIG_DIR or home folder
 

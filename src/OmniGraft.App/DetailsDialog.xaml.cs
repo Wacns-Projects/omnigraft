@@ -1,14 +1,18 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Media;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// <summary>The group, the note and how the usage of one account is checked.</summary>
+/// <summary>The tags, the note and how the usage of one account is checked.</summary>
 internal partial class DetailsDialog : Window
 {
     private readonly MainModel model;
     private readonly AccountRow row;
+    /// Those that are saved, and those the box was last filled with.
+    private IReadOnlyList<string> saved, filled;
+    private bool isReading;
 
     public DetailsDialog(Window? owner, MainModel model, AccountRow row)
     {
@@ -19,19 +23,81 @@ internal partial class DetailsDialog : Window
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        GroupBox.ItemsSource = model.GroupNames;
-        GroupBox.Text = row.Group;
+        saved = filled = row.Tags;
+        Fill(saved);
+        Lock(true);
         NoteBox.Text = row.Note;
         ChecksUsage.IsChecked = !row.Account.Paused;
         Source.Visibility = row.Account is { Provider: Provider.Claude, LimitsOnly: false } ? Visibility.Visible : Visibility.Collapsed;
         SourceChoice.SelectedValue = LimitSource.Known(row.Account.ReadFrom) ?? "";
-        Loaded += (_, _) => GroupBox.Focus();
+        Loaded += async (_, _) => { TagsBox.Focus(); TagsBox.CaretIndex = TagsBox.Text.Length; await ReadTagsAsync(); };
+        // The person may have been to the file meanwhile.
+        Activated += async (_, _) => { if (TagsProblem.IsVisible) await ReadTagsAsync(); };
+    }
+
+    private IReadOnlyList<string> Typed => AccountTags.In(TagsBox.Text, filled, model.TagNames);
+
+    private void Fill(IReadOnlyList<string> tags)
+    {
+        filled = tags;
+        TagsBox.Text = string.Join(", ", tags);
+        TagsBox.CaretIndex = TagsBox.Text.Length;
+        ShowKnown();
+    }
+
+    /// It can still be read and copied from.
+    private void Lock(bool locked) => (TagsBox.IsReadOnly, Known.IsEnabled) = (locked, !locked);
+
+    /// The list can be from when the tags couldn't be read, and saving what it has would lose the others. So they are read again first.
+    private async Task ReadTagsAsync()
+    {
+        if (isReading) return;
+        isReading = true;
+        try
+        {
+            var now = await model.TagsOfAsync(row);
+            if (!now.SequenceEqual(saved)) Fill(saved = now);
+            Lock(false);
+            TagsProblem.Visibility = Visibility.Collapsed;
+            ShowKnown();
+        }
+        catch (Exception e)
+        {
+            Lock(true);
+            var text = OmniGraft.App.Problem.Describe(e, "Tags can’t be changed now, as they couldn’t be read. Everything else here can be saved.");
+            if (TagsProblem.IsVisible && TagsProblem.Text == text) return;
+            (TagsProblem.Text, TagsProblem.Visibility) = (text, Visibility.Visible);
+            // Nothing can be added, and nothing typed there.
+            ShowKnown();
+            if (TagsBox.IsKeyboardFocusWithin || FocusManager.GetFocusedElement(this) == TagsBox) NoteBox.Focus();
+            UpdateLayout();
+            MainWindow.Announce(TagsProblem);
+        }
+        finally { isReading = false; }
+    }
+
+    private void ShowKnown(object sender, RoutedEventArgs e) => ShowKnown();
+    private void ShowKnown()
+    {
+        Known.ItemsSource = model.TagNames.Except(Typed, AccountTags.Same).Take(12).ToList();
+        Known.Visibility = Known.HasItems && TagsProblem.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AddKnown(object sender, RoutedEventArgs e)
+    {
+        // Filled anew, so that each stays the tag it is, also one with a comma in it.
+        Fill([.. Typed, (string)((FrameworkElement)sender).DataContext]);
+        // The button is gone.
+        TagsBox.Focus();
     }
 
     private async void AcceptClick(object sender, RoutedEventArgs e)
     {
+        var tags = Typed;
+        // Null leaves them, whatever is in the file.
+        var same = TagsBox.IsReadOnly || tags.SequenceEqual(saved);
         Accept.IsEnabled = false;
-        var problem = await model.DescribeAsync(row, GroupBox.Text, NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue));
+        var problem = await model.DescribeAsync(row, same ? null : tags.FirstOrDefault() ?? "", NoteBox.Text, ChecksUsage.IsChecked != true, LimitSource.Known((string)SourceChoice.SelectedValue), same ? null : [.. tags.Skip(1)]);
         Accept.IsEnabled = true;
         if (problem is null) { Close(); return; }
         Problem.Text = problem;

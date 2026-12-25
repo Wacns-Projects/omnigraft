@@ -22,10 +22,25 @@ internal class DemoBackend : IBackend
         this.antigravity = antigravity;
         accounts =
         [
-            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client" }, Made(Provider.Claude, "studio") with { Imported = true, Note = "Shared by the design team", ReadFrom = LimitSource.Command },
+            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client", MoreTags = "Berlin" }, Made(Provider.Claude, "studio") with { Imported = true, Note = "Shared by the design team", ReadFrom = LimitSource.Command },
             Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = "Billed to the client" }, Made(Provider.ChatGpt, "research"), Made(Provider.ChatGpt, "laptop"),
             Account.Default(Provider.Antigravity),
         ];
+    }
+
+    /// For pictures of a long list: many accounts, with many and long tags.
+    public bool HasMany
+    {
+        get;
+        init
+        {
+            field = value;
+            if (!value) return;
+            string[] names = ["northwind-billing", "nightly", "studio-2", "translations-and-reviews-of-the-team", "ops", "archive", "tests", "personal"];
+            string?[] tags = ["Client\nBerlin\nUrgent", null, "Design", "Agency for translations and subtitles\nLong running work of the third quarter\nBerlin", "Berlin\nOn call\nClient\nInternal\nNight shift", null, "Internal\nClient", "Mine"];
+            foreach (var (name, i) in names.Select((n, i) => (n, i)))
+                accounts.Add(Made(i % 3 == 2 ? Provider.ChatGpt : Provider.Claude, name) with { Group = tags[i]?.Split('\n')[0], MoreTags = tags[i] is { } all && all.Contains('\n') ? all[(all.IndexOf('\n') + 1)..] : null, Note = i == 4 ? "Only for the weekly checks" : null });
+        }
     }
 
     private static Account Made(Provider provider, string name) => new()
@@ -64,7 +79,7 @@ internal class DemoBackend : IBackend
         "ChatGpt/default" or "ChatGpt/laptop" => new(true, "you@example.com") { Allowance = "demo|YOU@EXAMPLE.COM", Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
         "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
         "Antigravity/default" => new(true, null),
-        _ => new(false, null),
+        _ => HasMany ? new(true, null) : new(false, null),
     };
 
     public async Task<UsageReport> ReadUsage(Account a, CancellationToken cancel)
@@ -82,6 +97,7 @@ internal class DemoBackend : IBackend
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
             "ChatGpt/default" or "ChatGpt/laptop" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
             "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself."),
+            _ when HasMany && a.Provider != Provider.Antigravity => Both(20 + Id(a).Length * 3 % 80, 2 + Id(a).Length % 3, 15 + Id(a).Length * 7 % 80, 1 + Id(a).Length % 6, "Pro"),
             _ => Both(88, 4.1, 91, 6),
         };
     }
@@ -210,22 +226,22 @@ internal class DemoBackend : IBackend
         return renamed;
     }
 
-    public Account Describe(Account account, string group, string note, bool paused, string? readFrom)
+    /// For the picture of what the details say then.
+    public bool HasBrokenTags { get; init; }
+    public IReadOnlyList<string> TagsOf(Account account) => HasBrokenTags ? throw new GraftException(@"Tags can’t be changed now, as C:\Users\you\.omnigraft\tags.json can’t be read. Fix it or move it aside. Everything else here can be saved.") : account.Tags;
+    public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
-        var changed = account with { Group = group.Trim() is { Length: > 0 } g ? g : null, Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
+        var changed = account with { Group = group is null ? account.Group : group.Trim() is { Length: > 0 } g ? g : null, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
         lock (gate) accounts[accounts.IndexOf(account)] = changed;
         return changed;
     }
 
-    public void Move(Account account, bool up)
+    public void Move(Account account, Account beside, bool after)
     {
         lock (gate)
         {
-            var same = accounts.Where(a => a.Provider == account.Provider && !a.IsDefault).ToList();
-            var other = same.ElementAtOrDefault(same.IndexOf(account) + (up ? -1 : 1));
-            if (other is null) return;
-            var (from, to) = (accounts.IndexOf(account), accounts.IndexOf(other));
-            (accounts[from], accounts[to]) = (other, account);
+            accounts.Remove(account);
+            accounts.Insert(accounts.IndexOf(beside) + (after || beside.IsDefault ? 1 : 0), account);
         }
     }
 

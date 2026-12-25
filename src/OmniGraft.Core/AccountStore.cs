@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -25,11 +26,10 @@ public sealed class AccountStore(string root)
         try
         {
             // Strict, or a list saved in another encoding would quietly name different folders.
-            var text = Files.Retry(() => File.ReadAllText(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)));
+            if (Files.ReadIfThere(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
             var list = JsonSerializer.Deserialize<List<Account>>(text, Json);
-            return list is not null && list.All(IsUsable) ? list : throw new JsonException();
+            return list is not null && list.All(IsUsable) ? AccountTags.AddTo(list, Root) : throw new JsonException();
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
             throw new GraftException($"{ListFile} can't be read, so nothing was changed. Fix it or move it aside.");
@@ -55,50 +55,76 @@ public sealed class AccountStore(string root)
     /// The usual Claude uses the folder by now, such as when CLAUDE_CONFIG_DIR was changed. Its sign-in would be read, and its chats counted, twice.
     private static bool IsUsual(Account account) => account.LimitsOnly && TokenPlaces.UserOf(account.HomeDir!, []) is not null;
 
-    /// The group, note, pause and chosen sign-in of each app's own account. Losing those must not hide the accounts themselves.
+    /// The tags, note, pause and chosen sign-in of each app's own account. Losing those must not hide the accounts themselves.
     private Dictionary<Provider, Account> Defaults()
     {
         try
         {
-            return (JsonSerializer.Deserialize<List<Account>>(Files.Retry(() => File.ReadAllText(DefaultsFile)), Json) ?? [])
-                .Where(a => a is not null && Enum.IsDefined(a.Provider)).DistinctBy(a => a.Provider)
-                .ToDictionary(a => a.Provider, a => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused, ReadFrom = a.ReadFrom });
+            var saved = Files.ReadIfThere(DefaultsFile) is { } text ? JsonSerializer.Deserialize<List<Account>>(text, Json) ?? [] : [];
+            // One that only has further tags, as an older version took the first one away, is in the other file alone.
+            return AccountTags.AddTo(Enum.GetValues<Provider>().Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p)).ToList(), Root)
+                .ToDictionary(a => a.Provider);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }
 
-    /// Changes what the person noted about an account. Works for the default ones too.
-    public Account Describe(Provider provider, string name, string? group, string? note, bool paused, string? readFrom) => Locked(list =>
+    private static Account Noted(Account a) => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused, ReadFrom = a.ReadFrom };
+
+    /// Changes what the person noted about an account. Works for the default ones too. The group is the first tag.
+    /// Null for more keeps the others, and null for both leaves all tags as they are saved now.
+    public Account Describe(Provider provider, string name, string? group, string? note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) => Locked(list =>
     {
         Account With(Account a) => a with
         {
-            Group = Tidy(group, 40), Note = Tidy(note, 200), Paused = paused,
+            // One that is as it was isn't cut either.
+            Group = group is null && more is null || group == a.Group ? a.Group : Tidy(group, 40), MoreTags = more is null ? a.MoreTags : AccountTags.Join(Tidy(group, 40), more), Note = Tidy(note, 200), Paused = paused,
             ReadFrom = provider == Provider.Claude ? LimitSource.Known(readFrom) : null,
         };
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
         {
             var defaults = Defaults();
-            defaults[provider] = With(Account.Default(provider));
-            Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.ToList(), Json));
-            return defaults[provider];
+            var before = defaults.GetValueOrDefault(provider) ?? Account.Default(provider);
+            var described = defaults[provider] = With(before);
+            SaveWithTags([before], [described], () =>
+                Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.Where(a => a with { MoreTags = null } != Account.Default(a.Provider)).ToList(), Json)));
+            return described;
         }
         var index = IndexOf(list, provider, name);
         return list[index] = With(list[index]);
     });
 
-    internal static string? Tidy(string? text, int longest)
+    internal static string? Tidy(string? text, int longest) => ChatNote.Tidy(text ?? "", longest) is { Length: > 0 } tidy ? tidy : null;
+
+    /// The tags of an account as they are saved now. Throws when they can't be read, which All only leaves out.
+    public IReadOnlyList<string> TagsOf(Account account) =>
+        AccountTags.Of(All().FirstOrDefault(a => a.Provider == account.Provider && a.Created == account.Created && (a.IsDefault ? account.IsDefault : !account.IsDefault && Files.Same(a.DataDir!, account.DataDir!))) ?? account, Root);
+
+    /// Tags are in two files. When the second one can't be written, the first one is put back, or a tag that moves between them would be lost.
+    private void SaveWithTags(IReadOnlyList<Account> before, IReadOnlyList<Account> after, Action writeList)
     {
-        text = string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return text.Length == 0 ? null : text.Length > longest ? text[..longest].TrimEnd() : text;
+        var putBack = AccountTags.Save(before, after, Root);
+        try { writeList(); }
+        catch (Exception e) when (putBack is not null)
+        {
+            try { putBack(); }
+            catch (Exception again) when (again is IOException or UnauthorizedAccessException)
+            {
+                throw new GraftException($"The change couldn't be saved, and the tags are only partly as they were. Look at them once this is solved: {e.Message}");
+            }
+            throw;
+        }
     }
 
-    /// Moves an account one place up or down among those of its app.
-    public void Move(Provider provider, string name, bool up) => Locked(list =>
+    /// Puts an account right before or after another one of its app. The app's own account always stays first, so beside it means after it.
+    public void Move(Provider provider, string name, string beside, bool after) => Locked(list =>
     {
         var index = IndexOf(list, provider, name);
-        var other = up ? list.FindLastIndex(Math.Max(index - 1, 0), index, a => a.Provider == provider)
-            : list.FindIndex(index + 1, a => a.Provider == provider);
-        if (other >= 0) (list[index], list[other]) = (list[other], list[index]);
+        var account = list[index];
+        if (Named(account, beside)) return true;
+        list.RemoveAt(index);
+        var at = beside.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase) ? list.FindIndex(a => a.Provider == provider)
+            : IndexOf(list, provider, beside) + (after ? 1 : 0);
+        list.Insert(at < 0 ? list.Count : at, account);
         return true;
     });
 
@@ -146,6 +172,7 @@ public sealed class AccountStore(string root)
         if (offers.Count == 0 || offers.Any(o => o.Kind == OfferKind.Known)) throw new GraftException("Choose at least one account that isn’t here yet.");
         var (made, logins, added) = (new List<Account>(), new List<(string File, byte[]? Before)>(), new List<(Account Account, AccountOffer Offer)>());
         var held = new List<IDisposable?>();
+        Action? putTagsBack = null;
         try
         {
             Directory.CreateDirectory(Root);
@@ -170,12 +197,13 @@ public sealed class AccountStore(string root)
                     }
                     else
                     {
-                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom, NameFromEmail = offer.IsRenamed ? false : offer.NameFromEmail };
+                        account = Make(list, offer.App, offer.Name, offer.Source) with { Group = Tidy(offer.Group, 40), MoreTags = offer.MoreTags, Note = Tidy(offer.Note, 200), Paused = paused, ReadFrom = offer.ReadFrom, NameFromEmail = offer.IsRenamed ? false : offer.NameFromEmail };
                         made.Add(account);
                         list.Add(account);
                     }
                     added.Add((account, offer));
                 }
+                putTagsBack = AccountTags.Save(before, list, Root);
                 Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json));
                 foreach (var (account, offer) in added)
                 {
@@ -194,7 +222,7 @@ public sealed class AccountStore(string root)
             }
             catch
             {
-                TakeBack(made, logins, before, () => LetGo(held));
+                TakeBack(made, logins, before, () => LetGo(held), putTagsBack);
                 throw;
             }
         }
@@ -206,7 +234,7 @@ public sealed class AccountStore(string root)
     }
 
     /// The logins first, as they matter most. What can't be taken back doesn't keep the rest from it.
-    private void TakeBack(List<Account> made, List<(string File, byte[]? Before)> logins, IReadOnlyList<Account> before, Action letGo)
+    private void TakeBack(List<Account> made, List<(string File, byte[]? Before)> logins, IReadOnlyList<Account> before, Action letGo, Action? putTagsBack)
     {
         var left = new List<string>();
         void Try(string what, Action undo)
@@ -225,6 +253,7 @@ public sealed class AccountStore(string root)
         letGo();
         foreach (var folder in made.Select(a => Path.GetDirectoryName(a.HomeDir!)!)) Try(folder, () => Files.DeleteTree(folder));
         Try(ListFile, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(before, Json)));
+        if (putTagsBack is not null) Try("the tags", putTagsBack);
         if (left.Count > 0) throw new GraftException($"The accounts couldn’t be added, and this couldn’t be taken back: {string.Join(", ", left)}. Nothing else was changed. Restart the PC, then import the file again.");
     }
 
@@ -472,9 +501,11 @@ public sealed class AccountStore(string root)
         {
             Directory.CreateDirectory(Root);
             using var gate = Gate();
-            var list = Saved().ToList();
+            var before = Saved();
+            var list = before.ToList();
             var result = change(list);
-            Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json));
+            // The app's own accounts are in another file, which is saved by now.
+            if (!list.SequenceEqual(before)) SaveWithTags(before, list, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json)));
             return result;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -483,17 +514,47 @@ public sealed class AccountStore(string root)
         }
     }
 
-    private FileStream Gate()
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Turns = new(StringComparer.OrdinalIgnoreCase);
+
+    /// The file keeps other programs out. Within this one it goes by turns, or whoever has just finished would take it again
+    /// while the others still sleep, and one of them could wait until everybody else is done.
+    private Turn Gate()
     {
-        for (var waited = Stopwatch.StartNew(); ;)
+        var waited = Stopwatch.StartNew();
+        var turn = Turns.GetOrAdd(Root, _ => new(1, 1));
+        // WaitAsync hands over in the order of asking. Wait lets whoever asks right after a release go first.
+        if (!turn.WaitAsync(LongestWait).GetAwaiter().GetResult()) throw Busy();
+        try
         {
-            try { return new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException e) when (Files.IsInUse(e))
+            while (true)
             {
-                if (waited.Elapsed > TimeSpan.FromSeconds(10))
-                    throw new GraftException("Another OmniGraft is busy. Try again in a moment.");
-                Thread.Sleep(Random.Shared.Next(10, 50));
+                try { return new(turn, new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+                catch (IOException e) when (Files.IsInUse(e))
+                {
+                    if (waited.Elapsed > LongestWait) throw Busy();
+                    Thread.Sleep(Random.Shared.Next(10, 50));
+                }
             }
+        }
+        catch
+        {
+            turn.Release();
+            throw;
+        }
+    }
+
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
+    private static GraftException Busy() => new("Another OmniGraft is busy. Try again in a moment.");
+
+    private sealed class Turn(SemaphoreSlim turn, FileStream file) : IDisposable
+    {
+        private int _over;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _over, 1) != 0) return;
+            try { file.Dispose(); }
+            finally { turn.Release(); }
         }
     }
 }
