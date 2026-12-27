@@ -1,7 +1,11 @@
 namespace OmniGraft.Core;
 
 /// <summary>What a view of the limits shows of one account. Problem says why there is nothing newer.</summary>
-public sealed record WatchedLimits(Account Account, LastReading? Reading, string? Problem);
+public sealed record WatchedLimits(Account Account, LastReading? Reading, string? Problem)
+{
+    /// LastReading.Of has this reading too, and hands it back only while the same person is signed in.
+    public bool IsKept { get; init; }
+}
 
 /// <summary>Keeps a view of the limits up to date. What the app or another command has read is used first, and a service is asked only when that has become too old.</summary>
 /// <param name="every">How old the figures get before an account is asked again.</param>
@@ -36,7 +40,7 @@ public sealed class LimitWatch(TimeSpan every, Func<Account, Task<UsageReport>> 
             // The answer of just now is newer than anything another program could have left.
             var reading = due.Contains(a) && answer?.Reading is { } its ? its : last(a) ?? (answer is { IsKept: false } ? answer.Reading : null);
             return new WatchedLimits(a, reading is null ? null : reading with { Limits = reading.Limits.Where(l => Figures.StillHolds(l, reading.Read, now())).ToList() },
-                IsFresh(reading) ? null : answer?.Problem);
+                IsFresh(reading) ? null : answer?.Problem) { IsKept = last(a) is not null };
         }).ToList();
     }
 

@@ -66,6 +66,43 @@ public sealed class ScreenViewTests : IDisposable
         Assert.Equal(new(), await view.WaitAsync(TimeSpan.FromSeconds(20)));
     }
 
+    [Theory]
+    // Nobody read anything for whoever is signed in now.
+    [InlineData("nothing", true)]
+    // Their own last reading is from before.
+    [InlineData("older", true)]
+    // One that can't be told whose it is goes with the email.
+    [InlineData("nothing", false)]
+    public async Task After_somebody_else_signed_in_the_limits_of_before_are_gone_at_once(string theirs, bool isKept)
+    {
+        var (terminal, now, looks, isOther) = (new Fake(), DateTimeOffset.UtcNow, 0, false);
+        LastReading Made(int used, int hours) => new(now.AddHours(-hours), [new("Weekly", used, null)]);
+        var sources = new ScreenSources(() => [], () => [new(Work, false, isOther ? "b@example.com" : "a@example.com", isOther ? theirs == "older" ? Made(77, 1) : null : isKept ? Made(40, 0) : null)], (whom, _) =>
+        {
+            looks++;
+            return isOther ? new TaskCompletionSource<IReadOnlyList<WatchedLimits>>().Task : Task.FromResult<IReadOnlyList<WatchedLimits>>([.. whom.Select(a => new WatchedLimits(a, Made(40, 0), null) { IsKept = isKept })]);
+        }, _ => Task.FromResult(new Outcome("Done.")));
+        var view = ScreenView.ShowAsync(terminal, new(), sources, default);
+        await Until(() => terminal.Written.ToString().Contains("40%"), "limits");
+        // It stays while the same person is signed in. Each piece of work has the accounts looked at anew.
+        terminal.Written.Clear();
+        terminal.Press("o");
+        await Until(() => terminal.Written.ToString().Contains("Done."), "work");
+        await Task.Delay(300);
+        Assert.Contains("40%", terminal.Written.ToString().Split("\e[H")[^1]);
+        Assert.Equal(1, looks);
+        isOther = true;
+        terminal.Press("o");
+        await Until(() => terminal.Written.ToString().Split("\e[H")[^1] is var last && last.Contains("b@example.com"), "the other email");
+        var shown = terminal.Written.ToString().Split("\e[H")[^1];
+        Assert.DoesNotContain("40%", shown);
+        Assert.Equal(theirs == "older", shown.Contains("77%"));
+        // They are read for the new one without waiting for the next round.
+        await Until(() => looks == 2, "the next look");
+        terminal.Press("q");
+        await view.WaitAsync(TimeSpan.FromSeconds(20));
+    }
+
     [Fact]
     public async Task After_asking_for_an_update_it_makes_room()
     {

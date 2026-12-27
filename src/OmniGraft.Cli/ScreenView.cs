@@ -94,11 +94,13 @@ internal static class ScreenView
     internal static async Task<Shown> ShowAsync(ITerminal terminal, ScreenModel model, ScreenSources sources, CancellationToken stop)
     {
         var hasColour = Environment.GetEnvironmentVariable("NO_COLOR") is not { Length: > 0 };
-        var (accounts, limits) = ((IReadOnlyList<ScreenAccount>)[], new Dictionary<(Provider, string), WatchedLimits>());
+        var (accounts, limits) = ((IReadOnlyList<ScreenAccount>)[], new Dictionary<(Provider, string), (WatchedLimits Its, string? Email, long At)>());
         var (shown, size) = ("", (0, 0));
         var (settingsAt, accountsAt, limitsAt, drawnAt) = (0L, 0L, 0L, 0L);
         DateTimeOffset? asked = null;
         Task<JsonObject?>? settings = null;
+        // When the look at the accounts began that is shown now, and the one under way.
+        var (foundFrom, findingFrom) = (0L, 0L);
         Task<IReadOnlyList<ScreenAccount>>? finding = null;
         Task<IReadOnlyList<WatchedLimits>>? looking = null;
         Task<Outcome>? working = null;
@@ -146,21 +148,21 @@ internal static class ScreenView
             if (finding is { IsCompleted: true })
             {
                 // Such as a list of accounts that another program holds just now. The next look finds it.
-                try { accounts = await finding; Show(); }
+                try { (accounts, foundFrom) = (await finding, findingFrom); Show(); }
                 catch (GraftException e) { model.Say(e.Message, true); }
                 (finding, accountsAt, isNew) = (null, now + ForAccounts, true);
             }
             if (looking is { IsCompleted: true })
             {
                 var all = await looking;
-                foreach (var its in all) limits[ScreenModel.Key(its.Account)] = its;
+                foreach (var its in all) limits[ScreenModel.Key(its.Account)] = (its, accounts.FirstOrDefault(a => ScreenModel.Key(a.Account) == ScreenModel.Key(its.Account))?.Email, now);
                 if (asked is { } since)
                     model.Say(all.Any(a => a.Reading?.Read >= since) ? "The limits were read again." : all.Any(a => a.Problem is not null) ? "Nothing newer was read. The details of an account say why." : "These are the newest. A limit is read at most once a minute.");
                 (looking, limitsAt, asked, isNew) = (null, now + ForLimits, null, true);
                 Show();
             }
             if (settings is null && now >= settingsAt) settings = Task.Run(sources.Settings, CancellationToken.None);
-            if (finding is null && now >= accountsAt) finding = Task.Run(sources.Accounts, CancellationToken.None);
+            if (finding is null && now >= accountsAt) (finding, findingFrom) = (Task.Run(sources.Accounts, CancellationToken.None), now);
             if (looking is null && now >= limitsAt && accounts.Count > 0)
             {
                 var (whom, byHand) = (accounts.Select(a => a.Account).Where(a => !a.Paused).ToList(), asked is not null);
@@ -181,8 +183,23 @@ internal static class ScreenView
         }
         return new(Unfinished: working);
 
-        void Show() => model.Take([.. accounts.Select(a => limits.GetValueOrDefault(ScreenModel.Key(a.Account)) is { } its
-            ? a with { Reading = its.Reading, Problem = its.Problem, WasAsked = true } : a with { WasAsked = a.Account.Paused })]);
+        void Show() => model.Take([.. accounts.Select(With)]);
+
+        // What was found with the account is certainly of whoever is signed in there now. The limits that were read before that may be somebody else's by now.
+        ScreenAccount With(ScreenAccount a)
+        {
+            var key = ScreenModel.Key(a.Account);
+            if (!limits.TryGetValue(key, out var read)) return a with { WasAsked = a.Account.Paused };
+            var (its, email, at) = read;
+            var ofNow = a with { Reading = its.Reading, Problem = its.Problem, WasAsked = true };
+            if (foundFrom <= at) return ofNow;
+            // Two notes of one reading can be some seconds apart.
+            var isOther = a.Email != email || its is { IsKept: true, Reading: { } before } && (a.Reading is null || before.Read - a.Reading.Read > TimeSpan.FromMinutes(2));
+            if (!isOther) return ofNow;
+            limits.Remove(key);
+            limitsAt = 0;
+            return a with { WasAsked = a.Account.Paused };
+        }
     }
 
     /// The chosen line is turned round, and a heading is bold. Colours are only for limits that run low, which have a sign as well.
