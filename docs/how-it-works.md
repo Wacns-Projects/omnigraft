@@ -304,8 +304,10 @@ They can't read the saved logins.
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
   sign-in unless you chose the other. The choice counts for the command too.
-  When Claude answers that the payment is overdue (`subscription_past_due`), the account says so. Of any other refusal with
-  error 403 only the short code is shown, never its sentence.
+  When Claude answers that the payment is overdue (`subscription_past_due`, or words that say so), the account says so. Of any
+  other refusal with error 402 or 403 only the short code is shown and written to the log, never its sentence. A refused
+  account is asked again by itself after 30 minutes, not sooner, and at once when you choose **Refresh**. The reason stays
+  in view when Claude also asks for a wait.
 - **ChatGPT:** starts `codex app-server` as the account and asks it. It uses
   the newest `codex` that the ChatGPT app keeps in `%LOCALAPPDATA%\OpenAI\Codex\bin`, then the one inside the app, then
   one you installed. Without the app, the one you installed goes first. Terminals and `omnigraft run` prefer the one you installed. Until when a plan is
@@ -328,7 +330,7 @@ Limits are read every 10 minutes and when you open the window, or as you choose 
 account is never read more than once a minute, and when a service asks OmniGraft to wait, it
 does. The app, `omnigraft usage` and `omnigraft check` share this rule: if one of them has just read an account,
 the other leaves it alone and says when to try again. If the service doesn't say how long to
-wait, it is 5 minutes, and then 10, 20, 40 and 60 while it keeps refusing. A small file for
+wait, it is 5 minutes, and then 10, 20, 40 and 60 while it keeps asking for that. A small file for
 each account in `checks` holds the time, how long to wait, how often in a row the service
 asked for that, a code for the entry whose sign-in was used and whether it got an answer. Claude's access tokens have such a file too, because another tool can copy a
 sign-in from one folder to another, and it must still be read only once a minute. Its name is a short code made from the token, which

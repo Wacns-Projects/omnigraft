@@ -70,6 +70,7 @@ public sealed partial record LogEntry(LogEvent What, Account? Account = null, Ex
             Win32Exception its => $" {its.NativeErrorCode}",
             HttpRequestException { StatusCode: { } status } => $" {(int)status}",
             HttpRequestException its => $" {its.HttpRequestError}",
+            RefusedException { Code: { } its } => $" {Plain(its)}",
             // The codes that .NET gives every exception of a kind say nothing more.
             IOException or UnauthorizedAccessException => $" 0x{e.HResult:x8}",
             _ => "",

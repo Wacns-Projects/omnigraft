@@ -13,7 +13,7 @@ internal sealed partial class MainModel : Observable
     private static readonly TimeSpan CountsEvery = TimeSpan.FromHours(1);
     private static readonly TimeSpan LooksEvery = TimeSpan.FromMinutes(10);
     /// Older than this, figures are worth reading again when the window opens, and worth a word about their age.
-    private static readonly TimeSpan StaysFresh = TimeSpan.FromMinutes(5), GetsOld = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan StaysFresh = TimeSpan.FromMinutes(5), RefusedAsksEvery = TimeSpan.FromMinutes(30), GetsOld = TimeSpan.FromMinutes(15);
 
     private readonly IBackend backend;
     private readonly Func<DateTimeOffset> now;
@@ -824,7 +824,7 @@ internal sealed partial class MainModel : Observable
 
     /// The window has come up, so its figures should be fresh.
     public Task WindowShownAsync() => Settings.RefreshEvery == Settings.OnlyByHand ? Task.CompletedTask
-        : RefreshAsync(false, r => r.LastRead is null || now() - r.LastRead >= StaysFresh, shown: true);
+        : RefreshAsync(false, r => r.LastRead is null || now() - r.LastRead >= StaysFresh && MayAskAgain(r), shown: true);
 
     private bool Due(AccountRow row)
     {
@@ -832,6 +832,7 @@ internal sealed partial class MainModel : Observable
         var wait = Settings.RefreshEvery > 0 ? TimeSpan.FromMinutes(Settings.RefreshEvery) : LooksEvery;
         if (Settings.RefreshEvery > 0)
         {
+            if (row.Refused is not null) return MayAskAgain(row);
             if (row.IsOpen == true && Settings.OpenOnesMoreOften) wait = Shorter(wait, OpenOnesEvery);
             // The network may only just be back, as after sleep.
             if (row.Failures > 0) wait = Shorter(wait, TimeSpan.FromMinutes(Math.Pow(2, Math.Min(row.Failures, 10))));
@@ -841,6 +842,9 @@ internal sealed partial class MainModel : Observable
         // The timer isn't exact, and a second too early must not cost a whole minute.
         return now() - tried >= wait - TimeSpan.FromSeconds(5);
     }
+
+    /// A service that refused an account does so again until something is changed there, and counts every question.
+    private bool MayAskAgain(AccountRow row) => row.Refused is null || row.LastRead is not { } read || now() - read >= RefusedAsksEvery - TimeSpan.FromSeconds(5);
 
     private static TimeSpan Shorter(TimeSpan a, TimeSpan b) => a < b ? a : b;
 
@@ -1078,14 +1082,16 @@ internal sealed partial class MainModel : Observable
                 ? $"{Providers.Label(row.Account.Provider)} took too long to answer."
                 : Problem.Describe(e, "Usage couldn’t be read.");
             var problem = () => why;
-            row.IsUnpaid = e is UnpaidException;
+            if (e is not BusyException) (row.IsUnpaid, row.Refused) = (e is UnpaidException, e is RefusedException ? why : null);
+            var refused = row.Refused;
             row.UsageFailed = true;
             row.Failures++;
             if (e is BusyException { Wait: { } wait })
             {
                 var (app, at) = (Providers.Label(row.Account.Provider), now());
                 row.WaitUntil = at + wait;
-                problem = () => $"{app} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(at + wait, at)}.";
+                problem = () => refused is null ? $"{app} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(at + wait, at)}."
+                    : $"{refused} OmniGraft can ask again from {Wording.When(at + wait, at)}.";
             }
             row.ProblemWords = problem;
             ShowOlder(row, problem);
@@ -1215,7 +1221,7 @@ internal sealed partial class MainModel : Observable
         // A wait outlasts what was said before it, except why the last reading failed.
         if (row.UsageNote.Length == 0 || row.WaitUntil > now() && !row.UsageFailed) row.SayNote(Refusal(row));
         // Nothing to show yet, so the next look in a minute reads it.
-        if (!(row.WaitUntil > now())) row.LastTried = null;
+        if (!(row.WaitUntil > now()) && row.Refused is null) row.LastTried = null;
     }
 
     private static string? WhoIs(AccountRow row) => row.SignIn is { } signIn ? Figures.WhoIs(row.Account, signIn) : null;

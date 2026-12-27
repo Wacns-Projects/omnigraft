@@ -671,10 +671,16 @@ public sealed class UsageTests : IDisposable
         static string Refusal(string code) => """{"type":"error","error":{"type":"permission_error","message":"For you@example.com.","details":{"error_code":"CODE"}}}""".Replace("CODE", code);
         WriteCommandLineLogin("cli-token", 60);
         Assert.Contains("overdue", (await Assert.ThrowsAsync<UnpaidException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, Refusal("subscription_past_due"))))).Message);
+        // It can also come without the code.
+        foreach (var words in new[] { "Your subscription payment is past due. Please pay your overdue invoice to restore access.", "Payment overdue." })
+            await Assert.ThrowsAsync<UnpaidException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, $$$"""{"type":"error","error":{"type":"permission_error","message":"{{{words}}}"}}""")));
+        await Assert.ThrowsAsync<UnpaidException>(() => ReadClaude(new Web(HttpStatusCode.PaymentRequired, """{"error":{"type":"billing_error","message":"x"}}""")));
         // Any other reason is only named, and only when it is a plain code.
-        Assert.Contains("(error 403, something_else)", (await Assert.ThrowsAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, Refusal("something_else"))))).Message);
-        foreach (var body in new[] { Refusal("you@example.com"), Refusal(""), "[]", "", """{"error":"subscription_past_due"}""" })
-            Assert.Contains("(error 403).", (await Assert.ThrowsAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, body)))).Message);
+        Assert.Contains("(error 403, something_else)", (await Assert.ThrowsAnyAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, Refusal("something_else"))))).Message);
+        foreach (var body in new[] { Refusal("you@example.com"), Refusal("") })
+            Assert.Contains("(error 403, permission_error)", (await Assert.ThrowsAnyAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, body)))).Message);
+        foreach (var body in new[] { "[]", "", "past due", """{"error":"subscription_past_due"}""" })
+            Assert.Contains("(error 403).", (await Assert.ThrowsAnyAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, body)))).Message);
     }
 
     [Fact]

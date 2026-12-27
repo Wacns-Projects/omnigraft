@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.22
+
+- Fixed: when Claude refused to report limits, OmniGraft asked again after two minutes, and Claude then said it got too many checks. A refused account is now asked again after 30 minutes, or when you choose **Refresh**.
+- Fixed: a request to wait no longer hides why the account was refused, such as **Payment overdue**.
+- Fixed: waits no longer grow up to an hour for an account that is refused again and again.
+- An overdue payment is recognized in more of Claude's answers, and the log names the short reason of a refusal.
+
 ## 0.7.21
 
 - A Claude account whose payment is overdue is marked **Payment overdue**, and says where to pay, instead of "error 403". The mark goes when Claude reports its limits again.
