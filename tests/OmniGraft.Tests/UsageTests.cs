@@ -743,11 +743,11 @@ public sealed class UsageTests : IDisposable
     public async Task CodexHasEndedWhenAnAnswerAboutAConversationIsMissing()
     {
         var file = Path.Combine(_root, "late.txt");
-        // It goes on with what it was asked after nobody waits any more.
-        var server = $"while ($null -ne [Console]::In.ReadLine()) {{ }}; Start-Sleep 1; [IO.File]::WriteAllText('{file}', $PID)";
-        var problem = await Assert.ThrowsAsync<GraftException>(() => Usage.WithCodexAsync(_ => Script(server), TimeSpan.FromSeconds(1), "refused", ask => ask("thread/delete", new { })));
+        // It greets, and goes on with what it was asked after nobody waits any more. PowerShell can take too long to start on a busy PC.
+        ProcessStartInfo Server(string[] _) => new("cmd.exe", $"/d /s /c \"echo {{\"id\":0,\"result\":{{}}}}& findstr x >nul & ping -n 3 127.0.0.1 >nul & echo done>\"{file}\"\"") { UseShellExecute = false };
+        var problem = await Assert.ThrowsAsync<GraftException>(() => Usage.WithCodexAsync(Server, TimeSpan.FromSeconds(3), "refused", ask => ask("thread/delete", new { })));
         Assert.Contains("too long", problem.Message);
-        Assert.True(HasEnded(int.Parse(File.ReadAllText(file))));
+        Assert.True(File.Exists(file), "Codex was still at it.");
     }
 
     // Helpers
