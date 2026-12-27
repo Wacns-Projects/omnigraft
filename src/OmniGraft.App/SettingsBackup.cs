@@ -57,6 +57,10 @@ internal static partial class SettingsBackup
         new("ReopenAfterUpdate", "Accounts and files", "Open accounts again after an update of Claude"), new("BackUpDaily", "Backup and reset", "Back up by itself"),
         new("ShowAtSignIn", "Windows and updates", "Show the window when Windows starts OmniGraft"), new("QuitOnClose", "Windows and updates", "Quit when I close the window"),
         new("WindowOnTop", "Windows and updates", "Keep the window above others"), new("OutOfTaskbar", "Windows and updates", "Leave the window out of the taskbar"), new("OpenOn", "Windows and updates", "Screen the window opens on", _ => "", Travels: false), new("ClickOpensWindow", "Windows and updates", "A click on the icon opens the window"),
+        new("HideTrayIcon", "Windows and updates", "Hide the icon by the clock"), new("Offline", "Windows and updates", "Stay offline"),
+        new("ProxyUse", "Windows and updates", "Proxy", v => MainModel.ProxyUses.FirstOrDefault(p => p.Key.Equals(v))?.Value ?? "", Travels: false), new("ProxyAddress", "Windows and updates", "Address of your own proxy", _ => "", Travels: false),
+        new("ProxyExcept", "Windows and updates", "Sites without your own proxy", _ => "", Travels: false), new("ProxyUser", "Windows and updates", "Name for your own proxy", _ => "", Travels: false),
+        new("ProxyPassword", "Windows and updates", "Password for your own proxy", _ => "", Travels: false),
         new("OpenKey", "Windows and updates", "Shortcut key to show OmniGraft", Key), new("UsageKey", "Windows and updates", "Shortcut key to show usage", Key), new("Keys", "Windows and updates", "Keyboard shortcuts"),
         new("CheckForUpdates", "Windows and updates", "Check for updates automatically"), new("UpdatesEvery", "Windows and updates", "Check for updates", Days), new("DownloadUpdates", "Windows and updates", "Download updates by itself"),
         new("InstallUpdates", "Windows and updates", "Install updates by itself", Travels: false),
@@ -64,7 +68,7 @@ internal static partial class SettingsBackup
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = ["Held", "Alerted", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
+    internal static readonly IReadOnlyList<string> Notes = ["StartAnswered", "Held", "Alerted", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
 
     private static string Tray(object? value) => value switch { "" => "The logo", Settings.LowestLimit => "The lowest limit", Settings.SeveralAccounts => "Several accounts", _ => "One account" };
 
@@ -76,7 +80,7 @@ internal static partial class SettingsBackup
         var copy = Settings.From(settings.ToJson());
         WithAccounts(copy, (key, created) => IsWord(key) ? (key, created) : accounts.FirstOrDefault(a => Figures.KeyOf(a) == key) is { } its ? (Marked + AccountFile.IdOf(its), default) : null);
         var all = copy.ToJson();
-        return new(All.Where(k => k.Travels && !NamesFile(k, settings)).Select(k => KeyValuePair.Create(k.Property, all[k.Property]?.DeepClone())));
+        return new(All.Where(k => k.Travels && !NamesFile(k, settings) && !(k.Property == nameof(Settings.Offline) && settings.IsOnlyForNow(k.Property))).Select(k => KeyValuePair.Create(k.Property, all[k.Property]?.DeepClone())));
     }
 
     /// The choices of now with those of a backup in their place. What it doesn't have, or has wrong, stays as it is.
@@ -145,10 +149,14 @@ internal static partial class SettingsBackup
         return Hidden(settings, now);
     }
 
-    /// Nobody's names may appear on a screen that others see because of something else that was chosen.
+    /// Nobody's names may appear on a screen that others see because of something else that was chosen, and nothing may connect to the internet because of it.
     private static Settings Hidden(Settings settings, Settings now)
     {
         (settings.HideNames, settings.HideEmails) = (settings.HideNames || now.HideNames, settings.HideEmails || now.HideEmails);
+        // A backup can say that somebody chose it, which is more than what is known now.
+        if (settings.Offline && !settings.IsOnlyForNow(nameof(Settings.Offline))) return settings;
+        if (now.IsOnlyForNow(nameof(Settings.Offline))) settings.LeaveOffline();
+        else if (now.Offline) settings.Offline = true;
         return settings;
     }
 

@@ -36,6 +36,11 @@ internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Ac
     /// Raised when a check has ended, with what to read out.
     public event Action<string>? Ended;
 
+    public Func<InternetChoice> Choice { get; init; } = () => new();
+    /// What it is going to ask on the internet, or why it asks nothing.
+    public string Asks => Curly(HealthCheck.AsksWith(Choice()));
+    public void InternetChanged() => Changed(nameof(Asks));
+
     public bool IsRunning => stop is not null;
     public string Button => IsRunning ? "Stop" : "Check now";
     public string ButtonSpoken => IsRunning ? "Stop checking" : "Check for problems now";

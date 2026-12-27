@@ -97,6 +97,8 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         }
         yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini) { IsAnywhere = true }, "small show hide");
         if (model.GoToRings is { } go) yield return new(new("\uE765", "Go to the rings", "At the edge of the screen. Escape goes back", () => { window.AwaitNothing(); go(); }) { IsAnywhere = true }, "mini window edge panel keyboard");
+        if (model.Dictation.CanCancel) yield return new(new("\uE711", "Cancel dictation", "Dictation", model.Dictation.Cancel), "stop microphone");
+        if (model.Dictation.HasWords) yield return new(new("\uE8C8", "Copy dictated words", "Dictation", model.Dictation.CopyWords), "clipboard speech");
         yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");
         if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
@@ -106,7 +108,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");
     }
 
-    private const string QuitQuestion = "Quit OmniGraft?\n\nAccounts that are open stay open. You get no notifications until you open OmniGraft again.";
+    internal const string QuitQuestion = "Quit OmniGraft?\n\nAccounts that are open stay open. You get no notifications until you open OmniGraft again.";
 
     private IEnumerable<(FoundLine Line, int Rank)> Settings(IReadOnlyList<string> typed)
     {

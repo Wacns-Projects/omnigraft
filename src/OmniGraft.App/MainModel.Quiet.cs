@@ -55,7 +55,8 @@ internal sealed partial class MainModel
         // Whoever opens OmniGraft sees there what is new.
         if (HasWindow()) { unusedSince = newsSince = null; return; }
         unusedSince ??= now();
-        if (updating || checking || newVersion is not { } version || Settings.QuietTried == version || !MayRestart(version)) return;
+        // Offline, nobody can ask whether the version was withdrawn.
+        if (IsOffline || updating || checking || newVersion is not { } version || Settings.QuietTried == version || !MayRestart(version)) return;
         if (IsWithin(unusedSince, UnusedFor) || IsWithin(triedQuietly, TriesQuietlyEvery)) return;
         triedQuietly = now();
         updating = true;
@@ -67,7 +68,7 @@ internal sealed partial class MainModel
             if (!await IsStillOfferedAsync(version, says: false))
             {
                 // It was withdrawn or has a successor, which is installed the next time.
-                if (newVersion is { } next && !UpdateIsReady && !IsSkipped(next) && stopped != next && !await Task.Run(() => backend.Metered)) { triedQuietly = null; await FetchAsync(next); }
+                if (newVersion is { } next && !UpdateIsReady && !IsSkipped(next) && stopped != next && !await Task.Run(() => backend.Metered)) { triedQuietly = null; await FetchAsync(next, wasAsked: false); }
                 return;
             }
             // Everything can have changed meanwhile. From here on nothing else gets a turn until OmniGraft ends.
@@ -101,6 +102,7 @@ internal sealed partial class MainModel
             updating = false;
             UpdateOffer = newVersion is { } offered && !IsSkipped(offered) ? Offered(offered) : "";
             UpdateStateChanged();
+            GoOnDownloading();
         }
     }
 

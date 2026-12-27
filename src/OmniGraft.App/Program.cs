@@ -61,12 +61,15 @@ internal static class Program
         }
         catch (UnauthorizedAccessException)
         {
-            return Fail("OmniGraft is already running as administrator. Quit it from its icon by the clock, then open it again.", false);
+            return Fail(RunsAsAdministrator(Settings.Load(AccountStore.DefaultRoot).HideTrayIcon), false);
         }
         using (only)
         using (answered)
         using (shown) return RunOnce(options, only, shown, answered);
     }
+
+    internal static string RunsAsAdministrator(bool hidesIcon) =>
+        $"OmniGraft is already running as administrator. Quit it {(hidesIcon ? "in its settings, under Windows and updates," : "from its icon by the clock,")} then open it again.";
 
     /// A copy with an OMNIGRAFT_HOME of its own must not hand over to the installed one, which shows the real accounts.
     internal static string InstanceName(string root) => @"Local\OmniGraft.App."
@@ -237,6 +240,8 @@ internal static class Program
         if (!options.Demo)
         {
             Problem.Failed = e => model.Log(new(LogEvent.Problem, Error: e));
+            // What counts is what is chosen here, also before it is saved.
+            Internet.Choice = () => model.Settings.Internet;
             model.Log(new(LogEvent.Started));
             // The last words of a program that ends by itself, and what a task fails with that nobody waits for.
             AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.ExceptionObject is Exception its) model.Log(new(LogEvent.Crash, Error: its)); model.EndLog(); };
@@ -272,7 +277,7 @@ internal sealed class Session
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = Quit, ComeForward = Show };
-        keeper = new(window, model) { HasIcon = () => tray!.IsThere };
+        keeper = new(window, model) { HasIcon = () => model.ShowsTrayIcon && tray!.IsThere };
         window.ComeBackTo(model.Settings.LastPage);
         // Told to every window when Explorer has started again, also to a hidden one.
         var again = RegisterWindowMessage("TaskbarCreated");
@@ -316,7 +321,7 @@ internal sealed class Session
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
         model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
-        model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel);
+        model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel, waitsMinimized: !model.ShowsTrayIcon);
         // The demo has no installation, and asking for it would be an error.
         var known = VelopackLocator.IsCurrentSet ? VelopackLocator.Current.AppUserModelId : null;
         var updates = new UpdateNotice(model, Show, (xml, answer, values) => known is { Length: > 0 } ? Toast.Show(known, xml, answer, values) : null, act => app.Dispatcher.BeginInvoke(act)) { SeesIt = () => window.ShowsUpdate(WindowFamily.InFront()) };
@@ -383,6 +388,7 @@ internal sealed class Session
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(() => ShowWhenAsked(answered)), null, Timeout.Infinite, executeOnlyOnce: false);
         if (WindowKeeper.ShowsAtStart(background, model.Settings, noWindow)) Show();
+        else if (!model.ShowsTrayIcon) keeper.StandBy();
         Every(TimeSpan.FromMinutes(1), () => { keeper.LookForIcon(); return Task.CompletedTask; });
         MiniWindow.Follow(model, () => quitting, row =>
         {
@@ -571,7 +577,7 @@ internal static class Screenshot
     internal static DemoBackend Backend(string? view)
     {
         (view, var more) = Split(view);
-        var backend = new DemoBackend { BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUnpaid = more.Contains("unpaid"), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
+        var backend = new DemoBackend { BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUnpaid = more.Contains("unpaid"), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", ProxyRefuses = view == "internet-failed", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
         backend.HasNotices = view is not ("past-empty" or "past-off");
@@ -637,7 +643,7 @@ internal static class Screenshot
         }
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
-        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" or "settings-unread" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "start-blocked" => ShownAt(new(Starting(model)), p => p.WindowsAndUpdates), "help" => ShownAt(new(model), p => p.Help), "health" or "health-fine" or "health-offline" or "health-running" or "health-stopped" or "health-step" => await CheckedAsync(ShownAt(new(model), p => p.Help), model, view), "report" or "report-issue" or "report-log" => await Reported(new(model), view), "licence" => LegalWindow.Licence(), "credits" => LegalWindow.Credits(), "own-files" => new CachesDialog(CachesDialog.Own, StorageModel.OwnLines(DemoBackend.OwnFiles)), "window-key-taken" => KeyTaken(new(model), model), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => more.Contains("rings") ? EdgeWindow.ExampleKeys(model) : new KeysDialog(model), "keys-choosing" or "keys-taken" or "keys-original" => ChoosingKey(new(model), view, model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" or "tab-missing" or "tab-other" or "tab-found" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
+        Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" or "settings-unread" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "window-no-icon" or "internet" or "internet-offline" or "internet-tested" or "internet-failed" or "internet-ways" or "internet-wrong" or "words-no-icon" or "name-no-icon" or "help-offline" or "dictation-offer" => RunsExample.At(model, view), "proxy" or "proxy-saved" or "proxy-lost" or "proxy-wrong" => RunsExample.Proxy(model, view), "start-offer" or "start-offered" => RunsExample.Offer(model), "start-blocked" => ShownAt(new(Starting(model)), p => p.WindowsAndUpdates), "help" => ShownAt(new(model), p => p.Help), "health" or "health-fine" or "health-offline" or "health-running" or "health-stopped" or "health-step" => await CheckedAsync(ShownAt(new(model), p => p.Help), model, view), "report" or "report-issue" or "report-log" => await Reported(new(model), view), "licence" => LegalWindow.Licence(), "credits" => LegalWindow.Credits(), "own-files" => new CachesDialog(CachesDialog.Own, StorageModel.OwnLines(DemoBackend.OwnFiles)), "window-key-taken" => KeyTaken(new(model), model), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => more.Contains("rings") ? EdgeWindow.ExampleKeys(model) : new KeysDialog(model), "keys-choosing" or "keys-taken" or "keys-original" => ChoosingKey(new(model), view, model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" or "tab-missing" or "tab-other" or "tab-found" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
             "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-menu" or "tray-menu-own" => new TrayMenuDialog(view == "tray-menu" ? model : OwnMenu(model)), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "backup" or "backup-end" or "backup-done" or "backup-blocked" => ShownAt(new(await BackupShown(model, view)), p => p.BackupAndReset), "backup-restore" => await Restoring(model, more.Contains("kept")), "backup-undo" => new RestoreDialog(model.Backup, (await model.Backup.LookAtUndoAsync())!, false), "backup-reset" => new RestoreDialog(model.Backup, await model.Backup.LookAtResetAsync()), "backup-erase" => new EraseDialog((await model.Backup.LookAtEraseAsync())!), "edge" => EdgeWindow.Example(model, more), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation-key-used" => KeyUsed(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
@@ -736,6 +742,7 @@ internal static class Screenshot
             storage.StoragePart.OwnCard.BringIntoView();
             await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
         }
+        await RunsExample.ShowAsync(model, view);
         // Windows makes no window higher than the screen.
         if (scroller is { ScrollableHeight: > 0 })
         {

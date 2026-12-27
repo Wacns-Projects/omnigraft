@@ -27,9 +27,11 @@ internal static class WindowFamily
     public static IReadOnlyList<nint> Others(nint family) => [.. Seen().Where(w => w != family && HasTitle(w) && Has(family, w))];
 
     /// Whether a restart would take a window from the person, wherever it is now: also a dialog or a page that was put away with the window it belongs to.
-    public static bool AnyOpen(Window main, Window panel) => All().Any(handle => (HwndSource.FromHwnd(handle)?.RootVisual as Window) switch
+    /// Without the icon by the clock the main window waits minimized, and comes back so.
+    public static bool AnyOpen(Window main, Window panel, bool waitsMinimized = false) => All().Any(handle => (HwndSource.FromHwnd(handle)?.RootVisual as Window) switch
     {
         null => HasTitle(handle) && (IsWindowVisible(handle) || IsPutAway(handle)),
+        var its when its == main && waitsMinimized && its.WindowState == WindowState.Minimized => false,
         // These are only hidden when they are closed, and kept for the next time.
         var its when its == main || its == panel || its is DictationBar => its.IsVisible,
         // Limits that stay on screen come back by themselves, so they count only while they are used.

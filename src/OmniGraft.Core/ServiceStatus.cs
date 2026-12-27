@@ -13,7 +13,7 @@ public static class ServiceStatus
 {
     private const int TitleLength = 120;
 
-    private static readonly HttpClient Web = new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.All })
+    private static readonly HttpClient Web = new(Internet.Handler(InternetUse.Faults, decompress: DecompressionMethods.All))
         { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1 << 20 };
 
     /// The page for people, the only address that is ever opened. Null for Antigravity: Google's public pages cover its edition for enterprises only.
@@ -27,7 +27,7 @@ public static class ServiceStatus
 
     public static string MakerOf(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", _ => "Google" };
 
-    /// Null when the page can't be read or there is none. With throwsOffline, no connection is an HttpRequestException instead, for a caller that then tries again soon.
+    /// Null when the page can't be read or there is none. With throwsOffline, no connection is an HttpRequestException instead, for a caller that then tries again soon. While OmniGraft is offline, it is an OfflineException.
     public static Task<IReadOnlyList<ServiceFault>?> ReadAsync(Provider app, CancellationToken cancel, bool throwsOffline = false) => ReadAsync(app, Web, cancel, throwsOffline);
 
     internal static async Task<IReadOnlyList<ServiceFault>?> ReadAsync(Provider app, HttpClient http, CancellationToken cancel, bool throwsOffline = false)

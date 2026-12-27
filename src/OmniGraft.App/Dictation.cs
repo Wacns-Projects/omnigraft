@@ -76,7 +76,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Whether it is here, in the words that stand beside the button.
     public string ModelTitle => IsDownloading ? "Downloading" : HasModel ? "On this PC" : "Not on this PC";
     public string ModelState => IsDownloading ? $"{percent}% of {Model.Size} from huggingface.co" : modelNote.Length > 0 ? modelNote
-        : HasModel ? $"It takes {Model.Size}." : $"Download gets {Model.Size} from huggingface.co.";
+        : HasModel ? $"It takes {Model.Size}." : WhyOffline() is { Length: > 0 } why ? "It can’t be downloaded now. " + why : $"Download gets {Model.Size} from huggingface.co.";
     /// The key was given to it, so everything is there.
     public bool Works => keyWorks;
     /// Beside the switch: whether it works now, and if not, why.
@@ -151,6 +151,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     public async Task ChangeModelAsync()
     {
         if (downloading is not null) { downloading.Cancel(); return; }
+        if (!HasModel && WhyOffline() is { Length: > 0 } why) { modelNote = "It can’t be downloaded now. " + why; Changed(""); return; }
         if (models is null) { modelNote = "Nothing is downloaded in the demo."; Changed(""); return; }
         var model = Model;
         if (HasModel)
@@ -181,6 +182,15 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         Renew();
     }
 
+    /// Why nothing may be downloaded, or "".
+    public Func<string> WhyOffline { get; set; } = () => "";
+    public void StopDownload() => downloading?.Cancel();
+    /// That may have changed.
+    public void LookAgain() { if (!IsDownloading) modelNote = ""; Changed(""); }
+
+    /// Whether the icon by the clock is there, whose menu has the words too.
+    public Func<bool> HasIcon { get; set; } = () => true;
+
     // What the bar shows.
 
     public DictationStage Stage { get; private set; }
@@ -195,7 +205,9 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     public string CancelText => isLate ? "Cancel" : "Cancel (Esc)";
     public bool HasWords => Words.Length > 0;
     /// All of it for a screen reader, with a way to copy that needs no mouse.
-    public string Spoken => $"{Message} {Words}" + (HasWords && !areCopied ? " To copy them, open the menu of OmniGraft’s icon by the clock." : "");
+    public string Spoken => $"{Message} {Words}" + (HasWords && !areCopied ? HasIcon() ? " To copy them, open the menu of OmniGraft’s icon by the clock." : " To copy them, open OmniGraft and choose Copy dictated words in its settings, under Dictation." : "");
+    /// What came of copying them, for the line in the settings.
+    public string CopyState { get; private set; } = "";
     /// Raised when there is something to read out. Not while it listens, or the microphone would hear it.
     public event Action? Told;
 
@@ -207,7 +219,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
             message = words.Length > 0 ? message : $"{message} These words from before aren’t copied yet:".TrimStart();
             (stage, words, copied, left) = (DictationStage.Told, $"{left} {words}".TrimEnd(), false, "");
         }
-        (Stage, Message, Words, areCopied) = (stage, message, words, copied);
+        (Stage, Message, Words, areCopied, CopyState) = (stage, message, words, copied, "");
         Changed("");
         if (stage != DictationStage.Told) return;
         Told?.Invoke();
@@ -231,6 +243,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
         var words = Words;
         var copied = TryCopy(words);
         Show(DictationStage.Told, copied ? "The words are on the clipboard." : "Another program is using the clipboard. Try again.", words, copied);
+        CopyState = Message;
+        Changed(nameof(CopyState));
     }
 
     private bool TryCopy(string words)
@@ -462,6 +476,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     internal Dictation Example(string words)
     {
         (Stage, Message, Words) = words.Length == 0 ? (DictationStage.Listening, "", "") : (DictationStage.Told, AsAdministrator + " These are the words:", words);
+        Changed("");
         return this;
     }
 

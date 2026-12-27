@@ -212,6 +212,40 @@ public sealed class QuietUpdateTests
         Assert.Empty(told);
     }
 
+    /// Nobody can ask then whether the version was withdrawn.
+    [Fact]
+    public async Task Offline_it_asks_nothing_and_goes_on_once_online()
+    {
+        var model = await Start();
+        model.StaysOffline = true;
+        var checks = backend.UpdateChecks;
+        await Pass(model, 20);
+        Assert.Equal((0, checks), (ends, backend.UpdateChecks));
+        model.StaysOffline = false;
+        for (var i = 0; model.IsAtWork; i++) { Assert.True(i < 500); await Task.Delay(10); }
+        await Pass(model, 1);
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task A_successor_whose_download_was_stopped_goes_on_once_online()
+    {
+        var model = await Start();
+        await Pass(model, 5);
+        (backend.NewVersion, backend.DownloadEnds, backend.IgnoresCancel) = ("9.1.0", new(), true);
+        var work = model.InstallQuietlyAsync();
+        for (var i = 0; !model.CanCancelDownload; i++) { Assert.True(i < 1000); await Task.Delay(5); }
+        // Off again before the download has ended.
+        model.StaysOffline = true;
+        model.StaysOffline = false;
+        var held = backend.DownloadEnds;
+        backend.DownloadEnds = null;
+        held.SetResult();
+        await work.WaitAsync(TimeSpan.FromSeconds(20));
+        for (var i = 0; !model.UpdateIsReady && i < 300; i++) await Task.Delay(10);
+        Assert.Equal((true, 3, 0), (model.UpdateIsReady, backend.Downloads, ends));
+    }
+
     [Fact]
     public async Task Somebody_whose_update_cannot_be_installed_for_a_day_hears_of_it()
     {

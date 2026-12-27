@@ -40,7 +40,7 @@ internal sealed class UpdateNotice(MainModel model, Action show, Func<string, Ac
             case Later: Take(); model.RemindLater(); break;
             case Install:
                 Take();
-                if (!model.UpdateIsReady) ShowProgress(version);
+                if (!model.UpdateIsReady && !model.IsOffline) ShowProgress(version);
                 // Another one is on offer by now, or none. The window says which.
                 using (cancels = new())
                     try { if (!await model.InstallOfferedAsync(version, new(cancels.Token, Take, show))) show(); }

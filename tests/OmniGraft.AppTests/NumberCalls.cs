@@ -19,21 +19,23 @@ internal static class NumberCalls
             if (method.GetMethodBody()?.GetILAsByteArray() is { } il && Writes(method, il)) yield return $"{NameOf(type)}.{Own(method.Name)}";
     }
 
-    private static string NameOf(Type type)
+    internal static OpCode CodeAt(byte[] il, int at) => codes[il[at] == 0xfe ? 0xfe00 | il[at + 1] : il[at]];
+
+    internal static string NameOf(Type type)
     {
         // An async method is a type of its own, named after the method.
         var made = "";
         while (type.Name[0] == '<' && type.DeclaringType is { } outer) { if (made.Length == 0 && Own(type.Name) is { Length: > 0 } own) made = "." + own; type = outer; }
         return type.Name + made;
     }
-    private static string Own(string name) => name[0] == '<' && name.IndexOf('>') is > 0 and var end ? name[1..end] : name;
+    internal static string Own(string name) => name[0] == '<' && name.IndexOf('>') is > 0 and var end ? name[1..end] : name;
 
     private static bool Writes(MethodBase method, byte[] il)
     {
         var (word, isFixed) = ("", false);
         for (var at = 0; at < il.Length;)
         {
-            var code = codes[il[at] == 0xfe ? 0xfe00 | il[at + 1] : il[at]];
+            var code = CodeAt(il, at);
             at += code.Size;
             if (code.OperandType == OperandType.InlineString) word += method.Module.ResolveString(BitConverter.ToInt32(il, at));
             else if (code.OperandType == OperandType.InlineMethod && Called(method, BitConverter.ToInt32(il, at)) is { } called)
@@ -44,16 +46,19 @@ internal static class NumberCalls
                 // The provider is the last thing before the call.
                 isFixed = called is { Name: "get_InvariantCulture" or "get_InvariantInfo" } || called.DeclaringType?.Name == "Numbers";
             }
-            at += code.OperandType switch
-            {
-                OperandType.InlineNone => 0, OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1, OperandType.InlineVar => 2,
-                OperandType.InlineI8 or OperandType.InlineR => 8, OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, at), _ => 4,
-            };
+            at += SizeOf(code, il, at);
         }
         return false;
     }
 
-    private static MethodBase? Called(MethodBase method, int token)
+    /// Of what stands behind a code.
+    internal static int SizeOf(OpCode code, byte[] il, int at) => code.OperandType switch
+    {
+        OperandType.InlineNone => 0, OperandType.ShortInlineBrTarget or OperandType.ShortInlineI or OperandType.ShortInlineVar => 1, OperandType.InlineVar => 2,
+        OperandType.InlineI8 or OperandType.InlineR => 8, OperandType.InlineSwitch => 4 + 4 * BitConverter.ToInt32(il, at), _ => 4,
+    };
+
+    internal static MethodBase? Called(MethodBase method, int token)
     {
         try { return method.Module.ResolveMethod(token, method.DeclaringType is { IsGenericType: true } t ? t.GetGenericArguments() : null, method.IsGenericMethod ? method.GetGenericArguments() : null); }
         catch (Exception e) when (e is ArgumentException or BadImageFormatException) { return null; }

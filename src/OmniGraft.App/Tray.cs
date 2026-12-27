@@ -42,11 +42,14 @@ internal sealed class Tray : IDisposable
             each.MouseDoubleClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) show(); };
         };
         listen(icon);
-        MakeMore();
+        // Made all the same, as notifications need it and Windows counts the icons.
+        icon.Visible = model.ShowsTrayIcon;
+        if (model.ShowsTrayIcon) MakeMore();
         model.UsageShown += Update;
         model.PropertyChanged += LookForUpdate;
         model.AgentAlerts.OnScreenChanged += Update;
-        icon.BalloonTipClicked += (_, _) => Follow();
+        icon.BalloonTipClicked += (_, _) => { Follow(); Told(); };
+        icon.BalloonTipClosed += (_, _) => Told();
         Pop = PopUp;
         Fill(icon.ContextMenuStrip.Items, model, show, quit);
         // Windows Forms cancels a menu that was empty before this event.
@@ -57,6 +60,9 @@ internal sealed class Tray : IDisposable
     internal void Click() { if (model.ClickOpensWindow) show(); else panel.Toggle(); }
     /// The panel remembers it until the click, which has to be one for the panel.
     internal void Press() { if (!model.ClickOpensWindow) panel.Pressed(); }
+
+    /// Not hidden by us.
+    internal bool IsShown => icon.Visible;
 
     /// Windows has the icon now. It doesn't while Explorer isn't running. Where that can't be told, it counts as there,
     /// because a window that hides as usual surprises nobody.
@@ -88,14 +94,15 @@ internal sealed class Tray : IDisposable
     /// Shows the chosen limits, and says them in words when the mouse is on an icon.
     public void Update()
     {
-        MakeMore();
+        icon.Visible = model.ShowsTrayIcon || telling is not null;
+        if (model.ShowsTrayIcon) MakeMore();
         var wanted = model.TrayIcons;
         hasDot = model.UpdateWaits;
         icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen, model.UpdateHint) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "", model.UpdateHint);
         Draw(icon, wanted.FirstOrDefault());
         for (var i = 0; i < more.Length; i++)
         {
-            if (wanted.ElementAtOrDefault(i + 1) is not { } its) { more[i].Visible = false; continue; }
+            if (!model.ShowsTrayIcon || wanted.ElementAtOrDefault(i + 1) is not { } its) { more[i].Visible = false; continue; }
             more[i].Text = Hint(its);
             Draw(more[i], its);
             more[i].Visible = true;
@@ -147,7 +154,42 @@ internal sealed class Tray : IDisposable
             model.Withhold(title, text, words);
             clicked = () => { (click ?? show)(); model.SayWithheld(); };
         }
+        ComeToTell();
         Pop(shown.Title, shown.Text, model.Heard(sound));
+    }
+
+    /// Set while a hidden icon is there for a notification, which Windows shows only for an icon.
+    private CancellationTokenSource? telling;
+    /// Replaced by tests.
+    internal Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
+
+    private void ComeToTell()
+    {
+        telling?.Cancel();
+        telling = null;
+        if (model.ShowsTrayIcon) return;
+        telling = new();
+        icon.Visible = true;
+        _ = LeaveLaterAsync(telling.Token);
+    }
+
+    /// Windows says when a notification is closed, but not always.
+    private async Task LeaveLaterAsync(CancellationToken stop)
+    {
+        try { await Wait(TimeSpan.FromSeconds((SystemParametersInfo(0x2016, 0, out var shows, 0) ? Math.Clamp(shows, 5, 300) : 5) + 10), stop); } // SPI_GETMESSAGEDURATION
+        catch (OperationCanceledException) { return; }
+        if (!stop.IsCancellationRequested) Told();
+    }
+
+    [DllImport("user32.dll")] private static extern bool SystemParametersInfo(int what, int number, out int value, int how);
+
+    /// The notification is over.
+    internal void Told()
+    {
+        if (telling is null) return;
+        telling.Cancel();
+        telling = null;
+        icon.Visible = model.ShowsTrayIcon;
     }
 
     /// A click on the notification.
@@ -268,6 +310,7 @@ internal sealed class Tray : IDisposable
     {
         model.PropertyChanged -= LookForUpdate;
         model.UsageShown -= Update;
+        telling?.Cancel();
         icon.ContextMenuStrip?.Dispose();
         foreach (var each in more.Prepend(icon))
         {

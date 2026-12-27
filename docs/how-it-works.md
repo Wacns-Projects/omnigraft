@@ -257,7 +257,7 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
 - **When it installs by itself**, it waits until no window of OmniGraft has been open for 5 minutes, also none of a page or a dialog, and until nothing is going on: a command or short command in a terminal, another program from OmniGraft's folder (such as the demo, or an OmniGraft with a folder of its own), a session or app that uses OmniGraft's small programs for messages or questions about usage, for as long as it is open, a sign-in, an account being opened, usage being read,
   a message or file for a session, a question that waits for an answer, a dictation or its words, a backup, a restore, an erase, a search in conversations, an update of Claude, or a PC that is kept awake for some hours. The mini window and the rings at the edge only count while the mouse or the keyboard is on them, and are there again afterwards. It looks again every 15 minutes.
   What a notification left out while details are hidden can name a conversation, so it isn't saved, and the installation waits until you click on it or open OmniGraft, for a day at most, however much more comes. The dots of agents that have finished are kept over the restart. For that, the settings note which sessions they are, without their titles, until the next start.
-  It asks GitHub first, as with every install, and without an answer it installs nothing. Then OmniGraft comes back by the clock, without a window. Nothing pops up, but **Past notifications** has a line about it.
+  It asks GitHub first, as with every install, and without an answer it installs nothing. Then OmniGraft comes back by the clock, without a window. When you hid that icon, its minimized window in the taskbar doesn't count as open, and it comes back so. Nothing pops up, but **Past notifications** has a line about it.
   If you open OmniGraft while it is being installed, that start ends at once, and the window comes as soon as the new version runs.
 - **Each version is tried once.** That is written down before it begins, and when it can't be, nothing is installed. If it fails, a notification says so and the version waits for you. The next version is tried again.
 - **A notification with buttons** comes unless the window in front shows the update already. It installs with one click, and downloads first where that is still to be done, with its progress and **Cancel download**, which holds for everything up to the installation itself. **Later** asks again after a day, also when OmniGraft was closed meanwhile, and only about that version. It installs only the version that it names: if another one is out by then, or none, the window opens and says so.
@@ -483,6 +483,10 @@ Messages of OmniGraft also show there while you use that window. While a dialog 
 Under **Settings > Windows and updates** you choose what happens when you close the window, what a click on the icon opens, and whether the window opens when Windows starts OmniGraft.
 Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While accounts are closed or restarted, quitting waits for the one in hand; until then the window stays, and your key still hides and shows it. While an update is being prepared, quitting only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.
 Starting OmniGraft yourself always shows the window. If it is just ending at that moment, the new start waits up to eight seconds for that and then opens normally, so that there are never two.
+
+**Show the icon by the clock** can be turned off there. OmniGraft runs on, but closing the window then only minimizes it: its button stays in the taskbar, also after a start by Windows, and opening OmniGraft again shows it as always. The choices about the icon and **Leave the window out of the taskbar** wait until it is back. **Quit OmniGraft**, which is otherwise in the menu of the icon, then stands below the switch. The name of the conversation on screen shows only in the panel then, so it needs the shortcut key for usage. If you chose that closing the window quits OmniGraft, it still does.
+Windows shows notifications only for an icon, so it comes for as long as one is shown. The extra icons of open ChatGPT accounts have nothing to do with this and stay. If you chose a key for the panel, it still opens it.
+
 If Windows doesn't have the icon, such as while Explorer isn't running, closing puts the window in the taskbar instead of hiding it. A window that is already hidden comes to the taskbar after one to two minutes.
 
 Two more choices there are off at first. **Keep the window above others** counts for conversations in a window of their own too. An app that you open from OmniGraft comes up behind them. OmniGraft’s own questions come above them, and an agent’s question stays on top whichever window you use. The rings, the mini window while it is kept above others, and the bar of the dictation stay above it too.
@@ -549,6 +553,34 @@ What is copied has `%USERPROFILE%` in place of your user folder, so that your Wi
 Windows' own list of startup apps can turn OmniGraft off, and then **Start with Windows** alone does nothing. OmniGraft reads that from `StartupApproved\Run` in the registry of your user and says so below the switch, with a button to the list. It never changes that value.
 Microsoft doesn't describe the value. OmniGraft says something only when it is the one that Windows is known to write when an entry is turned off.
 
+### Offers to start with Windows
+
+Some things work only while OmniGraft runs: alerts about limits, news from agents, daily backups, copies of conversations and dictation. While one of them is on and **Start with Windows** is off, its line in Settings offers to turn that on. Each asks until you answer, and never again after **No, thanks**. Turning **Start with Windows** off yourself also counts as an answer for what is on then. The answers are in `settings.json`.
+
+### Staying offline and the proxy
+
+**Settings > Windows and updates > Internet** has one switch and one proxy for everything that OmniGraft itself asks the internet for:
+
+| What | Where |
+|---|---|
+| Limits and usage of Claude | `api.anthropic.com` |
+| Limits and usage of ChatGPT and Antigravity | nowhere itself: it starts `codex` and `agy`, which ask their services |
+| Faults of the services | `status.claude.com`, `status.openai.com` |
+| Updates of OmniGraft | `github.com`, `api.github.com` and where GitHub hands downloads on to |
+| The speech model | `huggingface.co` and where it hands the download on to |
+| The health check and the test of the connection | `status.claude.com`, `status.openai.com`, `github.com` |
+
+Prices, exchange rates and figures of the past need no internet. OmniGraft has no webhooks.
+
+- **Stay offline** stops all of it, also `codex` and `agy` when OmniGraft starts them to read limits, a download that is under way, and the `omnigraft` command. Old figures stay with their age, and what waits says why. Nothing counts as a failure. What you start yourself still connects: accounts, sign-ins, terminals, the browser, answers to agents and updates of the commands. A version that is already downloaded can still be installed until you close OmniGraft; after that it has to be found on GitHub again. A download of an update that the switch stopped goes on once OmniGraft is online again, unless you cancel it, skip that version, or choose meanwhile that nothing is looked for or downloaded by itself. If you had chosen to install it, it is only downloaded then, and waits for you to restart, unless updates install by themselves. Nothing is [installed by itself](#updates-of-omnigraft) while offline, and no notification offers a version that would have to be downloaded first.
+- **If your settings can't be read when OmniGraft starts**, nobody knows whether it may connect, so it doesn't. It looks at the file again and goes on as you chose as soon as it can be read. A file that is gone for a moment then says nothing either. If the file is damaged, OmniGraft and the `omnigraft` command stay offline until you turn the switch off, also after a new start: the new file then has `"Offline": null`, which stands for not chosen. No backup or reset makes a choice of that, and a restore only when **Stay offline** was on in the backup.
+- **Proxy: Same as Windows** is how it is without a choice, and includes the variables `HTTPS_PROXY` and `ALL_PROXY`. **No proxy** goes past both. **My own** takes an address with a port, for `http://` or `socks5://`, and names of sites that are reached without it; `*.example.com` stands for all below it. While your own proxy can't be used as it is set, nothing is read: OmniGraft never goes past it by itself.
+- **What doesn't use it:** `codex` and `agy`, which have proxy settings of their own, and all that you open.
+- **The password** of a proxy is encrypted for your Windows account together with the address and the name, so it can't be sent to another proxy by changing the file. It is never shown again, and is in no backup, log or command line. The undo of a restore or a reset doesn't keep it either: type it again then, or remove it. The same goes for one that can't be read on this PC. With an `http://` proxy, the way from this PC to the proxy isn't encrypted, so whoever can listen on your network could read the name and the password.
+- **Test** asks the three pages of the health check once each, without a sign-in, and says beside the button what came of it. With your own proxy it also says which sites were asked through it and which without, so that an exception that answers doesn't look like a proxy that works. Whoever changes the proxy or the switch during a test can start a new one at once.
+
+A backup has **Stay offline**, but never the proxy. Neither a restore, an undo nor a reset turns **Stay offline** off.
+
 ### Checking for problems
 
 **Settings > Help and about > Check for problems** looks for what keeps OmniGraft or your accounts from working. `omnigraft doctor` makes the same check and says the same, except that it has a short code for an account and only the name of a file, unless you add `--names`. It runs only when you start it, and it repairs nothing: each finding has one next step, such as a button to a page of Windows.
@@ -560,7 +592,7 @@ Microsoft doesn't describe the value. OmniGraft says something only when it is t
   - Claude Code: `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_API_KEY`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_PROFILE`, `ANTHROPIC_FEDERATION_RULE_ID` together with `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_BASE_URL` and `ANTHROPIC_CUSTOM_HEADERS`. Also the switches for a cloud provider that aren't off: `CLAUDE_CODE_USE_BEDROCK`, `_VERTEX`, `_FOUNDRY`, `_ANTHROPIC_AWS`, `_ANTHROPIC_GOOGLE_CLOUD` and `_MANTLE`. What a company usually sets up is named, and you aren't told to delete it.
   - Codex: `CODEX_API_KEY`, which counts in runs that ask nothing, such as `codex exec`, and `CODEX_ACCESS_TOKEN`. Codex doesn't sign in with `OPENAI_API_KEY`, so that one isn't mentioned.
   - The same names and an `apiKeyHelper` in the settings of Claude Code: the `settings.json` of each account, and [those of an organisation](https://code.claude.com/docs/en/managed-settings) in `remote-settings.json`, in Program Files and in the registry. Settings inside a project aren't looked at. Accounts inside Linux are left out, as looking would start it.
-- **The internet:** it asks the addresses that OmniGraft also uses for [faults](#faults-of-the-services) and updates, on `status.claude.com`, `status.openai.com` and `github.com`, once each and without a sign-in. This also happens when you turned those off. The servers of your accounts aren't asked. A proxy is mentioned, never its address: that of the environment variable `HTTPS_PROXY` or `ALL_PROXY` if one is set, as Windows' own setting doesn't count then. With only `HTTP_PROXY`, OmniGraft uses no proxy, and says so without a connection. An answer that OmniGraft can't use, such as the page of a network that blocks the site, is worth knowing, but shows that there is a connection.
+- **The internet:** it asks the addresses that OmniGraft also uses for [faults](#faults-of-the-services) and updates, on `status.claude.com`, `status.openai.com` and `github.com`, once each and without a sign-in. This also happens when you turned those off. The servers of your accounts aren't asked. While OmniGraft [stays offline](#staying-offline-and-the-proxy), none is asked, and the text with the check says so. A proxy is mentioned, never its address: your own, or that of the environment variable `HTTPS_PROXY` or `ALL_PROXY` if one is set, as Windows' own setting doesn't count then. With only `HTTP_PROXY`, OmniGraft uses no proxy, and says so without a connection. An answer that OmniGraft can't use, such as the page of a network that blocks the site, is worth knowing, but shows that there is a connection.
 - **The clock:** whether it is more than 5 minutes off, by the time in those answers.
 - **The start with Windows:** whether Windows blocks it.
 
@@ -889,7 +921,7 @@ Afterwards the page shows what is still there, not what was measured before.
 
 A backup is one readable file that ends in `.omnigraft-backup`. It holds the choices in Settings and, for each account, its name, app, tags, note, initials, colour, pause and which sign-in its limits are read with. Names and notes can hold emails, and whoever has the file can read them.
 
-It never holds sign-ins, passwords, tokens, cookies or conversations, and no path of this PC. Not in it either: start options, short commands, project folders, subscriptions, prices, past limits, the terminal, the start with Windows, answering agents, where the windows were and which pages have one of their own, which version of OmniGraft was found or skipped and when it last looked, and choices that name a program, a sound file or a screen. After a restore, those are as they are on this PC. To take ChatGPT logins along, use [a file with accounts](#moving-accounts-in-a-file).
+It never holds sign-ins, passwords, tokens, cookies or conversations, and no path of this PC. Not in it either: start options, short commands, project folders, subscriptions, prices, past limits, the terminal, the start with Windows, the proxy, answering agents, where the windows were and which pages have one of their own, which version of OmniGraft was found or skipped and when it last looked, and choices that name a program, a sound file or a screen. After a restore, those are as they are on this PC. To take ChatGPT logins along, use [a file with accounts](#moving-accounts-in-a-file).
 
 **Back up by itself** is on at first. Once a day, when something changed, OmniGraft writes one into `backups`, and keeps the last seven. One with a date that is still to come was made while the clock was wrong: it stops no new ones, and is the first to go.
 
@@ -1325,7 +1357,7 @@ closed, and at once when the time of one of Claude Code's small files changed, w
   When Claude Code can be answered in OmniGraft, you get that window and not a notification too.
 - **Dots on the taskbar**: red while a session waits, green when one has finished and you haven't been at its window since. The dot is on the window the session runs in. A
   program can have only one, so an app that sets its own can replace it. They are taken away when OmniGraft closes.
-- **The conversation on screen** shows when the mouse is on the icon by the clock, and in the panel that opens from it. Nothing records which of several
+- **The conversation on screen** shows when the mouse is on the icon by the clock, and in the panel that opens from it. While the icon is hidden, only the panel shows it, which the shortcut key for usage opens. Nothing records which of several
   conversations a window shows, so it is the one that was used last there.
 - **Warnings** are about what a session did since the last look, and come afterwards: nothing is prevented or stopped by itself. OmniGraft can warn when a shell command, a file it read or one it changed
   names a file that usually holds passwords or keys (such as `.env`, `id_rsa`, `credentials.json`), or has words you wrote down; when 5 commands in a row failed or it stopped with an
@@ -1399,7 +1431,7 @@ Off until you turn it on under **Settings > Dictation**. It is new: it was tried
 - **A slow or busy PC:** after 30 seconds and twice the length of what you said, OmniGraft goes on, but shows the words to copy when they are ready. You may be somewhere else by then.
 - **Clipboard:** untouched, unless you copy the words or turn on **Also leave the words on the clipboard**. Windows then keeps them out of its clipboard history.
 
-A small bar at the bottom of the main screen says what goes on. It never takes the keyboard. Cancel and copy are also in the menu of the icon by the clock.
+A small bar at the bottom of the main screen says what goes on. It never takes the keyboard. Cancel and copy are also in the menu of the icon by the clock. While there are words to copy, **Settings > Dictation** has a button for it too, also without the icon.
 
 ## Safety
 

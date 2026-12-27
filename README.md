@@ -322,6 +322,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   nowhere and doesn't keep the password.
 - If you choose a program of your own under **Settings > Notifications**, OmniGraft starts it each time it tells you something about a limit,
   and hands it the name of the account and the figures. What it does with them is up to that program.
+- **Settings > Windows and updates > Stay offline** stops every connection below that OmniGraft makes itself, and the reading of limits. There you can also choose a
+  proxy. Its password is encrypted for your Windows account and is in no backup.
 - To check for updates, the installed app asks GitHub for this project's releases. As
   with any download, GitHub sees your IP address. Nothing about you or your accounts is
   added, and you can turn the check off.

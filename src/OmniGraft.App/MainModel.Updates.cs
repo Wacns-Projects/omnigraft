@@ -14,7 +14,7 @@ internal sealed partial class MainModel
         get => Settings.CheckForUpdates ? Settings.UpdatesEvery : Settings.OnlyWhenAsked;
         set
         {
-            if (value != Settings.OnlyWhenAsked) { Settings.UpdatesEvery = value; Settings.Choose(nameof(Settings.UpdatesEvery)); }
+            if (value != Settings.OnlyWhenAsked) Settings.UpdatesEvery = value;
             ChecksForUpdates = value != Settings.OnlyWhenAsked;
         }
     }
@@ -95,6 +95,13 @@ internal sealed partial class MainModel
 
     public void CancelDownload()
     {
+        // Also one that was just made to wait, which wouldn't go on then.
+        pausing = false;
+        StopDownload();
+    }
+
+    private void StopDownload()
+    {
         if (!CanCancelDownload) return;
         // Before it ends, which writes the offer again.
         UpdateOffer = "Stopping the download…";
@@ -102,11 +109,55 @@ internal sealed partial class MainModel
         UpdateStateChanged();
     }
 
+    /// Staying offline stopped a download, which nobody decided against. It goes on once OmniGraft may connect again.
+    private bool pausing;
+    private (string Version, bool WasAsked)? paused;
+    /// Since the download began, the person chose that nothing is looked for or downloaded by itself.
+    private bool unwanted;
+
+    private void PauseDownload()
+    {
+        if (!CanCancelDownload) return;
+        pausing = true;
+        StopDownload();
+    }
+
+    /// Only downloads, also when it was on its way to be installed: OmniGraft doesn't restart by itself some time later, unless it installs updates by itself.
+    private void GoOnDownloading()
+    {
+        if (paused is not { } its || IsOffline || checking || updating) return;
+        paused = null;
+        _ = CheckForUpdateAsync(false, its);
+    }
+
+    /// The person chose meanwhile that nothing happens by itself. One that they asked for still goes on.
+    private void LeaveWaiting()
+    {
+        unwanted = true;
+        if (paused is not { WasAsked: false } its) return;
+        paused = null;
+        if (updateMessage.StartsWith(Waits(its.Version), StringComparison.Ordinal)) SayUpdate("");
+    }
+
+    private static string Waits(string version) => $"The download of OmniGraft {version} waits.";
+
     /// The person cancelled it. It can also have come to its end just before.
-    private void DownloadStopped(string version)
+    private void DownloadStopped(string version, bool wasAsked)
     {
         readyVersion = null;
         backend.DropUpdate();
+        if (pausing)
+        {
+            pausing = false;
+            UpdateOffer = Offered(version);
+            if (unwanted && !wasAsked) return;
+            paused = (version, wasAsked);
+            // After a restart nothing else knows of it, and the next check could be a week away.
+            (lastChecked, Settings.UpdatesChecked) = (null, null);
+            SaveSettings();
+            SayUpdate($"{Waits(version)} {WhyOffline}".TrimEnd());
+            return;
+        }
         UpdateOffer = Offered(version);
         SayStopped(version);
     }
@@ -132,7 +183,7 @@ internal sealed partial class MainModel
         if (!CanUpdate || !OffersInstall || newVersion is not { } version) return;
         (Settings.SkippedVersion, Settings.FoundVersion) = (version, "");
         SaveSettings();
-        readyVersion = null;
+        (readyVersion, paused) = (null, null);
         backend.DropUpdate();
         Forget(version);
         UpdateOffer = "";

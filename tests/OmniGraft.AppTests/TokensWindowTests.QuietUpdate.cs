@@ -33,6 +33,17 @@ public sealed partial class TokensWindowTests
         Assert.True(Open());
         main.WindowState = WindowState.Minimized;
         Assert.True(Open());
+        // Without the icon by the clock that is how it waits, and how it comes back. What was put away with it still counts.
+        bool OpenWithoutIcon() => WindowFamily.AnyOpen(main, panel, waitsMinimized: true);
+        Assert.False(OpenWithoutIcon());
+        var page = Made();
+        page.Owner = main;
+        page.Show();
+        Assert.True(OpenWithoutIcon());
+        page.Close();
+        main.WindowState = WindowState.Normal;
+        Assert.True(OpenWithoutIcon());
+        main.WindowState = WindowState.Minimized;
         // Minimized to the clock.
         main.Hide();
         Assert.False(Open());

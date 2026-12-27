@@ -39,7 +39,7 @@ internal sealed partial class MainModel
     /// Looked at every minute.
     public void RemindOfUpdate()
     {
-        if (Settings.RemindOf is not { Length: > 0 } of || IsPutOff(of) || !CanUpdate) return;
+        if (Settings.RemindOf is not { Length: > 0 } of || IsPutOff(of) || !CanUpdate || IsOffline && !UpdateIsReady) return;
         ForgetReminder();
         if (of == newVersion && OffersInstall && newVersion is { } version && !IsSkipped(version)) TellOfUpdate(version);
     }

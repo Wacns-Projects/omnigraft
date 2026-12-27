@@ -34,7 +34,9 @@ internal sealed partial class MainModel
         if (isOther) PutAside(names);
         Messages.Rewrite(() =>
         {
-            (Settings.HideEmails, Settings.HideNames) = (emails, names);
+            // Only what is another one now, as what stays may only be so for now and is no choice.
+            if (emails != Settings.HideEmails) Settings.HideEmails = emails;
+            if (isOther) Settings.HideNames = names;
             Message = words?.Invoke() ?? HiddenNames.Said(message, "");
             updateMessage = updateWords?.Invoke() ?? HiddenNames.Said(updateMessage, "");
             Changed("");

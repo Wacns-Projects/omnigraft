@@ -76,10 +76,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.21 | Overdue payments | Done |
 | 0.7.22 | Refused accounts left alone | Done |
 | 0.7.23 | Updates that take care of themselves | Done |
+| 0.7.24 | How OmniGraft runs | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 18 |
+| 0.8 | The app itself | 14 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -565,6 +566,13 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Update notification with buttons and icon mark**: A Windows notification offers to install or to wait a day, also over a restart, and shows the progress of the download, and a small dot on the icon says an update is waiting.
 - [x] **Command ready after installing**: `omnigraft` can be typed in every new terminal right after installing. The installer adds one folder to your PATH and OmniGraft says so. Whoever takes it away isn’t given it again. The portable copy has a switch for it.
 
+## 0.7.24: How OmniGraft runs
+
+- [x] **Suggest starting with Windows**: Beside a feature that needs OmniGraft to run, it offers to start with Windows, once for each: alerts about limits, news from agents, daily backups, copies of conversations and dictation.
+- [x] **Hide the tray icon**: Run the app without its icon near the clock. The window then stays in the taskbar, and the icon comes only for as long as a notification is shown. Quit stands beside the switch then.
+- [x] **Offline switch**: One switch stops all internet connections the app makes itself, and each place says why nothing is read. A stopped download of an update goes on afterwards.
+- [x] **Internet proxy for the app**: Send the app's own internet traffic through your own proxy, with exceptions, a password and a test, or through none. ChatGPT's and Antigravity's limits are read by the commands of these apps, which don't use it.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -645,8 +653,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Colour themes** *(partly there)*: Choose a ready-made colour scheme, your own colours or a theme file. So far there are four accent colours.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
-- [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
-- [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
 - [ ] **Test versions**: Try a version before everyone gets it. This needs test versions to be published first.
 - [ ] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor.
@@ -655,8 +661,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Help inside the app**: Short how-to pages with steps, small info buttons beside settings, and warnings about risky actions.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Demo from inside the app, with rare situations**: Opens the demo without a start option, and lets you choose situations to see, such as an update or an error.
-- [ ] **Internet proxy for the app** *(partly there)*: Send the app's own internet traffic through a proxy, for example at work, with exceptions and a test.
-- [ ] **Offline switch** *(partly there)*: One switch stops all internet connections the app makes itself.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
 - [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
 - [ ] **Full-screen terminal view**: Manage everything with the keyboard on a screen inside the terminal.

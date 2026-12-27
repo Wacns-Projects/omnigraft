@@ -5,7 +5,7 @@ internal static class DoctorView
 {
     /// The output is often shown to others, so it has no names of accounts, and no folder of the person, unless names is chosen.
     /// Hands back whether nothing needs the person: the list of accounts is fine, and so is what the health check found.
-    public static bool Write(TextWriter to, Func<IReadOnlyList<AppCheck>> apps, Func<AccountStore> store, Func<string?> launcher, Func<OwnBrowser.Browser?>? browserOf = null, Func<IReadOnlyList<AppCheck>, HealthResult>? health = null, bool names = false)
+    public static bool Write(TextWriter to, Func<IReadOnlyList<AppCheck>> apps, Func<AccountStore> store, Func<string?> launcher, Func<OwnBrowser.Browser?>? browserOf = null, Func<IReadOnlyList<AppCheck>, HealthResult>? health = null, bool names = false, InternetChoice? choice = null)
     {
         string Place(string text) => names ? text : ProfilePaths.Hide(text, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         var its = apps();
@@ -23,7 +23,7 @@ internal static class DoctorView
         // What is above is there at once. The internet can take a while.
         to.WriteLine();
         to.WriteLine("Checking for problems...");
-        to.WriteLine(HealthCheck.Asks);
+        to.WriteLine(HealthCheck.AsksWith(choice ?? new()));
         to.Flush();
         var result = health(its);
         Write(to, result, names);

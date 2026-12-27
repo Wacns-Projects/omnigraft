@@ -282,6 +282,9 @@ internal partial class MainWindow : Window
     /// For the palette, where it is only a word away.
     internal Func<string, bool> Confirm { get; init; }
 
+    /// Asked in the window that the button is in.
+    private void AskToQuit(Window from) { if (Quit is { } quit && QuestionBox.Asks(from, PaletteLines.QuitQuestion, image: MessageBoxImage.Question)) quit(); }
+
     internal IReadOnlyList<MenuPlace> PlacesNow => places;
     internal SettingsPage SettingsHere => (SettingsPage)PageOf(Place.Settings);
     /// In the window it is opened from, which also hears what came of it.
@@ -315,7 +318,7 @@ internal partial class MainWindow : Window
             Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
             Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage },
             Place.Subscriptions => new SubscriptionsPage(model),
-            Place.Settings => new SettingsPage(model),
+            Place.Settings => new SettingsPage(model) { Quit = AskToQuit },
             _ => new AccountsPage(model),
         };
         page.Visibility = Visibility.Collapsed;

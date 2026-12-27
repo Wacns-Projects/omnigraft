@@ -8,7 +8,7 @@ namespace OmniGraft.Core;
 public enum HealthLevel { NeedsYou, WorthKnowing, Fine }
 
 /// <summary>Where a step leads. None of them repairs anything by itself. ByHand is for one that no button can lead to.</summary>
-public enum HealthPlace { ByHand, Commands, Storage, OwnFolder, File, Variables, AllVariables, Network, Proxy, Clock, StartupApps }
+public enum HealthPlace { ByHand, Commands, Storage, OwnFolder, File, Variables, AllVariables, Network, Proxy, Clock, StartupApps, Internet }
 
 /// <summary>The one next step of a finding. Button is what the window calls it. Tell says the same to somebody who reads it in a terminal.</summary>
 public sealed record HealthStep(HealthPlace Place, string Button, string Tell)
@@ -47,6 +47,8 @@ public sealed record HealthSources
     public required Func<string, long, bool> HasRoom { get; init; }
     public required Func<Uri, CancellationToken, Task<HttpResponseMessage>> Ask { get; init; }
     public required Func<Uri, bool> UsesProxy { get; init; }
+    /// What the person chose about the internet in OmniGraft.
+    public Func<InternetChoice> Choice { get; init; } = () => new();
     public required Func<DateTimeOffset> Now { get; init; }
     public required Func<bool> StartIsBlocked { get; init; }
     /// The settings of Claude Code that an organisation can put on this PC: the files, which needn't be there, and the texts out of the registry.
@@ -55,12 +57,12 @@ public sealed record HealthSources
     public TimeSpan AtMost { get; init; } = TimeSpan.FromSeconds(15);
 
     /// No cookies, no sign-in, and no way to another address than the one that is asked.
-    private static readonly HttpClient Web = new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(8) }) { Timeout = TimeSpan.FromSeconds(10) };
+    private static readonly HttpClient Web = new(Internet.Handler(InternetUse.Check, connect: TimeSpan.FromSeconds(8))) { Timeout = TimeSpan.FromSeconds(10) };
 
     public static HealthSources OfThisPc(Func<AccountStore> store, Func<Provider, AppCheck>? app = null) => new()
     {
         App = app ?? Checkup.AppNow, Root = () => store().Root, Added = () => store().Saved(), All = () => store().All(), Variables = SavedKeys.Now, HasRoom = Files.HasRoom, Now = () => DateTimeOffset.UtcNow, StartIsBlocked = StartupApproval.BlocksNow, OfOrganisation = ManagedSettings.Now,
-        UsesProxy = to => HttpClient.DefaultProxy.GetProxy(to) is { } by && by != to,
+        Choice = () => Internet.Choice(), UsesProxy = to => HttpClient.DefaultProxy.GetProxy(to) is { } by && by != to,
         Ask = async (address, cancel) =>
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
@@ -142,7 +144,7 @@ public static class HealthCheck
     ];
 
     /// Said before or beside the check, in the window and in a terminal.
-    public static string Asks => $"To test the internet it asks {And(Addresses.Select(a => a.Address.Host).ToList())}, which OmniGraft also uses for faults and updates. Your sign-ins aren't used.";
+    public static string AsksWith(InternetChoice choice) => choice.Refusal is { } why ? $"The internet isn't tested. {why}" : $"To test the internet it asks {And(Addresses.Select(a => a.Address.Host).ToList())}, which OmniGraft also uses for faults and updates. Your sign-ins aren't used.";
 
     public static string HeadingOf(HealthLevel level) => level switch { HealthLevel.NeedsYou => "Needs you", HealthLevel.WorthKnowing => "Worth knowing", _ => "Fine" };
 
@@ -448,22 +450,47 @@ public static class HealthCheck
 
     private enum Answer { Came, Other, NoName, NoWay, Proxy, NotSafe, TooLate }
 
+    /// Only this one check, for the test of the connection. The clock is another matter.
+    public static async Task<HealthFinding> ConnectionAsync(HealthSources from, CancellationToken cancel = default) => (await InternetAsync(from, cancel)).First();
+
     private static async Task<IEnumerable<HealthFinding>> InternetAsync(HealthSources from, CancellationToken cancel)
     {
+        var choice = from.Choice();
+        if (choice.Refusal is { } why)
+            return [new(choice.Offline ? HealthLevel.WorthKnowing : HealthLevel.NeedsYou, choice.Offline ? "OmniGraft is set to stay offline" : choice.IsUnknown ? "OmniGraft stays offline" : "Your own proxy can't be used",
+                choice.Offline ? "Nothing was asked, so this says nothing about your connection. Limits, faults and updates aren't read." : $"Nothing was asked. {why}", AtInternet("change it"))];
         var asked = await Task.WhenAll(Addresses.Select(async a =>
         {
             var (answer, ahead) = await AskAsync(from, a.Address, cancel);
             return (a.Address, a.Without, Answer: answer, Ahead: ahead);
         }));
+        // Which way each of them went. Sites among the exceptions say nothing about the proxy.
+        var (own, except) = (choice.Proxy == ProxyUse.Own, OwnProxy.Exceptions(choice.Except));
+        bool IsThrough(Uri to) => own && !OwnProxy.Excepts(except, to);
+        var (through, direct) = (asked.Where(a => IsThrough(a.Address)).ToList(), asked.Where(a => !IsThrough(a.Address)).ToList());
+        static string Names(IEnumerable<Uri> of) => And(of.Select(a => a.Host).ToList());
+        string Ways(IReadOnlyList<Uri> of) => !own ? "" : string.Concat(new[] { (Of: of.Where(IsThrough).ToList(), Way: "through"), (Of: of.Where(a => !IsThrough(a)).ToList(), Way: "without") }
+            .Where(w => w.Of.Count > 0).Select(w => $" {Names(w.Of)} {(w.Of.Count == 1 ? "was" : "were")} asked {w.Way} your own proxy."));
         var (came, other, failed) = (asked.Where(a => a.Answer == Answer.Came).ToList(), asked.Where(a => a.Answer == Answer.Other).ToList(), asked.Where(a => a.Answer is not (Answer.Came or Answer.Other)).ToList());
         var found = new List<HealthFinding>();
-        if (came.Count == asked.Length) found.Add(new(HealthLevel.Fine, "The internet connection works", $"{And(asked.Select(a => a.Address.Host).ToList())} answered. Your sign-ins weren't used."));
+        if (came.Count == asked.Length) found.Add(new(HealthLevel.Fine, "The internet connection works", (!own ? $"{Names(asked.Select(a => a.Address))} answered." : direct.Count == 0 ? $"{Names(asked.Select(a => a.Address))} answered through your own proxy."
+            : through.Count == 0 ? $"{Names(asked.Select(a => a.Address))} answered without your own proxy, as they are among its exceptions. This says nothing about the proxy."
+            : $"{Names(through.Select(a => a.Address))} answered through your own proxy, and {Names(direct.Select(a => a.Address))} without it.") + " Your sign-ins weren't used."));
         // Any answer at all proves that there is a connection.
-        else if (failed.Count == asked.Length) found.Add(NoConnection(failed.GroupBy(f => f.Answer).MaxBy(g => g.Count())!.Key, asked.Any(a => from.UsesProxy(a.Address)), ProxyVariable(from, "HTTPS_PROXY", "ALL_PROXY"), ProxyVariable(from, "HTTP_PROXY") is not null));
-        else
+        else if (through.Count > 0 && direct.Count > 0 && through.All(a => a.Answer == Answer.Proxy))
         {
-            if (failed.Count > 0) found.Add(new(HealthLevel.WorthKnowing, $"{And(failed.Select(f => f.Address.Host).ToList())} can't be reached", $"{string.Join(" ", failed.Select(f => f.Without))} Other sites answer, so it may be down for a while, or your network blocks it."));
-            if (other.Count > 0) found.Add(new(HealthLevel.WorthKnowing, $"{And(other.Select(f => f.Address.Host).ToList())} didn't answer as expected", $"{string.Join(" ", other.Select(f => f.Without))} There is a connection, but the answer isn't what OmniGraft needs. There may be a fault for a while, or your network blocks it."));
+            var fine = direct.Where(a => a.Answer == Answer.Came).Select(a => a.Address).ToList();
+            found.Add(new(HealthLevel.NeedsYou, ProxyRefuses, $"OmniGraft asked {Names(through.Select(a => a.Address))} through your own proxy, and that refused. It may want a sign-in of its own.{(fine.Count > 0 ? $" {Names(fine)} answered without it." : "")}", AtInternet("correct it")));
+            AddPart(direct.Where(a => a.Answer is not (Answer.Came or Answer.Other)).ToList(), direct.Where(a => a.Answer == Answer.Other).ToList());
+        }
+        else if (failed.Count == asked.Length) found.Add(NoConnection(failed.GroupBy(f => f.Answer).MaxBy(g => g.Count())!.Key, own && through.Count == 0 ? ProxyUse.None : choice.Proxy, asked.Any(a => from.UsesProxy(a.Address)), ProxyVariable(from, "HTTPS_PROXY", "ALL_PROXY"), ProxyVariable(from, "HTTP_PROXY") is not null));
+        else AddPart(failed, other);
+        void AddPart(List<(Uri Address, string Without, Answer Answer, TimeSpan? Ahead)> failed, List<(Uri Address, string Without, Answer Answer, TimeSpan? Ahead)> other)
+        {
+            var isProxys = failed.Any(f => IsThrough(f.Address));
+            if (failed.Count > 0) found.Add(new(HealthLevel.WorthKnowing, $"{Names(failed.Select(f => f.Address))} can't be reached", $"{string.Join(" ", failed.Select(f => f.Without))}{Ways([.. failed.Select(f => f.Address)])} "
+                + (isProxys ? "The proxy may be out of reach, or block that." : through.Count > 0 && through.All(a => a.Answer == Answer.Proxy) ? "It may be down for a while, or your network blocks it." : "Other sites answer, so it may be down for a while, or your network blocks it."), isProxys ? AtInternet("look at your proxy") : null));
+            if (other.Count > 0) found.Add(new(HealthLevel.WorthKnowing, $"{Names(other.Select(f => f.Address))} didn't answer as expected", $"{string.Join(" ", other.Select(f => f.Without))}{Ways([.. other.Select(f => f.Address)])} There is a connection, but the answer isn't what OmniGraft needs. There may be a fault for a while, or your network blocks it."));
         }
         // The one that is nearest, as an answer can have waited somewhere on its way. That of the site itself if there is one.
         if ((came.Count > 0 ? came : other).Select(a => a.Ahead).OfType<TimeSpan>().ToList() is { Count: > 0 } times) found.Add(Clock(times.MinBy(t => t.Duration())));
@@ -505,14 +532,19 @@ public static class HealthCheck
             ? (name, Has(KeyScope.User, name) ? KeyScope.User : Has(KeyScope.Machine, name) ? KeyScope.Machine : KeyScope.Process) : null;
     }
 
-    private static HealthFinding NoConnection(Answer why, bool usesProxy, (string Name, KeyScope Scope)? variable, bool hasPlainOne)
+    private const string ProxyRefuses = "The proxy lets nothing through";
+    private static HealthStep AtInternet(string what) => new(HealthPlace.Internet, "Open Internet settings", $"Open OmniGraft and {what} under Settings > Windows and updates > Internet.");
+
+    private static HealthFinding NoConnection(Answer why, ProxyUse use, bool usesProxy, (string Name, KeyScope Scope)? variable, bool hasPlainOne)
     {
-        const string title = "There is no internet connection", then = " Usage, updates and sign-ins need one.";
-        var proxy = variable is { } set ? InVariables(set.Scope, "correct or delete it") : new HealthStep(HealthPlace.Proxy, "Open proxy settings", "Open Settings > Network & internet > Proxy in Windows.");
-        var sends = variable is { } its ? $"The environment variable {its.Name} sends everything OmniGraft does through a proxy" : "Windows sends everything through a proxy";
+        // What Windows and the variables say doesn't count then.
+        if (use != ProxyUse.Windows) (usesProxy, variable, hasPlainOne) = (use == ProxyUse.Own, null, false);
+        const string title = "There is no internet connection", then = " Usage, updates and sign-ins need a connection.";
+        var proxy = use == ProxyUse.Own ? AtInternet("correct it") : variable is { } set ? InVariables(set.Scope, "correct or delete it") : new HealthStep(HealthPlace.Proxy, "Open proxy settings", "Open Settings > Network & internet > Proxy in Windows.");
+        var sends = use == ProxyUse.Own ? "OmniGraft goes through your own proxy" : variable is { } its ? $"The environment variable {its.Name} sends everything OmniGraft does through a proxy" : "Windows sends everything through a proxy";
         return why switch
         {
-            Answer.Proxy => new(HealthLevel.NeedsYou, "The proxy lets nothing through", $"{sends}, and that refused. It may want a sign-in of its own.{then}", proxy),
+            Answer.Proxy => new(HealthLevel.NeedsYou, ProxyRefuses, $"{sends}, and that refused. It may want a sign-in of its own.{then}", proxy),
             Answer.NotSafe => new(HealthLevel.NeedsYou, "No safe connection can be made", "The sites were reached, but not in a way that can be trusted. Often the clock of this PC is wrong, or a network wants you to sign in to it first." + then,
                 new(HealthPlace.Clock, "Open date and time", "Open Settings > Time & language > Date & time in Windows and choose Sync now.")),
             _ when usesProxy => new(HealthLevel.NeedsYou, title, $"Nothing answered. {sends}, which may be out of reach.{then}", proxy),

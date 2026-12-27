@@ -65,6 +65,10 @@ public sealed class DoctorTests
         Assert.Contains(@"File: C:\a\work-1\settings.json", text.ToString());
         Assert.Contains(temp.At("own"), text.ToString());
         Assert.DoesNotContain("--names", text.ToString());
+        // Offline it asks none of them, so it doesn't say so either.
+        DoctorView.Write(text = new(), () => Apps, () => new(temp.At("own")), () => null, () => null, _ => new([fine], 8, 8), choice: new() { Offline = true });
+        Assert.DoesNotContain("it asks", text.ToString());
+        Assert.Contains("The internet isn't tested. OmniGraft is set to stay offline.", text.ToString());
         Assert.True(DoctorView.Write(new StringWriter(), () => Apps, () => new(temp.At("own")), () => null, () => null, _ => new([worth, fine], 8, 8)));
     }
 

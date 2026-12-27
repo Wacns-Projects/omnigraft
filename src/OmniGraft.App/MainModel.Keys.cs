@@ -13,9 +13,10 @@ internal sealed partial class MainModel
     public bool OutOfTaskbar { get => Settings.OutOfTaskbar; set => Choose(() => Settings.OutOfTaskbar = value); }
 
     public string PaletteNote => Keys.Text(KeyAction.Palette) is { Length: > 0 } key ? $"See every key and choose others. {key} finds every page, setting, account and action by typing." : "See every key and choose others";
-    public string NamesNote => "For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out. "
-        + (Keys.Text(KeyAction.Names) is { Length: > 0 } key ? $"{key} in this window{(TrayMenu.Has(Settings, TrayItem.Names) ? ", or the menu of the icon by the clock," : "")} hides names and goes back to what you had. "
-            : TrayMenu.Has(Settings, TrayItem.Names) ? "The menu of the icon by the clock hides names and goes back to what you had. " : "")
+    public string NamesNote => NamesNoteWith(ShowsTrayIcon && TrayMenu.Has(Settings, TrayItem.Names));
+    private string NamesNoteWith(bool inMenu) => "For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out. "
+        + (Keys.Text(KeyAction.Names) is { Length: > 0 } key ? $"{key} in this window{(inMenu ? ", or the menu of the icon by the clock," : "")} hides names and goes back to what you had. "
+            : inMenu ? "The menu of the icon by the clock hides names and goes back to what you had. " : "")
         + "What a conversation says and what an agent asks stay readable. So do files you save, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.";
 
     /// The key isn't torn apart at the end of a line.
@@ -32,6 +33,7 @@ internal sealed partial class MainModel
             its.IsUsed = key => Keys.WhoHas(key) ?? Whose(key, its);
             its.PropertyChanged += (_, _) => Keys.Again();
         }
+        UsageKey.PropertyChanged += (_, _) => { Changed(nameof(CanNameOnScreen)); Changed(nameof(OnScreenNote)); };
         Dictation.UsedFor = name => KeyCombination.Read(name) is { } key ? Keys.WhoHas(key) : null;
         Dictation.GiveUp = name => { if (KeyCombination.Read(name) is { } key) Keys.GiveUp(key); };
         Dictation.AfterGivingUp = name => KeyCombination.Read(name) is { } key ? Keys.AfterGivingUp(key) : "";

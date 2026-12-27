@@ -347,7 +347,7 @@ public sealed partial class TokensWindowTests
     public void The_choices_about_the_window_stand_in_Settings_and_change_nothing_by_themselves() => OnWindowThread(async () =>
     {
         var (window, page, model) = await Settings(make: m => { var p = new SettingsPage(m); p.Choose(p.WindowsAndUpdates); return p; });
-        Assert.Equal(("Keep running by the clock", "The panel with your limits", "Only the icon by the clock"), (page.CloseChoice.Text, page.ClickChoice.Text, page.StartChoice.Text));
+        Assert.Equal(("Keep OmniGraft running", "The panel with your limits", "Don’t open the window"), (page.CloseChoice.Text, page.ClickChoice.Text, page.StartChoice.Text));
         Assert.Equal((false, false, false), (model.QuitOnClose, model.ClickOpensWindow, model.ShowAtSignIn));
         Assert.Equal(model.StartsWithWindows, page.StartChoice.IsEnabled);
         (page.CloseChoice.SelectedIndex, page.ClickChoice.SelectedIndex, page.StartChoice.SelectedIndex) = (1, 1, 1);

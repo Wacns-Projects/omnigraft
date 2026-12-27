@@ -69,6 +69,93 @@ public sealed partial class UnreadSettingsTests : IDisposable
         Assert.Equal((true, false), (Settings.Load(folder).HideNames, Settings.Load(folder).HideEmails));
     }
 
+    /// The same value as the one that only counts for now is a choice too, or the original one would take its place.
+    [Fact]
+    public void Whatever_only_counts_for_now_is_kept_once_it_is_chosen()
+    {
+        var started = StartedWhileHeld();
+        var all = typeof(Settings).GetProperties().Where(p => p.CanWrite && started.IsOnlyForNow(p.Name)).ToList();
+        Assert.Equal(["CheckForUpdates", "DownloadUpdates", "HideEmails", "HideNames", "InstallUpdates", "Offline", "UpdatesEvery"], all.Select(p => p.Name).Order());
+        List<string> wrong = [];
+        foreach (var chosen in new[] { true, false })
+            foreach (var isDamaged in new[] { false, true })
+            {
+                object Of(System.Reflection.PropertyInfo its, bool on) => its.PropertyType == typeof(bool) ? on : on ? 7 : 0;
+                File.WriteAllText(Place, isDamaged ? "{ " : new JsonObject(all.Select(p => KeyValuePair.Create(p.Name, (JsonNode?)JsonValue.Create(Of(p, !chosen))))).ToJsonString());
+                var settings = isDamaged ? Settings.Load(folder) : StartedWhileHeld();
+                foreach (var its in all) its.SetValue(settings, Of(its, chosen));
+                wrong.AddRange(all.Where(p => settings.IsOnlyForNow(p.Name) || !Of(p, chosen).Equals(p.GetValue(settings))).Select(p => $"{p.Name}: {chosen} in memory"));
+                for (var i = 1; i < 3; i++)
+                {
+                    settings.Save(folder);
+                    var saved = Settings.Load(folder);
+                    wrong.AddRange(all.Where(p => !Of(p, chosen).Equals(p.GetValue(settings)) || !Of(p, chosen).Equals(p.GetValue(saved))).Select(p => $"{p.Name}: {chosen} after save {i}{(isDamaged ? ", damaged" : "")}"));
+                }
+            }
+        Assert.Empty(wrong);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Whoever_chose_to_stay_offline_still_does_after_the_file_was_held(bool chosen)
+    {
+        File.WriteAllText(Place, $$"""{ "Offline": {{(chosen ? "true" : "false")}}, "Zoom": 125 }""");
+        var settings = StartedWhileHeld();
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal((chosen, chosen, false), (settings.Offline, settings.Internet.Offline, settings.Internet.IsUnknown));
+            Assert.False(settings.HasUnsaved);
+            settings.LastPage = "settings";
+            settings.Save(folder);
+            Assert.Equal(chosen, (bool)InFile["Offline"]!);
+        }
+    }
+
+    /// A program that puts the file back can take it away first. It was there at the start, so nobody is as at the beginning.
+    [Fact]
+    public void Missing_for_a_moment_after_it_was_held_is_not_a_choice_to_be_online()
+    {
+        var its = """{ "Offline": true, "ProxyUse": "None" }""";
+        File.WriteAllText(Place, its);
+        var settings = StartedWhileHeld();
+        File.Delete(Place);
+        for (var i = 0; i < 2; i++) Assert.Equal((true, true), (settings.Offline, settings.Internet.IsUnknown));
+        File.WriteAllText(Place, its);
+        Assert.Equal((true, false, ProxyUse.None), (settings.Offline, settings.Internet.IsUnknown, settings.ProxyUse));
+        // Whoever never had one is online.
+        File.Delete(Place);
+        Assert.Null(InternetChoice.In(folder).Refusal);
+    }
+
+    /// The command goes by the file, and must not connect while the app doesn't.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void After_a_damaged_file_the_command_stays_offline_too_until_the_person_chooses(bool? chosen)
+    {
+        File.WriteAllText(Place, """{ "Offline": tru""");
+        var settings = Settings.Load(folder);
+        for (var start = 0; start < 3; start++)
+        {
+            for (var i = 0; i < 2; i++)
+            {
+                settings.Zoom = 110 + i * 15;
+                settings.Save(folder);
+                Assert.True(settings.Internet.IsUnknown);
+                Assert.Equal(InternetChoice.Unknown, InternetChoice.In(folder).Refusal);
+            }
+            settings = Settings.Load(folder);
+            Assert.Equal((true, true, 125, false), (settings.Offline, settings.Internet.IsUnknown, settings.Zoom, settings.AreNotOwn));
+        }
+        if (chosen is not { } value) return;
+        settings.Offline = value;
+        settings.Save(folder);
+        Assert.Equal((value, false), (InternetChoice.In(folder).Offline, InternetChoice.In(folder).IsUnknown));
+        Assert.Equal((value, false), (Settings.Load(folder).Offline, Settings.Load(folder).Internet.IsUnknown));
+    }
+
     [Fact]
     public void Held_at_the_start_and_free_later_the_place_of_the_window_costs_nothing()
     {

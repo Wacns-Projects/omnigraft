@@ -223,6 +223,49 @@ public sealed class UpdateNoticeTests
         Assert.Equal(1, ends);
     }
 
+    /// Staying offline stopped the download, and then the person did too.
+    [Fact]
+    public async Task Cancel_holds_also_for_a_download_that_was_just_made_to_wait()
+    {
+        (backend.DownloadEnds, backend.IgnoresCancel) = (new(), true);
+        var model = await Start(downloads: false);
+        popped[0].Answer("install");
+        await Until(() => popped.Count == 2 && popped[1].Percents.Contains("40%"));
+        model.StaysOffline = true;
+        popped[1].Answer("cancel");
+        var held = backend.DownloadEnds;
+        backend.DownloadEnds = null;
+        held.SetResult();
+        await Until(() => model.CanUpdate);
+        Assert.StartsWith("Download cancelled.", model.UpdateStatus);
+        model.StaysOffline = false;
+        await Task.Delay(300);
+        Assert.Equal((1, 0, false), (backend.Downloads, ends, model.UpdateIsReady));
+    }
+
+    [Fact]
+    public async Task Offline_nobody_is_reminded_of_what_cannot_be_downloaded_and_a_press_says_why()
+    {
+        var model = await Start(downloads: false);
+        model.StaysOffline = true;
+        // As the real one answers.
+        backend.CheckAnswer = new();
+        backend.CheckAnswer.SetException(new NoConnectionException(InternetChoice.IsOffline));
+        popped[0].Answer("install");
+        await Until(() => model.CanUpdate && balloons.Count > 0);
+        // No progress of a download that doesn't begin.
+        Assert.Single(popped);
+        Assert.Contains("set to stay offline", Assert.Single(balloons));
+        model.RemindLater();
+        time = time.AddHours(25);
+        model.RemindOfUpdate();
+        Assert.Single(popped);
+        (backend.CheckAnswer, model.StaysOffline) = (null, false);
+        await Until(() => model.CanUpdate);
+        model.RemindOfUpdate();
+        Assert.Equal(2, popped.Count);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
