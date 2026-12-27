@@ -110,7 +110,7 @@ public sealed class AgentWatch
             if (Wsl.IsPath(account.HomeDir)) continue;
             // Two entries can use one folder.
             var key = $"{account.Provider}/{Files.Full(TokenRecords.Home(account))}";
-            if (account.Provider == Provider.Antigravity || !seen.Add(key)) continue;
+            if (!AppParts.HasSessions(account.Provider) || !seen.Add(key)) continue;
             try
             {
                 var its = account.Provider == Provider.Claude ? OfClaude(account, accounts, cancel).ToList() : OfCodex(account, starts, cancel);

@@ -249,6 +249,7 @@ internal sealed partial class Settings
     internal static Settings From(JsonObject saved)
     {
         var settings = new Settings();
+        saved = NewerChoices.Joined(saved);
         SettingsFile.UpToDate(saved);
         // One by one, so that a choice from another version costs only itself.
         foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))

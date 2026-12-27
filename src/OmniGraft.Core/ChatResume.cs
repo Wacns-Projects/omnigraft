@@ -20,6 +20,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     public static ChatResume Of(Chat chat, string? chosen = null)
     {
         var app = Providers.Label(chat.Home.Provider);
+        if (!AppParts.HasRecords(chat.Home.Provider)) return new(NotYet(chat.Home.Provider));
         if (chat.Deleted is not null) return new("This conversation is deleted. Restore it first.");
         if (chat.OnlyRead is { } why) return new(why);
         if (chat.Home.IsPlace) return new("This conversation is in an added folder, which belongs to no account here, so OmniGraft can’t continue it.");
@@ -27,7 +28,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         if (!IsId(chat.Id)) return new($"{app} gave this conversation an ID that OmniGraft doesn’t know, so it can’t be continued here.");
         if (chat.Archived && chat.Home.Provider == Provider.ChatGpt) return new("This conversation is archived. Take it out of the archive in ChatGPT first.");
         // Antigravity's command has no way to say it.
-        var can = chat.Home.Provider != Provider.Antigravity;
+        var can = CanCopy(chat.Home.Provider);
         if (chosen is not null)
             return !can ? new("Antigravity continues a conversation only in its own folder.")
                 : IsHere(chosen) ? new(null, chosen) { Note = NoteOf(chat) } : new($"{chosen} isn’t a folder on a drive of this PC.") { NeedsFolder = true };
@@ -44,13 +45,16 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     public static bool IsKeptUnder(Chat chat, string folder) => chat.Home.Provider != Provider.Claude
         || string.Concat(Files.Full(folder).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Equals(Path.GetFileName(Path.GetDirectoryName(chat.File)), StringComparison.OrdinalIgnoreCase);
 
+    private static string NotYet(Provider app) => $"OmniGraft can’t continue conversations of {Providers.Label(app)} yet. In its own terminal, {(app == Provider.Kimi ? "kimi --continue" : "grok --continue")} goes on with the last one.";
+
     /// Antigravity's command can't begin a copy.
-    public static bool CanCopy(Provider provider) => provider != Provider.Antigravity;
+    public static bool CanCopy(Provider provider) => provider is Provider.Claude or Provider.ChatGpt;
 
     /// The arguments that continue a chat in whatever folder the tool is started. As a copy, the tool begins a new chat with
     /// what was said so far, and the old one stays as it is.
     public static IReadOnlyList<string> FromAnywhere(Account account, string id, bool copy = false)
     {
+        if (!AppParts.HasRecords(account.Provider)) throw new GraftException(NotYet(account.Provider));
         if (!IsId(id)) throw new GraftException("That isn’t the ID of a conversation.");
         if (copy && !CanCopy(account.Provider)) throw new GraftException("Antigravity can’t continue a conversation as a copy.");
         if (copy) return account.Provider == Provider.Claude ? [.. FromAnywhere(account, id), "--fork-session"] : ["fork", id];
@@ -87,6 +91,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
         {
             Provider.Claude => ["--resume", chat.Id],
             Provider.ChatGpt => ["resume", chat.Id],
+            Provider.Kimi or Provider.Grok => throw new GraftException(NotYet(chat.Home.Provider)),
             _ => ["--conversation", chat.Id],
         };
     }

@@ -581,7 +581,7 @@ public sealed partial class TokensWindowTests
         Color Of(string key) => ((SolidColorBrush)its[key]).Color;
         var page = isDark ? Color.FromRgb(0x20, 0x20, 0x20) : Color.FromRgb(0xF3, 0xF3, 0xF3);
         var all = Enum.GetValues<Provider>().Select(p => Of(AppColours.KeyOf(p))).ToList();
-        Assert.Equal(3, all.Distinct().Count());
+        Assert.Equal(all.Count, all.Distinct().Count());
         Assert.All(all, c => Assert.True(ContrastOf(c, page) >= 3, $"{c} on the page: {ContrastOf(c, page):0.00}"));
         Assert.All(all, c => Assert.True(ContrastOf(c, Of("OnAppBrush")) >= 4.5, $"the letter on {c}: {ContrastOf(c, Of("OnAppBrush")):0.00}"));
 

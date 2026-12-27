@@ -51,7 +51,7 @@ public sealed partial class AccountStore
 
     /// What the list is made of, each with a check that throws when its text is wrong.
     private static readonly (string File, Action<string> Check)[] Parts =
-        [("accounts.json", t => ListIn(t)), ("defaults.json", t => DefaultsIn(t)), ("tags.json", AccountTags.Check), ("marks.json", AccountMarks.Check)];
+        [(ListName, t => ListIn(t, false)), (NewerApps.Accounts, t => ListIn(t, true)), (DefaultsName, t => DefaultsIn(t)), (NewerApps.Defaults, t => DefaultsIn(t)), ("tags.json", AccountTags.Check), ("marks.json", AccountMarks.Check)];
 
     /// The parts of the list that were read, and in which something is wrong. Throws for one that can't be opened now, as nobody knows what is in it.
     public IReadOnlyList<string> Damaged() => [.. Parts.Where(p => IsDamaged(p.File, p.Check)).Select(p => p.File)];
@@ -71,17 +71,26 @@ public sealed partial class AccountStore
     public IReadOnlyList<BackupAccount> ForBackup()
     {
         if (Damaged() is { Count: > 0 } damaged) throw new DamagedException($"{Wording(damaged)} damaged.", damaged);
-        if (HasLostList) throw new DamagedException("The list of accounts is missing, though there are folders of accounts.", "accounts.json");
+        if (HasLostList) throw new DamagedException("The list of accounts is missing, though there are folders of accounts.", [.. new[] { false, true }.Where(IsListLost).Select(n => NewerApps.FileFor(ListName, n))]);
         var saved = Saved();
-        var defaults = Defaults();
-        return [.. Enum.GetValues<Provider>().Select(p => For(defaults.GetValueOrDefault(p) ?? Account.Default(p))), .. saved.Select(For)];
+        return [.. UsualForBackup(_ => false), .. saved.Select(For)];
+    }
+
+    /// The apps' own accounts. For somebody who has nothing of NewerApps those aren't named, so that a backup is as it always was.
+    private IEnumerable<BackupAccount> UsualForBackup(Func<Provider, bool> isNeeded)
+    {
+        var (defaults, hasNewer) = (Defaults(), File.Exists(ListFor(true)) || File.Exists(DefaultsFor(true)));
+        return Enum.GetValues<Provider>().Select(p => defaults.GetValueOrDefault(p) ?? Account.Default(p))
+            .Where(a => !NewerApps.Has(a.Provider) || hasNewer || a != Account.Default(a.Provider) || isNeeded(a.Provider)).Select(For);
     }
 
     private static string Wording(IReadOnlyList<string> files) => files.Count == 1 ? $"{files[0]} is" : $"{string.Join(", ", files.SkipLast(1))} and {files[^1]} are";
 
-    private bool HasFolders()
+    private bool HasFolders() => HasFolders(false) || HasFolders(true);
+
+    private bool HasFolders(bool isNewer)
     {
-        try { return Enum.GetValues<Provider>().Select(p => Path.Combine(Profiles, Providers.Key(p))).Any(p => Directory.Exists(p) && Directory.EnumerateDirectories(p).Any()); }
+        try { return Enum.GetValues<Provider>().Where(p => NewerApps.Has(p) == isNewer).Select(p => Path.Combine(Profiles, Providers.Key(p))).Any(p => Directory.Exists(p) && Directory.EnumerateDirectories(p).Any()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
     }
 
@@ -104,9 +113,9 @@ public sealed partial class AccountStore
     public RestorePlan LookAtRestore(IReadOnlyList<BackupAccount> saved, bool isUndo = false, IReadOnlySet<string>? leaves = null, IReadOnlyList<string>? unread = null) => Alone(() =>
     {
         var damaged = Damaged();
-        var isLost = damaged.Contains("accounts.json") || IsListMissing;
-        var found = isLost ? Unclaimed(saved) : [];
-        var list = isLost ? found : Saved();
+        var isLost = IsLost(false, damaged) || IsLost(true, damaged);
+        var found = Unclaimed(saved, damaged);
+        IReadOnlyList<Account> list = [.. new[] { false, true }.Where(n => !IsLost(n, damaged)).SelectMany(SavedIn), .. found];
         var gone = list.Where(a => leaves?.Contains(AccountFile.IdOf(a)) == true).ToList();
         list = [.. list.Except(gone)];
         var steps = Plan(list, KeepNow(list, saved, unread), isUndo);
@@ -114,7 +123,7 @@ public sealed partial class AccountStore
         return new RestorePlan([.. steps.Select(LineOf), .. found.Select(a => new RestoreLine(a.Provider, a.Name, RestoreKind.Found, []) { ComesPaused = true }), .. gone.Select(a => new RestoreLine(a.Provider, a.Name, RestoreKind.Leaves, []))],
             list.Except(found).Count(a => !steps.Any(s => s.Here == a)), damaged)
         {
-            ChangesOrder = !here.SequenceEqual(here.Order()), IsListMissing = IsListMissing, CanUndo = !isLost || !HasFolders() && !damaged.Contains("accounts.json"),
+            ChangesOrder = !here.SequenceEqual(here.Order()), IsListMissing = IsListMissing, CanUndo = !isLost || !HasLostList && !damaged.Intersect(NewerApps.Both(ListName)).Any(),
             After = [.. list.Select(a => steps.FirstOrDefault(s => s.Here == a)?.After ?? a), .. steps.Where(s => s is { Here: null, After: not null })
                 .Select(s => s.Kind == RestoreKind.New ? s.After! with { DataDir = Path.Combine(Profiles, Providers.Key(s.Saved.App), s.After!.Name, "data") } : s.After!)],
         };
@@ -264,10 +273,12 @@ public sealed partial class AccountStore
     /// The person may restore just because the list is damaged. What is wrong stays, under another name.
     private void MendList(IReadOnlyList<BackupAccount> saved) => Alone(() =>
     {
-        var found = IsListMissing || Damaged().Contains("accounts.json") ? Unclaimed(saved) : [];
-        foreach (var file in Damaged()) SetAsideDamaged(Path.Combine(Root, file));
+        var damaged = Damaged();
+        var found = Unclaimed(saved, damaged);
+        var lost = new[] { false, true }.Where(n => IsLost(n, damaged)).ToList();
+        foreach (var file in damaged) SetAsideDamaged(Path.Combine(Root, file));
         // Nobody replaces it while the gate is held, so it is really missing.
-        if (IsListMissing) Files.WriteAtomic(ListFile, JsonSerializer.Serialize(found, Json));
+        foreach (var isNewer in lost) Files.WriteAtomic(ListFor(isNewer), JsonSerializer.Serialize(found.Where(a => NewerApps.Has(a.Provider) == isNewer), Json));
         return true;
     });
 

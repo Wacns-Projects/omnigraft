@@ -37,11 +37,11 @@ internal partial class AccountsPage
         [
             new("Choose", "\uE762", "All in the list", _ => true, rows => PickAll(rows)) { OnlyChooses = true },
             new("Choose", "\uE9D5", "Only the open ones", r => r.IsOpen == true, rows => PickAll(rows)) { OnlyChooses = true },
-            new(SeveralWork.Open, "\uE8A7", "Open", r => r.CanOpen && r.Installed && r.IsOpen == false, rows => _ = model.Several.OpenAsync(rows)),
+            new(SeveralWork.Open, "\uE8A7", "Open", r => r.CanOpen && r.Installed && (r.IsOpen == false || r.IsInTerminal), rows => _ = model.Several.OpenAsync(rows)),
             new(SeveralWork.Open, "\uE777", "Restart…", r => r.CanQuit, rows => End(rows, restarts: true)),
             new(SeveralWork.Open, "\uE711", "Close…", r => r.CanQuit, rows => End(rows, restarts: false)),
             new(SeveralWork.Limits, "\uE72C", "Refresh usage", r => r.ChecksUsage, rows => _ = model.Several.RefreshAsync(rows)),
-            new(SeveralWork.Limits, "\uE73E", "Turn usage checks on", r => !r.ChecksUsage, rows => _ = model.Several.CheckAsync(rows, checks: true)),
+            new(SeveralWork.Limits, "\uE73E", "Turn usage checks on", r => r.Account.Paused && r.HasReadableLimits, rows => _ = model.Several.CheckAsync(rows, checks: true)),
             new(SeveralWork.Limits, "\uE769", "Turn usage checks off", r => r.ChecksUsage, rows => _ = model.Several.CheckAsync(rows, checks: false)),
             new(SeveralWork.Account, "\uE8EC", "Colour and tags…", _ => true, rows => { if (HiddenNames.MayShowReal(Host)) new SeveralDialog(Host, model, rows).ShowDialog(); }),
             new(SeveralWork.Remove, "\uE74D", "Remove…", r => r.IsExtra && r.IsOpen != true, Remove) { IsLast = true },

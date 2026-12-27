@@ -22,7 +22,7 @@ public sealed class ProblemReportTests
 
     /// Every line there can be. What isn't listed here is not allowed.
     private const string Version = @"([0-9]+(\.[0-9]+){1,3}|version not known)";
-    private static readonly Regex Allowed = new($@"^(|OmniGraft {Version}, (not )?installed with the setup|Windows 1[01], [0-9]+\.[0-9]+\.[0-9]+, [a-z0-9]+|Claude|ChatGPT|Antigravity"
+    private static readonly Regex Allowed = new($@"^(|OmniGraft {Version}, (not )?installed with the setup|Windows 1[01], [0-9]+\.[0-9]+\.[0-9]+, [a-z0-9]+|Claude|ChatGPT|Antigravity|Kimi|Grok"
         + $@"|  App: (not found|{Version})(, [0-9.]+ downloaded)?|  Command: (not found|{Version})|  Accounts: (not known|[0-9]+(, last usage check failed for [0-9]+)?)|List of accounts: (fine|can't be read)"
         + "|Browser for accounts on the web: (Microsoft Edge|Google Chrome|not found)|Starts with Windows: (no|yes|yes, but Windows blocks it))$");
 

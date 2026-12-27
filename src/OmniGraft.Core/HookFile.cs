@@ -168,7 +168,7 @@ public sealed class HookFile(AccountStore store, string program, string instance
     }
 
     private static string? Refusal(Account account, HookKind kind) =>
-        account.Provider == Provider.Antigravity ? "This works only for accounts of Claude and ChatGPT."
+        !AppParts.HasSessions(account.Provider) ? "This works only for accounts of Claude and ChatGPT."
         : account.Provider != Provider.Claude && kind != HookKind.Ask ? "This works only for accounts of Claude."
         : account.LimitsOnly ? Account.OnlyRead
         : account.IsPlace || account.IsExport ? "OmniGraft only reads this folder, so it changes nothing in it."

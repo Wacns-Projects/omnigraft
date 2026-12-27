@@ -70,7 +70,7 @@ public sealed class PasswordNeeded() : GraftException("This file has a password.
 public static partial class AccountFile
 {
     private const string Format = "omnigraft-accounts", Kdf = "PBKDF2-SHA256", Cipher = "AES-256-GCM", FromFile = "omnigraft-file:";
-    private const int Version = 1, Rounds = 600_000, LongestFile = 4 << 20, MostAccounts = 50, SaltSize = 16, NonceSize = 12, TagSize = 16;
+    private const int Version = 1, NewerVersion = 2, Rounds = 600_000, LongestFile = 4 << 20, MostAccounts = 50, SaltSize = 16, NonceSize = 12, TagSize = 16;
     public const int ShortestPassword = 12;
     public const string Ending = ".omnigraft-accounts";
 
@@ -163,8 +163,10 @@ public static partial class AccountFile
             // One can have been opened while another was waited for.
             if (logins.FirstOrDefault(isInUse) is { } opened)
                 throw new GraftException($"“{opened.Name}” was opened meanwhile. Quit it, then try again.");
-            var bytes = Encoding.UTF8.GetBytes(Document(new() { ["accounts"] = list }));
-            if (password is not null) bytes = Seal(bytes, password);
+            // OmniGraft before 0.7.32 would call a file with an app it doesn't know damaged. From this number it says what to do.
+            var version = accounts.Any(a => NewerApps.Has(a.Provider)) ? NewerVersion : Version;
+            var bytes = Encoding.UTF8.GetBytes(Document(new() { ["accounts"] = list }, version));
+            if (password is not null) bytes = Seal(bytes, password, version);
             Files.WriteAtomic(Files.Full(file), bytes, replace);
             return new(accounts.Count, logins) { Without = without };
         }
@@ -180,29 +182,29 @@ public static partial class AccountFile
 
     private static bool IsInUse(Account account) => AccountStore.IsOpen(account) || Running.Find(account) is not null;
 
-    private static string Document(JsonObject rest)
+    private static string Document(JsonObject rest, int version)
     {
-        var all = new JsonObject { ["format"] = Format, ["version"] = Version };
+        var all = new JsonObject { ["format"] = Format, ["version"] = version };
         foreach (var (name, value) in rest.ToList()) { rest.Remove(name); all[name] = value; }
         return all.ToJsonString(new() { WriteIndented = true });
     }
 
     // Everything that says how to open the file is checked with it, so that nobody can weaken it unseen.
-    private static byte[] About(byte[] salt, byte[] nonce) => [.. Encoding.UTF8.GetBytes($"{Format}|{Version}|{Kdf}|{Rounds}|{Cipher}|"), .. salt, .. nonce];
+    private static byte[] About(byte[] salt, byte[] nonce, int version) => [.. Encoding.UTF8.GetBytes($"{Format}|{version}|{Kdf}|{Rounds}|{Cipher}|"), .. salt, .. nonce];
 
     private static byte[] KeyOf(string password, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(password.Normalize(NormalizationForm.FormC), salt, Rounds, HashAlgorithmName.SHA256, 32);
 
-    private static byte[] Seal(byte[] plain, string password)
+    private static byte[] Seal(byte[] plain, string password, int version)
     {
         var (salt, nonce, tag, data) = (RandomNumberGenerator.GetBytes(SaltSize), RandomNumberGenerator.GetBytes(NonceSize), new byte[TagSize], new byte[plain.Length]);
         var key = KeyOf(password, salt);
-        try { using var aes = new AesGcm(key, TagSize); aes.Encrypt(nonce, plain, data, tag, About(salt, nonce)); }
+        try { using var aes = new AesGcm(key, TagSize); aes.Encrypt(nonce, plain, data, tag, About(salt, nonce, version)); }
         finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(plain); }
         return Encoding.UTF8.GetBytes(Document(new()
         {
             ["kdf"] = Kdf, ["iterations"] = Rounds, ["salt"] = Convert.ToBase64String(salt), ["cipher"] = Cipher,
             ["nonce"] = Convert.ToBase64String(nonce), ["tag"] = Convert.ToBase64String(tag), ["data"] = Convert.ToBase64String(data),
-        }));
+        }, version));
     }
 
     private static JsonElement Open(JsonElement root, string? password)
@@ -216,7 +218,7 @@ public static partial class AccountFile
         try
         {
             using var aes = new AesGcm(key, TagSize);
-            aes.Decrypt(nonce, data, tag, plain, About(salt, nonce));
+            aes.Decrypt(nonce, data, tag, plain, About(salt, nonce, Number(root, "version")));
             return StrictJson.Parse(plain);
         }
         catch (CryptographicException) { throw new GraftException("The password is wrong, or the file is damaged."); }
@@ -244,13 +246,14 @@ public static partial class AccountFile
             var all = store.All();
             if (!isOwn) return [LoginOnly(root, file, all, usualHomes)];
             // 0 when it is no number.
-            if (Number(root, "version") > Version) throw new GraftException("This file was made by a newer OmniGraft. Update OmniGraft on this PC first.");
-            if (Number(root, "version") != Version) throw new FormatException();
+            var version = Number(root, "version");
+            if (version > NewerVersion) throw new GraftException("This file was made by a newer OmniGraft. Update OmniGraft on this PC first.");
+            if (version is not (Version or NewerVersion)) throw new FormatException();
             var isSealed = root.Field("data") is not null;
             if (isSealed)
             {
                 root = Open(root, password);
-                if (root.Field("format").Text() != Format || Number(root, "version") != Version) throw new FormatException();
+                if (root.Field("format").Text() != Format || Number(root, "version") != version) throw new FormatException();
             }
             if (root.Field("accounts") is not { ValueKind: JsonValueKind.Array } list || list.GetArrayLength() is < 1 or > MostAccounts) throw new FormatException();
             var offers = new List<AccountOffer>();

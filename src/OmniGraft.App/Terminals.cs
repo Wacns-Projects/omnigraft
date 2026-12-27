@@ -106,7 +106,7 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
     }
 
-    public void SignIn(Account account) => Open(tool(account), CommandTool.Login(account), null, account);
+    public void SignIn(Account account, string? region = null) => Open(tool(account), CommandTool.Login(account, region), null, account);
 
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null)
     {

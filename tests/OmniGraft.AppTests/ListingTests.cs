@@ -333,10 +333,10 @@ public sealed class ListingTests
         var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
         try
         {
-            Provider[] usual = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];
+            Provider[] usual = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity, Provider.Kimi, Provider.Grok];
             Assert.Equal(usual, Settings.Load(folder).AppOrder);
             new Settings { AppOrder = [Provider.Antigravity, Provider.Claude, Provider.ChatGpt] }.Save(folder);
-            Assert.Equal([Provider.Antigravity, Provider.Claude, Provider.ChatGpt], Settings.Load(folder).AppOrder);
+            Assert.Equal([Provider.Antigravity, Provider.Claude, Provider.ChatGpt, Provider.Kimi, Provider.Grok], Settings.Load(folder).AppOrder);
             void Reads(string order, params Provider[] expected)
             {
                 File.WriteAllText(Path.Combine(folder, "settings.json"), $$"""{ {{order}} "RedBelow": 20 }""");
@@ -347,7 +347,7 @@ public sealed class ListingTests
             Reads("", usual);
             Reads("\"AppOrder\": null,", usual);
             Reads("\"AppOrder\": \"Claude\",", usual);
-            Reads("\"AppOrder\": [2, 7, 2],", Provider.Antigravity, Provider.Claude, Provider.ChatGpt);
+            Reads("\"AppOrder\": [2, 7, 2],", Provider.Antigravity, Provider.Claude, Provider.ChatGpt, Provider.Kimi, Provider.Grok);
         }
         finally { Directory.Delete(folder, true); }
     }
@@ -363,7 +363,7 @@ public sealed class ListingTests
         model.MoveApp(Provider.Claude, up: true);
         Assert.Equal("", heard);
         model.MoveApp(Provider.Claude, up: false);
-        Assert.Equal("ChatGPT Claude Antigravity", heard);
+        Assert.Equal("ChatGPT Claude Antigravity Kimi Grok", heard);
         Assert.Same(claude, model.Groups[1]);
         Assert.Equal(rows, claude.Rows);
         Provider[] moved = [Provider.ChatGpt, Provider.Claude, Provider.Antigravity];
@@ -372,8 +372,8 @@ public sealed class ListingTests
         Assert.StartsWith("ChatGPT", model.TrayChoices[2].Value);
         // The list comes in the same order when OmniGraft starts again.
         var again = new FakeBackend();
-        again.LoadSettings().AppOrder = [Provider.Antigravity, Provider.ChatGpt, Provider.Claude];
-        Assert.Equal(["Antigravity", "ChatGPT", "Claude"], new MainModel(again).Groups.Select(g => g.Label));
+        again.LoadSettings().AppOrder = [Provider.Antigravity, Provider.ChatGpt, Provider.Claude, Provider.Grok, Provider.Kimi];
+        Assert.Equal(["Antigravity", "ChatGPT", "Claude", "Grok", "Kimi"], new MainModel(again).Groups.Select(g => g.Label));
     }
 
     private static string[] About(AccountRow row, Settings? settings = null, DateTimeOffset? now = null) =>

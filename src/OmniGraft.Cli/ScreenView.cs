@@ -79,10 +79,10 @@ internal static class ScreenView
         catch (GraftException) { }
         var apps = Enum.GetValues<Provider>().ToDictionary(p => p, Apps.FindDesktop);
         // A reading that Of hands back is of whoever is signed in there now.
-        var users = store.All().Select(a => (Account: a, SignIn: SignIn.Read(a) with { Claude = OmniGraft.Core.Usage.ClaudeLoginsOf(a) }, Last: LastReading.Of(a, gate)))
+        var users = store.All().Where(Apps.IsListed).Select(a => (Account: a, SignIn: SignIn.Read(a) with { Claude = OmniGraft.Core.Usage.ClaudeLoginsOf(a) }, Last: LastReading.Of(a, gate)))
             .Select(a => (a.SignIn, a.Last, User: new LimitUser(a.Account, a.SignIn, null, a.Last?.Source, a.Last is not null, a.SignIn.Claude?.Of(a.Last?.Source)))).ToList();
         var all = users.Select(u => u.User).ToList();
-        return [.. users.Select(u => new ScreenAccount(u.User.Account, processes is null || u.User.Account.LimitsOnly ? null : Running.Find(u.User.Account, processes, apps[u.User.Account.Provider]) is not null, u.SignIn.Email, u.Last)
+        return [.. users.Select(u => new ScreenAccount(u.User.Account, processes is null || u.User.Account.LimitsOnly || !AppParts.HasDesktop(u.User.Account.Provider) ? null : Running.Find(u.User.Account, processes, apps[u.User.Account.Provider]) is not null, u.SignIn.Email, u.Last)
         {
             SharesWith = [.. SharedLimits.Of(u.User, all, o => o).Where(o => o != u.User).Select(o => o.Account)],
         })];
@@ -165,7 +165,7 @@ internal static class ScreenView
             if (finding is null && now >= accountsAt) (finding, findingFrom) = (Task.Run(sources.Accounts, CancellationToken.None), now);
             if (looking is null && now >= limitsAt && accounts.Count > 0)
             {
-                var (whom, byHand) = (accounts.Select(a => a.Account).Where(a => !a.Paused).ToList(), asked is not null);
+                var (whom, byHand) = (accounts.Select(a => a.Account).Where(a => !a.Paused && AppParts.HasLimits(a.Provider)).ToList(), asked is not null);
                 looking = sources.Limits(whom, byHand);
             }
 

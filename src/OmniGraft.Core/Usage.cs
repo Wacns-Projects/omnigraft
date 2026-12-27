@@ -12,6 +12,8 @@ namespace OmniGraft.Core;
 /// <summary>Reads an account's usage limits from the service that sets them.</summary>
 public static partial class Usage
 {
+    public static string NotYet(Provider app) => $"OmniGraft can't read the limits of {Providers.Label(app)} yet.";
+
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
     // A login being renewed is lost if the command is stopped before it saves the new one.
     private static readonly TimeSpan TimeToFinish = TimeSpan.FromSeconds(60);
@@ -35,6 +37,7 @@ public static partial class Usage
     internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default,
         IReadOnlyList<Account>? all = null, Func<Account, Action, CancellationToken, Task<UsageReport>>? codex = null, Func<Account, bool>? isOff = null)
     {
+        if (!AppParts.HasLimits(account.Provider)) throw new GraftException(NotYet(account.Provider));
         if (account.LimitsOnly)
         {
             // The other apps' commands could write in the folder.

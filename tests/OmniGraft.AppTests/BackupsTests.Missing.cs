@@ -58,6 +58,32 @@ public sealed partial class BackupsTests
         Assert.Equal(["accounts.json"], Its.Found()!.Files);
     }
 
+    /// Theirs is another file, and the first one is as it was.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_missing_list_of_Kimi_and_Grok_is_noticed_by_its_own_name(bool hasBackup)
+    {
+        store.Add(Provider.Kimi, "moon");
+        if (hasBackup) Its.SaveDaily();
+        File.Delete(In("more-accounts.json"));
+        now = now.AddHours(1);
+        var said = Its.Start()!.Text;
+        Assert.StartsWith("more-accounts.json is missing, so the accounts of Kimi and Grok", said);
+        Assert.Equal(["more-accounts.json"], Its.Found()!.Files);
+    }
+
+    [Fact]
+    public void Accounts_of_Kimi_alone_are_no_missing_list()
+    {
+        store.Add(Provider.Kimi, "moon");
+        Its.SaveDaily();
+        now = now.AddDays(1);
+        Assert.Null(Its.Start());
+        store.Add(Provider.Grok, "side");
+        Assert.Null(Its.Start());
+    }
+
     /// The person restored nothing after the first damage, and all was well for days.
     [Fact]
     public void After_another_damage_the_newest_good_backup_stays()

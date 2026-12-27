@@ -115,11 +115,11 @@ public static class TokenPlaces
     public static bool IsSame(TokenPlace one, TokenPlace other) => one.Provider == other.Provider && Files.Same(one.Folder, other.Folder);
 
     internal static bool IsUsable(TokenPlace? place) =>
-        place is { Name: not null, Folder: not null } && place.Provider != Provider.Antigravity && place.Name.Trim().Length > 0 && (HasDrive(place.Folder) || Wsl.Stored(place.Folder) == place.Folder);
+        place is { Name: not null, Folder: not null } && AppParts.HasSessions(place.Provider) && place.Name.Trim().Length > 0 && (HasDrive(place.Folder) || Wsl.Stored(place.Folder) == place.Folder);
 
     /// Where the accounts' tools keep chats, and the usual ones even when their app isn't there.
     private static List<(Account Account, string Folder)> Folders(IEnumerable<Account> accounts) =>
-        accounts.Concat([Account.Default(Provider.Claude), Account.Default(Provider.ChatGpt)]).Where(a => a.Provider != Provider.Antigravity)
+        accounts.Concat([Account.Default(Provider.Claude), Account.Default(Provider.ChatGpt)]).Where(a => AppParts.HasSessions(a.Provider))
             .SelectMany(a => new[] { TokenRecords.Home(a), a.Provider == Provider.Claude ? a.DataDir ?? Usage.DefaultClaudeData() : null }
                 .OfType<string>().Distinct().Select(f => (a, Real(f)))).ToList();
 

@@ -447,18 +447,21 @@ internal sealed class TokensModel : Observable
     public bool HasUse => view.Lines.Count > 0;
     /// What is on screen comes from a count. A later count leaves it there until it knows better, or the page would jump.
     private bool IsSettled => !counting || done is not null;
-    public bool IsEmpty => IsSettled && !HasUse && Unread.Length == 0 && !IsOff;
-    public string EmptyText => IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
-    public string EmptyHint => counted.Values.All(c => c.Uses.Count == 0) ? "What you do with Claude Code, Codex or Antigravity on this PC shows up here after the next count."
+    public bool IsEmpty => IsSettled && !HasUse && (Unread.Length == 0 || Uncounted.Length > 0) && !IsOff;
+    /// Of the chosen account nothing can be counted, which isn't the same as nothing used.
+    private string Uncounted => accounts.FirstOrDefault(a => Key(a) == account) is { } its && !AppParts.HasRecords(its.Provider) ? $"OmniGraft can’t count the tokens of {Providers.Label(its.Provider)} yet." : "";
+    public string EmptyText => Uncounted is { Length: > 0 } why ? why : IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
+    public string EmptyHint => Uncounted.Length > 0 ? ""
+        : counted.Values.All(c => c.Uses.Count == 0) ? "What you do with Claude Code, Codex or Antigravity on this PC shows up here after the next count." + (AppParts.WithoutRecords(accounts) is { Length: > 0 } others ? $" {others} can’t be counted yet." : "")
         : IsFiltered ? "Choose another period, or take something out of the filter." : "Choose a longer period or another account.";
     /// The first count, when there is nothing to show yet.
     public bool IsFirstCount => !IsSettled && !HasUse && IsOn;
     public bool HasNoReset => !HasReset && !IsFirstCount;
     public bool HasNoYear => !HasYear && !IsFirstCount;
-    /// It may only seem that nothing was used.
-    public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && IsOn;
+    /// It may only seem that nothing was used. Of an app that can't be counted yet, that says nothing.
+    public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && Uncounted.Length == 0 && IsOn;
     public string UnreadText => "Some records couldn’t be read, and the others show no use here.";
-    public string NoYearText => Unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
+    public string NoYearText => Uncounted is { Length: > 0 } why ? why : Unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
     public string Missing => view.Missing;
 
     /// What is being counted, or when that was last done.

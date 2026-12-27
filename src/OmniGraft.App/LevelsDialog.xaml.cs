@@ -56,7 +56,7 @@ internal partial class LevelsDialog : Window
         void Again() { foreach (var line in lines) { line.Short.Again(); line.Long.Again(); } }
         // The card of every account has that as its heading already.
         lines.Add(new("", null, new(model, null, "Every account", false, Again), new(model, null, "Every account", true, Again), ""));
-        lines.AddRange(model.AllRows.Select(r => new LevelLine(r.FullName, r.Account.Provider, new(model, MainModel.LinkTo(r), r.FullName, false, Again), new(model, MainModel.LinkTo(r), r.FullName, true, Again), r.LevelsAt is { } at ? $"Same account as “{at.Name}”, so the levels of “{at.Name}” count." : "")));
+        lines.AddRange(model.AllRows.Where(r => r.HasReadableLimits).Select(r => new LevelLine(r.FullName, r.Account.Provider, new(model, MainModel.LinkTo(r), r.FullName, false, Again), new(model, MainModel.LinkTo(r), r.FullName, true, Again), r.LevelsAt is { } at ? $"Same account as “{at.Name}”, so the levels of “{at.Name}” count." : "")));
         Every.ItemsSource = lines[..1];
         Each.ItemsSource = lines[1..];
     }

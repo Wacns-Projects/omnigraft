@@ -47,40 +47,53 @@ public sealed partial class AccountStore
         return free;
     }
 
-    private bool IsListMissing => !File.Exists(ListFile);
+    /// The one of NewerApps is made with their first account, so without a folder of one it isn't missing.
+    private bool IsListMissing => !File.Exists(ListFile) || IsLost(true, []);
     /// Folders of accounts are here, and no list that names them.
-    public bool HasLostList => IsListMissing && HasFolders();
+    public bool HasLostList => IsListLost(false) || IsListLost(true);
+    public bool IsListLost(bool isNewer) => !File.Exists(ListFor(isNewer)) && HasFolders(isNewer);
+    private bool IsLost(bool isNewer, IReadOnlyList<string> damaged) => damaged.Contains(NewerApps.FileFor(ListName, isNewer)) || !File.Exists(ListFor(isNewer)) && (!isNewer || HasFolders(true));
 
-    internal const string LostName = "list was missing.txt";
-    private string LostFile => Path.Combine(Root, Erase.Backups, LostName);
+    private string LostFile(bool isNewer) => Path.Combine(Root, Erase.Backups, NewerApps.FileFor("list was missing.txt", isNewer));
+
+    /// The lists that aren't here before a change, and whether folders of their accounts are. The change itself can make a folder.
+    private IReadOnlyList<(bool IsNewer, bool HadFolders)> MissingLists() => [.. new[] { false, true }.Where(n => !File.Exists(ListFor(n))).Select(n => (n, HasFolders(n)))];
 
     /// A missing list counts as an empty one, and the change writes it anew. Afterwards nothing would show that there was another one.
-    private void NoteLostList(bool hadFolders)
+    private void NoteLostLists(IReadOnlyList<(bool IsNewer, bool HadFolders)> missing, bool hasNewer)
     {
-        // Nothing was lost before the first account and the first backup.
-        if (!IsListMissing || !hadFolders && !Directory.Exists(Path.GetDirectoryName(LostFile))) return;
-        try { Files.WriteAtomic(LostFile, hadFolders ? "folders" : ""); }
-        // It only helps to notice it.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        foreach (var (isNewer, hadFolders) in missing)
+        {
+            // Nothing was lost before the first account and the first backup. The one of NewerApps isn't written without folders or accounts, see WriteList.
+            if (!hadFolders && (isNewer && !hasNewer || !Directory.Exists(Path.Combine(Root, Erase.Backups)))) continue;
+            try { Files.WriteAtomic(LostFile(isNewer), hadFolders ? "folders" : ""); }
+            // It only helps to notice it.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 
-    /// Whether a list with accounts was missing when a change wrote it anew.
-    /// <param name="hadAccounts">Whether the last backup has any that were added.</param>
-    public bool WasListLost(bool hadAccounts)
+    /// Whether this list had accounts and was missing when a change wrote it anew.
+    /// <param name="hadAccounts">Whether the last backup has any of its accounts.</param>
+    public bool WasListLost(bool isNewer, bool hadAccounts)
     {
-        try { return Files.ReadIfThere(LostFile) is { } text && (hadAccounts || text.Length > 0); }
+        try { return Files.ReadIfThere(LostFile(isNewer)) is { } text && (hadAccounts || text.Length > 0); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    public void ForgetLostList() { try { if (File.Exists(LostFile)) File.Delete(LostFile); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    public void ForgetLostList()
+    {
+        foreach (var file in new[] { LostFile(false), LostFile(true) })
+            try { if (File.Exists(file)) File.Delete(file); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
 
     /// Folders of accounts here that no account of the backup claims, while the list that named them can't be read any more. Each gets its folder's name, and is paused, as its login may be in use elsewhere.
-    private IReadOnlyList<Account> Unclaimed(IReadOnlyList<BackupAccount> saved)
+    /// Only of the apps whose list it is, as the other one still names its own.
+    private IReadOnlyList<Account> Unclaimed(IReadOnlyList<BackupAccount> saved, IReadOnlyList<string> damaged)
     {
         var (found, taken) = (new List<Account>(), TakenBack());
         try
         {
-            foreach (var app in Enum.GetValues<Provider>())
+            foreach (var app in Enum.GetValues<Provider>().Where(p => IsLost(NewerApps.Has(p), damaged)))
             {
                 var place = Path.Combine(Profiles, Providers.Key(app));
                 if (!AppCaches.IsFolder(place)) continue;
@@ -102,11 +115,12 @@ public sealed partial class AccountStore
     }
 
     /// What an undo needs. Unlike for a backup, damaged tags or marks don't matter, as KeepNow leaves those alone then. Null without a list that can be read.
-    public IReadOnlyList<BackupAccount>? ForUndo()
+    /// <param name="next">What the restore brings, which can be a note about an account that nothing is noted about now.</param>
+    public IReadOnlyList<BackupAccount>? ForUndo(IReadOnlyList<BackupAccount>? next = null)
     {
-        if (Damaged().Contains("accounts.json") || IsListMissing && HasFolders()) return null;
-        var (saved, defaults) = (Saved(), Defaults());
-        return [.. Enum.GetValues<Provider>().Select(p => For(defaults.GetValueOrDefault(p) ?? Account.Default(p))), .. saved.Select(For)];
+        if (Damaged().Intersect(NewerApps.Both(ListName)).Any() || HasLostList) return null;
+        var saved = Saved();
+        return [.. UsualForBackup(p => next?.Any(a => a.IsDefault && a.App == p) == true), .. saved.Select(For)];
     }
 
     /// Leaves what couldn't be read then as it is now.
@@ -114,7 +128,7 @@ public sealed partial class AccountStore
     {
         if (unread is not { Count: > 0 }) return saved;
         var defaults = Defaults();
-        return [.. saved.Where(s => !(s.IsDefault && unread.Contains("defaults.json"))).Select(s =>
+        return [.. saved.Where(s => !(s.IsDefault && unread.Contains(NewerApps.FileFor(DefaultsName, NewerApps.Has(s.App))))).Select(s =>
         {
             var now = s.IsDefault ? defaults.GetValueOrDefault(s.App) ?? Account.Default(s.App) : list.FirstOrDefault(a => a.Provider == s.App && AccountFile.IdOf(a) == s.Id);
             if (now is null) return s;

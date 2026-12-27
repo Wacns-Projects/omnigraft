@@ -17,7 +17,8 @@ public static class OwnBrowser
         Provider.Claude => ("claude.ai", "https://claude.ai/"),
         Provider.ChatGpt => ("chatgpt.com", "https://chatgpt.com/"),
         // Antigravity has no page for its accounts. They are Google Accounts.
-        _ => ("the Google Account page", "https://myaccount.google.com/"),
+        Provider.Antigravity => ("the Google Account page", "https://myaccount.google.com/"),
+        _ => throw new GraftException($"OmniGraft can’t open a web page as an account of {Providers.Label(provider)} yet."),
     };
 
     /// Beside the account's other folders: the home folder is open to the commands of Codex, and the data folder can belong to another tool.

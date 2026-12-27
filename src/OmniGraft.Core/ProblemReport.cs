@@ -41,7 +41,7 @@ public sealed partial record ProblemReport(Version? OmniGraft, bool FromSetup, V
             };
             foreach (var app in Apps)
             {
-                lines.AddRange(["", Providers.Label(app.App), $"  App: {Say(app.Desktop)}{(app.Waiting is { } waits ? $", {waits} downloaded" : "")}", $"  Command: {Say(app.Command)}"]);
+                lines.AddRange(["", Providers.Label(app.App), .. AppParts.HasDesktop(app.App) ? [$"  App: {Say(app.Desktop)}{(app.Waiting is { } waits ? $", {waits} downloaded" : "")}"] : Array.Empty<string>(), $"  Command: {Say(app.Command)}"]);
                 lines.Add($"  Accounts: {(app.Accounts is { } all ? Say(all) : "not known")}{(app.Failed > 0 ? $", last usage check failed for {Say(app.Failed)}" : "")}");
             }
             lines.AddRange(["", $"List of accounts: {(AccountsAreFine ? "fine" : "can't be read")}",

@@ -199,8 +199,8 @@ public sealed class McpTests : IDisposable
     }
 
     [Theory]
-    [InlineData("get_limits", """{"app":"other"}""", "app must be one of claude, chatgpt, antigravity.")]
-    [InlineData("get_limits", """{"app":3}""", "app must be one of claude, chatgpt, antigravity.")]
+    [InlineData("get_limits", """{"app":"other"}""", "app must be one of claude, chatgpt, antigravity, kimi, grok.")]
+    [InlineData("get_limits", """{"app":3}""", "app must be one of claude, chatgpt, antigravity, kimi, grok.")]
     [InlineData("get_tokens", """{"project":"shop"}""", "This tool takes only period, by, app.")]
     [InlineData("get_tokens", """{"by":"project"}""", "by must be one of account, app, model, day.")]
     public async Task Wrong_choices_are_told_to_the_assistant(string tool, string arguments, string why)

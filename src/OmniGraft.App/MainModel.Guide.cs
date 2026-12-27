@@ -49,11 +49,11 @@ internal sealed partial class MainModel
     public IReadOnlyList<GuideStep> GuideSteps()
     {
         var there = Groups.Where(g => g.Installed).ToList();
-        var (names, away) = (AppNames([.. there.Select(g => g.Label)]), AppNames([.. Groups.Where(g => !g.Installed).Select(g => g.Label)]));
+        var (names, away) = (AppNames([.. there.Select(g => g.Label)]), AppNames([.. Groups.Where(g => !g.Installed && AppParts.HasDesktop(g.Provider)).Select(g => g.Label)]));
         var steps = new List<GuideStep>
         {
             there.Count == 0
-                ? new(LookAgainKey, "Install an app", "OmniGraft found none. Install Claude, ChatGPT or Antigravity as usual, then choose Look again.", GuideState.Missing, "Look again") { Answer = foundNone }
+                ? new(LookAgainKey, "Install an app", "OmniGraft found none. Install Claude, ChatGPT or Antigravity, or the command of Kimi or Grok, as usual, then choose Look again.", GuideState.Missing, "Look again") { Answer = foundNone }
                 : new(LookAgainKey, "Find your apps", $"{names} {(there.Count == 1 ? "is" : "are")} on this PC.{(away.Length > 0 ? $" You can use OmniGraft without {away}." : "")}", GuideState.Done),
         };
         foreach (var group in there.Where(g => !g.IsHidden))
@@ -66,6 +66,7 @@ internal sealed partial class MainModel
                 // For Claude Code in a terminal, the app isn't needed, but this step is about the app.
                 { OutOfApp: true } => Its($"Claude Code is signed in, but the {group.Label} app isn’t yet. Open {group.Label} and sign in there. This then changes by itself.", GuideState.Missing, $"Open {group.Label}"),
                 { SignedIn: true } => Its("You are signed in.", GuideState.Done),
+                { SignedIn: false } when row.IsInTerminal => Its($"Open {group.Label} in a terminal and sign in there{(group.Provider == Provider.Kimi ? " with /login" : "")}. This then changes by itself.", GuideState.Missing, $"Open {group.Label}"),
                 { SignedIn: false } => Its($"Open {group.Label}, sign in there and come back. This then changes by itself.", GuideState.Missing, $"Open {group.Label}"),
                 _ => Its($"OmniGraft can’t tell whether you are signed in. Open {group.Label} to see it.", GuideState.Unknown, $"Open {group.Label}"),
             });
@@ -73,7 +74,7 @@ internal sealed partial class MainModel
         var added = AllRows.Where(r => !r.Account.IsDefault).ToList();
         var (count, out_) = (added.Count, added.Count(r => r.SignIn is { SignedIn: false }));
         steps.Add(count > 0
-            ? new(AddKey, "Add another account", $"You added {(count == 1 ? "1 account" : $"{Numbers.Count(count)} accounts")}.{(out_ > 0 ? " Open each one in the list below and sign in there. It stays signed in." : "")}", GuideState.Done)
+            ? new(AddKey, "Add another account", $"You added {(count == 1 ? "1 account" : $"{Numbers.Count(count)} accounts")}.{(out_ > 0 ? " Sign in to each one in the list below. It stays signed in." : "")}", GuideState.Done)
             : new(AddKey, "Add another account (optional)", "Only if you have more than one. It opens beside the one you already use, and each stays signed in." + (ImportOffer.Length > 0 ? "\n" + ImportOffer : ""), GuideState.Missing, "Add account…")
                 { IsOptional = true, Other = ImportOffer.Length > 0 ? "Import…" : "" });
         // Without an app there is nothing to add an account to.
@@ -101,7 +102,11 @@ internal sealed partial class MainModel
             Changed(nameof(ShowsGuide));
             return foundNone;
         }
-        if (step.App is { } app && AllRows.FirstOrDefault(r => r.Account.IsDefault && r.Account.Provider == app) is { } row) await OpenAsync(row);
+        if (step.App is { } app && AllRows.FirstOrDefault(r => r.Account.IsDefault && r.Account.Provider == app) is { } row)
+        {
+            await OpenAsync(row);
+            if (row.IsInTerminal) return row.Opened;
+        }
         return "";
     }
 

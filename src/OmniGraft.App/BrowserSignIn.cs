@@ -62,15 +62,18 @@ internal sealed partial class MainModel
         return null;
     }
 
-    public async Task<string?> SignInToCommandAsync(AccountRow row)
+    /// The site for which the usual Kimi is set up here, else the first.
+    public string KimiRegion => backend.KimiRegion ?? KimiGrok.Sites[0].Region;
+
+    public async Task<string?> SignInToCommandAsync(AccountRow row, string? region = null)
     {
-        try { await Task.Run(() => backend.SignInToCommand(row.Account)); }
+        try { await Task.Run(() => backend.SignInToCommand(row.Account, region)); }
         catch (Exception e) { return Problem.Describe(e, "The terminal couldn’t be opened."); }
         return null;
     }
 }
 
-/// <summary>Signs one account in. ChatGPT with its page in the browser or a short code, Claude Code in a terminal. The link and
+/// <summary>Signs one account in. ChatGPT with its page in the browser or a short code, the commands of the others in a terminal. The link and
 /// the code are only ever here and on screen.</summary>
 internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<string>? copy = null) : Observable
 {
@@ -84,10 +87,20 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     private bool withCode, isStarting, isDone, isAnother;
     private Func<string> status = () => "";
 
-    /// Claude Code signs in in a terminal. Nothing is waited for.
-    public bool InTerminal { get; } = row.Account.Provider == Provider.Claude;
-    public string Title => InTerminal ? $"Sign in to Claude Code as “{row.Name}”" : $"Sign in to “{row.Name}”";
-    public string Intro => InTerminal
+    /// These commands sign in in a terminal. Nothing is waited for.
+    public bool InTerminal { get; } = row.Account.Provider != Provider.ChatGpt;
+    private Provider App => row.Account.Provider;
+    /// Kimi has two sites. A new account is asked for at one of them, and one that was signed in stays at its own.
+    private string? region = row.Account.Provider == Provider.Kimi && row.SignIn?.SignedIn != true ? model.KimiRegion : null;
+    private static string SiteOf(string region) => KimiGrok.Sites.First(s => s.Region == region).Site;
+    private static string Other(string region) => KimiGrok.Sites.First(s => s.Region != region).Region;
+    public string Title => row.IsInTerminal ? $"Sign in to {Providers.Label(App)} as “{row.Name}”" : InTerminal ? $"Sign in to Claude Code as “{row.Name}”" : $"Sign in to “{row.Name}”";
+    public string Intro => row.IsInTerminal
+        ? $"A terminal opens and signs {Providers.Label(App)}’s own command in for this account{(region is null ? "" : $", at {SiteOf(region)}")}. " + (App == Provider.Grok
+                ? "It shows a link and a code. Open the link in the browser where you use this account, and compare the code."
+                : "The link opens in your browser. To use another browser, copy it from the terminal.")
+            + $"\n\nThe sign-in that {Providers.Label(App)} already has on this PC isn’t copied, as two copies would sign each other out. It stays as it is."
+        : InTerminal
         ? "A terminal opens and signs in Claude Code for this account. The Claude app has a sign-in of its own: open the account for that.\n\n"
             + "If the browser doesn’t come back, copy the link from the terminal and paste the code there. OmniGraft can’t see how the sign-in ends, or whether it is for the same person as before."
         : "Your browser opens ChatGPT’s own sign-in page. OmniGraft doesn’t see your password." + (wasSignedIn ? " The name, chats and settings of this account stay. The old sign-in stays until the new one is finished." : "");
@@ -103,10 +116,10 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     public string MainAction => InTerminal ? "_Open terminal" : isDone ? "_Sign in again" : !withCode ? "_Open browser" : step is null && !isStarting ? "_Get a code" : "_Open page";
     public string MainSpoken => MainAction.Replace("_", "");
     public string CopyAction => withCode ? "_Copy code" : "_Copy link";
-    public string SwitchAction => withCode ? "_Use the browser instead" : "_Use a code instead";
+    public string SwitchAction => region is { } at ? $"_Use {SiteOf(Other(at))} instead" : withCode ? "_Use the browser instead" : "_Use a code instead";
     public bool HasMain => !isDone || isAnother;
     public bool HasCopy => !InTerminal && !isDone && !(withCode && step is null);
-    public bool HasSwitch => !InTerminal && !isDone;
+    public bool HasSwitch => region is not null || !InTerminal && !isDone;
     /// Nothing is left to press but Close.
     public bool IsOver => isDone && !isAnother;
 
@@ -125,7 +138,8 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
     {
         if (InTerminal)
         {
-            Update(await model.SignInToCommandAsync(row) ?? "Finish the sign-in in the terminal, then choose Refresh usage in the account’s menu.");
+            Update(await model.SignInToCommandAsync(row, region) ?? (row.IsInTerminal ? "Finish the sign-in in the terminal. The account then shows it by itself."
+                : "Finish the sign-in in the terminal, then choose Refresh usage in the account’s menu."));
             return;
         }
         if (step is { } known) await OpenPageAsync(known);
@@ -154,6 +168,12 @@ internal sealed class BrowserSignIn(MainModel model, AccountRow row, Action<stri
 
     public Task SwitchAsync()
     {
+        if (region is { } at)
+        {
+            region = Other(at);
+            Update($"The sign-in will be at {SiteOf(region)}.");
+            return Task.CompletedTask;
+        }
         withCode = !withCode;
         return StartAsync(withCode ? null : OpenPageAsync);
     }

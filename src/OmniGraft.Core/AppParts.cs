@@ -1,0 +1,32 @@
+namespace OmniGraft.Core;
+
+/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal so far, and nothing may promise the rest or count it as zero.</summary>
+public static class AppParts
+{
+    private static bool IsOnlyCommand(Provider app) => app is Provider.Kimi or Provider.Grok;
+
+    /// A desktop app that can be opened as an account. Without one, an account opens in a terminal.
+    public static bool HasDesktop(Provider app) => !IsOnlyCommand(app);
+    /// Limits that can be read.
+    public static bool HasLimits(Provider app) => !IsOnlyCommand(app);
+    /// Records whose tokens are counted and whose conversations are shown.
+    public static bool HasRecords(Provider app) => !IsOnlyCommand(app);
+    /// The names of the apps among these accounts without such records, or nothing.
+    public static string WithoutRecords(IEnumerable<Account> accounts) => string.Join(" and ", accounts.Select(a => a.Provider).Where(p => !HasRecords(p)).Distinct().Order().Select(Providers.Label));
+    /// Sessions that are shown while they run.
+    public static bool HasSessions(Provider app) => app is Provider.Claude or Provider.ChatGpt;
+    /// A web page that opens in a browser of the account's own.
+    public static bool HasPage(Provider app) => !IsOnlyCommand(app);
+    /// An account can be signed in by the app's command, in a terminal.
+    public static bool SignsInByCommand(Provider app) => app is Provider.Claude or Provider.ChatGpt || IsOnlyCommand(app);
+
+    /// The variable that leads the command to another data folder. Antigravity has none and gets a home folder instead.
+    public static string? HomeVariable(Provider app) => app switch
+    {
+        Provider.Claude => "CLAUDE_CONFIG_DIR",
+        Provider.ChatGpt => "CODEX_HOME",
+        Provider.Kimi => "KIMI_CODE_HOME",
+        Provider.Grok => "GROK_HOME",
+        _ => null,
+    };
+}

@@ -152,6 +152,9 @@ internal sealed partial class FakeBackend : IBackend
     public bool? OffersLinks { get; private set; }
     public void OfferLinks(bool on) => OffersLinks = on;
     public bool Antigravity { get; set; }
+    /// Whether the commands of Kimi and Grok are here, and their extra accounts.
+    public bool KimiGrok { get; set; }
+    public List<(Provider App, string Name)> NewerOnes { get; } = [];
     public string? Caution { get; set; }
     private Account? imported;
 
@@ -162,11 +165,12 @@ internal sealed partial class FakeBackend : IBackend
     /// Before the list is read. It runs on another thread.
     public Action? Listing { get; set; }
     public IReadOnlyList<Account> Accounts() => Listed(ListProblem) is { } e ? throw e
-        : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new") with { Imported = NewIsImported }, Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity) }
+        : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new") with { Imported = NewIsImported }, Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity), Account.Default(Provider.Kimi), Account.Default(Provider.Grok) }
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
             .Concat(ChatGpts.Keys.Select(n => Made(n) with { Provider = Provider.ChatGpt, Paused = n == PausedChatGpt }))
             .Concat(SignedOutChatGpts.Except(ChatGpts.Keys).Select(n => Made(n) with { Provider = Provider.ChatGpt }))
+            .Concat(NewerOnes.Select(o => Made(o.Name) with { Provider = o.App }))
             .Where(a => a.Name != Hidden).Select(a => Tags.TryGetValue(a.Name, out var tags) ? a with { Group = tags.First, MoreTags = tags.More } : a)
             .OrderBy(a => Order is null ? 0 : a.IsDefault ? -1 : Order.IndexOf(a.Name)).ToList();
     private Exception? Listed(Exception? problem) { Listing?.Invoke(); return problem; }
@@ -175,7 +179,7 @@ internal sealed partial class FakeBackend : IBackend
     public string? Email { get; set; }
     public string? Hidden { get; set; }
     public bool HasChatGpt { get; set; }
-    public bool Installed(Provider provider) => provider == Provider.Claude || HasChatGpt && provider == Provider.ChatGpt || Antigravity && provider == Provider.Antigravity;
+    public bool Installed(Provider provider) => provider == Provider.Claude || HasChatGpt && provider == Provider.ChatGpt || Antigravity && provider == Provider.Antigravity || KimiGrok && (provider is Provider.Kimi or Provider.Grok);
     public ClaudeVersions? Claude { get; set; }
     public ClaudeVersions? ClaudeVersions() => Claude;
     public HashSet<string> Windowless { get; } = [];
@@ -411,6 +415,7 @@ internal sealed partial class FakeBackend : IBackend
     /// Only for ChatGPT, whose extra accounts are those in ChatGpts and SignedOutChatGpts.
     public Account Add(Provider provider, string name)
     {
+        if (provider is Provider.Kimi or Provider.Grok) { NewerOnes.Add((provider, name)); return Made(name) with { Provider = provider }; }
         if (provider != Provider.ChatGpt) throw new NotSupportedException();
         SignedOutChatGpts.Add(name);
         return Made(name) with { Provider = provider };
@@ -424,7 +429,8 @@ internal sealed partial class FakeBackend : IBackend
     public Exception? PageProblem { get; set; }
     public void OpenPage(SignInStep step) { if (PageProblem is { } e) throw e; Pages.Add(step.Link); }
     public List<string> CommandSignIns { get; } = [];
-    public void SignInToCommand(Account account) => CommandSignIns.Add(account.Name);
+    public void SignInToCommand(Account account, string? region = null) => CommandSignIns.Add(account.Name + (region is null ? "" : " " + region));
+    public string? KimiRegion { get; set; }
     public Account Import(string name, Offer offer) => imported = Made(name);
     /// Runs on another thread.
     public Action? Bringing { get; set; }

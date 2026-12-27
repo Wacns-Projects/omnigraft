@@ -1,7 +1,7 @@
 internal static class Help
 {
     public const string Text = """
-        omnigraft: use several Claude, ChatGPT and Antigravity accounts side by side.
+        omnigraft: use several Claude, ChatGPT, Antigravity, Kimi and Grok accounts side by side.
 
         Usage: omnigraft <command>
 
@@ -31,7 +31,7 @@ internal static class Help
               --before <name>, --after <name>, --first, --last
 
         Desktop apps
-          open <app> <name>                  Open the app as an account
+          open <app> <name>                  Open the app as an account. Kimi and Grok start in this terminal
           close <app> <name> [--quit]        Ask the app to close, or stop it for good
           shortcut <app> <name>              Put a shortcut for an account on the desktop
           web <app> <name>                   Open claude.ai, chatgpt.com or the Google Account page as an account, in your
@@ -52,7 +52,7 @@ internal static class Help
                                              account that holds the conversation
 
         Command line
-          run <app> [<name>] [--] [args...]  Run claude, codex or agy as an account. Without a name, as the one that this
+          run <app> [<name>] [--] [args...]  Run claude, codex, agy, kimi or grok as an account. Without a name, as the one that this
                                              folder or the nearest one above it is tied to with 'project'. Then put -- before a word for that command
           project [--json]                   Show which folders are tied to which accounts
           project <app> <name> [<folder>]    Tie a folder, and all below it, to an account. This folder if you name none
@@ -65,6 +65,7 @@ internal static class Help
           alias <word> --remove              The same by its word, also when its account is gone
           alias omnigraft [--yes|--remove]   Let terminals find the omnigraft command itself, in the same way
           login <app> <name>                 Sign that command in
+              --region <region>              Only for Kimi: global for kimi.ai, or mainland-cn for kimi.com
 
         Information
           usage [<app> [<name>]] [--json]    Show how much of each limit is left.
@@ -94,7 +95,7 @@ internal static class Help
               --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply
               --csv --out <file>             Save that list as a file for a spreadsheet.
                                              PowerShell's own > can lose letters of other alphabets
-          commands [--json]                  Show every copy of claude, codex and agy, which one is used, and the
+          commands [--json]                  Show every copy of claude, codex, agy, kimi and grok, which one is used, and the
                                              makers' lines to install, update or remove them
           screen                             Accounts, limits and settings on one full screen, for the keyboard.
                                              With a screen reader, use list, usage and settings instead
@@ -115,7 +116,7 @@ internal static class Help
           help                               Show this text
           --version                          Show the version
 
-        <app> is claude, chatgpt or antigravity. 'codex' and 'agy' work too.
+        <app> is claude, chatgpt, antigravity, kimi or grok. 'codex' and 'agy' work too.
         The account you already use in each app is called 'default'.
 
         Examples

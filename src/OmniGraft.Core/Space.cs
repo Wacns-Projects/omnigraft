@@ -80,7 +80,8 @@ public sealed class Space
         // Its pages are in a folder of their own inside.
         Provider.ChatGpt => Apps.ChatGptFamilies.Select(f => Path.Combine(Apps.Local, "Packages", f, "LocalCache", "Roaming", "Codex")).Append(Path.Combine(Apps.Roaming, "Codex"))
             .SelectMany(f => new[] { f, Path.Combine(f, "web", "Codex") }).ToList(),
-        _ => [Path.Combine(Apps.Roaming, "Antigravity")],
+        Provider.Antigravity => [Path.Combine(Apps.Roaming, "Antigravity")],
+        _ => [],
     // With CODEX_HOME set, ChatGPT and the command can use different ones.
     }, [.. (app == Provider.ChatGpt ? Launcher.UsualCodexHomes : []).Prepend(TokenRecords.Home(Account.Default(app))).Select(Files.Full).Distinct(StringComparer.OrdinalIgnoreCase)]);
 
@@ -92,11 +93,12 @@ public sealed class Space
         return IsOpen(account, processes, all.Length, exe => Directory.Exists(Path.Combine(Path.GetDirectoryName(exe)!, "resources")));
     }
 
-    private static string NameOf(Provider app) => app switch { Provider.Claude => "claude", Provider.ChatGpt => "ChatGPT", _ => "Antigravity" };
+    private static string NameOf(Provider app) => app switch { Provider.Claude => "claude", Provider.ChatGpt => "ChatGPT", Provider.Antigravity => "Antigravity", _ => Apps.CliName(app) };
 
     /// Stricter than Running.Find, which knows one installed copy of the app and passes over programs that Windows doesn't let it see, such as one started as administrator.
     internal static bool IsOpen(Account account, IReadOnlyList<Running.Entry> processes, int running, Func<string, bool> hasResources)
     {
+        if (!AppParts.HasDesktop(account.Provider)) return false;
         var its = processes.Where(p => Path.GetFileNameWithoutExtension(p.Exe).Equals(NameOf(account.Provider), StringComparison.OrdinalIgnoreCase)).ToList();
         if (running > its.Count) throw new GraftException($"Windows doesn’t say which {Providers.Label(account.Provider)} is open, so its caches stay. Quit it, or try again.");
         // The claude command has the same name, but none of the files of an app beside it.
@@ -303,7 +305,7 @@ public sealed class Space
                     if (names is [".gemini", ..]) names = names[1..];
                     if (names.Length > 1 && names[0].StartsWith("antigravity", StringComparison.OrdinalIgnoreCase)) names = names[1..];
                 }
-                return names.Length == 0 ? null : (place.App switch { Provider.Claude => OfClaudeCode, Provider.ChatGpt => OfCodex, _ => OfAgy }).TryGetValue(names[0], out var kind) ? kind : null;
+                return names.Length == 0 ? null : (place.App switch { Provider.Claude => OfClaudeCode, Provider.ChatGpt => OfCodex, Provider.Antigravity => OfAgy, _ => [] }).TryGetValue(names[0], out var kind) ? kind : null;
             default: return null;
         }
     }

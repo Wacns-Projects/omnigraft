@@ -56,6 +56,8 @@ up in that private copy.
 | Claude | `--user-data-dir` | `CLAUDE_CONFIG_DIR` |
 | ChatGPT | `--user-data-dir`, `CODEX_ELECTRON_USER_DATA_PATH` and `CODEX_HOME` | `CODEX_HOME` |
 | Antigravity | `--user-data-dir`, a home folder of its own and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` | The same home folder and variable |
+| Kimi | not opened | `KIMI_CODE_HOME` |
+| Grok | not opened | `GROK_HOME` |
 
 ### Claude
 
@@ -83,6 +85,18 @@ they are now.
 
 Git and npm are pointed at your real `.gitconfig` and `.npmrc`. Anything saved in a
 linked folder is saved in the real one.
+
+### Kimi and Grok
+
+OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not the desktop apps. An app shows as soon as its command, or an account of it, is there.
+
+- **The sign-in you already have** is the account `default`. It is used where it is, in `.kimi-code` or `.grok`, and nothing is copied: each sign-in can be renewed only once, so two copies would sign each other out. For another account, add one and sign in there.
+- **Each account you add** has a data folder of its own. Settings, connected tools and sessions in it aren't shared, as they can hold keys.
+- **Signed in or not** is told by the file with the sign-in: `credentials\kimi-code.json` or `auth.json`. No key or token in it is shown, logged or saved elsewhere. For Grok the email address in it is shown, and hidden with **Hide names**. Kimi writes no name.
+- **Other programs of the same name** are left out. A community project is also called `grok` and also uses `.grok`. OmniGraft takes a `grok` only where the maker's installer or WinGet puts it, with the files of that installer beside it. A `kimi` from npm or pnpm is found through its package.
+- **Not there yet:** limits, tokens, conversations and running sessions. Such an account says so where you choose it, and is counted nowhere as zero.
+- **Going back to an older version** keeps your other accounts: what belongs to Kimi and Grok is in files of its own, whose names begin with `more-`. Without accounts or notes of the two there are no such files, and backups are as before.
+- **If one of these files is lost or damaged,** the other accounts and their notes stay, and OmniGraft names the file that it is about. It is written anew with the next change of any account, as `accounts.json` is.
 
 ## The commands
 
@@ -168,6 +182,9 @@ The Claude app has its own sign-in: open the account and sign in there.
 
 **Antigravity** has no sign-in from OmniGraft. Open the account.
 
+**Kimi and Grok.** **Sign in…** opens a terminal with `omnigraft login`, which runs `kimi login` or `grok login --device-auth`. The list shows by itself when that is done.
+An account of Kimi belongs to kimi.ai or kimi.com. The window says which one is used and lets you change it, because Kimi would only guess in a new folder. In a terminal it is `omnigraft login kimi <name> --region global` or `mainland-cn`.
+
 ## Environment variables
 
 These are removed when OmniGraft starts an extra account, or a desktop app, because
@@ -181,7 +198,8 @@ it is set up for another provider. It says nothing of `CLAUDE_CODE_OAUTH_TOKEN` 
 [Checking for problems](#checking-for-problems) names what is saved.
 
 - Variables that begin with `ANTHROPIC_`, `OPENAI_`, `GEMINI_`, `GOOGLE_GEMINI_`,
-  `CLAUDE_`, `CODEX_`, `AGY_`, `ANTIGRAVITY_` or `JETSKI_`. These hold API keys, but
+  `CLAUDE_`, `CODEX_`, `AGY_`, `ANTIGRAVITY_` or `JETSKI_`, and `KIMI_`, `GROK_` or `XAI_` for an account of
+  Kimi or Grok. These hold API keys, but
   also settings such as a chosen model or server address. Those that say where Git
   Bash or a network certificate is are kept
 - `GOOGLE_API_KEY`, `GOOGLE_APPLICATION_CREDENTIALS`, `CLAUDECODE` and
@@ -711,7 +729,7 @@ It needs one line in your profile, the file the shell reads when it starts. The 
 - **A tag is put in as one plain word**, whatever is in it, so that a `$`, a quote or a `;` can't start anything. Left out are tags with signs that can't be seen or that begin with `-`. PowerShell also leaves out those with a `"` or with a `\` at the end, as
   Windows PowerShell hands them on changed. Git Bash leaves out those with a `/` that it could take for a path, such as `/client`, because it would hand on a Windows path instead, and after an open quote those that would need another one.
   Names of accounts have only letters, digits, `-` and `_`.
-- **Options that the command would refuse** together with what is there already aren't offered.
+- **Options that the command would refuse** together with what is there already aren't offered. Nor is an app with which the command can't do anything yet, such as Kimi behind `omnigraft usage`.
 - **Files and folders** are completed by the shell itself, where a command takes one. After `omnigraft import`, files of the current folder stand beside `claude-graft` and `codex-switcher`. What follows an account in `omnigraft run` belongs to `claude`, `codex` or `agy`, so only files are offered there.
   Conversations, models and limits aren't offered. Short commands such as `claude-work` aren't completed, as every word behind them belongs to those commands too.
 - **While names are hidden** in OmniGraft, Tab offers no name but `default`, and no tags.
@@ -761,6 +779,7 @@ so for a ChatGPT account the window shows how to turn on Codex's own limits.
 - **Limits** are read as with `omnigraft usage --watch`: what was saved is used first, and an account is asked again after 5 minutes. **R** asks sooner, but never within a minute, and not before the time a service named.
   `!` stands behind a limit that runs low and `!!` where little is left, by the two levels in Settings. A `*` says that the figures are old or were read with another sign-in, and the details say which.
   A `=` stands behind entries that certainly use the same account, and the details name the others: their limits count once.
+- **Kimi and Grok** have no limits that OmniGraft can read yet, so their lines say that, and nothing is asked. They have no window either: **O**, **C** and **W** say which command to use instead.
 - **The same rules as for the commands** count for everything it does, and the same warnings come first. Closing an app is asked about.
 - **Hide names and emails** counts here too: accounts are then called "Claude 2" as in the window, and emails, tags, notes and messages with a name in them are gone. **H** hides names at once. The numbers can differ from those in the window after an account was removed.
   While the settings can't be read, names are hidden. What needs a name typed waits until names are shown.
@@ -787,6 +806,7 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 | `get_tokens`: tokens and estimated cost of today, 7 days, 30 days or everything, by account, app, model or day | The last count, with its time for each account |
 | `get_service_faults`: faults that Anthropic and OpenAI report | Their public status pages, at most every 10 minutes for each session, and not when you turned that off in **Settings** |
 
+- **Kimi and Grok:** it is told that their limits and tokens can't be read yet, so that it doesn't take them for used up or unused.
 - **What it gets:** names of accounts and of folders you added to the counts, plans, percentages, times, models and sums. The window and `omnigraft mcp --setup` list the names as they are sent.
 - **Names:** one that you typed is sent as it is, so rename the account if it says too much. One that OmniGraft made from an email address, or from the part before the @, is sent as a number,
   such as "account 2", until you rename the account. For accounts imported before 0.6.1 this wasn't noted, so every name that could come from an address is a number too. The name of a folder is one as well, until you change it.
@@ -914,10 +934,10 @@ names again.
 **Settings > Accounts and files > Export** and `omnigraft export` save accounts in a file that ends with `.omnigraft-accounts`.
 
 - It is a text file (JSON) with the app, name, tags, note, initials, colour, order and which Claude sign-in is read. No folders, email addresses, limits, subscriptions or conversations are in it. The apps' own accounts and folders
-  of other tools aren't either.
+  of other tools aren't either. An OmniGraft before 0.7.32 refuses a file with an account of Kimi or Grok and asks for an update. Any other file it reads as before.
 - **ChatGPT logins** go along only if you ask, and then the whole file is encrypted, names too: AES-256-GCM, with a key
   made from the password by PBKDF2-SHA256 in 600,000 rounds. The password can't be recovered.
-- **Claude and Antigravity logins** never do. Windows ties the sign-in of the Claude app to your Windows user, and Anthropic
+- **Logins of the other apps** never do. Windows ties the sign-in of the Claude app to your Windows user, and Anthropic
   says to sign in to Claude Code on each PC.
 - **It is a move and no backup.** OpenAI replaces a login each time it is renewed, so of two copies one stops working.
   Codex renews it by itself, even when only limits are read. OmniGraft therefore stops checking such an account when it is
@@ -1042,7 +1062,7 @@ The accounts go first. Then its entries in the settings of Claude Code and Codex
 Before anything goes, OmniGraft looks at all of it, and refuses:
 
 - while one of the accounts or one of their conversations is open, or when that can't be told,
-- while a command line of Claude, Codex or Antigravity runs as one of them. It is told by the folder that its variables lead to, which OmniGraft reads from running programs called `claude`, `codex`, `agy`, `node` or `bun`. Nothing else in them is kept or shown. When one of them runs as administrator, Windows doesn't let OmniGraft look, so it is refused too. Commands inside Linux (WSL) aren't seen,
+- while a command line of Claude, Codex, Antigravity, Kimi or Grok runs as one of them. It is told by the folder that its variables lead to, which OmniGraft reads from running programs called `claude`, `codex`, `agy`, `kimi`, `grok`, `agent-host`, `node` or `bun`. Nothing else in them is kept or shown. When one of them runs as administrator, Windows doesn't let OmniGraft look, so it is refused too. Commands inside Linux (WSL) aren't seen,
 - when all of it together has no room in the Recycle Bin of its drive, beside what is in there. Windows would delete the oldest things in the bin for good. OmniGraft says how much is missing and never empties or enlarges the bin. It also refuses when Windows doesn't say how large the bin may be,
 - when a folder or one of its own files couldn't go into the Recycle Bin, or is used by something else,
 - when its entry in a settings file of Claude Code or Codex can't be taken out.

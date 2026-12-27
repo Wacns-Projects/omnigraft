@@ -15,7 +15,7 @@ internal sealed class AppLine(MainModel model, Provider app) : Observable
 {
     public Provider App => app;
     /// With the letter that Alt goes with.
-    public string Label => app switch { Provider.Claude => "_Claude", Provider.ChatGpt => "C_hatGPT", _ => "Antigra_vity" };
+    public string Label => app switch { Provider.Claude => "_Claude", Provider.ChatGpt => "C_hatGPT", Provider.Antigravity => "Antigra_vity", Provider.Kimi => "Ki_mi", _ => "_Grok" };
     public bool Shown { get => model.Shows(app); set => model.Show(app, value); }
     public bool CanGoUp => model.Settings.AppOrder[0] != app;
     public bool CanGoDown => model.Settings.AppOrder[^1] != app;

@@ -85,13 +85,14 @@ internal static partial class SettingsBackup
         var copy = Settings.From(settings.ToJson());
         WithAccounts(copy, (key, created) => IsWord(key) ? (key, created) : accounts.FirstOrDefault(a => Figures.KeyOf(a) == key) is { } its ? (Marked + AccountFile.IdOf(its), default) : null);
         var all = copy.ToJson();
-        return new(All.Where(k => k.Travels && !NamesFile(k, settings) && !(k.Property == nameof(Settings.Offline) && settings.IsOnlyForNow(k.Property))).Select(k => KeyValuePair.Create(k.Property, all[k.Property]?.DeepClone())));
+        return NewerChoices.Apart(new(All.Where(k => k.Travels && !NamesFile(k, settings) && !(k.Property == nameof(Settings.Offline) && settings.IsOnlyForNow(k.Property))).Select(k => KeyValuePair.Create(k.Property, all[k.Property]?.DeepClone()))));
     }
 
     /// The choices of now with those of a backup in their place. What it doesn't have, or has wrong, stays as it is.
     /// <param name="ids">The accounts that the backup knows. What was chosen for others stays. Without it, those that its choices name.</param>
     public static Settings Restored(Settings now, JsonObject from, IReadOnlyList<Account> accounts, IReadOnlySet<string>? ids = null)
     {
+        from = NewerChoices.Joined(from);
         var (source, result) = (Settings.From((JsonObject)from.DeepClone()), Settings.From(now.ToJson()));
         var named = Settings.From((JsonObject)from.DeepClone());
         WithAccounts(source, (key, created) => IsWord(key) ? (key, created) : key.StartsWith(Marked, StringComparison.Ordinal) && accounts.FirstOrDefault(a => !a.IsDefault && AccountFile.IdOf(a) == key[Marked.Length..]) is { } its ? (Figures.KeyOf(its), its.Created) : null);

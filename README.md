@@ -1,6 +1,6 @@
 # OmniGraft
 
-**Keep your work and personal Claude, ChatGPT and Antigravity accounts open side by side on one Windows PC.**
+**Keep your work and personal Claude, ChatGPT, Antigravity, Kimi and Grok accounts open side by side on one Windows PC.**
 
 Each account has its own window, its own sign-in and its own taskbar button, so you don't sign out and in to change account.
 Free and open source, with no server and no analytics.
@@ -14,13 +14,13 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `
   <img src="docs/images/window-light.png" alt="The OmniGraft window, with its menu at the left and a list of example accounts, grouped by app, with what each has left">
 </picture>
 
-- **Several accounts at once.** Open the normal desktop apps, or the `claude`, `codex` and `agy` commands, as the account you choose.
-- **One place for three services.** Search the past conversations of all three. For Claude Code and Codex, also see which sessions wait for you and what the tokens would cost.
+- **Several accounts at once.** Open the normal desktop apps, or the `claude`, `codex`, `agy`, `kimi` and `grok` commands, as the account you choose. Of Kimi and Grok, only the command.
+- **One place for your services.** Search the past conversations of Claude, ChatGPT and Antigravity. For Claude Code and Codex, also see which sessions wait for you and what the tokens would cost.
 - **Nothing goes to us.** You need no OmniGraft account. [Privacy](#privacy) lists what it reads and what it connects to.
 
 > [!IMPORTANT]
 > OmniGraft is an [early version](#project-status), so read [Limits](#limits) before you add an account. It is unofficial:
-> not affiliated with or endorsed by Anthropic, OpenAI or Google. Use it only with accounts that are yours, and follow each
+> not affiliated with or endorsed by Anthropic, OpenAI, Google, Moonshot AI or xAI. Use it only with accounts that are yours, and follow each
 > provider's terms.
 
 [Install](#install) · [Quick start](#quick-start) · [Limits](#limits) · [Privacy](#privacy) ·
@@ -37,16 +37,19 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `
 OmniGraft is an early version. Its maker has signed in to extra accounts of Claude and ChatGPT, and the
 usual accounts stayed signed in. For Antigravity that is still being tested. Few other people have tried
 OmniGraft yet, so please read [Limits](#limits) first. For Claude, use the emailed code.
+Kimi and Grok were not tried with real accounts yet, only with made-up ones.
 
 | App | Two windows side by side | Signing in to an extra account |
 |---|---|---|
 | ChatGPT 26.1215 | Tested | Tested |
 | Antigravity 2.36.0 | Tested | Being tested |
 | Claude | Tested | Tested |
+| Kimi Code and Grok Build | Only commands in a terminal | Not tested with a real account yet |
 
 ## Install
 
-You need Windows 10 or 11, 64-bit, or Windows 11 on ARM, and at least one of Claude, ChatGPT or Antigravity.
+You need Windows 10 or 11, 64-bit, or Windows 11 on ARM, and at least one of Claude, ChatGPT, Antigravity, Kimi Code
+or Grok Build.
 
 1. Download `OmniGraft-<version>-win-x64-Setup.exe` from the
    [latest release](https://github.com/Wacns-Projects/omnigraft/releases/latest).
@@ -262,6 +265,8 @@ send messages to its sessions, an entry for each is added to its settings, after
 | Claude | Its data folder, which holds the sign-in | Its settings folder. The command has a sign-in of its own | Claude Code inside the desktop app may use your usual `.claude` folder |
 | ChatGPT | Its data folder and its Codex folder | The same Codex folder as the desktop app | Your project folders |
 | Antigravity | Its data folder, a home folder and a sign-in file | The same home folder and sign-in file | `.ssh`, git and npm settings, cloud and build tool folders, Desktop, Documents and Downloads |
+| Kimi | Not opened by OmniGraft | Its data folder, which holds the sign-in | Your project folders |
+| Grok | Not opened by OmniGraft | Its data folder, which holds the sign-in | Your project folders |
 
 API keys set in your environment, such as `ANTHROPIC_API_KEY`, are not passed to
 extra accounts, because some of them would be used instead of the account you chose.
@@ -275,6 +280,9 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 
 ## Limits
 
+- **Kimi and Grok are new here.** OmniGraft opens their commands as an account and signs them in. It can't show
+  their limits, tokens or conversations yet, and doesn't open their desktop apps. It was not tried with real
+  accounts of the two yet.
 - **Do not use Google or company sign-in for an extra Claude account.** They finish
   in your browser, which opens a `claude://` link, and Windows gives that link to
   your usual Claude. The extra account then stays signed out, and your usual one may
@@ -315,7 +323,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   Start menu entry for each extra account it can open, the desktop shortcuts you ask for and, if you
   turn it on, an entry to start with Windows.
   Velopack, which installs it, may also keep a log in `%LOCALAPPDATA%\velopack`.
-- It reads the email address in the saved sign-ins of ChatGPT and Antigravity, and until when a ChatGPT
+- It reads the email address in the saved sign-ins of ChatGPT, Antigravity and Grok, and until when a ChatGPT
   plan is paid if it says so, to show them in the list. It does not send them anywhere. The sign-in of your usual
   Antigravity is one entry in Windows Credential Manager, and OmniGraft reads only that one. For Claude it shows
   only whether the account is signed in, where it can tell.
@@ -482,5 +490,5 @@ Their licences are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Licence
 
-[MIT](LICENSE). Claude, ChatGPT, Codex and Antigravity are names of their owners'
+[MIT](LICENSE). Claude, ChatGPT, Codex, Antigravity, Kimi and Grok are names of their owners'
 products and are used here only to say what OmniGraft works with.

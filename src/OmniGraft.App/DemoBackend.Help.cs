@@ -16,6 +16,10 @@ internal partial class DemoBackend
         new(Provider.Claude, @"C:\Program Files\Claude\claude.exe", "1.24012.3", new(1, 24310, 0), @"C:\Users\you\.local\bin\claude.exe", "2.3.41"),
         new(Provider.ChatGpt, @"C:\Program Files\ChatGPT\ChatGPT.exe", "26.1215.4120.0", null, @"C:\Users\you\bin\codex.exe", "0.151.0"),
         new(Provider.Antigravity, null, null, null, null, null),
+        .. HasNewer ? new AppCheck[]
+        {
+            new(Provider.Kimi, null, null, null, @"C:\Users\you\.kimi-code\bin\kimi.exe", "0.61.0"), new(Provider.Grok, null, null, null, @"C:\Users\you\.grok\bin\grok.exe", "1.4.2"),
+        } : [new(Provider.Kimi, null, null, null, null, null), new(Provider.Grok, null, null, null, null, null)],
     ], @"C:\Users\you\.omnigraft", true, new("edge", "Microsoft Edge", @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"), 7, null);
 
     /// Which made-up answer the health check gives, for pictures.

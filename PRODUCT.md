@@ -2,7 +2,7 @@
 
 What it is for, in short. The look is in [DESIGN.md](DESIGN.md), the plan in [ROADMAP.md](ROADMAP.md).
 
-- **What it does:** keeps several accounts of Claude, ChatGPT with Codex, and Antigravity side by side on one Windows PC, and shows what each has left.
+- **What it does:** keeps several accounts of Claude, ChatGPT with Codex, Antigravity, and the commands of Kimi and Grok side by side on one Windows PC, and shows what each has left.
 - **Who uses it:** people with more than one account, such as one of their own and one for work. Many aren't programmers. They look for a few seconds, many times a day, between other work.
 - **The questions it answers, in this order:**
   1. Which account can I use now, and which one runs out soon?

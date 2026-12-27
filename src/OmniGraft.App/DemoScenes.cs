@@ -17,10 +17,10 @@ internal static class DemoScenes
 {
     public static IReadOnlyList<DemoScene> All { get; } =
     [
-        new("everyday", "Everyday use", "Shows eight accounts in different states.", () => new()),
+        new("everyday", "Everyday use", "Shows twelve accounts in different states.", () => new() { HasNewer = true }),
         new("first", "The first start", "Shows the setup guide. ChatGPT still needs a sign-in. Open it, and the demo signs in after a moment.",
             () => new DemoBackend(antigravity: false) { IsFirst = true, OffersImport = false }),
-        new("no-apps", "No app on this PC", "Shows what you see before Claude, ChatGPT or Antigravity is installed.", () => new DemoBackend { IsFirst = true, HasNoApps = true, OffersImport = false }),
+        new("no-apps", "No app on this PC", "Shows what you see before any of the apps is installed.", () => new DemoBackend { IsFirst = true, HasNoApps = true, OffersImport = false }),
         new("many", "Many accounts", "Shows a long list with many tags.", () => new() { HasMany = true }),
         new("used-up", "A limit is used up", "Shows an account with nothing left of its 5-hour limit.", () => new() { HasUsedUp = true }),
         new("unpaid", "A payment is overdue", "Shows a Claude account whose subscription wasn’t paid.", () => new() { IsUnpaid = true }),

@@ -70,9 +70,9 @@ internal partial class AccountsPage : AppPage
 
     private IReadOnlyList<AccountAction> MakeActions() =>
     [
-        new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart, async r => await model.OpenTerminalAsync(r)),
+        new("Open", "\uE756", _ => "Open _terminal as this account", r => r.OpensApart && !r.IsInTerminal, async r => await model.OpenTerminalAsync(r)),
         new("Open", "\uE838", _ => "Open terminal in _another folder…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new TerminalFolderDialog(Host, model, r).ShowDialog(); }),
-        new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart, OpenBrowser),
+        new("Open", "\uE774", r => r.BrowserAction, r => r.OpensApart && AppParts.HasPage(r.Provider), OpenBrowser),
         new("Open", "\uE8B7", _ => "Show _folder", _ => true, async r => await model.DoAsync(b => b.ShowFolder(r.Account), null, "The folder couldn’t be opened.")),
         // Every letter of it is taken.
         new("Open", "\uE777", _ => "Restart…", r => r.CanQuit, r => End([r], restarts: true, [])),
@@ -80,7 +80,7 @@ internal partial class AccountsPage : AppPage
         new("Open", "\uE7E8", _ => "_Quit…", r => r.CanQuit, async r => { if (AccountTray.Confirm(Host, r, "Quit")) await model.QuitAsync(r); }),
         new("Limits", "\uE72C", _ => "Refr_esh usage", r => r.ChecksUsage, async r => await model.RefreshOneAsync(r)),
         new("Limits", "\uE9D2", _ => "L_imits in detail…", r => r.HasLimits, r => new LimitWindow(Host, model, r).ShowDialog()),
-        new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly, r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
+        new("Limits", "\uE90E", _ => "Status _line in the terminal…", r => !r.Account.LimitsOnly && r.HasReadableLimits, r => { if (HiddenNames.MayShowReal(Host)) new StatusLineDialog(Host, model, r).ShowDialog(); }),
         new("Account", "\uE77B", r => r.SignInAction, r => r.SignsIn, r => new BrowserSignInDialog(Host, new(model, r)).ShowDialog()),
         new("Account", "\uE8EC", _ => "Colour, ta_gs and note…", _ => true, r => { if (HiddenNames.MayShowReal(Host)) new DetailsDialog(Host, model, r).ShowDialog(); }),
         new("Account", "\uE713", _ => "Terminal _options…", r => r.OpensApart, r => { if (HiddenNames.MayShowReal(Host)) new StartDialog(Host, model, r).ShowDialog(); }),

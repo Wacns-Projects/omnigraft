@@ -16,7 +16,7 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 | Feature | What it does | In 0.1.4 | Plan | Apps that have it | Note |
 |---|---|---|---|---|---|
 | Several accounts, each with its own profile | Add as many accounts as you like, each with a name and its own separate login and data. | Yes | Done | **[Claude Graft]**, [CC Switch], [cc-switch-cli], [Token Monitor], [EchoBird], [CCS], [OpenUsage], [Claude Cage], [Codeg], [Codex-X], [CodexBar], [CodeBurn], [Quotio], [CodexManager], [Antigravity Cockpit], [hamed-elfayome/Claude-Usage-Tracker] | Already there. |
-| Accounts for other AI services | Keep accounts for Copilot, Cursor, Kiro, Grok, Qoder, GitLab and similar services, including their sign-ins and regions. | No | 0.8.1, 0.14 | [CC Switch], [Cockpit Tools], [EchoBird], [CCS], [Codenotch], [CodexBar] | OmniGraft supports only Claude, ChatGPT and Antigravity. Kimi and Grok come first, in 0.8.1, with their sign-ins on this PC. |
+| Accounts for other AI services | Keep accounts for Copilot, Cursor, Kiro, Grok, Qoder, GitLab and similar services, including their sign-ins and regions. | Partly | 0.7.32, 0.8.1, 0.14 | [CC Switch], [Cockpit Tools], [EchoBird], [CCS], [Codenotch], [CodexBar] | From 0.7.32 also accounts of the commands `kimi` and `grok`, with the sign-ins that are on this PC used where they are. Their limits, tokens, conversations and desktop apps are still to come. |
 | Use a profile folder you already have | Turn an existing profile folder, with its login, into an account instead of starting empty. | Partly | 0.7 | **[Claude Graft]**, [Codenotch], [Quotio], [TokenTracker] | Today only Claude Graft folders can be adopted. Must refuse the app's own folder and one already in use, or logins get mixed. |
 | Choose or move where accounts are stored | Keep one account, or all of them, in another folder or on another drive. | Partly | 0.7 | **[Claude Graft]**, [Cockpit Tools], [Antigravity Tools] | Only a system variable, OMNIGRAFT_HOME, can do this now. An interrupted move or missing drive can split or lose a login. |
 | Rename an account everywhere | Give an account another name, and have its shortcuts and pinned buttons follow. | Partly | 0.7 | **[Claude Graft]**, [Cockpit Tools], [Antigravity Tools], [claude-swap], [OpenUsage], [codex-lb], [Codenotch], [Quotio], [codex-auth] | Renaming works, but old desktop shortcuts keep the old name. Names allow only letters, digits, - and _. |
@@ -736,7 +736,7 @@ Those in 0.14 to 0.19 go beyond managing accounts. A note says what speaks again
 ## Ideas from tools for Kimi and Grok
 
 From the descriptions of 627 tools with some support for Kimi or Grok, read on 27 December 2026. Nothing was installed or run. Only what
-isn’t in the tables above is listed, with some of the tools that say they have it. What Kimi and Grok need for the features above is in the roadmap under 0.8.1.
+isn’t in the tables above is listed, with some of the tools that say they have it. What Kimi and Grok have is in the roadmap under 0.7.32, and what they still need for the features above under 0.8.1.
 
 | Feature | What it does | In 0.1.4 | Plan | Apps that have it | Note |
 |---|---|---|---|---|---|

@@ -6,11 +6,12 @@ internal static class StatusView
 {
     public static IEnumerable<(string Text, bool IsProblem)> Lines(IReadOnlyList<(Provider App, IReadOnlyList<ServiceFault>? Faults)> answers)
     {
-        if (answers.Count == 0) yield return ("No Claude, ChatGPT or Antigravity was found here. Name one to check it anyway, such as 'omnigraft status claude'.", false);
+        if (answers.Count == 0) yield return ("None of the apps whose status page OmniGraft knows was found here. Name one to check it anyway, such as 'omnigraft status claude'.", false);
         foreach (var (app, faults) in answers)
         {
             var (name, maker, page) = (Providers.Label(app), ServiceStatus.MakerOf(app), ServiceStatus.PageOf(app));
-            if (page is null) yield return ($"{name}: not checked. {maker}'s public status pages cover only its edition for enterprises.", false);
+            if (!AppParts.HasDesktop(app)) yield return ($"{name}: not checked. OmniGraft can't read a status page of {maker} yet.", false);
+            else if (page is null) yield return ($"{name}: not checked. {maker}'s public status pages cover only its edition for enterprises.", false);
             else if (faults is null) yield return ($"{name}: the status page couldn't be read. It is at {page}", true);
             else if (faults.Count == 0) yield return ($"{name}: {maker} reports no fault. {page}", false);
             else

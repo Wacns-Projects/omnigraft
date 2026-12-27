@@ -106,8 +106,8 @@ internal static class Shade
     public static bool IsLikeWarning(Color colour, bool isDark) => LooksLikeWarning(colour, isDark) || (isDark ? DarkWarnings : LightWarnings).Any(w => Sights.Skip(1).Any(s => Apart(colour, w, s) < 7.5));
     /// The same for most people.
     public static bool LooksLikeWarning(Color colour, bool isDark) => (isDark ? DarkWarnings : LightWarnings).Any(w => Apart(colour, w, Sights[0]) < 15);
-    /// The app whose colour somebody could take it for.
-    public static Provider? LikeApp(Color colour, bool isDark) => Enum.GetValues<Provider>().Where(p => Apart(colour, AppColours.Usual(p, isDark), Sights[0]) < 10).Select(p => (Provider?)p).FirstOrDefault();
+    /// The app in the charts whose colour somebody could take it for.
+    public static Provider? LikeApp(Color colour, bool isDark) => Enum.GetValues<Provider>().Where(p => AppParts.HasRecords(p) && Apart(colour, AppColours.Usual(p, isDark), Sights[0]) < 10).Select(p => (Provider?)p).FirstOrDefault();
     /// Amber and red of the theme.
     private static readonly Color[] LightWarnings = [Color.FromRgb(0x9D, 0x5D, 0x00), Color.FromRgb(0xC4, 0x2B, 0x1C)], DarkWarnings = [Color.FromRgb(0xFC, 0xE1, 0x00), Color.FromRgb(0xFF, 0x99, 0xA4)];
     /// What people see: all, and without red, green or blue (Machado and others, 2009).

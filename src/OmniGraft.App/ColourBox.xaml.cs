@@ -29,7 +29,7 @@ internal partial class ColourBox : UserControl
         InitializeComponent();
         ShowAccents();
         SetResourceReference(InkProperty, "TextFillColorPrimaryBrush");
-        Columns.ItemsSource = new[] { Column(0.5, 0.3, 0.2), Column(0.25, 0.45, 0.3), Column(0.4, 0.2, 0.4), Column(0.3, 0.4, 0.3) }.Zip([0.55, 0.8, 0.65, 1.0], (parts, height) => new TokenBar("Example", height) { Parts = parts }).ToList();
+        Columns.ItemsSource = new[] { Column(0.3, 0.2, 0.2, 0.15, 0.15), Column(0.2, 0.25, 0.2, 0.2, 0.15), Column(0.25, 0.2, 0.25, 0.15, 0.15), Column(0.2, 0.25, 0.2, 0.15, 0.2) }.Zip([0.55, 0.8, 0.65, 1.0], (parts, height) => new TokenBar("Example", height) { Parts = parts }).ToList();
         Apps.ItemsSource = Enum.GetValues<Provider>().Select(p => new AppSquare(p)).ToList();
         ModelFollower.Follow(this, model => model.PropertyChanged += Changed, model => model.PropertyChanged -= Changed, ShowLimits);
     }

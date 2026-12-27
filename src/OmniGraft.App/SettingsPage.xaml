@@ -566,9 +566,9 @@
                 <TextBlock x:Name="TerminalState" local:Messages.Announces="True" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Commands claude, codex and agy" Info="With these you use Claude Code, Codex and Antigravity in a terminal. They are programs of their own, and their updates don’t come with those of the apps."
+            <local:SettingLine Text="Commands of the apps" Words="claude codex agy kimi grok install" Info="With claude, codex, agy, kimi and grok you use Claude Code, Codex, Antigravity, Kimi Code and Grok Build in a terminal. They are programs of their own, and their updates don’t come with those of the apps."
                          Note="See and update them. An update always opens in the Command Prompt.">
-              <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
+              <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands of the apps" />
             </local:SettingLine>
             <local:SettingLine x:Name="WordLine" Text="Type _omnigraft in every terminal" Words="path command line cli short word environment" Note="Looking…">
               <CheckBox x:Name="WordSwitch" Style="{StaticResource Switch}" IsEnabled="False" Click="ChangeWord" />

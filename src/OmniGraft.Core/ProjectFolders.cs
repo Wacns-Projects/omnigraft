@@ -7,7 +7,7 @@ namespace OmniGraft.Core;
 /// <param name="Lost">The real folder it led to when it was tied, when it can't be looked at now or leads elsewhere.</param>
 public sealed record ProjectFolder(Provider App, string Folder, Account? Account, string Name, string? Lost = null);
 
-/// <summary>Which account is used in which folder and in all below it, for each app, in projects.json. Nothing is written into the folders themselves.</summary>
+/// <summary>Which account is used in which folder and in all below it, for each app, in projects.json and, for NewerApps, in a file beside it. Nothing is written into the folders themselves.</summary>
 public sealed class ProjectFolders(AccountStore store)
 {
     private sealed record Entry(string App, string Account, DateTimeOffset Created, string Name, string Folder, string Real)
@@ -15,24 +15,32 @@ public sealed class ProjectFolders(AccountStore store)
         public bool Is(Account account) => AccountKey.Fits(account, App, Account, Created);
     }
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-    private string Place => Path.Combine(store.Root, "projects.json");
+    private string PlaceFor(bool isNewer) => Path.Combine(store.Root, NewerApps.FileFor("projects.json", isNewer));
+    private static bool IsNewer(string app) => Enum.GetValues<Provider>().Any(p => NewerApps.Has(p) && Providers.Key(p) == app);
 
-    private List<Entry> Read()
+    private List<Entry> Read() => [.. Read(PlaceFor(false)), .. Read(PlaceFor(true))];
+
+    private static List<Entry> Read(string place)
     {
         try
         {
-            if (Files.ReadIfThere(Place, new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
+            if (Files.ReadIfThere(place, new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
             var all = JsonSerializer.Deserialize<List<Entry>>(text, Json);
             return all is not null && all.All(e => e is { App: not null, Account: not null, Name: not null, Folder: not null, Real: not null } && Enum.GetValues<Provider>().Any(p => Providers.Key(p) == e.App) && Path.IsPathFullyQualified(e.Folder) && Path.IsPathFullyQualified(e.Real)) ? all : throw new JsonException();
         }
         // Never as if there were none, or the work of one account could go to another.
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{Place} can’t be read. It says which account belongs to which folder, so fix it or move it aside.");
+            throw new GraftException($"{place} can’t be read. It says which account belongs to which folder, so fix it or move it aside.");
         }
     }
 
-    private void Write(List<Entry> all) => Files.WriteAtomic(Place, JsonSerializer.Serialize(all, Json));
+    /// Each change is about one app, so only its file is written.
+    private void Write(List<Entry> all, Provider app)
+    {
+        var isNewer = NewerApps.Has(app);
+        Files.WriteAtomic(PlaceFor(isNewer), JsonSerializer.Serialize(all.Where(e => IsNewer(e.App) == isNewer), Json));
+    }
 
     /// Without links, so that every way into a folder counts as the same. Another PC isn't asked.
     private static string Real(string folder) => Files.Full(folder) is var full && StartFolder.IsOnDrive(full) ? Files.Real(full) : full;
@@ -96,7 +104,7 @@ public sealed class ProjectFolders(AccountStore store)
         var lost = Release(all, account.Provider, folder, real, _ => true).Lost.Where(e => !e.Is(account)).ToList();
         var accounts = lost.Count == 0 ? [] : store.All();
         all.Add(new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, account.Name, folder, real));
-        Write(all);
+        Write(all, account.Provider);
         return (folder, (IReadOnlyList<string>)[.. lost.Select(e => Of(e, accounts).Name).Distinct()]);
     });
 
@@ -107,7 +115,7 @@ public sealed class ProjectFolders(AccountStore store)
         var all = Read();
         if (!Release(all, app, folder, Real(folder), e => shown is null || e.Is(shown) ? true
             : throw new GraftException($"{folder} is tied to “{Of(e, store.All()).Name}” by now, so nothing was changed.")).Found) return false;
-        Write(all);
+        Write(all, app);
         return true;
     });
 
@@ -135,7 +143,7 @@ public sealed class ProjectFolders(AccountStore store)
         try
         {
             var all = Read();
-            if (all.Any(e => e.Is(before))) Write([.. all.Select(e => e.Is(before) ? e with { Name = account.Name, Account = account.DataDir ?? "" } : e)]);
+            if (all.Any(e => e.Is(before))) Write([.. all.Select(e => e.Is(before) ? e with { Name = account.Name, Account = account.DataDir ?? "" } : e)], account.Provider);
         }
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
     }

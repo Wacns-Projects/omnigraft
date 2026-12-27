@@ -44,6 +44,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
                 Provider.ChatGpt => Read(account.Provider, null, account.HomeDir ?? Launcher.ChosenHome("CODEX_HOME") ?? Path.Combine(home, ".codex")),
                 Provider.Claude => Read(account.Provider, account.DataDir ?? Usage.DefaultClaudeData(),
                     account.HomeDir ?? Usage.DefaultClaudeHome),
+                Provider.Kimi or Provider.Grok => Read(account.Provider, null, TokenRecords.Home(account)),
                 _ => account.HomeDir is { } own ? Read(account.Provider, null, own) : UsualAntigravity(kept(AntigravityEntry)),
             };
         }
@@ -66,6 +67,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
             {
                 Provider.ChatGpt => ChatGpt(Path.Combine(homeDir, "auth.json")),
                 Provider.Claude => OfClaude(dataDir!, homeDir),
+                Provider.Kimi or Provider.Grok => KimiGrok.SignInOf(provider, homeDir),
                 _ => Antigravity(Path.Combine(homeDir, ".gemini")),
             };
         }

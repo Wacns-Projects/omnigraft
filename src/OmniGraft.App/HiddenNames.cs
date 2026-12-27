@@ -172,11 +172,11 @@ internal static partial class HiddenNames
             var sure = names.Where(n => n.Any(char.IsLetter)).ToList();
             const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
             const string from = @"(?<![\p{L}\p{M}\p{N}])", to = @"(?![\p{L}\p{M}\p{N}])";
-            var (any, part) = (Any(names), Any(sure));
+            var (any, part, apps) = (Any(names), Any(sure), string.Join('|', Enum.GetValues<Provider>().Select(p => Regex.Escape(Providers.Label(p)))));
             return patterns = new(
                 new($@"(?<=“){any}(?=”)|(?<=‘){any}(?=’)|(?<='){any}(?=')|(?<=""){any}(?="")|(?<=\(){any}(?=\))|(?<=\baccount ){any}{to}|(?<=\\){any}(?=[\\/]|$)|(?<=[\\/][^\\/\s,;:“”""']*){from}{part}{to}", options),
                 // An app before it is said by what stands for the name.
-                new($@"{from}(?:(?<app>Claude|ChatGPT|Antigravity):? )?{Any(sure.Where(n => n.Length > 1 || !IsWord(n)))}{to}(?!:[\\/])", options),
+                new($@"{from}(?:(?<app>{apps}):? )?{Any(sure.Where(n => n.Length > 1 || !IsWord(n)))}{to}(?!:[\\/])", options),
                 new($@"^{any}$|{from}{part}{to}", options), new(Any(sure.Where(n => n.Length >= 4)), options));
         }
     }

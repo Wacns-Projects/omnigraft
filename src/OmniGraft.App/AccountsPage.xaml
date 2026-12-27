@@ -43,7 +43,8 @@
               <DockPanel>
                 <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,6,5,0" VerticalAlignment="Top" local:AppFont.Beside="12" Fill="{DynamicResource SystemFillColorSuccessBrush}"
                          Visibility="{Binding ShowsOpen, Converter={StaticResource Shown}}" />
-                <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" />
+                <!-- An email is one long word. -->
+                <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" TextWrapping="WrapWithOverflow" TextTrimming="CharacterEllipsis" ToolTip="{Binding Brief}" />
               </DockPanel>
               <TextBlock x:Name="NoteText" Text="{Binding Note}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Note}"
                          Visibility="{Binding Note, Converter={StaticResource HasText}}" />
@@ -418,7 +419,7 @@
           <!-- Its place is in the group of Claude, which can be hidden. -->
           <Border x:Name="UpdateOnTop" Margin="0,4,0,12" Visibility="{Binding ShowsUpdateOnTop, Converter={StaticResource Shown}}"><local:ClaudeUpdateNote DataContext="{Binding ClaudeUpdates}" /></Border>
           <TextBlock TextWrapping="Wrap" Margin="2,0,0,16" Visibility="{Binding ShowsWelcomeText, Converter={StaticResource Shown}}"
-                     Text="Add an account to use a second Claude, ChatGPT or Antigravity beside the one you already have. Each one stays signed in." />
+                     Text="Add an account to use a second one of an app, such as Claude or ChatGPT, beside the one you already have. Each one stays signed in." />
           <StackPanel Margin="2,0,0,16" Visibility="{Binding FindsNothing, Converter={StaticResource Shown}}">
             <TextBlock Text="No account fits what you chose." Style="{StaticResource Quiet}" />
             <Button Content="Show every account" Click="ShowAll" HorizontalAlignment="Left" Margin="0,8,0,0" />
