@@ -190,7 +190,7 @@ public sealed class ClaudeUpdatesTests
     {
         await Opened("work");
         if (search) model.Search = "nobody"; else model.Filter = Filter.Open;
-        backend.IsLocked = true;
+        backend.Launching = _ => throw new GraftException("The app is gone.");
         List<bool> shown = [];
         Updates.Told += () => shown.Add(model.ShowsClaudeUpdate);
         await Update();
@@ -309,13 +309,107 @@ public sealed class ClaudeUpdatesTests
     }
 
     [Fact]
-    public async Task WhileThePcIsLockedItOnlySaysSo()
+    public async Task WhatAnUpdateClosedWhileThePcWasLockedOpensOnceItIsUnlocked()
+    {
+        // As on a PC that was locked at five: at nine the extra account updated Claude by itself, and only the main one, closed before, came back.
+        backend.NewIsImported = true;
+        backend.AsksFirst = null;
+        await Opened("new");
+        backend.IsLocked = true;
+        plan.Add((4, () => Start("default", New)));
+        await Update(installed: 3);
+        await Updates.OpenWaitingAsync();
+        Assert.Empty(launched);
+        // Nobody is there to read it.
+        Assert.Empty(told);
+        clock.Now += TimeSpan.FromHours(12);
+        backend.IsLocked = false;
+        await Updates.OpenWaitingAsync();
+        Assert.Equal("new", Assert.Single(launched).Name);
+        Assert.Equal(["Claude updated itself to 19.56994.1. “new” is open again. Your main Claude opened too."], told);
+        Assert.Equal((false, true, true), (Updates.CanOpenAgain, Updates.HasStray, Updates.IsIdle));
+        // Once.
+        End("new");
+        await Settle();
+        await model.PollAsync();
+        await Updates.OpenWaitingAsync();
+        Assert.Single(launched);
+    }
+
+    [Fact]
+    public async Task AnUnlockedPcOpensNothingThatIsOpenRemovedOrNotWantedAnyMore()
+    {
+        await Opened("work", "new");
+        backend.IsLocked = true;
+        await Update();
+        model.ReopenAfterUpdate = false;
+        backend.IsLocked = false;
+        await Updates.OpenWaitingAsync();
+        Assert.Empty(launched);
+        Assert.Equal(["Claude updated itself and closed “work” and “new”."], told);
+        Assert.True(Updates.CanOpenAgain);
+        await Updates.OpenWaitingAsync();
+        Assert.Single(told);
+    }
+
+    [Fact]
+    public async Task APersonWhoIsQuickerThanTheUnlockingKeepsWhatTheyDid()
+    {
+        await Opened("work", "new");
+        backend.IsLocked = true;
+        await Update();
+        backend.IsLocked = false;
+        Start("work", New);
+        backend.Hidden = "new";
+        await model.LoadAsync();
+        await model.PollAsync();
+        await Updates.OpenWaitingAsync();
+        Assert.Empty(launched);
+        Assert.False(Updates.CanOpenAgain);
+    }
+
+    [Fact]
+    public async Task AfterUnlockingNothingOpensUnaskedBesideAnAccountWithTheSameConversations()
+    {
+        await Opened("work");
+        backend.IsLocked = true;
+        await Update();
+        backend.IsLocked = false;
+        Start("new", New);
+        await model.PollAsync();
+        // The test fails if it asks.
+        await Updates.OpenWaitingAsync();
+        Assert.Empty(launched);
+        Assert.Equal(["Claude updated itself and closed “work”. “work” wasn’t opened, because another Claude with some of the same conversations was open."], told);
+        Assert.True(Updates.CanOpenAgain);
+    }
+
+    [Fact]
+    public async Task APcThatIsLockedAgainMeanwhileKeepsTheRestWaiting()
+    {
+        await Opened("work", "new");
+        backend.IsLocked = true;
+        await Update();
+        backend.IsLocked = false;
+        var launch = backend.Launching!;
+        backend.Launching = account => { launch(account); backend.IsLocked = true; };
+        await Updates.OpenWaitingAsync();
+        Assert.Equal(["work"], launched.Select(l => l.Name));
+        Assert.Empty(told);
+        backend.IsLocked = false;
+        await Updates.OpenWaitingAsync();
+        Assert.Equal(["work", "new"], launched.Select(l => l.Name));
+        Assert.Equal(["Claude updated itself to 19.56994.1. “work” and “new” are open again."], told);
+    }
+
+    [Fact]
+    public async Task WhileThePcIsLockedItCanStillBeOpenedByHand()
     {
         await Opened("work");
         backend.IsLocked = true;
         await Update();
         Assert.Empty(launched);
-        Assert.Equal(["Claude updated itself and closed “work”."], told);
+        Assert.Equal("Claude updated itself and closed “work”.", Updates.Text);
         Assert.True(Updates.CanOpenAgain);
         // It has a button, so it stays.
         clock.Now += TimeSpan.FromHours(1);

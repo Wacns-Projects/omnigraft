@@ -21,6 +21,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     /// What the last update closed, and which of them stayed closed because of a question, by folder.
     private IReadOnlyList<Account> together = [];
     private readonly HashSet<string?> held = [];
+    /// Those that stayed closed because the PC was locked. They open once it is unlocked.
+    private readonly HashSet<string?> waiting = [];
     private IReadOnlyList<ClaudeRun> open = [];
     private IReadOnlyList<int>? processes;
     private bool working, mainByHand;
@@ -71,6 +73,7 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     }
 
     private bool IsHeld(Account account) => held.Contains(account.DataDir);
+    private bool IsWaiting(Account account) => waiting.Contains(account.DataDir);
     private bool IsOpen(Account account) => open.Any(r => ClaudeUpdate.IsSame(r.Account, account));
 
     private async Task FollowAsync(ClaudeRun run)
@@ -151,7 +154,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
                     // Not those that were removed from the list meanwhile.
                     Show(here.Installed!, came, told ? closed : step.Closed.Where(a => !IsOpen(a) && rowOf(a) is not null).ToList(), its);
                     (told, toldOfStray) = (true, its is not null);
-                    if (Text.Length > 0) Told?.Invoke();
+                    // Nobody would read it while the PC is locked. It is told with what opens afterwards.
+                    if (Text.Length > 0 && !closed.Any(IsWaiting)) Told?.Invoke();
                 }
             }
             if (step.Move == UpdateMove.Done) break;
@@ -186,7 +190,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
         foreach (var account in accounts)
         {
             held.Remove(account.DataDir);
-            if (!byHand && await Task.Run(() => backend.IsLocked, stop.Token)) continue;
+            waiting.Remove(account.DataDir);
+            if (!byHand && await Task.Run(() => backend.IsLocked, stop.Token)) { waiting.Add(account.DataDir); continue; }
             // Claude itself or another tool may have been quicker.
             if (!await LookAsync(again: true) || IsOpen(account)) continue;
             stop.Token.ThrowIfCancellationRequested();
@@ -209,19 +214,36 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
             catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { problem = Problem.Describe(e, $"{row.FullName} couldn’t be opened."); }
             finally { row.Busy = false; }
         }
-        for (var until = now() + OpensWithin; begun && !(await LookAsync() && accounts.All(a => IsOpen(a) || IsHeld(a))) && now() < until;) await Wait(TimeSpan.FromSeconds(1), stop.Token);
+        for (var until = now() + OpensWithin; begun && !(await LookAsync() && accounts.All(a => IsOpen(a) || IsHeld(a) || IsWaiting(a))) && now() < until;) await Wait(TimeSpan.FromSeconds(1), stop.Token);
     }
 
     public async Task OpenAgainAsync()
     {
-        if (working || closed.Count == 0) return;
-        Work($"Opening {Named(closed)}…");
+        if (!working && closed.Count > 0) await OpenClosedAsync(closed, byHand: true);
+    }
+
+    /// Opens what an update closed while the PC was locked, once it is unlocked. Called every few seconds.
+    public async Task OpenWaitingAsync()
+    {
+        bool IsBusy() => waiting.Count == 0 || working || !Settled.IsCompleted || stop.IsCancellationRequested;
+        if (IsBusy() || await Task.Run(() => backend.IsLocked) || IsBusy()) return;
+        var its = closed.Where(IsWaiting).ToList();
+        waiting.Clear();
+        // The person was quicker.
+        if (its.Count == 0) return;
+        if (wanted()) await OpenClosedAsync(its, byHand: false);
+        if (Text.Length > 0 && !stop.IsCancellationRequested && !closed.Any(IsWaiting)) Told?.Invoke();
+    }
+
+    private async Task OpenClosedAsync(IReadOnlyList<Account> accounts, bool byHand)
+    {
+        Work($"Opening {Named(accounts)}…");
         problem = "";
-        try { await OpenAsync(closed, byHand: true); }
+        try { await OpenAsync(accounts, byHand); }
         catch (OperationCanceledException) { }
         finally { working = false; }
         var came = closed.Where(IsOpen).ToList();
-        if (closed.Any(a => !IsOpen(a) && !IsHeld(a)) && problem.Length == 0) problem = "It didn’t open. Try again, or open Claude yourself.";
+        if (accounts.Any(a => !IsOpen(a) && !IsHeld(a) && !IsWaiting(a)) && problem.Length == 0) problem = "It didn’t open. Try again, or open Claude yourself.";
         Show(version!, [.. back, .. came], closed.Except(came).ToList(), stray);
     }
 

@@ -224,7 +224,8 @@ It opens an account again only if it finds one and the new version is installed.
 From that log it uses only the time, the kind of entry and whether it is about Claude. Nothing of it is kept or shown.
 
 - It waits 10 seconds, and up to 90 when Claude or Claude Graft may open an account by itself.
-- While the PC is locked it opens nothing and offers **Open again** instead. It does the same when an account that wasn't open before lists the same conversations.
+- While the PC is locked it opens nothing. Within seconds after you unlock it, the accounts open and OmniGraft says so.
+- When an account that wasn't open before lists the same conversations, it opens nothing and offers **Open again** instead.
 - What came of it stands under the heading of Claude, or over the list while Claude is hidden.
 - If your main account opened although it was closed before, you can close it there. Claude is asked to close and never ended by force.
 - It works only while OmniGraft is running, and not for the older `.exe` install of Claude. Work and terminals inside Claude don't come back.
