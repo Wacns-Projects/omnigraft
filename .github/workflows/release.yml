@@ -41,6 +41,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
 
+  # At the same time as the packages. Nothing is published before all of them have passed.
+  tests:
+    needs: version
+    if: needs.version.outputs.publish == 'true' # CI does it for a pull request
+    permissions:
+      contents: read
+      actions: read # to look for a run that passed
+    uses: ./.github/workflows/tests.yml
+
   package:
     needs: version
     if: needs.version.outputs.version != ''
@@ -56,12 +65,6 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-
-      - name: Test
-        if: needs.version.outputs.publish == 'true' # CI does it for a pull request
-        run: dotnet test OmniGraft.slnx -c Release
-        env:
-          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
 
       - name: Package
         shell: pwsh
@@ -129,8 +132,8 @@ jobs:
 
   # Only this job can write, and it runs none of the repository's code.
   publish:
-    needs: [version, try]
-    if: needs.version.outputs.publish == 'true'
+    needs: [version, tests, try]
+    if: needs.version.outputs.publish == 'true' # and only when the three before it passed
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
