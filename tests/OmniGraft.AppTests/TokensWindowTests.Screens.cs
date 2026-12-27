@@ -74,6 +74,30 @@ public sealed partial class TokensWindowTests
         Assert.Equal(main.Area, WindowScreens.Middle(main, 5000, 5000).Box);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_window_that_was_minimized_comes_back_after_an_update_where_it_was(bool isMaximized) => OnWindowThread(() => WithText(1, async () =>
+    {
+        var middle = Area.Left + Area.Width / 2;
+        var one = As(new(Area.Left, Area.Top, Area.Width / 2, Area.Height)) with { Id = "a" };
+        var two = As(new(middle, Area.Top, Area.Width / 2, Area.Height)) with { Id = "b" };
+        var model = await Demo();
+        model.Settings.OpenOn = EdgePlace.SpotOf(two);
+        model.Settings.WindowPlace = WindowScreens.Middle(one, MainWindow.Least.Width, MainWindow.Least.Height) with { IsMaximized = isMaximized };
+        var window = Unshown(model);
+        // The icon by the clock is there, too.
+        var keeper = new WindowKeeper(window, model) { Screens = () => [one, two] };
+        keeper.StandBy(asItWas: true);
+        await Settle(window);
+        Assert.Equal((WindowState.Minimized, true, true), (window.WindowState, window.IsVisible, window.ShowInTaskbar));
+        keeper.Show();
+        await Settle(window);
+        Assert.Equal(isMaximized ? WindowState.Maximized : WindowState.Normal, window.WindowState);
+        Assert.InRange(window.RestoreBounds.Left * one.Scale, one.Area.Left - 12, two.Area.Left - 1);
+        window.Close();
+    }));
+
     [Fact]
     public void The_window_opens_on_the_chosen_screen_each_time_and_elsewhere_while_that_is_gone() => OnWindowThread(() => WithText(1, async () =>
     {

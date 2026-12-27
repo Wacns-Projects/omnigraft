@@ -82,7 +82,7 @@ and choose in **Settings** how often it looks, or that it only does when you ask
 
 Unless the window in front shows it already, a notification offers to install it, and the icon by the clock has a small dot.
 In **Settings > Windows and updates** you can also turn on **Install updates by itself**. It is off at first.
-It then installs when no window has been open for 5 minutes and nothing runs that it would cut off.
+It then installs when OmniGraft has been closed or minimized for 5 minutes and nothing runs that it would cut off, and comes back the same way.
 
 If an `omnigraft` command is running in a terminal, finish it before you update.
 

@@ -20,6 +20,9 @@ public sealed partial class TokensWindowTests
         var options = Options.Parse(["--no-window"]);
         Assert.Equal((true, true), (options.NoWindow, options.Background));
         Assert.False(Options.Parse(["--background"]).NoWindow);
+        Assert.False(options.Minimized);
+        options = Options.Parse(["--minimized"]);
+        Assert.Equal((true, true, true), (options.Minimized, options.NoWindow, options.Background));
     }
 
     [Fact]
@@ -31,18 +34,16 @@ public sealed partial class TokensWindowTests
         Assert.False(Open());
         main.Show();
         Assert.True(Open());
+        // Minimized to the taskbar it comes back so. What was put away with it still counts.
         main.WindowState = WindowState.Minimized;
-        Assert.True(Open());
-        // Without the icon by the clock that is how it waits, and how it comes back. What was put away with it still counts.
-        bool OpenWithoutIcon() => WindowFamily.AnyOpen(main, panel, waitsMinimized: true);
-        Assert.False(OpenWithoutIcon());
+        Assert.False(Open());
         var page = Made();
         page.Owner = main;
         page.Show();
-        Assert.True(OpenWithoutIcon());
+        Assert.True(Open());
         page.Close();
         main.WindowState = WindowState.Normal;
-        Assert.True(OpenWithoutIcon());
+        Assert.True(Open());
         main.WindowState = WindowState.Minimized;
         // Minimized to the clock.
         main.Hide();

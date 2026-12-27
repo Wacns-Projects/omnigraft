@@ -376,7 +376,9 @@ internal sealed partial class FakeBackend : IBackend
     public bool TakeShortNews() => HasShortNews && !(HasShortNews = false);
     public bool? CameBackWithWindow { get; private set; }
     public bool WasByItself { get; private set; }
-    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false) { (CameBackWithWindow, WasByItself) = (withWindow, byItself); Preparing?.Invoke(); if (InstallProblem is { } e) throw e; (Installing, Applied) = (true, OnDisk); }
+    public bool CameBackMinimized { get; private set; }
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false) { (CameBackWithWindow, WasByItself, CameBackMinimized) = (withWindow, byItself, minimized); Preparing?.Invoke(); if (InstallProblem is { } e) throw e; (Installing, Applied) = (true, OnDisk); }
+    public void ComeBackWithWindow() => CameBackWithWindow = true;
     public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
     public Func<string, string?, IReadOnlyList<AccountOffer>> LookingAtFile { get; set; } = (_, _) => [];
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => LookingAtFile(file, password);

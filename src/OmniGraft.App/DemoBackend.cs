@@ -424,6 +424,7 @@ internal partial class DemoBackend : IBackend
     public bool Metered => false;
     public bool HasUpdate() => false;
     public void DropUpdate() { }
+    public void ComeBackWithWindow() { }
     public bool IsCommandInUse => false;
     public bool TakeShortNews() => false;
 

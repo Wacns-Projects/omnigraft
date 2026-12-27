@@ -216,9 +216,10 @@ internal sealed class WindowKeeper
     }
 
     /// Not on screen, but with a button in the taskbar that leads to it.
-    public void StandBy()
+    /// <param name="asItWas">After an update, it was minimized there and nobody opened it anew.</param>
+    public void StandBy(bool asItWas = false)
     {
-        if (!wasShown) PlaceAsBefore();
+        if (!wasShown) PlaceAsBefore(asItWas);
         wasShown = true;
         StandInTaskbar();
         window.WindowState = WindowState.Minimized;
@@ -260,10 +261,10 @@ internal sealed class WindowKeeper
     /// Where it was put when it opened first: where it was the last time, or on the chosen screen.
     private WindowPlace? placed;
 
-    private void PlaceAsBefore()
+    private void PlaceAsBefore(bool asItWas = false)
     {
         var last = model.Settings.WindowPlace;
-        placed = WindowScreens.Move(Screens(), model.Settings.OpenOn, last ?? new(0, 0, window.Width, window.Height)) ?? last;
+        placed = (asItWas && last is not null ? null : WindowScreens.Move(Screens(), model.Settings.OpenOn, last ?? new(0, 0, window.Width, window.Height))) ?? last;
         if (placed is not { } saved) return;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         spot.Put(saved);

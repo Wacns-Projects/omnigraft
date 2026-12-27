@@ -51,6 +51,15 @@ public sealed class QuietUpdateTests
         Assert.Empty(told);
     }
 
+    [Fact]
+    public async Task Minimized_to_the_taskbar_it_installs_too_and_comes_back_minimized()
+    {
+        var model = await Start();
+        model.WaitsInTaskbar = () => true;
+        await Pass(model, 6);
+        Assert.Equal((1, false, true), (ends, backend.CameBackWithWindow, backend.CameBackMinimized));
+    }
+
     [Theory]
     [InlineData("not chosen")]
     [InlineData("no download")]
@@ -63,6 +72,7 @@ public sealed class QuietUpdateTests
     [InlineData("opening an account")]
     [InlineData("the PC is kept awake")]
     [InlineData("work of a page")]
+    [InlineData("a budget that is typed")]
     [InlineData("a dictation")]
     [InlineData("dictated words that wait")]
     [InlineData("a speech model being downloaded")]
@@ -90,6 +100,7 @@ public sealed class QuietUpdateTests
         if (what == "opening an account") model.AllRows.First().Busy = true;
         if (what == "the PC is kept awake") model.Awake.Choice = 2;
         if (what == "work of a page") model.Watched(0, _ => true);
+        if (what == "a budget that is typed") model.Tokens().BudgetText = "250";
         if (what == "a dictation") model.Dictation.Example("");
         if (what == "dictated words that wait") model.Dictation.Example("Hello.");
         if (what == "a speech model being downloaded") model.Dictation.ExampleSetup();
@@ -128,6 +139,55 @@ public sealed class QuietUpdateTests
         Assert.Equal(0, ends);
         await Pass(model, 1);
         Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task A_window_that_was_used_between_two_looks_counts_too()
+    {
+        var model = await Start();
+        await Pass(model, 5);
+        // Restored, used and minimized again within the minute.
+        time = time.AddSeconds(-20);
+        model.WasUsed();
+        time = time.AddSeconds(20);
+        await Pass(model, 5);
+        Assert.Equal(0, ends);
+        await Pass(model, 1);
+        Assert.Equal(1, ends);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task A_window_that_is_opened_while_an_update_is_prepared_comes_back(bool wasMinimized, bool isOpened)
+    {
+        var model = await Start(s => s.InstallUpdates = false);
+        model.WaitsInTaskbar = () => wasMinimized;
+        backend.Preparing = () => hasWindow = isOpened;
+        await model.UpdateAsync();
+        Assert.Equal((1, isOpened, wasMinimized), (ends, backend.CameBackWithWindow, backend.CameBackMinimized));
+    }
+
+    [Theory]
+    [InlineData(false, false, "It is by the clock, as before.")]
+    [InlineData(true, false, "It is in the taskbar, as before.")]
+    [InlineData(false, true, "It is in the taskbar, as before.")]
+    public async Task What_is_told_after_an_update_says_where_OmniGraft_is(bool minimized, bool noIcon, string expected)
+    {
+        var model = await Start(s => (s.Installing, s.HideTrayIcon) = (MainModel.VersionNumber, noIcon));
+        List<string> texts = [];
+        model.Alert += (_, text) => texts.Add(text);
+        model.SayIfUpdateFailed(noWindow: true, minimized);
+        Assert.Equal([expected], texts);
+    }
+
+    [Fact]
+    public void The_new_version_starts_as_the_old_one_was()
+    {
+        Assert.Null(Options.AfterUpdate(withWindow: true, minimized: false));
+        Assert.True(Options.Parse(Options.AfterUpdate(false, true) ?? []) is { Minimized: true, NoWindow: true, Background: true });
+        Assert.True(Options.Parse(Options.AfterUpdate(false, false) ?? []) is { Minimized: false, NoWindow: true, Background: true });
     }
 
     [Fact]

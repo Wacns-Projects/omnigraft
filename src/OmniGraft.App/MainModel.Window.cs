@@ -25,9 +25,10 @@ internal sealed partial class MainModel
         : "Not while the icon by the clock is hidden. You can show it again under Windows and updates.";
     public string CloseNote => Settings.QuitOnClose ? "" : ShowsTrayIcon ? "It then stays at its icon by the clock" : "It then stays in the taskbar";
     public string StartNote => ShowsTrayIcon ? "Without the window, only its icon by the clock shows" : "Without the window, only its button in the taskbar shows";
-    public string InstallNote => $"When no window of OmniGraft has been open for 5 minutes and nothing is running that it would cut off. OmniGraft restarts for it, and only its {(ShowsTrayIcon ? "icon by the clock" : "button in the taskbar")} comes back. It needs the two choices above.";
+    public string InstallNote => "When OmniGraft has been closed or minimized for 5 minutes and nothing is running that it would cut off. OmniGraft restarts for it and comes back the same way, without opening its window. It needs the two choices above.";
     /// After an update without a window.
-    public string ComesBackText => ShowsTrayIcon ? "It is by the clock, as before." : "It is in the taskbar, as before.";
+    public string ComesBackText => ShowsTrayIcon ? "It is by the clock, as before." : InTaskbarText;
+    private const string InTaskbarText = "It is in the taskbar, as before.";
     public string OutNote => ShowsTrayIcon ? "The icon by the clock brings it back. Minimizing then hides it as well." : "Not while the icon by the clock is hidden, as nothing would bring it back";
     /// Under the choices about the icon.
     public string TrayCardNote => ShowsTrayIcon ? "" : "The icon is hidden now. You can show it again under Windows and updates.";

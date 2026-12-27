@@ -80,7 +80,7 @@ internal sealed partial class MainModel : Observable
     public Settings Settings { get; }
     public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
-    public TokensModel Tokens() => new(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem));
+    public TokensModel Tokens() => Watched(new TokensModel(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem)), its => its.HasTypedBudget);
     /// The same for the list of conversations.
     public ChatsModel Chats() => Watched(new ChatsModel(backend, () => Counted, now, quitting.Token)
     {
@@ -647,7 +647,8 @@ internal sealed partial class MainModel : Observable
 
     /// At the start after an update, which is installed while OmniGraft is closed. HasNews tells of one that worked.
     /// <param name="noWindow">It came back without one, so the person sees nothing of it.</param>
-    public void SayIfUpdateFailed(bool noWindow = false)
+    /// <param name="minimized">Its button is in the taskbar, whether there is an icon or not.</param>
+    public void SayIfUpdateFailed(bool noWindow = false, bool minimized = false)
     {
         if (Settings.Installing is not { Length: > 0 } version) return;
         ForgetInstalling();
@@ -656,7 +657,7 @@ internal sealed partial class MainModel : Observable
         if (System.Version.Parse(VersionNumber) >= wanted)
         {
             if (byItself) NoteQuietUpdate(version);
-            else if (noWindow) Tell(NoticeKind.Update, $"OmniGraft was updated to {version}", ComesBackText, keep: false);
+            else if (noWindow) Tell(NoticeKind.Update, $"OmniGraft was updated to {version}", minimized ? InTaskbarText : ComesBackText, keep: false);
             return;
         }
         var text = $"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.";
@@ -702,8 +703,10 @@ internal sealed partial class MainModel : Observable
             press?.Begins();
             RememberInstalling(version);
             // Asked for in a notification, it comes back by the clock, as it was.
-            var withWindow = HasWindow();
-            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(withWindow); });
+            var (withWindow, minimized) = (HasWindow(), WaitsInTaskbar());
+            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(withWindow, minimized: minimized); });
+            // Waiting for a command to end can take seconds.
+            if (!withWindow && HasWindow()) backend.ComeBackWithWindow();
             Log(new(LogEvent.UpdateInstalled));
             ReadyToUpdate?.Invoke();
         }

@@ -351,6 +351,8 @@ internal sealed class TokensModel : Observable
     public string BudgetName => BudgetLabel.Replace("_", "");
     private string budgetText = "", filledIn = "", budgetAnswer = "";
     /// What is in the box, saved or not.
+    /// Not saved yet.
+    public bool HasTypedBudget => budgetText.Trim() != filledIn;
     public string BudgetText { get => budgetText; set { if (value == budgetText) return; isFromBefore = false; Set(ref budgetText, value); AnswerBudget(""); } }
     /// Beside the button.
     public string BudgetAnswer => budgetAnswer;
