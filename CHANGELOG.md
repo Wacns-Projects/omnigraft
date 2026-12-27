@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.19
+
+- Back up your choices and your list of accounts under **Settings > Backup and reset**: to a file, or by itself once a day when something changed. The last seven daily ones are kept in OmniGraft's folder, and you can turn them off. A backup never has sign-ins, passwords or conversations. It is a readable file with the names, tags and notes of your accounts.
+- Restore a backup after you see what would change. No account, folder or sign-in is removed, and an account whose folder is still here comes back with it. If your settings or your list of accounts are damaged or gone when OmniGraft starts, it says so and keeps the last good backup. **Undo** takes back the last restore, also after days, and keeps what was counted for accounts that came with it. When your list was damaged and there is nothing to go back to, the window says so before you restore.
+- Reset the settings to their beginning, with a list of what changes and an undo. Accounts, sign-ins and conversations stay.
+- Erase everything OmniGraft has stored, for a fresh start or before you uninstall. You see by name what goes and have to type a word. Accounts and OmniGraft's own files go into the Recycle Bin, and its entries in Claude Code, Codex and Windows are taken out. The apps' own accounts and files that aren't from OmniGraft stay.
+- Erasing starts only when all of it has room in the Recycle Bin beside what is in there, as Windows would delete the oldest things in a full bin for good. If not, OmniGraft says how much is missing. It never empties or enlarges the bin.
+- If you quit, sign out of Windows or lose power while it erases, the next start says what went and what stays, and erases nothing more until you ask again. No account that you added can be opened while it erases.
+
 ## 0.7.18
 
 - Open **Usage and cost**, **Conversations**, **Agents** or **Subscriptions** in a window of its own: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The main window says where the page is and brings it back. Each window remembers its place and size, and those that were open when you quit are open again the next time.

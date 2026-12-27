@@ -71,10 +71,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.16 | Less to type | Done |
 | 0.7.17 | Back after an update | Done |
 | 0.7.18 | Pages beside each other | Done |
+| 0.7.19 | Backup and a fresh start | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 25 |
+| 0.8 | The app itself | 23 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -535,6 +536,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Downloads and stars on the project's page**: The README shows both. The downloads are counted daily without our own tests, robots and updates, and the app sends nothing for it.
 - [x] **Fixes reach you sooner**: Several PCs share the tests, and content that has passed all of them isn’t tested again before it is published.
 
+## 0.7.19: Backup and a fresh start
+
+- [x] **Back up, restore and export settings**: Saves the choices in Settings and the account list to a file, or by itself once a day, and restores them after showing what changes. The last restore can be undone. Sign-ins and conversations are never in a backup.
+- [x] **Reset or erase the app's data**: Puts the settings back to their beginning, with an undo, or puts everything OmniGraft has stored into the Recycle Bin, if all of it has room there. The apps' own accounts stay.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -612,7 +618,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
-- [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
 - [ ] **Colour themes** *(partly there)*: Choose a ready-made colour scheme, your own colours or a theme file. So far there are four accent colours.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
 - [ ] **Fonts and spacing**: Change the font of the window and the space between its lines.
@@ -632,7 +637,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Demo from inside the app, with rare situations**: Opens the demo without a start option, and lets you choose situations to see, such as an update or an error.
 - [ ] **Internet proxy for the app** *(partly there)*: Send the app's own internet traffic through a proxy, for example at work, with exceptions and a test.
 - [ ] **Offline switch** *(partly there)*: One switch stops all internet connections the app makes itself.
-- [ ] **Back up, restore and export settings**: Saves the app's settings and account list, by hand or automatically, and restores them later or from a file.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
 - [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
 - [ ] **Command ready after installing**: `omnigraft` can be typed in every terminal right after installing, without adding it first.

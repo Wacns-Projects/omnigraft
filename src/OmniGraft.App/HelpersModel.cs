@@ -129,7 +129,7 @@ internal sealed class HelpersModel : Observable
             await work;
             return true;
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return false; }
+        catch (OperationCanceledException) { return false; }
     }
 
     public void Close() => closed.Cancel();

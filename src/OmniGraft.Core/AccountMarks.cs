@@ -48,6 +48,14 @@ public static class AccountMarks
     {
         if (!File.Exists(FileIn(root))) return [];
         var text = Files.Retry(() => File.ReadAllText(FileIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)));
+        return In(text);
+    }
+
+    /// Throws when it isn't what is saved here.
+    internal static void Check(string text) => In(text);
+
+    private static Dictionary<string, Entry> In(string text)
+    {
         var all = JsonSerializer.Deserialize<List<Entry>>(text, Json) ?? throw new JsonException();
         if (all.Any(e => e is not { App: not null, Folder: not null })) throw new JsonException();
         return all.DistinctBy(e => KeyOf(e.App, e.Folder, e.Created)).ToDictionary(e => KeyOf(e.App, e.Folder, e.Created));

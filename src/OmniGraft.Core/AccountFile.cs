@@ -82,8 +82,27 @@ public static partial class AccountFile
     public static bool CanSave(Account account) => account is { IsDefault: false, LimitsOnly: false, IsPlace: false, IsExport: false };
 
     /// The same each time an account is saved, and after it was imported elsewhere.
-    internal static string IdOf(Account account) => account.Source?.StartsWith(FromFile, StringComparison.Ordinal) == true ? account.Source[FromFile.Length..]
+    public static string IdOf(Account account) => account.Source?.StartsWith(FromFile, StringComparison.Ordinal) == true ? account.Source[FromFile.Length..]
         : Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{account.Provider}|{account.Created.UtcTicks}|{account.DataDir!.ToUpperInvariant()}")))[..32];
+
+    /// What the person made of an account, and nothing of its folders or sign-ins. A backup has the same.
+    internal static JsonObject Entry(Account account)
+    {
+        var entry = new JsonObject { ["id"] = account.IsDefault ? Account.DefaultName : IdOf(account), ["app"] = Providers.Key(account.Provider), ["name"] = account.Name };
+        if (account.Group is not null) entry["group"] = account.Group;
+        // OmniGraft before 0.7 passes over them.
+        if (account.MoreTags is not null) entry["tags"] = new JsonArray([.. account.MoreTags.Split('\n').Select(t => (JsonNode)t)]);
+        if (account.Note is not null) entry["note"] = account.Note;
+        if (account.Initials is not null) entry["initials"] = account.Initials;
+        if (account.Colour is not null) entry["colour"] = account.Colour;
+        if (account.NameFromEmail is { } fromEmail) entry["nameFromEmail"] = fromEmail;
+        if (LimitSource.Known(account.ReadFrom) is { } from) entry["readFrom"] = from;
+        return entry;
+    }
+
+    internal static bool IsId(string id) => Id().IsMatch(id);
+    internal static bool IsFromFile(Account account) => account.Source?.StartsWith(FromFile, StringComparison.Ordinal) == true;
+    internal static string SourceOf(string id) => FromFile + id;
 
     /// A password nobody can guess: 25 letters and digits that can't be mistaken for each other.
     public static string NewPassword() => string.Join('-', Enumerable.Range(0, 5).Select(_ => RandomNumberGenerator.GetString("abcdefghjkmnpqrstuvwxyz23456789", 5)));
@@ -117,15 +136,7 @@ public static partial class AccountFile
             var (list, logins, without) = (new JsonArray(), new List<Account>(), new List<(Account, string)>());
             foreach (var account in accounts)
             {
-                var entry = new JsonObject { ["id"] = IdOf(account), ["app"] = Providers.Key(account.Provider), ["name"] = account.Name };
-                if (account.Group is not null) entry["group"] = account.Group;
-                // OmniGraft before 0.7 passes over them.
-                if (account.MoreTags is not null) entry["tags"] = new JsonArray([.. account.MoreTags.Split('\n').Select(t => (JsonNode)t)]);
-                if (account.Note is not null) entry["note"] = account.Note;
-                if (account.Initials is not null) entry["initials"] = account.Initials;
-                if (account.Colour is not null) entry["colour"] = account.Colour;
-                if (account.NameFromEmail is { } fromEmail) entry["nameFromEmail"] = fromEmail;
-                if (LimitSource.Known(account.ReadFrom) is { } from) entry["readFrom"] = from;
+                var entry = Entry(account);
                 if (password is not null && account.Provider == Provider.ChatGpt && File.Exists(CodexLogin.FileIn(account.HomeDir!)))
                 {
                     if (isInUse(account)) throw new GraftException($"“{account.Name}” is open. Quit it first, so that its login isn’t renewed after it was saved.");

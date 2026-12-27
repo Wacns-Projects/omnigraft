@@ -1,0 +1,168 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>One account of a backup, as the person reads it.</summary>
+internal sealed record RestoreAccountLine(string Name, string Text);
+
+/// <summary>Shows what a restore or a reset would change, before anything does. It names accounts, so it goes when names get hidden.</summary>
+internal partial class RestoreDialog : Window
+{
+    private sealed record Choice(MadeBackup Its, string Text) { public override string ToString() => Text; }
+
+    private readonly BackupModel model;
+    private int reading;
+
+    internal Func<string?> AskForFile { get; set; }
+    public RestoreOffer? Offer { get; private set; }
+    public bool WithSettings => SettingsBox is { IsEnabled: true, IsChecked: true };
+    public bool WithAccounts => AccountsBox is { IsEnabled: true, IsChecked: true };
+    /// The last look into a file, for tests and pictures.
+    internal Task Read { get; private set; } = Task.CompletedTask;
+
+    public RestoreDialog(BackupModel model)
+    {
+        this.model = model;
+        InitializeComponent();
+        AskForFile = () => new Microsoft.Win32.OpenFileDialog { Title = "Open a backup", Filter = BackupBox.FileFilter } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
+        MadeChoice.ItemsSource = model.Made.Select(m => new Choice(m, Wording.Capital(model.TimeOf(m.Made)) + (m.IsLastGood ? ", before the damage" : ""))).ToList();
+        if (model.Made.Count > 0) MadeChoice.SelectedIndex = Math.Max(0, model.Made.ToList().FindIndex(m => m.IsLastGood));
+        else (MadeChoice.Visibility, Status.Text) = (Visibility.Collapsed, "OmniGraft has made no backup by itself yet. Open one from a file.");
+        Fit(model.Made.Count > 0 ? MadeChoice : FileButton);
+    }
+
+    /// For a reset, where there is nothing to choose.
+    public RestoreDialog(BackupModel model, IReadOnlyList<SettingChange> changes)
+    {
+        this.model = model;
+        InitializeComponent();
+        AskForFile = () => null;
+        (Title, Question.Text, Accept.Content) = ("Reset settings", "Reset these settings?", "Reset and restart");
+        Chooser.Visibility = SettingsBox.Visibility = Visibility.Collapsed;
+        SettingsPart.Margin = new(0, 4, 0, 0);
+        Show(changes, null);
+        Stays.Text = "Your accounts with their names, tags and notes, sign-ins, conversations, subscriptions, prices and backups. What is set for Windows, the terminal, short commands and answering agents stays too, as do start options. Names and emails that are hidden stay hidden. You can undo the reset.";
+        Fit(Cancel);
+    }
+
+    /// For an undo, which has no parts to choose from either.
+    public RestoreDialog(BackupModel model, RestoreOffer undo, bool ofReset)
+    {
+        this.model = model;
+        InitializeComponent();
+        AskForFile = () => null;
+        (Title, Question.Text, Accept.Content) = (ofReset ? "Undo the reset" : "Undo the restore", ofReset ? "Put your settings back as they were before the reset?" : "Put this back as it was before the restore?", "Undo and restart");
+        Chooser.Visibility = SettingsBox.Visibility = AccountsBox.Visibility = Visibility.Collapsed;
+        if (!ofReset) SettingsTitle.Visibility = AccountsTitle.Visibility = Visibility.Visible;
+        Offer = undo;
+        Show(undo.Settings, undo.Accounts);
+        if (undo.Settings.Count == 0) SettingsPart.Visibility = Visibility.Collapsed;
+        Stays.Text = "Changes you made since are in this list too. " + (ofReset ? "Accounts, sign-ins and conversations stay."
+            : $"{(undo.AccountsStay ? "The accounts stay as they are, as there was no good list before. " : "")}An account you removed since doesn’t come back. What OmniGraft counted and saved for an account that leaves the list stays too, and returns with it. A paused account stays paused. Folders with files in them, sign-ins and conversations stay.") + " Names and emails that are hidden stay hidden.";
+        Accept.IsEnabled = true;
+        Fit(Cancel);
+    }
+
+    private void Fit(UIElement first)
+    {
+        Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
+        OpenDialogs.Fit(this, 500);
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Loaded += (_, _) => first.Focus();
+        SizeChanged += (_, _) => OnScreen.Keep(this);
+    }
+
+    private void MadeChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (MadeChoice.SelectedItem is Choice choice) Read = ReadAsync(choice.Its.File, "");
+    }
+
+    private void OpenFile(object sender, RoutedEventArgs e)
+    {
+        if (AskForFile() is not { } file) return;
+        MadeChoice.SelectedIndex = -1;
+        Read = ReadAsync(file, System.IO.Path.GetFileName(file));
+    }
+
+    private async Task ReadAsync(string file, string name)
+    {
+        var mine = ++reading;
+        (Offer, Accept.IsEnabled, Status.Text) = (null, false, "Reading the backup…");
+        SettingsPart.Visibility = AccountsPart.Visibility = StaysPart.Visibility = Visibility.Collapsed;
+        var (offer, problem) = await model.ReadAsync(file);
+        // Another one was chosen meanwhile.
+        if (mine != reading) return;
+        if (offer is not null)
+        {
+            Offer = offer;
+            Show(offer.Settings, offer.Accounts);
+        }
+        Status.Text = offer is null ? problem : (name.Length > 0 ? $"{name}, made {model.TimeOf(offer.Backup.Made)}. " : "") + (WithSettings || WithAccounts ? "" : "Everything is as in this backup already.");
+        if (Status.Text.Length > 0) MainWindow.Announce(Status);
+    }
+
+    private void Show(IReadOnlyList<SettingChange> settings, RestorePlan? accounts)
+    {
+        SettingsPart.Visibility = StaysPart.Visibility = Visibility.Visible;
+        ShowSettings(settings, true);
+        AccountsPart.Visibility = accounts is null ? Visibility.Collapsed : Visibility.Visible;
+        var lines = (accounts?.Lines ?? []).Where(l => l.Kind != RestoreKind.Same).ToList();
+        var ordered = accounts?.ChangesOrder == true;
+        AccountsList.ItemsSource = lines.Select(l => new RestoreAccountLine(Called(l), Text(l))).Concat(ordered ? [new("Order of the accounts", "Goes back to what it was then.")] : Array.Empty<RestoreAccountLine>()).ToList();
+        var damaged = accounts?.Damaged ?? [];
+        var canDo = lines.Any(l => l.Kind is not RestoreKind.LeftOut) || ordered || damaged.Count > 0;
+        AccountsNote.Text = (damaged.Count > 0 ? $"Damaged here: {string.Join(", ", damaged)}. {(damaged.Count == 1 ? "It is" : "They are")} kept beside the new {(damaged.Count == 1 ? "one" : "ones")}. " : "") + (lines.Count == 0 && !ordered ? "All as in the backup already." : "");
+        AccountsNote.Visibility = AccountsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        (AccountsBox.IsEnabled, AccountsBox.IsChecked) = (canDo, canDo);
+        var kept = accounts?.Kept switch { null or 0 => "Every", 1 => "1 account that isn’t in the backup, and every", var n => $"{n} accounts that aren’t in the backup, and every" };
+        Stays.Text = $"{kept} account folder, sign-in and conversation. A paused account stays paused. Names and emails that are hidden stay hidden.";
+        Count(this, new());
+    }
+
+    private void ShowSettings(IReadOnlyList<SettingChange> settings, bool ticked)
+    {
+        var isDamaged = Offer?.HasDamagedSettings == true;
+        SettingsList.ItemsSource = settings.GroupBy(c => c.Group).ToList();
+        SettingsNote.Text = (isDamaged ? "The settings here are damaged. They are kept beside the new ones. " : "") + settings.Count switch { 0 => "All as in the backup already.", 1 => "1 choice changes.", var n => $"{n} choices change." };
+        var canDo = settings.Count > 0 || isDamaged;
+        (SettingsBox.IsEnabled, SettingsBox.IsChecked) = (canDo, canDo && ticked);
+    }
+
+    /// Some choices are about an account that only comes with the others.
+    private void AccountsTicked(object sender, RoutedEventArgs e)
+    {
+        if (Offer is { } offer && Chooser.Visibility == Visibility.Visible) ShowSettings(WithAccounts ? offer.Settings : offer.SettingsAlone, SettingsBox.IsChecked == true || !SettingsBox.IsEnabled);
+        Count(sender, e);
+    }
+
+    private static string Called(RestoreLine line) => line.IsDefault ? $"{Providers.Label(line.App)} default account" : $"{Providers.Label(line.App)}, {line.Name}";
+
+    private static string Text(RestoreLine line) => line.Kind switch
+    {
+        RestoreKind.Changed => $"Changes: {string.Join(", ", line.Changes)}.",
+        RestoreKind.Found => "Isn’t in this backup, and the list that had it is damaged or missing. Its folder is here, so it is listed again under the folder’s name, paused.",
+        RestoreKind.Back => (line.CalledNow is { } name ? $"Comes back to the list with its folder, which is called {name} now and gets its name back." : "Comes back to the list with its folder, which is still here.") + (line.ComesPaused ? " It comes back paused, as its sign-in may be in use on another PC by now." : ""),
+        RestoreKind.Leaves => "Came with the restore and leaves the list. Its folder stays, unless it is still empty.",
+        RestoreKind.New => "Is added. Its folder isn’t here, so it needs a sign-in.",
+        _ => "Is left out. Its folder belongs to another tool, so add it from there.",
+    };
+
+    private void Count(object sender, RoutedEventArgs e)
+    {
+        Accept.IsEnabled = WithSettings || WithAccounts;
+        // Only when choosing a backup. The other two say it themselves.
+        if (Chooser.Visibility != Visibility.Visible || Offer is not { } offer) { Undoing.Visibility = Visibility.Collapsed; return; }
+        var (settings, accounts) = (!WithSettings || !offer.HasDamagedSettings, !WithAccounts || offer.Accounts?.CanUndo != false);
+        Undoing.Visibility = Visibility.Visible;
+        Undoing.Text = settings && accounts ? "You can undo the restore." : (WithSettings && settings, WithAccounts && accounts) switch
+        {
+            (true, _) => "You can undo the restore of the settings, but not of the accounts, as there is no good list of them here.",
+            (_, true) => "You can undo the restore of the accounts, but not of the settings, as those here are damaged.",
+            _ => "This can’t be undone, as what is here now can’t be read.",
+        };
+    }
+    private void AcceptClick(object sender, RoutedEventArgs e) => DialogResult = true;
+}

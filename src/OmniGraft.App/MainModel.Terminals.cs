@@ -69,7 +69,7 @@ internal sealed partial class MainModel
     public async Task<string?> OpenTerminalAsync(AccountRow row, string? folder = null)
     {
         string? problem = null;
-        try { await Task.Run(() => backend.OpenTerminal(row.Account, folder)); }
+        try { RefuseWhileErasing(row.Account); await Task.Run(() => backend.OpenTerminal(row.Account, folder)); }
         catch (Exception e) { problem = Problem.Describe(e, "The terminal couldn’t be opened."); }
         (row.Opened, row.OpenedAt) = (problem ?? "Opened a terminal.", now());
         return problem;

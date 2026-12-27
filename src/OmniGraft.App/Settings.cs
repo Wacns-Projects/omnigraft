@@ -11,7 +11,7 @@ internal enum Theme { System, Light, Dark }
 /// <summary>The person's choices, in settings.json beside accounts.json.</summary>
 internal sealed partial class Settings
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    internal static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static readonly int[] AlertChoices = [0, 5, 10, 20];
     public const string LowestLimit = "lowest";
     public const int OnlyByHand = 0, WhenShown = -1;
@@ -194,14 +194,22 @@ internal sealed partial class Settings
     /// The budget warning already shown: its month and amount.
     public string BudgetTold { get; set; } = "";
 
+    /// Makes a small backup of the choices and the list of accounts once a day, when something changed.
+    public bool BackUpDaily { get; set; } = true;
+
     public static Settings Load(string root)
     {
-        var settings = new Settings();
-        JsonObject saved;
-        try { saved = Read(root, waits: true); }
         // Nothing is new to somebody who has only just installed it.
+        try { return From(Read(root, waits: true)); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return Unread(root, e is JsonException); }
+    }
+
+    /// With every choice checked. One that is missing or wrong is as at the beginning.
+    internal static Settings From(JsonObject saved)
+    {
+        var settings = new Settings();
+        UpToDate(saved);
         // One by one, so that a choice from another version costs only itself.
         foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
             try
@@ -274,5 +282,7 @@ internal sealed partial class Settings
         return settings;
     }
 
-    private static string PathIn(string root) => Path.Combine(root, "settings.json");
+    internal JsonObject ToJson() => (JsonObject)JsonSerializer.SerializeToNode(this, Json)!;
+
+    internal static string PathIn(string root) => Path.Combine(root, "settings.json");
 }

@@ -53,6 +53,14 @@ public static class AccountTags
     private static Dictionary<string, Entry> Read(string root)
     {
         if (Files.ReadIfThere(FileIn(root), new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
+        return In(text);
+    }
+
+    /// Throws when it isn't what is saved here.
+    internal static void Check(string text) => In(text);
+
+    private static Dictionary<string, Entry> In(string text)
+    {
         var all = JsonSerializer.Deserialize<List<Entry>>(text, Json) ?? throw new JsonException();
         if (all.Any(e => e is not { App: not null, Folder: not null, Tags: not null })) throw new JsonException();
         return all.DistinctBy(e => KeyOf(e.App, e.Folder, e.Created)).ToDictionary(e => KeyOf(e.App, e.Folder, e.Created));

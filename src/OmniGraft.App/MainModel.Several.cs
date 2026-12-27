@@ -15,7 +15,8 @@ internal sealed partial class MainModel
     public Task QuitWhenDoneAsync()
     {
         if (Several.HoldsQuit) Say(() => "OmniGraft quits as soon as it is done with the account it is working on.");
-        return Several.QuitAsync();
+        else if (Backup.IsErasing) Say(() => "OmniGraft quits as soon as the account it is erasing is in the Recycle Bin.");
+        return Task.WhenAll(Several.QuitAsync(), Backup.QuitAsync());
     }
 
     /// Asks the app to end, and stops one that only hides its window. Null for a problem means that it was done as far as anyone can tell.
@@ -100,9 +101,10 @@ internal sealed partial class MainModel
     {
         try
         {
+            RefuseWhileErasing(row.Account);
             if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return () => "it stays closed, as you chose.";
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
-            await Task.Run(() => backend.Open(row.Account));
+            await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));
             return null;
         }

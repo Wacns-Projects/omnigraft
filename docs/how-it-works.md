@@ -26,6 +26,8 @@ does not change the apps, and it does not copy sign-ins between accounts.
       tokens.json                         your own prices, currency, budget and folders, and whether tokens are counted
       tokens\                             token counts, without any text
       hooks\                              the settings of Claude Code as they were before OmniGraft's entries, until they are taken out
+      backups\                            backups of the settings and the list of accounts, at most seven, what the last restore can undo, and short notes: what a
+                                          restart has to finish, an erase that is under way, damaged files, and accounts that an undo took off the list
       checks\                             when each account was last asked for, and for how long it waits
       checks\<app>-<code>.last.json       the last limits and plan read of an account, for the omnigraft command
       speech\                             the speech model for dictation, only after you downloaded it
@@ -847,7 +849,7 @@ A profile is the data folder itself, `Default` or `Profile 1` and so on. A parti
 
 An account that was removed without its files leaves a folder. The page lists those that nothing uses, and says when a sign-in is still in one. They are named by the folder, as an account keeps its folder when you rename it. In use are the folders of all accounts, those of the apps' own accounts, added folders, and where `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `CODEX_ELECTRON_USER_DATA_PATH` lead, for OmniGraft itself or as saved in Windows. This is checked again right before one is deleted.
 
-- **Delete…** puts the folder into the Recycle Bin, or leaves it as it was. In the bin its name ends in `.1`. Links to your own folders, which accounts of Antigravity have, are taken out first, and what they lead to stays.
+- **Delete…** puts the folder into the Recycle Bin, or leaves it as it was. In the bin its name ends in `.1`. When you put it back from there, restoring a backup finds it under that name too. Links to your own folders, which accounts of Antigravity have, are taken out first, and what they lead to stays.
 - One with paths too long for the Recycle Bin (over 240 characters) can't be deleted here. Open the folder to do it yourself.
 - When it can't be told which folders are in use, none is listed. That is so when the list of accounts is missing or can't be read, when one of these variables holds no full path, or when an account or OmniGraft's own folder is on a network.
 
@@ -858,8 +860,70 @@ At the end of the page, one line says how much OmniGraft keeps in its own folder
 - **Logs**: `log.txt` and `log.old.txt`, and `usage-log.txt` and `usage-log.old.txt` from earlier versions.
 - **Leftovers**: files that OmniGraft was writing when it or the PC stopped. They end in 32 letters and digits and `.tmp`, are at least a day old, and are in the folder itself, `tokens`, `history` or `checks`.
 
-They are deleted for good. Links are not followed, and a file in use stays. Kept, deleted and exported conversations, counted tokens, accounts, settings and backups are only shown, because they can be the only copy. The past notifications are only shown as well: **Settings > Notifications** has **Show…** and **Clear list…** for them. So is every file that OmniGraft doesn't know, and every folder of an account that can't be matched to the list of accounts, for example because that list can't be read.
+They are deleted for good. Links are not followed, and a file in use stays. Kept, deleted and exported conversations, counted tokens, accounts, settings and their backups are only shown, because they can be the only copy. The past notifications are only shown as well: **Settings > Notifications** has **Show…** and **Clear list…** for them. So is every file that OmniGraft doesn't know, and every folder of an account that can't be matched to the list of accounts, for example because that list can't be read.
 Afterwards the page shows what is still there, not what was measured before.
+
+## Backup and reset
+
+**Settings > Backup and reset** saves the choices and the list of accounts, puts them back, and starts again.
+
+### What is in a backup
+
+A backup is one readable file that ends in `.omnigraft-backup`. It holds the choices in Settings and, for each account, its name, app, tags, note, initials, colour, pause and which sign-in its limits are read with. Names and notes can hold emails, and whoever has the file can read them.
+
+It never holds sign-ins, passwords, tokens, cookies or conversations, and no path of this PC. Not in it either: start options, short commands, project folders, subscriptions, prices, past limits, the terminal, the start with Windows, answering agents, where the windows were and which pages have one of their own, which version of OmniGraft was found or skipped and when it last looked, and choices that name a program, a sound file or a screen. After a restore, those are as they are on this PC. To take ChatGPT logins along, use [a file with accounts](#moving-accounts-in-a-file).
+
+**Back up by itself** is on at first. Once a day, when something changed, OmniGraft writes one into `backups`, and keeps the last seven. One with a date that is still to come was made while the clock was wrong: it stops no new ones, and is the first to go.
+
+None is made when any part can't be read or is missing: the settings, or the list of accounts with its tags, notes, initials and colours. So a damaged file never replaces a good backup. When one was found damaged, none is made that day, and the last backup from before stays, also beside seven newer ones, until you restore something or a file is damaged again after days when all was well. A backup that has only the original choices, or none of the accounts you added, doesn't count as such a day. **Restore a backup** offers that one first. OmniGraft looks for this at each start, before it writes anything. So it also says when the settings are gone although a backup has other choices than the original ones, or when the list of accounts is gone although their folders or a backup are there. Each backup is read again before it counts as saved. A copy of settings that are damaged when OmniGraft starts is kept as `settings.damaged.json`, and it says so. While your own settings [can't be read](#hiding-names), no backup is made by itself, as nobody knows whether you want any. What OmniGraft uses in their place is never in a backup, and a restore and its undo go by your own file.
+
+### Restoring
+
+The window first shows what would change, and nothing is changed until you press **Restore and restart**. You can take only the settings or only the accounts.
+
+- An account that is here gets its name, tags and note back. One that isn't in the backup stays. Nothing removes an account, a folder or a sign-in.
+- An account that was removed, but whose folder is still here, comes back with it. OmniGraft takes only the folder that it made for just that account, also when it was put back from the Recycle Bin, where `work` is called `work.1`. It gets its name back then, or one like `work-2` when another folder has that by now. If there is a sign-in in it, the account comes back paused, as that login may be in use on another PC by now.
+- When the list of accounts here is damaged or missing, folders of accounts that the backup doesn't know are listed again too, under the name of their folder and paused. The window and the result say which and how many.
+- Any other account is added with an empty folder and needs a sign-in, as on another PC. One whose folder belongs to another tool is left out.
+- A pause here is never ended, for the same reason. Nor does an undo end one.
+- The order of the accounts goes back too, and has a line of its own.
+- Choices about an account that only comes with the accounts are listed only while **Accounts** is ticked.
+- Choices for an account that the backup doesn't know stay. When none of the accounts that such a choice of the backup names is here, it stays as it is. The window says how many of yours go.
+- Names and emails that are hidden stay hidden, also when they are hidden only because your settings couldn't be read.
+- A file from a newer OmniGraft is refused with a request to update. In one from an older OmniGraft, whatever is missing stays as it is here. Every value is checked, whoever made the file, and a wrong one also leaves that choice as it is here.
+- Damaged files are kept with `damaged` in the name, such as `accounts.damaged.json`, and the result names them. A file that only can't be opened, such as one that another program holds, isn't taken for damaged: then nothing is changed.
+
+OmniGraft notes down what is to be done in `backups\next.json`, closes and opens again, and does it before it reads anything. If it is cut off, the next start goes on. What was there before is in `backups\undo.json`, so the last restore or reset can be undone. The undo first shows what it would change, with everything you changed since. It takes accounts that came with the restore off the list, and deletes their folders only if they are still empty and nothing was counted or saved for the account. Counted tokens, past limits, start options and the short command stay, and return with the account when the backup is restored again. An account you removed since doesn't come back. Without a list or settings that could be read before, there is nothing to go back to: the window says so before the restore, and no undo is offered. When only the tags or marks were damaged, the undo leaves those as they are.
+
+OmniGraft doesn't close for this while it works on several accounts, measures the storage, downloads a speech model, writes what you dictate or prepares an update. The buttons say what they wait for.
+
+### Starting again
+
+**Reset settings** shows each choice that goes back to its beginning. Accounts, subscriptions, prices, start options and short commands stay, and so do the terminal, the start with Windows and answering agents, which are not kept with the choices.
+
+**Erase everything OmniGraft has stored** puts these into the Recycle Bin:
+
+- the folders of the accounts you added, with their sign-ins and conversations, and folders left from removed accounts,
+- what OmniGraft keeps for an imported account: the command's sign-in and conversations, and the account's own browser. The other tool's own folder stays,
+- OmniGraft's own files, also kept, deleted and exported conversations, and the backups in its folder.
+
+The accounts go first. Then its entries in the settings of Claude Code and Codex, the short commands and the start with Windows are taken out, and its own files go last. Nothing is deleted for good: counted tokens, past limits and start options go into the Recycle Bin with the other files. The apps' own default accounts, the folders of other tools, backups you saved elsewhere, links, and files in the folder that OmniGraft doesn't know all stay. That goes for its subfolders too: only files with names as OmniGraft gives them are taken from `history`, `exports` and the others, and the window counts the rest among what stays. So do desktop shortcuts you made and lines you copied into the settings of other programs, such as a status line: delete those yourself.
+
+Before anything goes, OmniGraft looks at all of it, and refuses:
+
+- while one of the accounts or one of their conversations is open, or when that can't be told,
+- while a command line of Claude, Codex or Antigravity runs as one of them. It is told by the folder that its variables lead to, which OmniGraft reads from running programs called `claude`, `codex`, `agy`, `node` or `bun`. Nothing else in them is kept or shown. When one of them runs as administrator, Windows doesn't let OmniGraft look, so it is refused too. Commands inside Linux (WSL) aren't seen,
+- when all of it together has no room in the Recycle Bin of its drive, beside what is in there. Windows would delete the oldest things in the bin for good. OmniGraft says how much is missing and never empties or enlarges the bin. It also refuses when Windows doesn't say how large the bin may be,
+- when a folder or one of its own files couldn't go into the Recycle Bin, or is used by something else,
+- when its entry in a settings file of Claude Code or Codex can't be taken out.
+
+You see the accounts by name and have to type a word. An agent of Antigravity can have saved a project in the home folder of its account: such files are named with their number and size, so that you can copy them first. Meanwhile OmniGraft opens no account that you added, neither in its window nor by a shortcut or the `omnigraft` command. It reads no usage, waits for a check that is under way, and stops reading conversations and counting tokens. Each account leaves the window as it goes. One that an update of Claude closed opens again when erasing has stopped, if it is still in the list.
+
+When `OMNIGRAFT_HOME` leads to a folder that you chose, another program can keep files with the same names in it. The window then names OmniGraft's own files there, so that you can look first.
+
+Before and after each account OmniGraft looks whether everything that was in the bin is still there, and stops if not. Whether an account is in use is looked at again right before it goes. If a folder can't be moved, its account stays in the list with everything that belongs to it, and the message says what went before that and what stays. If a program even keeps the folder from getting its own name back, the account is missing from the list until you quit OmniGraft and open it again, which puts it back. OmniGraft can't undo it. Until the Recycle Bin is emptied, Windows can put the folders back. They are called `work.1` instead of `work` then, and a backup you restore finds them under both names.
+
+If you quit OmniGraft or sign out of Windows meanwhile, the account in hand is finished and no other one follows. An update of OmniGraft that you ask for meanwhile waits until erasing is over, and says so. After an erase that worked, OmniGraft starts again first and then offers the update anew. Each step is noted in `backups\erasing.json` before it is done. After a power cut, the next start puts the account in hand back in the list if its folder is still there. It says what went and what stays, and erases nothing more until you choose it again.
 
 ## Subscriptions
 
@@ -1325,6 +1389,7 @@ A small bar at the bottom of the main screen says what goes on. It never takes t
 - Deleting never follows a link out of the account's folder, and never touches a
   folder that belongs to another tool.
 - A folder added only for its limits is never opened, changed or deleted.
-- Of its own files, OmniGraft deletes only logs and leftovers in Settings, and asks first.
+- Of its own files, OmniGraft deletes only logs and leftovers in Settings, and asks first. Everything goes only with
+  **Erase everything**, into the Recycle Bin. See [Starting again](#starting-again).
 - If `accounts.json` cannot be read, OmniGraft changes nothing until it is fixed. The same holds
   for `subscriptions.json` and the list in it.

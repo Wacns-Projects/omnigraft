@@ -509,6 +509,15 @@ public sealed class ShortCommands(AccountStore store)
         });
     }
 
+    internal bool Has(Account account) => Read().Commands.Any(e => e.Is(account));
+
+    /// The names of our own files in the folder, for erasing.
+    internal IReadOnlySet<string> OwnFiles()
+    {
+        try { return Read() is var saved ? [.. saved.Commands.Select(e => e.Word).Concat(Unlisted(saved, null)).Select(w => w + ".exe")] : (HashSet<string>)[]; }
+        catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { return new HashSet<string>(); }
+    }
+
     /// Our files that the list doesn't have, by their words.
     private List<string> Unlisted(Saved saved, string? id) => !Directory.Exists(Folder) ? [] :
         [.. Directory.GetFiles(Folder, "*.exe").Where(f => Path.GetFileNameWithoutExtension(f) is var word && (word == Itself || IsPlain(word)) && !saved.Commands.Any(e => e.Word == word) && IsOurs(f, saved, id)).Select(f => Path.GetFileNameWithoutExtension(f)!)];

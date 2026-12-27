@@ -53,7 +53,7 @@ internal sealed partial class MainModel : Observable
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
         UsageKey = new(Settings, SaveSettings);
-        ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question) };
+        ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question), IsHeldBack = () => backup?.HoldsChecks == true };
         ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
@@ -296,7 +296,8 @@ internal sealed partial class MainModel : Observable
             var at = now();
             SayKept(() => $"Last looked {Wording.At(at, at)}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.");
         }
-        catch (OperationCanceledException) { }
+        // Sent away while something was erased, so it begins again soon.
+        catch (OperationCanceledException) { keptLast = null; }
         catch (Exception e)
         {
             var before = KeepState;
@@ -637,6 +638,14 @@ internal sealed partial class MainModel : Observable
                 await Several.IdleAsync();
                 ClearUpdateMessage();
             }
+            if (Backup.IsErasing)
+            {
+                const string waits = "The update waits until OmniGraft is done erasing its data.";
+                SayUpdate(waits, again: () => waits);
+                await Backup.ErasedAsync();
+                ClearUpdateMessage();
+            }
+            await Backup.ErasedAsync();
             // Whoever chose Quit meanwhile wants it closed, not started again.
             if (Several.IsQuitting) return;
             RememberInstalling(version);
@@ -847,7 +856,7 @@ internal sealed partial class MainModel : Observable
         if (!AllRows.Contains(row)) { (row.Asked, row.AskedAt) = ("", null); return false; }
         var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
         var at = now();
-        row.SayAsked(read == true ? () => UpdatedAt(at) : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? Nothing : Refusal(row));
+        row.SayAsked(read == true ? () => UpdatedAt(at) : read is null && HoldsUsage ? () => UsageWaits : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? Nothing : Refusal(row));
         row.AskedAt = at;
         SaveFigures();
         return read == true;
@@ -894,6 +903,7 @@ internal sealed partial class MainModel : Observable
                 updatedAt = now();
                 Changed(nameof(RefreshState));
             }
+            else if (asked && !follows && HoldsUsage) SayRefresh(() => UsageWaits);
             else if (asked && !follows && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null || r.HeldBack))
                 SayRefresh((Rows.FirstOrDefault(r => r.WaitUntil > now()) ?? Rows.FirstOrDefault(r => r.AtWork)) is { } busy ? Refusal(busy) : () => "Checked less than a minute ago. Try again shortly.");
             if (asked && read.Any(r => r == false))
@@ -920,7 +930,7 @@ internal sealed partial class MainModel : Observable
     private async Task<bool?> ReadUsageAsync(AccountRow row, bool asked = false, bool service = true)
     {
         // While somebody signs in, nothing else may use that login, whichever entry it is asked for.
-        if (row.Reading || row.SigningIn || Same(row).Any(r => r.SigningIn)) return null;
+        if (row.Reading || row.SigningIn || Same(row).Any(r => r.SigningIn) || HoldsUsage) return null;
         row.Reading = true;
         var (tried, lastRead, note, before, wasAtWork) = (row.LastTried, row.LastRead, Nothing, row.LastSuccess, row.AtWork);
         TaskCompletionSource<bool?>? asking = null;
@@ -1504,11 +1514,12 @@ internal sealed partial class MainModel : Observable
         row.Busy = true;
         try
         {
+            RefuseWhileErasing(row.Account);
             if (await Task.Run(() => backend.OpenQuestion(row.Account)) is { } question && !ConfirmOpen(question)) return;
             if (await Task.Run(() => backend.Warning(row.Account)) is { } warning && (said is not null || warned.Add(row)))
                 Say(() => $"{said?.Invoke()} {warning}".TrimStart());
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
-            await Task.Run(() => backend.Open(row.Account));
+            await LaunchAsync(row.Account);
             Log(new(LogEvent.Opened, row.Account));
         }
         catch (Exception e) { Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be opened."), true); }
@@ -1787,6 +1798,7 @@ internal sealed partial class MainModel : Observable
     {
         try
         {
+            RefuseWhileErasing(row.Account);
             var browser = await Task.Run(() => backend.OpenBrowser(row.Account));
             if (row.Asked != "Refreshing…") (row.Opened, row.OpenedAt) = ($"Opened {OwnBrowser.Site(row.Account.Provider).Name} in {browser}.", now());
             return null;

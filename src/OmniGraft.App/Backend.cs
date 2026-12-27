@@ -375,28 +375,28 @@ internal sealed partial class LiveBackend : IBackend
     private TokenLog Tokens { get; } = new(AccountStore.DefaultRoot, store: new(AccountStore.DefaultRoot));
     public bool HasChats(Account account) => TokenLog.HasChats(account);
     public TokenCount SavedTokens(Account account) => Tokens.Saved(account);
-    public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Tokens.Update(account, progress, cancel);
+    public TokenCount CountTokens(Account account, IProgress<double> progress, CancellationToken cancel) => Reading.In(cancel, cancel => Tokens.Update(account, progress, cancel));
     public void ForgetTokens(Account account) => Tokens.Forget(account);
     public void EraseTokens() => Tokens.EraseAll();
     public void FinishErasingTokens() => Tokens.FinishErasing();
     public TokenChoices LoadTokenChoices() => TokenChoices.Load(store.Root);
     public TokenChoices ChangeTokenChoices(Func<TokenChoices, TokenChoices> change) => TokenChoices.Change(store.Root, change);
 
-    public ChatList LoadChats(Account account, CancellationToken cancel) => Kept.Merge(account, ChatFiles.List(account, cancel), cancel);
+    public ChatList LoadChats(Account account, CancellationToken cancel) => Reading.In(cancel, cancel => Kept.Merge(account, ChatFiles.List(account, cancel), cancel));
     // One for all, because it keeps two changes apart.
     private KeptChats Kept { get; } = new(AccountStore.DefaultRoot);
-    public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Kept.KeepAll(chats, cancel);
-    public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => Kept.KeepOld(accounts, DateTimeOffset.Now, cancel);
+    public int KeepChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Reading.In(cancel, cancel => Kept.KeepAll(chats, cancel), isAsked: true);
+    public int KeepOldChats(IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => Kept.KeepOld(accounts, DateTimeOffset.Now, cancel));
     private DeletedChats Deleted => field ??= new(AccountStore.DefaultRoot, Kept);
     public IReadOnlyList<string> NotesOnDeleting(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.Notes(chats, cancel);
-    public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Deleted.DeleteAll(chats, accounts, cancel);
+    public int DeleteChats(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => Deleted.DeleteAll(chats, accounts, cancel), isAsked: true);
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => Deleted.List(accounts);
-    public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Deleted.RestoreAll(chats, cancel);
-    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => new ChatCopies().CopyAll(chats, target, cancel, Accounts());
+    public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => Reading.In(cancel, cancel => Deleted.RestoreAll(chats, cancel), isAsked: true);
+    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => Reading.In(cancel, cancel => new ChatCopies().CopyAll(chats, target, cancel, Accounts()), isAsked: true);
     public int ShowChats(IReadOnlyList<Chat> chats) => new ChatCopies().ShowAll(chats);
-    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => ChatPackages.Save(chats, file, cancel);
+    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => Reading.In(cancel, cancel => ChatPackages.Save(chats, file, cancel), isAsked: true);
     public IReadOnlyList<PackedChat> LookAtChats(string file) => ChatPackages.Look(file);
-    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => new ChatPackages().Add(file, target, cancel);
+    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => Reading.In(cancel, cancel => new ChatPackages().Add(file, target, cancel), isAsked: true);
     public void FinishDeleting(IReadOnlyList<Chat> chats) => Deleted.CompleteAll(chats, Accounts());
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => Deleted.Forget(chats);
     private Exports Opened { get; } = new(AccountStore.DefaultRoot);
@@ -404,26 +404,26 @@ internal sealed partial class LiveBackend : IBackend
     public (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => Opened.Open(files, cancel);
     public void CloseExport(Account export) => Opened.Close(export);
     public void ForgetKept(IReadOnlyList<Chat> chats) => Core.DeletedChats.Each(chats, Kept.Forget, "deleted");
-    public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => ChatFiles.Read(chat, progress, cancel);
-    public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => ChatFiles.Helpers(chat, calls, cancel);
+    public ChatText ReadChat(Chat chat, IProgress<double> progress, CancellationToken cancel) => Reading.In(cancel, cancel => ChatFiles.Read(chat, progress, cancel), isAsked: true);
+    public IReadOnlyList<Chat> HelpersOf(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => Reading.In(cancel, cancel => ChatFiles.Helpers(chat, calls, cancel), isAsked: true);
     public IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
     {
-        var chats = ChatFiles.Sharing(chat, lines, cancel);
+        var chats = Reading.In(cancel, cancel => ChatFiles.Sharing(chat, lines, cancel), isAsked: true);
         if (chats.Count == 0) return chats;
         // As in the list, or the window wouldn't say whose limits are used.
         var find = WhoLists(Accounts());
         return chats.Select(c => c with { ListedBy = find(c) ?? c.ListedBy }).ToList();
     }
-    public void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => ChatFiles.CountHelpers(helpers, counted, cancel);
+    public void CountHelpers(IReadOnlyList<Chat> helpers, Action<Chat, HelperUse?> counted, CancellationToken cancel) => Reading.In(cancel, cancel => { ChatFiles.CountHelpers(helpers, counted, cancel); return true; });
     public string? ReadStep(Chat chat, StepPlace place) => ChatFiles.Step(chat, place);
     public byte[]? ReadPicture(Chat chat, StepPlace place) => ChatFiles.Picture(chat, place);
-    public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) => ChatFiles.EachWhole(chat, use, progress, cancel);
-    public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.Find(chats, words, found, progress, cancel);
-    public int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => ChatSearch.FindInHelpers(chats, words, found, progress, cancel);
-    public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => ChatSearch.FindIn(chat, words, cancel);
+    public void ReadWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel) => Reading.In(cancel, cancel => { ChatFiles.EachWhole(chat, use, progress, cancel); return true; }, isAsked: true);
+    public int SearchChats(IReadOnlyList<Chat> chats, string words, Action<ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => Reading.In(cancel, cancel => ChatSearch.Find(chats, words, found, progress, cancel), isAsked: true);
+    public int SearchHelpers(IReadOnlyList<Chat> chats, string words, Action<Chat, ChatMatch> found, IProgress<double> progress, CancellationToken cancel) => Reading.In(cancel, cancel => ChatSearch.FindInHelpers(chats, words, found, progress, cancel), isAsked: true);
+    public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => Reading.In(cancel, cancel => ChatSearch.FindIn(chat, words, cancel), isAsked: true);
 
     private readonly AgentWatch agents = new();
-    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) { lock (agents) return agents.Look(accounts, cancel); }
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => { lock (agents) return agents.Look(accounts, cancel); });
     public bool ShowSession(Agent agent, bool guesses) => SessionWindow.Show(agent, guesses);
     private readonly Lock guarding = new();
     private AgentGuard? guard;

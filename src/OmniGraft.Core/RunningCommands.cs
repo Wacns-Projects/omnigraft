@@ -1,0 +1,108 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace OmniGraft.Core;
+
+/// <summary>Which programs run now as an account, told by the variables that lead a command to its folder. Claude Code has a file for each session, but Codex and
+/// Antigravity have none, and none of them keeps anything open all the time.</summary>
+internal static class RunningCommands
+{
+    /// Folders is null when Windows doesn't say, as for one that runs as administrator.
+    internal sealed record Entry(string Name, IReadOnlyList<string>? Folders)
+    {
+        /// OmniGraft, or its command in a terminal, started it to read something. It ends by itself.
+        public bool IsOurs { get; init; }
+    }
+
+    /// The variable that every command started by OmniGraft gets.
+    internal const string Mark = "OMNIGRAFT_ASKS";
+    /// Longer than any of our own commands may take.
+    private static readonly TimeSpan OursEnd = TimeSpan.FromSeconds(60);
+
+    /// <summary>For many folders at once. Waits for our own commands, which the person couldn't close.</summary>
+    internal sealed class OneLook(Func<IReadOnlyList<Entry>>? now = null, Action? wait = null)
+    {
+        private IReadOnlyList<Entry>? all;
+        public string? Why(string folder)
+        {
+            for (var began = Stopwatch.StartNew(); ; all = null)
+            {
+                all ??= (now ?? Now)();
+                if (RunningCommands.Why(folder, [.. all.Where(e => !e.IsOurs)]) is { } why) return why;
+                if (RunningCommands.Why(folder, all) is null) return null;
+                if (began.Elapsed > OursEnd) return "OmniGraft still reads something for this account. Try again in a moment.";
+                (wait ?? (() => Thread.Sleep(300)))();
+            }
+        }
+    }
+
+    /// Older ones run in Node or Bun.
+    private static readonly string[] Names = ["claude", "codex", "agy", "node", "bun"];
+    /// Those that Launcher sets.
+    private static readonly string[] Variables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "USERPROFILE", "HOME"];
+
+    /// Only of the person who is signed in here, as another one can't be at work in these folders.
+    public static IReadOnlyList<Entry> Now()
+    {
+        using var own = Process.GetCurrentProcess();
+        var found = new List<Entry>();
+        foreach (var process in Names.SelectMany(Process.GetProcessesByName))
+            using (process)
+            {
+                try { if (process.SessionId != own.SessionId) continue; }
+                catch (InvalidOperationException) { continue; }
+                var (hasEnded, text) = VariablesOf(process.Id);
+                if (!hasEnded) found.Add(new(process.ProcessName, text is null ? null : FoldersIn(text)) { IsOurs = text?.Split('\0').Contains($"{Mark}=1") == true });
+            }
+        return found;
+    }
+
+    /// Why a folder can't be moved now, or null.
+    public static string? Why(string folder, IReadOnlyList<Entry> all)
+    {
+        string[] names = [Files.Full(folder), Files.Real(folder)];
+        if (all.FirstOrDefault(e => e.Folders?.Any(f => names.Any(n => Files.Same(f, n) || Files.IsInside(f, n))) == true) is { } its) return $"{Called(its.Name)} runs as this account, such as in a terminal. Close it first.";
+        return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? $"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first." : null;
+    }
+
+    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => "The command of Antigravity", _ => $"The program {name}" };
+
+    internal static IReadOnlyList<string> FoldersIn(string block) => [.. block.Split('\0').Select(v => v.Split('=', 2))
+        .Where(v => v.Length == 2 && Variables.Contains(v[0], StringComparer.OrdinalIgnoreCase) && Path.IsPathFullyQualified(v[1])).Select(v => Files.Full(v[1]))];
+
+    /// What a program was started with, each as NAME=value with a zero behind it.
+    internal static (bool HasEnded, string? Text) VariablesOf(int process)
+    {
+        const uint queryAndRead = 0x0410;
+        const int noSuchProcess = 87;
+        var handle = OpenProcess(queryAndRead, false, process);
+        if (handle == 0) return (Marshal.GetLastPInvokeError() == noSuchProcess, null);
+        try
+        {
+            // The places are those of a 64-bit Windows, the only one OmniGraft is made for. A 32-bit program has them too.
+            var basic = new nint[6];
+            string? text = null;
+            if (NtQueryInformationProcess(handle, 0, basic, basic.Length * nint.Size, out _) == 0
+                && Pointer(handle, basic[1] + 0x20) is { } parameters && Pointer(handle, parameters + 0x80) is { } block && Pointer(handle, parameters + 0x3F0) is { } size && size is > 0 and < 1 << 22)
+            {
+                var bytes = new byte[size];
+                if (ReadProcessMemory(handle, block, bytes, size, out var read) && read == size) text = Encoding.Unicode.GetString(bytes);
+            }
+            return (text is null && GetExitCodeProcess(handle, out var code) && code != 259, text); // STILL_ACTIVE
+        }
+        finally { CloseHandle(handle); }
+    }
+
+    private static nint? Pointer(nint process, nint at)
+    {
+        var bytes = new byte[nint.Size];
+        return ReadProcessMemory(process, at, bytes, bytes.Length, out _) && BitConverter.ToInt64(bytes) is var its and not 0 ? (nint)its : null;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern nint OpenProcess(uint rights, bool inherit, int process);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
+    [DllImport("kernel32.dll")] private static extern bool GetExitCodeProcess(nint process, out uint code);
+    [DllImport("kernel32.dll")] private static extern bool ReadProcessMemory(nint process, nint from, [Out] byte[] to, nint size, out nint read);
+    [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(nint process, int kind, [Out] nint[] basic, int size, out int needed);
+}

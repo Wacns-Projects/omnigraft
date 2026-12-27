@@ -13,7 +13,9 @@ public sealed partial class AccountStore(string root)
     public static string DefaultRoot =>
         Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is { Length: > 0 } custom
             ? custom
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".omnigraft");
+            : UsualRoot;
+    /// Where nobody else puts anything.
+    internal static string UsualRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".omnigraft");
 
     public string Root { get; } = Files.Full(root);
     private string ListFile => Path.Combine(Root, "accounts.json");
@@ -26,15 +28,13 @@ public sealed partial class AccountStore(string root)
         try
         {
             // Strict, or a list saved in another encoding would quietly name different folders.
-            if (Files.ReadIfThere(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)) is not { } text) return [];
-            var list = JsonSerializer.Deserialize<List<Account>>(text, Json);
-            return list is not null && list.All(IsUsable) ? AccountMarks.AddTo(AccountTags.AddTo(list, Root), Root) : throw new JsonException();
+            return Files.ReadIfThere(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)) is { } text ? AccountMarks.AddTo(AccountTags.AddTo(ListIn(text), Root), Root) : [];
         }
-        catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
-        {
-            throw new GraftException($"{ListFile} can't be read, so nothing was changed. Fix it or move it aside.");
-        }
+        catch (Exception e) when (e is JsonException or DecoderFallbackException) { throw new DamagedException($"{ListFile} can't be read, so nothing was changed. Fix it or move it aside.", "accounts.json"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{ListFile} can't be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
     }
+
+    private static List<Account> ListIn(string text) => JsonSerializer.Deserialize<List<Account>>(text, Json) is { } list && list.All(IsUsable) ? list : throw new JsonException();
 
     private static bool IsUsable(Account? a) =>
         a is not null && Enum.IsDefined(a.Provider) && a.Name is not null && IsWord(a.Name) && !IsReserved(a.Name)
@@ -60,13 +60,15 @@ public sealed partial class AccountStore(string root)
     {
         try
         {
-            var saved = Files.ReadIfThere(DefaultsFile) is { } text ? JsonSerializer.Deserialize<List<Account>>(text, Json) ?? [] : [];
+            var saved = Files.ReadIfThere(DefaultsFile) is { } text ? DefaultsIn(text) : [];
             // One that only has further tags, as an older version took the first one away, is in the other file alone.
             return AccountMarks.AddTo(AccountTags.AddTo(Enum.GetValues<Provider>().Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p)).ToList(), Root), Root)
                 .ToDictionary(a => a.Provider);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
     }
+
+    private static List<Account?> DefaultsIn(string text) => JsonSerializer.Deserialize<List<Account?>>(text, Json) ?? [];
 
     private static Account Noted(Account a) => Account.Default(a.Provider) with { Group = a.Group, Note = a.Note, Paused = a.Paused, ReadFrom = a.ReadFrom };
 

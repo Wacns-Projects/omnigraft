@@ -292,6 +292,9 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   only whether the account is signed in, where it can tell.
 - The apps save their sign-ins in each account's folder there, and your tags and notes
   are plain text. Treat the `.omnigraft` folder as private, and do not share or upload it.
+- Once a day, when something changed, OmniGraft saves a backup in `.omnigraft\backups` and keeps the last seven. This is on at first. A backup is a
+  readable file with your choices in Settings and the names, tags and notes of your accounts, which can hold emails. It never has sign-ins, passwords or
+  conversations, and is sent nowhere. Turn it off under **Settings > Backup and reset > Back up by itself**, and delete the files there if you don't want them.
 - A file you export has the names, tags and notes of your accounts, and anyone who has it can read them. ChatGPT
   logins go into it only if you ask, and then the whole file is encrypted with your password. OmniGraft sends the file
   nowhere and doesn't keep the password.
@@ -364,7 +367,9 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 
 Uninstalling removes the program. It does not remove your extra accounts, which
 stay in `%USERPROFILE%\.omnigraft` with their sign-ins. To remove those too, do it
-before you uninstall:
+before you uninstall. The easiest way is **Settings > Backup and reset > Erase everything OmniGraft has stored**: it puts the accounts
+and OmniGraft's own files into the Recycle Bin, and takes out its entries in Claude Code, Codex and Windows. Then quit OmniGraft and go on with step 3.
+Or do it by hand:
 
 1. For the portable copy, turn off **Start with Windows** in OmniGraft if you had
    turned it on, and run `cli\omnigraft.exe hooks remove` in its folder if you let Claude Code

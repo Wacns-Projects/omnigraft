@@ -5,7 +5,7 @@ namespace OmniGraft.Core;
 
 /// <summary>Puts a file or folder into the Recycle Bin, or fails and leaves it. Windows by itself deletes for good what the bin can't take, such as when it is
 /// turned off for the drive.</summary>
-internal static class RecycleBin
+internal static partial class RecycleBin
 {
     /// The bin takes no folder with longer paths in it.
     internal const int Longest = 240;
@@ -31,21 +31,29 @@ internal static class RecycleBin
     /// Never packs it, and never deletes anything itself.
     internal static void PutWhole(string path)
     {
+        if (Problem(path, onlyAsks: false) is { } problem) throw new IOException($"The Recycle Bin can't take it. {problem.Message}", problem);
+    }
+
+    /// Why Windows wouldn't put it there, or null. It is asked just as for the real thing, and stopped before anything is moved.
+    internal static string? WhyNot(string path) => Problem(path, onlyAsks: true) is { } problem ? $"The Recycle Bin can’t take it. {problem.Message}" : null;
+
+    private static Exception? Problem(string path, bool onlyAsks)
+    {
         Exception? problem = null;
         // The parts of Windows this needs only work on such a thread.
-        var thread = new Thread(() => { try { Move(path); } catch (Exception e) { problem = e; } }) { IsBackground = true };
+        var thread = new Thread(() => { try { Move(path, onlyAsks); } catch (Exception e) { problem = e; } }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
-        if (problem is not null) throw new IOException($"The Recycle Bin can't take it. {problem.Message}", problem);
+        return problem;
     }
 
-    private static void Move(string path)
+    private static void Move(string path, bool onlyAsks)
     {
         var known = typeof(IShellItem).GUID;
         Marshal.ThrowExceptionForHR(SHCreateItemFromParsingName(path, 0, ref known, out var item));
         var work = (IFileOperation)new FileOperation();
-        var watch = new Refuser();
+        var watch = new Refuser { OnlyAsks = onlyAsks };
         try
         {
             // No windows, stop at the first problem, and use the bin.
@@ -54,6 +62,7 @@ internal static class RecycleBin
             var result = work.PerformOperations();
             work.GetAnyOperationsAborted(out var stopped);
             if (watch.Refused) throw new IOException("It may be turned off for this drive, or be too small.");
+            if (onlyAsks) { if (watch.WasAsked) return; Marshal.ThrowExceptionForHR(result); throw new IOException("Windows doesn’t say why."); }
             Marshal.ThrowExceptionForHR(result);
             if (stopped || Path.Exists(path)) throw new IOException("Windows stopped it.");
         }
@@ -66,10 +75,13 @@ internal static class RecycleBin
     {
         private const uint ToTheBin = 0x80;
         private const int Stop = unchecked((int)0x80004004);
+        public bool OnlyAsks { get; init; }
+        public bool WasAsked { get; private set; }
         public bool Refused { get; private set; }
         public int PreDeleteItem(uint flags, nint item)
         {
-            if ((flags & ToTheBin) != 0) return 0;
+            WasAsked = true;
+            if ((flags & ToTheBin) != 0) return OnlyAsks ? Stop : 0;
             Refused = true;
             return Stop;
         }

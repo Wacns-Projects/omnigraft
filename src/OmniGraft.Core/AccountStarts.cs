@@ -87,6 +87,8 @@ public sealed class AccountStarts(string root)
         Files.WriteAtomic(Place, JsonSerializer.SerializeToUtf8Bytes(all, Json), isPrivate: true);
     }
 
+    internal bool Has(Account account) => Read().Any(e => Is(e, account));
+
     /// For an account that is removed, as the values can be secrets.
     internal void Forget(Account account)
     {

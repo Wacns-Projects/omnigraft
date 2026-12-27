@@ -46,6 +46,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     public bool CanOpenAgain => closed.Count > 0;
     public bool HasStray => stray is not null;
     public bool IsIdle => !working;
+    /// From the question whether to erase until it is over, as an account that opens then would lose its folder while it runs.
+    public Func<bool> IsHeldBack { get; init; } = () => false;
 
     /// When Windows shuts down, which closes Claude too.
     public void Stop() => stop.Cancel();
@@ -193,6 +195,7 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
         {
             held.Remove(account.DataDir);
             waiting.Remove(account.DataDir);
+            while (IsHeldBack()) await Wait(TimeSpan.FromSeconds(1), stop.Token);
             if (!byHand && await Task.Run(() => backend.IsLocked, stop.Token)) { waiting.Add(account.DataDir); continue; }
             // Claude itself or another tool may have been quicker.
             if (!await LookAsync(again: true) || IsOpen(account)) continue;
@@ -210,7 +213,10 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
                     held.Add(account.DataDir);
                     continue;
                 }
-                await Task.Run(() => backend.Open(row.Account), stop.Token);
+                while (IsHeldBack()) await Wait(TimeSpan.FromSeconds(1), stop.Token);
+                // Erasing can have taken it meanwhile.
+                if (rowOf(account) is not { } still) continue;
+                await Task.Run(() => backend.Open(still.Account), stop.Token);
                 begun = true;
             }
             catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { problem = Problem.Describe(e, $"{row.FullName} couldn’t be opened."); }
@@ -227,7 +233,7 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     /// Opens what an update closed while the PC was locked, once it is unlocked. Called every few seconds.
     public async Task OpenWaitingAsync()
     {
-        bool IsBusy() => waiting.Count == 0 || working || !Settled.IsCompleted || stop.IsCancellationRequested;
+        bool IsBusy() => waiting.Count == 0 || working || IsHeldBack() || !Settled.IsCompleted || stop.IsCancellationRequested;
         if (IsBusy() || await Task.Run(() => backend.IsLocked) || IsBusy()) return;
         var its = closed.Where(IsWaiting).ToList();
         waiting.Clear();
