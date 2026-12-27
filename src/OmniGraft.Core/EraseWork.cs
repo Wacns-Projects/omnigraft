@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Text;
 using System.Text.Json;
 
 namespace OmniGraft.Core;
@@ -7,6 +9,8 @@ public sealed record EraseCut(int Accounts, int GoneAccounts, int Folders, int G
 {
     /// The rest was said when erasing stopped, and only the one in hand was still to be put back.
     public bool WasOver { get; init; }
+    /// The account in hand when it is back under another name, as a new one has its own by now.
+    public Account? Renamed { get; init; }
 }
 
 /// <summary>Puts the accounts and the folders of removed ones into the Recycle Bin, one after another. Each step is noted down before it is done, so that after a cut the next
@@ -34,22 +38,40 @@ public sealed class EraseWork
     {
         (this.store, this.recycle, this.asks, note) = (store, recycle, asks, new(accounts, 0, folders, 0, null));
         watch = new(asks().Room);
+        Ended.TryRemove(Files.Full(store.Root), out _);
         Erase.KeepList(store);
         Write();
     }
 
     private static string FileIn(string root) => Path.Combine(root, Erase.Backups, "erasing.json");
 
+    /// Where this app knows that nothing is erased any more, though it couldn't change the note. True when the note can go as soon as Windows lets it.
+    private static readonly ConcurrentDictionary<string, bool> Ended = new(StringComparer.OrdinalIgnoreCase);
+
     /// Then nothing else may open an account or start a command for it.
     internal static bool IsUnderWay(string root)
     {
-        try { return Files.ReadIfThere(FileIn(root)) is { } text && JsonSerializer.Deserialize<Note>(text) is not { IsOver: true }; }
+        if (HasEnded(root)) return false;
+        // Whoever looks must not be the one that holds the note.
+        try { return Files.ReadIfThere(FileIn(root), Encoding.UTF8, FileShare.Read | FileShare.Delete) is { } text && JsonSerializer.Deserialize<Note>(text) is not { IsOver: true }; }
         // Nobody knows then.
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return true; }
     }
 
+    private static bool HasEnded(string root)
+    {
+        if (!Ended.TryGetValue(root = Files.Full(root), out var canGo)) return false;
+        if (canGo) try { File.Delete(FileIn(root)); Ended.TryRemove(root, out _); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return true;
+    }
+
     /// Why nothing can be erased while there is still a note, which a new one would replace.
-    internal static string? WhyNot(string root) => File.Exists(FileIn(root)) ? "What couldn’t be erased last time isn’t back in its place yet. Quit OmniGraft and open it again, then try once more." : null;
+    internal static string? WhyNot(string root)
+    {
+        // One that was only held can go by now.
+        HasEnded(root);
+        return File.Exists(FileIn(root)) ? "What couldn’t be erased last time isn’t back in its place yet. Quit OmniGraft and open it again, then try once more." : null;
+    }
 
     public int GoneAccounts => note.GoneAccounts;
     public int GoneFolders => note.GoneFolders;
@@ -133,10 +155,21 @@ public sealed class EraseWork
     public void Over()
     {
         if (note.InHand is null) { Forget(store); return; }
-        try { Write(note with { IsOver = true }); } catch (GraftException) { }
+        MarkOver(store, note);
     }
 
-    public static void Forget(AccountStore store) { try { File.Delete(FileIn(store.Root)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+    private static void MarkOver(AccountStore store, Note its)
+    {
+        try { Files.WriteAtomic(FileIn(store.Root), JsonSerializer.Serialize(its with { IsOver = true })); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Ended[Files.Full(store.Root)] = false; }
+    }
+
+    public static void Forget(AccountStore store)
+    {
+        try { Files.Retry(() => { File.Delete(FileIn(store.Root)); return true; }); }
+        catch (DirectoryNotFoundException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Ended[Files.Full(store.Root)] = true; }
+    }
 
     /// At a start. Puts back the account in hand unless it went, and erases nothing. Null when nothing was cut off.
     public static EraseCut? Mend(AccountStore store)
@@ -150,8 +183,10 @@ public sealed class EraseWork
         }
         // Said once. Nobody could open an account as long as it is there.
         catch (JsonException) { Forget(store); return new(0, 0, 0, 0, "OmniGraft’s own note about it is damaged. Look whether all accounts are in the list."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(0, 0, 0, 0, "OmniGraft’s own note about it can’t be opened now."); }
+        // Nothing is erased in this start, so the accounts in the list can be opened.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Ended[Files.Full(store.Root)] = false; return new(0, 0, 0, 0, "OmniGraft’s own note about it can’t be opened now. Quit OmniGraft and open it again to try once more."); }
         string? problem = null;
+        Account? renamed = null;
         if (its.InHand is { } hand)
             try
             {
@@ -169,7 +204,8 @@ public sealed class EraseWork
                     }
                     Files.Move(aside, free);
                 }
-                if (hand.Folder is { } place && Directory.Exists(place))
+                // It went, and a new account has its folder by now.
+                if (hand.Folder is { } place && Directory.Exists(place) && !store.Saved().Any(a => (hand.Account is not { } mine || a.Created != mine.Created) && Files.IsInside(a.HomeDir!, place)))
                 {
                     isBack = true;
                     foreach (var link in hand.Links)
@@ -177,7 +213,7 @@ public sealed class EraseWork
                 }
                 var account = hand.Account is { } was ? was with { MoreTags = hand.MoreTags, Initials = hand.Initials, Colour = hand.Colour } : null;
                 var isListed = account is not null && store.IsListed(account);
-                if (isBack && account is not null && !isListed && hand.Folder is not null) store.PutBack(account, hand.At);
+                if (isBack && account is not null && !isListed && hand.Folder is not null) renamed = store.PutBack(account, hand.At) is var back && back.Name != account.Name ? back : null;
                 else if (account is not null && !isListed) its = its with { GoneAccounts = its.GoneAccounts + 1 };
                 else if (account is null && !isBack) its = its with { GoneFolders = its.GoneFolders + 1 };
                 its = its with { InHand = null };
@@ -187,7 +223,7 @@ public sealed class EraseWork
         var wasOver = its.IsOver;
         if (problem is null) Forget(store);
         // The other accounts can be opened again.
-        else if (!wasOver) try { Files.WriteAtomic(file, JsonSerializer.Serialize(its with { IsOver = true })); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-        return new(its.Accounts, its.GoneAccounts, its.Folders, its.GoneFolders, problem) { WasOver = wasOver };
+        else if (!wasOver) MarkOver(store, its);
+        return new(its.Accounts, its.GoneAccounts, its.Folders, its.GoneFolders, problem) { WasOver = wasOver, Renamed = renamed };
     }
 }

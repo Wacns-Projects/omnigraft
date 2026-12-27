@@ -51,6 +51,29 @@ public sealed partial class AccountStore
     /// Folders of accounts are here, and no list that names them.
     public bool HasLostList => IsListMissing && HasFolders();
 
+    internal const string LostName = "list was missing.txt";
+    private string LostFile => Path.Combine(Root, Erase.Backups, LostName);
+
+    /// A missing list counts as an empty one, and the change writes it anew. Afterwards nothing would show that there was another one.
+    private void NoteLostList(bool hadFolders)
+    {
+        // Nothing was lost before the first account and the first backup.
+        if (!IsListMissing || !hadFolders && !Directory.Exists(Path.GetDirectoryName(LostFile))) return;
+        try { Files.WriteAtomic(LostFile, hadFolders ? "folders" : ""); }
+        // It only helps to notice it.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// Whether a list with accounts was missing when a change wrote it anew.
+    /// <param name="hadAccounts">Whether the last backup has any that were added.</param>
+    public bool WasListLost(bool hadAccounts)
+    {
+        try { return Files.ReadIfThere(LostFile) is { } text && (hadAccounts || text.Length > 0); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    public void ForgetLostList() { try { if (File.Exists(LostFile)) File.Delete(LostFile); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
+
     /// Folders of accounts here that no account of the backup claims, while the list that named them can't be read any more. Each gets its folder's name, and is paused, as its login may be in use elsewhere.
     private IReadOnlyList<Account> Unclaimed(IReadOnlyList<BackupAccount> saved)
     {

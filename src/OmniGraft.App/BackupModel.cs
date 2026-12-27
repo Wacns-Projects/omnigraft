@@ -26,6 +26,9 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     public bool HoldsChecks { get; private set; }
     public void LetChecks() => HoldsChecks = false;
     public bool IsErasing { get; private set; }
+    /// From the first account on. Before that, erasing only looks once more.
+    public bool IsMoving => isMoving;
+    private volatile bool isMoving;
 
     /// Before the app quits. An account that is just going is finished first, and no other one follows. A look at what there is changes nothing and is left alone.
     public async Task QuitAsync()
@@ -61,7 +64,7 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     {
         $"Once a day, when something changed. The last {Backups.Most} are kept in OmniGraft’s folder.",
         daily.Length > 0 ? daily : made.FirstOrDefault(m => !m.IsAhead) is { } last ? $"Last one: {TimeOf(last.Made)}." : "None yet.",
-        found is not null && made.FirstOrDefault(m => m.IsLastGood) is { } good ? $"The one from {TimeOf(good.Made)} is kept until you restore one, as {string.Join(", ", found.Files)} was damaged or missing after it." : "",
+        found is not null && made.FirstOrDefault(m => m.IsLastGood) is { } good ? $"The one from {TimeOf(good.Made)} is kept until you restore one, as {string.Join(", ", found.Files)} was damaged or missing after it.{(made.Count(m => m.IsKept) switch { 0 => "", 1 => " So is one from before an earlier damage.", var n => $" So are {n} from before earlier damages." })}" : "",
     }.Where(s => s.Length > 0));
     public bool CanUndoRestore => undo is { Kind: not NextKind.Reset };
     public bool CanUndoReset => undo is { Kind: NextKind.Reset };
@@ -171,8 +174,8 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
         Say(ref erased, nameof(EraseState), () => "Erasing…");
         (HoldsChecks, IsErasing) = (true, true);
         var isDone = false;
-        try { restarts = isDone = await WorkAsync(() => backups.EraseAccounts(look, ((IProgress<int>)at).Report, stop.Token), e => Say(ref erased, nameof(EraseState), () => Problem.Describe(e, "Not everything could be erased."))); }
-        finally { IsErasing = false; }
+        try { restarts = isDone = await WorkAsync(() => backups.EraseAccounts(look, i => { isMoving = true; ((IProgress<int>)at).Report(i); }, stop.Token), e => Say(ref erased, nameof(EraseState), () => Problem.Describe(e, "Not everything could be erased."))); }
+        finally { IsErasing = isMoving = false; }
         if (isDone) { Restart?.Invoke(); return; }
         HoldsChecks = false;
         await load();

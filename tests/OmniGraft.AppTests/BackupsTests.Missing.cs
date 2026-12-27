@@ -93,7 +93,8 @@ public sealed partial class BackupsTests
         now = now.AddDays(1);
         File.WriteAllText(In("settings.json"), "broken");
         Its.Start();
-        Assert.Equal(good, Its.Made().Single(m => m.IsLastGood).File);
+        // The settings were well in the later one, but it knows nothing of the accounts.
+        Assert.Contains(Its.Made(), m => m.File == good && (isList ? m.IsKept : m.IsLastGood));
     }
 
     [Fact]

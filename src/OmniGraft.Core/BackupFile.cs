@@ -45,14 +45,9 @@ public static class BackupFile
     public static void Save(string file, Backup backup)
     {
         var bytes = Bytes(backup);
-        try
-        {
-            var full = Files.Full(file);
-            Files.WriteAtomic(full, bytes);
-            if (Files.Retry(() => File.ReadAllBytes(full)).AsSpan().SequenceEqual(bytes)) return;
-        }
+        try { Files.WriteAtomic(Files.Full(file), bytes, isChecked: true); }
+        catch (InvalidDataException) { throw new GraftException("The backup couldn’t be read back as it was written, so none was saved. Choose another folder."); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException("The backup couldn’t be saved there. Choose another folder or name."); }
-        throw new GraftException("The backup isn’t in the file as it was written. Choose another folder.");
     }
 
     private static byte[] Bytes(Backup backup)

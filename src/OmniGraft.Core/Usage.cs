@@ -22,7 +22,7 @@ public static partial class Usage
 
     /// Throws GraftException with a message for the person when it can't be read, and TooSoonException when it mustn't be yet.
     /// Of all the entries, those signed in to the same ChatGPT account share its minute, and any of them can be used to read it.
-    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => EraseWork.IsUnderWay(gate.Root) ? throw new GraftException("OmniGraft is erasing its data, so no usage is read now. If it isn’t open any more, open it once.") : ReadAsync(account, gate, ClaudeHttp, cancel, all,
+    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => EraseWork.IsUnderWay(gate.Root) ? throw new GraftException("OmniGraft is erasing its data, so no usage is read now. If it isn’t, quit OmniGraft and open it again.") : ReadAsync(account, gate, ClaudeHttp, cancel, all,
         isOff: a => new AccountStore(gate.Root).All().Any(now => now.Paused && now.Provider == a.Provider && (a.IsDefault ? now.IsDefault : !now.IsDefault && Files.Same(now.DataDir!, a.DataDir!))));
 
     internal static async Task<UsageReport> ReadAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel = default,

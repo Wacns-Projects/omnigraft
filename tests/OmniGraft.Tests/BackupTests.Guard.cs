@@ -17,7 +17,7 @@ public sealed partial class BackupTests
         var work = Work();
         work.One(gone);
         Assert.Contains("erasing", Assert.Throws<GraftException>(() => Launcher.Prepare(stays, store)).Message);
-        Assert.Contains("open it once", Assert.Throws<GraftException>(() => Launcher.Prepare(gone, store)).Message);
+        Assert.Contains("open it again", Assert.Throws<GraftException>(() => Launcher.Prepare(gone, store)).Message);
         Assert.False(Directory.Exists(FolderOf(gone)));
         work.Over();
         Launcher.Prepare(stays, store);
@@ -99,13 +99,15 @@ public sealed partial class BackupTests
 
     /// Windows says that access is denied for a file that is only read in it.
     [Fact]
-    public async Task A_file_that_is_open_for_a_moment_stops_nothing()
+    public void A_file_that_is_open_for_a_moment_stops_nothing()
     {
         Fill();
         var held = new FileStream(Path.Combine(The("work").HomeDir!, "a.txt"), FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
-        var ends = Task.Run(async () => { await Task.Delay(400); held.Dispose(); });
+        // A thread of its own, as one of the pool can come too late while other tests are busy.
+        Thread ends = new(() => { Thread.Sleep(400); held.Dispose(); });
+        ends.Start();
         EraseOne(The("work"));
-        await ends;
+        ends.Join();
         Assert.Equal(["team"], store.Saved().Select(a => a.Name));
     }
 

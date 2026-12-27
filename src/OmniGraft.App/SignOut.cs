@@ -12,7 +12,7 @@ internal static class SignOut
 
     public static void Wait(Window window, BackupModel backup)
     {
-        var handle = backup.IsErasing ? new WindowInteropHelper(window).Handle : 0;
+        var handle = backup.IsMoving ? new WindowInteropHelper(window).Handle : 0;
         if (handle != 0) ShutdownBlockReasonCreate(handle, "OmniGraft is putting an account into the Recycle Bin.");
         backup.Finish(Longest);
         if (handle != 0) ShutdownBlockReasonDestroy(handle);

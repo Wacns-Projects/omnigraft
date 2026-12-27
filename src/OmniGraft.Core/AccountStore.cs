@@ -208,6 +208,7 @@ public sealed partial class AccountStore(string root)
             // Before the list, which others need meanwhile. An export takes them in the same order, so that neither waits for the other.
             foreach (var offer in offers.Where(o => o.Kind == OfferKind.Login).OrderBy(o => order.FindIndex(a => Files.Same(a.DataDir!, o.Here!.DataDir!)))) held.Add(LoginUse.Alone(offer.Here!, wait));
             using var gate = Gate();
+            NoteLostList(HasLostList);
             var before = Saved();
             var list = before.ToList();
             try
@@ -422,14 +423,17 @@ public sealed partial class AccountStore(string root)
 
     /// Windows won't rename a folder while a file in it is open, so a command still running as
     /// the account is noticed here, before anything is deleted.
-    private static void SetAside(string[] folders, Account account)
+    private void SetAside(string[] folders, Account account)
     {
         var moved = new List<string>();
         try
         {
+            // This can take long, and nobody opens these.
+            foreach (var folder in folders) Files.DeleteTree(Aside(folder));
+            // Whoever is just opening the account would make its folders anew.
+            using var opening = OpeningGate();
             foreach (var folder in folders)
             {
-                Files.DeleteTree(Aside(folder));
                 if (!Directory.Exists(folder)) continue;
                 Directory.Move(folder, Aside(folder));
                 moved.Add(folder);
@@ -543,11 +547,13 @@ public sealed partial class AccountStore(string root)
         {
             Directory.CreateDirectory(Root);
             using var gate = Gate();
+            // The change can make a folder.
+            var hadFolders = HasLostList;
             var before = Saved();
             var list = before.ToList();
             var result = change(list);
             // The app's own accounts are in another file, which is saved by now.
-            if (!list.SequenceEqual(before)) SaveWithTags(before, list, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json)));
+            if (!list.SequenceEqual(before)) { NoteLostList(hadFolders); SaveWithTags(before, list, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json))); }
             return result;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -560,17 +566,22 @@ public sealed partial class AccountStore(string root)
 
     /// The file keeps other programs out. Within this one it goes by turns, or whoever has just finished would take it again
     /// while the others still sleep, and one of them could wait until everybody else is done.
-    private Turn Gate()
+    private Turn Gate() => Gate(".lock");
+    /// Held only while the folder of one account is made ready or moved away. Taken after the other one, never before it.
+    private Turn OpeningGate() => Gate(OpeningLock);
+    internal const string OpeningLock = ".opening.lock";
+
+    private Turn Gate(string file)
     {
         var waited = Stopwatch.StartNew();
-        var turn = Turns.GetOrAdd(Root, _ => new(1, 1));
+        var turn = Turns.GetOrAdd(Path.Combine(Root, file), _ => new(1, 1));
         // WaitAsync hands over in the order of asking. Wait lets whoever asks right after a release go first.
         if (!turn.WaitAsync(LongestWait).GetAwaiter().GetResult()) throw Busy();
         try
         {
             while (true)
             {
-                try { return new(turn, new FileStream(Path.Combine(Root, ".lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
+                try { return new(turn, new FileStream(Path.Combine(Root, file), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None)); }
                 catch (IOException e) when (Files.IsInUse(e))
                 {
                     if (waited.Elapsed > LongestWait) throw Busy();
