@@ -38,6 +38,7 @@ internal static class KeyList
             ("Everywhere in the window",
             [
                 Its(KeyAction.Palette),
+                Its(KeyAction.Help),
                 Its(KeyAction.Names),
                 Its(KeyAction.Find),
                 Its(KeyAction.Refresh),

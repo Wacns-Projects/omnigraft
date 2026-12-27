@@ -105,6 +105,7 @@ internal partial class CommandsDialog : Window
     public CommandsDialog(MainModel model)
     {
         this.model = model;
+        if (model.Scene is not null) OpenPage = _ => throw new Core.GraftException("The demo opens no browser.");
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);

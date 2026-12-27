@@ -14,6 +14,8 @@ internal sealed record Options
     public bool Demo { get; init; }
     public string? Screenshot { get; init; }
     public string? Theme { get; init; }
+    /// What the demo shows, when it isn't everyday use.
+    public DemoScene? Scene { get; init; }
     /// What to draw instead of the main window.
     public string? View { get; init; }
     public double? TextScale { get; init; }
@@ -31,6 +33,7 @@ internal sealed record Options
         "news", "limits", "limit", "subscriptions", "commands", "chats", "chat", "helpers", "agents", "answers", "ask", "ask-codex", "ask-question",
         "ask-plan", "claude-update", "claude-closed", "faults", "ask-usage", "ask-usage-space",
         "many", "many-cards", "many-lines", "many-drag", "many-cards-drag", "many-tag", "many-sorted", "many-details", "many-account", "several", "several-one", "several-none", "several-actions", "several-closed", "several-failed", "several-failed-bar", "several-busy", "several-details", "many-several",
+        "how-to", "how-to-open", "how-to-demo", "info", "guide", "guide-done", "guide-none", "guide-import", .. DemoScenes.All.Select(s => "demo-" + s.Key),
         "status-line", "status-line-space", "status-line-end", "status-line-other", "status-line-ours", "status-line-agy", "status-line-codex"
     ];
     private static string ViewNames => $"{string.Join(", ", Views[..^1])} or {Views[^1]}";
@@ -52,6 +55,7 @@ internal sealed record Options
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },
+                "--scene" => options with { Scene = DemoScenes.Of(Next(DemoScenes.Names)) ?? throw new GraftException($"--scene needs {DemoScenes.Names}.") },
                 "--view" => options with { View = Next(ViewNames) },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
                 "--size" => options with { Size = SizeIn(Next("a width and a height, such as 860x700")) },
@@ -65,6 +69,7 @@ internal sealed record Options
             throw new GraftException($"--view needs {ViewNames}, and --screenshot.");
         if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && (options.TextScale is not null || options.Size is not null))
             throw new GraftException("--screenshot, --theme, --text-scale and --size only work together with --demo.");
+        if (options.Scene is not null && (!options.Demo || options.View is not null)) throw new GraftException("--scene only works together with --demo, and not with --view.");
         if (options.Open is not null && (options.Demo || options.Background))
             throw new GraftException("--open can't be combined with other options.");
         return options;

@@ -76,6 +76,7 @@ internal partial class MainWindow : Window
         Activated += (_, _) => TakeKeyboardLater();
         model.UpdateAnswered += () => Announce(UpdateText);
         FollowUpdates();
+        FollowGuide();
         model.WithheldShown += SayWithheld;
         model.NamesChanged += NamesChanged;
         FollowLook();
@@ -104,10 +105,11 @@ internal partial class MainWindow : Window
         }
         // Also one that is hidden from the menu, as only a key of the person's own choice gets here for it.
         var place = Reachable.FirstOrDefault(p => p.IsReady && MenuPages.KeyOf(p.Place) == action);
-        if (place is null && action is not (KeyAction.Palette or KeyAction.Names or KeyAction.AddAccount)) return false;
+        if (place is null && action is not (KeyAction.Palette or KeyAction.Names or KeyAction.AddAccount or KeyAction.Help)) return false;
         if (held) return true;
         if (from is not null && (place is { } its ? !IsOut(its.Place) : action == KeyAction.AddAccount)) ComeForward();
         if (place is not null) GoTo(place.Place);
+        else if (action == KeyAction.Help) ShowHelp(HowTos.For(from?.Place ?? at));
         else if (action == KeyAction.Palette) FindOrDo(from);
         else if (action == KeyAction.Names) SwitchNames(from);
         else AddAccount(this, new());
@@ -333,8 +335,7 @@ internal partial class MainWindow : Window
     {
         if (model.NewsPage is { } page)
         {
-            try { await Task.Run(() => News.OpenPage(page)); }
-            catch (Exception ex) { model.SayUpdate(Problem.Describe(ex, "The page couldn’t be opened."), true); }
+            if (await model.OpenPageAsync(page) is { Length: > 0 } problem) model.SayUpdate(problem, true);
         }
         else new NewsWindow(model) { Owner = this }.ShowDialog();
     }

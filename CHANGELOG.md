@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.25
+
+- A setup guide on the first start: it finds which apps are installed and signed in, and shows what is still missing, above your accounts. Close it at any time. Settings > How to use OmniGraft shows it again. It also comes after you erased everything.
+- Help inside the app: nine short pages with steps under Settings > How to use OmniGraft. F1 opens the one about the page you are on, and you can choose another key.
+- A small info button beside settings that need more words, such as Show the pace.
+- Warnings where you let agents be answered from OmniGraft and where you choose a program of your own to run.
+- Open the demo from Settings, with made-up accounts in a situation you choose, such as an update, an error or no apps. It is a program of its own and never touches your accounts. Its windows say that they are the demo, also the panel by the clock and the mini window.
+- Closing the window of the demo ends it. It no longer stays by the clock.
+
 ## 0.7.24
 
 - **Stay offline**: one switch under Settings > Windows and updates > Internet stops all that OmniGraft itself asks the internet for. Each place says why nothing is read, and old figures stay. The download of an update goes on once you are online again.

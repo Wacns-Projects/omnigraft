@@ -77,10 +77,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.22 | Refused accounts left alone | Done |
 | 0.7.23 | Updates that take care of themselves | Done |
 | 0.7.24 | How OmniGraft runs | Done |
+| 0.7.25 | Finding your way | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 14 |
+| 0.8 | The app itself | 11 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -573,6 +574,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Offline switch**: One switch stops all internet connections the app makes itself, and each place says why nothing is read. A stopped download of an update goes on afterwards.
 - [x] **Internet proxy for the app**: Send the app's own internet traffic through your own proxy, with exceptions, a password and a test, or through none. ChatGPT's and Antigravity's limits are read by the commands of these apps, which don't use it.
 
+## 0.7.25: Finding your way
+
+- [x] **First-run setup guide**: On the first start OmniGraft finds which apps are installed and signed in, and shows the missing steps above your accounts. Close it at any time and open it again from Settings. It doesn’t come up by itself for people who have used OmniGraft before. Starting with Windows isn’t one of its steps.
+- [x] **Help inside the app**: Nine short how-to pages under Settings, found with F1, the search and the Ctrl+K list. Six settings that need it have a small info button. Two more risky choices have a warning where they are made: answering agents from OmniGraft, and running a program of your own.
+- [x] **Demo from inside the app, with rare situations**: Opens a second OmniGraft with made-up accounts from Settings, in a situation you choose, such as an update, an error or no apps. To see another one, open the demo again. In the taskbar it stands together with the real one.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -657,10 +664,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Test versions**: Try a version before everyone gets it. This needs test versions to be published first.
 - [ ] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
-- [ ] **First-run setup guide** *(partly there)*: On first start the app finds what is installed and signed in, and walks you through the missing steps.
-- [ ] **Help inside the app**: Short how-to pages with steps, small info buttons beside settings, and warnings about risky actions.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Demo from inside the app, with rare situations**: Opens the demo without a start option, and lets you choose situations to see, such as an update or an error.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
 - [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
 - [ ] **Full-screen terminal view**: Manage everything with the keyboard on a screen inside the terminal.

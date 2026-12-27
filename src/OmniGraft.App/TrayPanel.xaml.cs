@@ -24,6 +24,8 @@ internal partial class TrayPanel : Window
         (this.model, this.showMain) = (model, showMain);
         DataContext = model;
         InitializeComponent();
+        DemoPart.Show(model);
+        if (model.Scene is not null) Title = $"{DemoMark.Title} usage";
         TextSize.Follow(this, Root, _ => Width = 470 * TextSize.Scale);
         SayNothing();
         model.UsageShown += SayNothing;

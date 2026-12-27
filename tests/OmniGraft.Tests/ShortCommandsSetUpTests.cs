@@ -37,6 +37,31 @@ public sealed class ShortCommandsSetUpTests : IDisposable
         IsKnown();
     }
 
+    /// It comes before the first start, where the setup guide is shown to whoever hasn't used OmniGraft yet.
+    [Fact]
+    public void AFreshInstallationStillCountsAsUnused()
+    {
+        Assert.True(Erase.IsUnused(store.Root));
+        shorts.SetUp(program);
+        Assert.True(Erase.IsUnused(store.Root));
+        shorts.TakeNews();
+        Assert.True(Erase.IsUnused(store.Root));
+        var other = temp.File("x", "store", "short-commands", "claude-work.exe");
+        Assert.False(Erase.IsUnused(store.Root));
+        File.Delete(other);
+        var list = Path.Combine(store.Root, "short-commands.json");
+        var its = File.ReadAllText(list);
+        File.WriteAllText(list, "{ broken");
+        Assert.False(Erase.IsUnused(store.Root));
+        File.WriteAllText(list, its.Replace("\"App\": \"\"", "\"App\": \"claude\""));
+        Assert.False(Erase.IsUnused(store.Root));
+        File.WriteAllText(list, its);
+        Assert.True(Erase.IsUnused(store.Root));
+        // A choice of the person.
+        shorts.RemoveItself();
+        Assert.False(Erase.IsUnused(store.Root));
+    }
+
     [Fact]
     public void It_is_said_once()
     {

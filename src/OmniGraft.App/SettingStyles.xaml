@@ -71,6 +71,51 @@
   <DataTemplate x:Key="CardHeading"><TextBlock Text="{Binding}" Style="{StaticResource GroupHeading}" /></DataTemplate>
   <DataTemplate x:Key="QuietNote"><TextBlock Text="{Binding}" Style="{StaticResource Quiet}" /></DataTemplate>
   <DataTemplate x:Key="MessageNote"><TextBlock x:Name="MessageNote" Text="{Binding}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" /></DataTemplate>
+  <DataTemplate x:Key="InfoText"><TextBlock x:Name="InfoText" Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
+  <Style x:Key="InfoButton" TargetType="ToggleButton">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ToggleButton">
+          <Border x:Name="Back" MinWidth="32" MinHeight="32" CornerRadius="4" Background="Transparent">
+            <TextBlock Text="&#xE946;" Style="{StaticResource Glyph}" FontSize="16" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- Shows and hides the rest of a line. The arrow turns over with it. -->
+  <Style x:Key="UnfoldButton" TargetType="local:Unfold">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="local:Unfold">
+          <Border x:Name="Back" MinWidth="36" MinHeight="32" CornerRadius="4" Background="Transparent">
+            <TextBlock x:Name="Arrow" Text="&#xE70D;" Style="{StaticResource Glyph}" Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Back" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="Arrow" Property="Text" Value="&#xE70E;" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <DataTemplate x:Key="LineName"><AccessText Text="{Binding}" TextWrapping="Wrap" /></DataTemplate>
 
   <Style TargetType="local:SettingCard">
@@ -104,12 +149,22 @@
             <StackPanel VerticalAlignment="Center">
               <local:BesideOrBelow>
                 <StackPanel x:Name="Words" Background="Transparent">
-                  <Label x:Name="NameLabel" Content="{TemplateBinding Text}" ContentTemplate="{StaticResource LineName}" Padding="0" Foreground="{TemplateBinding Foreground}" />
+                  <Grid HorizontalAlignment="Left">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition />
+                      <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Label x:Name="NameLabel" Content="{TemplateBinding Text}" ContentTemplate="{StaticResource LineName}" Padding="0" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                    <ToggleButton x:Name="InfoButton" Grid.Column="1" Style="{StaticResource InfoButton}" Margin="4,-6,0,-6" VerticalAlignment="Center" ToolTip="What does this mean?"
+                                  Visibility="{Binding Info, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource HasText}}" />
+                  </Grid>
                   <ContentPresenter x:Name="NotePart" Content="{TemplateBinding Note}" ContentTemplate="{StaticResource QuietNote}" Margin="0,2,0,0"
                                     Visibility="{Binding Note, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource HasText}}" />
                 </StackPanel>
                 <ContentPresenter VerticalAlignment="Center" />
               </local:BesideOrBelow>
+              <ContentPresenter x:Name="InfoPart" Content="{TemplateBinding Info}" ContentTemplate="{StaticResource InfoText}" Margin="0,8,0,4" MaxWidth="640" HorizontalAlignment="Left"
+                                Visibility="{Binding IsChecked, ElementName=InfoButton, Converter={StaticResource Shown}}" />
               <ContentPresenter Content="{TemplateBinding Below}" />
             </StackPanel>
           </Border>

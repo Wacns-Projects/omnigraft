@@ -68,6 +68,7 @@
         </TextBlock>
       </ToggleButton>
     </DockPanel>
+    <local:DemoMark x:Name="DemoPart" DockPanel.Dock="Top" Margin="12,12,12,0" />
     <!-- By itself, Tab passes a list by, and nothing in it takes the keyboard. -->
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" IsTabStop="True" AutomationProperties.Name="Limits">
       <StackPanel Margin="12,12,12,0">

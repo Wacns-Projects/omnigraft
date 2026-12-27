@@ -1,6 +1,8 @@
 using System.Collections;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
@@ -40,6 +42,7 @@ internal sealed class SettingLine : ContentControl
         NoteIsMessageProperty = DependencyProperty.Register(nameof(NoteIsMessage), typeof(bool), typeof(SettingLine)),
         BelowProperty = DependencyProperty.Register(nameof(Below), typeof(object), typeof(SettingLine), new(null, (d, e) => ((SettingLine)d).BelowChanged(e.OldValue, e.NewValue))),
         IsFoundProperty = DependencyProperty.Register(nameof(IsFound), typeof(bool), typeof(SettingLine)),
+        InfoProperty = DependencyProperty.Register(nameof(Info), typeof(string), typeof(SettingLine), new("")),
         RoomProperty = DependencyProperty.Register(nameof(Room), typeof(double), typeof(SettingLine), new(double.PositiveInfinity)),
         ControlProperty = DependencyProperty.Register(nameof(Control), typeof(FrameworkElement), typeof(SettingLine), new(null, (d, _) => ((SettingLine)d).Join()));
 
@@ -49,6 +52,8 @@ internal sealed class SettingLine : ContentControl
     /// With the letter that Alt goes with.
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public string Note { get => (string)GetValue(NoteProperty); set => SetValue(NoteProperty, value); }
+    /// What somebody new to the subject has to know, behind a small button beside the name. Only where the name and the note can't say it, and never a warning.
+    public string Info { get => (string)GetValue(InfoProperty); set => SetValue(InfoProperty, value); }
     /// The explanation says how something went, so it can be copied like any message.
     public bool NoteIsMessage { get => (bool)GetValue(NoteIsMessageProperty); set => SetValue(NoteIsMessageProperty, value); }
     /// Other words that people would type to find it. The search knows its name, explanation and choices by itself.
@@ -67,6 +72,11 @@ internal sealed class SettingLine : ContentControl
     {
         base.OnApplyTemplate();
         words = GetTemplateChild("Words") as FrameworkElement;
+        if (Info.Length > 0 && GetTemplateChild("InfoButton") is ToggleButton info)
+        {
+            AutomationProperties.SetName(info, $"What does “{Text.Replace("_", "")}” mean?");
+            info.Checked += (_, _) => MainWindow.Tell(info, Info);
+        }
         Join();
     }
 
@@ -81,6 +91,9 @@ internal sealed class SettingLine : ContentControl
     // Not by its local value: in a template of data, what is written there isn't one.
     private static bool Unset(FrameworkElement control, DependencyProperty property) => DependencyPropertyHelper.GetValueSource(control, property).BaseValueSource == BaseValueSource.Default;
 
+    /// Opens the explanation behind the small button.
+    internal void ShowInfo() { if (GetTemplateChild("InfoButton") is ToggleButton info) info.IsChecked = true; }
+
     // The name of a switch belongs to what can be clicked, as with any checkbox.
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { base.OnMouseLeftButtonDown(e); pressed = words?.IsMouseOver == true; }
 
@@ -93,7 +106,7 @@ internal sealed class SettingLine : ContentControl
 
     internal void Toggle()
     {
-        if (Named is not CheckBox { IsEnabled: true } box) return;
+        if (Named is not ToggleButton { IsEnabled: true } box || box is not (CheckBox or Unfold)) return;
         box.Focus();
         box.SetCurrentValue(ToggleButton.IsCheckedProperty, box.IsChecked != true);
         box.RaiseEvent(new(ButtonBase.ClickEvent, box));
@@ -110,6 +123,39 @@ internal sealed class SettingLine : ContentControl
             if (Below is { } below) yield return below;
         }
     }
+}
+
+/// <summary>The control of a line whose rest is hidden at first. The name of the line belongs to it.</summary>
+internal sealed class Unfold : ToggleButton
+{
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(Unfold its) : ToggleButtonAutomationPeer(its), IExpandCollapseProvider
+    {
+        // It is open or closed, and neither on nor off.
+        public override object? GetPattern(PatternInterface pattern) => pattern switch { PatternInterface.ExpandCollapse => this, PatternInterface.Toggle => null, _ => base.GetPattern(pattern) };
+        public ExpandCollapseState ExpandCollapseState => its.IsChecked == true ? ExpandCollapseState.Expanded : ExpandCollapseState.Collapsed;
+        public void Expand() { if (its.IsChecked != true) its.OnClick(); }
+        public void Collapse() { if (its.IsChecked == true) its.OnClick(); }
+    }
+}
+
+/// <summary>A warning where something risky is done or explained: the sign and the words beside it.</summary>
+internal sealed class CautionText : DockPanel
+{
+    private readonly TextBlock words = new() { TextWrapping = TextWrapping.Wrap };
+
+    public CautionText()
+    {
+        var sign = new TextBlock { Text = "\uE7BA", FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Margin = new(0, 2, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+        sign.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
+        AppFont.SetBeside(sign, 14);
+        AutomationProperties.SetName(sign, "Caution");
+        Children.Add(sign);
+        Children.Add(words);
+    }
+
+    public string Text { get => words.Text; set => words.Text = value; }
 }
 
 /// <summary>Puts the second part at the right of the first one, or below it where that leaves too little room for the words.</summary>

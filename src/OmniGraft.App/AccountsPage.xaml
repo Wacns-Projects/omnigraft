@@ -414,9 +414,10 @@
       <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly"
                     Visibility="{Binding ShowsList, Converter={StaticResource Shown}}">
         <StackPanel x:Name="List" Margin="24,4,24,0" Grid.IsSharedSizeScope="True">
+          <local:GuideBox x:Name="GuidePart" Margin="0,0,0,24" Visibility="{Binding ShowsGuide, Converter={StaticResource Shown}}" />
           <!-- Its place is in the group of Claude, which can be hidden. -->
           <Border x:Name="UpdateOnTop" Margin="0,4,0,12" Visibility="{Binding ShowsUpdateOnTop, Converter={StaticResource Shown}}"><local:ClaudeUpdateNote DataContext="{Binding ClaudeUpdates}" /></Border>
-          <TextBlock TextWrapping="Wrap" Margin="2,0,0,16" Visibility="{Binding ShowsWelcome, Converter={StaticResource Shown}}"
+          <TextBlock TextWrapping="Wrap" Margin="2,0,0,16" Visibility="{Binding ShowsWelcomeText, Converter={StaticResource Shown}}"
                      Text="Add an account to use a second Claude, ChatGPT or Antigravity beside the one you already have. Each one stays signed in." />
           <StackPanel Margin="2,0,0,16" Visibility="{Binding FindsNothing, Converter={StaticResource Shown}}">
             <TextBlock Text="No account fits what you chose." Style="{StaticResource Quiet}" />
@@ -433,7 +434,7 @@
           <ItemsControl ItemsSource="{Binding Groups}" Focusable="False" />
           <!-- In the list, so that large text doesn't push the accounts away. -->
           <Border Margin="0,0,0,24" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding ImportOffer, Converter={StaticResource HasText}}">
+                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding ImportCard, Converter={StaticResource HasText}}">
             <StackPanel>
               <TextBlock Text="{Binding ImportOffer}" TextWrapping="Wrap" />
               <WrapPanel Margin="0,8,0,0">

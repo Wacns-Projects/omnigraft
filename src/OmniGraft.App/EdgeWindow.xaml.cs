@@ -41,6 +41,8 @@ internal partial class EdgeWindow : Window
     {
         (this.model, this.show, this.choose) = (model, show, choose);
         InitializeComponent();
+        DemoPart.Show(model);
+        if (model.Scene is not null) Title = $"{DemoMark.Title} usage";
         WindowFamily.KeepOnTop(this, OnTop.Limits);
         TextSize.Follow(this, Root, _ =>
         {

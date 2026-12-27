@@ -180,7 +180,7 @@ internal sealed partial class MainModel : Observable
     public event Action? RefreshAnswered;
 
     /// Until OmniGraft is started again.
-    public void PutImportOff() { importPutOff = true; Changed(nameof(ImportOffer)); }
+    public void PutImportOff() { importPutOff = true; Changed(nameof(ImportOffer)); Changed(nameof(ImportCard)); }
     private bool importPutOff;
 
     public string ImportOffer => importPutOff ? "" : string.Join("\n", imports.GroupBy(i => i.Tool).Select(g =>
@@ -407,6 +407,7 @@ internal sealed partial class MainModel : Observable
         ShowStrip();
         ArrangePanel();
         Changed(nameof(CanSort));
+        Changed(nameof(ImportCard));
         Changed(nameof(HidesEverything));
         Changed(nameof(ShowsUpdateOnTop));
         Changed(nameof(CanSearch));
@@ -795,6 +796,7 @@ internal sealed partial class MainModel : Observable
         try { imports = await Task.Run(backend.ToImport); }
         catch (Exception) { imports = []; }
         Changed(nameof(ImportOffer));
+        Changed(nameof(ImportCard));
         await LoadSubscriptionsAsync();
     }
 
@@ -851,6 +853,8 @@ internal sealed partial class MainModel : Observable
             Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.
             foreach (var row in Rows.ToList().Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
+            // The guide waits for the sign-in in the app. The service has nothing to do with that.
+            if (ShowsGuide) foreach (var row in Rows.ToList().Where(r => r.IsOpen == true && r.SignIn is { OutOfApp: true })) _ = ReadUsageAsync(row, service: false, isTry: false);
             return true;
         }
         // The next check is seconds away, and the last known state is better than none.
@@ -988,8 +992,8 @@ internal sealed partial class MainModel : Observable
         row.Account is { Provider: Provider.Antigravity, IsDefault: false } && row.SignIn is { SignedIn: null } && row.LastSuccess is null;
 
     /// Reads one account's usage. True when it was read, false when that failed, null when it was left out.
-    /// Without service, only looks on this PC whether the account is signed in.
-    private async Task<bool?> ReadUsageAsync(AccountRow row, bool asked = false, bool service = true)
+    /// Without service, only looks on this PC whether the account is signed in. One that is no try leaves the next refresh when it is due.
+    private async Task<bool?> ReadUsageAsync(AccountRow row, bool asked = false, bool service = true, bool isTry = true)
     {
         // While somebody signs in, nothing else may use that login, whichever entry it is asked for.
         if (row.Reading || row.SigningIn || Same(row).Any(r => r.SigningIn) || HoldsUsage) return null;
@@ -999,7 +1003,7 @@ internal sealed partial class MainModel : Observable
         var (tried, lastRead, note, before, wasAtWork) = (row.LastTried, row.LastRead, Nothing, row.LastSuccess, row.AtWork);
         TaskCompletionSource<bool?>? asking = null;
         bool? outcome = null;
-        row.LastTried = now();
+        if (isTry) row.LastTried = now();
         var cancel = quitting.Token;
         var held = false;
         var account = row.Account;
@@ -1045,7 +1049,7 @@ internal sealed partial class MainModel : Observable
             Follow(row);
             if (!service)
             {
-                if (row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = IsOffline ? RowIsOffline : "Choose Refresh to see this account’s usage.";
+                if (isTry && row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = IsOffline ? RowIsOffline : "Choose Refresh to see this account’s usage.";
                 return null;
             }
             // One answer is enough for every entry signed in to the account.

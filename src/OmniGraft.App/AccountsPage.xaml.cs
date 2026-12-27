@@ -48,6 +48,11 @@ internal partial class AccountsPage : AppPage
         };
         ExplainMark();
         StartSeveral();
+        GuidePart.Adds += Add;
+        GuidePart.Imports += () => Import(GuidePart, new());
+        GuidePart.Left += TakeKeyboard;
+        model.PropertyChanged += (_, _) => DressAdd();
+        DressAdd();
         model.RefreshAnswered += () => { if (model.PanelIsOpen) Messages.Told(RefreshText); else MainWindow.Announce(RefreshText); };
     }
 
@@ -334,9 +339,8 @@ internal partial class AccountsPage : AppPage
         // Never an address that came with the answer.
         var group = (AppGroup)((FrameworkContentElement)sender).DataContext;
         if (ServiceStatus.PageOf(group.Provider) is not { } page) return;
-        try { await Task.Run(() => News.OpenPage(page)); }
         // Stands beside the link until the fault is shown again, a minute later at most.
-        catch (Exception ex) when (ex is not OutOfMemoryException) { group.Fault = $"The page couldn’t be opened. It is at {page}"; }
+        if (await model.OpenPageAsync(page) is { Length: > 0 } problem) group.Fault = $"{problem} It is at {page}";
     }
 
     private void Fold(object sender, RoutedEventArgs e) { Row(sender).Fold(); ExplainMark(); }
@@ -386,6 +390,23 @@ internal partial class AccountsPage : AppPage
             withLogins = answer == MessageBoxResult.Yes;
         }
         await model.ImportAsync(withLogins);
+    }
+
+    /// While the guide shows the next step in the accent colour, nothing else has it.
+    private void DressAdd()
+    {
+        if (Equals(AddButton.Tag, model.ShowsGuide)) return;
+        AddButton.Tag = model.ShowsGuide;
+        AddButton.SetResourceReference(StyleProperty, model.ShowsGuide ? typeof(Button) : "AccentButtonStyle");
+        AddIcon.SetResourceReference(TextBlock.ForegroundProperty, model.ShowsGuide ? "TextFillColorPrimaryBrush" : "TextOnAccentFillColorPrimaryBrush");
+    }
+
+    internal void ShowGuide()
+    {
+        if (IsCovered) Leave();
+        Scroller.ScrollToTop();
+        UpdateLayout();
+        if (GuidePart.IsVisible) GuidePart.TakeKeyboard();
     }
 
     private async void TryAgain(object sender, RoutedEventArgs e)

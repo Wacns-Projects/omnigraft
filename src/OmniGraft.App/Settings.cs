@@ -127,6 +127,8 @@ internal sealed partial class Settings
     public string Listed { get; set; } = nameof(Filter.All);
     /// The version whose changes the person has seen.
     public string NewsSeen { get; set; } = "";
+    /// The setup guide is open above the accounts. Only a first start opens it by itself, and it stays until the person closes it.
+    public bool ShowsGuide { get; set; }
     /// The version that OmniGraft closed for to install. The next start says so if that failed.
     public string Installing { get; set; } = "";
     /// The version that was installed without asking last. When that fails, it isn't tried again by itself.
@@ -219,8 +221,15 @@ internal sealed partial class Settings
     {
         // Nothing is new to somebody who has only just installed it.
         try { return From(Read(root, waits: true)); }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber, ShowsGuide = IsFirstStart(root) }; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return Unread(root, e is JsonException); }
+    }
+
+    /// Whoever used OmniGraft before has something in its folder, also when the settings are lost.
+    private static bool IsFirstStart(string root)
+    {
+        try { return Erase.IsUnused(root); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// With every choice checked. One that is missing or wrong is as at the beginning.

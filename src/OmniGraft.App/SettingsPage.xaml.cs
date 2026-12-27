@@ -50,6 +50,7 @@ internal partial class SettingsPage : AppPage
         InitializeComponent();
         StartSearch();
         HelpPart.HealthPart.Leads += Lead;
+        HowToPart.Leads += Lead;
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
