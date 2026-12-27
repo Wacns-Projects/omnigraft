@@ -6,6 +6,8 @@ namespace OmniGraft.AppTests;
 
 public sealed class StorageModelTests
 {
+    public StorageModelTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private const long MB = 1024 * 1024;
     private static readonly LeftSpace Gone = new(@"C:\none\gone_1", Provider.Claude, "gone_1", Use(5, 1), true);
 

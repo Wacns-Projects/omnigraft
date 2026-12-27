@@ -71,7 +71,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
 internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
 {
     private readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(quit);
-    private bool looking, looked;
+    private bool looked;
     private string counts = "";
 
     public Func<string, string> WarningOf { get; init; } = _ => "";
@@ -94,10 +94,23 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     /// Before and after the rows change, which takes the keyboard away from one that moves.
     public event Action? Changing, HasChanged;
 
-    public async Task LookAsync()
+    /// When it is over, the list shows what was open when it was asked for. One under way can have read that before, so another one follows it.
+    public Task LookAsync() => IsLooking ? (next ??= LookAfterAsync()) : (look = LookOnceAsync());
+
+    public bool IsLooking => !look.IsCompleted;
+    private Task look = Task.CompletedTask;
+    private Task? next;
+
+    private async Task LookAfterAsync()
     {
-        if (looking || closed.IsCancellationRequested) return;
-        looking = true;
+        while (IsLooking) await look;
+        next = null;
+        await (look = LookOnceAsync());
+    }
+
+    private async Task LookOnceAsync()
+    {
+        if (closed.IsCancellationRequested) return;
         try
         {
             var all = accounts();
@@ -112,7 +125,6 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
         catch (OperationCanceledException) { }
         // The next look can go well.
         catch (Exception e) { Status = App.Problem.Describe(e, "The sessions couldn’t be read."); }
-        finally { looking = false; }
     }
 
     private IReadOnlyList<Agent> last = [];

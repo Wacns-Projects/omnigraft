@@ -17,6 +17,9 @@ namespace OmniGraft.AppTests;
 [Collection("Windows")]
 public sealed partial class TokensWindowTests
 {
+    /// For the few that open no window.
+    public TokensWindowTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     /// Or a picture made while the PC is locked would be empty. WPF looks at it once, before the first window.
     [System.Runtime.CompilerServices.ModuleInitializer]
     internal static void DrawWithoutScreen() => AppContext.SetSwitch("Switch.System.Windows.Media.ShouldRenderEvenWhenNoDisplayDevicesAreAvailable", true);

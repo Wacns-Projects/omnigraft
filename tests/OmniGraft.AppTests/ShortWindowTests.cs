@@ -184,6 +184,35 @@ public sealed partial class TokensWindowTests
         dialog.Close();
     });
 
+    /// OmniGraft's own helper runs from the folder of the command, for as long as sessions are looked at.
+    [Fact]
+    public void An_update_does_not_wait_for_the_helper_of_OmniGraft_itself()
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft helper ");
+        var file = Path.Combine(folder.FullName, "omnigraft.exe");
+        // It only has to stay open, as the real one does.
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), file);
+        using var helper = new ConsoleHelper(file);
+        try
+        {
+            helper.Ask(1);
+            Assert.True(Updates.InUse(folder.FullName));
+            new Updates().StopIfInUse(folder.FullName, helper);
+            Assert.False(Updates.InUse(folder.FullName));
+
+            // Another one is somebody's.
+            using var person = Process.Start(new ProcessStartInfo(file, "/d /q") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+            try { Assert.Throws<StillRunsException>(() => new Updates().StopIfInUse(folder.FullName, helper)); }
+            finally { person.Kill(); person.WaitForExit(); }
+        }
+        finally
+        {
+            helper.Dispose();
+            for (var tries = 0; tries < 50 && Updates.InUse(folder.FullName); tries++) Thread.Sleep(100);
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// A program can be closed to these tests.
     private sealed class ClosedAttribute : FactAttribute
     {

@@ -7,6 +7,8 @@ namespace OmniGraft.AppTests;
 /// <summary>The two statements above the accounts.</summary>
 public sealed class StripTests
 {
+    public StripTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
 
     private static Limit Weekly(double left, double days = 4, bool extra = false) => new(extra ? "Fable weekly" : "Weekly", left, Now.AddDays(days), TimeSpan.FromDays(7), Extra: extra);
@@ -78,6 +80,8 @@ public sealed class StripTests
         var model = new MainModel(backend, () => AppTests.Now);
         await model.LoadAsync();
         await model.RefreshAsync();
+        // On more threads, one can write the line over that of another that saw more.
+        Assert.True(OneThread.IsHere);
         var best = model.Rows.Single(r => r.Standing == Standing.MostLeft);
         // The panel by the clock has no line, so there the word stays.
         Assert.Equal(("Claude work", "", "Most left"), (model.MostLeft?.Name, best.Badge, best.PanelBadge));

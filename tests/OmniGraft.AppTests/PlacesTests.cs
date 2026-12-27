@@ -6,6 +6,8 @@ namespace OmniGraft.AppTests;
 
 public sealed class PlacesTests : IDisposable
 {
+    public PlacesTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private readonly string root = Path.Combine(Path.GetTempPath(), "og-places-" + Guid.NewGuid().ToString("N"));
     public void Dispose() { if (Directory.Exists(root)) Directory.Delete(root, true); }
 
