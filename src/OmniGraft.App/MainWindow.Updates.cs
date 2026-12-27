@@ -23,6 +23,7 @@ internal partial class MainWindow
         there = Pressable;
         model.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName == nameof(MainModel.UpdateHint)) Fit();
             if (e.PropertyName is not (nameof(MainModel.CanUpdate) or nameof(MainModel.CanCancelDownload) or nameof(MainModel.OffersInstall) or nameof(MainModel.UpdateIsReady) or nameof(MainModel.HasSkipped))) return;
             // While all of them are off, nothing can be pressed. One that comes back as it was is no change.
             if ((model.CanUpdate || model.CanCancelDownload) && there != Pressable) (there, since) = (Pressable, Clock());

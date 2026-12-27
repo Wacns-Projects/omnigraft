@@ -29,10 +29,11 @@ internal sealed partial class MainModel
         {
             Settings.InstallUpdates = value;
             Changed();
+            LookWhyItWaits();
             SaveSettings();
         }
     }
-    private void InstallChoiceChanged() { Changed(nameof(CanInstallByItself)); Changed(nameof(InstallsUpdates)); }
+    private void InstallChoiceChanged() { Changed(nameof(CanInstallByItself)); Changed(nameof(InstallsUpdates)); LookWhyItWaits(); }
 
     /// Work of a window that goes on while the window is hidden.
     private readonly List<Func<bool>> atWork = [];
@@ -57,6 +58,8 @@ internal sealed partial class MainModel
     /// Looked at every minute. Each version is tried once: when that fails, the person hears of it and it is up to them.
     public async Task InstallQuietlyAsync()
     {
+        busyLooks = IsAtWork ? busyLooks + 1 : 0;
+        LookWhyItWaits();
         // Whoever opens OmniGraft sees there what is new.
         if (HasWindow()) { WasUsed(); return; }
         unusedSince ??= now();
@@ -69,7 +72,7 @@ internal sealed partial class MainModel
         try
         {
             // Before anything is touched: also what ends when asked, as nothing starts that again in a session.
-            if (await Task.Run(() => backend.IsCommandInUse)) return;
+            if (commandHeld = await Task.Run(() => backend.IsCommandInUse)) return;
             if (!await IsStillOfferedAsync(version, says: false))
             {
                 // It was withdrawn or has a successor, which is installed the next time.
@@ -89,6 +92,7 @@ internal sealed partial class MainModel
         catch (StillRunsException)
         {
             // Begun just now. Nothing is wrong with the version.
+            commandHeld = true;
             Settings.QuietTried = "";
             ForgetInstalling();
             _ = Asks.StartAgainAsync();

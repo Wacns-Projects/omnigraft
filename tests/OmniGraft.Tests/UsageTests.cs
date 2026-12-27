@@ -683,6 +683,21 @@ public sealed class UsageTests : IDisposable
             Assert.Contains("(error 403).", (await Assert.ThrowsAnyAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, body)))).Message);
     }
 
+    /// The code tells who refuses and what, but not why, so nothing is said about a payment.
+    [Theory]
+    [InlineData("oauth_not_allowed_for_organization", "For you@example.com.", "oauth_not_allowed_for_organization")]
+    [InlineData("", "OAuth authentication is currently not allowed for this organization.", "permission_error")]
+    public async Task A_sign_in_that_its_organization_may_not_use_is_told_in_plain_words(string code, string words, string logged)
+    {
+        WriteCommandLineLogin("cli-token", 60);
+        var web = new Web(HttpStatusCode.Forbidden, """{"type":"error","error":{"type":"permission_error","message":"WORDS","details":{"error_code":"CODE"}}}""".Replace("CODE", code).Replace("WORDS", words));
+        var error = await Assert.ThrowsAsync<RefusedException>(() => ReadClaude(web));
+        Assert.StartsWith("Claude's service doesn't allow this sign-in to read limits for its organization.", error.Message);
+        Assert.Contains("ask its admin", error.Message);
+        foreach (var not in new[] { "403", "overdue", "invoice", "again later", "example.com", "cli-token" }) Assert.DoesNotContain(not, error.Message);
+        Assert.Equal(logged, error.Code);
+    }
+
     [Fact]
     public async Task Claude_out_of_reach_or_slow_is_reported()
     {

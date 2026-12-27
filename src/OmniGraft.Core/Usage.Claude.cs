@@ -77,8 +77,9 @@ public static partial class Usage
             if (response.StatusCode == HttpStatusCode.Unauthorized) refused[token.Hash] = now;
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.PaymentRequired)
             {
-                var (code, unpaid) = WhyRefused(await response.Content.ReadAsStringAsync(cancel));
+                var (code, unpaid, notAllowed) = WhyRefused(await response.Content.ReadAsStringAsync(cancel));
                 if (unpaid) throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing.", code);
+                if (notAllowed) throw new RefusedException(NotAllowedText, code);
                 throw new RefusedException($"Claude couldn't report usage (error {(int)response.StatusCode}{(code is null ? "" : $", {code}")}). Try again later.", code);
             }
             if (response.StatusCode != HttpStatusCode.OK)
@@ -102,16 +103,20 @@ public static partial class Usage
         }
     }
 
-    /// The short name Claude gives a refusal, else its kind. The sentence is only looked at for an unpaid bill and never shown, as it could name somebody.
-    private static (string? Code, bool Unpaid) WhyRefused(string body)
+    /// The short name Claude gives a refusal, else its kind. The sentence is only looked at for these two reasons and never shown, as it could name somebody.
+    private static (string? Code, bool Unpaid, bool NotAllowed) WhyRefused(string body)
     {
         var error = JsonFields.Parse(body).Field("error");
         var (reason, kind, words) = (Plain(error.Field("details").Field("error_code").Text()), Plain(error.Field("type").Text()), error.Field("message").Text() ?? "");
         return (reason ?? kind, reason == "subscription_past_due" || kind == "billing_error"
-            || new[] { "past due", "overdue" }.Any(w => words.Contains(w, StringComparison.OrdinalIgnoreCase)));
+            || new[] { "past due", "overdue" }.Any(w => words.Contains(w, StringComparison.OrdinalIgnoreCase)),
+            reason == "oauth_not_allowed_for_organization" || words.Contains("OAuth authentication is currently not allowed for this organization", StringComparison.OrdinalIgnoreCase));
 
         static string? Plain(string? code) => code is { Length: > 0 and <= 60 } && code.All(c => c is >= 'a' and <= 'z' or '_') ? code : null;
     }
+
+    /// Claude doesn't say why. Reports name a plan that ended, no seat in a team, and an admin who doesn't allow it, so these are only things to check.
+    public const string NotAllowedText = "Claude's service doesn't allow this sign-in to read limits for its organization. Check on claude.ai that the plan is still active. If it belongs to a team or company, ask its admin whether you have a seat and may use Claude Code.";
 
     private const string UseItsTool = "Use the tool the folder belongs to once, then try again.";
 

@@ -84,6 +84,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.28 | Your colours | Done |
 | 0.7.29 | All of it in a terminal | Done |
 | 0.7.30 | Lighter, and on more PCs | Done |
+| 0.7.31 | Reasons in plain words | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -625,6 +626,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Test versions**: Whoever turns it on in Settings gets versions before everyone else. Turned off again, OmniGraft keeps the version it has until a newer one is out for everybody, and never goes back to an older one.
 - [x] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor, with updates of their own. Installing it over the other one keeps accounts and settings.
 
+## 0.7.31: Reasons in plain words
+
+- [x] **Why an update waits**: An update that installs by itself says what holds it back, such as a window left open behind others, and what ends that. It stands below the menu, at the icon by the clock and in the notification after a day.
+- [x] **Claude’s refusal explained**: When Claude's service doesn't allow a sign-in to read limits for its organization, the account says so and what to check, instead of an error number.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -706,7 +712,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
-- [ ] **A forgotten window doesn’t hold back updates**: Says why an update waits, and lets it install when the window has long been left behind others.
+- [ ] **A forgotten window doesn’t hold back updates**: Lets an update install when the window has long been left behind others. First, the window has to come back behind them, with what was typed, searched and chosen in it.
 
 ## 0.8.1: Kimi and Grok
 

@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.31
+
+- With **Install updates by itself** on, an update that is ready says what it waits for, such as a window of OmniGraft that is still open behind others, and what you can do: restart now, or close or minimize the window for 5 minutes. It stands below the menu, under the mouse at the icon by the clock, and in the notification that comes after a day.
+- When Claude's service doesn't allow a sign-in to read limits for its organization, the account says so in plain words, with what to check, instead of “error 403”. Claude doesn't give the cause, so OmniGraft doesn't guess it.
+
 ## 0.7.30
 
 - A version for PCs with an ARM processor, such as a Snapdragon: an installer and a portable copy, with updates of their own. If you have the other one there, install this over it. Accounts and settings stay. Dictation works there too.

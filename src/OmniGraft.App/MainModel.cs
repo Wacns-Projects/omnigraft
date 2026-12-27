@@ -463,7 +463,7 @@ internal sealed partial class MainModel : Observable
     public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); Changed(nameof(OffersInstall)); Changed(nameof(HasSkipped)); } }
     public bool OffersUpdate => updateOffer.Length > 0;
     /// Beside the button, so that the answer is where the person looks for it.
-    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…" : IsOffline ? $"{Version}. Offline, so no updates are looked for."
+    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? OfferNow : checking ? "Checking for updates…" : IsOffline ? $"{Version}. Offline, so no updates are looked for."
         : HasSkipped ? $"{Version}. You skipped {Skipped}." : HasNews ? $"Updated to {Version}." : Version;
     public bool HasNews => Settings.NewsSeen != VersionNumber;
     /// The page about the version on offer, whose changes this copy can't know yet. Null when the news is in the app.
@@ -594,6 +594,7 @@ internal sealed partial class MainModel : Observable
 
     private void UpdateStateChanged()
     {
+        LookWhyItWaits();
         Changed(nameof(UpdateIsReady));
         Changed(nameof(UpdateAction));
         Changed(nameof(UpdateActionName));

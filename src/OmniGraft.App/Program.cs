@@ -328,6 +328,7 @@ internal sealed class Session
         model.StopSound = () => _ = Sounds.Windows.Stop();
         model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
         model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel);
+        model.ShowsWindow = () => Watching;
         model.WaitsInTaskbar = () => window.IsVisible && window.WindowState == WindowState.Minimized;
         model.HasDialog = () => WindowFamily.AnyOpen(window, panel, butMain: true);
         // The demo has no installation, and asking for it would be an error.
@@ -389,7 +390,7 @@ internal sealed class Session
         var watcher = new Taskbar.Watcher(soon.Start);
         app.Exit += (_, _) => watcher.Dispose();
         var rest = new Rest(() => window.IsVisible && window.WindowState != WindowState.Minimized, () => !tray.IsMenuOpen && !WindowFamily.AnyOpen(window, panel), () => model.Dictation.Stage != DictationStage.Idle);
-        void Used() { if (Watching) model.WasUsed(); }
+        void Used() { if (Watching) model.WasUsed(); model.LookWhyItWaits(); }
         window.IsVisibleChanged += async (_, _) => { Used(); await LookAsync(); };
         window.StateChanged += async (_, _) => { Used(); await LookAsync(); };
         rest.Follow(window, panel);
@@ -602,7 +603,7 @@ internal static class Screenshot
         if (view is "guide" or "guide-import") return new(antigravity: false) { IsFirst = true, OffersImport = view == "guide-import" };
         if (view == "guide-none") return DemoScenes.Backend(DemoScenes.Of("no-apps")!);
         if (view == "guide-done") return new DemoBackend().WithGuide();
-        var backend = new DemoBackend { BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUnpaid = more.Contains("unpaid"), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", ProxyRefuses = view == "internet-failed", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
+        var backend = new DemoBackend { BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUnpaid = more.Contains("unpaid"), IsNotAllowed = more.Contains("not-allowed"), Downloads = more.Any(m => m.StartsWith("update-waits")), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", ProxyRefuses = view == "internet-failed", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
         backend.HasNotices = view is not ("past-empty" or "past-off");
@@ -622,6 +623,12 @@ internal static class Screenshot
     private static async Task ShowNewVersion(MainModel model, string[] more)
     {
         if (!more.Any(m => m.StartsWith("update"))) return;
+        if (more.Any(m => m.StartsWith("update-waits")))
+        {
+            (model.InstallsUpdates, model.ShowsWindow, model.HasDialog) = (true, () => true, () => more.Contains("update-waits-more"));
+            await model.CheckForUpdateAsync(asked: true);
+            return;
+        }
         model.DownloadsUpdates = more.Contains("update-loading") || more.Contains("update-cancelled");
         var check = model.CheckForUpdateAsync(asked: true);
         while (model.DownloadsUpdates && !model.UpdateOffer.EndsWith('%')) await Task.Delay(20);

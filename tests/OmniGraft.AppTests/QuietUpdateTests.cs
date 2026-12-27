@@ -319,6 +319,102 @@ public sealed class QuietUpdateTests
         Assert.Equal(["OmniGraft 9.0.0 is ready"], told);
     }
 
+    [Theory]
+    [InlineData("window", "is ready, but waits while its window is open. Restart now, or close or minimize the window for 5 minutes.", "waits until its window is closed or minimized")]
+    [InlineData("window that quits", "is ready, but waits while its window is open. Restart now, or minimize the window for 5 minutes.", "waits until its window is minimized")]
+    [InlineData("windows", "is ready, but waits while several of its windows are open. Restart now, or close them for 5 minutes.", "waits until its windows are closed")]
+    [InlineData("windows that quit", "is ready, but waits while several of its windows are open. Restart now, or minimize this one and close the others for 5 minutes.", "waits until its windows are closed")]
+    [InlineData("windows without the main one", "is ready, but waits while a page or dialog of it is open in a window. Restart now, or close that window for 5 minutes.", "waits until its windows are closed")]
+    [InlineData("kept awake", "is ready, but waits while the PC is kept awake. Restart now, or end that.", "waits while the PC is kept awake")]
+    public async Task While_it_waits_it_says_what_for_and_what_ends_that(string what, string text, string hint)
+    {
+        var model = await Start(s => s.QuitOnClose = what.EndsWith("quits") || what.EndsWith("quit"));
+        Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "OmniGraft 9.0.0 is waiting to be installed"), (model.UpdateStatus, model.UpdateHint));
+        List<string?> changed = [];
+        model.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        hasWindow = what.StartsWith("window");
+        model.ShowsWindow = () => hasWindow && !what.EndsWith("without the main one");
+        model.HasDialog = () => what.StartsWith("windows");
+        if (what == "kept awake") model.Awake.Choice = 2;
+        await Pass(model, 1);
+        Assert.Equal(("OmniGraft 9.0.0 " + text, "OmniGraft 9.0.0 " + hint), (model.UpdateStatus, model.UpdateHint));
+        Assert.Contains(nameof(MainModel.UpdateStatus), changed);
+        Assert.Contains(nameof(MainModel.UpdateHint), changed);
+        // Without the choice nothing waits by itself, and nothing is promised.
+        model.InstallsUpdates = false;
+        Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "OmniGraft 9.0.0 is waiting to be installed"), (model.UpdateStatus, model.UpdateHint));
+        Assert.Equal(0, ends);
+    }
+
+    [Fact]
+    public async Task Only_work_that_lasts_is_named_as_the_reason_and_with_a_window_both_are()
+    {
+        var model = await Start();
+        model.AllRows.First().Busy = true;
+        await Pass(model, 1);
+        Assert.Equal("OmniGraft 9.0.0 is waiting to be installed", model.UpdateHint);
+        await Pass(model, 1);
+        Assert.Equal("OmniGraft 9.0.0 waits for something that a restart would cut off", model.UpdateHint);
+        hasWindow = true;
+        model.ShowsWindow = () => true;
+        await Pass(model, 1);
+        Assert.EndsWith("minimize the window for 5 minutes. It also waits for something that a restart would cut off, such as a sign-in or a dictation.", model.UpdateStatus);
+        model.AllRows.First().Busy = false;
+        await Pass(model, 1);
+        Assert.EndsWith("minimize the window for 5 minutes.", model.UpdateStatus);
+        model.Awake.Choice = 2;
+        await Pass(model, 1);
+        Assert.EndsWith("minimize the window for 5 minutes. It also waits while the PC is kept awake.", model.UpdateStatus);
+    }
+
+    [Fact]
+    public async Task A_terminal_that_was_in_the_way_is_named_until_a_try_without_it()
+    {
+        backend.InUse = () => true;
+        var model = await Start();
+        await Pass(model, 6);
+        Assert.Equal("OmniGraft 9.0.0 waits for a terminal or session that uses it", model.UpdateHint);
+        Assert.Contains("waits for a terminal or session that uses OmniGraft. Restart now, or close that.", model.UpdateStatus);
+        model.ShowsWindow = () => true;
+        model.LookWhyItWaits();
+        Assert.EndsWith("minimize the window for 5 minutes. At the last try, a terminal or session that uses OmniGraft was in the way too.", model.UpdateStatus);
+        model.ShowsWindow = () => false;
+        backend.InUse = () => false;
+        await Pass(model, 15);
+        Assert.Equal(1, ends);
+    }
+
+    /// Whoever left a window behind others sees neither the text in it nor why nothing happens.
+    [Fact]
+    public async Task After_a_day_the_notification_says_that_an_open_window_holds_it_back()
+    {
+        var model = await Start();
+        List<string> texts = [];
+        model.Alert += (_, text) => texts.Add(text);
+        hasWindow = true;
+        model.ShowsWindow = () => true;
+        await Pass(model, 1);
+        time = time.AddDays(1);
+        model.RemindOfUpdate();
+        Assert.Equal(["It waits while its window is open. Restart OmniGraft, or close or minimize the window for 5 minutes. Your accounts stay open."], texts);
+        Assert.Equal(["OmniGraft 9.0.0 is ready"], told);
+    }
+
+    [Theory]
+    [InlineData("tried before")]
+    [InlineData("offline")]
+    [InlineData("portable")]
+    public async Task Nothing_is_promised_when_it_would_not_install_by_itself(string what)
+    {
+        var model = await Start(s => { if (what == "tried before") s.QuietTried = "9.0.0"; });
+        if (what == "offline") model.StaysOffline = true;
+        if (what == "portable") backend.FromSetup = false;
+        hasWindow = true;
+        model.ShowsWindow = () => true;
+        await Pass(model, 2);
+        Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "OmniGraft 9.0.0 is waiting to be installed"), (model.UpdateStatus, model.UpdateHint));
+    }
+
     [Fact]
     public async Task Turning_checks_or_downloads_off_turns_it_off_without_forgetting_the_choice()
     {
