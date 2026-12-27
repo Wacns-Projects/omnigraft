@@ -21,8 +21,8 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel>
-    <local:SettingLine Text="A_ccent colour" Words="theme color highlight button purple gray">
-      <ComboBox x:Name="AccentChoice" Style="{StaticResource Choice}" SelectedValuePath="Key" SelectedValue="{Binding Accent}">
+    <local:SettingLine Text="A_ccent colour" Words="theme color highlight button purple gray" Note="{Binding AccentNote, Mode=OneWay}">
+      <ComboBox x:Name="AccentChoice" Style="{StaticResource Choice}" IsEnabled="{Binding CanChooseAccent, Mode=OneWay}" SelectedValuePath="Key" SelectedValue="{Binding Accent}">
         <ComboBox.ItemTemplate>
           <DataTemplate DataType="{x:Type local:AccentLine}">
             <StackPanel Orientation="Horizontal">
@@ -80,6 +80,14 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+          </StackPanel>
+          <!-- Like the real ones, but nothing to press or to come to with the keyboard. -->
+          <StackPanel x:Name="Texts" MaxWidth="{Binding ActualWidth, ElementName=Room}" Margin="0,0,40,8" IsHitTestVisible="False">
+            <Button Content="A button" Style="{DynamicResource AccentButtonStyle}" Focusable="False" HorizontalAlignment="Left" AutomationProperties.Name="Example of a button" />
+            <TextBlock Text="Text" Margin="0,8,0,0" />
+            <TextBlock Text="Quiet text" Style="{StaticResource Quiet}" />
+            <TextBlock Text="A link" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            <local:CautionText Text="A warning" />
           </StackPanel>
         </WrapPanel></Grid>
       </local:SettingLine.Below>

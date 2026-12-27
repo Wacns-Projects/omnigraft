@@ -74,7 +74,11 @@
                 <ComboBoxItem Content="Dark" Tag="{x:Static local:Theme.Dark}" />
               </ComboBox>
             </local:SettingLine>
+            <local:SchemeBox x:Name="SchemePart" />
             <local:ColourBox x:Name="Colours" />
+          </local:SettingCard>
+          <local:SettingCard Heading="Background">
+            <local:BackgroundBox x:Name="BackPart" />
           </local:SettingCard>
           <local:SettingCard Heading="Font and line spacing">
             <local:FontBox x:Name="FontPart" />

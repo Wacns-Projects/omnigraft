@@ -24,10 +24,14 @@ internal static partial class SettingsBackup
         LikeWindows = v => v is Theme.System or Accent.Windows ? "Same as Windows" : $"{v}", In = v => v switch { ClockFormat.Hours24 => "24 hours", ClockFormat.Hours12 => "12 hours, AM and PM", _ => "Same as Windows" },
         FormOf = v => MainModel.NumberForms.FirstOrDefault(f => f.Key.Equals(v))?.Value ?? "Same as Windows", FontOf = v => v is not string { Length: > 0 } font ? "The original" : AppFont.IsHere(font) ? font : $"{font}, which isn’t on this PC";
 
+    private static string OwnColour(object? its) => its is string { Length: > 0 } colour ? colour : "None";
+
     /// In the order of the settings page, with its words.
     internal static readonly IReadOnlyList<Known> All =
     [
-        new("Theme", "Look", "Theme", LikeWindows), new("Accent", "Look", "Accent colour", LikeWindows), new("ClearColours", "Look", "Colours that are easier to tell apart"),
+        new("Theme", "Look", "Theme", LikeWindows), new("Scheme", "Look", "Colour scheme", v => MainModel.Schemes.First(s => s.Key.Equals(v)).Value),
+        new("OwnPage", "Look", "Your own background", OwnColour), new("OwnAccent", "Look", "Your own accent colour", OwnColour), new("Accent", "Look", "Accent colour", LikeWindows), new("ClearColours", "Look", "Colours that are easier to tell apart"),
+        new("WindowBack", "Look", "Window background", v => MainModel.WindowBacks.First(b => b.Key.Equals(v)).Value),
         new("Font", "Look", "Font", FontOf), new("LineSpace", "Look", "Line spacing"),
         new("Zoom", "Look", "Zoom", v => $"{v}%"), new("Clock", "Look", "Show times in", In), new("NumberForm", "Look", "Show numbers as", FormOf), new("TrayShows", "Look", "Icon by the clock shows", Tray), new("TrayStyle", "Look", "Form of the icon by the clock"), new("TrayLimit", "Look", "Limit at the icon by the clock", _ => ""),
         new("TrayAccounts", "Look", "Accounts with an icon by the clock", _ => ""), new("PanelGrouping", "Look", "Groups in the panel by the clock"), new("PanelSize", "Look", "Size of the panel by the clock"),
@@ -97,6 +101,11 @@ internal static partial class SettingsBackup
         if (named.TrayShows.Length > 0 && source.TrayShows.Length == 0) source.TrayShows = now.TrayShows;
         // Older backups say that a sound file was chosen, but not which one.
         if (from[nameof(Settings.LimitSound)] is JsonValue sound && sound.TryGetValue(out string? word) && word == WindowsSounds.Own) source.LimitSound = result.LimitSound;
+        // Nor does any say that there is a picture, and none may make this PC show one.
+        if (source.WindowBack == WindowBack.Picture) source.WindowBack = result.WindowBack;
+        bool IsWrong(string name) => from[name] is JsonValue value && value.TryGetValue(out string? colour) && colour.Length > 0 && Shade.Read(colour) is null;
+        if (IsWrong(nameof(Settings.OwnPage))) source.OwnPage = result.OwnPage;
+        if (IsWrong(nameof(Settings.OwnAccent))) source.OwnAccent = result.OwnAccent;
         if (!AppFont.IsName(source.Font)) source.Font = result.Font;
         foreach (var known in All.Where(k => k.Travels && k.Property != nameof(Settings.Dictation) && IsFit(from[k.Property], k.Its.PropertyType, k.Its.GetValue(source)))) known.Its.SetValue(result, known.Its.GetValue(source));
         Dictate(result.Dictation, from[nameof(Settings.Dictation)]);
@@ -126,11 +135,12 @@ internal static partial class SettingsBackup
         ("Language I speak", d => DictationSettings.Languages.First(l => l.Key == d.Language).Value), ("Also leave the words on the clipboard", d => d.AlsoCopy ? "On" : "Off"),
     ];
 
-    /// A sound of the person's own. The file stays on this PC, so the backup says nothing about that choice.
+    /// A sound or picture of the person's own. The file stays on this PC, so the backup says nothing about that choice.
     private static bool NamesFile(Known known, Settings settings) => known.Property switch
     {
         nameof(Settings.AgentSound) => settings.AgentSound is not ("" or Settings.Silent),
         nameof(Settings.LimitSound) => settings.LimitSound == WindowsSounds.Own,
+        nameof(Settings.WindowBack) => settings.WindowBack == WindowBack.Picture,
         _ => false,
     };
 

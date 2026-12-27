@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace OmniGraft.Core;
 
 /// <summary>Reads JSON that can come from anyone: with a limit, and nothing in it that two programs could take differently.</summary>
-internal static class StrictJson
+public static class StrictJson
 {
     /// What the methods here throw when a file isn't what it should be. Their messages can hold parts of it, so they are never shown.
     public static bool IsDamage(Exception e) => e is JsonException or FormatException or InvalidOperationException or DecoderFallbackException or CryptographicException;
