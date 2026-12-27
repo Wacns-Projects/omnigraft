@@ -89,6 +89,15 @@ public sealed partial class TokensWindowTests
     }
 
     [Fact]
+    public void ADemoPictureShowsTheChosenScene()
+    {
+        foreach (var scene in DemoScenes.All)
+            Assert.Equal(scene.Key, Screenshot.DemoOf(Options.Parse(["--demo", "--scene", scene.Key, "--screenshot", "a.png"])).Scene?.Key);
+        Assert.Equal(DemoScenes.All[0].Key, Screenshot.DemoOf(Options.Parse(["--demo"])).Scene?.Key);
+        Assert.Null(Screenshot.DemoOf(Options.Parse(["--demo", "--screenshot", "a.png"])).Scene);
+    }
+
+    [Fact]
     public void GuideSaysThatStillNoAppWasFound() => OnWindowThread(async () =>
     {
         var (_, window) = await OpenFrame(DemoScenes.Backend(DemoScenes.Of("no-apps")!));

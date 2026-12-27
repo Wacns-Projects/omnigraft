@@ -48,7 +48,7 @@ internal static class Program
                 return Fail(WhyNotOpened(e, open.Provider, open.Name, hides), false);
             }
         }
-        if (options.Demo) return Run(options, options.Screenshot is null ? DemoScenes.Backend(options.Scene ?? DemoScenes.All[0]) : Screenshot.Backend(options.View), null, null);
+        if (options.Demo) return Run(options, Screenshot.DemoOf(options), null, null);
 
         Mutex only;
         EventWaitHandle shown, answered;
@@ -577,6 +577,8 @@ internal static class Screenshot
 
     /// What a view is to be shown with stands after it: "panel+marks+4" has marks on the squares and four accounts, and "details+covered" is covered as when names are hidden.
     private static (string? View, string[] More) Split(string? view) => view?.Split('+') is [var first, .. var more] ? (first is "" or "main" ? null : first, more) : (null, []);
+
+    internal static DemoBackend DemoOf(Options options) => options.Screenshot is null || options.Scene is not null ? DemoScenes.Backend(options.Scene ?? DemoScenes.All[0]) : Backend(options.View);
 
     /// The demo's accounts as an update of Claude left them, for the views that are about one.
     internal static DemoBackend Backend(string? view)
