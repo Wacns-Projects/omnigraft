@@ -53,7 +53,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); ShowMiniScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); _ = LookForOmniGraftAsync(); return; }
+            if (IsVisible) { ShowTrayChoices(); ShowScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); _ = LookForOmniGraftAsync(); return; }
             Keep();
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.
@@ -69,8 +69,10 @@ internal partial class SettingsPage : AppPage
         model.KeepAnswered += () => MainWindow.Announce(KeepState);
         model.NamesChanged += ShowTrayChoices;
         model.ClockChanged += ShowQuietTimes;
-        model.ScreensChanged += ShowMiniScreens;
-        Closed += (_, _) => { model.NamesChanged -= ShowTrayChoices; model.ClockChanged -= ShowQuietTimes; model.ScreensChanged -= ShowMiniScreens; };
+        model.ScreensChanged += ShowScreens;
+        // The search asks which lines there are before the page is shown.
+        ShowScreens();
+        Closed += (_, _) => { model.NamesChanged -= ShowTrayChoices; model.ClockChanged -= ShowQuietTimes; model.ScreensChanged -= ShowScreens; };
         model.SoundAnswered += () => { if (IsVisible) MainWindow.Announce(LimitSoundState); };
         SizeChanged += (_, _) => Fit();
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
@@ -187,11 +189,19 @@ internal partial class SettingsPage : AppPage
     }
 
     /// Screens can come and go, also while the page is open.
-    private void ShowMiniScreens()
+    private void ShowScreens()
     {
         MiniScreenLine.GetBindingExpression(VisibilityProperty)?.UpdateTarget();
-        MiniScreenChoice.ItemsSource = model.MiniScreens;
-        MiniScreenChoice.GetBindingExpression(Selector.SelectedItemProperty)?.UpdateTarget();
+        Fill(MiniScreenChoice, model.MiniScreens);
+        // Not bound: once "Where it was last" is chosen with one screen, it would vanish while the keyboard is in it.
+        OpenOnLine.Visibility = model.OffersOpenOn ? Visibility.Visible : Visibility.Collapsed;
+        Fill(OpenOnChoice, model.OpenOnChoices);
+
+        static void Fill(ComboBox box, System.Collections.IEnumerable choices)
+        {
+            box.ItemsSource = choices;
+            box.GetBindingExpression(Selector.SelectedItemProperty)?.UpdateTarget();
+        }
     }
 
     /// The page as it opens for the settings of agents.

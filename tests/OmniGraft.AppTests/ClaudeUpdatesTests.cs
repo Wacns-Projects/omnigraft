@@ -403,6 +403,31 @@ public sealed class ClaudeUpdatesTests
     }
 
     [Fact]
+    public async Task ASecondUpdateBeforeTheUnlockingForgetsNoneOfTheFirst()
+    {
+        await Opened("work", "new");
+        backend.IsLocked = true;
+        await Update();
+        // Another tool opens one of them, and Claude updates itself again.
+        Start("work", New);
+        await model.PollAsync();
+        clock.Now += TimeSpan.FromHours(20);
+        begun = clock.Now;
+        backend.Installs = () => [begun];
+        Version third = new(20, 3155, 1, 0);
+        backend.Claude = new(third);
+        backend.Launching = account => { launched.Add((account.Name, 0)); Start(account.Name, third); };
+        End("work");
+        await Settle();
+        Assert.Empty(launched);
+        backend.IsLocked = false;
+        await Updates.OpenWaitingAsync();
+        Assert.Equal(["new", "work"], launched.Select(l => l.Name).Order());
+        Assert.False(Updates.CanOpenAgain);
+        Assert.Contains("are open again", Assert.Single(told));
+    }
+
+    [Fact]
     public async Task WhileThePcIsLockedItCanStillBeOpenedByHand()
     {
         await Opened("work");

@@ -15,12 +15,12 @@ internal partial class MainWindow
     /// Narrower than this, or lower, large text would leave no room for a page beside the menu. A small screen can have less.
     internal static Size Least => new(Math.Max(440, 400 * TextSize.Scale), Math.Max(420, 340 * TextSize.Scale));
 
-    /// Also in the window of a conversation. After every other use of the keys, so that a box can take them for itself.
+    /// Also in the window of a conversation or a page. After every other use of the keys, so that a box can take them for itself.
     private void FollowZoomKeys(Window window) => window.KeyDown += (_, e) =>
     {
         if (e.Handled || model.IsChoosingKey || ZoomKeys.Step(KeyList.Of(e), Keyboard.Modifiers) is not { } step) return;
         // As the list of keys says, also where that does nothing just now, such as a search on a page without one.
-        if (window == this && model.Keys.Pressed(e) is not null) return;
+        if (window is MainWindow or OutWindow && model.Keys.Pressed(e) is not null) return;
         e.Handled = true;
         // Held down, it would run to the end at once.
         if (!e.IsRepeat) Tell(window, model.ZoomBy(step));

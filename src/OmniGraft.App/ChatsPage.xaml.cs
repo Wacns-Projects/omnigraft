@@ -42,7 +42,7 @@ internal partial class ChatsPage : AppPage
             // Open when something is left out, so that it is clear why. It can be closed again, and the line under it says it then.
             if (e.PropertyName is nameof(ChatsModel.Account) or nameof(ChatsModel.View)) { if (LeftOut.Length > 0 && LeftOut != FilterText.Text) FilterButton.IsChecked = true; Fit(); }
         };
-        Loaded += async (_, _) => await model.LoadAsync();
+        OnceLoaded(() => model.LoadAsync());
         Activated += (_, _) => model.LookAgain();
         model.Shown += KeepPlace;
         model.Shown += Fit;

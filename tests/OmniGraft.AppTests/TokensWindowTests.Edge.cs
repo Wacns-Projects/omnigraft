@@ -118,8 +118,8 @@ public sealed partial class TokensWindowTests
         Assert.Equal(main, EdgePlace.ScreenFor([main], spot));
         var smaller = Made(1920, 0, 1920, 1080, 1.25);
         Assert.Equal(smaller, EdgePlace.ScreenFor([main, smaller], spot));
-        Assert.Equal(["The main screen", "The other screen"], EdgePlace.Choices([main, other]).Select(c => c.Value));
-        Assert.Equal(["The main screen", "Screen 2, 1280 × 1024", "Screen 3, 2560 × 1440"], EdgePlace.Choices([main, other, Made(-1280, 0, 1280, 1024)]).Select(c => c.Value));
+        Assert.Equal(["The main screen", "Other screen, right, 2560 × 1440"], EdgePlace.Choices([main, other]).Select(c => c.Value));
+        Assert.Equal(["The main screen", "Screen 2, left, 1280 × 1024", "Screen 3, right, 2560 × 1440"], EdgePlace.Choices([main, other, Made(-1280, 0, 1280, 1024)]).Select(c => c.Value));
     }
 
     [Fact]

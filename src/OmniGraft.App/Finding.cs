@@ -15,6 +15,8 @@ internal sealed record FoundLine(string Icon, string Name, string Place, Action 
     public string Keys { get; init; } = "";
     /// Comes after everything that fits as well, because it ends OmniGraft.
     public bool IsLast { get; init; }
+    /// Needs nothing of the main window, so it doesn't come to the front for it.
+    public bool IsAnywhere { get; init; }
     /// What is about something that can be gone or changed meanwhile looks again before it is done. Says what is wrong, or nothing.
     public Func<Task<string>>? Look { get; init; }
     public string Spoken => string.Join(", ", new[] { Name, Place.Replace(" › ", ", "), Why, Keys }.Where(t => t.Length > 0));

@@ -117,6 +117,11 @@ internal sealed partial class Settings
     /// Where the window was, the page that was open in it, and which accounts it listed, as MainModel.Shown has it.
     public WindowPlace? WindowPlace { get; set; }
     public string LastPage { get; set; } = "";
+    /// The screen on which the window opens. Null for the one where it was last.
+    public ScreenSpot? OpenOn { get; set; }
+    /// The pages that were in a window of their own, and where each of these windows was, also of one that is closed. By the name of the page.
+    public List<string> OutPages { get; set; } = [];
+    public Dictionary<string, WindowPlace> PagePlaces { get; set; } = [];
     public string Listed { get; set; } = nameof(Filter.All);
     /// The version whose changes the person has seen.
     public string NewsSeen { get; set; } = "";
@@ -243,6 +248,11 @@ internal sealed partial class Settings
         if (!Enum.IsDefined(settings.MiniForm)) settings.MiniForm = MiniForm.Window;
         if (settings.WindowPlace is { IsUsable: false }) settings.WindowPlace = null;
         settings.LastPage ??= "";
+        if (settings.OpenOn is { IsUsable: false }) settings.OpenOn = null;
+        // Only by name, as Parse would also take a number, and so open a page twice.
+        var pages = Enum.GetNames<Place>();
+        settings.OutPages = (settings.OutPages ?? []).Where(pages.Contains).Distinct().ToList();
+        settings.PagePlaces = (settings.PagePlaces ?? []).Where(p => pages.Contains(p.Key) && p.Value is { IsUsable: true }).ToDictionary();
         if (settings.Listed is not ['#', _, ..] && !Enum.GetNames<Filter>().Contains(settings.Listed)) settings.Listed = nameof(Filter.All);
         settings.UsageKey = KeyCombination.Parse(settings.UsageKey)?.ToString() ?? "";
         settings.OpenKey = KeyCombination.Parse(settings.OpenKey)?.ToString() is { } open && open != settings.UsageKey ? open : "";

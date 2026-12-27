@@ -406,7 +406,7 @@ finish, so that a sign-in it is renewing is not lost.
   The list is written in the background, and a notification never waits for it. When OmniGraft quits, it finishes that, for 3 seconds at most.
 - **In quiet hours** nothing makes a sound. They hold back notifications about limits, the budget, agents and new versions. Afterwards they come together, with the time each is from. They wait in `settings.json`, where the names of
   your accounts are in their text, so they come after a restart too. Those about agents can name a conversation and are never saved, so they are lost when OmniGraft quits. Answers to something you just did are shown at once, without a sound.
-- **While you use OmniGraft**, notifications about limits can wait too, if you turn that on. They come once you use another program, or after 5 minutes, and are saved in the same way. The panel by the clock counts as OmniGraft too.
+- **While you use OmniGraft**, notifications about limits can wait too, if you turn that on. They come once you use another program, or after 5 minutes, and are saved in the same way. The windows of pages and the panel by the clock count as OmniGraft too.
 - **A sound file of your own** must be a `.wav` file with PCM, floating point or ADPCM sound, of at most 50 MB. OmniGraft keeps its path and no copy. At most 30 seconds of it are played. If it can't be played, you hear Windows' notification sound instead.
 - **A program of your own** is started directly, without a shell and with your rights, also in quiet hours. Several events start it one after another, but the next one waits no longer than a minute. It must be an `.exe` with its whole path. For a script, choose the program that runs it.
   It can be chosen only in the window. It finds what happened in `OMNIGRAFT_EVENT` (`low`, `used-up`, `back`, `too-fast`, `much-left`, `reset-expires` or `test`), `OMNIGRAFT_APP`, `OMNIGRAFT_ACCOUNT`,
@@ -443,6 +443,13 @@ Windows only knows those that are meant for every program: one that a program us
 `settings.json` keeps the window's place and size, whether it filled the screen, the page that was open and which accounts were listed. It is saved when the window is closed or OmniGraft quits.
 What you typed in a search is never saved, and a tag that no account has any more is forgotten. The window opens exactly where it was, also across two screens. Only when one of its screens is gone or has another size, place or scale now,
 or its title bar can’t be reached, does it move: to the screen that had most of it or the nearest one, beside the taskbar and no bigger than the free part.
+
+With more than one screen, **Screen the window opens on** (**Settings > Windows and updates > Window and icon**) has it open on the main screen or on one you choose: in its middle, or where it was if that is on this screen. That counts each time the window opens after it was closed or hidden; a minimized one comes back where it was.
+The choice is kept as for the rings above. While that screen is gone, the window opens on one that is there.
+
+**Usage and cost**, **Conversations**, **Agents** and **Subscriptions** can each be opened **in a window of their own**: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The page itself moves there, so nothing is read twice, and the main window says where it is.
+Closing its window brings the page back. These windows stay open when you close the main one to the clock, and close when OmniGraft quits. `settings.json` keeps their places and which were open, and those come back once the main window is shown. If your settings couldn't be read at the start, none of that is saved until you open OmniGraft again.
+Messages of OmniGraft also show there while you use that window. While a dialog is open, a notification you click shows its page once the dialog is closed.
 
 Under **Settings > Windows and updates** you choose what happens when you close the window, what a click on the icon opens, and whether the window opens when Windows starts OmniGraft.
 Without a choice, closing keeps OmniGraft running by the clock, a click opens the panel, and a start by Windows shows only the icon. **Quit OmniGraft** does the same as **Quit** in the menu of the icon. While accounts are closed or restarted, quitting waits for the one in hand; until then the window stays, and your key still hides and shows it. While an update is being prepared, quitting only hides the window, because the update ends OmniGraft itself. If the update fails, the window comes back and says why.

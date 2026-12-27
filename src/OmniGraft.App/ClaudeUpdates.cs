@@ -139,7 +139,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
             if (step.Move == UpdateMove.Open)
             {
                 foreach (var account in step.Open) opened.Add((account.DataDir, here.Installed!));
-                together = step.Together;
+                // Those that still wait were open with them before.
+                together = waiting.Count == 0 ? step.Together : [.. together, .. step.Together];
                 await OpenAsync(step.Open, byHand: false);
                 continue;
             }
@@ -152,7 +153,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
                     IReadOnlyList<Account> came = told ? back.Where(IsOpen).ToList() : step.Closed.Where(IsOpen).ToList();
                     problem = "";
                     // Not those that were removed from the list meanwhile.
-                    Show(here.Installed!, came, told ? closed : step.Closed.Where(a => !IsOpen(a) && rowOf(a) is not null).ToList(), its);
+                    // An update before it can have closed others, which still wait for the PC to be unlocked.
+                    Show(here.Installed!, came, told ? closed : closed.Where(IsWaiting).Concat(step.Closed).DistinctBy(a => a.DataDir).Where(a => !IsOpen(a) && rowOf(a) is not null).ToList(), its);
                     (told, toldOfStray) = (true, its is not null);
                     // Nobody would read it while the PC is locked. It is told with what opens afterwards.
                     if (Text.Length > 0 && !closed.Any(IsWaiting)) Told?.Invoke();

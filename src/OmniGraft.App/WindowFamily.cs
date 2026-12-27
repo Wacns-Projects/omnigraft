@@ -38,13 +38,34 @@ internal static class WindowFamily
     /// The window that has to be answered first, whichever of ours it belongs to: it can be used, and the one it was opened from can't. Or 0.
     public static nint InTheWay() => Seen().FirstOrDefault(w => HasTitle(w) && CanBeUsed(w) && GetWindow(w, 4) is not 0 and var owner && IsWindowVisible(owner) && !CanBeUsed(owner));
 
-    /// Those of this thread that can be seen, the highest first.
-    private static List<nint> Seen()
+    /// The one rule for bringing a window of ours to the front. While a dialog is open, only that can be used, so it always comes before the window that it blocks, whichever window it was
+    /// opened from. False when the dialog can't be found, because it went away with a window that is hidden.
+    public static bool BringForward(Window window)
+    {
+        var its = Handle(window);
+        if (CanBeUsed(its)) { window.Activate(); return true; }
+        if (Others(its).FirstOrDefault(CanBeUsed) is not 0 and var question) { Bring(question); return true; }
+        // It is in the taskbar with the window it was opened from.
+        if (InTheWay() is 0 && PutAway() is not 0 and var owner) ShowWindow(owner, 9 /* SW_RESTORE */);
+        if (InTheWay() is var dialog && dialog == 0) return false;
+        // This window was asked for, so it comes as well.
+        window.Activate();
+        Lift(its);
+        Bring(dialog);
+        return true;
+    }
+
+    /// The window in the taskbar that waits for an answer to its dialog. Or 0.
+    private static nint PutAway() => All().Where(w => HasTitle(w) && CanBeUsed(w)).Select(w => GetWindow(w, 4)).FirstOrDefault(o => o is not 0 && !CanBeUsed(o) && IsWindowVisible(o) && IsIconic(o));
+
+    /// Those of this thread, the highest first.
+    private static List<nint> All()
     {
         var found = new List<nint>();
-        EnumThreadWindows(GetCurrentThreadId(), (window, _) => { if (IsWindowVisible(window)) found.Add(window); return true; }, 0);
+        EnumThreadWindows(GetCurrentThreadId(), (window, _) => { found.Add(window); return true; }, 0);
         return found;
     }
+    private static List<nint> Seen() => All().FindAll(IsWindowVisible);
 
     private static bool HasTitle(nint window) { const int title = 0xC00000; return (GetWindowLong(window, -16) & title) == title; }
 
@@ -142,6 +163,7 @@ internal static class WindowFamily
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Rect rect);
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     private delegate bool Look(nint window, nint more);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] private static extern bool EnumThreadWindows(uint thread, Look look, nint more);
