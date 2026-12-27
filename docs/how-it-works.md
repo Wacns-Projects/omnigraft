@@ -563,6 +563,38 @@ Anthropic and OpenAI each have a public page that tells of faults. OmniGraft rea
 
 Google's public status pages cover only the edition of Antigravity for enterprises, so there is nothing to show for it.
 
+### Completing commands with Tab
+
+In PowerShell and in Git Bash, Tab can fill in the commands of `omnigraft`, their options, the apps, the names of accounts that fit the app before them, and tags. The Command Prompt can't do that.
+
+    omnigraft completion powershell
+    omnigraft completion bash
+
+Each prints one line for your profile, the file the shell reads when it starts, and the steps to put it there. **Settings > Windows and updates > Complete omnigraft with Tab** copies the one for PowerShell. OmniGraft
+never changes a profile. To undo it, delete the line, which ends in `# OmniGraft`. The line stays the same after an update.
+
+- **What the line does:** the first time you press Tab behind `omnigraft` in a window, it runs the `omnigraft` command of this PC, takes the function that completes the words from it, and uses that in this window from then on. So an update of OmniGraft also updates it, from the next window on.
+  Nothing comes from the internet and no file is written. The function comes as readable text: `omnigraft complete powershell load 1` shows it. If `omnigraft` is missing, fails or answers something else, the line does nothing, and the next Tab asks again.
+  On a PC whose administrator allows PowerShell only its constrained language, the line does nothing, and Tab offers files as it does without the line.
+  Only a program called `omnigraft` is asked: where it is just a function or an alias of your own, Tab completes nothing.
+- **Terminals have to find `omnigraft`** first: see [Short commands and project folders](#short-commands-and-project-folders). If they find another one, Tab asks that one, and Settings says so.
+- **In PowerShell** this opens your profile and makes its folder if there is none: `md (Split-Path $PROFILE) -Force; notepad $PROFILE`. Windows PowerShell 5.1 and PowerShell 7 each have a profile of their own.
+- **In Git Bash** it is the file `.bashrc` in your home folder: `notepad ~/.bashrc`. A new window reads it only through `.bash_profile`, `.bash_login` or `.profile`, the first of these that is there. Git Bash makes one that does if there is none. If yours is older and Tab does nothing, add `test -f ~/.bashrc && . ~/.bashrc` to it.
+- **Windows PowerShell 5.1 may refuse the profile.** PowerShell 7 needs nothing more. Version 5.1 reads a profile only when scripts are allowed, which they aren't at first on Windows, and then shows an error in each new window once there is a profile.
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` allows you, and nobody else on this PC, to run scripts made on it, and downloaded ones only when they are signed. `Set-ExecutionPolicy -Scope CurrentUser Undefined` undoes that.
+  It is your choice, and OmniGraft never changes it.
+- **Version 5.1 also doesn't ask** for options after only `-` or `--`: type one more letter, such as `--j`, or press Tab after a space, where options are offered too.
+- **It costs nothing until you press Tab.** A new terminal, also one that an agent opens, starts no program for the line. Each Tab behind `omnigraft` starts it once, and the first one twice.
+  It then reads only the lists of accounts and tags and whether names are hidden, and, after `omnigraft import`, the names of the files in the current folder. It asks no service and writes nothing. If a file is in use or can't be read, Tab offers less and says nothing.
+- **What you typed stays when nothing fits.** Tab completes only at the end of a word. Within one, behind a closing quote in Git Bash, or in a text with tabs or line breaks, it leaves the line alone. Where PowerShell would replace nothing, it takes no empty answer, so one space is added: between words, after a comma, and after the colon in `-name:value`. `omnigraft` has no option of that last kind.
+- **A tag is put in as one plain word**, whatever is in it, so that a `$`, a quote or a `;` can't start anything. Left out are tags with signs that can't be seen or that begin with `-`. PowerShell also leaves out those with a `"` or with a `\` at the end, as
+  Windows PowerShell hands them on changed. Git Bash leaves out those with a `/` that it could take for a path, such as `/client`, because it would hand on a Windows path instead, and after an open quote those that would need another one.
+  Names of accounts have only letters, digits, `-` and `_`.
+- **Options that the command would refuse** together with what is there already aren't offered.
+- **Files and folders** are completed by the shell itself, where a command takes one. After `omnigraft import`, files of the current folder stand beside `claude-graft` and `codex-switcher`. What follows an account in `omnigraft run` belongs to `claude`, `codex` or `agy`, so only files are offered there.
+  Conversations, models and limits aren't offered. Short commands such as `claude-work` aren't completed, as every word behind them belongs to those commands too.
+- **While names are hidden** in OmniGraft, Tab offers no name but `default`, and no tags.
+
 ### Limits in a terminal and in scripts
 
 Each time the app or the `omnigraft` command has read an account, it saves the answer in `checks\<app>-<code>.last.json`. So the command can show limits without
@@ -718,8 +750,9 @@ With names hidden:
 - The list of past notifications stays open and writes its lines anew, as does the strip after a click on a notification without details. The file of the list
   never has a name, whether names are hidden or not.
 - When an update waits for a short command that is running, OmniGraft says "A short command" and not which one.
+- Tab behind `omnigraft` in a terminal offers no names and no tags.
 - **What stays readable:** what is said in a conversation, what an agent did or asks you to allow, a name inside a longer word of a title, an account called
-  "a" or "i" in a title, files you save or export, `omnigraft` on the command line, what your own command for limits is told, and the
+  "a" or "i" in a title, files you save or export, what `omnigraft` prints on the command line, what your own command for limits is told, and the
   windows, shortcuts and taskbar buttons of the apps. A notification that Windows shows already stays as it is.
 
 If you had email addresses hidden before there were three choices, still only those are hidden. Version 0.7.4 and older know only that choice, so they show
