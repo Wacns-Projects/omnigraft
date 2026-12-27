@@ -137,6 +137,8 @@ public sealed class TabProfilesTests : IDisposable
         temp.File("{}", "pwsh", "powershell.config.json");
         Assert.NotNull(Problem());
         Assert.Null(Of(temp.Folder("WindowsApps")).Look().Shells[0].Problem);
+        // Nor where only a small program leads to it, as with Scoop.
+        Assert.Null(Of(temp.Folder("shims")).Look().Shells[0].Problem);
         temp.File("""{ "Microsoft.PowerShell:ExecutionPolicy": "RemoteSigned", "PowerShellPolicies": { "ScriptExecution": { "EnableScripts": false } } }""", "pwsh", "powershell.config.json");
         Assert.NotNull(Problem());
         temp.File("""{ "PowerShellPolicies": { "ScriptExecution": { "EnableScripts": true, "ExecutionPolicy": "RemoteSigned" } } }""", "pwsh", "powershell.config.json");
@@ -203,7 +205,12 @@ public sealed class TabProfilesTests : IDisposable
         using (new FileStream(seven, FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Throws<GraftException>(() => Uninstall(tabs));
         Assert.True(shorts.Tab);
-        // A list that can't be read any more.
+        // A list that can't be read any more. The switch takes the line out all the same.
+        Install();
+        File.WriteAllText(Path.Combine(store.Root, "short-commands.json"), "{");
+        Assert.Throws<GraftException>(() => tabs.Set(shorts, false));
+        Assert.False(File.Exists(seven));
+        File.Delete(Path.Combine(store.Root, "short-commands.json"));
         Install();
         File.WriteAllText(Path.Combine(store.Root, "short-commands.json"), "{");
         Uninstall(tabs);

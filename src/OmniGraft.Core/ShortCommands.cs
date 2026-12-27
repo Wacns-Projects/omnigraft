@@ -395,7 +395,7 @@ public sealed class ShortCommands(AccountStore store)
         internal set => store.Alone(() => { Write(Read() with { Tab = value }); return true; });
     }
 
-    internal bool CanRead { get { try { Read(); return true; } catch (GraftException) { return false; } } }
+    public bool CanRead { get { try { Read(); return true; } catch (GraftException) { return false; } } }
     /// Whether terminals find an omnigraft, ours or another. With a list that can't be read, only another one counts.
     internal bool IsStillFound => CanRead ? LookAtItself() is not { Word: "", Elsewhere: null } : Other(Itself, Searched) is not null;
 

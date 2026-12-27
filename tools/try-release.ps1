@@ -110,9 +110,14 @@ Wait-Installed $Version
 Test-Copy (Join-Path $installed 'current') $Version 'installed'
 
 # Only installing sets up Tab, and only where PowerShell reads a profile. It is tried in new windows, with the PATH that Windows has now.
-$profiles = foreach ($name in 'PowerShell', 'WindowsPowerShell') { Join-Path ([Environment]::GetFolderPath('MyDocuments')) "$name/Microsoft.PowerShell_profile.ps1" }
+# A new PowerShell says where its profile is: Windows still gives this one the made-up folders of the trial before.
+$profiles = foreach ($shell in 'pwsh', 'powershell') { (& $shell -NoProfile -NoLogo -Command '$PROFILE.CurrentUserCurrentHost' | Out-String).Trim() }
+if (@($profiles | Where-Object { $_ -and [IO.Path]::IsPathRooted($_) }).Count -ne 2) { throw "PowerShell says that its profiles are [$($profiles -join '] and [')]." }
 function Get-Lines([string]$File) { @(Get-Content $File -ErrorAction Ignore | Where-Object { $_ -like 'Register-ArgumentCompleter*omnigraft*# OmniGraft' }).Count }
-if ((Get-Lines $profiles[0]) -ne 1) { throw 'The installer did not set up Tab for PowerShell 7.' }
+if ((Get-Lines $profiles[0]) -ne 1) {
+    $its = Join-Path $env:USERPROFILE '.omnigraft'
+    throw "The installer did not set up Tab for PowerShell 7 in $($profiles[0]). For this script, Documents is '$([Environment]::GetFolderPath('MyDocuments'))'. Its list: $(Get-Content (Join-Path $its 'short-commands.json') -Raw -ErrorAction Ignore). PATH: $([Environment]::GetEnvironmentVariable('PATH', 'User')). Policies: $(pwsh -NoProfile -Command 'Get-ExecutionPolicy -List | Out-String')"
+}
 $env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
 $ask = "[Management.Automation.CommandCompletion]::CompleteInput('omnigraft comp', 14, `$null).CompletionMatches.CompletionText"
 foreach ($shell in @(@('pwsh', $profiles[0]), @('powershell', $profiles[1]))) {

@@ -99,8 +99,17 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
         if (profile.IsSigned) throw new GraftException($"The profile is signed, so nothing was changed: {file}");
         byte[] left = [.. profile.Mark, .. profile.Letters.GetBytes(text)];
         var same = old.AsSpan().CommonPrefixLength(left);
+        // What comes after the line moves up. Should the PC go off in the middle of that, the profile as it was is beside it.
+        var kept = same < left.Length && same < old.Length ? file + ".before-omnigraft" : null;
+        // One that is there already is from such a time, and the only good one.
+        if (kept is not null && File.Exists(kept)) kept = null;
+        if (kept is not null)
+            using (var copy = new FileStream(kept, FileMode.CreateNew, FileAccess.Write)) { copy.Write(old); copy.Flush(flushToDisk: true); }
         try { Write(left); }
         catch { Write(old); throw; }
+        if (kept is not null)
+            try { File.Delete(kept); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
 
         void Write(byte[] bytes)
         {
@@ -155,12 +164,12 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
     private string PolicyOfFive() => Rule(Ruled) ?? Chosen(false) ?? Chosen(true) ?? "Restricted";
     private string? Chosen(bool machine) => Known(registry(machine, Own, "ExecutionPolicy") as string);
 
-    /// The rules in its own file come after those of Windows, the PC's before the person's. Without any choice it runs no scripts, but each comes with one. That of the Store can't be read.
+    /// The rules in its own file come after those of Windows, the PC's before the person's. Without any choice it runs no scripts, but each comes with one. That of the Store, or of one that is started through another folder, isn't found.
     private string PolicyOfSeven()
     {
         if (new[] { true, false }.Any(m => registry(m, RuledSeven, "UseWindowsPowerShellPolicySetting") is 1) && Rule(Ruled) is { } windows) return windows;
         var (own, its) = (Configured(FolderOf(Seven)), Configured(newer ?? ""));
-        return Rule(RuledSeven) ?? its.Rule ?? own.Rule ?? own.Chosen ?? its.Chosen ?? (Path.GetFileName(newer) is "WindowsApps" ? "RemoteSigned" : "Restricted");
+        return Rule(RuledSeven) ?? its.Rule ?? own.Rule ?? own.Chosen ?? its.Chosen ?? (its.IsThere ? "Restricted" : "RemoteSigned");
     }
 
     private string? Rule(string key)
@@ -173,7 +182,7 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
     private static string? Known(string? policy) => new[] { "Restricted", "AllSigned", "RemoteSigned", "Unrestricted", "Bypass" }.FirstOrDefault(p => p.Equals(policy, StringComparison.OrdinalIgnoreCase))
         ?? (policy is null or "" || policy.Equals("Undefined", StringComparison.OrdinalIgnoreCase) ? null : policy);
 
-    private (string? Rule, string? Chosen) Configured(string folder)
+    private (string? Rule, string? Chosen, bool IsThere) Configured(string folder)
     {
         if (folder.Length == 0) return default;
         try
@@ -189,10 +198,10 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
                 { ValueKind: JsonValueKind.True } => Policy(In(ruled, "ExecutionPolicy")) ?? "Restricted",
                 _ => null,
             };
-            return (rule, Policy(In(read.RootElement, "Microsoft.PowerShell:ExecutionPolicy")));
+            return (rule, Policy(In(read.RootElement, "Microsoft.PowerShell:ExecutionPolicy")), true);
         }
         // PowerShell doesn't start with one that it can't read.
-        catch (JsonException) { return ("Restricted", null); }
+        catch (JsonException) { return ("Restricted", null, true); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return default; }
     }
 
@@ -211,8 +220,8 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
     {
         if (on) { AddAndNote(shorts); return; }
         // First, so that no installation adds it again wherever it could be taken out.
-        shorts.Tab = false;
-        Remove();
+        try { shorts.Tab = false; }
+        finally { Remove(); }
     }
 
     /// Also when it failed in one of two places.
