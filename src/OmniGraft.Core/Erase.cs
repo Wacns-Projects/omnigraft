@@ -148,7 +148,15 @@ public static partial class Erase
     {
         if (!Directory.Exists(store.Root)) return [];
         var (aside, went) = (Path.Combine(store.Root, Aside), false);
-        var left = store.Alone<IReadOnlyList<string>>(() =>
+        IReadOnlyList<string> left;
+        // Also when it stops before anything of it was moved here.
+        try { left = store.Alone(Go); }
+        catch (GraftException) { PutBackEarlier(); throw; }
+        // Outside of what puts them back, as they went.
+        if (went) watch.After(aside);
+        return left;
+
+        IReadOnlyList<string> Go()
         {
             // Whoever lost the list for a moment must not lose the folders in it.
             if (store.Saved().Count > 0) throw new GraftException("There are still accounts in the list, so nothing more was erased.");
@@ -174,16 +182,6 @@ public static partial class Erase
             {
                 foreach (var (from, to) in Enumerable.Reverse(moved))
                     PutBack(to, from);
-                // And what a start before this one had moved, when it was cut off.
-                if (Directory.Exists(aside))
-                    foreach (var item in new DirectoryInfo(aside).GetFileSystemInfos())
-                    {
-                        var own = Path.Combine(store.Root, item.Name);
-                        if (item is DirectoryInfo folder && Directory.Exists(own)) foreach (var part in folder.GetFileSystemInfos()) PutBack(part.FullName, Path.Combine(own, part.Name));
-                        else PutBack(item.FullName, own);
-                    }
-                foreach (var folder in Directory.Exists(aside) ? new DirectoryInfo(aside).GetDirectories().Append(new(aside)) : [])
-                    if (!folder.EnumerateFileSystemInfos().Any()) try { folder.Delete(); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { }
                 throw new GraftException($"OmniGraft’s own files couldn’t be put into the Recycle Bin, so they stay. What was erased before is in there. {e.Message}");
             }
             foreach (var folder in Enum.GetValues<Provider>().Select(p => Path.Combine(store.Root, "profiles", Providers.Key(p))).Append(Path.Combine(store.Root, "profiles")))
@@ -192,11 +190,6 @@ public static partial class Erase
             if (!Directory.Exists(Path.Combine(store.Root, "profiles"))) return stays;
             Files.WriteAtomic(Path.Combine(store.Root, "accounts.json"), "[]");
             return [.. stays, "profiles"];
-
-            static void PutBack(string from, string to)
-            {
-                if (Path.Exists(from) && !Path.Exists(to)) try { Files.Move(from, to); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            }
 
             void Take(FileSystemInfo item, string to)
             {
@@ -207,9 +200,28 @@ public static partial class Erase
                 Files.Move(item.FullName, target);
                 moved.Add((item.FullName, target));
             }
-        });
-        // Outside of what puts them back, as they went.
-        if (went) watch.After(aside);
-        return left;
+        }
+
+        // What a start before this one had moved, when it was cut off.
+        void PutBackEarlier()
+        {
+            if (!Directory.Exists(aside)) return;
+            try
+            {
+                foreach (var item in new DirectoryInfo(aside).GetFileSystemInfos())
+                {
+                    var own = Path.Combine(store.Root, item.Name);
+                    if (item is DirectoryInfo folder && Directory.Exists(own)) foreach (var part in folder.GetFileSystemInfos()) PutBack(part.FullName, Path.Combine(own, part.Name));
+                    else PutBack(item.FullName, own);
+                }
+                foreach (var folder in new DirectoryInfo(aside).GetDirectories().Append(new(aside))) if (!folder.EnumerateFileSystemInfos().Any()) folder.Delete();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+
+        static void PutBack(string from, string to)
+        {
+            if (Path.Exists(from) && !Path.Exists(to)) try { Files.Move(from, to); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 }

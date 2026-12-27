@@ -127,13 +127,19 @@ public static class Files
 
     /// The text of a file that WriteAtomic replaces, or null without one. For a moment Windows can say that a file isn't there while it is
     /// replaced, so one that was there before counts as gone only when it stays away for half a second.
-    public static string? ReadIfThere(string path, Encoding? encoding = null)
+    public static string? ReadIfThere(string path, Encoding? encoding = null) => ReadIfThere(path, encoding, FileShare.Read);
+
+    internal static string? ReadIfThere(string path, Encoding? encoding, FileShare share)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                var text = Retry(() => File.ReadAllText(path, encoding ?? Encoding.UTF8));
+                var text = Retry(() =>
+                {
+                    using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, share), encoding ?? Encoding.UTF8);
+                    return reader.ReadToEnd();
+                });
                 Seen[path] = true;
                 return text;
             }
@@ -165,7 +171,8 @@ public static class Files
     public static void WriteAtomic(string path, string text) => WriteAtomic(path, Encoding.UTF8.GetBytes(text));
 
     /// With isPrivate, other users of the PC can't read it, whatever the folder lets them.
-    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes, bool replace = true, bool isPrivate = false)
+    /// With isChecked, what is there stays when the new file can't be read back as it was written.
+    public static void WriteAtomic(string path, ReadOnlySpan<byte> bytes, bool replace = true, bool isPrivate = false, bool isChecked = false)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -180,6 +187,7 @@ public static class Files
                 // On the disk before the rename, or a power cut could leave an empty file.
                 file.Flush(flushToDisk: true);
             }
+            if (isChecked && !bytes.SequenceEqual(Retry(() => File.ReadAllBytes(temp)))) throw new InvalidDataException();
             Retry(() => { File.Move(temp, path, replace); return true; });
         }
         finally { File.Delete(temp); }

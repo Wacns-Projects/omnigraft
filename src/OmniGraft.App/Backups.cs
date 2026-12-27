@@ -15,10 +15,20 @@ internal sealed record MadeBackup(string File, DateTimeOffset Made)
     public bool IsAhead { get; init; }
     /// The last one before a file was found damaged. It stays until something is restored.
     public bool IsLastGood { get; init; }
+    /// The same for an earlier damage. The later one can lack what was lost then.
+    public bool IsKept { get; init; }
 }
 
 /// <summary>Files that were found damaged or missing, and the last backup from before.</summary>
-internal sealed record Damage(DateTimeOffset At, IReadOnlyList<string> Files, string? LastGood);
+internal sealed record Damage(DateTimeOffset At, IReadOnlyList<string> Files, string? LastGood)
+{
+    /// The last ones before earlier damages, when nothing was restored since.
+    public IReadOnlyList<string> Kept { get; init; } = [];
+    /// Missing ones that only the daily look noticed, which nobody sees. The next start says them. Null in a note of 0.7.19, which doesn't know.
+    public IReadOnlyList<string>? Unsaid { get; init; }
+    /// Those of Files that are there again. When one of them goes once more, that is another loss.
+    public IReadOnlyList<string> Back { get; init; } = [];
+}
 
 /// <summary>What can be undone: a restore or a reset, and when it was done.</summary>
 internal sealed record UndoOffer(NextKind Kind, DateTimeOffset At);
@@ -71,6 +81,7 @@ internal interface IBackups
 internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? clock = null) : IBackups
 {
     public const int Most = 7;
+    private const int MostKept = 3;
     private sealed record Next(string Id, NextKind Kind, bool Settings, bool Accounts, JsonObject? Backup, bool IsOfReset = false)
     {
         /// What was in the Recycle Bin of each drive when the accounts had gone.
@@ -93,7 +104,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     private string NextFile => Path.Combine(Folder, "next.json");
     private string UndoFile => Path.Combine(Folder, "undo.json");
     private string FoundFile => Path.Combine(Folder, "found damaged.json");
-    private const string SettingsName = "settings.json", ListName = "accounts.json";
+    private const string SettingsName = "settings.json", ListName = "accounts.json", TagsName = "tags.json", MarksName = "marks.json", DefaultsName = "defaults.json";
     /// Tests have no Recycle Bin.
     internal Func<AccountStore, int, int, EraseWork> Begin { get; init; } = (store, accounts, folders) => new(store, accounts, folders);
     internal Func<AccountStore, IReadOnlyDictionary<string, IReadOnlyList<string>>?, IReadOnlyList<string>> EraseRest { get; init; } = Erase.Rest;
@@ -113,10 +124,11 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     public IReadOnlyList<MadeBackup> Made()
     {
         if (!Directory.Exists(Folder)) return [];
-        var (good, today) = (Path.GetFileName(Found()?.LastGood), now().LocalDateTime.Date);
+        var (found, today) = (Found(), now().LocalDateTime.Date);
+        static bool Is(string file, string? name) => Path.GetFileName(file).Equals(Path.GetFileName(name), StringComparison.OrdinalIgnoreCase);
         return [.. Directory.EnumerateFiles(Folder).Select(f => (File: f, Name: OwnName().Match(Path.GetFileName(f)))).Where(f => f.Name.Success)
             .Select(f => DateTime.TryParseExact(f.Name.Groups[1].Value, NameOfTime, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var at)
-                ? new MadeBackup(f.File, at) { IsAhead = at.Date > today, IsLastGood = Path.GetFileName(f.File).Equals(good, StringComparison.OrdinalIgnoreCase) } : null)
+                ? new MadeBackup(f.File, at) { IsAhead = at.Date > today, IsLastGood = Is(f.File, found?.LastGood), IsKept = found?.Kept?.Any(k => Is(f.File, k)) == true } : null)
             .OfType<MadeBackup>().OrderBy(m => m.IsAhead).ThenByDescending(m => m.Made)];
     }
 
@@ -156,32 +168,39 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         var (made, today) = (Made(), now());
         if (Found() is { } found && found.At.LocalDateTime.Date == today.LocalDateTime.Date) throw new GraftException($"{Names(found.Files)} found damaged or missing today, so none is made until tomorrow.");
         Backup backup;
+        IReadOnlyList<string> missing = [];
         try
         {
-            if (Missing() is { Count: > 0 } missing) throw new DamagedException($"{Names(missing)} missing.", missing);
-            if (made.Any(m => m.Made.LocalDateTime.Date == today.LocalDateTime.Date)) return;
+            if ((missing = LookForMissing()).Count > 0) throw new DamagedException($"{Names(missing)} missing.", missing);
+            store.ForgetLostList();
+            if (made.Any(m => m.Made.LocalDateTime.Date == today.LocalDateTime.Date && Good(m.File) is not null)) return;
             backup = Now();
         }
-        catch (DamagedException e) { Note(e.Files); throw; }
+        catch (DamagedException e) { Note(e.Files, missing); store.ForgetLostList(); throw; }
         // As it would be read again, or a character that nobody sees would make each of them another one.
         if (made.FirstOrDefault(m => !m.IsAhead) is { } last && Good(last.File) is { } before && BackupFile.HaveSame(before, BackupFile.Of(BackupFile.ToJson(backup)))) return;
         BackupFile.Save(Path.Combine(Folder, today.LocalDateTime.ToString(NameOfTime, CultureInfo.InvariantCulture) + BackupFile.Ending), backup);
-        foreach (var old in Made().Skip(Most).Where(m => !m.IsLastGood)) File.Delete(old.File);
+        foreach (var old in Made().Skip(Most).Where(m => !m.IsLastGood && !m.IsKept)) File.Delete(old.File);
     }
 
     /// The last good backup stays then, however many poorer ones follow.
-    private void Note(IReadOnlyList<string> files)
+    /// <param name="unsaid">Those that the next start has to say.</param>
+    private void Note(IReadOnlyList<string> files, IReadOnlyList<string> unsaid)
     {
         var (was, made) = (Found(), Made().Select(m => (Its: m, Backup: Good(m.File))).Where(m => m.Backup is not null).ToList());
         var kept = was?.LastGood is { } name ? made.FirstOrDefault(m => Path.GetFileName(m.Its.File) == name).Backup : null;
-        // One that was made since shows that all was well again, so this is another damage. Otherwise it only goes on.
-        var since = made.FirstOrDefault(m => was is not null && !m.Its.IsAhead && m.Its.Made > was.At && (kept is null || !IsPoorer(m.Backup!, kept))).Its;
+        // One that was made since shows that these parts were well again, so this is another damage. Otherwise it only goes on.
+        var since = made.FirstOrDefault(m => was is not null && !m.Its.IsAhead && m.Its.Made > was.At && (kept is null || !IsPoorer(m.Backup!, kept, files))).Its;
+        // It says nothing about what was lost before, so the one from then stays too.
+        IReadOnlyList<string> earlier = since is null ? was?.Kept ?? [] : [.. new[] { was!.LastGood }.OfType<string>().Concat(was.Kept ?? []).Take(MostKept)];
+        unsaid = [.. (was?.Unsaid ?? []).Union(unsaid)];
         if (since is not null) was = null;
-        WriteOwn(FoundFile, new Damage(now(), [.. (was?.Files ?? []).Union(files)], was?.LastGood ?? Path.GetFileName((since ?? made.FirstOrDefault().Its)?.File)));
+        WriteOwn(FoundFile, new Damage(now(), [.. (was?.Files ?? []).Union(files)], was?.LastGood ?? Path.GetFileName((since ?? made.FirstOrDefault().Its)?.File)) { Kept = earlier, Unsaid = unsaid, Back = [.. (was?.Back ?? []).Except(files)] });
     }
 
-    /// Whether it has only what took the place of a lost file.
-    private static bool IsPoorer(Backup its, Backup than) => HasChoices(than) && !HasChoices(its) || HasAdded(than) && !HasAdded(its);
+    /// Whether it has only what took the place of one of these files.
+    private static bool IsPoorer(Backup its, Backup than, IReadOnlyList<string> files) =>
+        files.Contains(SettingsName) && HasChoices(than) && !HasChoices(its) || files.Any(f => f != SettingsName) && HasAdded(than) && !HasAdded(its);
     private static bool HasChoices(Backup? its) => SettingsBackup.Of(new(), []) is var original && its?.Settings.Any(s => original.ContainsKey(s.Key) && !JsonNode.DeepEquals(s.Value, original[s.Key])) == true;
     private static bool HasAdded(Backup? its) => its?.Accounts?.Any(a => !a.IsDefault) == true;
 
@@ -192,14 +211,53 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         catch (GraftException) { return null; }
     }
 
-    /// Files that were here and aren't any more. The original choices and an empty list would take their place unseen, and soon be in a backup. Nothing is missing at a first start.
-    private IReadOnlyList<string> Missing()
+    /// Files that were here and aren't any more, each only once: whoever doesn't want back what is gone goes on without it. The original choices and an empty list would take their place unseen, and soon be in a backup. Nothing is missing at a first start.
+    private IReadOnlyList<string> LookForMissing()
     {
         // A program that replaces one takes it away for a moment.
         bool IsGone(string name) { for (var n = 0; n < 10; n++, Thread.Sleep(20)) if (File.Exists(Path.Combine(store.Root, name))) return false; return true; }
-        var last = Made().Select(m => Good(m.File)).FirstOrDefault(b => b is not null);
-        return [.. HasChoices(last) && IsGone(SettingsName) ? [SettingsName] : Array.Empty<string>(),
-            .. (store.HasLostList || HasAdded(last)) && IsGone(ListName) ? [ListName] : Array.Empty<string>()];
+        var (newest, last) = Made().Select(m => (m, Good(m.File))).FirstOrDefault(m => m.Item2 is not null);
+        bool Had(Func<BackupAccount, bool> what) => last?.Accounts?.Any(what) == true;
+        var found = Found();
+        // A backup that was made since had it again.
+        bool IsKnown(string name) => found?.Files.Contains(name) == true && found.Back?.Contains(name) != true && !(newest is { IsAhead: false } && newest.Made > found.At);
+        var gone = new (string Name, bool WasHere)[]
+        {
+            (SettingsName, HasChoices(last)),
+            (ListName, store.HasLostList || HasAdded(last)),
+            (TagsName, Had(a => a.MoreTags is { Length: > 0 })),
+            (MarksName, Had(a => a.Initials is { Length: > 0 } || a.Colour is { Length: > 0 })),
+            (DefaultsName, Had(a => a.IsDefault && (a.Paused || (a.Group ?? a.Note ?? a.ReadFrom) is { Length: > 0 }))),
+        }.Where(f => f.WasHere && IsGone(f.Name)).Select(f => f.Name).ToList();
+        IReadOnlyList<string> lost = [.. gone.Union(store.WasListLost(HasAdded(last)) ? [ListName] : []).Where(f => !IsKnown(f))];
+        if (found is not null)
+        {
+            var its = found with { Unsaid = found.Unsaid ?? [.. found.Files.Where(gone.Contains)], Back = [.. found.Files.Where(f => !gone.Contains(f) && IsReadable(f))] };
+            if (found.Unsaid is null || !its.Back.SequenceEqual(found.Back ?? [])) TryNote(its);
+        }
+        return lost;
+    }
+
+    private bool IsReadable(string name)
+    {
+        if (!File.Exists(Path.Combine(store.Root, name))) return false;
+        try
+        {
+            if (name != SettingsName) return !store.Damaged().Contains(name);
+            SettingsNow(out var isDamaged, waits: false);
+            return !isDamaged;
+        }
+        catch (GraftException) { return false; }
+    }
+
+    /// Without it, something is only said once more.
+    private void TryNote(Damage its) { try { WriteOwn(FoundFile, its); } catch (GraftException) { } }
+
+    /// Whether the person put back what was missing.
+    private bool IsAsBefore()
+    {
+        try { return Found()?.LastGood is { } good && Good(Path.Combine(Folder, good)) is { } before && BackupFile.HaveSame(before, BackupFile.Of(BackupFile.ToJson(Now()))); }
+        catch (GraftException) { return false; }
     }
 
     /// The app would save the choices of the beginning over damaged ones, and they would soon be in a backup. Hands back what the person has to know.
@@ -211,9 +269,18 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         // Settings.Load waits for one that is held, and that is long enough.
         try { SettingsNow(out isDamaged, waits: false); } catch (GraftException) { }
         if (isDamaged) files = [.. files, SettingsName];
-        var missing = Missing();
-        if (files.Count + missing.Count == 0) return null;
-        Note([.. files, .. missing]);
+        var lost = LookForMissing();
+        // Before the note, as another damage could make a poorer backup the last good one.
+        var isAsBefore = Found()?.Unsaid is { Count: > 0 } && IsAsBefore();
+        if (files.Count + lost.Count > 0) Note([.. files, .. lost], []);
+        store.ForgetLostList();
+        var unsaid = Found()?.Unsaid ?? [];
+        if (Found() is { } noted && unsaid.Count > 0) TryNote(noted with { Unsaid = [] });
+        // What the daily look had noticed can be there again by now, put back or written anew.
+        List<string> again = [.. unsaid.Except(lost).Except(files).Where(f => File.Exists(Path.Combine(store.Root, f)))];
+        List<string> missing = [.. lost.Union(unsaid).Except(files).Except(again)];
+        if (isAsBefore) again = [];
+        if (files.Count + missing.Count + again.Count == 0) return null;
         var said = new List<string>();
         if (isDamaged)
         {
@@ -222,7 +289,12 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             said.Add($"{SettingsName} was damaged, so your choices are as at the beginning. It is kept with “damaged” in its name.");
         }
         if (missing.Contains(SettingsName)) said.Add($"{SettingsName} is missing, so your choices are as at the beginning.");
-        if (missing.Contains(ListName)) said.Add($"{ListName} is missing, so the accounts you added aren’t in the list.{(store.HasLostList ? " Their folders are still here." : "")}");
+        if (missing.Contains(ListName)) said.Add(!File.Exists(Path.Combine(store.Root, ListName)) ? $"{ListName} is missing, so the accounts you added aren’t in the list.{(store.HasLostList ? " Their folders are still here." : "")}"
+            : $"{ListName} was missing when the list was last changed, so the accounts from before aren’t in it.");
+        if (missing.Contains(TagsName)) said.Add($"{TagsName} is missing, so accounts with several tags have only their first one.");
+        if (missing.Contains(MarksName)) said.Add($"{MarksName} is missing, so the initials and colours you chose are gone.");
+        if (missing.Contains(DefaultsName)) said.Add($"{DefaultsName} is missing, so the tags, notes and pauses of the apps’ own accounts are gone.");
+        if (again.Count > 0) said.Add($"{Names(again)} missing for a while. Look whether everything is as it was.");
         // The page with the accounts says it of a damaged list.
         if (said.Count == 0) return null;
         return string.Join(" ", said) + (Found()?.LastGood is null ? "" : " You can restore the last backup from before.");
@@ -285,9 +357,8 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         EraseWork? work = null;
         try
         {
-            SendReadersAway();
-            // What was seen before the question can be over by now.
-            var now = LookAtErase();
+            // What was seen before the question can be over by now. This changes nothing, so nobody waits for it when OmniGraft closes.
+            var now = Task.Run(() => { SendReadersAway(); return LookAtErase(); }).WaitAsync(stop).GetAwaiter().GetResult();
             if (now.Blocks is [var first, ..]) throw new GraftException(first.Account is null ? first.Why : $"{HiddenNames.FullName(first.Account)}: {first.Why}");
             if (now.Accounts.Any(n => !accounts.Any(a => a.Provider == n.Provider && a.Created == n.Created && a.DataDir == n.DataDir)) || now.Left.Except(look.Left, StringComparer.OrdinalIgnoreCase).Any())
                 throw new GraftException("An account was added or removed meanwhile. Try again.");
@@ -346,10 +417,12 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         try
         {
             if (EraseWork.Mend(store) is not { } cut) return null;
-            if (cut.WasOver) return new(NextKind.Erase, cut.Problem is not null, cut.Problem ?? "What couldn’t be erased last time is back in its place.");
+            // Written anew each time, as it has a name in it.
+            Func<string> renamed = cut.Renamed is { } its ? () => $" There is a new account of the same name by now, so it is called {HiddenNames.FullName(its)}." : () => "";
+            if (cut.WasOver) return new(NextKind.Erase, cut.Problem is not null, () => (cut.Problem ?? "What couldn’t be erased last time is back in its place.") + renamed());
             var folders = cut.Folders == 0 ? "" : $"{(cut.Accounts > 0 ? " and " : "")}{cut.GoneFolders} of {(cut.Folders == 1 ? "1 folder" : $"{cut.Folders} folders")} of removed accounts";
             var went = cut.GoneAccounts + cut.GoneFolders == 0 ? "Nothing was erased." : $"{(cut.Accounts > 0 ? $"{cut.GoneAccounts} of {Accounts(cut.Accounts)}" : "")}{folders} went into the Recycle Bin. The rest and OmniGraft’s own files stay.";
-            return new(NextKind.Erase, true, $"OmniGraft was closed while it erased. {(cut is { Accounts: 0, Folders: 0, Problem: not null } ? "" : went + " ")}{(cut.Problem is { } why ? why + " " : "")}To go on, choose Erase again.");
+            return new(NextKind.Erase, true, () => $"OmniGraft was closed while it erased. {(cut is { Accounts: 0, Folders: 0, Problem: not null } ? "" : went + " ")}{(cut.Problem is { } why ? why + " " : "")}{(cut.Renamed is null ? "" : $"The account in hand is back.{renamed()} ")}To go on, choose Erase again.");
         }
         // It would stop every start.
         catch (Exception e) when (e is not OutOfMemoryException) { return new(NextKind.Erase, true, Problem.Describe(e, "OmniGraft was closed while it erased, and can’t tell what went.")); }
@@ -434,9 +507,10 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     /// What was found damaged was restored, so the backup from before it is one like any other again.
     private void Mended(Next next)
     {
+        if (next.Accounts) store.ForgetLostList();
         if (Found() is not { } found) return;
         var left = found.Files.Where(f => f == SettingsName ? !next.Settings : !next.Accounts).ToList();
-        if (left.Count > 0) WriteOwn(FoundFile, found with { Files = left }); else File.Delete(FoundFile);
+        if (left.Count > 0) WriteOwn(FoundFile, found with { Files = left, Unsaid = found.Unsaid?.Intersect(left).ToList() }); else File.Delete(FoundFile);
     }
 
     private static string Accounts(int count) => count == 1 ? "1 account" : $"{count} accounts";

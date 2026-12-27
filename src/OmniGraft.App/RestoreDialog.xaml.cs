@@ -28,7 +28,7 @@ internal partial class RestoreDialog : Window
         this.model = model;
         InitializeComponent();
         AskForFile = () => new Microsoft.Win32.OpenFileDialog { Title = "Open a backup", Filter = BackupBox.FileFilter } is var dialog && dialog.ShowDialog(this) == true ? dialog.FileName : null;
-        MadeChoice.ItemsSource = model.Made.Select(m => new Choice(m, Wording.Capital(model.TimeOf(m.Made)) + (m.IsLastGood ? ", before the damage" : ""))).ToList();
+        MadeChoice.ItemsSource = model.Made.Select(m => new Choice(m, Wording.Capital(model.TimeOf(m.Made)) + (m.IsLastGood ? ", before the damage" : m.IsKept ? ", before an earlier damage" : ""))).ToList();
         if (model.Made.Count > 0) MadeChoice.SelectedIndex = Math.Max(0, model.Made.ToList().FindIndex(m => m.IsLastGood));
         else (MadeChoice.Visibility, Status.Text) = (Visibility.Collapsed, "OmniGraft has made no backup by itself yet. Open one from a file.");
         Fit(model.Made.Count > 0 ? MadeChoice : FileButton);
@@ -114,7 +114,10 @@ internal partial class RestoreDialog : Window
         AccountsList.ItemsSource = lines.Select(l => new RestoreAccountLine(Called(l), Text(l))).Concat(ordered ? [new("Order of the accounts", "Goes back to what it was then.")] : Array.Empty<RestoreAccountLine>()).ToList();
         var damaged = accounts?.Damaged ?? [];
         var canDo = lines.Any(l => l.Kind is not RestoreKind.LeftOut) || ordered || damaged.Count > 0;
-        AccountsNote.Text = (damaged.Count > 0 ? $"Damaged here: {string.Join(", ", damaged)}. {(damaged.Count == 1 ? "It is" : "They are")} kept beside the new {(damaged.Count == 1 ? "one" : "ones")}. " : "") + (lines.Count == 0 && !ordered ? "All as in the backup already." : "");
+        // None of the lost accounts can come back, and yet the person can go on with a list again.
+        var isAnew = !canDo && accounts?.IsListMissing == true && lines.Count > 0;
+        canDo |= isAnew;
+        AccountsNote.Text = (damaged.Count > 0 ? $"Damaged here: {string.Join(", ", damaged)}. {(damaged.Count == 1 ? "It is" : "They are")} kept beside the new {(damaged.Count == 1 ? "one" : "ones")}. " : "") + (isAnew ? "The list of accounts is missing here, so a new one is begun." : lines.Count == 0 && !ordered ? "All as in the backup already." : "");
         AccountsNote.Visibility = AccountsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         (AccountsBox.IsEnabled, AccountsBox.IsChecked) = (canDo, canDo);
         var kept = accounts?.Kept switch { null or 0 => "Every", 1 => "1 account that isn’t in the backup, and every", var n => $"{n} accounts that aren’t in the backup, and every" };

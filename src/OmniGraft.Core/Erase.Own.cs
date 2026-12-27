@@ -12,7 +12,7 @@ public static partial class Erase
         ["history"] = $@"{App}-[0-9a-f]{{16}}\.jsonl", ["tokens"] = $@"{App}-[0-9a-f]{{16}}\.bin(\.damaged)?", ["checks"] = $@"({App}|sign-in)-[0-9a-f]{{16}}\.(txt|last\.json)",
         ["hooks"] = @"[0-9a-f]{16}(\.codex|\.say)?\.(json|backup)", ["speech"] = @"ggml-[\w.-]+\.bin(\.part)?", ["icons"] = $@"{App}-[a-z0-9_-]{{1,40}}\.ico", ["kept"] = $"{App}-[0-9a-f]{{16}}",
         ["deleted"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["exports"] = @"[0-9a-f]{12}(\.tmp|\.zip)?", ["short-commands-old"] = @"[0-9a-f]{32}\.exe",
-        [Backups] = @"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|found damaged\.json|taken back\.json|erasing\.json|(accounts|defaults|tags|marks) before erasing \d{8}-\d{6}\.json",
+        [Backups] = @"\d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|found damaged\.json|taken back\.json|erasing\.json|list was missing\.txt|(accounts|defaults|tags|marks) before erasing \d{8}-\d{6}\.json",
     }.ToDictionary(p => p.Key, p => new Regex($"^({p.Value})$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant), StringComparer.OrdinalIgnoreCase);
 
     /// Not finished when OmniGraft was cut off while it wrote.
@@ -22,14 +22,14 @@ public static partial class Erase
     /// <summary>Something directly in OmniGraft's folder. Takes is what goes: all of it at once, or what is known in it. Stays is what nobody here knows.</summary>
     private sealed record OwnPart(FileSystemInfo Item, IReadOnlyList<(FileSystemInfo Item, string To)> Takes, IReadOnlyList<string> Stays);
 
-    /// The accounts are looked at on their own, and the gate stays.
+    /// The accounts are looked at on their own, and the gates stay.
     private static List<OwnPart> Own(AccountStore store)
     {
         var (aside, parts) = (Path.Combine(store.Root, Aside), new List<OwnPart>());
         IReadOnlySet<string>? words = null;
         foreach (var item in new DirectoryInfo(store.Root).GetFileSystemInfos())
         {
-            if (item.Name.Equals(".lock", StringComparison.OrdinalIgnoreCase) || item is DirectoryInfo && item.Name.ToLowerInvariant() is "profiles" or "erased omnigraft files") continue;
+            if (item.Name.ToLowerInvariant() is ".lock" or AccountStore.OpeningLock || item is DirectoryInfo && item.Name.ToLowerInvariant() is "profiles" or "erased omnigraft files") continue;
             var isLink = item.Attributes.HasFlag(FileAttributes.ReparsePoint);
             if (item is DirectoryInfo folder && !isLink && (Inside.ContainsKey(item.Name) || item.Name.Equals(ShortCommands.FolderName, StringComparison.OrdinalIgnoreCase)))
             {

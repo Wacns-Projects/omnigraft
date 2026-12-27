@@ -38,6 +38,8 @@ public sealed record RestorePlan(IReadOnlyList<RestoreLine> Lines, int Kept, IRe
     public bool ChangesOrder { get; init; }
     /// Without a list that can be read, there is nothing to go back to.
     public bool CanUndo { get; init; } = true;
+    /// Then a restore begins a new one, also when it brings no account.
+    public bool IsListMissing { get; init; }
     /// The list as it will be. The folder of one that is added is only a guess.
     public IReadOnlyList<Account> After { get; init; } = [];
 }
@@ -112,7 +114,7 @@ public sealed partial class AccountStore
         return new RestorePlan([.. steps.Select(LineOf), .. found.Select(a => new RestoreLine(a.Provider, a.Name, RestoreKind.Found, []) { ComesPaused = true }), .. gone.Select(a => new RestoreLine(a.Provider, a.Name, RestoreKind.Leaves, []))],
             list.Except(found).Count(a => !steps.Any(s => s.Here == a)), damaged)
         {
-            ChangesOrder = !here.SequenceEqual(here.Order()), CanUndo = !isLost || !HasFolders() && !damaged.Contains("accounts.json"),
+            ChangesOrder = !here.SequenceEqual(here.Order()), IsListMissing = IsListMissing, CanUndo = !isLost || !HasFolders() && !damaged.Contains("accounts.json"),
             After = [.. list.Select(a => steps.FirstOrDefault(s => s.Here == a)?.After ?? a), .. steps.Where(s => s is { Here: null, After: not null })
                 .Select(s => s.Kind == RestoreKind.New ? s.After! with { DataDir = Path.Combine(Profiles, Providers.Key(s.Saved.App), s.After!.Name, "data") } : s.After!)],
         };
@@ -302,6 +304,16 @@ public sealed partial class AccountStore
             Files.WriteAtomic(Path.Combine(Root, Erase.Backups, $"{Path.GetFileNameWithoutExtension(file)} before erasing {now.UtcDateTime:yyyyMMdd-HHmmss}.json"), Files.Retry(() => File.ReadAllBytes(Path.Combine(Root, file))));
     }
 
-    /// Where it was, after its folder couldn't be erased.
-    internal void PutBack(Account account, int at) => Locked(list => { list.Insert(Math.Clamp(at, 0, list.Count), account); return true; });
+    /// Where it was, after its folder couldn't be erased. Under another name when a new account has its own by now.
+    /// <param name="was">Where its data was, when its folder has another name by now.</param>
+    internal Account PutBack(Account account, int at, string? was = null) => Locked(list =>
+    {
+        var name = account.Name;
+        for (var n = 2; list.Any(a => a.Provider == account.Provider && Named(a, name)); n++) name = $"{(account.Name.Length > 36 ? account.Name[..36] : account.Name)}-{n}";
+        var its = name == account.Name ? account : account with { Name = name, NameFromEmail = false };
+        list.Insert(Math.Clamp(at, 0, list.Count), its);
+        if (its.Name != account.Name || was is not null) new ProjectFolders(this).Renamed(its, was);
+        if (was is not null) new ShortCommands(this).Follow(its, was);
+        return its;
+    });
 }

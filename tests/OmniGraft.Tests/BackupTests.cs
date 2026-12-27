@@ -483,7 +483,7 @@ public sealed partial class BackupTests : IDisposable
         Files.CreateJunction(Path.Combine(store.Root, "exports"), temp.At("linked"));
 
         Assert.Equal(["exports", "my own notes.txt"], Rest().Order());
-        Assert.Equal([".lock", "backups", "exports", "my own notes.txt"], new DirectoryInfo(store.Root).GetFileSystemInfos().Select(i => i.Name).Where(n => n is not ".lock").Append(".lock").Order());
+        Assert.Equal([".lock", ".opening.lock", "backups", "exports", "my own notes.txt"], new DirectoryInfo(store.Root).GetFileSystemInfos().Select(i => i.Name).Where(n => n is not ".lock").Append(".lock").Order());
         Assert.Equal(["next.json"], new DirectoryInfo(Path.Combine(store.Root, "backups")).GetFiles().Select(f => f.Name));
         Assert.True(File.Exists(linked) && File.Exists(usual));
         Assert.Equal(3, binned.Count);
@@ -514,7 +514,7 @@ public sealed partial class BackupTests : IDisposable
         var named = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(@"\obj\") && !f.Contains(@"\bin\"))
             .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "Path\\.Combine\\((?:\\w+\\.)?(?:Default)?[rR]oot, \"([^\"]+)\"").Select(m => m.Groups[1].Value)).Distinct().ToList();
         Assert.Contains("kept", named);
-        Assert.Empty(named.Except(Erase.Items, StringComparer.OrdinalIgnoreCase).Except(["profiles", "backups", ".lock", "accounts.damaged.json"]));
+        Assert.Empty(named.Except(Erase.Items, StringComparer.OrdinalIgnoreCase).Except(["profiles", "backups", ".lock", AccountStore.OpeningLock, "accounts.damaged.json"]));
     }
 
     /// Windows deletes the oldest things in a full bin for good, so all of it has to fit at once, beside what the person has in there.

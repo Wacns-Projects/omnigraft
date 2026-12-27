@@ -128,12 +128,14 @@ public sealed class ProjectFolders(AccountStore store)
     }
 
     /// So that the right name is said once the account is gone. By the store, which has its turn already.
-    internal void Renamed(Account account)
+    /// <param name="was">Where its data was, when its folder has another name too.</param>
+    internal void Renamed(Account account, string? was = null)
     {
+        var before = was is null ? account : account with { DataDir = was };
         try
         {
             var all = Read();
-            if (all.Any(e => e.Is(account))) Write([.. all.Select(e => e.Is(account) ? e with { Name = account.Name } : e)]);
+            if (all.Any(e => e.Is(before))) Write([.. all.Select(e => e.Is(before) ? e with { Name = account.Name, Account = account.DataDir ?? "" } : e)]);
         }
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
     }

@@ -130,7 +130,7 @@ internal sealed class ChatsModel : Observable
     private bool amongHelpers;
     /// The search that is going on. One that was replaced must not change anything any more.
     private CancellationTokenSource? asked;
-    private string account = Every, view = Current, search = "", unread = "", unsearched = "", unfound = "", unsorted = "";
+    private string account = Every, view = Current, search = "", unread = "", unsearched = "", unfound = "", unsorted = "", away = "";
     /// The choices of which conversations show, besides a tag, which begins with #.
     internal const string Current = "", Pinned = "pinned", Hidden = "hidden", Copies = "copies", Deleted = "deleted";
     /// Those that were deleted here and can be restored.
@@ -391,7 +391,7 @@ internal sealed class ChatsModel : Observable
     /// Titles, folders and ids are matched at once, and the text only from this length on.
     private bool LooksInside => words.Sum(w => w.Length) >= ShortestSearch;
 
-    public string Problem => string.Join(" ", new[] { unfound, unsorted, unread, Unlisted, unsearched }.Where(t => t.Length > 0));
+    public string Problem => string.Join(" ", new[] { away, unfound, unsorted, unread, Unlisted, unsearched }.Where(t => t.Length > 0));
 
     /// The state begins with something that couldn't be read, which is worth a second line where there is little room.
     public bool IsIncomplete => !loading && !searching && !stopped && (words.Count > 0 ? Rows.Count > 0 && Missed.Length > 0 : view != Deleted && Listed().Any(l => l.Unreadable > 0));
@@ -447,8 +447,8 @@ internal sealed class ChatsModel : Observable
     /// For someone who comes back to the list. What they are looking for, or stopped looking for, isn't begun anew.
     public Task LoadIfOldAsync()
     {
-        if (!loaded || loading || searching || stopped || amongHelpers && words.Count > 0 || keeping || exporting) return Task.CompletedTask;
-        return (now() - read).Duration() >= IsOldAfter || HaveAccountsChanged() ? LoadAsync() : Task.CompletedTask;
+        if (!loaded && away.Length == 0 || loading || searching || stopped || amongHelpers && words.Count > 0 || keeping || exporting) return Task.CompletedTask;
+        return away.Length > 0 || (now() - read).Duration() >= IsOldAfter || HaveAccountsChanged() ? LoadAsync() : Task.CompletedTask;
     }
 
     private bool HaveAccountsChanged()
@@ -532,7 +532,7 @@ internal sealed class ChatsModel : Observable
     public async Task LoadAsync()
     {
         if (loading || closed.IsCancellationRequested) return;
-        (loading, listing, unfound) = (true, new(TaskCreationOptions.RunContinuationsAsynchronously), "");
+        (loading, listing, unfound, away) = (true, new(TaskCreationOptions.RunContinuationsAsynchronously), "", "");
         // The search begins again afterwards.
         asked?.Cancel();
         (asked, searching, stopped, unsearched) = (null, false, false, "");
@@ -572,7 +572,15 @@ internal sealed class ChatsModel : Observable
                 Show();
             }
         }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException)
+        {
+            if (cancel.IsCancellationRequested) return;
+            // Nothing is closing: erasing sent whoever reads in the folders away.
+            (loading, away) = (false, "OmniGraft is erasing its data, so the conversations weren’t read. Refresh when that is over.");
+            Show();
+            Changed(nameof(Problem));
+            return;
+        }
         finally { loading = false; listing.TrySetResult(); }
         try { deleted = await Task.Run(() => backend.DeletedChats(accounts), cancel); }
         catch (OperationCanceledException) { return; }

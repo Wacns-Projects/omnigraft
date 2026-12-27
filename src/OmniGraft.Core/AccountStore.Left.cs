@@ -11,17 +11,22 @@ public sealed partial class AccountStore
     public void RefuseToOpen(Account account)
     {
         if (account.IsDefault) return;
-        if (EraseWork.IsUnderWay(Root)) throw new GraftException("OmniGraft is erasing its data, so this account can’t be opened now. If OmniGraft isn’t open any more, open it once.");
+        if (EraseWork.IsUnderWay(Root)) throw new GraftException("OmniGraft is erasing its data, so this account can’t be opened now. If it isn’t, quit OmniGraft and open it again.");
         if (!IsListed(account)) throw new GraftException("This account isn’t in the list any more, so it wasn’t opened.");
     }
 
-    /// Makes its folder ready. Nobody takes the account off the list meanwhile.
+    /// Makes its folder ready. Nobody moves that away meanwhile, as whoever does takes the same gate for it. The gate of the list can be held for minutes while another account is deleted,
+    /// so only an account without its folder waits for that: it may be the one that goes.
     internal void Opening(Account account, Action prepare)
     {
         if (account.IsDefault) return;
         Directory.CreateDirectory(Root);
-        using var gate = Gate();
+        bool IsWhole() => Directory.Exists(account.DataDir) && Directory.Exists(account.HomeDir);
+        var isWhole = IsWhole();
+        using var gate = isWhole ? null : Gate();
+        using var opening = OpeningGate();
         RefuseToOpen(account);
+        if (isWhole && !IsWhole()) throw new GraftException("The folder of this account was just moved or deleted. Try again in a moment.");
         prepare();
     }
 
@@ -105,6 +110,7 @@ public sealed partial class AccountStore
         using (Gate())
         {
             if (!LeftNow().Any(f => Files.Same(f, folder))) throw new GraftException("This folder is gone, or an account uses it. Nothing was deleted.");
+            using var opening = OpeningGate();
             if (last?.Invoke() is { } why) throw new GraftException(why);
             for (var n = 1; Path.Exists(aside = $"{folder}.{n}"); n++) { }
             notes?.Invoke(aside, []);
