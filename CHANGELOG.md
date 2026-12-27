@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.17
+
+- When Claude updates itself while your PC is locked, the accounts it closed open again within seconds after you unlock it. Until now they stayed closed until you chose **Open again**, and no notification said so if OmniGraft's window was open.
+
 ## 0.7.16
 
 - Let Tab complete `omnigraft` in PowerShell and Git Bash: commands, options, apps, names of accounts and tags. It needs one line in your profile, which you copy under **Settings > Windows and updates > Complete omnigraft with Tab** or get from `omnigraft completion powershell` or `omnigraft completion bash`. OmniGraft doesn't change your profile, and new terminals start no slower: the line loads the rest from the `omnigraft` command at the first Tab. While names are hidden, Tab offers none of them.

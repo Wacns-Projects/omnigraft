@@ -69,6 +69,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.14 | Your choice of updates | Done |
 | 0.7.15 | Finding what is wrong | Done |
 | 0.7.16 | Less to type | Done |
+| 0.7.17 | Back after an update | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -521,6 +522,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.7.16: Less to type
 
 - [x] **Help with typing commands**: Tab completes the commands of `omnigraft`, their options, and the names of accounts and tags, in PowerShell and Git Bash. It needs one line in your profile, which you add yourself.
+
+## 0.7.17: Back after an update
+
+- [x] **Reopen accounts after an update that came while the PC was locked**: The accounts that an update of Claude closed open again within seconds after you unlock the PC, and OmniGraft says so.
 
 ## 0.5: Claude extras
 
