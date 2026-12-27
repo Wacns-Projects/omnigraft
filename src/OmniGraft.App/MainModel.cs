@@ -667,7 +667,8 @@ internal sealed partial class MainModel : Observable
 
     public Task UpdateAsync() => UpdateAsync(null);
     /// <param name="press">Of the notification, which has a way to cancel all of it.</param>
-    private async Task UpdateAsync(UpdatePress? press)
+    /// <param name="gently">Asked for in a terminal: nothing at all of OmniGraft is ended for it, as nobody sees what that would be.</param>
+    private async Task UpdateAsync(UpdatePress? press, bool gently = false)
     {
         var cancel = press?.Cancel ?? default;
         if (updating || checking || newVersion is not { } version || IsSkipped(version)) return;
@@ -699,12 +700,19 @@ internal sealed partial class MainModel : Observable
             // Whoever chose Quit meanwhile wants it closed, not started again.
             if (Several.IsQuitting) return;
             cancel.ThrowIfCancellationRequested();
+            if (gently)
+            {
+                if (await StillBusyAsync() is { } busy) throw new GraftException(busy);
+                // Only after that wait, as a session can begin during it.
+                if (await Task.Run(() => backend.IsCommandInUse)) throw new StillRunsException("OmniGraft");
+                if (WhyBusy() is { } why) throw new GraftException(why);
+            }
             // From here on it can't be cancelled any more.
             press?.Begins();
             RememberInstalling(version);
             // Asked for in a notification, it comes back by the clock, as it was.
             var (withWindow, minimized) = (HasWindow(), WaitsInTaskbar());
-            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(withWindow, minimized: minimized); });
+            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(withWindow, byItself: gently, minimized: minimized); });
             // Waiting for a command to end can take seconds.
             if (!withWindow && HasWindow()) backend.ComeBackWithWindow();
             Log(new(LogEvent.UpdateInstalled));

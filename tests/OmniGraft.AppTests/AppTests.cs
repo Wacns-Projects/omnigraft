@@ -1670,7 +1670,7 @@ public class AppTests
     [InlineData("""{"Assets":3}""", null)]
     [InlineData("""[]""", null)]
     [InlineData("<html>", null)]
-    public void The_newest_version_is_read_from_the_file_of_the_release(string file, string? newest) => Assert.Equal(newest, Updates.Newest(file));
+    public void The_newest_version_is_read_from_the_file_of_the_release(string file, string? newest) => Assert.Equal(newest, Releases.Newest(file));
 
     [Fact]
     public async Task A_check_that_fails_is_tried_again_and_a_good_one_waits()

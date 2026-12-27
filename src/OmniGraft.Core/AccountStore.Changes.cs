@@ -39,6 +39,14 @@ public sealed partial class AccountStore
         if (!now.IsDefault && !IsSame(now, shown)) throw new GraftException($"'{shown.Name}' is another account now. Nothing was changed.");
     }
 
+    /// The account as it is saved now, or a refusal when its name belongs to another one.
+    public Account Now(Account shown)
+    {
+        var now = Find(shown.Provider, shown.Name);
+        RefuseIfAnother(now, shown);
+        return now;
+    }
+
     /// Saves what the person made of an account as it was shown to them. What they left as it was stays as it is saved now. Null for tags leaves them all.
     public Account Describe(Account shown, IReadOnlyList<string>? tags, string? note, bool paused, string? readFrom) => Edit(shown.Provider, shown.Name, now =>
     {
@@ -55,13 +63,22 @@ public sealed partial class AccountStore
     });
 
     /// Hands the tags as they are saved now to the change. Throws when they can't be read.
-    public Account ChangeTags(Provider provider, string name, Func<IReadOnlyList<string>, IReadOnlyList<string>> change) => Edit(provider, name, now => Tagged(now, change));
+    /// <param name="shown">The account as it was shown, when it has to be that one.</param>
+    public Account ChangeTags(Provider provider, string name, Func<IReadOnlyList<string>, IReadOnlyList<string>> change, Account? shown = null) => Edit(provider, name, now =>
+    {
+        if (shown is not null) RefuseIfAnother(now, shown);
+        return Tagged(now, change);
+    });
 
-    public Account ChangeNote(Provider provider, string name, string? note)
+    public Account ChangeNote(Provider provider, string name, string? note, Account? shown = null)
     {
         // Rather than cut it, as nobody would see that here.
         if (ChatNote.Tidy(note ?? "", int.MaxValue).Length > LongestNote) throw new GraftException($"A note has at most {LongestNote} characters. Nothing was changed.");
-        return Edit(provider, name, now => now with { Note = Tidy(note, LongestNote) });
+        return Edit(provider, name, now =>
+        {
+            if (shown is not null) RefuseIfAnother(now, shown);
+            return now with { Note = Tidy(note, LongestNote) };
+        });
     }
 
     public const int LongestNote = 200;

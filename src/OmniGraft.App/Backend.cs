@@ -260,6 +260,8 @@ internal partial interface IBackend
     void DropUpdate();
     /// Whether the omnigraft command runs in a terminal or a session, which would be cut off.
     bool IsCommandInUse { get; }
+    /// The same without these processes, which asked for an update and end by themselves.
+    bool IsCommandInUseBut(IReadOnlyList<int> these) => IsCommandInUse;
     /// Comes back with its window or without one. By itself, it ends nothing of the person's, whatever that is.
     /// <param name="minimized">Without the window, but with its button in the taskbar, as it was.</param>
     void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false);
@@ -576,13 +578,14 @@ internal sealed partial class LiveBackend : IBackend
 
     private readonly Updates updates = new(shorts: () => new ShortCommands(new(AccountStore.DefaultRoot)).Running());
     public Task<string?> FindUpdate() => updates.FindAsync();
-    public Task<string?> NewestVersion() => Updates.NewestAsync();
+    public Task<string?> NewestVersion() => Releases.NewestAsync();
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => ServiceStatus.ReadAsync(app, cancel, throwsOffline: true);
     public bool Metered => Updates.IsMetered();
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
     public bool HasUpdate() => updates.HasDownload();
     public void DropUpdate() => updates.Drop();
-    public bool IsCommandInUse => updates.IsInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared) || Updates.OthersRun(AppContext.BaseDirectory);
+    public bool IsCommandInUse => IsCommandInUseBut([]);
+    public bool IsCommandInUseBut(IReadOnlyList<int> these) => updates.IsInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared, p => !these.Contains(p)) || Updates.OthersRun(AppContext.BaseDirectory);
     public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false)
     {
         var returns = ComesBack.Of(store.Root);

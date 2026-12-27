@@ -82,10 +82,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.26 | Tab ready after installing | Done |
 | 0.7.27 | Updates while minimized | Done |
 | 0.7.28 | Your colours | Done |
+| 0.7.29 | All of it in a terminal | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 10 |
+| 0.8 | The app itself | 8 |
 | 0.8.1 | Kimi and Grok | 10 |
 | 0.8.2 | Closer looks at limits and sessions | 15 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -612,6 +613,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Window background**: Choose what Windows gives every app, see-through, one colour, or a picture of your own. A picture is shown pale or dim so that text can be read, and OmniGraft keeps a small copy.
 - [x] **Custom styling by a theme file**: Instead of style rules, which could hide a warning or run something, a theme file names two colours and nothing else.
 
+## 0.7.29: All of it in a terminal
+
+- [x] **Commands for settings and updates**: `omnigraft settings` lists, shows and changes about 60 of the choices in Settings, also while the window is open, which uses them at once. `omnigraft update` looks for a new version, and `omnigraft update install` has the open app install it. Both work in older consoles. Lists, levels for each account, sounds, fonts, screens, keys, dictation and programs of your own are still chosen in the window.
+- [x] **Full-screen terminal view**: `omnigraft screen` shows the accounts with their limits and the settings on one screen, for the keyboard: open, close, add, rename, tag, move, read again, change a setting, hide names, update. It says which entries share one account's limits. Removing, importing, exporting, signing in to a command, sessions and tokens stay commands of their own.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -696,8 +702,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
-- [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
-- [ ] **Full-screen terminal view**: Manage everything with the keyboard on a screen inside the terminal.
 - [ ] **A forgotten window doesn’t hold back updates**: Says why an update waits, and lets it install when the window has long been left behind others.
 
 ## 0.8.1: Kimi and Grok

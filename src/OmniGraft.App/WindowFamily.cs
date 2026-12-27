@@ -28,9 +28,10 @@ internal static class WindowFamily
 
     /// Whether a restart would take a window from the person, wherever it is now: also a dialog or a page that was put away with the window it belongs to.
     /// Minimized, the main window itself comes back so.
-    public static bool AnyOpen(Window main, Window panel) => All().Any(handle => (HwndSource.FromHwnd(handle)?.RootVisual as Window) switch
+    public static bool AnyOpen(Window main, Window panel, bool butMain = false) => All().Any(handle => (HwndSource.FromHwnd(handle)?.RootVisual as Window) switch
     {
         null => HasTitle(handle) && (IsWindowVisible(handle) || IsPutAway(handle)),
+        var its when butMain && (its == main || its == panel) => false,
         var its when its == main && its.WindowState == WindowState.Minimized => false,
         // These are only hidden when they are closed, and kept for the next time.
         var its when its == main || its == panel || its is DictationBar => its.IsVisible,

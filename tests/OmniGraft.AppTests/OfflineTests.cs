@@ -19,7 +19,7 @@ public sealed class OfflineTests
     {
         Assert.Empty(Connections.OfItself(Its));
         var (all, stoppable) = Connections.Clients(Its);
-        Assert.Equal(["SpeechModels.DownloadAsync", "UpdateDownloads.CreateHttpClient", "Updates.cctor"], all);
+        Assert.Equal(["SpeechModels.DownloadAsync", "UpdateDownloads.CreateHttpClient"], all);
         Assert.Equal(all, stoppable);
     }
 

@@ -14,7 +14,7 @@ public sealed class InternetPlacesTests
     {
         Assert.All(Connections.OfItself(Core), c => Assert.StartsWith("Internet.", c));
         var (all, stoppable) = Connections.Clients(Core);
-        Assert.Equal(["HealthSources.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
+        Assert.Equal(["HealthSources.cctor", "Releases.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
         Assert.Equal(all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")), stoppable);
         Assert.Empty(Connections.OfItself(typeof(WatchView).Assembly));
         Assert.Empty(Connections.Clients(typeof(WatchView).Assembly).All);

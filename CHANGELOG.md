@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.29
+
+- `omnigraft settings` lists, shows and changes about 60 settings from a terminal, also in older consoles. An open OmniGraft uses the change at once.
+- `omnigraft update` looks for a new version, and `omnigraft update install` has the open OmniGraft install it. It never ends a session in a terminal for that, and installs nothing while something is under way or a dialog is open in the window.
+- `omnigraft screen` shows your accounts, their limits and the settings on one full screen in the terminal, for the keyboard: open, close, add, rename, tag, move, read again, change a setting, hide names and update. It says which of them share one account's limits.
+- Tab completes the settings and their values.
+
 ## 0.7.28
 
 - Colour schemes under Settings > Look: Sea, Forest, Dusk, Sand and Slate, each with a light and a dark look. All windows follow at once.

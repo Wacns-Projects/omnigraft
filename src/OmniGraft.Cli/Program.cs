@@ -92,7 +92,7 @@ static async Task<int> Dispatch(string[] args)
     switch (command)
     {
         case "--version" or "-v" or "version":
-            Console.WriteLine("omnigraft " + Assembly.GetExecutingAssembly().GetName().Version!.ToString(3));
+            Console.WriteLine("omnigraft " + OwnVersion());
             return 0;
         case "list": return List(Read(rest, "omnigraft list [--json]", 0, 0, "--json"));
         case "add": return Add(Read(rest, "omnigraft add <app> <name>", 2, 2));
@@ -146,6 +146,11 @@ static async Task<int> Dispatch(string[] args)
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "commands": return ShowCommands(Read(rest, "omnigraft commands [--json]", 0, 0, "--json"));
         case "completion": return ShowCompletion(Read(rest, Completion.Usage, 1, 1));
+        case "screen":
+            Read(rest, ScreenView.Usage, 0, 0);
+            return await ScreenView.RunAsync(AccountStore.DefaultRoot, OwnVersion(), FindLauncher());
+        case "settings": return Settings(Read(rest, SettingsView.Usage, 0, 2, "--yes", "--json"));
+        case "update": return await Update(Read(rest, UpdateView.Usage, 0, 1, "--yes", "--json"));
         case "doctor": return Doctor(Read(rest, "omnigraft doctor [--names]", 0, 0, "--names").Has("--names"));
         default: throw new UsageError($"There is no command called '{args[0]}'.");
     }
@@ -645,6 +650,46 @@ static void RefuseIfOpen(Account account)
 {
     if (Running.Find(account) is not null)
         throw new GraftException($"{Title(account)} is open. Quit it first, then remove it.");
+}
+
+static string OwnVersion() => Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
+
+/// For what can be confirmed in advance with --yes.
+static Func<string, bool> Asker(bool yes, string todo) => about =>
+{
+    Console.WriteLine(about);
+    if (yes) return true;
+    if (Console.IsInputRedirected) throw new GraftException($"There is nobody here to confirm this, so nothing was changed. Add --yes to {todo} without asking.");
+    Console.Write($"Type yes to {todo}: ");
+    return Console.ReadLine()?.Trim().Equals("yes", StringComparison.OrdinalIgnoreCase) == true;
+};
+
+static int Settings(Input input)
+{
+    var root = Store().Root;
+    if (input.Words is [var name, var value])
+    {
+        if (input.Has("--json")) throw new UsageError($"--json only shows settings. Usage: {SettingsView.Usage}");
+        return Say(SettingsView.Change(root, name, value, OwnVersion(), Asker(input.Has("--yes"), "change it")));
+    }
+    if (input.Has("--yes")) throw new UsageError($"--yes is for changing a setting. Usage: {SettingsView.Usage}");
+    var own = SettingsFile.Look(root);
+    if (input.Has("--json")) { WriteJson(SettingsView.Json(own, input.Words.FirstOrDefault())); return 0; }
+    return Say(input.Words is [var one] ? SettingsView.Show(own, one) : SettingsView.List(own));
+}
+
+static async Task<int> Update(Input input)
+{
+    if (input.Words is [var word] && !word.Equals("install", StringComparison.OrdinalIgnoreCase)) throw new UsageError($"Usage: {UpdateView.Usage}");
+    var install = input.Words.Length > 0;
+    if (install && input.Has("--json") || !install && input.Has("--yes")) throw new UsageError($"Usage: {UpdateView.Usage}");
+    if (input.Has("--json"))
+    {
+        var newest = await UpdateView.FindAsync(Releases.NewestAsync);
+        WriteJson(new { version = OwnVersion(), newest, isNewer = Releases.IsNewer(newest, OwnVersion()) });
+        return 0;
+    }
+    return Say(await UpdateView.RunAsync(install, OwnVersion(), Releases.NewestAsync, Asker(input.Has("--yes"), "install it"), ask => UpdateView.AskApp(Store().Root, ask)));
 }
 
 static bool Confirm()

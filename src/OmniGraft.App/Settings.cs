@@ -241,7 +241,7 @@ internal sealed partial class Settings
     internal static Settings From(JsonObject saved)
     {
         var settings = new Settings();
-        UpToDate(saved);
+        SettingsFile.UpToDate(saved);
         // One by one, so that a choice from another version costs only itself.
         foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
             try
@@ -326,5 +326,5 @@ internal sealed partial class Settings
 
     internal JsonObject ToJson() => WithOffline((JsonObject)JsonSerializer.SerializeToNode(this, Json)!);
 
-    internal static string PathIn(string root) => Path.Combine(root, "settings.json");
+    internal static string PathIn(string root) => SettingsFile.PathIn(root);
 }
