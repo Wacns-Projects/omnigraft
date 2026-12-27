@@ -36,7 +36,7 @@ internal partial class AgentsPage : AppPage
         Root.SizeChanged += (_, _) => Fit();
         model.PropertyChanged += (_, e) => { if (e.PropertyName is nameof(AgentsModel.Selected) or nameof(AgentsModel.EmptyText)) Fit(); };
         Fit();
-        timer.Tick += async (_, _) => { if (IsVisible && Host is { WindowState: not WindowState.Minimized }) await model.LookAsync(); };
+        timer.Tick += async (_, _) => { if (!model.IsLooking && IsVisible && Host is { WindowState: not WindowState.Minimized }) await model.LookAsync(); };
         // The answer to a choice. What changes later by itself, with every agent that begins or ends, must not take the place of a newer message.
         // When Windows refuses, the choice changes a second time, and only the last one is answered.
         var choices = 0;

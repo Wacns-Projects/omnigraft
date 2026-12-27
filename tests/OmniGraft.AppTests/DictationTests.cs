@@ -95,6 +95,7 @@ public sealed class DictationTests : IDisposable
 
     public DictationTests()
     {
+        SynchronizationContext.SetSynchronizationContext(new OneThread());
         look = n => { if (n == 10) desk.Down.Clear(); };
         // A file of the right length counts as there, because only a checked one gets the name.
         using var file = File.Create(Path.Combine(folder, SpeechModel.All[0].File));
