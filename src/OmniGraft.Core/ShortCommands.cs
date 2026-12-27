@@ -42,6 +42,8 @@ public sealed class ShortCommands(AccountStore store)
         public bool IsUnwanted { get; init; }
         /// The installer made it known, and the window hasn't said so yet.
         public bool IsNews { get; init; }
+        /// The line for Tab in the profiles of PowerShell: true once we added it, false when the person doesn't want it.
+        public bool? Tab { get; init; }
         public Saved Without(Entry entry) => this with { Commands = [.. Commands.Where(e => e != entry)] };
     }
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -60,7 +62,7 @@ public sealed class ShortCommands(AccountStore store)
     /// Whether the list says no more than what the installer writes: no account's command, and no choice of a person.
     internal static bool IsOnlyOfInstaller(string list)
     {
-        try { return JsonSerializer.Deserialize<Saved>(File.ReadAllText(list), Json) is { IsUnwanted: false, Commands: [{ IsItself: true }], Aside.Count: 0 }; }
+        try { return JsonSerializer.Deserialize<Saved>(File.ReadAllText(list), Json) is { IsUnwanted: false, Tab: not false, Commands: [{ IsItself: true }], Aside.Count: 0 }; }
         catch (Exception e) when (e is JsonException or NullReferenceException) { return false; }
     }
 
@@ -385,6 +387,17 @@ public sealed class ShortCommands(AccountStore store)
         store.Alone(() => { Write(Read() with { IsNews = true }); return true; });
         return true;
     }
+
+    /// What TabProfiles notes about the line for Tab. It stands here, as the installer decides about both.
+    public bool? Tab
+    {
+        get => Read().Tab;
+        internal set => store.Alone(() => { Write(Read() with { Tab = value }); return true; });
+    }
+
+    internal bool CanRead { get { try { Read(); return true; } catch (GraftException) { return false; } } }
+    /// Whether terminals find an omnigraft, ours or another. With a list that can't be read, only another one counts.
+    internal bool IsStillFound => CanRead ? LookAtItself() is not { Word: "", Elsewhere: null } : Other(Itself, Searched) is not null;
 
     /// True once after the installer made omnigraft known, for the window to say it.
     public bool TakeNews() => File.Exists(Place) && store.Alone(() =>

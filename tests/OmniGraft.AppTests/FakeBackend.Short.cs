@@ -37,6 +37,10 @@ internal sealed partial class FakeBackend
     public List<bool> ItselfSet { get; } = [];
     public void SetItselfShort(bool on) { if (ShortProblem is { } e) throw e; ItselfSet.Add(on); HasItself = on; if (on && IsMended) ItselfProblem = null; }
     public void AddShortsToPath() { if (ShortProblem is { } e) throw e; IsInPath = true; }
+    public TabLook TabIs { get; set; } = new([new("PowerShell 7", false, null)], true);
+    public Exception? TabProblem { get; set; }
+    public TabLook Tab() => TabIs;
+    public void SetTab(bool on) { if (TabProblem is { } e) throw e; TabIs = TabIs with { IsOurs = on, Shells = [.. TabIs.Shells.Select(s => s with { HasLine = on && s.Problem is null })] }; }
     public List<ProjectFolder> Tied { get; } = [];
     public Exception? ProjectsProblem { get; set; }
     public IReadOnlyList<ProjectFolder> Projects() => ProjectsProblem is { } e ? throw e : Tied;

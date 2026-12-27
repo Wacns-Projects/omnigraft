@@ -4,7 +4,7 @@ using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
-/// The line that lets Tab complete omnigraft. The person puts it into their profile, as OmniGraft changes no profile.
+/// Whether Tab completes omnigraft in PowerShell. The installer turns it on, and here is where it can be turned off. The line can also be copied, for a profile that OmniGraft leaves alone.
 internal partial class SettingsPage
 {
     /// Replaced by tests, which must leave the clipboard alone.
@@ -17,6 +17,7 @@ internal partial class SettingsPage
     internal async Task LookForOmniGraftAsync()
     {
         (copied, hasCopied) = ("", false);
+        await ShowTabAsync();
         try
         {
             var look = await model.ItselfShortAsync();
@@ -33,6 +34,43 @@ internal partial class SettingsPage
         // Where the word is added says what is wrong.
         catch (Exception e) { inTheWay = ""; ShowNoWord(Problem.Describe(e, "Whether terminals find omnigraft couldn’t be read.")); }
         ShowTabState();
+    }
+
+    private async Task ShowTabAsync()
+    {
+        try
+        {
+            var look = await model.TabAsync();
+            var can = look.CanSet && look.Shells.Any(s => s.HasLine || s.Problem is null);
+            (TabSwitch.IsChecked, TabSwitch.IsEnabled) = (look.IsOn, can);
+            var usable = look.Shells.Where(s => s.Problem is null && (s.HasLine || !look.IsOn)).Select(s => s.Name).ToList();
+            TabLine.Note = $"Tab then fills in commands, options and names of accounts{(usable.Count > 0 ? $" in {string.Join(" and ", usable)}" : " in PowerShell")}. "
+                + (look is { CanSet: true, Shells.Count: 0 } ? "Windows names no Documents folder, where PowerShell keeps your profile." : look.CanSet ? "This keeps one line in your profile, the file PowerShell reads when it starts. The installer turns it on." : "This copy of OmniGraft has a folder of its own, so it leaves your profile alone.")
+                + string.Concat(look.Shells.Select(s => s switch
+                {
+                    { HasLine: true, Problem: { } problem } => $"\nThe line is there for {s.Name}, but {problem}.",
+                    { Problem: { } problem } => $"\nNot in {s.Name}: {problem}.",
+                    { HasLine: false } when look.IsOn => $"\nNot in {s.Name} yet: turn this off and on again.",
+                    _ => "",
+                }));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            TabSwitch.IsEnabled = false;
+            TabLine.Note = Problem.Describe(e, "Your PowerShell profile couldn’t be read.");
+        }
+    }
+
+    private async void ChangeTab(object sender, RoutedEventArgs e) => await ChangeTabAsync(TabSwitch.IsChecked == true);
+
+    internal async Task ChangeTabAsync(bool on)
+    {
+        TabSwitch.IsEnabled = false;
+        var problem = await model.SetTabAsync(on);
+        await ShowTabAsync();
+        (copied, hasCopied) = (problem ?? (on ? "Done. Open a new terminal to use it." : "Done. New terminals don’t complete omnigraft any more."), false);
+        ShowTabState();
+        MainWindow.Announce(TabState);
     }
 
     private void ShowTabState()

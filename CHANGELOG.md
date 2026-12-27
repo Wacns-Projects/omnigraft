@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.26
+
+- Tab completes `omnigraft` in PowerShell right after installing. The installer adds one line to your PowerShell profile, where PowerShell reads one, and OmniGraft says so. An update doesn't add it: there, one switch under Settings > Windows and updates does.
+- The same switch takes the line out again, and so does uninstalling. Nothing else in the profile is changed, and once you took it away, no installation adds it again.
+
 ## 0.7.25
 
 - A setup guide on the first start: it finds which apps are installed and signed in, and shows what is still missing, above your accounts. Close it at any time. Settings > How to use OmniGraft shows it again. It also comes after you erased everything.

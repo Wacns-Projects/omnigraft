@@ -103,6 +103,25 @@ Stop-App
     Write-Host "Removed after $attempt seconds."
 }
 
+# As for a person: with OMNIGRAFT_HOME it would leave their profile alone.
+$env:OMNIGRAFT_HOME = $null
 Invoke-Program (Join-Path $Release "OmniGraft-$Version-win-x64-Setup.exe") @('--silent')
 Wait-Installed $Version
 Test-Copy (Join-Path $installed 'current') $Version 'installed'
+
+# Only installing sets up Tab, and only where PowerShell reads a profile. It is tried in new windows, with the PATH that Windows has now.
+$profiles = foreach ($name in 'PowerShell', 'WindowsPowerShell') { Join-Path ([Environment]::GetFolderPath('MyDocuments')) "$name/Microsoft.PowerShell_profile.ps1" }
+function Get-Lines([string]$File) { @(Get-Content $File -ErrorAction Ignore | Where-Object { $_ -like 'Register-ArgumentCompleter*omnigraft*# OmniGraft' }).Count }
+if ((Get-Lines $profiles[0]) -ne 1) { throw 'The installer did not set up Tab for PowerShell 7.' }
+$env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
+$ask = "[Management.Automation.CommandCompletion]::CompleteInput('omnigraft comp', 14, `$null).CompletionMatches.CompletionText"
+foreach ($shell in @(@('pwsh', $profiles[0]), @('powershell', $profiles[1]))) {
+    if ((Get-Lines $shell[1]) -eq 0) { Write-Host "Nothing was added for $($shell[0])."; continue }
+    $said = (& $shell[0] -NoLogo -Command $ask 2>&1 | Out-String).Trim()
+    if ($said -ne 'completion') { throw "Tab in $($shell[0]) offers '$said'." }
+    Write-Host "Tab works in $($shell[0])."
+}
+Stop-App
+Invoke-Program $update @('--silent', 'uninstall')
+foreach ($file in $profiles) { if (Get-Lines $file) { throw "Uninstalling left the line for Tab in $file." } }
+Write-Host 'Uninstalling took the line for Tab out.'

@@ -17,8 +17,14 @@ internal sealed partial class MainModel
     {
         try { if (!await Task.Run(backend.TakeShortNews)) return; }
         catch (Exception e) when (e is not OutOfMemoryException) { return; }
-        Say("You can type omnigraft in every new terminal. The installer added its folder to your PATH. To take it out, turn it off in Settings, under Windows and updates.");
+        var tab = false;
+        try { tab = await Task.Run(backend.Tab) is { IsOn: true, IsOurs: true }; }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        Say(tab ? "You can type omnigraft in every new terminal, and Tab completes it in PowerShell. The installer added its folder to your PATH and one line to your PowerShell profile. To take either out, turn it off in Settings, under Windows and updates."
+            : "You can type omnigraft in every new terminal. The installer added its folder to your PATH. To take it out, turn it off in Settings, under Windows and updates.");
     }
+    public Task<TabLook> TabAsync() => Task.Run(backend.Tab);
+    public Task<string?> SetTabAsync(bool on) => TryAsync(() => backend.SetTab(on), "Your PowerShell profile couldn’t be changed.");
 
     /// With the names of the other accounts that it was tied to until now.
     public async Task<(string? Problem, IReadOnlyList<string> From)> TieProjectAsync(AccountRow row, string folder)
