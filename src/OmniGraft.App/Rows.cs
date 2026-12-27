@@ -112,7 +112,16 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// It can be from before the names were hidden.
     private string ShownProblem => Shown(Problem);
     private static string Shown(string problem) => HiddenNames.Said(problem, "Usage couldn’t be read.");
-    public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
+    public bool UsageFailed
+    {
+        get => usageFailed;
+        set
+        {
+            // Otherwise the next failure would bring back a reason from before a reading that worked.
+            if (!value) (IsUnpaid, Refused) = (false, null);
+            Set(ref usageFailed, value);
+        }
+    }
     /// What the last reading failed with. A reading that works ends it.
     public bool IsUnpaid { get => usageFailed && field; set; }
     /// Why the service doesn't let its limits be read. A wait that comes after it doesn't change that.

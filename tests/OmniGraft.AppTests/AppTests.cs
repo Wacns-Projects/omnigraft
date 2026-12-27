@@ -783,6 +783,16 @@ public class AppTests
         backend.UsageProblem = null;
         await model.RefreshOneAsync(row);
         Assert.NotEqual("Payment overdue", row.Badge);
+        // It has been paid, so a wait later on says nothing about the payment, and no longer holds the account back.
+        clock.Now += TimeSpan.FromMinutes(10);
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromMinutes(5));
+        await model.RefreshOneAsync(row);
+        Assert.NotEqual("Payment overdue", row.Badge);
+        Assert.Contains("too many", row.UsageNote);
+        backend.Reads.Clear();
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshDueAsync();
+        Assert.Contains("work", backend.Reads);
     }
 
     [Fact]
