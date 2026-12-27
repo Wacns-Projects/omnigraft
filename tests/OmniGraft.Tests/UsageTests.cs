@@ -666,6 +666,18 @@ public sealed class UsageTests : IDisposable
     }
 
     [Fact]
+    public async Task ClaudeSaysThatThePaymentIsOverdue()
+    {
+        static string Refusal(string code) => """{"type":"error","error":{"type":"permission_error","message":"For you@example.com.","details":{"error_code":"CODE"}}}""".Replace("CODE", code);
+        WriteCommandLineLogin("cli-token", 60);
+        Assert.Contains("overdue", (await Assert.ThrowsAsync<UnpaidException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, Refusal("subscription_past_due"))))).Message);
+        // Any other reason is only named, and only when it is a plain code.
+        Assert.Contains("(error 403, something_else)", (await Assert.ThrowsAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, Refusal("something_else"))))).Message);
+        foreach (var body in new[] { Refusal("you@example.com"), Refusal(""), "[]", "", """{"error":"subscription_past_due"}""" })
+            Assert.Contains("(error 403).", (await Assert.ThrowsAsync<GraftException>(() => ReadClaude(new Web(HttpStatusCode.Forbidden, body)))).Message);
+    }
+
+    [Fact]
     public async Task Claude_out_of_reach_or_slow_is_reported()
     {
         WriteCommandLineLogin("cli-token", 60);

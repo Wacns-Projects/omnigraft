@@ -73,6 +73,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.18 | Pages beside each other | Done |
 | 0.7.19 | Backup and a fresh start | Done |
 | 0.7.20 | Your numbers and your font | Done |
+| 0.7.21 | Overdue payments | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -547,6 +548,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Number format**: Choose how numbers and currency are written, whatever Windows has. Typed numbers are read the same way, and unclear ones are asked about.
 - [x] **Fonts and spacing**: Change the font of the window and the space between its lines.
 - [x] **Steadier backups and erasing**: Every missing file of the account list is noticed, the last good backups from before several damages stay, and what erasing had to leave goes back to its place.
+
+## 0.7.21: Overdue payments
+
+- [x] **Payment overdue**: A Claude account whose subscription hasn't been paid says so, with where to pay, instead of an error number.
 
 ## 0.5: Claude extras
 

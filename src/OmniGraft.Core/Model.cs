@@ -128,6 +128,9 @@ public sealed class DamagedException(string message, params IReadOnlyList<string
     public IReadOnlyList<string> Files => files;
 }
 
+/// <summary>The service says that this account's subscription hasn't been paid.</summary>
+public sealed class UnpaidException(string message) : GraftException(message);
+
 /// <summary>The service wants no more questions for a while. Wait is null when it didn't say how long.</summary>
 public sealed class BusyException(string message, TimeSpan? wait) : GraftException(message)
 {

@@ -304,6 +304,8 @@ They can't read the saved logins.
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
   sign-in unless you chose the other. The choice counts for the command too.
+  When Claude answers that the payment is overdue (`subscription_past_due`), the account says so. Of any other refusal with
+  error 403 only the short code is shown, never its sentence.
 - **ChatGPT:** starts `codex app-server` as the account and asks it. It uses
   the newest `codex` that the ChatGPT app keeps in `%LOCALAPPDATA%\OpenAI\Codex\bin`, then the one inside the app, then
   one you installed. Without the app, the one you installed goes first. Terminals and `omnigraft run` prefer the one you installed. Until when a plan is

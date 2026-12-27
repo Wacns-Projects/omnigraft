@@ -113,6 +113,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     private string ShownProblem => Shown(Problem);
     private static string Shown(string problem) => HiddenNames.Said(problem, "Usage couldn’t be read.");
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
+    /// What the last reading failed with. A reading that works ends it.
+    public bool IsUnpaid { get => usageFailed && field; set; }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
     /// What to expect: when a limit runs out, and resets that are saved up.
@@ -335,10 +337,10 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool LineSaysMost { get; set { if (field != value) { field = value; Changed(""); } } }
     private string StandingText => standing switch
     {
-        Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Use soon", Standing.MostLeft => "Most left", _ => "",
+        Standing.Unpaid => "Payment overdue", Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Use soon", Standing.MostLeft => "Most left", _ => "",
     };
     public string? BadgeHelp => standing == Standing.ResetsSoon && Badge.Length > 0 ? "A longer limit resets within a day, and a good part of it is still unused" : null;
-    public bool IsUrgent => standing is Standing.UsedUp or Standing.Low;
+    public bool IsUrgent => standing is Standing.Unpaid or Standing.UsedUp or Standing.Low;
 
     public Layout Layout { get => layout; set { if (layout != value) { (layout, unfolded) = (value, false); Changed(""); } } }
     public bool CanFold => layout == Layout.Lines || layout == Layout.FoldPlenty && HasPlenty;
