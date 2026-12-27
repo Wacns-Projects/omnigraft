@@ -1,36 +1,127 @@
 # OmniGraft
 
-**Keep your work and personal Claude, ChatGPT and Antigravity accounts open side by side on one Windows PC.**
+[![CI](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/Wacns-Projects/omnigraft)](https://github.com/Wacns-Projects/omnigraft/releases/latest)
+[![Downloads by people](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWacns-Projects%2Fomnigraft%2Fnumbers%2Fdownloads.json)](docs/how-it-works.md#how-downloads-are-counted)
+[![Stars](https://img.shields.io/github/stars/Wacns-Projects/omnigraft?style=flat&label=stars&color=blue)](https://github.com/Wacns-Projects/omnigraft/stargazers)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
-Each account has its own window, its own sign-in and its own taskbar button, so you don't sign out and in to change account.
-Free and open source, with no server and no analytics.
-
-### [Download for Windows](https://github.com/Wacns-Projects/omnigraft/releases/latest)
-
-Windows 10 or 11, 64-bit. Choose the file that ends in `Setup.exe`. It isn't code-signed, so [Windows warns about it](#install).
+**Use several Claude, ChatGPT/Codex and Antigravity accounts on one Windows PC, side by
+side.** Each account has its own window and its own data, so you don't sign out and in to
+change account. OmniGraft also shows how much of each account's limits is left.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
   <img src="docs/images/window-light.png" alt="The OmniGraft window, with its menu at the left and a list of example accounts, grouped by app, with what each has left">
 </picture>
 
-- **Several accounts at once.** Open the normal desktop apps, or the `claude`, `codex` and `agy` commands, as the account you choose.
-- **One place for three services.** Search the past conversations of all three. For Claude Code and Codex, also see which sessions wait for you and what the tokens would cost.
-- **Nothing goes to us.** You need no OmniGraft account. [Privacy](#privacy) lists what it reads and what it connects to.
-
 > [!IMPORTANT]
-> OmniGraft is an early version, and signing in to extra accounts is [still being tested](#project-status). It is unofficial:
-> not affiliated with or endorsed by Anthropic, OpenAI or Google. Use it only with accounts that are yours, and follow each
+> OmniGraft is unofficial. It is not affiliated with or endorsed by Anthropic,
+> OpenAI or Google. Use it only with accounts that are yours, and follow each
 > provider's terms.
 
 [Install](#install) · [Quick start](#quick-start) · [Limits](#limits) · [Privacy](#privacy) ·
 [Roadmap](ROADMAP.md) · [Troubleshooting](docs/troubleshooting.md)
 
-[![CI](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/Wacns-Projects/omnigraft)](https://github.com/Wacns-Projects/omnigraft/releases/latest)
-[![Downloads by people](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWacns-Projects%2Fomnigraft%2Fnumbers%2Fdownloads.json)](docs/how-it-works.md#how-downloads-are-counted)
-[![Stars](https://img.shields.io/github/stars/Wacns-Projects/omnigraft?style=flat&label=stars&color=blue)](https://github.com/Wacns-Projects/omnigraft/stargazers)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+## Features
+
+**Accounts**
+- Open the desktop apps as any of your accounts, with several open at once.
+- Run the `claude`, `codex` and `agy` commands as an account you choose.
+- Give each extra account its own taskbar button, icon, Start menu entry and desktop shortcut.
+- Give accounts tags and notes, drag them into your own order and search.
+- Choose several accounts to open, close, restart, refresh, tag or remove them together.
+- Keep your own list of plans with their prices and renewal dates, and see the next 12 months.
+- Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
+- Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.
+
+**Usage**
+- See what is left of each limit and when it resets, where the service reports it.
+- See each account's plan, and when a limit would run out at your current pace.
+- Open a limit to see more about it, such as how long it runs and what it covers.
+- Sort and filter accounts, and show them as a list, single lines or cards.
+- See how each limit went over the last hours, days or weeks, with its resets, and save it as a
+  spreadsheet file.
+- Choose which apps and limits to show and in what order, keep some limits at the top, and choose how
+  often they are read.
+- See credits and extra spending, where Claude or ChatGPT reports them.
+- Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
+- Check every limit from a small panel near the clock, also with a shortcut key of your choice, or keep a small window with them on screen.
+- Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
+- See when Anthropic or OpenAI reports a fault, with a link to its status page.
+- Be told when a limit is low, used up or back, at levels you choose for each account, or when you use it too fast.
+- Hold notifications back in quiet hours, choose their sound, or run a program of your own.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
+  <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with the example accounts sorted by app and what is left of each limit">
+</picture>
+
+**Usage and cost**
+- Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
+  and open a chat to see each reply.
+- Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
+- See the tokens used since each limit last reset.
+- Compare the estimated cost of the last 30 days with the plan prices you typed in.
+- Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
+- See a year of activity at a glance, with your streaks of days in a row.
+- Look at today, the last 7 or 30 days, all time or your own dates, and at only some
+  models or projects.
+- See what they would cost through the API, how much came from the cache and how that
+  compares with the period before. Correct a price, match a model's name
+  or show costs in another currency at a rate you type.
+- Save the figures as a spreadsheet file.
+- Erase all counts and stop counting whenever you like.
+- Make a picture of a period or a year to share, without names, emails or projects.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
+  <img src="docs/images/tokens-light.png" width="800" alt="The page Usage and cost with example figures: the estimated price, tokens and budget, a chart of the days split by app, and where the use went">
+</picture>
+
+**Updates of Claude**
+- See which version of Claude is installed.
+- Have your accounts opened again when Claude updated itself and closed them.
+
+**The commands**
+- Find every copy of `claude`, `codex` and `agy` on the PC, see which one Windows uses, and update it in a terminal.
+
+**The web**
+- Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
+
+**Conversations**
+- List the past conversations of Claude Code, Codex and Antigravity on this PC in one list, by date, project or app.
+- Search their titles, folders and text across all accounts, and open one at the place that was found.
+- Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
+- Resume a conversation in a terminal as the account whose folder holds it, also in another folder, or copy the command that does it.
+- Copy a link to a conversation or to one step in it, which opens it in OmniGraft again. `omnigraft chat` does the same from a terminal.
+- See which sessions of Claude Code and Codex are working, have finished or wait for you, with their last steps, and go to their window.
+- Keep the PC from going to sleep while they work, or for some hours.
+- Be told when one waits for you, has finished or does something risky.
+- Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text.
+- Delete conversations of Claude and ChatGPT from this PC, and bring them back.
+  Apart from that, OmniGraft never changes a conversation.
+- Copy a conversation to another account of the same app, or take it to another PC in a file.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">
+  <img src="docs/images/conversations-light.png" width="800" alt="The page Conversations, listing example conversations by date, each with its account and time">
+</picture>
+
+**Working agents**
+- See which sessions of Claude Code and Codex work, have finished or wait for you, and go to their window.
+- Be told when one waits or finishes, or does something you want to know of, such as opening a file with keys.
+- Allow, deny or answer what Claude Code asks in a small window, without going to its own. Off until you turn it on.
+- Send a message to a session of Codex or Claude Code that is open in a terminal. Drop a file on the session to hand it over. For Claude Code all of this is off until you turn it on.
+- Keep the PC awake while they work.
+
+**Dictation** (new, off until you turn it on)
+- Hold a key, speak and let go, and the words are typed where the cursor is. Speech is recognised on your PC, after you download a speech model once.
+  It was tried only with English computer voices so far, not with people or a microphone.
+
+The account you already use in each app is listed as `default`. OmniGraft can open it, but
+does not move, change or remove it. Only if you choose to answer Claude Code in OmniGraft for that account too, or to
+send messages to its sessions, an entry for each is added to its settings, after asking.
 
 ## Project status
 
@@ -138,106 +229,6 @@ letters, digits, `-` and `_`.
 | `omnigraft doctor [--names]` | Checks what is installed, looks for problems and says what to do about them. Names of accounts and your user folder show only with `--names` |
 | `omnigraft completion powershell` | Prints the line for your profile that lets Tab complete commands, options and accounts |
 | `omnigraft help` | Shows every command and option |
-
-## Features
-
-**Accounts**
-- Open the desktop apps as any of your accounts, with several open at once.
-- Run the `claude`, `codex` and `agy` commands as an account you choose.
-- Give each extra account its own taskbar button, icon, Start menu entry and desktop shortcut.
-- Give accounts tags and notes, drag them into your own order and search.
-- Choose several accounts to open, close, restart, refresh, tag or remove them together.
-- Keep your own list of plans with their prices and renewal dates, and see the next 12 months.
-- Bring in profiles from Claude Graft and accounts from Codex Account Switcher.
-- Move accounts to another PC in a file, with ChatGPT logins behind a password if you want them.
-
-**Usage**
-- See what is left of each limit and when it resets, where the service reports it.
-- See each account's plan, and when a limit would run out at your current pace.
-- Open a limit to see more about it, such as how long it runs and what it covers.
-- Sort and filter accounts, and show them as a list, single lines or cards.
-- See how each limit went over the last hours, days or weeks, with its resets, and save it as a
-  spreadsheet file.
-- Choose which apps and limits to show and in what order, keep some limits at the top, and choose how
-  often they are read.
-- See credits and extra spending, where Claude or ChatGPT reports them.
-- Show the limits of Claude sign-ins that other tools keep in folders of their own, without changing them.
-- Check every limit from a small panel near the clock, also with a shortcut key of your choice, or keep a small window with them on screen.
-- Keep the limits open in a terminal, show them at the bottom of Claude Code or `agy`, and let a script ask whether enough is left.
-- See when Anthropic or OpenAI reports a fault, with a link to its status page.
-- Be told when a limit is low, used up or back, at levels you choose for each account, or when you use it too fast.
-- Hold notifications back in quiet hours, choose their sound, or run a program of your own.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel-dark.png">
-  <img src="docs/images/panel-light.png" width="470" alt="The panel near the clock, with the example accounts sorted by app and what is left of each limit">
-</picture>
-
-**Usage and cost**
-- Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
-  and open a chat to see each reply.
-- Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
-- See the tokens used since each limit last reset.
-- Compare the estimated cost of the last 30 days with the plan prices you typed in.
-- Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
-- See a year of activity at a glance, with your streaks of days in a row.
-- Look at today, the last 7 or 30 days, all time or your own dates, and at only some
-  models or projects.
-- See what they would cost through the API, how much came from the cache and how that
-  compares with the period before. Correct a price, match a model's name
-  or show costs in another currency at a rate you type.
-- Save the figures as a spreadsheet file.
-- Erase all counts and stop counting whenever you like.
-- Make a picture of a period or a year to share, without names, emails or projects.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/tokens-dark.png">
-  <img src="docs/images/tokens-light.png" width="800" alt="The page Usage and cost with example figures: the estimated price, tokens and budget, a chart of the days split by app, and where the use went">
-</picture>
-
-**Updates of Claude**
-- See which version of Claude is installed.
-- Have your accounts opened again when Claude updated itself and closed them.
-
-**The commands**
-- Find every copy of `claude`, `codex` and `agy` on the PC, see which one Windows uses, and update it in a terminal.
-
-**The web**
-- Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
-
-**Conversations**
-- List the past conversations of Claude Code, Codex and Antigravity on this PC in one list, by date, project or app.
-- Search their titles, folders and text across all accounts, and open one at the place that was found.
-- Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
-- Resume a conversation in a terminal as the account whose folder holds it, also in another folder, or copy the command that does it.
-- Copy a link to a conversation or to one step in it, which opens it in OmniGraft again. `omnigraft chat` does the same from a terminal.
-- See which sessions of Claude Code and Codex are working, have finished or wait for you, with their last steps, and go to their window.
-- Keep the PC from going to sleep while they work, or for some hours.
-- Be told when one waits for you, has finished or does something risky.
-- Save a conversation as a web page or text, chosen steps as a picture, or copy steps as text.
-- Delete conversations of Claude and ChatGPT from this PC, and bring them back.
-  Apart from that, OmniGraft never changes a conversation.
-- Copy a conversation to another account of the same app, or take it to another PC in a file.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/conversations-dark.png">
-  <img src="docs/images/conversations-light.png" width="800" alt="The page Conversations, listing example conversations by date, each with its account and time">
-</picture>
-
-**Working agents**
-- See which sessions of Claude Code and Codex work, have finished or wait for you, and go to their window.
-- Be told when one waits or finishes, or does something you want to know of, such as opening a file with keys.
-- Allow, deny or answer what Claude Code asks in a small window, without going to its own. Off until you turn it on.
-- Send a message to a session of Codex or Claude Code that is open in a terminal. Drop a file on the session to hand it over. For Claude Code all of this is off until you turn it on.
-- Keep the PC awake while they work.
-
-**Dictation** (new, off until you turn it on)
-- Hold a key, speak and let go, and the words are typed where the cursor is. Speech is recognised on your PC, after you download a speech model once.
-  It was tried only with English computer voices so far, not with people or a microphone.
-
-The account you already use in each app is listed as `default`. OmniGraft can open it, but
-does not move, change or remove it. Only if you choose to answer Claude Code in OmniGraft for that account too, or to
-send messages to its sessions, an entry for each is added to its settings, after asking.
 
 ## What each account keeps to itself
 
