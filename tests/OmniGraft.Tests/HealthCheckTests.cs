@@ -261,6 +261,21 @@ public sealed class HealthCheckTests : IDisposable
         Assert.Equal("{ broken", File.ReadAllText(temp.At("own", "settings.json")));
     }
 
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("null")]
+    [InlineData("3")]
+    public async Task Settings_that_are_JSON_but_no_settings_are_not_called_fine(string text)
+    {
+        // OmniGraft starts with the original settings then, as with a broken file.
+        temp.File(text, "own", "settings.json");
+        // A list belongs in this one.
+        temp.File("[]", "own", "tags.json");
+        var found = Assert.Single(await Wrong(Pc()));
+        Assert.Equal((HealthLevel.NeedsYou, "OmniGraft's settings can't be read"), (found.Level, found.Title));
+        Assert.Contains("copy that file first", found.Meaning);
+    }
+
     [Fact]
     public async Task Terminal_options_that_cannot_be_read_need_the_person_as_no_account_starts_there()
     {

@@ -231,13 +231,14 @@ public static class HealthCheck
 
     private enum Unread { No, Damaged, Held, Denied, Failed }
 
-    private static Unread Look(string file)
+    private static Unread Look(string file, bool isObject)
     {
+        void Read() { if (StrictJson.Read(file, 1 << 24).ValueKind != JsonValueKind.Object && isObject) throw new JsonException(); }
         try
         {
             // One that is only half written is whole a moment later.
-            try { StrictJson.Read(file, 1 << 24); }
-            catch (Exception e) when (StrictJson.IsDamage(e)) { Thread.Sleep(300); StrictJson.Read(file, 1 << 24); }
+            try { Read(); }
+            catch (Exception e) when (StrictJson.IsDamage(e)) { Thread.Sleep(300); Read(); }
             return Unread.No;
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return Unread.No; }
@@ -264,7 +265,7 @@ public static class HealthCheck
         // Reading waits a while for what another program holds. Beside each other, as many can be held.
         var lists = Core.OwnFiles.Lists.Except(["accounts.json", "starts.json"]).Append("limits.json").Distinct().ToList();
         var state = new Unread[lists.Count];
-        Parallel.For(0, lists.Count, new ParallelOptions { MaxDegreeOfParallelism = 16 }, i => state[i] = Look(Path.Combine(root, lists[i])));
+        Parallel.For(0, lists.Count, new ParallelOptions { MaxDegreeOfParallelism = 16 }, i => state[i] = Look(Path.Combine(root, lists[i]), lists[i] == "settings.json"));
         var settings = state[lists.IndexOf("settings.json")];
         if (settings is not Unread.No)
         {
