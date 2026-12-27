@@ -19,7 +19,7 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `Setup.exe`. It isn't cod
 - **Nothing goes to us.** You need no OmniGraft account. [Privacy](#privacy) lists what it reads and what it connects to.
 
 > [!IMPORTANT]
-> OmniGraft is an early version, and signing in to extra accounts is [still being tested](#project-status). It is unofficial:
+> OmniGraft is an [early version](#project-status), so read [Limits](#limits) before you add an account. It is unofficial:
 > not affiliated with or endorsed by Anthropic, OpenAI or Google. Use it only with accounts that are yours, and follow each
 > provider's terms.
 
@@ -34,15 +34,15 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `Setup.exe`. It isn't cod
 
 ## Project status
 
-OmniGraft is an early version, and signing in to extra accounts is still being tested. We
-have not yet confirmed that it always leaves your usual account signed in, so please read
-[Limits](#limits) first.
+OmniGraft is an early version. Its maker has signed in to extra accounts in all three apps, and the
+usual accounts stayed signed in. Few other people have tried it yet, so please read [Limits](#limits) first.
+For Claude, use the emailed code.
 
 | App | Two windows side by side | Signing in to an extra account |
 |---|---|---|
-| ChatGPT 26.1215 | Tested | Being tested |
-| Antigravity 2.36.0 | Tested | Being tested |
-| Claude | Tested | Being tested |
+| ChatGPT 26.1215 | Tested | Tested |
+| Antigravity 2.36.0 | Tested | Tested |
+| Claude | Tested | Tested |
 
 ## Install
 
