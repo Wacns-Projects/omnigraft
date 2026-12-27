@@ -136,6 +136,19 @@ public sealed class HookFile(AccountStore store, string program, string instance
         return left;
     }
 
+    /// The settings files whose entry couldn't be taken out now, without changing any. Those in OmniGraft's own folder aren't looked at.
+    public IReadOnlyList<HookLeft> Stuck()
+    {
+        var stuck = new List<HookLeft>();
+        foreach (var place in store.All().Where(a => Refusal(a, HookKind.Ask) is null).Select(Place.Of).Concat(Noted()).DistinctBy(p => p.File, StringComparer.OrdinalIgnoreCase).Where(p => !Files.IsInside(p.File, store.Root) && MayHold(p)))
+            try
+            {
+                if (place.Kinds.Any(k => Load(place, k) is { Count: > 0 }) && File.GetAttributes(place.File).HasFlag(FileAttributes.ReadOnly)) stuck.Add(new(place.File, "It is read-only."));
+            }
+            catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { stuck.Add(new(place.File, e.Message)); }
+        return stuck;
+    }
+
     /// What is wrong with the list of one event doesn't keep the other entry in. Hands back the first thing that went wrong.
     private GraftException? RemoveKinds(Place place)
     {

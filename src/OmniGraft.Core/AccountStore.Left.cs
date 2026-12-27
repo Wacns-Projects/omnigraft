@@ -7,6 +7,24 @@ public sealed partial class AccountStore
     internal Func<string, EnvironmentVariableTarget, string?> Variable { get; init; } = Environment.GetEnvironmentVariable;
     internal Func<Provider, Space.Usual> Usual { get; init; } = Space.UsualOf;
 
+    /// Before anything opens an account or starts a command for it, which would make its folder anew. The apps' own accounts are never erased.
+    public void RefuseToOpen(Account account)
+    {
+        if (account.IsDefault) return;
+        if (EraseWork.IsUnderWay(Root)) throw new GraftException("OmniGraft is erasing its data, so this account can’t be opened now. If OmniGraft isn’t open any more, open it once.");
+        if (!IsListed(account)) throw new GraftException("This account isn’t in the list any more, so it wasn’t opened.");
+    }
+
+    /// Makes its folder ready. Nobody takes the account off the list meanwhile.
+    internal void Opening(Account account, Action prepare)
+    {
+        if (account.IsDefault) return;
+        Directory.CreateDirectory(Root);
+        using var gate = Gate();
+        RefuseToOpen(account);
+        prepare();
+    }
+
     /// The account as the list has it now, or null when it is gone or has other folders.
     internal Account? Listed(Account account) => account.IsDefault ? account
         : Saved().FirstOrDefault(a => a.Provider == account.Provider && a.Created == account.Created && Files.Same(a.DataDir!, account.DataDir!) && Files.Same(a.HomeDir!, account.HomeDir!));
@@ -24,9 +42,10 @@ public sealed partial class AccountStore
     }
 
     /// Only while the gate is held. Without it the list can seem to be missing while another program replaces it, and then no folder would have an account.
-    private List<string> LeftNow()
+    private List<string> LeftNow() => LeftOf(SurelySaved());
+
+    private List<string> LeftOf(IReadOnlyList<Account> accounts)
     {
-        var accounts = SurelySaved();
         if (!TokenPlaces.IsLocal(Files.Plain(Root))) throw new GraftException("OmniGraft’s own folder is on another computer.");
         // A folder whose tokens are counted is in use as well, and so are those of the apps' own accounts.
         var used = accounts.SelectMany(a => new[] { a.DataDir!, a.HomeDir! }).Concat(TokenChoices.Load(Root).Places.Select(p => p.Folder))
@@ -75,7 +94,9 @@ public sealed partial class AccountStore
     /// Puts a leftover folder into the Recycle Bin, whole or not at all.
     public void RecycleLeft(string folder) => RecycleLeft(folder, RecycleBin.PutWhole);
 
-    internal void RecycleLeft(string folder, Action<string> recycle)
+    /// <param name="notes">Gets the other name, and then the links that are taken off, each before it is done.</param>
+    /// <param name="last">Why it has to stay, asked right before it goes, while nothing here can open an account.</param>
+    internal void RecycleLeft(string folder, Action<string> recycle, Action<string, IReadOnlyList<(string Link, string Target)>>? notes = null, Func<string?>? last = null)
     {
         folder = Files.Full(folder);
         var parent = Files.Real(Path.GetDirectoryName(folder)!);
@@ -84,20 +105,18 @@ public sealed partial class AccountStore
         using (Gate())
         {
             if (!LeftNow().Any(f => Files.Same(f, folder))) throw new GraftException("This folder is gone, or an account uses it. Nothing was deleted.");
+            if (last?.Invoke() is { } why) throw new GraftException(why);
             for (var n = 1; Path.Exists(aside = $"{folder}.{n}"); n++) { }
+            notes?.Invoke(aside, []);
             // Windows refuses while a program has something open in it.
-            try { Directory.Move(folder, aside); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("A program is using this folder, so nothing was deleted. Close it, then try again."); }
+            try { Files.Move(folder, aside); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("A program is using this folder, so it stays. Close it, then try again."); }
         }
-        var links = new List<(string Link, string Target)>();
+        IReadOnlyList<(string Link, string Target)> links = [];
         try
         {
-            // An account of Antigravity has links to the person's own Documents and others. They must not go along.
-            foreach (var link in LinksIn(aside, Path.Combine(parent, Path.GetFileName(aside))))
-            {
-                if (link is not DirectoryInfo || link.LinkTarget is not { } target || !TokenPlaces.HasDrive(target)) throw new IOException($"It has a link that OmniGraft doesn’t know in it: {link.Name}.");
-                links.Add((link.FullName, target));
-            }
+            links = LinksToTakeOff(aside, Path.Combine(parent, Path.GetFileName(aside)));
+            if (links.Count > 0) notes?.Invoke(aside, links);
             foreach (var (link, _) in links) Directory.Delete(link);
             recycle(aside);
         }
@@ -108,15 +127,32 @@ public sealed partial class AccountStore
                 try
                 {
                     foreach (var (link, target) in links) if (!Path.Exists(link) && !Files.IsLink(link)) Files.CreateJunction(link, target);
-                    Files.Retry(() => { Directory.Move(aside, folder); return true; });
+                    Files.Move(aside, folder);
                 }
                 catch (Exception again) when (again is IOException or UnauthorizedAccessException) { throw new GraftException($"The folder couldn’t be put into the Recycle Bin, and is called {Path.GetFileName(aside)} now. {e.Message}"); }
             throw new GraftException($"The folder couldn’t be put into the Recycle Bin, so it stays. {e.Message}");
         }
     }
 
-    /// Fails when the bin couldn't take the folder as it is.
-    internal static List<FileSystemInfo> LinksIn(string folder, string real)
+    /// An account of Antigravity has links to the person's own Documents and others. They must not go along. Fails for one that couldn't be made again.
+    private static List<(string Link, string Target)> LinksToTakeOff(string folder, string real, int longer = 0) => [.. LinksIn(folder, real, longer).Select(link =>
+        link is DirectoryInfo && link.LinkTarget is { } target && TokenPlaces.HasDrive(target) ? (link.FullName, target) : throw new IOException($"It has a link that OmniGraft doesn’t know in it: {link.Name}."))];
+
+    /// What RecycleLeft would refuse, before anything is moved. Without is the account that leaves the list for it.
+    internal string? WhyNotRecycled(string folder, Account? without = null)
+    {
+        try
+        {
+            folder = Files.Full(folder);
+            // It is called by another name for a moment, which has two more letters.
+            LinksToTakeOff(folder, Files.Real(folder), longer: 2);
+            return LeftOf([.. SurelySaved().Where(a => without is null || !IsSame(a, without))]).Any(f => Files.Same(f, folder)) ? null : "Another account, a variable of Windows or a folder whose tokens are counted leads into its folder.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { return e.Message; }
+    }
+
+    /// Fails when the bin couldn't take the folder as it is, or once its path is longer by so many letters.
+    internal static List<FileSystemInfo> LinksIn(string folder, string real, int longer = 0)
     {
         var (found, todo) = (new List<FileSystemInfo>(), new Stack<(string Folder, string Real)>([(folder, real)]));
         while (todo.TryPop(out var at))
@@ -124,7 +160,7 @@ public sealed partial class AccountStore
             using var held = Files.Hold(at.Folder, at.Real) ?? throw new IOException($"{Path.GetFileName(at.Folder)} was replaced by a link or another folder.");
             foreach (var entry in new DirectoryInfo(at.Folder).EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
                 if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) found.Add(entry);
-                else if (entry.FullName.Length > RecycleBin.Longest) throw new IOException("Some paths in it are too long for the bin. Open the folder to delete it yourself.");
+                else if (entry.FullName.Length + longer > RecycleBin.Longest) throw new IOException("Some paths in it are too long for the bin. Open the folder to delete it yourself.");
                 else if (entry is DirectoryInfo) todo.Push((entry.FullName, Path.Combine(at.Real, entry.Name)));
         }
         return found;

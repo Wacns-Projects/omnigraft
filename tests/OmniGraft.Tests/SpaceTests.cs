@@ -469,8 +469,8 @@ public sealed class SpaceTests : IDisposable
     {
         var work = Made();
         File.WriteAllText(Path.Combine(store.Root, "accounts.json"), "[oops");
-        Assert.Throws<GraftException>(store.LeftFolders);
-        Assert.Throws<GraftException>(() => store.RecycleLeft(Path.GetDirectoryName(work.HomeDir!)!, recycled.Add));
+        Assert.ThrowsAny<GraftException>(store.LeftFolders);
+        Assert.ThrowsAny<GraftException>(() => store.RecycleLeft(Path.GetDirectoryName(work.HomeDir!)!, recycled.Add));
         var report = space.Measure([work], new Told(_ => { }), default);
         Assert.Empty(report.Left);
         Assert.NotNull(report.LeftProblem);

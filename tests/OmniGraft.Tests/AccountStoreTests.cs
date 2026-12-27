@@ -277,11 +277,11 @@ public sealed class AccountStoreTests : IDisposable
         File.WriteAllText(ListFile, text);
         var before = File.ReadAllBytes(ListFile);
 
-        Assert.Throws<GraftException>(() => _store.All());
-        Assert.Throws<GraftException>(() => _store.Add(Provider.Claude, "new"));
-        Assert.Throws<GraftException>(() => _store.Import(Provider.Claude, "new", folder));
-        Assert.Throws<GraftException>(() => _store.Rename(Provider.Claude, "work", "new"));
-        Assert.Throws<GraftException>(() => _store.Remove(Provider.Claude, "work", true));
+        Assert.ThrowsAny<GraftException>(() => _store.All());
+        Assert.ThrowsAny<GraftException>(() => _store.Add(Provider.Claude, "new"));
+        Assert.ThrowsAny<GraftException>(() => _store.Import(Provider.Claude, "new", folder));
+        Assert.ThrowsAny<GraftException>(() => _store.Rename(Provider.Claude, "work", "new"));
+        Assert.ThrowsAny<GraftException>(() => _store.Remove(Provider.Claude, "work", true));
 
         Assert.Equal(before, File.ReadAllBytes(ListFile));
         Assert.False(Path.Exists(Path.Combine(_store.Root, "profiles")));
@@ -297,7 +297,7 @@ public sealed class AccountStoreTests : IDisposable
             new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         File.WriteAllText(ListFile, text, System.Text.Encoding.Latin1);
         var before = File.ReadAllBytes(ListFile);
-        Assert.Throws<GraftException>(() => _store.Add(Provider.Claude, "new"));
+        Assert.ThrowsAny<GraftException>(() => _store.Add(Provider.Claude, "new"));
         Assert.Equal(before, File.ReadAllBytes(ListFile));
     }
 

@@ -45,6 +45,7 @@ internal sealed partial class MainModel
             NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
             ClaudeUpdates.NamesChanged();
             Storage.NamesChanged();
+            Backup.Again();
             Health.NamesChanged();
             foreach (var ask in Asks.All) ask.NamesChanged();
             NamesChanged?.Invoke();

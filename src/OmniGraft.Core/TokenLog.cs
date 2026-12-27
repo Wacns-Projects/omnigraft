@@ -41,6 +41,9 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     private string PathOf(Account account) => Path.Combine(root, "tokens",
         $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(Files.Full(TokenRecords.Home(account)).ToLowerInvariant()):x16}.bin");
 
+    /// Whether anything was counted.
+    internal bool Has(Account account) => File.Exists(PathOf(account));
+
     /// Whether the app kept any records for the account on this PC.
     public static bool HasChats(Account account)
     {

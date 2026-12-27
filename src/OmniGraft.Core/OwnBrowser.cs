@@ -80,6 +80,7 @@ public static class OwnBrowser
         // A removal waits, so that no web sign-in is left where nothing shows it.
         store.WhileListed(account, () =>
         {
+            store.RefuseToOpen(account);
             var data = Path.Combine(folder, browser.Key);
             var (isFirst, isNew) = (!Directory.Exists(folder), !Directory.Exists(data));
             try

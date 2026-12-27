@@ -112,6 +112,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     /// Raised when the measuring is over, with what there is to say.
     public event Action<string>? Ended;
 
+    public bool IsBusy => work != Work.None;
     public bool IsMeasuring => work == Work.Measuring;
     public bool CanMeasure => work is Work.None or Work.Measuring;
     public bool HasReport => report is not null;
@@ -423,7 +424,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         OwnKind.Deleted => "Conversations you deleted and can still bring back.",
         OwnKind.Exports => "What you opened from the files that claude.ai or ChatGPT sent you.",
         OwnKind.Counts => "They can’t be counted again once the apps have deleted old conversations. You can erase the tokens on the page Usage and cost, and past limits at each limit.",
-        OwnKind.Lists => "Your accounts, tags, start options, subscriptions and choices.",
+        OwnKind.Lists => "Your accounts, tags, start options, subscriptions and choices, and the backups of them.",
         OwnKind.Backups => "Settings of Claude Code and Codex from before OmniGraft changed them.",
         OwnKind.Speech => "Types what you say. You can remove it in Settings, Dictation.",
         OwnKind.Logs => "What went wrong, and what OmniGraft did. Once it is deleted, you can’t look back at that. A new log begins by itself, unless it is off in Help and about.",

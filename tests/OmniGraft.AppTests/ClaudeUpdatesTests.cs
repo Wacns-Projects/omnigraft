@@ -384,6 +384,32 @@ public sealed class ClaudeUpdatesTests
         Assert.True(Updates.CanOpenAgain);
     }
 
+    /// Its folder would go into the Recycle Bin while it runs.
+    [Theory]
+    [InlineData(true), InlineData(false)]
+    public async Task NothingOpensByItselfWhileErasingIsAskedOrDone(bool afterUnlocking)
+    {
+        await Opened("work");
+        backend.IsLocked = afterUnlocking;
+        if (afterUnlocking) await Update();
+        backend.IsLocked = false;
+        Assert.NotNull(await model.Backup.LookAtEraseAsync());
+        Assert.True(model.Backup.HoldsChecks);
+        if (afterUnlocking) await Updates.OpenWaitingAsync();
+        else
+        {
+            // The person answers with no after a while, and nothing was opened until then.
+            plan.Add((25, () => { Assert.Empty(launched); model.Backup.LetChecks(); }));
+            await Update();
+            Assert.True(Assert.Single(launched).After >= 25);
+            return;
+        }
+        Assert.Empty(launched);
+        model.Backup.LetChecks();
+        await Updates.OpenWaitingAsync();
+        Assert.Equal("work", Assert.Single(launched).Name);
+    }
+
     [Fact]
     public async Task APcThatIsLockedAgainMeanwhileKeepsTheRestWaiting()
     {

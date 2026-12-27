@@ -11,7 +11,7 @@ internal static partial class OwnFiles
     public static readonly IReadOnlyList<OwnKind> Deletable = [OwnKind.Logs, OwnKind.Leftovers];
 
     /// Where OmniGraft writes single files through Files.WriteAtomic. The folders with conversations look after themselves.
-    public static readonly IReadOnlyList<string> Places = ["", "tokens", "history", "checks"];
+    public static readonly IReadOnlyList<string> Places = ["", "tokens", "history", "checks", "backups"];
 
     /// What the person made or chose. The health check looks whether each can be read.
     internal static readonly string[] Lists = ["accounts.json", "settings.json", "starts.json", "subscriptions.json", "conversations.json", "marks.json", "projects.json", "tags.json", "tokens.json", "defaults.json", "terminal.json", "short-commands.json"];
@@ -34,7 +34,7 @@ internal static partial class OwnFiles
         return names[0].ToLowerInvariant() switch
         {
             "kept" => OwnKind.Kept, "deleted" => OwnKind.Deleted, "exports" => OwnKind.Exports, "tokens" or "history" => OwnKind.Counts,
-            "hooks" => OwnKind.Backups, "speech" => OwnKind.Speech, "profiles" => OwnKind.Unmatched, _ => OwnKind.Other,
+            "hooks" => OwnKind.Backups, "backups" => OwnKind.Lists, "speech" => OwnKind.Speech, "profiles" => OwnKind.Unmatched, _ => OwnKind.Other,
         };
     }
 

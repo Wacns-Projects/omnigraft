@@ -148,7 +148,7 @@ internal sealed partial class Settings
 
     /// The file as it is, with old names brought up to date. A damaged one is a JsonException. Others may write it meanwhile, and one that is only half written
     /// or being replaced is there a moment later, so nothing is called damaged or missing at once, and never while somebody still has it open to write.
-    private static JsonObject Read(string root, bool waits)
+    internal static JsonObject Read(string root, bool waits)
     {
         const int tries = 5;
         for (var i = 1; ; i++)

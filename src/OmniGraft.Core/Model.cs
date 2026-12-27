@@ -122,6 +122,12 @@ public sealed record SavedResets(int Count, DateTimeOffset? FirstExpires);
 /// <summary>Something the person can act on; shown without a stack trace.</summary>
 public class GraftException(string message) : Exception(message);
 
+/// <summary>One of OmniGraft's own files was read, and what is in it is wrong. One that only can't be opened now is no such file.</summary>
+public sealed class DamagedException(string message, params IReadOnlyList<string> files) : GraftException(message)
+{
+    public IReadOnlyList<string> Files => files;
+}
+
 /// <summary>The service wants no more questions for a while. Wait is null when it didn't say how long.</summary>
 public sealed class BusyException(string message, TimeSpan? wait) : GraftException(message)
 {

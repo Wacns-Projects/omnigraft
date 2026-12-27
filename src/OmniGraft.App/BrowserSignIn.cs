@@ -22,6 +22,7 @@ internal sealed partial class MainModel
         {
             await signInTurn.WaitAsync(stop.Token);
             hasTurn = row.SigningIn = true;
+            RefuseWhileErasing(account);
             // A check of its limits uses the same login.
             while (row.Reading) await Task.Delay(50, stop.Token);
             before = await Task.Run(() => backend.ReadSignIn(account));

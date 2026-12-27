@@ -247,6 +247,23 @@ public sealed class TerminalTests : IDisposable
     }
 
     [Fact]
+    public void NoTerminalOpensForAnAccountThatIsErasedOrRemoved()
+    {
+        var work = store.Add(Provider.Claude, "work");
+        var opener = Opener(Cmd);
+        var erasing = new EraseWork(store, 1, 0, _ => { }, () => new(_ => false, _ => null, _ => null, _ => new("T:", 1L << 40, 0, new HashSet<string>())));
+        Assert.Contains("erasing", Assert.Throws<GraftException>(() => opener.Open(work)).Message);
+        Assert.Contains("erasing", Assert.Throws<GraftException>(() => opener.SignIn(work)).Message);
+        opener.Open(Account.Default(Provider.Claude));
+        Assert.Single(started);
+        erasing.Over();
+        opener.Open(work);
+        store.Remove(work, deleteData: false);
+        Assert.Contains("isn’t in the list", Assert.Throws<GraftException>(() => opener.Open(work)).Message);
+        Assert.Equal(2, started.Count);
+    }
+
+    [Fact]
     public void ATerminalThatOpenedIsNoFailureWhenItsFolderCantBeKept()
     {
         var work = store.Add(Provider.Claude, "work");

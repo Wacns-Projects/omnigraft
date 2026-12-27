@@ -38,6 +38,7 @@ internal sealed partial class MainModel
                 ShowUsage();
                 Awake.TimesChanged();
                 Storage.NamesChanged();
+                backup?.Again();
                 Health.TimesChanged();
                 Faults.Show();
                 ClockChanged?.Invoke();

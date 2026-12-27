@@ -121,13 +121,16 @@ public static class Launcher
 
     public static void Prepare(Account account, string realHome) => Prepare(account, realHome, new Dictionary<string, string>());
 
-    internal static void Prepare(Account account)
+    internal static void Prepare(Account account) => Prepare(account, new AccountStore(AccountStore.DefaultRoot));
+
+    internal static void Prepare(Account account, AccountStore store)
     {
-        Prepare(account, RealHome, MovedFolders(
+        account.RefuseIfOnlyRead();
+        store.Opening(account, () => Prepare(account, RealHome, MovedFolders(
             Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));
         if (account is { IsDefault: false, Provider: Provider.ChatGpt })
-            CodexSandbox.Prepare(account.HomeDir!, DefaultCodexHome, AccountStore.DefaultRoot);
+            CodexSandbox.Prepare(account.HomeDir!, DefaultCodexHome, store.Root);
     }
 
     /// Every folder the usual ChatGPT may use. With CODEX_HOME set, the app and the command can use different ones.
@@ -168,9 +171,11 @@ public static class Launcher
     {
         account.RefuseIfOnlyRead();
         var app = Apps.RequireDesktop(account.Provider);
-        Prepare(account);
+        var store = new AccountStore(AccountStore.DefaultRoot);
+        Prepare(account, store);
         // Refused while its login is being moved. Once the app runs, that is seen by itself.
         using var login = LoginUse.Share(account);
+        store.RefuseToOpen(account);
         var plan = DesktopPlan(account, app);
         if (plan.AppUserModelId is { } id)
         {
@@ -244,9 +249,11 @@ public static class Launcher
     {
         account.RefuseIfOnlyRead();
         var exe = Apps.Cli(account.Provider);
-        Prepare(account);
+        var store = new AccountStore(AccountStore.DefaultRoot);
+        Prepare(account, store);
         using var login = LoginUse.Share(account);
         var start = StartInfo(TerminalPlan(account, exe, args, chosen, Console.Error.WriteLine));
+        store.RefuseToOpen(account);
         start.WorkingDirectory = Environment.CurrentDirectory;
         return WaitFor(start);
     }

@@ -241,7 +241,8 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
                 if (found is not null && ++seen > 1 || DateTime.UtcNow >= until) return (null, "It isn’t known that a terminal shows this session.");
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception) { return (null, "The open sessions couldn’t be read."); }
+        // No session is read while OmniGraft erases its data.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception || e is OperationCanceledException && !gone.IsCancellationRequested) { return (null, "The open sessions couldn’t be read."); }
     }
 
     /// The person is there and can answer. Not when the window has several sessions, because nothing says which of them is on screen.
@@ -253,6 +254,6 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
             return isUsed && front != 0 && backend.WindowOf(agent) == front
                 && (!readsSessions() || !backend.Agents(all, cancel).Any(a => a.Key != agent.Key && backend.WindowOf(a) == front));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception || e is OperationCanceledException && !cancel.IsCancellationRequested) { return false; }
     }
 }

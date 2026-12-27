@@ -131,6 +131,8 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
     private void Open(string program, string run, string? folder, params Account[] whose)
     {
         if (folder is not null && StartFolder.Problem(folder) is { } problem) throw new GraftException(problem + " No terminal was opened.");
+        // Otherwise only the terminal would say it.
+        foreach (var account in whose) store.RefuseToOpen(account);
         var terminal = Terminals.Chosen(Key, Find());
         // The command would silently use another account than the one shown here.
         if (terminal.Key == Terminals.Windows && whose.Select(a => Launcher.LostHome(a, Ours, SavedInWindows)).FirstOrDefault(n => n is not null) is { } name)

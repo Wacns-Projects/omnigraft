@@ -1,0 +1,60 @@
+<UserControl x:Class="OmniGraft.App.BackupBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="SettingStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Answer" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel>
+    <TextBlock x:Name="WaitsText" Text="{Binding Backup.Waits}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,0,0,16" Visibility="{Binding Backup.Waits, Converter={StaticResource HasText}}" />
+    <local:SettingCard Heading="Back up"
+                       Note="A backup holds your choices in Settings and the list of accounts with their names, tags, notes, initials and colours. Names and notes can hold emails. Sign-ins, passwords and conversations are never in it, nor are subscriptions, prices, start options, short commands, the terminal, the start with Windows and answering agents.">
+      <local:SettingLine Text="Save a backup to a file" Note="To keep elsewhere, or to take to another PC." Words="export settings copy transfer new pc computer">
+        <Button x:Name="SaveButton" Content="Save…" Click="Save" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Save a backup to a file" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="SaveText" Text="{Binding Backup.SaveState}" Style="{StaticResource Answer}" Visibility="{Binding Backup.SaveState, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine x:Name="DailyLine" Text="_Back up by itself" Note="{Binding Backup.DailyNote}" Words="automatic daily backup">
+        <CheckBox x:Name="DailySwitch" Style="{StaticResource Switch}" IsChecked="{Binding BacksUpDaily}" />
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard Heading="Restore">
+      <local:SettingLine Text="Restore a backup" Note="You see what would change before anything does. No account, folder or sign-in is removed." Words="import settings recover bring back transfer">
+        <Button x:Name="RestoreButton" Content="Choose…" Click="Restore" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Choose a backup to restore" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="RestoreText" Text="{Binding Backup.RestoreState}" Style="{StaticResource Answer}" Visibility="{Binding Backup.RestoreState, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine x:Name="UndoRestoreLine" Text="Undo the last restore" Note="{Binding Backup.UndoRestoreNote}" Visibility="{Binding Backup.CanUndoRestore, Converter={StaticResource Shown}}">
+        <Button x:Name="UndoRestoreButton" Content="Undo…" Click="Undo" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Undo the last restore" />
+      </local:SettingLine>
+    </local:SettingCard>
+    <local:SettingCard Heading="Start again">
+      <local:SettingLine Text="Reset settings" Note="The choices in Settings go back to their beginning. You see which ones first. Accounts, sign-ins and conversations stay." Words="default factory settings clean original start over">
+        <Button x:Name="ResetButton" Content="Reset…" Click="Reset" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Reset settings" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="ResetText" Text="{Binding Backup.ResetState}" Style="{StaticResource Answer}" Visibility="{Binding Backup.ResetState, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine x:Name="UndoResetLine" Text="Undo the last reset" Note="{Binding Backup.UndoResetNote}" Visibility="{Binding Backup.CanUndoReset, Converter={StaticResource Shown}}">
+        <Button x:Name="UndoResetButton" Content="Undo…" Click="Undo" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Undo the last reset" />
+      </local:SettingLine>
+      <local:SettingLine Text="Erase everything OmniGraft has stored" Note="Puts the accounts you added, with their sign-ins and conversations, and all of OmniGraft’s own files into the Recycle Bin. The apps’ own accounts stay." Words="delete remove data wipe uninstall clear">
+        <Button x:Name="EraseButton" Content="Erase…" Click="EraseAll" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Erase everything OmniGraft has stored" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="EraseText" Text="{Binding Backup.EraseState}" Style="{StaticResource Answer}" Visibility="{Binding Backup.EraseState, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
+    </local:SettingCard>
+  </StackPanel>
+</UserControl>

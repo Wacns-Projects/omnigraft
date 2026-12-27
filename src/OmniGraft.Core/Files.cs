@@ -113,11 +113,21 @@ public static class Files
         }
     }
 
+    /// Gives a folder or a file another name. Windows says that access is denied while a program has something open in a folder, which can be over in a moment.
+    internal static void Move(string from, string to)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { Directory.Move(from, to); return; }
+            catch (Exception e) when (attempt < 100 && (e is UnauthorizedAccessException || IsInUse(e) || e is IOException && (e.HResult & 0xFFFF) == 5)) { Thread.Sleep(20); }
+        }
+    }
+
     private static readonly ConcurrentDictionary<string, bool> Seen = new(StringComparer.OrdinalIgnoreCase);
 
     /// The text of a file that WriteAtomic replaces, or null without one. For a moment Windows can say that a file isn't there while it is
     /// replaced, so one that was there before counts as gone only when it stays away for half a second.
-    internal static string? ReadIfThere(string path, Encoding? encoding = null)
+    public static string? ReadIfThere(string path, Encoding? encoding = null)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -133,6 +143,18 @@ public static class Files
                 Seen.TryRemove(path, out _);
                 return null;
             }
+        }
+    }
+
+    /// Whether somebody has it open in a way that it can't be moved or deleted. Only asks for the right to, for up to two seconds.
+    internal static bool IsHeld(string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var handle = CreateFile(AsItIs(path), 0x10000, 7, 0, 3, 0x02200000, 0); // DELETE, shared with all, and a link itself
+            if (!handle.IsInvalid || Marshal.GetLastPInvokeError() is not (32 or 33)) return false;
+            if (attempt == 100) return true;
+            Thread.Sleep(20);
         }
     }
 
