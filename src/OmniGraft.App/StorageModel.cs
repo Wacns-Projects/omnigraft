@@ -203,7 +203,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         var progress = new Progress<SpaceReport>(r =>
         {
             if (stop != its || its.IsCancellationRequested) return;
-            said = () => $"Measuring {(r.At is { } at ? NameOf(at) : r.Now)}. {r.Files:N0} files in {Seconds(r.Took)}.";
+            said = () => $"Measuring {(r.At is { } at ? NameOf(at) : r.Now)}. {Numbers.Count(r.Files)} files in {Seconds(r.Took)}.";
             Look();
             if (before is null && (report is null || r.Accounts.Count > shownAccounts)) Show(r);
         });
@@ -226,7 +226,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private string Measured(SpaceReport whole)
     {
         var (at, unread) = (Wording.At(measuredAt, now()), whole.Accounts.Sum(a => a.Use.Unread) + whole.Own.Unread + whole.Left.Sum(l => l.Use.Unread));
-        return $"Measured {(at == Wording.At(measuredAt, measuredAt) ? "at " : "")}{at}, in {Seconds(whole.Took)}.{(unread == 0 ? "" : unread == 1 ? " Windows didn’t let OmniGraft look into 1 folder." : $" Windows didn’t let OmniGraft look into {unread:N0} folders.")}";
+        return $"Measured {(at == Wording.At(measuredAt, measuredAt) ? "at " : "")}{at}, in {Seconds(whole.Took)}.{(unread == 0 ? "" : unread == 1 ? " Windows didn’t let OmniGraft look into 1 folder." : $" Windows didn’t let OmniGraft look into {Numbers.Count(unread)} folders.")}";
     }
 
     private static string Joined(params string[] texts) => string.Join(" ", texts.Where(t => t.Length > 0));
@@ -440,6 +440,6 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         if (bytes < 1024) return bytes == 0 ? "0 KB" : "1 KB";
         var (value, unit) = (bytes / 1024.0, 0);
         while (value >= 999.5 && unit < 3) (value, unit) = (value / 1024, unit + 1);
-        return $"{value.ToString(value < 9.95 && unit > 0 ? "0.0" : "0")} {new[] { "KB", "MB", "GB", "TB" }[unit]}";
+        return $"{value.ToString(value < 9.95 && unit > 0 ? "0.0" : "0", Numbers.Of())} {new[] { "KB", "MB", "GB", "TB" }[unit]}";
     }
 }

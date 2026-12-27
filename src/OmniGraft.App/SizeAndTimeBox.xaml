@@ -16,5 +16,8 @@
         <ComboBoxItem Content="12 hours, AM and PM" Tag="{x:Static local:ClockFormat.Hours12}" />
       </ComboBox>
     </local:SettingLine>
+    <local:SettingLine Text="Show num_bers as" Words="number format currency money price decimal point comma separator thousands digits region" Note="{Binding NumberExample}">
+      <ComboBox x:Name="NumberChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.NumberForms}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding NumberForm}" />
+    </local:SettingLine>
   </StackPanel>
 </UserControl>

@@ -33,7 +33,7 @@ internal partial class SubscriptionDialog : Window
         AccountBox.ItemsSource = accounts;
         AccountBox.SelectedIndex = accounts.FindIndex(a => a.Key == before?.Account);
         NameBox.Text = before?.Name ?? filledIn;
-        PriceBox.Text = before?.Price?.Amount.ToString("0.00", CultureInfo.CurrentCulture) ?? "";
+        PriceBox.Text = before?.Price?.Amount.ToString("0.00", Numbers.Of()) ?? "";
         CurrencyBox.Text = before?.Price?.Currency ?? SubscriptionText.UsualCurrency();
         EveryBox.SelectedValue = before?.Every ?? Every.Month;
         RenewsBox.IsChecked = before?.Renews ?? true;
@@ -84,7 +84,7 @@ internal partial class SubscriptionDialog : Window
         if (PriceBox.Text.Trim().Length > 0)
         {
             if (!SubscriptionText.TryPrice(PriceBox.Text, out var amount))
-                return Refuse($"“{PriceBox.Text.Trim()}” isn’t a price. Type only the number, like {19.99.ToString("0.00", CultureInfo.CurrentCulture)}.", PriceBox);
+                return Refuse(Numbers.Read(PriceBox.Text).Unclear is { Length: > 0 } unclear ? unclear : $"“{PriceBox.Text.Trim()}” isn’t a price. Type only the number, like {Numbers.Example(19.99)}.", PriceBox);
             var currency = CurrencyBox.Text.Trim().ToUpperInvariant();
             if (currency.Length != 3 || !currency.All(char.IsAsciiLetter)) return Refuse("Type the currency as three letters, like USD or EUR.", CurrencyBox);
             price = new(Math.Round(amount, 2, MidpointRounding.AwayFromZero), currency);

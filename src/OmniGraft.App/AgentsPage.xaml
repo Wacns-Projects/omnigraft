@@ -16,7 +16,7 @@
 
       <!-- In the row of the chosen session, or beside the list when there is room. -->
       <DataTemplate x:Key="StepLine">
-        <TextBlock Text="{Binding Mode=OneTime}" Style="{StaticResource Quiet}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34" Margin="0,2,0,0" />
+        <TextBlock Text="{Binding Mode=OneTime}" Style="{StaticResource Quiet}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="34" Margin="0,2,0,0" />
       </DataTemplate>
 
       <DataTemplate x:Key="Agent" DataType="{x:Type local:AgentRow}">
@@ -28,7 +28,7 @@
           </Grid.ColumnDefinitions>
           <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TalkTile}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,3,0,0" />
           <StackPanel Grid.Column="1">
-            <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
+            <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="40" />
             <TextBlock Text="{Binding Place}" Style="{StaticResource Quiet}" />
             <!-- The tile and the edge are amber. As a colour of text on that card, it would be too faint to read. -->
             <TextBlock Text="{Binding WaitText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WaitText, Converter={StaticResource HasText}}" />
@@ -120,7 +120,7 @@
           <DockPanel DataContext="{Binding Selected}">
             <ContentControl DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource TalkTile}" Focusable="False" VerticalAlignment="Top" Margin="0,2,12,0" />
             <StackPanel>
-              <TextBlock x:Name="ChosenText" Text="{Binding Title}" ToolTip="{Binding Title}" Style="{StaticResource GroupHeading}" TextTrimming="CharacterEllipsis" MaxHeight="44" />
+              <TextBlock x:Name="ChosenText" Text="{Binding Title}" ToolTip="{Binding Title}" Style="{StaticResource GroupHeading}" TextTrimming="CharacterEllipsis" local:AppFont.Most="44" />
               <TextBlock x:Name="PlaceText" Text="{Binding Place}" Style="{StaticResource Quiet}" />
               <WrapPanel Margin="0,4,0,0">
                 <TextBlock Text="{Binding StateLine}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,6,0">

@@ -69,9 +69,9 @@
       <DataTemplate x:Key="PlaceLine" DataType="{x:Type local:MenuPlace}">
         <DockPanel>
           <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="16" Width="16" Margin="14,0,0,0" VerticalAlignment="Center" />
-          <Border x:Name="Badge" DockPanel.Dock="Right" CornerRadius="8" MinWidth="16" Padding="5,0,5,1" Margin="4,0,8,0" VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
+          <Border x:Name="Badge" DockPanel.Dock="Right" CornerRadius="8" MinWidth="16" MinHeight="17" Padding="5,0,5,1" Margin="4,0,8,0" VerticalAlignment="Center" Background="{DynamicResource AccentFillColorDefaultBrush}"
                   Visibility="{Binding Count, Converter={StaticResource HasText}}">
-            <TextBlock x:Name="Number" Text="{Binding Count}" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            <TextBlock x:Name="Number" Text="{Binding Count}" FontSize="12" Margin="0,-4" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
           </Border>
           <!-- In a window of its own. The strip of pictures says it in its tip. -->
           <TextBlock x:Name="Out" DockPanel.Dock="Right" Text="&#xE8A7;" Style="{StaticResource Glyph}" Margin="4,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -148,7 +148,7 @@
         </TextBlock>
       </WrapPanel>
       <DockPanel VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
-        <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0"
+        <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" local:AppFont.Beside="12" FontSize="13" Margin="0,2,8,0"
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                    Visibility="{Binding UpdateFailed, Converter={StaticResource Shown}}" />
         <!-- Takes the keyboard when its button went and the next one would install. -->

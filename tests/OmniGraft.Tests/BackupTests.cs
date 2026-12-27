@@ -517,6 +517,26 @@ public sealed partial class BackupTests : IDisposable
         Assert.Empty(named.Except(Erase.Items, StringComparer.OrdinalIgnoreCase).Except(["profiles", "backups", ".lock", AccountStore.OpeningLock, "accounts.damaged.json"]));
     }
 
+    /// The window writes the answer again when another form of numbers is chosen.
+    [Fact]
+    public void How_much_room_is_missing_is_written_the_way_numbers_are_shown()
+    {
+        Fill();
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
+            var block = Erase.Look(store, Ask(room: _ => new("T:", 2400L << 20, 2399L << 20, new HashSet<string>()))).Blocks.Single();
+            Assert.Contains("Properties", block.Why);
+            Assert.Equal(("2,4 GB", "2 GB", "25 MB"), (BinWatch.Size(2400L << 20), BinWatch.Size(2L << 30), BinWatch.Size(25 << 20)));
+            var full = Erase.Look(store, Ask(room: _ => new("T:", 0, 5L << 30, new HashSet<string>()))).Blocks.Single();
+            Assert.Contains("5,1 GB", full.Why);
+            System.Globalization.CultureInfo.CurrentCulture = new("en-US");
+            Assert.Contains("5.1 GB", full.Why);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
     /// Windows deletes the oldest things in a full bin for good, so all of it has to fit at once, beside what the person has in there.
     [Fact]
     public void Nothing_goes_when_the_bin_has_no_room_for_all_of_it()

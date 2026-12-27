@@ -42,7 +42,7 @@
           </DockPanel>
           <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Text="Write it down, or type one of your own. OmniGraft doesn’t keep it, and without it the file can’t be opened." />
           <DockPanel Margin="0,12,0,0">
-            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,2,12,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Caution" />
+            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" local:AppFont.Beside="14" FontSize="16" Margin="0,2,12,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Caution" />
             <TextBlock TextWrapping="Wrap" Text="This moves a login and is no backup: it works in one place only. Here, the limits of these accounts aren’t checked any more. Don’t open them here again, also not in a terminal, and don’t sign out, which can end the login on the other PC too." />
           </DockPanel>
         </StackPanel>

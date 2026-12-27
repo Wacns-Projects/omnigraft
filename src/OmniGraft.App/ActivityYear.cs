@@ -10,7 +10,7 @@ internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
     {
         var day = Date.ToDateTime(default).ToString("ddd d MMM yyyy", Wording.Dates);
         if (Sum.Replies == 0) return $"{day}: nothing";
-        return $"{day}: {Wording.Tokens(Sum.Total)} tokens, {(Price.Length > 0 ? Price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Sum.Replies:N0} replies")}";
+        return $"{day}: {Wording.Tokens(Sum.Total)} tokens, {(Price.Length > 0 ? Price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Numbers.Count(Sum.Replies)} replies")}";
     }
 }
 
@@ -54,7 +54,7 @@ internal sealed record ActivityYear(IReadOnlyList<ActivityDay> Days, int ActiveD
         return from > first.ToDateTime(default) ? DateOnly.FromDateTime(from.AddDays(1).AddTicks(-1)) : null;
     }
 
-    private static string Count(int days) => days == 1 ? "1 day" : $"{days:N0} days";
+    private static string Count(int days) => days == 1 ? "1 day" : $"{Numbers.Count(days)} days";
     private string Least => CountedFrom is null ? "" : "at least ";
     public string Used => Least + Count(ActiveDays);
     /// One that began later is known in full.

@@ -64,7 +64,7 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     {
         $"Once a day, when something changed. The last {Backups.Most} are kept in OmniGraft’s folder.",
         daily.Length > 0 ? daily : made.FirstOrDefault(m => !m.IsAhead) is { } last ? $"Last one: {TimeOf(last.Made)}." : "None yet.",
-        found is not null && made.FirstOrDefault(m => m.IsLastGood) is { } good ? $"The one from {TimeOf(good.Made)} is kept until you restore one, as {string.Join(", ", found.Files)} was damaged or missing after it.{(made.Count(m => m.IsKept) switch { 0 => "", 1 => " So is one from before an earlier damage.", var n => $" So are {n} from before earlier damages." })}" : "",
+        found is not null && made.FirstOrDefault(m => m.IsLastGood) is { } good ? $"The one from {TimeOf(good.Made)} is kept until you restore one, as {Backups.Names(found.Files)} damaged or missing after it.{(made.Count(m => m.IsKept) switch { 0 => "", 1 => " So is one from before an earlier damage.", var n => $" So are {n} from before earlier damages." })}" : "",
     }.Where(s => s.Length > 0));
     public bool CanUndoRestore => undo is { Kind: not NextKind.Reset };
     public bool CanUndoReset => undo is { Kind: NextKind.Reset };

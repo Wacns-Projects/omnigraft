@@ -16,7 +16,7 @@
         <CheckBox x:Name="OnBox" Style="{StaticResource Switch}" IsChecked="{Binding On}" />
         <local:SettingLine.Below>
           <DockPanel Margin="0,8,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}">
-            <TextBlock DockPanel.Dock="Left" Text="{Binding StateSign}" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" />
+            <TextBlock DockPanel.Dock="Left" Text="{Binding StateSign}" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" />
             <TextBlock x:Name="StateText" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="Said" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
         </local:SettingLine.Below>

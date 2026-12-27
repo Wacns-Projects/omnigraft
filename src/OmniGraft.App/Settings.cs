@@ -132,6 +132,11 @@ internal sealed partial class Settings
     /// Colours of limits and charts that more people can tell apart.
     public bool ClearColours { get; set; }
     public ClockFormat Clock { get; set; }
+    /// MainModel.NumberForm reads it, as a later version can have more of them.
+    public NumberForm NumberForm { get; set; }
+    /// The name of a font, or "" for the original one. It stays when that font is removed, and holds again when it is back.
+    public string? Font { get; set; } = "";
+    public LineSpace LineSpace { get; set; }
     public static readonly int[] ZoomChoices = [80, 90, 100, 110, 125, 150, 175, 200];
     /// How large everything is, in percent of the text size of Windows.
     public int Zoom { get; set; } = 100;

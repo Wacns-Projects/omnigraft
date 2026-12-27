@@ -49,7 +49,7 @@
       </Grid>
     </DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="24,0,24,16" MaxWidth="1080" HorizontalAlignment="Left" Visibility="{Binding SettingsNote, Converter={StaticResource HasText}}">
-      <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,2,12,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
+      <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,2,12,0" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
       <TextBlock x:Name="UnreadNote" Text="{Binding SettingsNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
     </DockPanel>
     <!-- One of these two, by the room there is. -->
@@ -76,7 +76,10 @@
             </local:SettingLine>
             <local:ColourBox x:Name="Colours" />
           </local:SettingCard>
-          <local:SettingCard Heading="Size and time">
+          <local:SettingCard Heading="Font and line spacing">
+            <local:FontBox x:Name="FontPart" />
+          </local:SettingCard>
+          <local:SettingCard Heading="Size, times and numbers">
             <local:SizeAndTimeBox x:Name="SizeAndTime" />
           </local:SettingCard>
           <local:SettingCard Heading="By the clock">

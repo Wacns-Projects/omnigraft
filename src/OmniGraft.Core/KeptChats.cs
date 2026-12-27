@@ -122,7 +122,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
             try { if (Keep(chat, cancel)) kept++; }
             catch (GraftException e) { problem ??= e; }
         }
-        return problem is null ? kept : throw new GraftException(kept == 0 ? problem.Message : $"{problem.Message} {(kept == 1 ? "1 other copy was" : $"{kept:N0} other copies were")} made.");
+        return problem is null ? kept : throw new GraftException(kept == 0 ? problem.Message : $"{problem.Message} {(kept == 1 ? "1 other copy was" : $"{MessageNumbers.Count(kept)} other copies were")} made.");
     }
 
     /// Copies the records of a chat and of its helpers. Returns false for one that can't be kept, or that nothing is left of.

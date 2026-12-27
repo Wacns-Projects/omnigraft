@@ -57,7 +57,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
         Time = agent.Since is { } since ? AgentsModel.LongOf(now - since) : "";
         Detail = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent.WaitingFor.Length > 0 ? $"waiting for: {agent.WaitingFor}" : agent.IsBackground ? "only a command in the background" : "" }.Where(p => p.Length > 0));
         Place = string.Join(" · ", new[] { ChatsModel.TitleOf(agent.Home), ChatsModel.NameOf(agent.Chat?.Project ?? agent.Folder), agent is { WaitingFor.Length: 0, IsBackground: true } ? "only a command in the background" : "" }.Where(p => p.Length > 0));
-        heading = first > 0 ? $"{StateText} ({first:N0})" : "";
+        heading = first > 0 ? $"{StateText} ({Numbers.Count(first)})" : "";
         Steps = agent.Steps.Select(HiddenNames.Own).ToList();
         Letter = LetterOf(agent.Home);
         var next = string.Join("\n", [Letter, Colour ?? "", Title, $"{agent.State}", Time, Detail, Heading, $"{isLast}", Warning, .. Steps]);

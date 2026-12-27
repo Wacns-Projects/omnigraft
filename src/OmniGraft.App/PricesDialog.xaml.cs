@@ -22,7 +22,7 @@ internal sealed class PriceBox(string label, string model, Action left) : Observ
     /// Set when the person leaves the box.
     public string Text { get => text; set { Set(ref text, value); left(); } }
     public double? Price => Wording.Number(text) is { } number && OwnPrice.Fits(number) ? number : null;
-    public void Fill(double price) => Set(ref text, price.ToString("0.######", CultureInfo.CurrentCulture), nameof(Text));
+    public void Fill(double price) => Set(ref text, Numbers.ToType(price), nameof(Text));
 }
 
 /// <summary>What one model costs. A change that makes sense is saved at once.</summary>
@@ -87,7 +87,7 @@ internal sealed class PriceLine : Observable
     /// Another line can be the model this one follows.
     public void Look() => Changed(nameof(Detail));
 
-    private static string Dollars(double price) => "$" + price.ToString("0.00####", CultureInfo.CurrentCulture);
+    private static string Dollars(double price) => "$" + price.ToString("0.00####", Numbers.Of());
 
     private void Fill()
     {
@@ -98,7 +98,8 @@ internal sealed class PriceLine : Observable
     private void SaveOwn()
     {
         if (Boxes.FirstOrDefault(b => b.Price is null && b.Text.Trim().Length > 0) is { } wrong)
-            Problem = $"“{wrong.Text}” isn’t a price. Type a number from 0 to {OwnPrice.Limit - 1:N0}, like {2.5:0.00}. Nothing has changed yet.";
+            Problem = Numbers.Read(wrong.Text).Unclear is { Length: > 0 } unclear ? $"{unclear} Nothing has changed yet."
+                : $"“{wrong.Text}” isn’t a price. Type a number from 0 to {Numbers.Count(OwnPrice.Limit - 1)}, like {Numbers.Example(2.5)}. Nothing has changed yet.";
         else if (Boxes.Any(b => b.Price is null)) Problem = "Type a price in every box. Nothing has changed yet.";
         else Save(new(Boxes[0].Price!.Value, Boxes[2].Price!.Value, Boxes[3].Price!.Value, Boxes[4].Price!.Value, Boxes[1].Price!.Value), null);
     }
@@ -159,7 +160,7 @@ internal sealed class CurrencyLine : Observable
             + "OmniGraft doesn’t look up rates. Exported files stay in US dollars.";
     public string Problem { get => problem; private set => Set(ref problem, value); }
 
-    private string Saved => kept.IsInDollars ? "" : kept.Rate.ToString("0.##########", CultureInfo.CurrentCulture);
+    private string Saved => kept.IsInDollars ? "" : Numbers.ToType(kept.Rate);
 
     public void Save()
     {
@@ -167,7 +168,8 @@ internal sealed class CurrencyLine : Observable
         else if (!NeedsRate) Keep(TokenChoices.Dollar, 1, null);
         else if (rate.Trim().Length == 0) Problem = $"Type what 1 US dollar is in {code}. Nothing has changed yet.";
         else if (Wording.Number(rate) is not { } number || !TokenChoices.FitsRate(number))
-            Problem = $"“{rate}” isn’t a rate. Type a number above 0 and below {TokenChoices.RateLimit:N0}, like {3.75:0.00}. Nothing has changed yet.";
+            Problem = Numbers.Read(rate).Unclear is { Length: > 0 } unclear ? $"{unclear} Nothing has changed yet."
+                : $"“{rate}” isn’t a rate. Type a number above 0 and below {Numbers.Count(TokenChoices.RateLimit)}, like {Numbers.Example(3.75)}. Nothing has changed yet.";
         else Keep(code, number, model.Today);
         Changed(nameof(Note));
     }

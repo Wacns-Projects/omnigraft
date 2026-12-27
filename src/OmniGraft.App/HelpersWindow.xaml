@@ -15,7 +15,7 @@
 
       <DataTemplate x:Key="Helper" DataType="{x:Type local:HelperRow}">
         <StackPanel>
-          <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
+          <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="40" />
           <TextBlock Text="{Binding Detail}" Style="{StaticResource Quiet}" />
         </StackPanel>
       </DataTemplate>
@@ -41,7 +41,7 @@
       </StackPanel>
     </Border>
     <StackPanel DockPanel.Dock="Top" Margin="24,16,24,12">
-      <TextBlock Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
+      <TextBlock Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
       <TextBlock x:Name="StatusText" Text="{Binding Status}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
     <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->

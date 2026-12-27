@@ -511,7 +511,7 @@ Under **Settings > Look > By the clock** you choose what the accounts in the pan
 - **Roomy** shows every limit. **Compact** shows one for each account: the one you pinned, or else the one with least left. When it is low, the time it comes back is there too. Every other limit that is low or used up stands below it, with the time it comes back, and one for a single model too. The rest and the plan are left out. All limits are under the mouse, and the keyboard and a screen reader get them at the button, or at the limit where there is no button.
   That figures are old and why a check failed are always shown.
 
-### Colours, size and clock
+### Colours, size, font, numbers and clock
 
 All of this is under **Settings > Look**, counts at once in every window, and is kept in `settings.json`.
 
@@ -519,6 +519,10 @@ All of this is under **Settings > Look**, counts at once in every window, and is
 - **Colours that are easier to tell apart** changes the bars and rings of limits and the colours of the apps in charts and squares. They were calculated for people who see little red, green or blue. The example below the switch draws limits the way you chose in Settings, Limits. The icons by the clock, texts, and the colours you give accounts stay as they are. When a high contrast theme of Windows is on, its colours are used and both choices wait. Marks and plain bars then have its colour for what is chosen.
 - **Zoom** goes from 80% to 200% and multiplies the text size of Windows. Both together go up to 225%, so with large text in Windows there are fewer steps. **Ctrl+Plus**, **Ctrl+Minus** and **Ctrl+0** do the same in the main window and in that of a conversation. On a French or Czech keyboard, minus or plus is on the row of numbers. In the main window it zooms only while its key does nothing else there, and at first the number opens a page of the menu. The sign of the number pad always works, and in a conversation both do. The setting and the list of keys say it on such a keyboard. Dialogs and questions that are open grow and shrink too. A window that has to grow stays inside the screen it is on, and the mini window keeps the size you gave it, larger or smaller with the zoom.
 - **Show times in** 12 or 24 hours, or as Windows has it. It counts for everything OmniGraft shows: pages, notifications, the icons by the clock and pictures to share. Pages and conversations that are open follow at once. A notification that Windows already shows keeps its times. The command line, exported tables, logs and file names always have 24 hours, so that programs can read them.
+- **Show numbers as** has four forms, such as 1,234.56 or 1.234,56, or that of Windows. It counts for every number and price OmniGraft shows, and pages that are open follow at once. Dates stay as Windows writes them. The command line, exported tables and saved conversations stay as they were.
+  Prices, rates and budgets are read in the form that is shown. With 1,234.56, a typed `1,234` could be a thousand or a little more than one, so OmniGraft doesn't guess: it says how to type each and saves nothing. A budget you typed but didn't save is written in the new form when you choose another one. If it couldn't be read before, it isn't read in the new form either, and you are asked to type it again.
+- **Font** offers the original, a few that suit most people, and the others on this PC that have all letters and numbers. Symbols, very wide fonts and damaged ones are left out. A font with wider letters is made a little smaller, so that what fitted still fits. If the font is removed from the PC, or a backup brings one that isn't there, the original is used until it is. The line of the setting says so. Code, icons and the picture of your usage to share keep their own font, and so does the menu of the icon by the clock, which Windows draws.
+- **Line spacing** is normal, wide (20% more) or extra wide (40% more). Lines are equally high in every font. **Put both back** returns font and spacing to the original.
 
 ### Copying a message
 
@@ -889,6 +893,7 @@ The window first shows what would change, and nothing is changed until you press
 - A pause here is never ended, for the same reason. Nor does an undo end one.
 - The order of the accounts goes back too, and has a line of its own.
 - Choices about an account that only comes with the accounts are listed only while **Accounts** is ticked.
+- The font, the space between lines and the form of numbers come along and hold in every window from the start. A font that isn't on this PC is marked in the list of changes, and the original takes its place until it is there.
 - Choices for an account that the backup doesn't know stay. When none of the accounts that such a choice of the backup names is here, it stays as it is. The window says how many of yours go.
 - Names and emails that are hidden stay hidden, also when they are hidden only because your settings couldn't be read.
 - A file from a newer OmniGraft is refused with a request to update. In one from an older OmniGraft, whatever is missing stays as it is here. Every value is checked, whoever made the file, and a wrong one also leaves that choice as it is here.

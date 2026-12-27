@@ -1,6 +1,6 @@
 namespace OmniGraft.App;
 
-/// <summary>How the app looks to the person's eyes: its clock, colours and size. Each choice shows at once.</summary>
+/// <summary>How the app looks to the person's eyes: its clock, numbers, colours, font and size. Each choice shows at once.</summary>
 internal sealed partial class MainModel
 {
     public Accent Accent { get => Settings.Accent; set { Choose(() => Settings.Accent = value); ThemeChanged?.Invoke(); } }
@@ -25,28 +25,79 @@ internal sealed partial class MainModel
         get => Settings.Clock;
         set
         {
-            if (value == Settings.Clock) return;
-            // Nothing new is said with it, so nothing is read out again.
-            Messages.Rewrite(() =>
-            {
-                Settings.Clock = ClockTime.Choice = value;
-                // The strip can hold what notifications told, with their times.
-                if (words is not null) Message = words();
-                Changed("");
-                foreach (var row in AllRows) row.TimesChanged();
-                Several.NamesChanged();
-                ShowUsage();
-                Awake.TimesChanged();
-                Storage.NamesChanged();
-                backup?.Again();
-                Health.TimesChanged();
-                Faults.Show();
-                ClockChanged?.Invoke();
-            });
-            SaveSettings();
+            if (value != Settings.Clock) WriteAnew(() => Settings.Clock = ClockTime.Choice = value);
         }
     }
-    /// Another clock was chosen. What isn't bound to the model has to be written anew.
+
+    public NumberForm NumberForm
+    {
+        // One of a later version is none.
+        get => Enum.IsDefined(Settings.NumberForm) ? Settings.NumberForm : NumberForm.Windows;
+        set
+        {
+            if (value != NumberForm) WriteAnew(() => Settings.NumberForm = Numbers.Choice = value);
+        }
+    }
+    /// "" for the original one, also when the chosen one is no longer on the PC.
+    public string Font
+    {
+        get => Settings.Font is { Length: > 0 } font && AppFont.IsHere(font) ? font : "";
+        // A list that is filled anew has nothing chosen for a moment.
+        set { if (value is not null && value != Font) ChooseText(value, LineSpace); }
+    }
+    public LineSpace LineSpace
+    {
+        get => Enum.IsDefined(Settings.LineSpace) ? Settings.LineSpace : LineSpace.Normal;
+        set { if (value != LineSpace) ChooseText(Settings.Font ?? "", value); }
+    }
+    /// It can come from a backup of another PC, or have been removed since.
+    public string FontNote => Settings.Font is { Length: > 0 } font && Font.Length == 0 ? $"“{font}” isn’t on this PC, so the original is used until it is."
+        : "A font with wider letters is made a little smaller, so that everything still fits.";
+    public bool HasOwnText => Settings.Font is { Length: > 0 } || Settings.LineSpace != LineSpace.Normal;
+    public void PutTextBack() => ChooseText("", LineSpace.Normal);
+
+    private void ChooseText(string font, LineSpace space) => Choose(() =>
+    {
+        (Settings.Font, Settings.LineSpace) = (font, space);
+        AppFont.Choose(Font, LineSpace);
+    });
+
+    /// Before the first window: what was chosen earlier, or what a restore or a reset has just put into the settings.
+    public void TakeLook()
+    {
+        (ClockTime.Choice, Numbers.Choice) = (Clock, NumberForm);
+        AppFont.Choose(Font, LineSpace);
+    }
+
+    /// By an example, as people know the marks they want and not which country has them.
+    public static IReadOnlyList<Choice<NumberForm>> NumberForms { get; } =
+        [.. Enum.GetValues<NumberForm>().Select(f => new Choice<NumberForm>(f, f == NumberForm.Windows ? "Same as Windows" : Numbers.Sample(f)))];
+    /// Written by the same code as the real ones.
+    public string NumberExample => $"A price then looks like “{Wording.Money(new(1234.56m, "USD"))}”, and tokens like “{Wording.Tokens(12_300_000)}”. Type numbers the same way. Exported files stay as they are.";
+
+    /// Every text with a time or a number.
+    private void WriteAnew(Action choose)
+    {
+        // Nothing new is said with it, so nothing is read out again.
+        Messages.Rewrite(() =>
+        {
+            choose();
+            // The strip can hold what notifications told, with their times.
+            if (words is not null) Message = words();
+            Changed("");
+            foreach (var row in AllRows) row.TimesChanged();
+            Several.NamesChanged();
+            ShowUsage();
+            Awake.TimesChanged();
+            Storage.NamesChanged();
+            backup?.Again();
+            Health.TimesChanged();
+            Faults.Show();
+            ClockChanged?.Invoke();
+        });
+        SaveSettings();
+    }
+    /// Another clock or form of numbers was chosen. What isn't bound to the model has to be written anew.
     public event Action? ClockChanged;
 
     /// The line beside Refresh, for the choice of the clock, as limits can also say how long it takes. A time after noon, as only that differs.

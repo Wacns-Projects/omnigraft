@@ -62,7 +62,7 @@ internal partial class NameDialog : Window
     public static NameDialog TagChats(Window owner, IReadOnlyList<ChatRow> rows, IReadOnlyList<string> known, Func<IReadOnlyList<string>, IReadOnlyList<string>, string?> save)
     {
         var shared = rows.Select(r => r.Note.Tags.AsEnumerable()).Aggregate((a, b) => a.Intersect(b, StringComparer.CurrentCultureIgnoreCase)).ToList();
-        var dialog = new NameDialog(owner, rows.Count == 1 ? "Tags" : $"Tags of {rows.Count:N0} conversations", "Save", text =>
+        var dialog = new NameDialog(owner, rows.Count == 1 ? "Tags" : $"Tags of {Numbers.Count(rows.Count)} conversations", "Save", text =>
         {
             var tags = ChatNote.TagsIn(text);
             return Task.FromResult(save(tags, shared.Except(tags, StringComparer.CurrentCultureIgnoreCase).ToList()));

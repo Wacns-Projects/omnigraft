@@ -14,6 +14,11 @@ internal static class ScreenshotLook
             if (word == "clear") model.ClearColours = true;
             else if (word == "circles") model.Rings = true;
             else if (word is "12h" or "24h") model.Clock = word == "12h" ? ClockFormat.Hours12 : ClockFormat.Hours24;
+            else if (word.StartsWith("numbers") && Enum.TryParse<NumberForm>(word[7..], true, out var form)) model.NumberForm = form;
+            else if (word.StartsWith("lines") && Enum.TryParse<LineSpace>(word[5..], true, out var space)) model.LineSpace = space;
+            else if (word == "fontgone") model.Font = "Atkinson Hyperlegible";
+            // A name without its spaces, as in "fontcomicsansms".
+            else if (word.StartsWith("font") && Fonts.SystemFontFamilies.FirstOrDefault(f => f.Source.Replace(" ", "").Equals(word[4..], StringComparison.OrdinalIgnoreCase)) is { } font) model.Font = font.Source;
             else if (word.StartsWith("zoom") && int.TryParse(word[4..], NumberStyles.None, CultureInfo.InvariantCulture, out var percent) && Settings.ZoomChoices.Contains(percent)) model.Zoom = percent;
             else if (!char.IsDigit(word.FirstOrDefault('0')) && Enum.TryParse<Accent>(word, true, out var accent)) model.Accent = accent;
         // Last, as each choice above can dress the app anew.

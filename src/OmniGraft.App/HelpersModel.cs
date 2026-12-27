@@ -54,13 +54,13 @@ internal sealed class HelpersModel : Observable
     public IReadOnlyList<HelperRow> Rows { get; private set; } = [];
     public HelperRow? Selected { get; set => Set(ref field, value); }
 
-    public string AllText => shown.Count < all.Count ? $"Show _all {all.Count:N0}" : "";
+    public string AllText => shown.Count < all.Count ? $"Show _all {Numbers.Count(all.Count)}" : "";
     public string Status
     {
         get
         {
-            var (many, done) = (shown.Count == 1 ? "1 helper agent" : $"{shown.Count:N0} helper agents", Rows.Count(r => uses.ContainsKey(r.Key)));
-            if (done < shown.Count) return $"Counted {done:N0} of {many}.";
+            var (many, done) = (shown.Count == 1 ? "1 helper agent" : $"{Numbers.Count(shown.Count)} helper agents", Rows.Count(r => uses.ContainsKey(r.Key)));
+            if (done < shown.Count) return $"Counted {Numbers.Count(done)} of {many}.";
             var tokens = Rows.Sum(r => uses[r.Key]?.Tokens ?? 0);
             return tokens > 0 ? $"{many}, {Wording.Tokens(tokens)} tokens in all." : $"{many}.";
         }
@@ -71,8 +71,8 @@ internal sealed class HelpersModel : Observable
 
     public void ShowAll() { shown = all; MakeRows(); Changed(""); }
 
-    /// Another clock was chosen.
-    public void TimesChanged() { foreach (var row in Rows) row.TimesChanged(); }
+    /// Another clock or form of numbers was chosen.
+    public void TimesChanged() { foreach (var row in Rows) row.TimesChanged(); Changed(nameof(Status)); Changed(nameof(AllText)); }
 
     private void MakeRows()
     {
@@ -81,7 +81,7 @@ internal sealed class HelpersModel : Observable
         foreach (var group in shown.GroupBy(h => h.Helper!.Workflow.Length > 0 ? h.Helper.Call : "").OrderBy(g => g.Key.Length > 0))
             foreach (var (helper, i) in group.Select((h, i) => (h, i)))
             {
-                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({group.Count():N0})" : "", () => ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
+                var row = new HelperRow(helper, i == 0 && group.Key.Length > 0 ? $"Workflow: {ChatModel.OneLine(helper.Helper!.Workflow, 200)} ({Numbers.Count(group.Count())})" : "", () => ChatsModel.TimeOf(helper.Last, now), i == 0, i == group.Count() - 1);
                 if (uses.TryGetValue(row.Key, out var use)) row.Show(use);
                 rows.Add(row);
             }

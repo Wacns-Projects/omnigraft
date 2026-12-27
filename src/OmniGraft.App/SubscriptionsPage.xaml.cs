@@ -55,6 +55,8 @@ internal partial class SubscriptionsPage : AppPage
 
     public override void TakeKeyboard() => AddButton.Focus();
 
+    /// Prices are written in another form.
+    public override void TimesChanged() => NamesChanged();
     public override void NamesChanged()
     {
         (drawn, renamed, answer, Status.Text) = (null, true, default, "");
@@ -102,7 +104,7 @@ internal partial class SubscriptionsPage : AppPage
         CostNone.Text = list.Any(s => s.Renews) ? "Unknown" : "None";
         CostNote.Text = SubscriptionText.CostNote(list);
         (NextDay.Text, NextFor.Text) = SubscriptionText.Next(list, today);
-        (PlanCount.Text, PlanKinds.Text) = (list.Count.ToString(System.Globalization.CultureInfo.CurrentCulture), SubscriptionText.Kinds(list, today));
+        (PlanCount.Text, PlanKinds.Text) = (Numbers.Count(list.Count), SubscriptionText.Kinds(list, today));
     }
 
     private void ShowMonths(IReadOnlyList<Subscription> list, DateOnly today)

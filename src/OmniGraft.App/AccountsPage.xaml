@@ -41,7 +41,7 @@
             <StackPanel>
               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
               <DockPanel>
-                <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,6,5,0" VerticalAlignment="Top" Fill="{DynamicResource SystemFillColorSuccessBrush}"
+                <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,6,5,0" VerticalAlignment="Top" local:AppFont.Beside="12" Fill="{DynamicResource SystemFillColorSuccessBrush}"
                          Visibility="{Binding ShowsOpen, Converter={StaticResource Shown}}" />
                 <TextBlock Text="{Binding Brief}" Style="{StaticResource Quiet}" />
               </DockPanel>
@@ -269,7 +269,7 @@
           <TextBlock Text="{Binding Label}" Style="{StaticResource GroupHeading}" />
         </DockPanel>
         <DockPanel x:Name="FaultLine" Margin="2,-4,0,8" Visibility="{Binding Fault, Converter={StaticResource HasText}}">
-          <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,3,8,0" VerticalAlignment="Top"
+          <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,3,8,0" VerticalAlignment="Top" local:AppFont.Beside="14"
                      Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Fault" />
           <TextBlock x:Name="FaultText" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap">
             <Run Text="{Binding Fault, Mode=OneWay}" />

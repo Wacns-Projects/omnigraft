@@ -19,7 +19,12 @@ public sealed record EraseLook(IReadOnlyList<Account> Accounts, int LeftFolders,
 }
 
 /// <summary>Why nothing can be erased: about an account, or about everything.</summary>
-public sealed record EraseBlock(Account? Account, string Why);
+public sealed record EraseBlock(Account? Account, Func<string> Says)
+{
+    public EraseBlock(Account? account, string why) : this(account, () => why) { }
+    /// Written anew each time, as it can have a number in it.
+    public string Why => Says();
+}
 
 /// <summary>Puts everything OmniGraft has stored into the Recycle Bin. The apps' own accounts, the folders of other tools and files that nobody here knows are never touched.</summary>
 public static partial class Erase
@@ -70,7 +75,7 @@ public static partial class Erase
             // Each fits alone, but all of them have to at once.
             List<(string Path, long Bytes)> goes = [.. folders.Select(f => (f.Folder!, BinWatch.SizeOf(f.Folder!))), .. own.SelectMany(o => o.Takes).Select(t => t.Item.FullName).Concat(earlier.Exists ? [earlier.FullName] : []).Select(p => (p, BinWatch.SizeOf(p)))];
             bytes = goes.Sum(g => g.Bytes);
-            if (goes.Count > 0 && new BinWatch(asks.Room).WhyNoRoom(goes) is { } full) blocks.Add(new(null, full));
+            if (goes.Count > 0 && new BinWatch(asks.Room).NoRoom(goes) is { } full) blocks.Add(new(null, full));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { blocks.Add(new(null, $"OmniGraft can’t tell how much there is. {e.Message}")); }
         return new(accounts, left.Count, own.Where(o => o.Item.Name.ToLowerInvariant() is "kept" or "deleted" or "exports").SelectMany(o => o.Takes).Sum(t => Count(t.Item))

@@ -194,8 +194,9 @@ public sealed class BudgetTests
         await model.CountAsync();
         string Save(string text) { model.BudgetText = text; Assert.Equal("", text.Length > 0 ? model.BudgetAnswer : ""); model.SaveBudget(); return model.BudgetAnswer; }
         Assert.Equal("Type an amount first.", Save(""));
-        foreach (var wrong in new[] { "0", "-5", "0.001", "1,000", "abc", "1000000000000", "9" + new string('0', 19) })
+        foreach (var wrong in new[] { "0", "-5", "0.001", "10,00", "abc", "1000000000000", "9" + new string('0', 19) })
             Assert.StartsWith($"“{wrong}” isn’t an amount.", Save(wrong));
+        Assert.StartsWith("“1,000” can be read in two ways. Type 1000 or 1.000.", Save("1,000"));
         Assert.Null(backend.Choices.Budget);
         Assert.Equal(("Saved.", new Money(80.5m, "EUR"), "80.5"), (Save(" 80.50 "), backend.Choices.Budget, model.BudgetText));
         // What isn't saved yet stays through a count.

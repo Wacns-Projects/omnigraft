@@ -2,7 +2,7 @@ using System.Windows.Controls;
 
 namespace OmniGraft.App;
 
-/// <summary>How large everything is, and how times are written.</summary>
+/// <summary>How large everything is, and how times and numbers are written.</summary>
 internal partial class SizeAndTimeBox : UserControl
 {
     public SizeAndTimeBox()

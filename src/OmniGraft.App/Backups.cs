@@ -300,7 +300,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         return string.Join(" ", said) + (Found()?.LastGood is null ? "" : " You can restore the last backup from before.");
     }
 
-    private static string Names(IReadOnlyList<string> files) => files.Count == 1 ? $"{files[0]} was" : $"{string.Join(", ", files.SkipLast(1))} and {files[^1]} were";
+    internal static string Names(IReadOnlyList<string> files) => files.Count == 1 ? $"{files[0]} was" : $"{string.Join(", ", files.SkipLast(1))} and {files[^1]} were";
 
     public RestoreOffer Read(string file)
     {

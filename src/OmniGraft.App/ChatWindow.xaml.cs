@@ -331,7 +331,7 @@ internal partial class ChatWindow : Window
         try
         {
             copy(await model.CopyAsync(rows));
-            Say(rows.Count == 1 ? "Copied." : $"Copied {rows.Count:N0} steps.");
+            Say(rows.Count == 1 ? "Copied." : $"Copied {Numbers.Count(rows.Count)} steps.");
         }
         // The clipboard can be in use, and a record can be gone or damaged.
         catch (Exception problem)

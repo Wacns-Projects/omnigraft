@@ -21,13 +21,15 @@ internal static partial class SettingsBackup
     private static readonly Func<object?, string> Percent = v => v is 0 ? "Never" : $"Below {v}%", TimeOfDay = v => ClockTime.Text(TimeOnly.MinValue.AddMinutes((int)v!)),
         Every = v => v switch { Settings.OnlyByHand => "Only by hand", Settings.WhenShown => "When the window is shown", _ => $"Every {v} minutes" },
         Days = v => v switch { 0 => "Every 15 minutes", 1 => "Once a day", _ => "Once a week" }, Key = v => v is "" ? "Off" : $"{v}", Cost = v => v is 0 ? "Never" : $"${v} an hour",
-        LikeWindows = v => v is Theme.System or Accent.Windows ? "Same as Windows" : $"{v}", In = v => v switch { ClockFormat.Hours24 => "24 hours", ClockFormat.Hours12 => "12 hours, AM and PM", _ => "Same as Windows" };
+        LikeWindows = v => v is Theme.System or Accent.Windows ? "Same as Windows" : $"{v}", In = v => v switch { ClockFormat.Hours24 => "24 hours", ClockFormat.Hours12 => "12 hours, AM and PM", _ => "Same as Windows" },
+        FormOf = v => MainModel.NumberForms.FirstOrDefault(f => f.Key.Equals(v))?.Value ?? "Same as Windows", FontOf = v => v is not string { Length: > 0 } font ? "The original" : AppFont.IsHere(font) ? font : $"{font}, which isn’t on this PC";
 
     /// In the order of the settings page, with its words.
     internal static readonly IReadOnlyList<Known> All =
     [
         new("Theme", "Look", "Theme", LikeWindows), new("Accent", "Look", "Accent colour", LikeWindows), new("ClearColours", "Look", "Colours that are easier to tell apart"),
-        new("Zoom", "Look", "Zoom", v => $"{v}%"), new("Clock", "Look", "Show times in", In), new("TrayShows", "Look", "Icon by the clock shows", Tray), new("TrayStyle", "Look", "Form of the icon by the clock"), new("TrayLimit", "Look", "Limit at the icon by the clock", _ => ""),
+        new("Font", "Look", "Font", FontOf), new("LineSpace", "Look", "Line spacing"),
+        new("Zoom", "Look", "Zoom", v => $"{v}%"), new("Clock", "Look", "Show times in", In), new("NumberForm", "Look", "Show numbers as", FormOf), new("TrayShows", "Look", "Icon by the clock shows", Tray), new("TrayStyle", "Look", "Form of the icon by the clock"), new("TrayLimit", "Look", "Limit at the icon by the clock", _ => ""),
         new("TrayAccounts", "Look", "Accounts with an icon by the clock", _ => ""), new("PanelGrouping", "Look", "Groups in the panel by the clock"), new("PanelSize", "Look", "Size of the panel by the clock"),
         new("TrayMenuOrder", "Look", "Order in the menu of the icon by the clock"), new("HiddenTrayItems", "Look", "Hidden in the menu of the icon by the clock"),
         new("ShowMini", "Look", "Keep limits on screen"), new("MiniForm", "Look", "Show the mini window as"), new("MiniOnTop", "Look", "Mini window above others"), new("MiniLimits", "Look", "Limits in the mini window"),
@@ -90,6 +92,7 @@ internal static partial class SettingsBackup
         if (named.TrayShows.Length > 0 && source.TrayShows.Length == 0) source.TrayShows = now.TrayShows;
         // Older backups say that a sound file was chosen, but not which one.
         if (from[nameof(Settings.LimitSound)] is JsonValue sound && sound.TryGetValue(out string? word) && word == WindowsSounds.Own) source.LimitSound = result.LimitSound;
+        if (!AppFont.IsName(source.Font)) source.Font = result.Font;
         foreach (var known in All.Where(k => k.Travels && k.Property != nameof(Settings.Dictation) && IsFit(from[k.Property], k.Its.PropertyType, k.Its.GetValue(source)))) known.Its.SetValue(result, known.Its.GetValue(source));
         Dictate(result.Dictation, from[nameof(Settings.Dictation)]);
         if (result.AgentSound is not ("" or Settings.Silent)) result.AgentSound = now.AgentSound;
@@ -180,7 +183,7 @@ internal static partial class SettingsBackup
     /// A number that isn't offered was corrected when it was read, which isn't what the backup says.
     private static bool IsFit(JsonNode? value, Type type, object? read)
     {
-        try { return value?.Deserialize(type, Settings.Json) is { } its && (!type.IsValueType || its.Equals(read)); }
+        try { return value?.Deserialize(type, Settings.Json) is { } its && (!type.IsValueType || its.Equals(read)) && (!type.IsEnum || Enum.IsDefined(type, its)); }
         catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException) { return false; }
     }
 

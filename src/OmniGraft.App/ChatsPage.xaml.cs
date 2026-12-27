@@ -88,7 +88,7 @@ internal partial class ChatsPage : AppPage
             : isAlone ? (0, 0, 2, double.PositiveInfinity, new Thickness(0, 0, 8, 0)) : (1, 0, 3, double.PositiveInfinity, new Thickness(0, isShort ? 6 : 12, 0, 0));
         TitleText.Visibility = isAlone ? Visibility.Collapsed : Visibility.Visible;
         (StatusText.TextWrapping, StatusText.MaxWidth) = isShort ? (model.IsIncomplete ? TextWrapping.Wrap : TextWrapping.NoWrap, Math.Max(100, width - 48 - (model.KeepText.Length > 0 ? 250 : 0) - (model.IsSearching ? 70 : model.CanSearchHelpers ? 190 : 0))) : (TextWrapping.Wrap, double.PositiveInfinity);
-        StatusText.MaxHeight = isShort ? 34 : double.PositiveInfinity;
+        AppFont.SetMost(StatusText, isShort ? 34 : double.PositiveInfinity);
         Grid.SetRow(SearchPart, row);
         Grid.SetColumn(SearchPart, column);
         Grid.SetColumnSpan(SearchPart, span);
@@ -187,7 +187,7 @@ internal partial class ChatsPage : AppPage
     }
 
     public override void TakeKeyboard() => SearchBox.Focus();
-    public override void TimesChanged() { model.TimesChanged(); helpers?.TimesChanged(); }
+    public override void TimesChanged() { model.TimesChanged(); ShowButtons(); helpers?.TimesChanged(); }
     public override void NamesChanged()
     {
         model.NamesChanged();
@@ -263,7 +263,7 @@ internal partial class ChatsPage : AppPage
     {
         var its = Chosen;
         var isDeleted = its.Any(r => r.Chat.Deleted is not null);
-        ChosenText.Text = its.Count switch { 0 => "Nothing is selected", 1 => ChatModel.OneLine(HiddenNames.Own(its[0].Title), 300), var many => $"{many:N0} conversations selected" };
+        ChosenText.Text = its.Count switch { 0 => "Nothing is selected", 1 => ChatModel.OneLine(HiddenNames.Own(its[0].Title), 300), var many => $"{Numbers.Count(many)} conversations selected" };
         ChosenText.ToolTip = its.Count == 1 ? HiddenNames.Own(its[0].Title) : "Hold Ctrl or Shift to select several";
         ChosenText.FontWeight = its.Count == 0 ? FontWeights.Normal : FontWeights.SemiBold;
         ChosenText.SetResourceReference(TextBlock.ForegroundProperty, its.Count == 0 ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
@@ -335,7 +335,7 @@ internal partial class ChatsPage : AppPage
         if (all.Any(c => c.Deleted is not null)) return ForDeleted(all.Where(c => c.Deleted is not null).ToList());
         var actions = new List<ChatAction>();
         void Add(string group, string icon, string text, Action act) => actions.Add(new(group, icon, text, act));
-        var (pin, hide, many) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1 ? $" {its.Count:N0} conversations" : "");
+        var (pin, hide, many) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1 ? $" {Numbers.Count(its.Count)} conversations" : "");
 
         if (its.Count == 1) Add(ChatAction.Open, "\uE8A7", "_Open", () => Open(its[0], null));
 
@@ -354,17 +354,17 @@ internal partial class ChatsPage : AppPage
         if (all.Count(ChatCopies.CanShow) is > 0 and var lost) Add(ChatAction.Save, "\uE8BD", its.Count > 1 ? $"Show {Many(lost)} in Chat_GPT again" : "Show in Chat_GPT again", async () => await model.ShowInAppAsync(all));
 
         if (all.Where(c => c.HasCopy).ToList() is { Count: > 0 } copies)
-            Add(ChatAction.Delete, "\uE74D", copies.Count > 1 ? $"_Delete {copies.Count:N0} kept copies…" : "_Delete the kept copy…", async () =>
+            Add(ChatAction.Delete, "\uE74D", copies.Count > 1 ? $"_Delete {Numbers.Count(copies.Count)} kept copies…" : "_Delete the kept copy…", async () =>
             {
                 var last = copies.Count(c => c.IsKeptCopy);
-                var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{copies.Count:N0} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{last:N0} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
+                var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{Numbers.Count(copies.Count)} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{Numbers.Count(last)} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
                 if (QuestionBox.Asks(Host, text, "Delete copy")) await model.ForgetKeptAsync(copies);
             });
-        if (all.Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(ChatAction.Delete, "\uE74D", chats.Count > 1 ? $"_Delete {chats.Count:N0} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
+        if (all.Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(ChatAction.Delete, "\uE74D", chats.Count > 1 ? $"_Delete {Numbers.Count(chats.Count)} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
         return actions;
     }
 
-    private static string Many(int count) => count == 1 ? "1 conversation" : $"{count:N0} conversations";
+    private static string Many(int count) => count == 1 ? "1 conversation" : $"{Numbers.Count(count)} conversations";
     private static string NameOf(IReadOnlyList<Chat> chats, bool isReal = false) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(isReal ? chats[0].Title : HiddenNames.Own(chats[0].Title), 80) : "Without a title")}”";
 
     /// Replaced by tests too.
@@ -387,7 +387,7 @@ internal partial class ChatsPage : AppPage
         var its = all.Where(c => c.App == target.Provider).ToList();
         var app = Providers.Label(target.Provider);
         if (its.Count == 0) { model.TellOfImport($"This file has no conversations of {app}. Choose an account of {Providers.Label(all[0].App)} for it."); return; }
-        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(c.Title), 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {its.Count - 5:N0} more" : "");
+        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(c.Title), 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {Numbers.Count(its.Count - 5)} more" : "");
         var others = all.Count - its.Count;
         if (Confirm("Add conversations", $"Add {Many(its.Count)} to {ChatsModel.TitleOf(target)}?\n\n{names}\n\nOnly add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it. What it was allowed to do without asking isn’t taken over.\n\nUsage and cost counts {(its.Count == 1 ? "it" : "them")} on this PC too." + (others > 0 ? $"\n\n{Many(others)} of another app {(others == 1 ? "isn’t" : "aren’t")} added to this account." : "")))
             await model.AddFromAnotherPcAsync(file, target);
@@ -414,7 +414,7 @@ internal partial class ChatsPage : AppPage
 
     private IReadOnlyList<ChatAction> ForDeleted(IReadOnlyList<Chat> chats)
     {
-        var many = chats.Count > 1 ? $" {chats.Count:N0} conversations" : "";
+        var many = chats.Count > 1 ? $" {Numbers.Count(chats.Count)} conversations" : "";
         var actions = new List<ChatAction> { new(ChatAction.Open, "\uE7A7", "_Restore" + many, async () => await model.RestoreAsync(chats)) };
         if (chats.Any(c => c.Deleted is { IsWhole: false })) actions.Add(new(ChatAction.Delete, "\uE74D", "_Finish deleting", async () => await model.FinishDeletingAsync(chats)));
         if (chats.All(c => c.Deleted is { IsWhole: true })) actions.Add(new(ChatAction.Delete, "\uE74D", many.Length > 0 ? $"_Delete{many} for good…" : "_Delete for good…", async () =>
