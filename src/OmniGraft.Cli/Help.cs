@@ -96,7 +96,10 @@ internal static class Help
                                              PowerShell's own > can lose letters of other alphabets
           commands [--json]                  Show every copy of claude, codex and agy, which one is used, and the
                                              makers' lines to install, update or remove them
-          doctor                             Check what is installed and what OmniGraft can find
+          doctor [--names]                   Check what is installed, and look for problems: saved keys that stand in
+                                             for a sign-in, damaged files, the disk, the clock and the internet.
+                                             It asks two status pages and GitHub, without a sign-in. --names also
+                                             shows the names of accounts and the folders of your user
           help                               Show this text
           --version                          Show the version
 

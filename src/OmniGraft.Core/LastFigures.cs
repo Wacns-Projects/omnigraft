@@ -70,22 +70,3 @@ public sealed class LastFigures(string root)
         lock (gate) Files.WriteAtomic(Place, JsonSerializer.Serialize(figures));
     }
 }
-
-/// <summary>A record of usage checks for finding out why one fails. Kept only when the person asks for it.</summary>
-public sealed class UsageLog(string root)
-{
-    private const long MostBytes = 500_000;
-    private readonly Lock gate = new();
-    public string Place => Path.Combine(root, "usage-log.txt");
-
-    public void Write(string line)
-    {
-        lock (gate)
-        {
-            // The one before is kept, so that there is always something to look back at.
-            if (new FileInfo(Place) is { Exists: true, Length: > MostBytes }) File.Move(Place, Path.Combine(root, "usage-log.old.txt"), overwrite: true);
-            Directory.CreateDirectory(root);
-            File.AppendAllText(Place, line.ReplaceLineEndings(" ") + Environment.NewLine);
-        }
-    }
-}

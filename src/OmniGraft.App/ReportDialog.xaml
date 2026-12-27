@@ -13,6 +13,7 @@
         <TextBlock Text="This is all that you would share" Style="{StaticResource GroupHeading}" />
         <TextBlock x:Name="Intro" TextWrapping="Wrap" Margin="0,8,0,12"
                    Text="It has versions and numbers, and no names, emails, folders, sign-ins or conversations. OmniGraft sends nothing by itself." />
+        <CheckBox x:Name="LogBox" Content="_Add the last lines of the log" Margin="0,0,0,8" IsEnabled="False" Checked="LogChosen" Unchecked="LogChosen" />
         <TextBox x:Name="ReportText" IsReadOnly="True" Text="Looking at this PC…" FontFamily="Cascadia Mono, Consolas" FontSize="12" TextWrapping="Wrap" MinHeight="120" AutomationProperties.Name="The report" />
         <WrapPanel Margin="0,8,0,0">
           <Button x:Name="CopyButton" Content="_Copy" Click="CopyReport" MinWidth="80" Margin="0,2,8,2" IsEnabled="False" AutomationProperties.Name="Copy the report" />

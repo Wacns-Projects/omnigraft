@@ -14,7 +14,7 @@ internal sealed partial class MainModel
         get => Settings.CheckForUpdates ? Settings.UpdatesEvery : Settings.OnlyWhenAsked;
         set
         {
-            if (value != Settings.OnlyWhenAsked) Settings.UpdatesEvery = value;
+            if (value != Settings.OnlyWhenAsked) { Settings.UpdatesEvery = value; Settings.Choose(nameof(Settings.UpdatesEvery)); }
             ChecksForUpdates = value != Settings.OnlyWhenAsked;
         }
     }

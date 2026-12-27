@@ -1,0 +1,173 @@
+using System.Diagnostics;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>A finding of the health check on screen, with its one next step.</summary>
+internal sealed class HealthLine(HealthFinding its) : Observable
+{
+    private Func<string> answer = () => "";
+    public HealthFinding Its => its;
+    public string Title => HealthModel.Curly(its.Title);
+    public string Meaning => HealthModel.Curly(its.Meaning);
+    /// Which accounts it is about, as they are called on screen.
+    public string About => string.Join(", ", its.Accounts.Select(HiddenNames.FullName)) is { Length: > 0 } names ? Wording.Capital(names) : "";
+    public bool HasButton => Button.Length > 0;
+    /// What to do in the place that the button opens, or without one.
+    public string Beside => HealthModel.Curly(its.Step?.Beside ?? "");
+    public string Button => its.Step?.Button ?? "";
+    /// Several buttons can have the same words, also those of two accounts.
+    public string Spoken => $"{Button.TrimEnd('…')}: {Title}{(About.Length > 0 ? ", " + About : "")}";
+    public string Help => $"{Meaning} {Beside}".Trim();
+    public string Answer => answer();
+    public void Say(Func<string> text) { answer = text; Changed(nameof(Answer)); }
+    public void NamesChanged() => Changed("");
+}
+
+/// <summary>The health check of Help and about. It runs only when the person starts it, and repairs nothing.</summary>
+internal sealed class HealthModel(IBackend backend, Func<DateTimeOffset> now, Action<LogEntry> log, CancellationToken quitting) : Observable
+{
+    private CancellationTokenSource? stop;
+    private IReadOnlyList<HealthLine> lines = [];
+    private const string Introduction = "Looks at your apps, OmniGraft’s files, the disk, saved keys, the internet and the clock. It changes nothing.";
+    // Asked for whenever it is read, as another clock can be chosen.
+    private Func<string> status = () => Introduction;
+
+    /// Raised when a check has ended, with what to read out.
+    public event Action<string>? Ended;
+
+    public bool IsRunning => stop is not null;
+    public string Button => IsRunning ? "Stop" : "Check now";
+    public string ButtonSpoken => IsRunning ? "Stop checking" : "Check for problems now";
+    public string Status { get => status(); private set => Say(() => value); }
+    private void Say(Func<string> words) { status = words; TimesChanged(); }
+    public void TimesChanged() { Changed(nameof(Status)); Changed(nameof(HasNews)); }
+    /// Until the first check, the line only says what it is for, and that is no message to copy.
+    public bool HasNews => Status != Introduction;
+
+    public IReadOnlyList<HealthLine> NeedsYou => Of(HealthLevel.NeedsYou);
+    public IReadOnlyList<HealthLine> WorthKnowing => Of(HealthLevel.WorthKnowing);
+    public IReadOnlyList<HealthLine> Fine => Of(HealthLevel.Fine);
+    public bool AnyNeedsYou => NeedsYou.Count > 0;
+    public bool AnyWorthKnowing => WorthKnowing.Count > 0;
+    public bool AnyFine => Fine.Count > 0;
+    public string FineText => Fine.Count == 1 ? "1 thing is fine" : $"{Fine.Count} things are fine";
+    private List<HealthLine> Of(HealthLevel level) => lines.Where(l => l.Its.Level == level).ToList();
+
+    public async Task CheckOrStopAsync()
+    {
+        if (stop is not null) { stop.Cancel(); return; }
+        using var mine = stop = CancellationTokenSource.CreateLinkedTokenSource(quitting);
+        // What was found before may not be true any more.
+        lines = [];
+        Status = "Checking…";
+        Changed("");
+        var running = true;
+        var progress = new Progress<(int Done, int Total)>(p => { if (running) Status = $"Checking… {p.Done} of {p.Total} done"; });
+        try
+        {
+            var result = await backend.CheckHealthAsync(done => ((IProgress<(int, int)>)progress).Report((done, HealthCheck.Count)), e => log(new(LogEvent.CheckFailed, Error: e)), mine.Token);
+            lines = result.Findings.Select(f => new HealthLine(f)).ToList();
+            var (at, found) = (now(), Found());
+            if (result.WasStopped) Status = $"Stopped. {result.Done} of {result.Total} checks were done. {found}".TrimEnd();
+            else Say(() => $"{(found.Length > 0 ? found : "Nothing is wrong.")} Checked at {ClockTime.Text(Wording.Here(at, at))}.");
+            log(new(LogEvent.HealthChecked, Number: NeedsYou.Count));
+        }
+        catch (Exception e) when (e is not OutOfMemoryException) { Status = Problem.Describe(e, "The check couldn’t be made."); }
+        finally { running = false; stop = null; }
+        Changed("");
+        Ended?.Invoke(Spoken());
+    }
+
+    private string Found()
+    {
+        var needs = NeedsYou.Count switch { 0 => "", 1 => "1 thing needs you", var n => $"{n} things need you" };
+        var worth = WorthKnowing.Count switch { 0 => "", 1 => "1 thing is worth knowing", var n => $"{n} things are worth knowing" };
+        return string.Join(", ", new[] { needs, worth }.Where(t => t.Length > 0)) is { Length: > 0 } both ? both + "." : "";
+    }
+
+    /// How it went, and what needs the person, as that stands below in cards of its own.
+    private string Spoken() => string.Join(" ", new[] { Status }
+        .Concat(NeedsYou.Take(3).Select(l => $"Needs you: {l.Title}."))
+        .Concat(WorthKnowing.Take(NeedsYou.Count > 0 ? 0 : 1).Select(l => $"Worth knowing: {l.Title}.")));
+
+    /// Steps that lead to another place of the window are the page's.
+    public async Task GoAsync(HealthLine line)
+    {
+        line.Say(() => "");
+        try { await Task.Run(() => backend.ShowHealthPlace(line.Its.Step!.Place, line.Its.File)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => $"{HiddenNames.Said(Problem.Describe(e, "It couldn’t be opened."), "It couldn’t be opened.")} {Curly(line.Its.Step!.Tell)}"); }
+    }
+
+    public void NamesChanged() { foreach (var line in lines) line.NamesChanged(); }
+
+    /// Core and the command write straight ones.
+    internal static string Curly(string text)
+    {
+        var made = text.ToCharArray();
+        for (var i = 0; i < made.Length; i++) if (made[i] == '\'') made[i] = i == 0 || made[i - 1] is ' ' or '(' ? '‘' : '’';
+        return new(made);
+    }
+}
+
+internal partial interface IBackend
+{
+    /// Looks at this PC and asks the pages in HealthCheck.Addresses, without a sign-in.
+    Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel);
+    /// Opens a page of Windows, or a folder. It changes nothing.
+    void ShowHealthPlace(HealthPlace place, string? file);
+    /// Never waits, and never fails.
+    void Log(LogEntry entry);
+    /// Another number than before means that a line logged since then may be gone, or was never written.
+    int LogRound { get; }
+    /// Ends once what was logged is written, or soon.
+    void EndLog();
+    void ShowLogFolder();
+    IReadOnlyList<string> LastOfLog(int lines);
+}
+
+internal sealed partial class LiveBackend
+{
+    private readonly ProblemLog problems = new(AccountStore.DefaultRoot, "app");
+    private static readonly TimeSpan LogMayTake = TimeSpan.FromSeconds(1);
+
+    public Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel) => HealthCheck.RunAsync(HealthSources.OfThisPc(() => store), done, cancel, failed);
+
+    public void ShowHealthPlace(HealthPlace place, string? file)
+    {
+        if (place is HealthPlace.OwnFolder) { ShowLeftFolder(store.Root); return; }
+        if (place is HealthPlace.File) { Select(file!); return; }
+        var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        using var process = Process.Start(place switch
+        {
+            // The first is only for the person's own ones. Windows asks for an administrator before the second.
+            HealthPlace.Variables => new ProcessStartInfo(System.IO.Path.Combine(system, "rundll32.exe"), "sysdm.cpl,EditEnvironmentVariables"),
+            HealthPlace.AllVariables => new ProcessStartInfo(System.IO.Path.Combine(system, "SystemPropertiesAdvanced.exe")) { UseShellExecute = true },
+            _ => new ProcessStartInfo(place switch
+            {
+                HealthPlace.Network => "ms-settings:network-status", HealthPlace.Proxy => "ms-settings:network-proxy", HealthPlace.Clock => "ms-settings:dateandtime",
+                HealthPlace.StartupApps => "ms-settings:startupapps", _ => throw new ArgumentOutOfRangeException(nameof(place)),
+            }) { UseShellExecute = true },
+        });
+    }
+
+    /// Explorer has rules of its own for quotes.
+    private static void Select(string file)
+    {
+        if (!System.IO.File.Exists(file)) throw new GraftException("The file isn’t there any more.");
+        using var process = Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\""));
+    }
+
+    public void Log(LogEntry entry) => problems.Add(entry);
+    public int LogRound => problems.Round;
+    public void EndLog() => problems.Flush(LogMayTake);
+
+    public void ShowLogFolder()
+    {
+        problems.Flush(LogMayTake);
+        if (System.IO.File.Exists(problems.Place)) Select(problems.Place);
+        else throw new GraftException("Nothing has been written yet.");
+    }
+
+    public IReadOnlyList<string> LastOfLog(int lines) { problems.Flush(LogMayTake); return problems.Last(lines); }
+}

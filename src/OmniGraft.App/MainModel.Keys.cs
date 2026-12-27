@@ -16,7 +16,7 @@ internal sealed partial class MainModel
     public string NamesNote => "For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out. "
         + (Keys.Text(KeyAction.Names) is { Length: > 0 } key ? $"{key} in this window{(TrayMenu.Has(Settings, TrayItem.Names) ? ", or the menu of the icon by the clock," : "")} hides names and goes back to what you had. "
             : TrayMenu.Has(Settings, TrayItem.Names) ? "The menu of the icon by the clock hides names and goes back to what you had. " : "")
-        + "What a conversation says and what an agent asks stay readable. So do files you save, the usage log, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.";
+        + "What a conversation says and what an agent asks stay readable. So do files you save, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.";
 
     /// The key isn't torn apart at the end of a line.
     public string CopyNote => "Messages and errors can be copied. Right-click one"

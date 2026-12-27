@@ -6,7 +6,17 @@
     <ResourceDictionary Source="SettingStyles.xaml" />
   </UserControl.Resources>
   <StackPanel>
+    <local:HealthBox x:Name="HealthPart" DataContext="{Binding Health}" />
     <local:SettingCard Heading="If something is wrong" Note="{Binding CopyNote}">
+      <local:SettingLine Text="_Write down in a log" Note="On this PC, up to 1 MB. It has no names, emails, folders, sign-ins or conversations." Words="log file level detail debug usage checks history errors diagnostics">
+        <ComboBox x:Name="LogChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.LogChoices}" SelectedValuePath="Value" SelectedValue="{Binding LogDetail}" />
+      </local:SettingLine>
+      <local:SettingLine Text="S_how the log" Note="Opens its folder. The file is log.txt." Words="log file folder open usage checks">
+        <Button x:Name="LogButton" Content="Open folder" Click="ShowLog" MinWidth="104" AutomationProperties.Name="Open the folder of the log" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="LogProblem" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
+        </local:SettingLine.Below>
+      </local:SettingLine>
       <local:SettingLine Text="_Report a problem" Note="Shows what you would share, to copy, save or take to GitHub" Words="support bug issue help feedback doctor diagnostics versions contact error report for support">
         <Button x:Name="ReportButton" Content="Show report…" Click="ShowReport" MinWidth="104" AutomationProperties.Name="Show the report about a problem" />
       </local:SettingLine>

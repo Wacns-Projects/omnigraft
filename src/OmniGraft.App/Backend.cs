@@ -237,8 +237,6 @@ internal partial interface IBackend
     /// Also drops what is too old or too much.
     void AddNotices(IReadOnlyList<PastNotice> notices, DateTimeOffset now);
     void RemoveNotices(IReadOnlySet<Guid> ids);
-    void LogUsage(string line);
-    void ShowUsageLog();
 
     Settings LoadSettings();
     /// Runs the person's own program, as in LimitCommand.
@@ -581,7 +579,6 @@ internal sealed partial class LiveBackend : IBackend
     public void InstallUpdateAfterExit() => updates.InstallAfterExit();
 
     private LastFigures Last { get; } = new(AccountStore.DefaultRoot);
-    private UsageLog Log { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Last.Load();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Last.Save(all);
     private LimitHistory History { get; } = new(AccountStore.DefaultRoot);
@@ -606,13 +603,6 @@ internal sealed partial class LiveBackend : IBackend
     public (IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut) LoadNotices(DateTimeOffset now) => Notices.Load(now);
     public void AddNotices(IReadOnlyList<PastNotice> notices, DateTimeOffset now) => Notices.Add(notices, now);
     public void RemoveNotices(IReadOnlySet<Guid> ids) => Notices.Remove(ids);
-    public void LogUsage(string line) => Log.Write(line);
-    public void ShowUsageLog()
-    {
-        if (!File.Exists(Log.Place)) throw new GraftException("Nothing has been written yet. Refresh the usage once, then try again.");
-        Process.Start(new ProcessStartInfo(Log.Place) { UseShellExecute = true })?.Dispose();
-    }
-
     public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) => LimitCommand.RunAsync(program, arguments, what, cancel);
     public Settings LoadSettings() => Settings.Load(store.Root);
     public void SaveSettings(Settings settings) => settings.Save(store.Root);
@@ -679,7 +669,21 @@ internal static class CommandTool
 internal static class Problem
 {
     /// The message for the person: our own words when we have them, a plain fallback otherwise.
-    public static string Describe(Exception e, string fallback) => e switch
+    public static string Describe(Exception e, string fallback)
+    {
+        if (IsNew(e)) Failed?.Invoke(e);
+        return Words(e, fallback);
+    }
+
+    /// For the log. Nearly everything that goes wrong is told through here.
+    internal static Action<Exception>? Failed { get; set; }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Exception, object> seen = [];
+
+    /// A message is worded again when names are hidden, and that is no new problem. False from the second time on.
+    internal static bool IsNew(Exception e) => seen.TryAdd(e, e.GetType());
+
+    private static string Words(Exception e, string fallback) => e switch
     {
         GraftException => HiddenNames.Said(e.Message, fallback),
         UnauthorizedAccessException => fallback + " Windows denied access to a file it needs.",

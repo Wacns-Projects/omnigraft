@@ -93,7 +93,7 @@ body:
     id: doctor
     attributes:
       label: Report
-      description: From Settings, Help and about, Report a problem. Or the output of `omnigraft doctor`, whose paths contain your Windows user name. Replace that with "you" first.
+      description: From Settings, Help and about, Report a problem. Or the output of `omnigraft doctor`, without `--names`, which adds the names of accounts and your folders.
       render: text
     validations:
       required: true

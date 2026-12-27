@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.15
+
+- Check for problems under **Settings > Help and about**: whether your apps, OmniGraft's files, the disk, saved keys, the internet and the clock are in order. What needs you comes first, each with what it means and one next step. It runs only when you ask and repairs nothing by itself.
+- `omnigraft doctor` makes the same check. It asks two status pages and GitHub, without a sign-in, and ends with 1 when something needs you, also without a connection. Names of accounts and the folder of your Windows user show only with `--names`, so you can share the rest.
+- Keep a log for problems, and choose how much is written down: nothing, problems, also what you did, or also every usage check. It has no names, emails, folders or conversations, and takes up to 1 MB. It takes the place of the log of usage checks.
+- Add the last lines of the log to a problem report. You see them before you share anything.
+- OmniGraft no longer warns about saved variables before it opens an extra Claude account that Windows starts. By its documentation the Claude app doesn't use `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_BASE_URL`, unless it is set up for another provider. It doesn't say so of `CLAUDE_CODE_OAUTH_TOKEN` and `ANTHROPIC_CUSTOM_HEADERS`. **Check for problems** still names all of them, as Claude Code in a terminal does use them.
+- Your settings are no longer replaced with the original ones when another program held `settings.json` while OmniGraft started. What you change meanwhile is added to them, and a note above the settings says when to open OmniGraft again. For that time, names and emails are hidden and OmniGraft doesn't check for updates by itself, unless you choose otherwise.
+
 ## 0.7.14
 
 - Cancel a download of an update with **Cancel download**. Nothing of it is kept, and the version is offered again in the same place.

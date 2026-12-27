@@ -10,9 +10,11 @@ internal static class StrictJson
     /// What the methods here throw when a file isn't what it should be. Their messages can hold parts of it, so they are never shown.
     public static bool IsDamage(Exception e) => e is JsonException or FormatException or InvalidOperationException or DecoderFallbackException or CryptographicException;
 
-    public static JsonElement Read(string file, int longest)
+    /// Waits up to two seconds for a file that another program holds, unless told not to.
+    public static JsonElement Read(string file, int longest, bool waits = true)
     {
-        using var stream = Files.Retry(() => new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        FileStream Open() => new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var stream = waits ? Files.Retry(Open) : Open();
         // Not by the length it says it has.
         var bytes = new byte[longest + 1];
         var length = stream.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);

@@ -412,7 +412,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     internal static string NameOf(OwnKind kind) => kind switch
     {
         OwnKind.Kept => "Kept conversations", OwnKind.Deleted => "Deleted conversations", OwnKind.Exports => "Conversations from exports", OwnKind.Counts => "Counted tokens and past limits",
-        OwnKind.Lists => "Accounts and settings", OwnKind.Backups => "Backups of app settings", OwnKind.Speech => "Speech model", OwnKind.Logs => "Logs of usage checks", OwnKind.Leftovers => "Leftovers",
+        OwnKind.Lists => "Accounts and settings", OwnKind.Backups => "Backups of app settings", OwnKind.Speech => "Speech model", OwnKind.Logs => "Logs", OwnKind.Leftovers => "Leftovers",
         OwnKind.Unmatched => "Folders of unknown accounts", OwnKind.Notices => "Past notifications", _ => "Everything else",
     };
 
@@ -426,7 +426,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         OwnKind.Lists => "Your accounts, tags, start options, subscriptions and choices.",
         OwnKind.Backups => "Settings of Claude Code and Codex from before OmniGraft changed them.",
         OwnKind.Speech => "Types what you say. You can remove it in Settings, Dictation.",
-        OwnKind.Logs => "When each account was read, and what failed. Once it is deleted, you can’t look back at that. A new log begins with the next check, if it is on.",
+        OwnKind.Logs => "What went wrong, and what OmniGraft did. Once it is deleted, you can’t look back at that. A new log begins by itself, unless it is off in Help and about.",
         OwnKind.Leftovers => "Half-written files from when OmniGraft or the PC stopped in the middle, at least a day old. Nothing uses them.",
         OwnKind.Unmatched => "They couldn’t be matched to the list of accounts, and can hold sign-ins and conversations.",
         OwnKind.Notices => "What OmniGraft told you, for about 30 days. You can clear the list in Settings, Notifications.",

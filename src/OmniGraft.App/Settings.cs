@@ -9,7 +9,7 @@ namespace OmniGraft.App;
 internal enum Theme { System, Light, Dark }
 
 /// <summary>The person's choices, in settings.json beside accounts.json.</summary>
-internal sealed class Settings
+internal sealed partial class Settings
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
     public static readonly int[] AlertChoices = [0, 5, 10, 20];
@@ -23,7 +23,8 @@ internal sealed class Settings
     public int RefreshEvery { get; set; } = 10;
     /// Reads open accounts every few minutes, however long the others wait.
     public bool OpenOnesMoreOften { get; set; } = true;
-    public bool KeepUsageLog { get; set; }
+    /// How much is written into the log for problems.
+    public LogDetail LogDetail { get; set; } = LogDetail.Problems;
     /// Saves each reading of a limit, to draw the past ones.
     public bool KeepHistory { get; set; } = true;
     public SortBy Sort { get; set; }
@@ -94,8 +95,8 @@ internal sealed class Settings
     public bool ReopenAfterUpdate { get; set; } = true;
     /// Reads the makers' public status pages.
     public bool ShowFaults { get; set; } = true;
-    public bool CheckForUpdates { get; set; } = true;
-    public bool DownloadUpdates { get; set; } = true;
+    public bool CheckForUpdates { get => field && !IsOnlyForNow(); set { if (value != CheckForUpdates) { field = value; Choose(); } } } = true;
+    public bool DownloadUpdates { get => field && !IsOnlyForNow(); set { if (value != DownloadUpdates) { field = value; Choose(); } } } = true;
     public const int OnlyWhenAsked = -1;
     /// Days between two checks for a new version. 0 is at each start and every few minutes. Whether there are any at all is CheckForUpdates.
     public static readonly int[] UpdateChoices = [0, 1, 7];
@@ -134,9 +135,9 @@ internal sealed class Settings
     /// Shows how long until a reset instead of its time.
     public bool ShowCountdown { get; set; }
     public bool ShowPace { get; set; } = true;
-    public bool HideEmails { get; set; }
+    public bool HideEmails { get => field || IsOnlyForNow(); set { if (value != HideEmails) { field = value; Choose(); } } }
     /// The names of the accounts too, with their tags and notes. Apart from the other, which is what to go back to, and which an older version knows.
-    public bool HideNames { get; set; }
+    public bool HideNames { get => field || IsOnlyForNow(); set { if (value != HideNames) { field = value; Choose(); } } }
     /// Without this, there is no button for conversations, and none is opened.
     public bool ShowConversations { get; set; } = true;
     /// Keeps copies of conversations that Claude Code deletes soon.
@@ -191,22 +192,18 @@ internal sealed class Settings
     public static Settings Load(string root)
     {
         var settings = new Settings();
-        try
-        {
-            if (JsonNode.Parse(File.ReadAllText(PathIn(root))) is not JsonObject saved) return settings;
-            // Before 0.3.1, bars turned red at the same level as the notification.
-            if (saved[nameof(RedBelow)] is null && saved[nameof(AlertBelow)] is { } level) saved[nameof(RedBelow)] = level.DeepClone();
-            // One by one, so that a choice from another version costs only itself.
-            foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
-                try
-                {
-                    if (saved[property.Name] is { } value) property.SetValue(settings, value.Deserialize(property.PropertyType, Json));
-                }
-                catch (Exception e) when (e is JsonException or InvalidOperationException) { }
-        }
+        JsonObject saved;
+        try { saved = Read(root, waits: true); }
         // Nothing is new to somebody who has only just installed it.
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or ArgumentException) { return new(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return Unread(root, e is JsonException); }
+        // One by one, so that a choice from another version costs only itself.
+        foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
+            try
+            {
+                if (saved[property.Name] is { } value) property.SetValue(settings, value.Deserialize(property.PropertyType, Json));
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException) { }
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
@@ -259,14 +256,13 @@ internal sealed class Settings
         settings.HiddenTrayItems = (settings.HiddenTrayItems ?? []).Where(i => i is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.PanelGrouping)) settings.PanelGrouping = PanelGrouping.App;
         if (!Enum.IsDefined(settings.PanelSize)) settings.PanelSize = PanelSize.Roomy;
+        if (!Enum.IsDefined(settings.LogDetail)) settings.LogDetail = LogDetail.Problems;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
         if (!Enum.IsDefined(settings.Accent)) settings.Accent = Accent.Windows;
         if (!ZoomChoices.Contains(settings.Zoom)) settings.Zoom = 100;
         if (!Enum.IsDefined(settings.Clock)) settings.Clock = ClockFormat.Windows;
         return settings;
     }
-
-    public void Save(string root) => Files.WriteAtomic(PathIn(root), JsonSerializer.Serialize(this, Json));
 
     private static string PathIn(string root) => Path.Combine(root, "settings.json");
 }

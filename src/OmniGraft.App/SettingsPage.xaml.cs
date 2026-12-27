@@ -49,12 +49,12 @@ internal partial class SettingsPage : AppPage
         (Title, Wanted, Least) = ("Settings", new(860, 760), new(360, 320));
         InitializeComponent();
         StartSearch();
+        HelpPart.HealthPart.Leads += Lead;
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) { ShowTrayChoices(); ShowMiniScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
             Keep();
-            LogProblem.Text = "";
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.
         void Look(object? sender, EventArgs e) { if (IsVisible) model.LookAtStart(); }
@@ -236,9 +236,10 @@ internal partial class SettingsPage : AppPage
         if (model.StartAnswer.Length > 0) MainWindow.Announce(StartupText);
     }
 
-    private async void ShowLog(object sender, RoutedEventArgs e)
+    /// The next step of a finding in the health check.
+    private void Lead(HealthPlace to)
     {
-        LogProblem.Text = await model.ShowUsageLogAsync();
-        if (LogProblem.Text.Length > 0) MainWindow.Announce(LogProblem);
+        if (to == HealthPlace.Storage) GoTo(Storage);
+        else ShowCommands(this, new());
     }
 }

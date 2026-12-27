@@ -230,6 +230,8 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal(own, Apps.FindCodexForLimits(appInstalled: false));
         File.Delete(own);
         Assert.Equal(current, Apps.FindCodexForLimits(appInstalled: false));
+        // For the check that isn't an installed command.
+        Assert.Null(Apps.FindCli(Provider.ChatGpt, appInstalled: false));
     }
 
     [Theory]
@@ -357,11 +359,10 @@ public sealed class LauncherTests : IDisposable
     }
 
     [Fact]
-    public void ASavedKeyIsNamedBeforeClaudeOpens()
+    public void NothingIsSaidBeforeClaudeOpensAsItsAppUsesNoSavedKey()
     {
-        Assert.Null(Launcher.KeyWarning(["Path", "CLAUDE_CODE_GIT_BASH_PATH", "ANTHROPIC_MODEL"]));
-        Assert.Contains("ANTHROPIC_API_KEY", Launcher.KeyWarning(["Path", "anthropic_api_key"]));
         Assert.Null(Launcher.Warning(Account.Default(Provider.Claude)));
+        Assert.Null(Launcher.Warning(Extra(Provider.Claude)));
         Assert.Null(Launcher.Warning(Extra(Provider.Antigravity)));
     }
 

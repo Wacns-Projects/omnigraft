@@ -13,7 +13,12 @@ internal sealed partial class MainModel
     {
         get => Settings.HideNames ? Hiding.Names : Settings.HideEmails ? Hiding.Emails : Hiding.Nothing;
         // With names hidden, what to go back to stays as it was.
-        set { if (value != Hiding) Hide(value == Hiding.Names ? Settings.HideEmails : value == Hiding.Emails, value == Hiding.Names); }
+        set
+        {
+            if (value == Hiding) return;
+            if (value == Hiding.Emails) Settings.Choose(nameof(Settings.HideEmails));
+            Hide(value == Hiding.Names ? Settings.HideEmails : value == Hiding.Emails, value == Hiding.Names);
+        }
     }
 
     /// For the key, the menu by the clock and the button above the list, which go back to the choice from before.
@@ -40,6 +45,7 @@ internal sealed partial class MainModel
             NoticesProblem = HiddenNames.Said(NoticesProblem, NotAdded);
             ClaudeUpdates.NamesChanged();
             Storage.NamesChanged();
+            Health.NamesChanged();
             foreach (var ask in Asks.All) ask.NamesChanged();
             NamesChanged?.Invoke();
         });

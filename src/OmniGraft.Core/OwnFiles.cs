@@ -13,6 +13,9 @@ internal static partial class OwnFiles
     /// Where OmniGraft writes single files through Files.WriteAtomic. The folders with conversations look after themselves.
     public static readonly IReadOnlyList<string> Places = ["", "tokens", "history", "checks"];
 
+    /// What the person made or chose. The health check looks whether each can be read.
+    internal static readonly string[] Lists = ["accounts.json", "settings.json", "starts.json", "subscriptions.json", "conversations.json", "marks.json", "projects.json", "tags.json", "tokens.json", "defaults.json", "terminal.json", "short-commands.json"];
+
     /// Of a file with these names below OmniGraft's folder. What isn't known is Other, and stays.
     public static OwnKind KindOf(string[] names, DateTime writtenUtc, DateTime nowUtc)
     {
@@ -20,8 +23,9 @@ internal static partial class OwnFiles
         if (names.Length == 1)
             return names[0].ToLowerInvariant() switch
             {
-                "usage-log.txt" or "usage-log.old.txt" => OwnKind.Logs,
-                "tokens.json" or "accounts.json" or "settings.json" or "defaults.json" or "tags.json" or "terminal.json" or "starts.json" or "subscriptions.json" or "conversations.json" or "marks.json" or "projects.json" or "short-commands.json" => OwnKind.Lists,
+                // The first two are from before there was one log for everything.
+                "usage-log.txt" or "usage-log.old.txt" or ProblemLog.FileName or ProblemLog.OldName => OwnKind.Logs,
+                var name when Lists.Contains(name) => OwnKind.Lists,
                 // It has a button of its own to clear it, under Notifications.
                 "notices.jsonl" => OwnKind.Notices,
                 // The last figures of each account, in limits.json, are read anew with the next check.

@@ -17,4 +17,15 @@ internal sealed partial class FakeBackend
     public List<OwnKind> OwnDeleted { get; } = [];
     public Func<CleanResult> OwnCleaning { get; set; } = () => new(0, 0, []);
     public CleanResult DeleteOwn(IReadOnlyCollection<OwnKind> kinds) { OwnDeleted.AddRange(kinds); return OwnCleaning(); }
+    /// What the health check finds. Nothing of this PC is looked at.
+    public Func<Action<int>, CancellationToken, Task<HealthResult>> CheckingHealth { get; set; } = (_, _) => Task.FromResult(new HealthResult([], 8, 8));
+    public Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel) => CheckingHealth(done, cancel);
+    public void ShowHealthPlace(HealthPlace place, string? file) => Note(file is null ? $"{place}" : $"{place} {file}");
+    public List<LogEntry> Logged { get; } = [];
+    public void Log(LogEntry entry) { lock (Logged) Logged.Add(entry); }
+    public int LogRound { get; set; }
+    public void EndLog() { }
+    public void ShowLogFolder() => Note("log");
+    public List<string> LogLines { get; } = [];
+    public IReadOnlyList<string> LastOfLog(int lines) => LogLines.TakeLast(lines).ToList();
 }

@@ -30,9 +30,11 @@ internal sealed partial class MainModel
             if (result == CloseResult.Hidden || result == CloseResult.StillOpen && row.Account.Provider == Provider.ChatGpt)
             {
                 await Task.Run(() => backend.Quit(row.Account));
+                Log(new(LogEvent.Closed, row.Account));
                 return (CloseResult.Closed, null);
             }
             if (result == CloseResult.StillOpen) ClaudeUpdates.StaysOpen(row.Account);
+            else if (result == CloseResult.Closed) Log(new(LogEvent.Closed, row.Account));
             return (result, null);
         }
         catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); return (CloseResult.StillOpen, e); }
@@ -101,6 +103,7 @@ internal sealed partial class MainModel
             if (await Task.Run(() => backend.OpenQuestion(row.Account, together)) is { } question && !ConfirmOpen(question)) return () => "it stays closed, as you chose.";
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
             await Task.Run(() => backend.Open(row.Account));
+            Log(new(LogEvent.Opened, row.Account));
             return null;
         }
         catch (Exception e) { return () => Problem.Describe(e, "it couldn’t be opened."); }

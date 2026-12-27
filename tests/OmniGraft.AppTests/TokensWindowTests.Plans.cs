@@ -64,9 +64,18 @@ public sealed partial class TokensWindowTests
         window.Close();
 
         var (other, settings, _) = await Settings();
-        settings.LogProblem.Text = "The log couldn’t be opened.";
+        settings.Choose(settings.Help);
+        await Idle(other);
+        settings.HelpPart.LogProblem.Text = "The log couldn’t be opened.";
         await LeaveAndComeBack(other, settings);
-        Assert.Equal("", settings.LogProblem.Text);
+        Assert.Equal("", settings.HelpPart.LogProblem.Text);
+        // Nor one that came while another category was open.
+        settings.Choose(settings.Limits);
+        await Idle(other);
+        settings.HelpPart.LogProblem.Text = "The log couldn’t be opened.";
+        settings.Choose(settings.Help);
+        await Idle(other);
+        Assert.Equal("", settings.HelpPart.LogProblem.Text);
         other.Close();
     });
 

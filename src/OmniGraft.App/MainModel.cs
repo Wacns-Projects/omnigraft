@@ -64,6 +64,7 @@ internal sealed partial class MainModel : Observable
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
+        Health = new(backend, this.now, Log, quitting.Token);
         OrderGroups();
         OfferFound();
     }
@@ -221,7 +222,6 @@ internal sealed partial class MainModel : Observable
     public int RefreshEvery { get => Settings.RefreshEvery; set => Choose(() => Settings.RefreshEvery = value); }
     public bool OpenOnesMoreOften { get => Settings.OpenOnesMoreOften; set => Choose(() => Settings.OpenOnesMoreOften = value); }
     public bool RefreshesByTime => Settings.RefreshEvery > 0;
-    public bool KeepUsageLog { get => Settings.KeepUsageLog; set => Choose(() => Settings.KeepUsageLog = value); }
     public bool KeepHistory { get => Settings.KeepHistory; set => Choose(() => Settings.KeepHistory = value); }
     public SortBy Sort { get => Settings.Sort; set => Choose(() => Settings.Sort = value); }
     /// Comes back at the next start, with the box that says so open. What is typed in the search doesn't.
@@ -509,6 +509,7 @@ internal sealed partial class MainModel : Observable
             // Told once for each version, and once more if it could only be downloaded later.
             if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
+            Log(new(LogEvent.UpdateFound));
             if (checkAsked) { UpdateAnswered?.Invoke(); return; }
             if (ready) Tell(NoticeKind.Update, ReadyTitle(found), "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
             else Tell(NoticeKind.Update, AvailableTitle(found), "Open OmniGraft to install it.", keep: false);
@@ -555,6 +556,7 @@ internal sealed partial class MainModel : Observable
             await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, its.Token));
             its.Token.ThrowIfCancellationRequested();
             readyVersion = version;
+            Log(new(LogEvent.UpdateDownloaded));
         }
         finally
         {
@@ -639,6 +641,7 @@ internal sealed partial class MainModel : Observable
             if (Several.IsQuitting) return;
             RememberInstalling(version);
             await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(); });
+            Log(new(LogEvent.UpdateInstalled));
             ReadyToUpdate?.Invoke();
         }
         catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version); }
@@ -676,10 +679,15 @@ internal sealed partial class MainModel : Observable
     {
         try { backend.SaveSettings(Settings); }
         catch (Exception e) { Say(Problem.Describe(e, "Couldn’t save the settings."), true); }
+        Changed(nameof(SettingsNote));
     }
 
+    /// Above the settings, as what they show isn't what the person has saved.
+    public string SettingsNote => (Settings.AreNotOwn || Settings.IsOnlyForNow(nameof(Settings.HideNames)) ? "Your settings couldn’t be read when OmniGraft started, so it uses the original ones and hid names and emails." : "")
+        + (Settings.AreNotOwn ? " What you change now is added to yours as soon as the file can be read. To use yours again, quit OmniGraft and open it again." : "");
+
     /// What is still to be saved is, unless that takes long. Nothing in there waits for this thread.
-    public void Quit() { quitting.Cancel(); saving.Wait(SavesAtMost); }
+    public void Quit() { if (Settings.HasUnsaved) SaveSettings(); quitting.Cancel(); saving.Wait(SavesAtMost); }
     internal static readonly TimeSpan SavesAtMost = TimeSpan.FromSeconds(3);
 
     /// Reads the list of accounts again and fits the rows to it.
@@ -1006,7 +1014,7 @@ internal sealed partial class MainModel : Observable
             row.FreeFor = row.Plan == "Free" ? row.Who ?? "" : null;
             ShowPaid(row);
             row.LastSuccess = now();
-            (row.UsageFailed, row.Restored, row.IsOutdated, row.Failures, row.WaitUntil) = (false, false, false, 0, null);
+            (row.UsageFailed, row.Restored, row.IsOutdated, row.Failures, row.FailureLogged, row.WaitUntil) = (false, false, false, 0, null, null);
             row.UsageNote = row.RawLimits.Count == 0 ? $"{Providers.Label(account.Provider)} reports no usage limits for this account." : "";
             ShowLimits(row);
             Record(row);
@@ -1014,7 +1022,7 @@ internal sealed partial class MainModel : Observable
             // Or while the other entries were looked at.
             if (row.Account.Paused) { Pause(row); SaveFigures(); return null; }
             Warn(row);
-            Log(row, "read");
+            Log(new(LogEvent.UsageRead, row.Account));
             SaveFigures();
             return outcome = true;
         }
@@ -1037,7 +1045,7 @@ internal sealed partial class MainModel : Observable
             row.IsOutdated = row.LastSuccess is { } last && IsOld(now() - last);
             row.ProblemWords = () => e.Message;
             ShowOlder(row, row.ProblemWords);
-            if (!wasAtWork) Log(row, "not read, as Antigravity is at work");
+            if (!wasAtWork) Log(new(LogEvent.UsageWaits, row.Account));
             await ShareAsync(row);
             if (row.Account.Paused) Pause(row);
             SaveFigures();
@@ -1047,6 +1055,15 @@ internal sealed partial class MainModel : Observable
         catch (Exception e) when (e is not BusyException && ChoseAnother()) { LeaveOut(row); return null; }
         catch (Exception e)
         {
+            // Without a connection every account fails every few minutes. The first time tells enough, until it fails in another way or unless every check is wanted.
+            var forLog = new LogEntry(LogEvent.UsageFailed, row.Account, e);
+            if (Problem.IsNew(e) && Settings.LogNow != LogDetail.Off)
+            {
+                // Asked before it is logged, so that a line that couldn't be written counts as gone.
+                var logged = (forLog.Text, backend.LogRound);
+                if (row.FailureLogged != logged || LogDetail == LogDetail.Everything) Log(forLog);
+                row.FailureLogged = logged;
+            }
             var why = e is OperationCanceledException
                 ? $"{Providers.Label(row.Account.Provider)} took too long to answer."
                 : Problem.Describe(e, "Usage couldn’t be read.");
@@ -1059,7 +1076,6 @@ internal sealed partial class MainModel : Observable
                 row.WaitUntil = at + wait;
                 problem = () => $"{app} is getting too many usage checks and asked to wait. OmniGraft can read it again from {Wording.When(at + wait, at)}.";
             }
-            Log(row, "failed: " + problem());
             row.ProblemWords = problem;
             ShowOlder(row, problem);
             await ShareAsync(row);
@@ -1163,6 +1179,7 @@ internal sealed partial class MainModel : Observable
         (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated);
         to.SayNote(from.NoteWords);
         to.ProblemWords = from.ProblemWords;
+        if (to.Failures == 0) to.FailureLogged = null;
         // Each entry has marks of its own.
         to.Who = WhoIs(to);
         to.WhosePast = Figures.Mark(to.Account, to.Allowance) ?? to.Who;
@@ -1334,13 +1351,6 @@ internal sealed partial class MainModel : Observable
         return problem is null ? null : Problem.Describe(problem, "The history couldn’t be cleared.");
     }
 
-    private void Log(AccountRow row, string what)
-    {
-        if (!Settings.KeepUsageLog) return;
-        var line = $"{now():yyyy-MM-dd HH:mm:ss}  {(row.Account.IsDefault ? row.FullName : $"{Providers.Label(row.Provider)} account {row.RealName}")}: {what}";
-        _ = Task.Run(() => { try { backend.LogUsage(line); } catch (Exception) { } });
-    }
-
     /// Says how old figures are once that matters.
     private string Age(AccountRow row)
     {
@@ -1499,6 +1509,7 @@ internal sealed partial class MainModel : Observable
                 Say(() => $"{said?.Invoke()} {warning}".TrimStart());
             if (row.IsOpen != true) ClaudeUpdates.OpensByHand(row.Account);
             await Task.Run(() => backend.Open(row.Account));
+            Log(new(LogEvent.Opened, row.Account));
         }
         catch (Exception e) { Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be opened."), true); }
         finally { row.Busy = false; }
@@ -1525,6 +1536,7 @@ internal sealed partial class MainModel : Observable
         try
         {
             await Task.Run(() => backend.Quit(row.Account));
+            Log(new(LogEvent.Closed, row.Account));
             Say("");
         }
         catch (Exception e) { ClaudeUpdates.StaysOpen(row.Account); Say(() => Problem.Describe(e, $"{row.FullName} couldn’t be stopped."), true); }
@@ -1554,6 +1566,7 @@ internal sealed partial class MainModel : Observable
         Account account;
         try { account = await Task.Run(() => backend.Add(provider, name)); }
         catch (Exception e) { return (null, Problem.Describe(e, "The account couldn’t be added.")); }
+        Log(new(LogEvent.Added, account));
         // It would seem lost in a hidden app.
         Show(provider, true);
         await LoadAsync();
@@ -1650,6 +1663,7 @@ internal sealed partial class MainModel : Observable
     {
         try { row.Account = await Task.Run(() => backend.Rename(row.Account, name)); }
         catch (Exception e) { return Problem.Describe(e, "The account couldn’t be renamed."); }
+        Log(new(LogEvent.Renamed, row.Account));
         edits++;
         // Other entries may name it.
         ShowUsage();
@@ -1717,6 +1731,7 @@ internal sealed partial class MainModel : Observable
     {
         try { await Task.Run(() => backend.Remove(row.Account, deleteFiles)); }
         catch (Exception e) { return () => Problem.Describe(e, "The account couldn’t be removed."); }
+        Log(new(LogEvent.Removed, row.Account));
         // The plan may still be paid, so what the person typed stays. A link left behind fits no account, so nothing is said when this fails.
         if (Subscriptions.Any(s => s.Account == LinkTo(row)))
             await WithSubscriptionsAsync(list => list.Select(s => s.Account == LinkTo(row) ? s with { Account = null } : s).ToList());
@@ -1724,13 +1739,6 @@ internal sealed partial class MainModel : Observable
         SaveFigures();
         if (says) Say(() => row.Account.LimitsOnly ? $"Removed “{row.Name}” from the list. Its folder stays as it is." : deleteFiles ? $"Removed “{row.Name}” and deleted {(row.Account.Imported ? "what OmniGraft made for it. The files of Claude Graft are still there." : "its files.")}" : $"Removed “{row.Name}” from the list. Its files are still there.");
         return null;
-    }
-
-    /// Opens the log in the person's text editor. Returns what is wrong, or nothing.
-    public async Task<string> ShowUsageLogAsync()
-    {
-        try { await Task.Run(backend.ShowUsageLog); return ""; }
-        catch (Exception e) { return Problem.Describe(e, "The log couldn’t be opened."); }
     }
 
     /// Accounts to import whose saved login can come along.

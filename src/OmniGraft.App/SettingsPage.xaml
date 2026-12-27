@@ -48,6 +48,10 @@
         </Grid>
       </Grid>
     </DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="24,0,24,16" MaxWidth="1080" HorizontalAlignment="Left" Visibility="{Binding SettingsNote, Converter={StaticResource HasText}}">
+      <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,2,12,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
+      <TextBlock x:Name="UnreadNote" Text="{Binding SettingsNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </DockPanel>
     <!-- One of these two, by the room there is. -->
     <ListBox x:Name="CategoryList" DockPanel.Dock="Left" Width="196" Margin="24,0,0,0" Padding="0" Background="Transparent" BorderThickness="0" SelectionChanged="CategoryChosen"
              AutomationProperties.Name="Categories" ItemContainerStyle="{StaticResource CategoryItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
@@ -213,16 +217,6 @@
             <local:SettingLine Text="Keep a history of limits"
                          Note="On this PC, for 90 days">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepHistory}" />
-            </local:SettingLine>
-            <local:SettingLine Text="Keep a log of usage checks"
-                         Note="On this PC">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepUsageLog}" x:Name="LogChoice" />
-            </local:SettingLine>
-            <local:SettingLine Text="Log of usage checks">
-              <Button Content="Show lo_g" Click="ShowLog" AutomationProperties.Name="Show the log of usage checks" />
-              <local:SettingLine.Below>
-                <TextBlock x:Name="LogProblem" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Text, RelativeSource={RelativeSource Self}, Converter={StaticResource HasText}}" />
-              </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard x:Name="FaultsCard" Heading="Faults of the services" Note="{Binding FaultsNote, Mode=OneTime}">

@@ -84,9 +84,8 @@ public sealed partial class LookTests : IDisposable
         var past = Directory.GetFiles(Source(), "*.cs").Where(f => Path.GetFileName(f) != "ClockTime.cs")
             .SelectMany(f => File.ReadLines(f).Select((line, i) => (Where: $"{Path.GetFileName(f)}:{i + 1}", Line: line)))
             .Where(l => Regex.IsMatch(l.Line, """ToString\("[tT]"|:[tTgGfF]\}|ToString\("[gGfF]"(?!, Wording\.Dates)|ToShortTimeString|ToLongTimeString|"[^"]*(h|H):mm""")).ToList();
-        // The log of what went wrong is a file, with a form that never changes.
-        Assert.All(past, l => Assert.StartsWith("""        var line = $"{now():yyyy-MM-dd HH:mm:ss}""", l.Line));
-        Assert.Single(past);
+        // The log for problems is a file with a form that never changes, and is written in Core.
+        Assert.Empty(past);
         Assert.DoesNotContain(Directory.GetFiles(Source(), "*.xaml"), f => Regex.IsMatch(File.ReadAllText(f), @"StringFormat=[^""]*(\{0:[tTgGfF]\}|:mm)"));
     }
 
@@ -143,6 +142,26 @@ public sealed partial class LookTests : IDisposable
         }
         window.Close();
     }, "de-DE", minutes: 2);
+
+    [Fact]
+    public void The_time_of_a_health_check_follows_another_clock_and_is_not_read_out_again() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        var (model, window, page) = await Settings();
+        page.Choose(page.Help);
+        await model.Health.CheckOrStopAsync();
+        await Idle(window);
+        string Shown() => Plain(page.HelpPart.HealthPart.CheckLine.Note);
+        var before = Shown();
+        Assert.Matches(@"Checked at \d\d:\d\d\.$", before);
+        var told = new List<string>();
+        MainWindow.Told += told.Add;
+        model.Clock = ClockFormat.Hours12;
+        await Idle(window);
+        MainWindow.Told -= told.Add;
+        Assert.Matches(@"Checked at \d{1,2}:\d\d [AP]M\.$", Shown());
+        Assert.Empty(told);
+        window.Close();
+    }, "de-DE");
 
     [Fact]
     public void The_choice_of_the_clock_has_an_example_beside_it() => TokensWindowTests.OnWindowThread(async () =>

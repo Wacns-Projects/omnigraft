@@ -32,6 +32,13 @@ public sealed class AccountStarts(string root)
     private static bool Is(Entry entry, Account account) => entry.App == Providers.Key(account.Provider)
         && entry.Account.Equals(account.DataDir ?? "", StringComparison.OrdinalIgnoreCase) && entry.Created.UtcTicks == account.Created.UtcTicks;
 
+    /// While they can't be read, no account starts in a terminal.
+    internal bool IsReadable()
+    {
+        try { Read(); return true; }
+        catch (GraftException) { return false; }
+    }
+
     private List<Entry> Read()
     {
         try

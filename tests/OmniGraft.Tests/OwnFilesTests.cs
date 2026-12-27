@@ -84,7 +84,7 @@ public sealed class OwnFilesTests : IDisposable
 
     [Theory]
     [InlineData(OwnKind.Lists, "tokens.json")] [InlineData(OwnKind.Lists, "accounts.json")] [InlineData(OwnKind.Counts, "tokens", "a.bin")] [InlineData(OwnKind.Counts, "history", "a.txt")]
-    [InlineData(OwnKind.Other, "limits.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "work", "home", "a.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "usage-log.txt")]
+    [InlineData(OwnKind.Logs, "log.txt")] [InlineData(OwnKind.Logs, "log.old.txt")] [InlineData(OwnKind.Other, "log.txt.bak")] [InlineData(OwnKind.Other, "limits.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "work", "home", "a.json")] [InlineData(OwnKind.Unmatched, "profiles", "claude", "usage-log.txt")]
     public void A_file_is_of_the_kind_whose_description_is_true_for_it(OwnKind kind, params string[] names) => Assert.Equal(kind, OwnFiles.KindOf(names, DateTime.UtcNow.AddDays(-3), DateTime.UtcNow));
 
     [Fact]

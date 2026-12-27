@@ -186,6 +186,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public DateTimeOffset? WaitUntil { get; set; }
     /// Readings that have failed since one worked.
     public int Failures { get; set; }
+    /// What the log says of the last of them.
+    public (string Text, int Round)? FailureLogged { get; set; }
     public DateTimeOffset? LastRead { get; set; }
     /// The last reading was refused because the omnigraft command had just read it.
     public bool HeldBack { get; set; }

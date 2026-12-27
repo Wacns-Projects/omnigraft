@@ -171,13 +171,13 @@ public sealed partial class HiddenNamesTests
         await model.ShowStartupAppsAsync();
         Assert.Contains(Name, model.StartAnswer);
         settings.HelpPart.ProjectText.Text = $"The folder “{Name}” is locked.";
-        settings.LogProblem.Text = $"The {Name} is locked.";
+        settings.HelpPart.LogProblem.Text = $"The {Name} is locked.";
         await model.ChooseSoundFileAsync($@"X:\made up\{Name}.xyz");
         Assert.Contains(Name, model.LimitSoundState);
         model.HideNames = true;
         await Settle(window);
-        Assert.Empty(Leaks([model.StartAnswer, settings.HelpPart.ProjectText.Text, settings.LogProblem.Text, model.LimitSoundState]));
-        Assert.Equal("The log couldn’t be opened.", settings.LogProblem.Text);
+        Assert.Empty(Leaks([model.StartAnswer, settings.HelpPart.ProjectText.Text, settings.HelpPart.LogProblem.Text, model.LimitSoundState]));
+        Assert.Equal("The log couldn’t be shown.", settings.HelpPart.LogProblem.Text);
         Assert.StartsWith("The folder “", model.StartAnswer);
         model.HideNames = false;
         Assert.Contains(Name, model.StartAnswer);
