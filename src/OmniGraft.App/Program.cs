@@ -106,7 +106,7 @@ internal static class Program
             // Opened while an update is installed that comes back without a window: the updater would end this one, and nothing would show.
             var returns = ComesBack.Of(AccountStore.DefaultRoot);
             if (!options.Background && returns.Ask(ComesBack.UpdaterRuns)) return 0;
-            if (returns.Take()) options = options with { Background = false, NoWindow = false };
+            if (returns.Take()) options = options with { Background = false, NoWindow = false, Minimized = false };
             // Before anything reads the settings or the accounts.
             var began = new Backups(new AccountStore(AccountStore.DefaultRoot)).Start();
             var backend = new LiveBackend();
@@ -250,7 +250,7 @@ internal static class Program
             TaskScheduler.UnobservedTaskException += (_, e) => model.Log(new(LogEvent.Crash, Error: e.Exception.InnerException));
             app.Exit += (_, _) => model.EndLog();
         }
-        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began));
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began, options.Minimized));
         return app.Run();
     }
 }
@@ -275,7 +275,7 @@ internal sealed class Session
     private AskWindow? question;
     private string? asksAt, saysAt;
 
-    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null)
+    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null, bool minimized = false)
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = Quit, ComeForward = Show };
@@ -326,7 +326,8 @@ internal sealed class Session
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
         model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
-        model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel, waitsMinimized: !model.ShowsTrayIcon);
+        model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel);
+        model.WaitsInTaskbar = () => window.IsVisible && window.WindowState == WindowState.Minimized;
         // The demo has no installation, and asking for it would be an error.
         var known = VelopackLocator.IsCurrentSet ? VelopackLocator.Current.AppUserModelId : null;
         var updates = new UpdateNotice(model, Show, (xml, answer, values) => known is { Length: > 0 } ? Toast.Show(known, xml, answer, values) : null, act => app.Dispatcher.BeginInvoke(act)) { SeesIt = () => window.ShowsUpdate(WindowFamily.InFront()) };
@@ -385,15 +386,16 @@ internal sealed class Session
         soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };
         var watcher = new Taskbar.Watcher(soon.Start);
         app.Exit += (_, _) => watcher.Dispose();
-        window.IsVisibleChanged += async (_, _) => await LookAsync();
-        window.StateChanged += async (_, _) => await LookAsync();
+        void Used() { if (Watching) model.WasUsed(); }
+        window.IsVisibleChanged += async (_, _) => { Used(); await LookAsync(); };
+        window.StateChanged += async (_, _) => { Used(); await LookAsync(); };
         window.Accounts.IsVisibleChanged += async (_, _) => { if (model.ShowsList) await LookForFaults(); };
-        panel.IsVisibleChanged += async (_, _) => { if (panel.IsVisible && model.ShowsList) await model.WindowShownAsync(); };
+        panel.IsVisibleChanged += async (_, _) => { model.WasUsed(); if (panel.IsVisible && model.ShowsList) await model.WindowShownAsync(); };
 
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(() => ShowWhenAsked(answered)), null, Timeout.Infinite, executeOnlyOnce: false);
         if (WindowKeeper.ShowsAtStart(background, model.Settings, noWindow)) Show();
-        else if (!model.ShowsTrayIcon) keeper.StandBy();
+        else if (minimized || !model.ShowsTrayIcon) keeper.StandBy(asItWas: minimized);
         Every(TimeSpan.FromMinutes(1), () => { keeper.LookForIcon(); return Task.CompletedTask; });
         MiniWindow.Follow(model, () => quitting, row =>
         {
@@ -403,7 +405,7 @@ internal sealed class Session
             window.Accounts.Pane.TakeKeyboard();
         }, () => { Show(); window.ShowMiniSettings(); });
         loaded = model.LoadAsync();
-        _ = Start(noWindow);
+        _ = Start(noWindow, minimized);
         if (began is not null) _ = TellAsync(began);
         if (pipe is not null)
         {
@@ -446,10 +448,10 @@ internal sealed class Session
 
     private void ShowAccounts() { Show(); window.GoTo(Place.Accounts); }
 
-    private async Task Start(bool noWindow)
+    private async Task Start(bool noWindow, bool minimized)
     {
         await loaded;
-        model.SayIfUpdateFailed(noWindow);
+        model.SayIfUpdateFailed(noWindow, minimized);
         _ = model.TellOfCommandAsync();
         if (asksAt is not null) _ = model.Asks.StartAsync(asksAt, saysAt);
         model.StayAwake();

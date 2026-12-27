@@ -14,6 +14,11 @@ internal sealed partial class MainModel
 
     /// Whether anything of OmniGraft is open that a restart would take away. Set by the running app.
     public Func<bool> HasWindow { get; set; } = () => true;
+    /// Whether its window is minimized to the taskbar, where it is again after a restart.
+    public Func<bool> WaitsInTaskbar { get; set; } = () => false;
+
+    /// Its window came back, also when it went away again before the next look.
+    public void WasUsed() => unusedSince = newsSince = null;
 
     /// Without a check or a download there is nothing that could be installed.
     public bool CanInstallByItself => Settings.CheckForUpdates && Settings.DownloadUpdates;
@@ -53,7 +58,7 @@ internal sealed partial class MainModel
     public async Task InstallQuietlyAsync()
     {
         // Whoever opens OmniGraft sees there what is new.
-        if (HasWindow()) { unusedSince = newsSince = null; return; }
+        if (HasWindow()) { WasUsed(); return; }
         unusedSince ??= now();
         // Offline, nobody can ask whether the version was withdrawn.
         if (IsOffline || updating || checking || newVersion is not { } version || Settings.QuietTried == version || !MayRestart(version)) return;
@@ -77,7 +82,7 @@ internal sealed partial class MainModel
             // Without this on the disk, a version that fails would be tried for ever.
             if (!TrySave()) { (Settings.QuietTried, Settings.Installing, Settings.Finished) = ("", "", []); return; }
             Asks.Stop();
-            backend.InstallUpdateAfterExit(withWindow: false, byItself: true);
+            backend.InstallUpdateAfterExit(withWindow: false, byItself: true, minimized: WaitsInTaskbar());
             Log(new(LogEvent.UpdateInstalled));
             ReadyToUpdate?.Invoke();
         }

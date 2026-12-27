@@ -3,7 +3,7 @@
 What OmniGraft does, what comes next and what won’t be built. A box is ticked when the feature is released;
 the [changelog](CHANGELOG.md) has the details of each version.
 
-The items come from comparing OmniGraft with Claude Graft, Codex Account Switcher and 31 similar apps in December 2026.
+The items come from comparing OmniGraft with Claude Graft, Codex Account Switcher and 31 similar apps in December 2026, and from what 627 tools with some support for Kimi or Grok say about themselves.
 [The full comparison](docs/features.md) shows which app each feature comes from. Features that are nearly the same share one line here.
 
 The order can change, and there are no dates. To ask for something or vote for it, open an
@@ -80,20 +80,23 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.24 | How OmniGraft runs | Done |
 | 0.7.25 | Finding your way | Done |
 | 0.7.26 | Tab ready after installing | Done |
+| 0.7.27 | Updates while minimized | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 11 |
+| 0.8 | The app itself | 12 |
+| 0.8.1 | Kimi and Grok | 10 |
+| 0.8.2 | Closer looks at limits and sessions | 15 |
 | 0.9 | Tools, providers and remote access | 39 |
-| 0.10 | Usage windows and resets | 4 |
+| 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
 | 0.12 | Sharing usage between accounts | 19 |
 | 0.13 | Subscriptions in other tools | 9 |
-| 0.14 | More services and deeper figures | 15 |
-| 0.15 | Chatting and working with agents | 13 |
-| 0.16 | Files, Git and safe places to work | 9 |
+| 0.14 | More services and deeper figures | 22 |
+| 0.15 | Chatting and working with agents | 15 |
+| 0.16 | Files, Git and safe places to work | 11 |
 | 0.17 | A gateway for other models and tools | 16 |
-| 0.18 | Phone, browser and servers | 15 |
+| 0.18 | Phone, browser and servers | 16 |
 | 0.19 | Desktop extras | 12 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
@@ -598,6 +601,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Tab set up by the installer**: Tab completes `omnigraft` in PowerShell without any step of yours. The installer adds one line to your profile where PowerShell reads one, OmniGraft says so, and a switch in Settings turns it on and off. Uninstalling takes the line out. Git Bash still needs the line from you.
 
+## 0.7.27: Updates while minimized
+
+- [x] **Install updates while minimized**: An update that installs by itself no longer waits for a window that you minimized, and OmniGraft comes back minimized. A page or dialog in a window of its own still holds it back.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -686,6 +693,42 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
 - [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
 - [ ] **Full-screen terminal view**: Manage everything with the keyboard on a screen inside the terminal.
+- [ ] **A forgotten window doesn’t hold back updates**: Says why an update waits, and lets it install when the window has long been left behind others.
+
+## 0.8.1: Kimi and Grok
+
+What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, wherever these apps allow it.
+
+- [ ] **Kimi accounts**: Keep several Kimi accounts side by side and open each one, like those of Claude, ChatGPT and Antigravity.
+- [ ] **Grok accounts**: The same for Grok.
+- [ ] **Use the sign-ins you already have**: Finds the Kimi and Grok commands you are already signed in to and uses them where they are, so that you don’t sign in again. A second copy of such a sign-in could sign the first one out.
+- [ ] **Limits of Kimi and Grok**: Shows what is left of each account where the service reports it, also by the clock, in the mini window, in alerts and in the history.
+- [ ] **Tokens and cost of Kimi and Grok**: Counts what each account used, with prices, charts and export.
+- [ ] **Conversations of Kimi and Grok**: Read, search, export and continue those that are kept on this PC.
+- [ ] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and lets you answer where the app allows it.
+- [ ] **Kimi and Grok in the terminal**: The `omnigraft` command, short commands, start options and Tab work with both.
+- [ ] **Care for Kimi and Grok**: Updates of their commands, the health check, storage, backup, subscriptions and faults of the services cover both.
+- [ ] **What works with which app**: One table shows each feature for all five apps, and why something isn’t possible for one.
+
+## 0.8.2: Closer looks at limits and sessions
+
+Ideas from tools for Kimi and Grok. They are planned for every app that allows them.
+
+- [ ] **Prompt cache countdown**: Shows how long a conversation’s cached text is still kept, and warns before a pause or another account makes the next message costly.
+- [ ] **Daily share of a limit**: Says how much of a weekly or monthly limit you can use today so that it lasts until the reset, counting only your working days.
+- [ ] **What used up this limit**: Shows which projects and conversations took the largest share of the limit since its last reset.
+- [ ] **One notice when an account can be used again**: Tells you once when every limit that blocked an account has room again, and offers to open it.
+- [ ] **What one percent of a limit is worth**: Estimates how many tokens one percent of a limit buys, and says when the service seems to have changed that.
+- [ ] **How full past windows were**: Shows how much of each earlier limit was used, to tell whether a smaller or larger plan would fit.
+- [ ] **Resets given early**: Notices from its own readings when a limit went back before its time.
+- [ ] **Reset calendar**: Shows the coming resets and renewals of all accounts on one time line, also as a calendar file.
+- [ ] **Continue stopped sessions after the reset**: Lists the sessions that stopped at a limit and continues them with one click once there is room.
+- [ ] **Continue a conversation in another app**: Hands a conversation from one app to another, such as from Grok to Claude, as a new one. Says first what is lost.
+- [ ] **Find secrets left in conversations**: Looks on this PC, when asked, for keys and passwords in saved conversations, and shows them masked.
+- [ ] **Programs and ports that agents left running**: Lists what still runs after a session has ended, and stops what you choose.
+- [ ] **Kimi’s own web page**: Starts, opens and stops the local page of Kimi Code for an account.
+- [ ] **Files made in a conversation**: Lists the files that a conversation produced, and opens them.
+- [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age.
 
 ## 0.9: Tools, providers and remote access
 
@@ -742,6 +785,7 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Start a 5-hour window by hand**: Sends one short message so the 5-hour clock starts now.
 - [ ] **Start windows automatically or on a schedule**: Sends short messages at set times or after a reset to start the next window, with planning, tests and a log. Updates that install by themselves then wait for it.
 - [ ] **Use saved resets automatically**: Spends saved resets by itself before they expire or when usage is low, and keeps a log.
+- [ ] **Keep the prompt cache warm**: Sends small messages for one chosen conversation, with a time limit, so that its cached text is kept.
 
 ## 0.11: Switching the usual login
 
@@ -803,8 +847,8 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Reply speed**: Shows how fast replies came.
 - [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
 - [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
-- [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Grok, Qoder, GitLab and similar services, including their sign-ins and regions.
-- [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Grok, Gemini, local models and many others.
+- [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Qoder, GitLab and similar services, including their sign-ins and regions.
+- [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Gemini, local models and many others.
 - [ ] **Figures from your own scripts**: Shows numbers that a script of yours returns beside the limits.
 - [ ] **Company, team and API spending**: Shows company spend against its cap, API costs read with an administrator key, and past lists of team members.
 - [ ] **Team seat history**: Keeps a record of who holds the seats in a ChatGPT Team.
@@ -814,6 +858,13 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
 - [ ] **Limits inside the official apps, an editor or a chat**: Shows limits inside the Codex or Antigravity window, in a code editor, or beside and within a chat.
 - [ ] **Search past work as a memory**: Builds a searchable memory of all past conversations, with topics and a map, and offers it to other assistants.
+- [ ] **Memory and processor use per session**: Shows how much of the PC each agent or account uses.
+- [ ] **Own limits on use**: Reminds you when your own hours, daily share or budget are used up.
+- [ ] **Balance checked against counted cost**: Compares how far a prepaid balance fell with the cost counted on this PC, and estimates the days left.
+- [ ] **Figures for monitoring systems**: Writes limits and tokens in the form that Prometheus and similar programs read.
+- [ ] **Images and videos of Grok**: Shows how much is left for images and videos.
+- [ ] **Save what Grok Bot keeps**: Exports the conversations and settings of Grok Bot.
+- [ ] **Move conversations between Kimi Work and Kimi Code**: Copies a conversation with its folder from one Kimi app to the other.
 
 ## 0.15: Chatting and working with agents
 
@@ -830,6 +881,8 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
 - [ ] **AI assistant that installs and repairs tools**: An AI runs commands to install or fix tools on this PC or on a server.
 - [ ] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
+- [ ] **Hold back new agents when quota is short**: Warns before an agent starts more helpers than the limit has room for.
+- [ ] **Check what an agent says it did**: Compares statements such as “the tests pass” with the commands that were really run.
 
 ## 0.16: Files, Git and safe places to work
 
@@ -842,6 +895,8 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Let agents control the desktop**: Lets an agent see and use windows you share, with a button that stops it at once.
 - [ ] **Run the apps in a virtual machine**: Puts Claude and the other apps in a separate Linux computer inside your PC.
 - [ ] **Plugins for the tool itself**: Lets people add features to the tool with add-ons, scripts or companion apps.
+- [ ] **Temporary session**: Starts a session that leaves no login, history or files on this PC when it ends.
+- [ ] **Use an account only on a certain network**: Opens an account only while the network or VPN you chose is on.
 
 ## 0.17: A gateway for other models and tools
 
@@ -879,6 +934,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Agents in Telegram, WhatsApp and similar**: Sends results and permission questions to a chat app, where you can reply.
 - [ ] **Send work results to a team dashboard**: Shares what you did with an organisation's dashboard.
 - [ ] **Share usage with others**: Publishes figures on a leaderboard, badge, chat status or team page.
+- [ ] **Limits on small extra screens**: Shows limits on a Stream Deck, a small display or an old phone.
 
 ## 0.19: Desktop extras
 
@@ -904,3 +960,7 @@ OmniGraft doesn’t disguise devices, fake a sign-in, pretend to be an official 
 - **Fake device identity or location per account**: Gives each account a different device identity, or matches the time zone and language to a proxy's country.
 - **Pretend to be an official app**: Changes the identity and wording of requests so that they look as if they came from another program.
 - **Turn a ChatGPT website login into a Codex login**: Takes the login from your browser and builds a file that makes Codex accept it.
+- **Turn a website’s cookies into a Kimi or Grok login**: Builds a login file for the command from the browser’s session.
+- **Create or renew accounts in bulk**: Registers or signs in many accounts by itself, past the checks of a service.
+- **Hide who is behind several accounts**: Gives accounts other addresses or removes traces, so that a service can’t tell they belong together.
+- **Use Grok Bot’s quota in another app**: Changes Cursor so that it runs on the session of Grok Bot.

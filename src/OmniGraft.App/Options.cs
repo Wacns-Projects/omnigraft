@@ -10,7 +10,12 @@ internal sealed record Options
     public bool Background { get; init; }
     /// How it comes back after an update that was installed while no window was open. Whatever Settings say about starting with Windows. Every later version has to know it.
     public const string WithoutWindow = "--no-window";
+    /// After an update, for a window that was minimized to the taskbar.
+    public const string InTaskbar = "--minimized";
     public bool NoWindow { get; init; }
+    public bool Minimized { get; init; }
+    /// What the updater starts the new version with.
+    public static string[]? AfterUpdate(bool withWindow, bool minimized) => withWindow ? null : [minimized ? InTaskbar : WithoutWindow];
     public bool Demo { get; init; }
     public string? Screenshot { get; init; }
     public string? Theme { get; init; }
@@ -52,6 +57,7 @@ internal sealed record Options
             {
                 "--background" => options with { Background = true },
                 WithoutWindow => options with { Background = true, NoWindow = true },
+                InTaskbar => options with { Background = true, NoWindow = true, Minimized = true },
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },

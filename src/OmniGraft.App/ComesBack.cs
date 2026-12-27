@@ -19,6 +19,9 @@ internal sealed class ComesBack(string file)
     /// For a start by hand. True when the update is still being installed, and will come back with a window now. Without an updater the note is an old one.
     public bool Ask(Func<bool> updaterRuns) => File.Exists(file) && updaterRuns() && Write(Wanted);
 
+    /// For a window that was opened after all, before OmniGraft ended.
+    public void Want() { if (File.Exists(file)) Write(Wanted); }
+
     /// For any other start. True when somebody wanted the window meanwhile.
     public bool Take()
     {

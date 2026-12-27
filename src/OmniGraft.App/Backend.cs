@@ -261,7 +261,10 @@ internal partial interface IBackend
     /// Whether the omnigraft command runs in a terminal or a session, which would be cut off.
     bool IsCommandInUse { get; }
     /// Comes back with its window or without one. By itself, it ends nothing of the person's, whatever that is.
-    void InstallUpdateAfterExit(bool withWindow, bool byItself = false);
+    /// <param name="minimized">Without the window, but with its button in the taskbar, as it was.</param>
+    void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false);
+    /// Somebody opened the window while the update was being prepared.
+    void ComeBackWithWindow();
 }
 
 /// <summary>Windows' own log of app installs, which everybody may read.</summary>
@@ -580,13 +583,15 @@ internal sealed partial class LiveBackend : IBackend
     public bool HasUpdate() => updates.HasDownload();
     public void DropUpdate() => updates.Drop();
     public bool IsCommandInUse => updates.IsInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared) || Updates.OthersRun(AppContext.BaseDirectory);
-    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false)
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false)
     {
         var returns = ComesBack.Of(store.Root);
         if (withWindow) returns.Take(); else returns.Expect();
-        try { updates.InstallAfterExit(withWindow, byItself); }
+        try { updates.InstallAfterExit(withWindow, byItself, minimized); }
         catch { returns.Take(); throw; }
     }
+
+    public void ComeBackWithWindow() => ComesBack.Of(store.Root).Want();
 
     private LastFigures Last { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Last.Load();

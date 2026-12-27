@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.27
+
+- Updates that install by themselves no longer wait for a window that you minimized. OmniGraft then comes back minimized, as you left it.
+
 ## 0.7.26
 
 - Tab completes `omnigraft` in PowerShell right after installing. The installer adds one line to your PowerShell profile, where PowerShell reads one, and OmniGraft says so. An update doesn't add it: there, one switch under Settings > Windows and updates does.

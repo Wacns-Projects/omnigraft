@@ -33,6 +33,13 @@ public sealed class ComesBackTests : IDisposable
         Its.Expect();
         Assert.False(Its.Take());
         Assert.False(File.Exists(Note));
+        // From the taskbar, before OmniGraft ended for it.
+        Its.Expect();
+        Its.Want();
+        Assert.True(Its.Take());
+        // Without an update there is nothing to say.
+        Its.Want();
+        Assert.False(File.Exists(Note));
     }
 
     [Fact]
