@@ -424,6 +424,7 @@ internal sealed class ChatsModel : Observable
 
     /// In place of the list, when there is nothing in it.
     public string EmptyText => Rows.Count > 0 || loading || searching || stopped || !loaded ? ""
+        : accounts.FirstOrDefault(a => Key(a) == account) is { } its && !AppParts.HasRecords(its.Provider) ? $"OmniGraft can’t read the conversations of {Providers.Label(its.Provider)} yet."
         : view != Hidden && hidden > 0 ? $"Only hidden conversations {(words.Count > 0 ? "have these words" : "are here")}. Choose Hidden under Show to see them."
         : view != Current && words.Count == 0 ? "None of the conversations shown under this choice are in this account."
         : words.Count > 0 ? LooksInside ? $"Nothing found for “{search.Trim()}”.{(amongHelpers ? " Claude’s helper agents don’t have it either." : " Helper agents aren’t searched.")}{Missed}"
@@ -431,7 +432,7 @@ internal sealed class ChatsModel : Observable
         // They may be in what couldn't be read.
         : unread.Length > 0 || failed.Count + gone.Count > 0 || Listed().Any(l => l.Unreadable > 0) ? ""
         : account != Every && lists.Values.Any(l => l.Chats.Count > 0) ? $"No conversations of {AccountChoices.First(a => a.Key == account).Value} were found on this PC."
-        : "No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai and chatgpt.com aren’t stored here, but Import above opens the file they send when you ask for your data.";
+        : $"No conversations of Claude Code, Codex or Antigravity were found on this PC.{(AppParts.WithoutRecords(accounts) is { Length: > 0 } others ? $" Those of {others} can’t be read yet." : "")} Chats on claude.ai and chatgpt.com aren’t stored here, but Import above opens the file they send when you ask for your data.";
     private string Missed => (missed > 0 ? $" {Many(missed)} couldn’t be searched to the end." : "")
         + (missedHelpers switch { 0 => "", 1 => " 1 helper agent couldn’t be searched to the end.", _ => $" {Numbers.Count(missedHelpers)} helper agents couldn’t be searched to the end." });
     public bool CanClear => EmptyText.Length > 0 && words.Count > 0;

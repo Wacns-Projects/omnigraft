@@ -71,6 +71,7 @@ public sealed partial class AccountStore
         {
             // Open meanwhile, so that it is there and nobody replaces it.
             using var held = Files.Retry(() => new FileStream(ListFile, FileMode.Open, FileAccess.Read, FileShare.Read));
+            using var more = HasFolders(true) ? Files.Retry(() => new FileStream(ListFor(true), FileMode.Open, FileAccess.Read, FileShare.Read)) : null;
             return Saved();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("The list of accounts is missing or can’t be read."); }
@@ -79,7 +80,7 @@ public sealed partial class AccountStore
     /// The folders that variables lead the apps to. Launcher.ChosenHome passes over those inside OmniGraft's folder, which are the ones that matter here.
     private IEnumerable<string> Chosen()
     {
-        foreach (var name in new[] { "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH" })
+        foreach (var name in new[] { "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH", "KIMI_CODE_HOME", "GROK_HOME" })
             // OmniGraft may have been started before one was saved.
             foreach (var from in Enum.GetValues<EnvironmentVariableTarget>())
                 if (Variable(name, from) is { Length: > 0 } folder)

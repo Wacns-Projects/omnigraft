@@ -126,6 +126,12 @@ public sealed partial class LookTests
         Assert.DoesNotContain("colour of", model.OwnAccentNote);
         model.OwnAccent = "#B84F22";
         Assert.Contains("It is close to the colour of Claude", model.OwnAccentNote);
+        // No chart has Kimi or Grok yet, and many people have neither.
+        foreach (var its in new[] { "#750063", "#1F1F23", "#F3A2FC", "#FAFAFC" })
+        {
+            model.OwnAccent = its;
+            Assert.DoesNotContain("colour of", model.OwnAccentNote);
+        }
         var resources = new ResourceDictionary();
         AppColours.DressFine(resources, isDark: false);
         Assert.False(Shade.IsLikeWarning(((SolidColorBrush)resources[AppColours.Fine]).Color, false));
@@ -401,7 +407,7 @@ public sealed partial class LookTests
         AppColours.Strengthen(its, isDark);
         List<Color> Of(IEnumerable<string> keys) => [.. keys.Select(k => its[k]).OfType<SolidColorBrush>().Select(b => b.Color)];
         var (apps, stripes, limits) = (Of(Enum.GetValues<Provider>().Select(AppColours.KeyOf)), Of(AccountMarks.Colours.Select(AppColours.KeyOf)), Of([AppColours.Fine, AppColours.Amber, AppColours.Red]));
-        Assert.Equal((3, 6, isClear ? 3 : 0), (apps.Count, stripes.Count, limits.Count));
+        Assert.Equal((5, 6, isClear ? 3 : 0), (apps.Count, stripes.Count, limits.Count));
         foreach (var under in On(Shade.Worst(Shade.UsualPage(isDark), isDark), isDark))
             Assert.All(apps.Concat(stripes).Concat(limits), c => Assert.True(Contrast(c, under) >= 3, $"{c} on {under}: {Contrast(c, under):0.00}"));
         Assert.All(apps, c => Assert.True(Contrast(c, isDark ? Colors.Black : Colors.White) >= 4.5));

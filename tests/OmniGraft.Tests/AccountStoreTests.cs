@@ -52,7 +52,7 @@ public sealed class AccountStoreTests : IDisposable
         Assert.Equal("browser", again.Find(Provider.Claude, "job").ReadFrom);
         Assert.Null(again.Describe(Provider.Claude, "job", null, null, false, "browser").ReadFrom);
         File.WriteAllText(Path.Combine(_store.Root, "defaults.json"), "[null, oops");
-        Assert.Equal(4, again.All().Count);
+        Assert.Equal(6, again.All().Count);
     }
 
     [Fact]

@@ -88,6 +88,12 @@ public static class SavedKeys
     internal static readonly IReadOnlyList<string> NotInApp = [Token, Key, Profile, .. Federation, Address];
     /// https://learn.chatgpt.com/docs/config-file/environment-variables. Codex doesn't sign in with OPENAI_API_KEY: load_auth in codex-rs/login/src/auth/manager.rs.
     public static readonly IReadOnlyList<string> OfCodex = [ForRuns, ForCodex];
+    /// From the source of Kimi Code: a key for a model, and where it signs in and sends its requests.
+    internal static readonly IReadOnlyList<string> KimiAddresses = ["KIMI_CODE_BASE_URL", "KIMI_CODE_OAUTH_HOST", "KIMI_OAUTH_HOST"];
+    public static readonly IReadOnlyList<string> OfKimi = ["KIMI_MODEL_API_KEY", .. KimiAddresses];
+    /// From the source of Grok Build. The key only counts where nobody is signed in.
+    public static readonly IReadOnlyList<string> OfGrok = ["GROK_AUTH", "GROK_AUTH_PATH", GrokKey];
+    internal const string GrokKey = "XAI_API_KEY";
 
     public static IReadOnlyList<(KeyScope, string)> Now()
     {
@@ -118,7 +124,7 @@ public static class SavedKeys
     }
 
     /// What a company sets up rather than what somebody left behind. A token that comes with an address belongs to it.
-    internal static bool IsSetUp(string name, IReadOnlyCollection<string> all) => Providers.Contains(name) || Federation.Contains(name) || name is Profile or Address or Headers || name is Token or Key && all.Contains(Address);
+    internal static bool IsSetUp(string name, IReadOnlyCollection<string> all) => Providers.Contains(name) || Federation.Contains(name) || KimiAddresses.Contains(name) || name is Profile or Address or Headers || name is Token or Key && all.Contains(Address);
 
     /// What the settings of Claude Code bring along: variables, or a program that hands over a key.
     internal static List<string> NamesIn(JsonElement settings)
@@ -214,6 +220,7 @@ public static class HealthCheck
                     new(HealthPlace.Commands, "Show how to install…", "Run 'omnigraft commands' to see how to install it."));
         static string Version(string? version) => version is null ? "" : " " + version;
         var parts = new[] { its.Desktop is null ? null : "app" + Version(its.DesktopVersion), its.Command is null ? null : $"command {command}{Version(its.CommandVersion)}" }.OfType<string>();
+        if (!AppParts.HasDesktop(app)) return new(HealthLevel.Fine, $"{name} is installed", $"Found: {string.Join(", ", parts)}.");
         if (its.Desktop is null && added > 0)
         {
             var tell = $"Install the app from its maker's website. Until then, open {(added == 1 ? "it" : "them")} in a terminal.";
@@ -254,6 +261,8 @@ public static class HealthCheck
         Unread.Denied => $"OmniGraft has no right to read {file}.", Unread.Held => $"Another program is using {file}.", Unread.Failed => $"Windows couldn't read {file}.", _ => "It looks damaged.",
     };
 
+    private static string ListThatFails(string root) => Look(Path.Combine(root, NewerApps.Accounts), false) != Unread.No && Look(Path.Combine(root, "accounts.json"), false) == Unread.No ? NewerApps.Accounts : "accounts.json";
+
     internal static IEnumerable<HealthFinding> OwnFiles(HealthSources from)
     {
         var root = from.Root();
@@ -262,10 +271,10 @@ public static class HealthCheck
         catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { isFine = false; }
         if (!isFine)
         {
-            yield return new(HealthLevel.NeedsYou, "The list of accounts can't be read", "Added accounts can't be used until accounts.json in OmniGraft's folder can be read. The accounts' own files aren't affected.", ShowFolder);
+            yield return new(HealthLevel.NeedsYou, "The list of accounts can't be read", $"Added accounts can't be used until {ListThatFails(root)} in OmniGraft's folder can be read. The accounts' own files aren't affected.", ShowFolder);
         }
         // Reading waits a while for what another program holds. Beside each other, as many can be held.
-        var lists = Core.OwnFiles.Lists.Except(["accounts.json", "starts.json"]).Append("limits.json").Distinct().ToList();
+        var lists = Core.OwnFiles.Lists.Except([.. NewerApps.Both("accounts.json"), "starts.json"]).Append("limits.json").Distinct().ToList();
         var state = new Unread[lists.Count];
         Parallel.For(0, lists.Count, new ParallelOptions { MaxDegreeOfParallelism = 16 }, i => state[i] = Look(Path.Combine(root, lists[i]), lists[i] == "settings.json"));
         var settings = state[lists.IndexOf("settings.json")];
@@ -307,7 +316,7 @@ public static class HealthCheck
         var found = new List<HealthFinding>();
         var saved = from.Variables();
         var unused = new List<string>();
-        foreach (var (app, names) in new[] { (Provider.Claude, SavedKeys.OfClaude), (Provider.ChatGpt, SavedKeys.OfCodex) })
+        foreach (var (app, names) in new[] { (Provider.Claude, SavedKeys.OfClaude), (Provider.ChatGpt, SavedKeys.OfCodex), (Provider.Kimi, SavedKeys.OfKimi), (Provider.Grok, SavedKeys.OfGrok) })
         {
             var there = names.Select(n => (Name: n, Scopes: saved.Where(s => s.Name.Equals(n, StringComparison.OrdinalIgnoreCase)).Select(s => s.Scope).ToHashSet())).Where(n => n.Scopes.Count > 0).ToList();
             var all = SavedKeys.WithoutHalf(there.Select(n => n.Name));
@@ -334,6 +343,16 @@ public static class HealthCheck
         var all = new List<string>();
         if (names.Contains(SavedKeys.ForRuns)) all.Add($"In runs that ask you nothing, such as codex exec, Codex uses {SavedKeys.ForRuns} instead of your sign-in, and those are billed apart from your plan.");
         if (names.Contains(SavedKeys.ForCodex)) all.Add($"Codex uses {SavedKeys.ForCodex} instead of your sign-in.");
+        if (app == Provider.Kimi)
+        {
+            if (names.Contains("KIMI_MODEL_API_KEY")) all.Add("Kimi Code can use KIMI_MODEL_API_KEY instead of your sign-in, and a key is billed apart from your plan.");
+            if (names.Where(SavedKeys.KimiAddresses.Contains).ToList() is { Count: > 0 } its) all.Add($"{And(its)} {(its.Count == 1 ? "has" : "have")} Kimi Code sign in or send its requests to another address.");
+        }
+        if (app == Provider.Grok)
+        {
+            if (names.Where(n => n != SavedKeys.GrokKey).ToList() is { Count: > 0 } its) all.Add($"{And(its)} {(its.Count == 1 ? "gives" : "give")} Grok Build another sign-in than yours.");
+            if (names.Contains(SavedKeys.GrokKey)) all.Add($"Grok Build uses {SavedKeys.GrokKey} where nobody is signed in, and a key is billed apart from your plan.");
+        }
         if (app != Provider.Claude) return string.Join(" ", all);
         List<string> providers = [.. names.Where(SavedKeys.Providers.Contains)], federation = [.. names.Where(SavedKeys.Federation.Contains)];
         if (providers.Count > 0) all.Add($"{And(providers)} {(providers.Count == 1 ? "has" : "have")} Claude Code use a cloud provider instead of your sign-in, and that provider bills you or your company.");

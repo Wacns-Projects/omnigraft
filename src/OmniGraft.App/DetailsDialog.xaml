@@ -56,7 +56,7 @@
         <TextBox x:Name="NoteBox" MaxLength="200" AutomationProperties.Name="Note" />
         <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                    Text="The list shows both, the first tags when there isn’t room for all. You can search for them, and show only accounts with one tag. They are saved as plain text, so don’t put passwords here." />
-        <TextBlock Text="Usage" Style="{StaticResource GroupHeading}" Margin="0,24,0,4" />
+        <TextBlock x:Name="UsageHeading" Text="Usage" Style="{StaticResource GroupHeading}" Margin="0,24,0,4" />
         <CheckBox x:Name="ChecksUsage" Content="_Check this account’s usage" />
         <!-- With checks off too: the omnigraft command still reads an account that is named. -->
         <StackPanel x:Name="Source">

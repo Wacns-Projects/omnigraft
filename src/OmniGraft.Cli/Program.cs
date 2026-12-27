@@ -98,7 +98,9 @@ static async Task<int> Dispatch(string[] args)
         case "add": return Add(Read(rest, "omnigraft add <app> <name>", 2, 2));
         case "open": return Open(Read(rest, "omnigraft open <app> <name>", 2, 2));
         case "close": return Close(Read(rest, "omnigraft close <app> <name> [--quit]", 2, 2, "--quit"));
-        case "login": return Login(Read(rest, "omnigraft login <app> <name>", 2, 2));
+        case "login":
+            var region = TakeValue(ref rest, "--region", "global or mainland-cn");
+            return Login(Read(rest, "omnigraft login <app> <name> [--region <region>]", 2, 2), region);
         case "usage":
             var every = TakeNumber(ref rest, "--every", "minutes", 60);
             return await ShowUsage(Read(rest, "omnigraft usage [<app> [<name>]] [--json|--watch [--every <minutes>]]", 0, 2, "--json", "--watch"), every);
@@ -228,7 +230,7 @@ static int List(Input input)
     try { processes = Running.Snapshot(); }
     catch (GraftException e) { Console.Error.WriteLine(e.Message); } // The rest of the list is still worth showing.
     var apps = Enum.GetValues<Provider>().ToDictionary(p => p, Apps.FindDesktop);
-    var rows = Store().All().Select(a => (Account: a, Open: processes is null ? (bool?)null : a.LimitsOnly ? null : Running.Find(a, processes, apps[a.Provider]) is not null, Login: SignIn.Read(a))).ToList();
+    var rows = Store().All().Where(Apps.IsListed).Select(a => (Account: a, Open: processes is null ? (bool?)null : a.LimitsOnly || !AppParts.HasDesktop(a.Provider) ? null : Running.Find(a, processes, apps[a.Provider]) is not null, Login: SignIn.Read(a))).ToList();
     if (input.Has("--json"))
     {
         WriteJson(rows.Select(r => new
@@ -241,7 +243,7 @@ static int List(Input input)
     }
     WriteTable(["APP", "NAME", "OPEN", "SIGNED IN"], rows.Select(r => new[]
     {
-        Providers.Label(r.Account.Provider), r.Account.Name, r.Account.LimitsOnly ? "-" : r.Open switch { true => "yes", false => "no", null => "unknown" },
+        Providers.Label(r.Account.Provider), r.Account.Name, r.Account.LimitsOnly || !AppParts.HasDesktop(r.Account.Provider) ? "-" : r.Open switch { true => "yes", false => "no", null => "unknown" },
         r.Login.SignedIn switch { true => r.Login.Email ?? "yes", false => "no", null => "unknown" },
     }));
     return 0;
@@ -264,6 +266,11 @@ static int Add(Input input)
 {
     var account = Store().Add(App(input.Words[0]), input.Words[1]);
     Console.WriteLine($"Added {Title(account)}. Its files are in {Path.GetDirectoryName(account.HomeDir)}.");
+    if (!AppParts.HasDesktop(account.Provider))
+    {
+        Console.WriteLine($"To sign in, run '{Command("login", account)}'. {KimiGrok.NoCopies}");
+        return 0;
+    }
     Console.WriteLine($"To sign in, run '{Command("open", account)}' and sign in there.");
     if (SignIn.Caution(account.Provider) is { } caution) Console.WriteLine(caution);
     if (account.Provider != Provider.Antigravity)
@@ -275,6 +282,11 @@ static int Open(Input input)
 {
     var account = Chosen(input);
     account.RefuseIfOnlyRead();
+    if (!AppParts.HasDesktop(account.Provider))
+    {
+        Console.Error.WriteLine($"{Providers.Label(account.Provider)} has no app that OmniGraft can open, so its command starts here.");
+        return Launcher.Run(account, [], new(Store().Root));
+    }
     if (Launcher.Warning(account) is { } warning) Console.Error.WriteLine(warning);
     if (SameChats.Question(account, Store().All()) is { } same) Console.Error.WriteLine(same);
     Launcher.Open(account);
@@ -288,6 +300,7 @@ static int Close(Input input)
 {
     var account = Chosen(input);
     account.RefuseIfOnlyRead();
+    if (!AppParts.HasDesktop(account.Provider)) throw new GraftException($"Accounts of {Providers.Label(account.Provider)} run in a terminal. Close them there.");
     if (Running.Find(account) is null)
     {
         Console.WriteLine($"{Title(account)} isn't open.");
@@ -344,9 +357,11 @@ static int Resume(string[] args)
     return Launcher.Run(signer, arguments, new(Store().Root));
 }
 
-static int Login(Input input)
+static int Login(Input input, string? region)
 {
     var account = Chosen(input);
+    if (region is not null && (account.Provider != Provider.Kimi || KimiGrok.Sites.All(s => s.Region != region)))
+        throw new UsageError("--region is only for Kimi, and is global for an account of kimi.ai or mainland-cn for one of kimi.com.");
     if (account.IsDefault)
         throw new GraftException("The default account is the one you already use, and signing in again here could sign you out of it. "
             + $"Sign in from {Providers.Label(account.Provider)} itself, or add another account with 'omnigraft add'.");
@@ -354,6 +369,7 @@ static int Login(Input input)
     switch (account.Provider)
     {
         case Provider.ChatGpt: return Launcher.Run(account, ["login"]);
+        case Provider.Kimi or Provider.Grok: return Launcher.Run(account, KimiGrok.SignInWith(account.Provider, region));
         case Provider.Claude:
             Console.WriteLine($"This signs in the claude command. The desktop app has its own sign-in: run '{Command("open", account)}'.");
             return Launcher.Run(account, ["auth", "login"]);
@@ -368,7 +384,7 @@ static async Task<int> ShowStatus(Input input)
 {
     // An app that is named needs no account.
     List<Provider> apps = input.Words.Length == 1 ? [App(input.Words[0])]
-        : [.. Store().All().Where(a => !a.IsDefault || Apps.FindDesktop(a.Provider) is not null || Apps.FindCli(a.Provider) is not null).Select(a => a.Provider).Distinct()];
+        : [.. Store().All().Where(a => !a.IsDefault || Apps.FindDesktop(a.Provider) is not null || Apps.FindCli(a.Provider) is not null).Where(a => AppParts.HasDesktop(a.Provider)).Select(a => a.Provider).Distinct()];
     var answers = await Task.WhenAll(apps.Select(async a => (App: a, Page: ServiceStatus.PageOf(a), Faults: await ServiceStatus.ReadAsync(a, default))));
     if (input.Has("--json"))
         WriteJson(answers.Select(a => new { app = Providers.Key(a.App), page = a.Page, read = a.Faults is not null, faults = a.Faults?.Select(f => new { title = f.Title, impact = f.Impact, since = f.Since, mayBeFixed = f.MayBeFixed }) }));
@@ -385,7 +401,8 @@ static async Task<int> ShowUsage(Input input, int? every)
     if (every is not null && !input.Has("--watch")) throw new UsageError("--every works only with --watch.");
     IReadOnlyList<Account> Listed() => input.Words.Length switch
     {
-        0 => Store().All().Where(a => !a.Paused).ToList(),
+        0 => Store().All().Where(a => !a.Paused && AppParts.HasLimits(a.Provider)).ToList(),
+        1 when !AppParts.HasLimits(App(input.Words[0])) => throw new GraftException(Usage.NotYet(App(input.Words[0]))),
         1 => Store().All().Where(a => !a.Paused && a.Provider == App(input.Words[0])).ToList(),
         _ => [Chosen(input)],
     };
@@ -470,7 +487,8 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     // First, because a count takes longer than finding out that these can't be read.
     var choices = TokenChoices.Load(store.Root);
     if (choices.Off) throw new GraftException(TokenLog.IsOff);
-    var all = store.All();
+    if (input.Words.Length > 0 && !AppParts.HasRecords(App(input.Words[0]))) throw new GraftException($"OmniGraft can't count the tokens of {Providers.Label(App(input.Words[0]))} yet.");
+    var all = store.All().Where(a => AppParts.HasRecords(a.Provider)).ToList();
     var accounts = all.Concat(TokenPlaces.Accounts(choices, all)).Where(a => input.Words.Length == 0 || a.Provider == App(input.Words[0])).ToList();
     // An account and an added folder can have the same name. Both count then, each on a line of its own.
     if (input.Words.Length == 2) accounts = accounts.Where(a => a.Name.Equals(input.Words[1], StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } named ? named : [Chosen(input)];

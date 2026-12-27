@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.32
+
+- Kimi and Grok: keep several accounts of the commands `kimi` (Kimi Code) and `grok` (Grok Build) side by side. Add one, sign in to it in a terminal, and open it there. Limits, tokens and conversations of the two come later.
+- The Kimi or Grok sign-in you already have is in the list by itself. It is used where it is and nothing is copied, as two copies would sign each other out.
+- An account of Kimi is signed in at kimi.ai or kimi.com, as you choose.
+- Variables such as XAI_API_KEY that would answer for the wrong Kimi or Grok account are left out when one you added starts, and OmniGraft says so.
+- The `omnigraft` command, `omnigraft screen`, Tab, short commands and terminal options work with Kimi and Grok. New: `omnigraft login kimi <name> --region global` or `mainland-cn`.
+- The files of a Kimi or Grok account can’t be deleted while its command still runs. OmniGraft says so and deletes nothing.
+- The health check tells when a variable of Kimi or Grok on this PC changes which account or address their commands use.
+- A file with exported accounts of Kimi or Grok needs OmniGraft 0.7.32 or newer on the other PC. An older one asks for an update. Files without them can be read as before.
+- A long email in the list of accounts ends with “…” in a narrow window or with large text, and shows in full when you point at it.
+- Not tried with real accounts of Kimi and Grok yet. If something doesn’t work, please report it under **Settings > Help and about**.
+
 ## 0.7.31
 
 - With **Install updates by itself** on, an update that is ready says what it waits for, such as a window of OmniGraft that is still open behind others, and what you can do: restart now, or close or minimize the window for 5 minutes. It stands below the menu, under the mouse at the icon by the clock, and in the notification that comes after a day.

@@ -13,13 +13,16 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
     // As on code.claude.com/docs/en/cli-reference and learn.chatgpt.com/docs/developer-commands, seen on 25 December 2026.
     private static readonly string[] Levels = ["--permission-mode", "--sandbox", "--ask-for-approval", "--mode", "--approve-for-me", "--full-auto"];
     private static readonly string[] Loose = ["--allowedtools", "--allowed-tools", "--permission-prompt-tool", "--approve-for-me", "--full-auto"];
-    private static readonly string[] Elsewhere = ["--settings", "--setting-sources", "--profile", "--oss", "--local-provider", "--remote"];
+    private static readonly string[] Elsewhere = ["--settings", "--setting-sources", "--profile", "--oss", "--local-provider", "--remote", "--cli-chat-proxy-base-url", "--xai-api-base-url"];
 
     /// The levels that OmniGraft offers. None of them lets a tool do more without asking.
     public static IReadOnlyList<(string Key, string Name, IReadOnlyList<string> Arguments)> LevelsOf(Provider app) => app switch
     {
         Provider.Claude => [("ask", "Ask before changes", ["--permission-mode", "default"]), ("plan", "Only read and plan", ["--permission-mode", "plan"])],
         Provider.ChatGpt => [("read", "Only read, and ask for more", ["--sandbox", "read-only", "--ask-for-approval", "on-request"])],
+        // As on moonshotai.github.io/kimi-code/en/reference/kimi-command and in the options of grok, seen on 27 December 2026.
+        Provider.Kimi => [("plan", "Only read and plan", ["--plan"])],
+        Provider.Grok => [("ask", "Ask before changes", ["--permission-mode", "default"]), ("plan", "Only read and plan", ["--permission-mode", "plan"])],
         // Its maker doesn't describe them.
         _ => [],
     };
@@ -48,7 +51,7 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
         var all = typed.Select(w => Split(app, w)).ToList();
         if (all.FirstOrDefault(o => PicksConversation(app, o.Name)).Name is { } picks)
             return new([], $"{picks} chooses a conversation. Continue one from the Conversations page instead.");
-        if (level.Length > 0 && all.Any(o => Levels.Contains(Long(app, o.Name)) || IsLoose(app, o, null)))
+        if (level.Length > 0 && all.Any(o => Levels.Contains(Long(app, o.Name)) || app == Provider.Kimi && Long(app, o.Name) == "--plan" || IsLoose(app, o, null)))
             return new([], "These options set permissions too. Choose the first line under Permissions, or leave them out here.");
         string? warning = null;
         for (var i = 0; i < all.Count && warning is null; i++)
@@ -69,9 +72,11 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
     private static string Long(Provider app, string name) => name.StartsWith("--", StringComparison.Ordinal) ? name.ToLowerInvariant()
         // For agy one line and two mean the same, and letters are never put together.
         : app == Provider.Antigravity && name.Length > 2 && name[0] == '-' ? "-" + name.ToLowerInvariant()
+        : app == Provider.Kimi && name.Length > 1 ? name[1] switch { 'S' or 'r' => "--resume", 'c' or 'C' => "--continue", 'y' => "--yolo", _ => name }
+        : app == Provider.Grok && name.Length > 1 ? name[1] switch { 'r' => "--resume", 'c' => "--continue", 's' => "--session-id", _ => name }
         : app != Provider.ChatGpt || name.Length < 2 || name[0] != '-' ? name : name[1] switch { 's' => "--sandbox", 'a' => "--ask-for-approval", 'c' => "--config", 'p' => "--profile", _ => name };
 
-    private static bool PicksConversation(Provider app, string name) => Conversations.Contains(Long(app, name))
+    private static bool PicksConversation(Provider app, string name) => Conversations.Contains(Long(app, name)) || app == Provider.Kimi && Long(app, name) == "--session"
         // Claude Code takes several letters behind one line, such as -pc.
         || app == Provider.Claude && Regex.IsMatch(name, "^-[pv]*[cr]") || app == Provider.Antigravity && name is "-c" or "-r";
 
@@ -79,13 +84,15 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
     private static bool IsLoose(Provider app, (string Name, string? Value) option, string? next)
     {
         var name = Long(app, option.Name);
-        if (Regex.IsMatch(option.Name + "=" + option.Value, "danger|yolo|bypass", RegexOptions.IgnoreCase) || Loose.Contains(name)) return true;
+        if (Regex.IsMatch(option.Name + "=" + option.Value, "danger|yolo|bypass", RegexOptions.IgnoreCase) || Loose.Contains(name)
+            || app == Provider.Kimi && name is "--yolo" or "--auto" or "--yes" or "--auto-approve" || app == Provider.Grok && name is "--always-approve" or "--allow") return true;
         var value = (option.Value ?? (option.Name.StartsWith("--", StringComparison.Ordinal) || option.Name.Length <= 2 || app == Provider.Antigravity ? next : option.Name[2..].TrimStart('=')) ?? "").ToLowerInvariant();
         return name switch
         {
             "--permission-mode" => value is not ("default" or "manual" or "plan"),
             "--mode" => value != "plan",
             "--ask-for-approval" => value is not ("on-request" or "untrusted"),
+            "--sandbox" when app == Provider.Grok => value is not ("read-only" or "strict" or "workspace"),
             "--sandbox" => app == Provider.ChatGpt && value is not ("read-only" or "workspace-write") || value is "false" or "off",
             "--config" => Regex.IsMatch(value, "approv|sandbox|permission|provider|base_url|trust"),
             _ => false,

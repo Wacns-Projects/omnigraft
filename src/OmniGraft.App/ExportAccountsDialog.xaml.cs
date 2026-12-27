@@ -70,7 +70,7 @@ internal partial class ExportAccountsDialog : Window, IWritesNames
         List.IsEnabled = WithLogins.IsEnabled = PasswordPart.IsEnabled = !busy;
         SaveButton.IsEnabled = !busy && lines.Any(l => l.Chosen);
         Note.Text = lines.Count == 0 ? "There are no accounts to export yet. Those you add show up here."
-            : withLogins ? "Logins of Claude and Antigravity can’t be moved. Sign in once to those accounts on the other PC. Conversations aren’t in the file either."
+            : withLogins ? "Only logins of ChatGPT can be moved. Sign in once to the other accounts on the other PC. Conversations aren’t in the file either."
             : "The file has their names, tags and notes, which anyone who has it can read. On the other PC, sign in once to each. Conversations aren’t in it.";
     }
 

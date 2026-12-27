@@ -25,7 +25,7 @@ public static class ServiceStatus
         Provider.Claude => PageOf(app) + "/api/v2/incidents/unresolved.json", Provider.ChatGpt => PageOf(app) + "/api/v2/incidents.json", _ => null,
     };
 
-    public static string MakerOf(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", _ => "Google" };
+    public static string MakerOf(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", Provider.Antigravity => "Google", _ => Commands.Maker(app) };
 
     /// Null when the page can't be read or there is none. With throwsOffline, no connection is an HttpRequestException instead, for a caller that then tries again soon. While OmniGraft is offline, it is an OfflineException.
     public static Task<IReadOnlyList<ServiceFault>?> ReadAsync(Provider app, CancellationToken cancel, bool throwsOffline = false) => ReadAsync(app, Web, cancel, throwsOffline);

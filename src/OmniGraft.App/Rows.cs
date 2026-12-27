@@ -289,7 +289,9 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
         _ when IsCurrent && lastSuccess is not null => "Signed in",
         _ => "Can’t tell whether it’s signed in",
     };
-    public string State => account.LimitsOnly ? "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
+    /// Of its app only the command is known, which opens in a terminal. Nobody can tell whether that is still open.
+    public bool IsInTerminal => !AppParts.HasDesktop(account.Provider);
+    public string State => account.LimitsOnly || IsInTerminal ? "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
     public bool ShowsOpen => isOpen == true;
     public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
@@ -385,8 +387,10 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string PanelReadWith => standsAt is null ? readWith : "";
     public string PanelShared { get => panelShared; set { if (panelShared != value) { panelShared = value; Changed(""); } } }
     private string panelShared = "";
-    public bool ShowsInPanel => !account.Paused;
-    public bool ChecksUsage => !account.Paused;
+    /// A pause is about the checks. Without any, nothing here could end it.
+    public bool ShowsInPanel => !account.Paused || !HasReadableLimits;
+    public bool ChecksUsage => !account.Paused && HasReadableLimits;
+    public bool HasReadableLimits => AppParts.HasLimits(account.Provider);
     /// Never "Close": the panel is for looking and opening.
     public string PanelAction => isOpen == true ? "Show" : "Open";
     public string PanelActionSpoken => $"{PanelAction} {FullName}";
@@ -398,7 +402,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
 
 internal sealed class AppGroup(Provider provider) : Observable
 {
-    private bool installed = true, isHidden, isWanted = true;
+    // One that few people have isn't there until it is found.
+    private bool installed = AppParts.HasDesktop(provider), isHidden, isWanted = true;
     private string together = "", version = "", fault = "";
     private readonly ClaudeUpdates? updates;
 
@@ -408,7 +413,9 @@ internal sealed class AppGroup(Provider provider) : Observable
     public override string ToString() => Label;
     public ObservableCollection<AccountRow> Rows { get; } = [];
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
-    public string Missing => installed ? "" : $"{Label} for Windows isn’t installed on this PC.";
+    public string Missing => installed ? "" : AppParts.HasDesktop(Provider) ? $"{Label} for Windows isn’t installed on this PC." : $"{Commands.Maker(Provider)}’s own command {Apps.CliName(Provider)} wasn’t found on this PC.";
+    /// An app of which only a command is known shows nowhere until the command, its sign-in or an account is there.
+    public bool IsThere => AppParts.HasDesktop(Provider) || installed || Rows.Count > 0;
     public bool HasRows => Rows.Count > 0 && !IsHidden;
     /// The person left this app out of the list.
     public bool IsHidden { get => isHidden; set { isHidden = value; Changed(""); } }
@@ -434,7 +441,7 @@ internal sealed class AppGroup(Provider provider) : Observable
     }
     public bool HasMatch { get; private set; }
     /// What came of an update is said here, also when no account fits. It may have closed them all.
-    public bool ShowsGroup => !IsHidden && (isWanted || updates is { Text.Length: > 0 });
+    public bool ShowsGroup => !IsHidden && IsThere && (isWanted || updates is { Text.Length: > 0 });
 
     public void Match(string search, Filter filter, string tag = "")
     {

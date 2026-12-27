@@ -75,8 +75,9 @@ internal sealed class ScreenWorker(string root, string version, Func<Account, st
 
     private Outcome Add(string typed)
     {
-        if (typed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is not [var app, var name]) return new("Type the app and a name, such as: claude work. The apps are claude, chatgpt and antigravity.", true);
+        if (typed.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) is not [var app, var name]) return new("Type the app and a name, such as: claude work. The apps are claude, chatgpt, antigravity, kimi and grok.", true);
         var account = Store().Add(Providers.Parse(app), name);
+        if (!AppParts.HasDesktop(account.Provider)) return new($"Added {title(account)}. To sign in, run this in a terminal: omnigraft login {Providers.Key(account.Provider)} {account.Name}");
         return new($"Added {title(account)}. Choose it and press O to open it, and sign in there. {SignIn.Caution(account.Provider)}");
     }
 

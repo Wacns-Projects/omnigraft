@@ -37,10 +37,10 @@ internal static class RunningCommands
         }
     }
 
-    /// Older ones run in Node or Bun.
-    private static readonly string[] Names = ["claude", "codex", "agy", "node", "bun"];
+    /// Older ones run in Node or Bun, and so does Kimi from npm. Newer ones of Grok come with an agent-host, which may stay after it. Not tried.
+    private static readonly string[] Names = ["claude", "codex", "agy", "kimi", "grok", "agent-host", "node", "bun"];
     /// Those that Launcher sets.
-    private static readonly string[] Variables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "USERPROFILE", "HOME"];
+    private static readonly string[] Variables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "KIMI_CODE_HOME", "GROK_HOME", "USERPROFILE", "HOME"];
 
     /// Only of the person who is signed in here, as another one can't be at work in these folders.
     public static IReadOnlyList<Entry> Now()
@@ -66,7 +66,7 @@ internal static class RunningCommands
         return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? $"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first." : null;
     }
 
-    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => "The command of Antigravity", _ => $"The program {name}" };
+    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => "The command of Antigravity", "kimi" => "Kimi Code", "grok" or "agent-host" => "Grok Build", _ => $"The program {name}" };
 
     internal static IReadOnlyList<string> FoldersIn(string block) => [.. block.Split('\0').Select(v => v.Split('=', 2))
         .Where(v => v.Length == 2 && Variables.Contains(v[0], StringComparer.OrdinalIgnoreCase) && Path.IsPathFullyQualified(v[1])).Select(v => Files.Full(v[1]))];

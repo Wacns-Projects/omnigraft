@@ -234,7 +234,7 @@ internal sealed partial class MainModel : Observable
     public bool ListOnce { get => Settings.ListOnce; set => Choose(() => Settings.ListOnce = value); }
     public int RedBelow { get => Settings.RedBelow; set => Choose(() => Settings.RedBelow = value); }
     public int AmberBelow { get => Settings.AmberBelow; set => Choose(() => Settings.AmberBelow = value); }
-    public bool HidesEverything => ShowsList && Groups.All(g => g.IsHidden);
+    public bool HidesEverything => ShowsList && Groups.All(g => g.IsHidden || !g.IsThere);
     public bool Shows(Provider app) => !Settings.HiddenApps.Contains(app);
     public void Show(Provider app, bool shown)
     {
@@ -326,7 +326,7 @@ internal sealed partial class MainModel : Observable
     public IReadOnlyList<Choice<string>> TrayChoices =>
     [
         new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The account with the least left"),
-        .. Rows.Select(r => new Choice<string>(Key(r.Account), r.FullName)),
+        .. Rows.Where(r => r.HasReadableLimits || Key(r.Account) == Settings.TrayShows).Select(r => new Choice<string>(Key(r.Account), r.FullName)),
         new(Settings.SeveralAccounts, "Several accounts, an icon each"),
         // Removed, or its app isn't installed just now. Without an entry the box would be blank.
         .. Settings.TrayShows is not ("" or Settings.LowestLimit or Settings.SeveralAccounts) and var key && Rows.All(r => Key(r.Account) != key)
@@ -867,7 +867,7 @@ internal sealed partial class MainModel : Observable
             if (filter == Filter.Open || Settings.Sort == SortBy.OpenFirst) Arrange();
             Polled?.Invoke();
             // Not awaited: a slow answer would hold up the next check of what is open.
-            foreach (var row in Rows.ToList().Where(r => r.IsOpen == true && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
+            foreach (var row in Rows.ToList().Where(r => (r.IsOpen == true || r.IsInTerminal) && (r.SignIn is { SignedIn: false } || AwaitsSignIn(r)))) _ = ReadUsageAsync(row);
             // The guide waits for the sign-in in the app. The service has nothing to do with that.
             if (ShowsGuide) foreach (var row in Rows.ToList().Where(r => r.IsOpen == true && r.SignIn is { OutOfApp: true })) _ = ReadUsageAsync(row, service: false, isTry: false);
             return true;
@@ -935,7 +935,7 @@ internal sealed partial class MainModel : Observable
         if (!AllRows.Contains(row)) { (row.Asked, row.AskedAt) = ("", null); return false; }
         var read = row.LastSuccess is { } success && success != before ? true : await ReadUsageAsync(row, asked: true);
         var at = now();
-        row.SayAsked(read == true ? () => UpdatedAt(at) : read is null && HoldsUsage ? () => UsageWaits : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || row.Account.Paused ? Nothing : Refusal(row));
+        row.SayAsked(read == true ? () => UpdatedAt(at) : read is null && HoldsUsage ? () => UsageWaits : read == false || row.SignIn?.SignedIn == false || AwaitsSignIn(row) || !row.ChecksUsage ? Nothing : Refusal(row));
         row.AskedAt = at;
         SaveFigures();
         return read == true;
@@ -1033,6 +1033,12 @@ internal sealed partial class MainModel : Observable
             var signIn = await Task.Run(() => backend.ReadSignIn(account), cancel);
             var isNew = signIn != row.SignIn;
             row.SignIn = signIn;
+            if (!row.HasReadableLimits)
+            {
+                row.UsageNote = signIn.SignedIn == false ? row.SignsIn ? "Choose “Sign in” in the menu of this account to use it." : $"Open {Providers.Label(account.Provider)} here to sign in."
+                    : $"OmniGraft can’t read the limits of {Providers.Label(account.Provider)} yet.";
+                return null;
+            }
             ShowPaid(row);
             // Whoever signs in next may be somebody else, and not every sign-in says who that is. Each time, as it may have failed before.
             if (row.SignIn.SignedIn == false) Save(() => backend.ClearUnknownHistory(account, now(), null));
@@ -1605,6 +1611,8 @@ internal sealed partial class MainModel : Observable
     private async Task OpenAsync(AccountRow row, Func<string>? said)
     {
         if (row.Busy) return;
+        // It says beside the account how that went.
+        if (row.IsInTerminal) { await OpenTerminalAsync(row); return; }
         row.Busy = true;
         try
         {
@@ -1655,7 +1663,8 @@ internal sealed partial class MainModel : Observable
         var (added, problem) = await AddOnlyAsync(provider, name);
         if (added is not { } row) return problem;
         var account = row.Account;
-        if (row.Installed)
+        if (row.IsInTerminal) Say(() => $"Added “{HiddenNames.Name(account)}”. Choose “Sign in” in its menu next.");
+        else if (row.Installed)
         {
             string said() => $"Added “{HiddenNames.Name(account)}”. Sign in once in the {Providers.Label(provider)} window that opens. {SignIn.Caution(provider)}".TrimEnd();
             Say(said);

@@ -99,6 +99,7 @@ internal sealed partial class MainModel
 
     private async Task<Func<string>?> OpenNowAsync(AccountRow row, IReadOnlyList<Account>? together)
     {
+        if (row.IsInTerminal) return await OpenTerminalAsync(row) is { } why ? () => why : null;
         try
         {
             RefuseWhileErasing(row.Account);

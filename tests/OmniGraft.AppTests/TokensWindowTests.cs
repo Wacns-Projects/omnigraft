@@ -761,11 +761,13 @@ public sealed partial class TokensWindowTests
                 return (focused.Name, AutomationProperties.GetName(focused));
             }
             Assert.Equal(("DownButton", "Move Claude down"), await Press("DownButton", 0));
+            Assert.Equal(("DownButton", "Move Claude down"), await Press("DownButton", 1));
+            Assert.Equal(("DownButton", "Move Claude down"), await Press("DownButton", 2));
             // It is now the last one, so that arrow is off.
-            Assert.Equal(("UpButton", "Move Claude up"), await Press("DownButton", 1));
-            Assert.Equal([Provider.ChatGpt, Provider.Antigravity, Provider.Claude], model.Settings.AppOrder);
-            Assert.Equal(["Show ChatGPT", "Show Antigravity", "Show Claude"], Inside<CheckBox>(list).Select(AutomationProperties.GetName));
-            Assert.Equal(["C_hatGPT", "Antigra_vity", "_Claude"], Inside<AccessText>(list).Select(t => t.Text));
+            Assert.Equal(("UpButton", "Move Claude up"), await Press("DownButton", 3));
+            Assert.Equal([Provider.ChatGpt, Provider.Antigravity, Provider.Kimi, Provider.Grok, Provider.Claude], model.Settings.AppOrder);
+            Assert.Equal(["Show ChatGPT", "Show Antigravity", "Show Kimi", "Show Grok", "Show Claude"], Inside<CheckBox>(list).Select(AutomationProperties.GetName));
+            Assert.Equal(["C_hatGPT", "Antigra_vity", "Ki_mi", "_Grok", "_Claude"], Inside<AccessText>(list).Select(t => t.Text));
             Assert.StartsWith("ChatGPT", ((Choice<string>)((ComboBox)window.FindName("TrayChoice")).Items[2]).Value);
             Assert.All(Inside<Button>(list), b => Assert.InRange(b.TransformToAncestor(list).TransformBounds(new(0, 0, b.ActualWidth, b.ActualHeight)).Right, 1, list.ActualWidth + 0.5));
             window.Close();

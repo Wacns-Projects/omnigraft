@@ -105,6 +105,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     private string UndoFile => Path.Combine(Folder, "undo.json");
     private string FoundFile => Path.Combine(Folder, "found damaged.json");
     private const string SettingsName = "settings.json", ListName = "accounts.json", TagsName = "tags.json", MarksName = "marks.json", DefaultsName = "defaults.json";
+    private const string NewerList = AccountStore.NewerListName, NewerDefaults = AccountStore.NewerDefaultsName;
     /// Tests have no Recycle Bin.
     internal Func<AccountStore, int, int, EraseWork> Begin { get; init; } = (store, accounts, folders) => new(store, accounts, folders);
     internal Func<AccountStore, IReadOnlyDictionary<string, IReadOnlyList<string>>?, IReadOnlyList<string>> EraseRest { get; init; } = Erase.Rest;
@@ -200,9 +201,11 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
 
     /// Whether it has only what took the place of one of these files.
     private static bool IsPoorer(Backup its, Backup than, IReadOnlyList<string> files) =>
-        files.Contains(SettingsName) && HasChoices(than) && !HasChoices(its) || files.Any(f => f != SettingsName) && HasAdded(than) && !HasAdded(its);
+        files.Contains(SettingsName) && HasChoices(than) && !HasChoices(its) || files.Any(f => f != SettingsName && Has(than, f) && !Has(its, f));
+    /// Of the one list only what is in it. The other files are about the accounts of both.
+    private static bool Has(Backup its, string file) => file switch { ListName => HasAdded(its, false), NewerList => HasAdded(its, true), _ => HasAdded(its, false) || HasAdded(its, true) };
     private static bool HasChoices(Backup? its) => SettingsBackup.Of(new(), []) is var original && its?.Settings.Any(s => original.ContainsKey(s.Key) && !JsonNode.DeepEquals(s.Value, original[s.Key])) == true;
-    private static bool HasAdded(Backup? its) => its?.Accounts?.Any(a => !a.IsDefault) == true;
+    private static bool HasAdded(Backup? its, bool isNewer) => its?.Accounts?.Any(a => !a.IsDefault && AccountStore.IsNewer(a.App) == isNewer) == true;
 
     /// One that can't be read is no backup.
     private static Backup? Good(string file)
@@ -224,12 +227,15 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         var gone = new (string Name, bool WasHere)[]
         {
             (SettingsName, HasChoices(last)),
-            (ListName, store.HasLostList || HasAdded(last)),
+            (ListName, store.IsListLost(false) || HasAdded(last, false)),
+            (NewerList, store.IsListLost(true) || HasAdded(last, true)),
             (TagsName, Had(a => a.MoreTags is { Length: > 0 })),
             (MarksName, Had(a => a.Initials is { Length: > 0 } || a.Colour is { Length: > 0 })),
-            (DefaultsName, Had(a => a.IsDefault && (a.Paused || (a.Group ?? a.Note ?? a.ReadFrom) is { Length: > 0 }))),
+            (NewerDefaults, Had(a => AccountStore.IsNewer(a.App) && a.IsDefault && (a.Paused || (a.Group ?? a.Note) is { Length: > 0 }))),
+            (DefaultsName, Had(a => !AccountStore.IsNewer(a.App) && a.IsDefault && (a.Paused || (a.Group ?? a.Note ?? a.ReadFrom) is { Length: > 0 }))),
         }.Where(f => f.WasHere && IsGone(f.Name)).Select(f => f.Name).ToList();
-        IReadOnlyList<string> lost = [.. gone.Union(store.WasListLost(HasAdded(last)) ? [ListName] : []).Where(f => !IsKnown(f))];
+        var anew = new[] { false, true }.Where(n => store.WasListLost(n, HasAdded(last, n))).Select(n => n ? NewerList : ListName);
+        IReadOnlyList<string> lost = [.. gone.Union(anew).Where(f => !IsKnown(f))];
         if (found is not null)
         {
             var its = found with { Unsaid = found.Unsaid ?? [.. found.Files.Where(gone.Contains)], Back = [.. found.Files.Where(f => !gone.Contains(f) && IsReadable(f))] };
@@ -289,11 +295,14 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             said.Add($"{SettingsName} was damaged, so your choices are as at the beginning. It is kept with “damaged” in its name.");
         }
         if (missing.Contains(SettingsName)) said.Add($"{SettingsName} is missing, so your choices are as at the beginning.");
-        if (missing.Contains(ListName)) said.Add(!File.Exists(Path.Combine(store.Root, ListName)) ? $"{ListName} is missing, so the accounts you added aren’t in the list.{(store.HasLostList ? " Their folders are still here." : "")}"
+        if (missing.Contains(ListName)) said.Add(!File.Exists(Path.Combine(store.Root, ListName)) ? $"{ListName} is missing, so the accounts you added aren’t in the list.{(store.IsListLost(false) ? " Their folders are still here." : "")}"
             : $"{ListName} was missing when the list was last changed, so the accounts from before aren’t in it.");
+        if (missing.Contains(NewerList)) said.Add(!File.Exists(Path.Combine(store.Root, NewerList)) ? $"{NewerList} is missing, so the accounts of Kimi and Grok you added aren’t in the list.{(store.IsListLost(true) ? " Their folders are still here." : "")}"
+            : $"{NewerList} was missing when the list was last changed, so the accounts of Kimi and Grok from before aren’t in it.");
         if (missing.Contains(TagsName)) said.Add($"{TagsName} is missing, so accounts with several tags have only their first one.");
         if (missing.Contains(MarksName)) said.Add($"{MarksName} is missing, so the initials and colours you chose are gone.");
         if (missing.Contains(DefaultsName)) said.Add($"{DefaultsName} is missing, so the tags, notes and pauses of the apps’ own accounts are gone.");
+        if (missing.Contains(NewerDefaults)) said.Add($"{NewerDefaults} is missing, so the tags, notes and pauses of the usual accounts of Kimi and Grok are gone.");
         if (again.Count > 0) said.Add($"{Names(again)} missing for a while. Look whether everything is as it was.");
         // The page with the accounts says it of a damaged list.
         if (said.Count == 0) return null;
@@ -471,7 +480,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         {
             Backup? was = null;
             // Without a list that can be read there is nothing to put back.
-            if (next.Accounts && store.ForUndo() is { } list) was = new(now(), [], list);
+            if (next.Accounts && store.ForUndo(backup!.Accounts!) is { } list) was = new(now(), [], list);
             var plan = next.Accounts ? store.LookAtRestore(backup!.Accounts!) : null;
             var isDamaged = false;
             if (next.Settings) SettingsNow(out isDamaged);

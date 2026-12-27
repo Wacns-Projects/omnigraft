@@ -19,7 +19,7 @@ internal partial class EraseDialog : Window
         if (look.Bytes > 0) GoesTitle.Text += $", {StorageModel.Size(look.Bytes)}";
         Stays.Text = string.Join(" ", new[]
         {
-            "The apps’ own default accounts of Claude, ChatGPT and Antigravity, and the apps themselves.",
+            "The apps’ own default accounts, and the apps themselves.",
             shared switch { 0 => "", 1 => "The other tool’s own folder of the imported account.", var n => $"The other tools’ own folders of the {n} imported accounts." },
             look.OnlyListed.Count switch { 0 => "", 1 => "The folder of 1 account that OmniGraft only reads. The account leaves the list.", var n => $"The folders of {n} accounts that OmniGraft only reads. The accounts leave the list." },
             look.Stays switch { 0 => "", 1 => "1 item in OmniGraft’s folder that isn’t from OmniGraft.", var n => $"{Numbers.Count(n)} items in OmniGraft’s folder that aren’t from OmniGraft." },

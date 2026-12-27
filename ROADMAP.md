@@ -85,11 +85,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.29 | All of it in a terminal | Done |
 | 0.7.30 | Lighter, and on more PCs | Done |
 | 0.7.31 | Reasons in plain words | Done |
+| 0.7.32 | Kimi and Grok | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
 | 0.8 | The app itself | 5 |
-| 0.8.1 | Kimi and Grok | 10 |
+| 0.8.1 | More of Kimi and Grok | 8 |
 | 0.8.2 | Closer looks at limits and sessions | 15 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -631,6 +632,16 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Why an update waits**: An update that installs by itself says what holds it back, such as a window left open behind others, and what ends that. It stands below the menu, at the icon by the clock and in the notification after a day.
 - [x] **Claude’s refusal explained**: When Claude's service doesn't allow a sign-in to read limits for its organization, the account says so and what to check, instead of an error number.
 
+## 0.7.32: Kimi and Grok
+
+Tried with made-up accounts only so far, not with real ones.
+
+- [x] **Kimi accounts**: Keep several accounts of Kimi Code, the `kimi` command, side by side, sign in to each at kimi.ai or kimi.com, and open each one in a terminal.
+- [x] **Grok accounts**: The same for Grok Build, the `grok` command.
+- [x] **Use the sign-ins you already have**: A Kimi or Grok sign-in on this PC is in the list by itself and used where it is, so you don't sign in again. Nothing is copied, as two copies would sign each other out.
+- [x] **Kimi and Grok in the terminal**: The `omnigraft` command with its full screen, short commands, start options and Tab work with both.
+- [x] **Health check and backup for Kimi and Grok**: The health check tells when a variable on this PC changes which account their commands use, and the backup holds their accounts and the choices about them.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -714,19 +725,17 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
 - [ ] **A forgotten window doesn’t hold back updates**: Lets an update install when the window has long been left behind others. First, the window has to come back behind them, with what was typed, searched and chosen in it.
 
-## 0.8.1: Kimi and Grok
+## 0.8.1: More of Kimi and Grok
 
 What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, wherever these apps allow it.
 
-- [ ] **Kimi accounts**: Keep several Kimi accounts side by side and open each one, like those of Claude, ChatGPT and Antigravity.
-- [ ] **Grok accounts**: The same for Grok.
-- [ ] **Use the sign-ins you already have**: Finds the Kimi and Grok commands you are already signed in to and uses them where they are, so that you don’t sign in again. A second copy of such a sign-in could sign the first one out.
+- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts.
+- [ ] **Use a Kimi or Grok folder you already have**: Adds a folder that you made for a second account yourself, where it is, after you choose it.
 - [ ] **Limits of Kimi and Grok**: Shows what is left of each account where the service reports it, also by the clock, in the mini window, in alerts and in the history.
 - [ ] **Tokens and cost of Kimi and Grok**: Counts what each account used, with prices, charts and export.
 - [ ] **Conversations of Kimi and Grok**: Read, search, export and continue those that are kept on this PC.
 - [ ] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and lets you answer where the app allows it.
-- [ ] **Kimi and Grok in the terminal**: The `omnigraft` command, short commands, start options and Tab work with both.
-- [ ] **Care for Kimi and Grok**: Updates of their commands, the health check, storage, backup, subscriptions and faults of the services cover both.
+- [ ] **Care for Kimi and Grok**: Updates of their commands, storage, subscriptions and faults of the services cover both.
 - [ ] **What works with which app**: One table shows each feature for all five apps, and why something isn’t possible for one.
 
 ## 0.8.2: Closer looks at limits and sessions

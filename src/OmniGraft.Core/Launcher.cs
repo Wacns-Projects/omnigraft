@@ -32,8 +32,11 @@ public static class Launcher
             account.Provider == Provider.Claude ? app.AppUserModelId : null);
     }
 
-    public static LaunchPlan CliPlan(Account account, string exe, IReadOnlyList<string> args) =>
-        new(exe, args, account.IsDefault ? Unredirected() : Isolated(account));
+    public static LaunchPlan CliPlan(Account account, string exe, IReadOnlyList<string> args)
+    {
+        var (program, all) = KimiGrok.Started(exe, args);
+        return new(program, all, account.IsDefault ? Unredirected() : Isolated(account));
+    }
 
     /// In a terminal, Codex starts a server in the background by itself and talks to it through a file in the account's folder. Windows allows that file's
     /// path fewer than 108 bytes. When it has more, Codex gives up after some seconds, so it is told to do without. A version that doesn't know this setting ignores it.
@@ -47,7 +50,7 @@ public static class Launcher
     private static Dictionary<string, string?> Unredirected()
     {
         var env = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in new[] { "USERPROFILE", "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH" })
+        foreach (var name in new[] { "USERPROFILE", "HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "CODEX_ELECTRON_USER_DATA_PATH", "KIMI_CODE_HOME", "GROK_HOME" })
             if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value && Files.IsInside(value, AccountStore.DefaultRoot))
                 env[name] = null;
         if (env.ContainsKey("USERPROFILE"))
@@ -68,7 +71,7 @@ public static class Launcher
     /// One that leads into an account of OmniGraft counts for neither, because the command never gets it.
     public static string? LostHome(Account account, Func<string, string?> ours, Func<string, string?> saved)
     {
-        if (!account.IsDefault || account.Provider switch { Provider.Claude => "CLAUDE_CONFIG_DIR", Provider.ChatGpt => "CODEX_HOME", _ => null } is not { } name) return null;
+        if (!account.IsDefault || AppParts.HomeVariable(account.Provider) is not { } name) return null;
         static string? Counts(string? folder) => folder is not { Length: > 0 } || Files.IsInside(folder, AccountStore.DefaultRoot) ? null : folder;
         var (here, there) = (Counts(ours(name)), Counts(saved(name)));
         return here is null && there is null || here is not null && there is not null && Files.Same(here, there) ? null : name;
@@ -95,16 +98,19 @@ public static class Launcher
         name.Equals("CLAUDE_CODE_GIT_BASH_PATH", StringComparison.OrdinalIgnoreCase)
         || name.Contains("CA_CERT", StringComparison.OrdinalIgnoreCase);
 
+    private static IEnumerable<string> NamesHere() => Environment.GetEnvironmentVariables().Keys.Cast<string>();
+
     private static Dictionary<string, string?> Isolated(Account account)
     {
         var env = Clean();
+        // Those of the other apps' accounts are left alone, as a program in the terminal may need them.
+        foreach (var name in KimiGrok.LeftOut(account, NamesHere())) env[name] = null;
+        if (AppParts.HomeVariable(account.Provider) is { } its) env[its] = account.HomeDir;
         switch (account.Provider)
         {
-            case Provider.Claude:
-                env["CLAUDE_CONFIG_DIR"] = account.HomeDir;
-                break;
-            case Provider.ChatGpt:
-                env["CODEX_HOME"] = account.HomeDir;
+            case Provider.Grok:
+                // Its updater would put another copy of the program into the account's folder.
+                env["GROK_DISABLE_AUTOUPDATER"] = "1";
                 break;
             case Provider.Antigravity:
                 var real = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -277,12 +283,15 @@ public static class Launcher
     /// The variables go only to the vendor's command, never to the terminal or to anything else OmniGraft starts.
     internal static LaunchPlan TerminalPlan(Account account, string exe, IReadOnlyList<string> args, AccountStarts? chosen, Action<string> say)
     {
+        // Its own folder is set anew in any case.
+        if (KimiGrok.LeftOut(account, NamesHere()).Where(n => !n.Equals(AppParts.HomeVariable(account.Provider), StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } left)
+            say($"{string.Join(", ", left)} {(left.Count == 1 ? "is" : "are")} set on this PC and {(left.Count == 1 ? "was" : "were")} left out, because {(left.Count == 1 ? "it" : "they")} can change whose account is used.");
         if (chosen is null || !AccountStarts.Fits(account.Provider, args)) return CliPlan(account, exe, ForTerminal(account, args));
         var start = chosen.Load(account);
         var plan = CliPlan(account, exe, ForTerminal(account, AccountStarts.Together(account.Provider, args, start)));
         var environment = new Dictionary<string, string?>(plan.Environment, StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in start.Variables)
-            if (StartVariables.Problem(name) is null) environment[name] = value;
+            if (StartVariables.Problem(name, account.Provider) is null) environment[name] = value;
             else say($"{name} was left out, because it can change whose account is used.");
         return plan with { Environment = environment };
     }

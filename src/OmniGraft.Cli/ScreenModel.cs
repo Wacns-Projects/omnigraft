@@ -156,13 +156,14 @@ internal sealed partial class ScreenModel
                 if (Busy is null) hidesNow = false;
                 return Busy is null && !Is("hide-names") ? null : Idle(new(Do.Set, Text: "hide-names", Value: "off"));
             case 'u': return Idle(new(Do.LookForUpdate));
-            case 'r': return new(Do.Refresh);
+            case 'r': return all.Count > 0 && !all.Any(a => AppParts.HasLimits(a.Account.Provider)) ? Refuse("No account here has limits that OmniGraft can read yet.") : new(Do.Refresh);
         }
         if (page != Page.Accounts) return null;
         if (key.Key == ConsoleKey.Enter || letter == ' ') { showsDetails = !showsDetails; return null; }
         if (letter == 'a')
             return Write("New account, as app and name, such as: claude work", "", t => new(Do.Add, Text: t));
         if (Its?.Account is not { } account) return null;
+        if (!AppParts.HasDesktop(account.Provider) && InTerminal(letter, account.Provider) is { } instead) return Refuse(instead);
         switch (letter)
         {
             case 'o': return ForOwn(account, new(Do.Open, account));
@@ -178,6 +179,15 @@ internal sealed partial class ScreenModel
         }
         return null;
     }
+
+    /// What to say about a key for the window of an app that OmniGraft knows only as a command. This terminal is taken by the view itself.
+    private static string? InTerminal(char letter, Provider app) => letter switch
+    {
+        'o' => $"{Providers.Label(app)} has no app that OmniGraft can open. In a terminal: omnigraft run {Providers.Key(app)} <name>. To sign in: omnigraft login {Providers.Key(app)} <name>.",
+        'c' => $"Accounts of {Providers.Label(app)} run in a terminal. Close them there.",
+        'w' => $"OmniGraft can't open a web page as an account of {Providers.Label(app)} yet.",
+        _ => null,
+    };
 
     private ScreenWork? Refuse(string why) { Say(why, true); return null; }
     private ScreenWork? Idle(ScreenWork work) => Busy is null ? work : Refuse("Something else isn't done yet. Try again in a moment.");
@@ -309,7 +319,7 @@ internal sealed partial class ScreenModel
     private ScreenLine Row(ScreenAccount its, bool isChosen, int width, bool isNarrow, DateTimeOffset now)
     {
         var limit = its.Reading?.Limits.Where(l => !l.Extra).DefaultIfEmpty(its.Reading.Limits.FirstOrDefault()).MinBy(l => l?.Remaining);
-        var state = its.Account.LimitsOnly ? "-" : its.IsOpen switch { true => "open", false => "-", null => "?" };
+        var state = its.Account.LimitsOnly || !AppParts.HasDesktop(its.Account.Provider) ? "-" : its.IsOpen switch { true => "open", false => "-", null => "?" };
         var start = $"{(isChosen ? ">" : " ")} {Cells.Pad(Name(its.Account), width)}  {state,-6}  ";
         if (limit is null) return new(start + Why(its), isChosen ? Shade.Chosen : Shade.Quiet);
         var shade = isChosen ? Shade.Chosen : ShadeOf(limit);
@@ -323,7 +333,7 @@ internal sealed partial class ScreenModel
         : LimitSource.ToName(reading.Source, its.Account.ReadFrom) is { } other ? $"It was read with the sign-in of {other}, which can be another person's."
         : now - reading.Read > TimeSpan.FromMinutes(10) ? "This is no longer new." : null;
 
-    private static string Why(ScreenAccount its) => its.Reading?.Stopped is not null ? "stopped, see its details" : its.Account.Paused ? "checks are off" : its.Problem is not null ? "not known, see its details" : its.WasAsked ? "no limits are known" : "reading...";
+    private static string Why(ScreenAccount its) => !AppParts.HasLimits(its.Account.Provider) ? "can't be read yet" : its.Reading?.Stopped is not null ? "stopped, see its details" : its.Account.Paused ? "checks are off" : its.Problem is not null ? "not known, see its details" : its.WasAsked ? "no limits are known" : "reading...";
     private Shade ShadeOf(Limit limit) => Math.Floor(limit.Remaining) < Level("red-below") ? Shade.Low : Math.Floor(limit.Remaining) < Level("amber-below") ? Shade.Soon : Shade.None;
 
     private static bool IsNarrow(int most) => most < 76;
@@ -352,6 +362,7 @@ internal sealed partial class ScreenModel
             if (its.SharesWith.Count > 0) Add($"= Uses the same limits as {string.Join(" and ", its.SharesWith.Select(Name))}. They count once.");
         }
         else if (its.Problem is { } problem) Add(Safe(problem));
+        else if (!AppParts.HasLimits(its.Account.Provider)) Add(Usage.NotYet(its.Account.Provider));
         else Add(its.Account.Paused ? "Its limits aren't read, as you chose in the window." : its.WasAsked ? "No limits are known now." : "Its limits are being read.");
         if (its.Email is { } email) Add("Signed in as " + (HidesEmails ? "hidden email" : email));
         if (!HidesNames && its.Account.Tags.Count > 0) Add("Tags: " + string.Join(", ", its.Account.Tags));
@@ -396,6 +407,7 @@ internal sealed partial class ScreenModel
         "  W                    Open its web page        R        Read all limits again",
         "  A                    Add an account           N        Give it another name",
         "  T, E                 Change its tags, note    [ and ]  Move it up or down",
+        "  Kimi and Grok have only a command: O, C and W don't work for them.",
         "",
         "  A limit is read at most once a minute. ! means it runs low, !! very low.",
         "  * stands behind figures that are old or were read with another sign-in,",

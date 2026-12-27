@@ -63,7 +63,7 @@ internal sealed class CommandPart(Provider app) : Observable
 
     public Provider App => app;
     public string Name => Apps.CliName(app);
-    public string Title => app switch { Provider.Claude => "Claude Code (claude)", Provider.ChatGpt => "Codex (codex)", _ => "Antigravity CLI (agy)" };
+    public string Title => app switch { Provider.Claude => "Claude Code (claude)", Provider.ChatGpt => "Codex (codex)", Provider.Kimi => "Kimi Code (kimi)", Provider.Grok => "Grok Build (grok)", _ => "Antigravity CLI (agy)" };
     public string? Problem { get; private set; }
     public IReadOnlyList<CopyLine> Copies => copies ?? [];
     public bool IsMissing => copies is { Count: 0 } && Problem is null;
@@ -89,7 +89,7 @@ internal sealed class CommandPart(Provider app) : Observable
     public void Fail(string problem) { Problem = problem; Changed(""); }
 }
 
-/// <summary>Shows where claude, codex and agy are installed, and starts the makers' own updates when the person asks for one.</summary>
+/// <summary>Shows where the commands of the apps are installed, and starts the makers' own updates when the person asks for one.</summary>
 internal partial class CommandsDialog : Window
 {
     private readonly MainModel model;

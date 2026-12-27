@@ -211,7 +211,7 @@ public sealed class HealthCheckTests : IDisposable
     [Fact]
     public async Task Every_list_of_OmniGraft_is_looked_at()
     {
-        foreach (var name in Core.OwnFiles.Lists.Except(["accounts.json"]))
+        foreach (var name in Core.OwnFiles.Lists.Except(["accounts.json", "more-accounts.json"]))
         {
             Assert.Equal(OwnKind.Lists, Core.OwnFiles.KindOf([name], default, default));
             var file = temp.File("nothing", "own", name);

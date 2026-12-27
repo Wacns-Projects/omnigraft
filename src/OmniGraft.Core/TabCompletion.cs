@@ -225,7 +225,7 @@ public static class TabCompletion
         return new(words, last, start < 0 ? "" : line[start..], isBash ? quote : first, isAtEnd && !isOdd && !isUnsure && !(isBash && isClosed) && IsSeen(last) && arrows == 0, arrows == 1);
     }
 
-    public static readonly Provider[] Apps = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];
+    public static readonly Provider[] Apps = Enum.GetValues<Provider>();
 
     /// An account as far as Tab needs it.
     public sealed record Known(Provider App, string Name, bool IsOnlyRead, IReadOnlyList<string> Tags);
@@ -236,10 +236,10 @@ public static class TabCompletion
     {
         var usual = Apps.Select(p => new Known(p, Account.DefaultName, false, [])).ToList();
         if (Hides(root)) return usual;
-        var saved = Items(root, "accounts.json").Select(a => (App: App(a), Name: Text(a, "Name"), Its: a)).Where(a => a.App is not null && AccountStore.IsName(a.Name)).ToList();
+        var saved = NewerApps.Both("accounts.json").SelectMany(f => Items(root, f)).Select(a => (App: App(a), Name: Text(a, "Name"), Its: a)).Where(a => a.App is not null && AccountStore.IsName(a.Name)).ToList();
         bool IsOnlyRead(JsonElement account) => account.Field("LimitsOnly") is { ValueKind: JsonValueKind.True };
         if (!withTags) return [.. usual, .. saved.Select(a => new Known(a.App!.Value, a.Name, IsOnlyRead(a.Its), []))];
-        var (defaults, more) = (Items(root, "defaults.json"), Items(root, "tags.json"));
+        var (defaults, more) = (NewerApps.Both("defaults.json").SelectMany(f => Items(root, f)).ToList(), Items(root, "tags.json"));
         var tags = more.Where(t => t.Field("Tags") is { ValueKind: JsonValueKind.Array }).ToLookup(t => (App: Text(t, "App"), Folder: Text(t, "Folder").ToUpperInvariant(), Created: Date(t)), t => t.GetProperty("Tags").EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!));
         IReadOnlyList<string> Of(Provider app, JsonElement account) => [.. new[] { Text(account, "Group") }.Concat(tags[(Providers.Key(app), Text(account, "DataDir").ToUpperInvariant(), Date(account))].SelectMany(t => t)).Where(IsFit).Distinct(AccountTags.Same)];
         usual = [.. usual.Select(u => u with { Tags = Of(u.App, defaults.FirstOrDefault(d => App(d) == u.App)) })];

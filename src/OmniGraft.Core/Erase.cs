@@ -34,7 +34,7 @@ public static partial class Erase
     {
         "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "subscriptions.json",
         "conversations.json", "limits.json", "tokens.json", "notices.jsonl", "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
-        "history", "tokens", "hooks", "checks", "speech", "icons", "kept", "deleted", "exports", "short-commands", "short-commands-old",
+        NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", "kept", "deleted", "exports", "short-commands", "short-commands-old",
     };
     internal const string Aside = "erased OmniGraft files", Backups = "backups";
 
@@ -206,7 +206,8 @@ public static partial class Erase
                 if (Directory.Exists(folder) && !Files.IsLink(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             // A folder of an account that nobody could take stays as well. With an empty list it is one of a removed account, and without any it would look as if the list had been lost.
             if (!Directory.Exists(Path.Combine(store.Root, "profiles"))) return stays;
-            Files.WriteAtomic(Path.Combine(store.Root, "accounts.json"), "[]");
+            foreach (var name in Enum.GetValues<Provider>().Where(p => !NewerApps.Has(p) || Directory.Exists(Path.Combine(store.Root, "profiles", Providers.Key(p)))).Select(p => NewerApps.FileFor("accounts.json", NewerApps.Has(p))).Distinct())
+                Files.WriteAtomic(Path.Combine(store.Root, name), "[]");
             return [.. stays, "profiles"];
 
             void Take(FileSystemInfo item, string to)

@@ -36,6 +36,7 @@ internal partial class DetailsDialog : Window
         InitialsBox.Text = row.Account.Initials ?? "";
         ShowMark();
         ChecksUsage.IsChecked = !row.Account.Paused;
+        if (!row.HasReadableLimits) UsageHeading.Visibility = ChecksUsage.Visibility = Visibility.Collapsed;
         Source.Visibility = row.Account is { Provider: Provider.Claude, LimitsOnly: false } ? Visibility.Visible : Visibility.Collapsed;
         SourceChoice.SelectedValue = LimitSource.Known(row.Account.ReadFrom) ?? "";
         // What was typed stays under a cover.

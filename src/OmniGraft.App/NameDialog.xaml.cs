@@ -92,7 +92,8 @@ internal partial class NameDialog : Window
         return problem;
     }
 
-    private bool SignsIn => Chosen.Provider == Provider.ChatGpt && ((MainModel)Owner.DataContext).CanSignIn;
+    private bool SignsIn => InTerminal && Chosen.Installed || Chosen.Provider == Provider.ChatGpt && ((MainModel)Owner.DataContext).CanSignIn;
+    private bool InTerminal => !AppParts.HasDesktop(Chosen.Provider);
 
     private AppGroup Chosen => (AppGroup)((ComboBoxItem)AppChoice.SelectedItem).Tag;
 
@@ -101,13 +102,18 @@ internal partial class NameDialog : Window
         if (SignsIn)
         {
             Accept.Content = "Add and sign in";
+            if (InTerminal)
+            {
+                Hint.Text = $"Next, you sign in in a terminal, and the account stays signed in. The sign-in that {Chosen.Label} already has on this PC isn’t copied, as two copies would sign each other out.";
+                return;
+            }
             Hint.Text = $"{Chosen.Missing} Next, you sign in with your browser, and the account stays signed in.{(Chosen.Installed ? " You can also cancel that, open the account and sign in there." : "")}".TrimStart();
             return;
         }
         Accept.Content = Chosen.Installed ? "Add and open" : "Add";
         Hint.Text = Chosen.Installed
             ? $"{Chosen.Label} opens in a new window: sign in there once, and it stays signed in. {SignIn.Caution(Chosen.Provider)}".TrimEnd()
-            : $"{Chosen.Missing} You can add the account now and open it once the app is installed.";
+            : $"{Chosen.Missing} You can add the account now and {(InTerminal ? "sign in once the command is installed. Settings has a line that installs it, under Commands" : "open it once the app is installed")}.";
     }
 
     private async void AcceptClick(object sender, RoutedEventArgs e)

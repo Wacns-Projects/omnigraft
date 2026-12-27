@@ -25,17 +25,27 @@ public static class Apps
     {
         Provider.Claude => Existing(Path.Combine(Local, "AnthropicClaude", "claude.exe")) ?? Packaged(ClaudeFamilies),
         Provider.ChatGpt => Packaged(ChatGptFamilies),
-        _ => Existing(Path.Combine(Local, "Programs", "antigravity", "Antigravity.exe")),
+        Provider.Antigravity => Existing(Path.Combine(Local, "Programs", "antigravity", "Antigravity.exe")),
+        _ => null,
     };
 
     public static Desktop RequireDesktop(Provider provider) => FindDesktop(provider)
-        ?? throw new GraftException($"{Providers.Label(provider)} for Windows isn't installed.");
+        ?? throw new GraftException(AppParts.HasDesktop(provider) ? $"{Providers.Label(provider)} for Windows isn't installed." : $"Accounts of {Providers.Label(provider)} open in a terminal, not in an app.");
+
+    /// Whether the account that an app has by itself can be used here: its app, or for one that has only a command, that command or a sign-in of it.
+    public static bool IsHere(Provider provider) => AppParts.HasDesktop(provider) ? FindDesktop(provider) is not null
+        : FindCli(provider) is not null || SignIn.Read(Account.Default(provider)).SignedIn == true;
+
+    /// Whether a list in the terminal names it. Kimi and Grok are only for who has them. The other apps' own accounts have always been there.
+    public static bool IsListed(Account account) => !account.IsDefault || AppParts.HasDesktop(account.Provider) || IsHere(account.Provider);
 
     public static string CliName(Provider provider) => provider switch
     {
         Provider.Claude => "claude",
         Provider.ChatGpt => "codex",
-        _ => "agy",
+        Provider.Antigravity => "agy",
+        Provider.Kimi => "kimi",
+        _ => "grok",
     };
 
     /// Where the maker's own installer puts the command.
@@ -43,7 +53,8 @@ public static class Apps
     {
         Provider.Claude => Path.Combine(Home, ".local", "bin", "claude.exe"),
         Provider.ChatGpt => Path.Combine(Local, "Programs", "OpenAI", "Codex", "bin", "codex.exe"),
-        _ => Path.Combine(Local, "agy", "bin", "agy.exe"),
+        Provider.Antigravity => Path.Combine(Local, "agy", "bin", "agy.exe"),
+        _ => Path.Combine(KimiGrok.FolderOf(provider, Home), "bin", CliName(provider) + ".exe"),
     };
 
     public static string? FindCli(Provider provider) => FindCli(provider, appInstalled: true);
@@ -51,6 +62,7 @@ public static class Apps
     /// Without its app, a command that only the app brought isn't an installed one: that copy was left behind and never updates.
     internal static string? FindCli(Provider provider, bool appInstalled)
     {
+        if (provider is Provider.Kimi or Provider.Grok) return KimiGrok.FindCli(provider, Home, ChosenGrokHome, Environment.GetEnvironmentVariable("PATH") ?? "");
         var exe = CliName(provider) + ".exe";
         var known = OwnPlace(provider);
         if (File.Exists(known)) return known;
@@ -61,6 +73,10 @@ public static class Apps
                 Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider switch { Provider.ChatGpt => CodexOfNpm(folder, RuntimeInformation.OSArchitecture), Provider.Claude => ClaudeOfNpm(folder), _ => null })
             .FirstOrDefault(found => found is not null) ?? (provider == Provider.ChatGpt && appInstalled ? CodexOfTheApp(exe) : null);
     }
+
+    /// Whether a file with the name of a command is that command. Only of Kimi and Grok are others known that have the same name.
+    internal static bool IsOfficial(Provider provider, string file) => provider is not (Provider.Kimi or Provider.Grok) || KimiGrok.IsOfficial(provider, file, Home, ChosenGrokHome);
+    private static string? ChosenGrokHome => Launcher.ChosenHome("GROK_HOME");
 
     /// The app's own goes first here: the app saved the sign-in, and an installed command can be too old for it.
     public static string? FindCodexForLimits() => FindCodexForLimits(FindDesktop(Provider.ChatGpt) is not null);
@@ -107,7 +123,9 @@ public static class Apps
         {
             Provider.Claude => "Get Claude Code at claude.com/claude-code.",
             Provider.ChatGpt => "It comes with the ChatGPT app. Install or update the app.",
-            _ => "It doesn't come with the Antigravity app. Get Antigravity CLI at antigravity.google/download.",
+            Provider.Antigravity => "It doesn't come with the Antigravity app. Get Antigravity CLI at antigravity.google/download.",
+            Provider.Kimi => "Get Kimi Code at moonshotai.github.io/kimi-code. The older kimi-cli has the same name and can't keep accounts apart.",
+            _ => "Get Grok Build at docs.x.ai/build/overview. Other programs called grok aren't used.",
         });
 
     private static Desktop? Existing(string exe) => File.Exists(exe) ? new(exe, null) : null;

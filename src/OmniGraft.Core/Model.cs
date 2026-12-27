@@ -2,8 +2,9 @@ using System.Text.Json.Serialization;
 
 namespace OmniGraft.Core;
 
+/// A new one goes to the end, and into NewerApps, as older versions refuse a whole list with an app they don't know.
 [JsonConverter(typeof(JsonStringEnumConverter<Provider>))]
-public enum Provider { Claude, ChatGpt, Antigravity }
+public enum Provider { Claude, ChatGpt, Antigravity, Kimi, Grok }
 
 /// <summary>One account. The built-in default account has no folders: it is the
 /// vendor's own profile, which OmniGraft opens but never writes to.</summary>
@@ -149,7 +150,9 @@ public static class Providers
     {
         Provider.Claude => "Claude",
         Provider.ChatGpt => "ChatGPT",
-        _ => "Antigravity",
+        Provider.Antigravity => "Antigravity",
+        Provider.Kimi => "Kimi",
+        _ => "Grok",
     };
 
     public static string Key(Provider p) => p.ToString().ToLowerInvariant();
@@ -159,6 +162,8 @@ public static class Providers
         "claude" => Provider.Claude,
         "chatgpt" or "codex" or "openai" => Provider.ChatGpt,
         "antigravity" or "agy" => Provider.Antigravity,
-        _ => throw new GraftException($"Unknown app '{text}'. Use claude, chatgpt or antigravity."),
+        "kimi" => Provider.Kimi,
+        "grok" => Provider.Grok,
+        _ => throw new GraftException($"Unknown app '{text}'. Use claude, chatgpt, antigravity, kimi or grok."),
     };
 }

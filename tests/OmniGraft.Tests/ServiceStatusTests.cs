@@ -103,7 +103,7 @@ public class ServiceStatusTests
     public void The_command_says_what_it_found_and_when_there_was_nothing_to_check()
     {
         static List<string> Said(params (Provider, IReadOnlyList<ServiceFault>?)[] answers) => StatusView.Lines(answers).Select(l => (l.IsProblem ? "! " : "") + l.Text).ToList();
-        Assert.Equal(["No Claude, ChatGPT or Antigravity was found here. Name one to check it anyway, such as 'omnigraft status claude'."], Said());
+        Assert.Equal(["None of the apps whose status page OmniGraft knows was found here. Name one to check it anyway, such as 'omnigraft status claude'."], Said());
         Assert.Equal(["ChatGPT: OpenAI reports 3 faults. https://status.openai.com", "  A (major, may be fixed by now)", "  B", "  C (may be fixed by now)"],
             Said((Provider.ChatGpt, [new("A", "major", null, true), new("B", "none", null, false), new("C", "none", null, true)])));
         Assert.Equal(["Claude: Anthropic reports no fault. https://status.claude.com", "! ChatGPT: the status page couldn't be read. It is at https://status.openai.com",

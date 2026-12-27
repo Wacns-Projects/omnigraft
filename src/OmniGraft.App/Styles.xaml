@@ -52,6 +52,12 @@
       <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.ChatGpt}">
         <Setter Property="Background" Value="{DynamicResource ChatGptBrush}" />
       </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Kimi}">
+        <Setter Property="Background" Value="{DynamicResource KimiBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Grok}">
+        <Setter Property="Background" Value="{DynamicResource GrokBrush}" />
+      </DataTrigger>
     </Style.Triggers>
   </Style>
 
@@ -132,6 +138,12 @@
       </DataTrigger>
       <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Antigravity}">
         <Setter Property="Foreground" Value="{DynamicResource AntigravityBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Kimi}">
+        <Setter Property="Foreground" Value="{DynamicResource KimiBrush}" />
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Provider}" Value="{x:Static core:Provider.Grok}">
+        <Setter Property="Foreground" Value="{DynamicResource GrokBrush}" />
       </DataTrigger>
     </Style.Triggers>
   </Style>

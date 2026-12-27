@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace OmniGraft.Core;
 
-/// <summary>What put a copy of claude, codex or agy on this PC.</summary>
+/// <summary>What put a copy of a maker's command on this PC.</summary>
 public enum CommandSource { Maker, Npm, WinGet, App, Unknown }
 
 /// <summary>One copy of a command. Windows uses the first one on the PATH.</summary>
@@ -23,7 +23,7 @@ public sealed record CommandCopy(Provider App, string File, CommandSource Source
     public string? UpdateLine => Source switch
     {
         // The page of Codex gives the installer for this. 'codex update' does the same, but versions before 0.128 would take the word for a question to the model.
-        CommandSource.Maker => App == Provider.ChatGpt ? Commands.InstallLine(App) : (WindowsUses ? Name : $"& \"{File}\"") + " update",
+        CommandSource.Maker => App == Provider.ChatGpt ? Commands.InstallLine(App) : (WindowsUses ? Name : $"& \"{File}\"") + Commands.UpdateWord(App),
         CommandSource.Npm => $"npm install -g {NpmFolder} {NewestOfNpm}",
         CommandSource.WinGet => $"winget upgrade {Commands.WinGetId(App)}",
         _ => null,
@@ -31,12 +31,12 @@ public sealed record CommandCopy(Provider App, string File, CommandSource Source
 
     // npm would otherwise take the copy in its usual folder, which can be another one.
     private string NpmFolder => "--prefix " + Commands.Quoted(Path.GetDirectoryName(File)!);
-    private string NewestOfNpm => Commands.NpmPackage(App) + (App == Provider.Claude ? "@latest" : "");
+    private string NewestOfNpm => Commands.NpmPackage(App) + (App is Provider.Claude or Provider.Kimi ? "@latest" : "");
 
     /// The same for cmd.exe. A path never comes into this text, or a sign in it could begin another command.
     internal string? UpdateForCmd => Source switch
     {
-        CommandSource.Maker when App != Provider.ChatGpt => $"\"%{Commands.FileVariable}%\" update",
+        CommandSource.Maker when App != Provider.ChatGpt => $"\"%{Commands.FileVariable}%\"" + Commands.UpdateWord(App),
         CommandSource.Npm => "npm install -g " + NewestOfNpm,
         _ => UpdateLine,
     };
@@ -47,6 +47,8 @@ public sealed record CommandCopy(Provider App, string File, CommandSource Source
         (CommandSource.Maker, Provider.Claude) => "Remove-Item -Path \"$env:USERPROFILE\\.local\\bin\\claude.exe\" -Force\r\nRemove-Item -Path \"$env:USERPROFILE\\.local\\share\\claude\" -Recurse -Force",
         // From what Google's installer says when agy is there already.
         (CommandSource.Maker, Provider.Antigravity) => "Remove-Item \"$env:LOCALAPPDATA\\agy\\bin\\agy.exe\" -Force",
+        // As on the page of Kimi Code. Grok's names no way.
+        (CommandSource.Maker, Provider.Kimi) => "Remove-Item \"$env:USERPROFILE\\.kimi-code\\bin\\kimi.exe\" -Force",
         (CommandSource.Npm, _) => $"npm uninstall -g {NpmFolder} {Commands.NpmPackage(App)}",
         (CommandSource.WinGet, _) => "winget uninstall " + Commands.WinGetId(App),
         _ => null,
@@ -64,22 +66,29 @@ public static class Commands
     {
         Provider.Claude => "irm https://claude.ai/install.ps1 | iex",
         Provider.ChatGpt => "powershell -ExecutionPolicy ByPass -c \"irm https://chatgpt.com/codex/install.ps1 | iex\"",
-        _ => "irm https://antigravity.google/cli/install.ps1 | iex",
+        Provider.Antigravity => "irm https://antigravity.google/cli/install.ps1 | iex",
+        // As in the documentation in their own repositories, seen on 27 December 2026.
+        Provider.Kimi => "irm https://code.kimi.ai/kimi-code/install.ps1 | iex",
+        _ => "irm https://x.ai/cli/install.ps1 | iex",
     };
+
+    internal static string UpdateWord(Provider app) => app == Provider.Kimi ? " upgrade" : " update";
 
     public static string Page(Provider app) => app switch
     {
         Provider.Claude => "https://code.claude.com/docs/en/setup",
         Provider.ChatGpt => "https://learn.chatgpt.com/docs/codex/cli",
-        _ => "https://antigravity.google/docs/cli/overview",
+        Provider.Antigravity => "https://antigravity.google/docs/cli/overview",
+        Provider.Kimi => "https://moonshotai.github.io/kimi-code/en/guides/getting-started",
+        _ => "https://docs.x.ai/build/overview",
     };
 
-    public static string Maker(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", _ => "Google" };
+    public static string Maker(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", Provider.Antigravity => "Google", Provider.Kimi => "Moonshot AI", _ => "xAI" };
 
     /// Google has none.
-    internal static string? NpmPackage(Provider app) => app switch { Provider.Claude => "@anthropic-ai/claude-code", Provider.ChatGpt => "@openai/codex", _ => null };
-    // Anthropic names its own. The others are what the public list of WinGet calls them.
-    internal static string WinGetId(Provider app) => app switch { Provider.Claude => "Anthropic.ClaudeCode", Provider.ChatGpt => "OpenAI.Codex", _ => "Google.AntigravityCLI" };
+    internal static string? NpmPackage(Provider app) => app switch { Provider.Claude => "@anthropic-ai/claude-code", Provider.ChatGpt => "@openai/codex", Provider.Kimi => "@moonshot-ai/kimi-code", Provider.Grok => "@xai-official/grok", _ => null };
+    // Anthropic and xAI name their own. The others are what the public list of WinGet calls them. For Kimi no name is proven.
+    internal static string? WinGetId(Provider app) => app switch { Provider.Claude => "Anthropic.ClaudeCode", Provider.ChatGpt => "OpenAI.Codex", Provider.Antigravity => "Google.AntigravityCLI", Provider.Grok => "xAI.GrokBuild", _ => null };
 
     /// The PATH that a terminal opened now would get. Ours is as old as this program, and an installer may have changed it since.
     public static string SavedPath() => string.Join(';', new[] { EnvironmentVariableTarget.Machine, EnvironmentVariableTarget.User }
@@ -98,7 +107,7 @@ public static class Commands
         void Add(string? file, bool isOnPath)
         {
             // Two folders can lead to the same file.
-            if (file is null || !known.Add(Files.Real(file))) return;
+            if (file is null || !Apps.IsOfficial(app, file) || !known.Add(Files.Real(file))) return;
             found.Add(new(app, file, SourceOf(app, file)) { IsOnPath = isOnPath, WindowsUses = isOnPath && found.Count == 0 });
         }
 
@@ -108,7 +117,8 @@ public static class Commands
 
         // OmniGraft starts the program itself and not the script of npm.
         var ours = Apps.FindCli(app);
-        bool IsOurs(CommandCopy copy) => ours is not null && (Files.Same(Files.Real(ours), Files.Real(copy.File)) || copy.Source == CommandSource.Npm && Files.IsInside(ours, Path.GetDirectoryName(copy.File)!));
+        bool IsOurs(CommandCopy copy) => ours is not null && (Files.Same(Files.Real(ours), Files.Real(copy.File)) || copy.Source == CommandSource.Npm && Files.IsInside(ours, Path.GetDirectoryName(copy.File)!)
+            || app == Provider.Kimi && KimiGrok.KimiOfNpm(Path.GetDirectoryName(copy.File)!) is { } script && Files.Same(ours, script));
         if (ours is not null && !found.Any(IsOurs)) Add(ours, false);
         return found.Select(c => c with { OmniGraftUses = IsOurs(c), Version = VersionOf(c) }).ToList();
     }
@@ -141,7 +151,8 @@ public static class Commands
             if (copy.Source != CommandSource.Unknown && Number(FileVersionInfo.GetVersionInfo(real).ProductVersion) is { } written) return written;
             // Codex's installer names the folder after the version.
             if (copy is { App: Provider.ChatGpt, Source: CommandSource.Maker } && Regex.Match(real, @"\\releases\\(\d+\.\d+\.\d+[^\\]*?)-(x86_64|aarch64)-", RegexOptions.IgnoreCase) is { Success: true } named) return named.Groups[1].Value;
-            return IsConsoleProgram(real) ? Ask(copy) : null;
+            // Kimi's page says that even asking for the version can delete the copy that an update left, so neither of the two is started for it.
+            return copy.App is not (Provider.Kimi or Provider.Grok) && IsConsoleProgram(real) ? Ask(copy) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or Win32Exception) { return null; }
     }

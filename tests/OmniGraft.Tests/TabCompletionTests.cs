@@ -64,7 +64,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(lines.Sum(l => Regex.Match(l, @"^ {2,6}\S.*?(?= {2,}\S|$)") is { Success: true } m ? Regex.Matches(m.Value, @"--[a-z][a-z-]*").Count : 0),
             Forms.Sum(f => f.Options.Count) + Forms.Count(f => f.Command.StartsWith("--")));
         // A new kind of place needs a thought in Completion.After: whether something can be offered there.
-        string[] known = ["", "app", "name", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value"];
+        string[] known = ["", "app", "name", "old", "new", "file", "folder", "tags", "text", "word", "id", "link", "percent", "limit", "minutes", "date", "model", "setting", "value", "region"];
         Assert.Empty(Forms.SelectMany(f => f.Slots.Select(s => s.Kind).Concat(f.Options.Select(o => o.Kind ?? ""))).Except(known));
     }
 
@@ -79,7 +79,7 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft do", "doctor")]
     [InlineData("omnigraft doctor ", "--names")]
     [InlineData("omnigraft doctor --names ", "")]
-    [InlineData("omnigraft open ", "claude chatgpt antigravity")]
+    [InlineData("omnigraft open ", "claude chatgpt antigravity kimi grok")]
     [InlineData("omnigraft open c", "claude chatgpt")]
     [InlineData("omnigraft open co", "codex")]
     [InlineData("omnigraft open ag", "agy")]
@@ -93,12 +93,13 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft add claude ", "")]
     [InlineData("omnigraft rename claude ", "work Web-shop 1st")]
     [InlineData("omnigraft rename claude work ", "")]
+    // Kimi and Grok stood here too, but the command only answers that it can't read their limits yet.
     [InlineData("omnigraft usage ", "claude chatgpt antigravity --json --watch --every")]
     [InlineData("omnigraft usage --watch --every ", "")]
     [InlineData("omnigraft usage --watch --every 5 claude w", "work Web-shop")]
     [InlineData("omnigraft move claude work --before ", "default Web-shop 1st")]
     [InlineData("omnigraft resume claude work 123 --as d", "default")]
-    [InlineData("omnigraft run ", "claude chatgpt antigravity")]
+    [InlineData("omnigraft run ", "claude chatgpt antigravity kimi grok")]
     [InlineData("omnigraft run claude ", "default work Web-shop 1st")]
     [InlineData("omnigraft run claude -", " FILES")]
     [InlineData("omnigraft run claude work ", " FILES")]
@@ -110,7 +111,7 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft export ", " FILES")]
     [InlineData("omnigraft export a claude ", "work Web-shop 1st --with-logins")]
     [InlineData("omnigraft hooks ", "remove")]
-    [InlineData("omnigraft alias ", "claude chatgpt antigravity omnigraft --json")]
+    [InlineData("omnigraft alias ", "claude chatgpt antigravity kimi grok omnigraft --json")]
     [InlineData("omnigraft alias omnigraft ", "--yes --remove")]
     [InlineData("omnigraft project claude --remove ", " FILES")]
     [InlineData("omnigraft tokens --model x --", "--today --week --month --from --to --model --project --by-model --by-project --by-day --json --csv --out")]
@@ -139,6 +140,9 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft tokens --today --", "--model --project --by-model --by-project --by-day --json --csv --out")]
     [InlineData("omnigraft tokens --from 2026-01-01 --csv --", "--to --model --project --out")]
     [InlineData("omnigraft tokens --by-day --json --", "--today --week --month --from --to --model --project")]
+    [InlineData("omnigraft login claude work --", "")]
+    [InlineData("omnigraft login kimi x --", "--region")]
+    [InlineData("omnigraft login kimi x --region ", "global mainland-cn")]
     [InlineData("omnigraft completion ", "powershell bash")]
     [InlineData("dir; omnigraft open claude w", "work Web-shop")]
     [InlineData("omnigraft tags claude work client,berlin ", "--add --remove")]
@@ -146,6 +150,28 @@ public sealed class TabCompletionTests : IDisposable
     {
         Store();
         Assert.Equal(offered, Offered(line));
+    }
+
+    /// By what OmniGraft can do with an app, so that the app is offered as soon as it can do more.
+    [Fact]
+    public void An_app_is_offered_only_where_the_command_can_do_something_with_it()
+    {
+        var store = Store();
+        foreach (var app in new[] { Provider.Kimi, Provider.Grok }) store.Add(app, "moon");
+        foreach (var (commands, can) in new (string, Func<Provider, bool>)[]
+        {
+            ("close", AppParts.HasDesktop), ("web", AppParts.HasPage), ("usage check", AppParts.HasLimits), ("tokens resume chat", AppParts.HasRecords),
+            ("open run login status shortcut project alias tags note move rename remove add", _ => true),
+        })
+            foreach (var command in commands.Split(' '))
+                foreach (var app in Enum.GetValues<Provider>())
+                {
+                    var key = Providers.Key(app);
+                    Assert.Equal((command, can(app) ? key : ""), (command, Offered($"omnigraft {command} {key}")));
+                    // Behind an app that was typed anyway, neither its accounts nor options.
+                    if (!can(app)) Assert.Equal((command, ""), (command, Offered($"omnigraft {command} {key} ") + Offered($"omnigraft {command} {key} moon ")));
+                    else if (command is not ("add" or "status" or "chat") && app is Provider.Kimi or Provider.Grok) Assert.Contains("moon", Offered($"omnigraft {command} {key} "));
+                }
     }
 
     [Fact]

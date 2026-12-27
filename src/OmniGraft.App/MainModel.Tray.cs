@@ -46,8 +46,8 @@ internal sealed partial class MainModel
     }
 
     public IReadOnlyList<string> TrayAccounts { get => Settings.TrayAccounts; set => Choose(() => Settings.TrayAccounts = [.. value]); }
-    /// The accounts that can have an icon each.
-    public IReadOnlyList<AccountRow> TrayCandidates => Rows.Where(r => r.ShowsInPanel).ToList();
+    /// The accounts that can have an icon each. Without limits that can be read, it would never have a figure.
+    public IReadOnlyList<AccountRow> TrayCandidates => Rows.Where(r => r.ChecksUsage).ToList();
     private List<AccountRow> SeveralRows
     {
         get
@@ -107,13 +107,13 @@ internal sealed partial class MainModel
             var all = rows.ToList();
             var taken = new string?[all.Count];
             for (var i = 0; i < all.Count; i++) if (!all[i].Account.IsDefault && !taken.Contains(all[i].Letter)) taken[i] = all[i].Letter;
-            for (var i = 0; i < all.Count; i++) taken[i] ??= (all[i].Provider switch { Provider.Claude => "CLUDE", Provider.ChatGpt => "GHTPB", _ => "ANTIV" }).Select(c => $"{c}").First(c => !taken.Contains(c));
+            for (var i = 0; i < all.Count; i++) taken[i] ??= (all[i].Provider switch { Provider.Claude => "CLUDE", Provider.ChatGpt => "GHTPB", Provider.Kimi => "KMYZJ", Provider.Grok => "ROKXQ", _ => "ANTIV" }).Select(c => $"{c}").First(c => !taken.Contains(c));
             return taken!;
         }
         var marks = new List<string>();
         foreach (var row in rows)
         {
-            var app = row.Account.Provider switch { Provider.Claude => "C", Provider.ChatGpt => "G", _ => "A" };
+            var app = row.Account.Provider switch { Provider.Claude => "C", Provider.ChatGpt => "G", Provider.Kimi => "K", Provider.Grok => "R", _ => "A" };
             // Whole signs, or an accent would be cut off its letter.
             string[] first = [row.Account.Initials ?? "", row.Account.IsDefault ? "" : row.Name];
             var others = (app + (row.Account.IsDefault ? Providers.Label(row.Account.Provider) : row.Name) + "ABCDE").Where(char.IsLetter).Select(c => char.ToUpperInvariant(c).ToString());

@@ -128,6 +128,15 @@ public sealed partial class HiddenNamesTests : IDisposable
     }
 
     [Fact]
+    public void Every_app_before_a_name_says_whose_it_is()
+    {
+        var apps = Enum.GetValues<Provider>();
+        // All have one of that name, so only the app tells them apart.
+        Hiding([.. apps.Select((p, i) => Made(p, "zebra", i + 1))]);
+        Assert.All(apps, p => Assert.Equal($"Pay {Providers.Label(p)} 1", HiddenNames.Own($"Pay {Providers.Label(p)} zebra")));
+    }
+
+    [Fact]
     public void A_notification_that_was_held_back_is_told_without_the_name()
     {
         Hiding(Made(Provider.Claude, "zebra"), Made(Provider.Claude, "b", 2));

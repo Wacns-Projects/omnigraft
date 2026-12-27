@@ -8,5 +8,5 @@ public static class AccountFolder
         : account.Imported ? account.DataDir! : Path.GetDirectoryName(account.DataDir!)!;
 
     /// An app has several places for its own account, which depend on how it was installed. Before the app was ever opened, only the commands may have one.
-    internal static string Usual(Space.Usual usual, Func<string, bool> isThere) => usual.Data.Concat(usual.Homes).FirstOrDefault(isThere) ?? usual.Data[0];
+    internal static string Usual(Space.Usual usual, Func<string, bool> isThere) => usual.Data.Concat(usual.Homes).FirstOrDefault(isThere) ?? usual.Data.Concat(usual.Homes).First();
 }

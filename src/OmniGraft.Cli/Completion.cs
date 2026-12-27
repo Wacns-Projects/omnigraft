@@ -150,10 +150,10 @@ internal static class Completion
             {
                 case "file" or "folder": return new([], IsFile: true);
                 case "app":
-                    var apps = Fitting(TabCompletion.Apps.Select(p => new Offer(Providers.Key(p), Providers.Label(p))));
+                    var apps = Fitting(TabCompletion.Apps.Where(p => Works(command, p)).Select(p => new Offer(Providers.Key(p), Providers.Label(p))));
                     // The other words for them are only for who begins to type one.
                     return new(apps.Count > 0 ? apps : Fitting([new("codex", "ChatGPT"), new("agy", "Antigravity")]));
-                case "name" or "old" when command != "add" && App() is { } app:
+                case "name" or "old" when command != "add" && App() is { } app && Works(command, app):
                     return new(Fitting(accounts(false).Where(a => a.App == app && (isValue ? !a.Name.Equals(words.ElementAtOrDefault(1), StringComparison.OrdinalIgnoreCase) && !(command == "resume" && a.IsOnlyRead) : Has(command, a))).Select(a => new Offer(a.Name, $"{Providers.Label(a.App)} account"))));
                 case "tags" when App() is { } its:
                     var all = accounts(true);
@@ -161,15 +161,17 @@ internal static class Completion
                         .SelectMany(a => a.Tags).Order(StringComparer.CurrentCultureIgnoreCase).Select(t => new Offer(t, "Tag"))));
                 case "setting": return new(Fitting(SettingTable.All.Select(s => new Offer(s.Name, $"{s.Group}: {s.Title}"))));
                 case "value" when words.Count > 0 && SettingTable.Find(words[0]) is { } setting: return new(Fitting(setting.Values.Select(v => new Offer(v.Word, v.About))));
+                case "region": return new(Fitting(KimiGrok.Sites.Select(s => new Offer(s.Region, s.Site))));
                 default: return new([]);
             }
         }
         // What the command itself would refuse with what is there already.
-        bool IsRefused(string option) => Apart.Any(a => a.Command == command && (a.One.Contains(option) && a.Other.Any(chosen.Contains) || a.Other.Contains(option) && a.One.Any(chosen.Contains))) || (command, option) switch
+        bool IsRefused(string option) => App() is { } whose && !Works(command, whose) || Apart.Any(a => a.Command == command && (a.One.Contains(option) && a.Other.Any(chosen.Contains) || a.Other.Contains(option) && a.One.Any(chosen.Contains))) || (command, option) switch
         {
             ("tags" or "note", "--clear") => words.Count > 2,
-            ("resume", "--copy") => App() == Provider.Antigravity,
+            ("resume", "--copy") => App() is { } its && !ChatResume.CanCopy(its),
             // Its value stands right behind the ID.
+            ("login", "--region") => App() != Provider.Kimi,
             ("resume", "--as") => words.Count < 3 || App() != Provider.Claude,
             ("remove", "--delete-data") => words.Count == 2 && accounts(false).Any(a => a.App == App() && a.IsOnlyRead && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)),
             _ => false,
@@ -199,6 +201,13 @@ internal static class Completion
     private static bool Takes(Slot slot, string word) => slot.Kind switch
     {
         "" => slot.Text.Equals(word, StringComparison.OrdinalIgnoreCase), "app" => AppOf(word) is not null, "word" => word.Contains('-'), _ => true,
+    };
+
+    /// Whether OmniGraft can do with this app what the command is for. Else it would only say that it can't.
+    private static bool Works(string command, Provider app) => command switch
+    {
+        "close" => AppParts.HasDesktop(app), "web" => AppParts.HasPage(app), "usage" or "check" => AppParts.HasLimits(app),
+        "tokens" or "resume" or "chat" => AppParts.HasRecords(app), _ => true,
     };
 
     /// Whether a command does something with this account. The others would only be refused.

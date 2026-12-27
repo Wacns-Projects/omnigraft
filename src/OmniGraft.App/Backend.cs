@@ -159,7 +159,10 @@ internal partial interface IBackend
     /// Opens the page in the person's browser. What it throws can hold the link.
     void OpenPage(SignInStep step);
     /// Opens a terminal in which Claude Code signs in.
-    void SignInToCommand(Account account);
+    /// <param name="region">Only for Kimi: at which of its sites the account is.</param>
+    void SignInToCommand(Account account, string? region = null);
+    /// The site for which the usual Kimi is set up here, or null.
+    string? KimiRegion => null;
     /// Every copy of claude, codex or agy on this PC, the one that Windows uses first.
     IReadOnlyList<CommandCopy> FindCommands(Provider app);
     /// Runs the maker's update in a terminal that the person sees, and ends when that is closed.
@@ -343,7 +346,7 @@ internal sealed partial class LiveBackend : IBackend
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { return false; } // Loading the list tells about it.
     }
 
-    public bool Installed(Provider provider) => Apps.FindDesktop(provider) is not null;
+    public bool Installed(Provider provider) => Apps.IsHere(provider);
     public ClaudeVersions? ClaudeVersions() => ClaudeApp.Versions();
 
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)
@@ -491,7 +494,9 @@ internal sealed partial class LiveBackend : IBackend
 
     public string? Warning(Account account) => Launcher.Warning(account);
     public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) => SameChats.Question(account, store.All(), together);
-    public void Open(Account account) => Launcher.Open(account);
+    public void Open(Account account) { if (AppParts.HasDesktop(account.Provider)) Launcher.Open(account); else OpenTerminal(account); }
+    /// What a shortcut of such an account opens, without the rest of OmniGraft.
+    internal static void OpenInTerminal(AccountStore store, Account account) => new TerminalOpener(store, Tool).Open(account);
     public CloseResult Close(Account account) { account.RefuseIfOnlyRead(); return Running.Close(account, TimeSpan.FromSeconds(10)); }
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
@@ -509,7 +514,8 @@ internal sealed partial class LiveBackend : IBackend
     public bool CanSignIn => Apps.FindCodexForLimits() is not null;
     public Task SignInAsync(Account account, bool withCode, IProgress<SignInStep> show, CancellationToken cancel) => Usage.SignInToCodexAsync(account, withCode, show.Report, cancel);
     public void OpenPage(SignInStep step) => News.OpenPage(step.Link);
-    public void SignInToCommand(Account account) => Opener.SignIn(account);
+    public void SignInToCommand(Account account, string? region = null) => Opener.SignIn(account, region);
+    public string? KimiRegion => KimiGrok.UsualRegion;
     /// A copy with accounts of its own, for a trial, keeps to the PATH it was given.
     private static string CommandPath => Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is null or "" ? Commands.SavedPath() : Environment.GetEnvironmentVariable("PATH") ?? "";
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => Commands.Find(app, CommandPath);
@@ -671,7 +677,8 @@ internal static class CommandTool
 
     internal static string InPowerShell(string tool, string run, string folder) => $"Set-Location -LiteralPath {Quoted(folder)} -ErrorAction Stop; & {Quoted(tool)} {run}";
 
-    internal static string Login(Account account) => Plain("login", Providers.Key(account.Provider), account.Name);
+    internal static string Login(Account account, string? region = null) =>
+        Plain(["login", Providers.Key(account.Provider), account.Name, .. region is null ? Array.Empty<string>() : ["--region", region]]);
 
     /// What our own command is told. The folder can come from a conversation, so it is never part of this text.
     /// With a conversation, our command looks up where its record is, so that no path comes into it either.

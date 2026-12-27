@@ -68,7 +68,7 @@ public sealed partial class TokensWindowTests
         var (window, page, model) = await SettingsOf(backend, p => p.Help);
         var button = page.HelpPart.HealthPart.CheckButton;
         Press(button);
-        await Wait(() => model.Health.Status.Contains("3 of 8"));
+        await Wait(() => model.Health.Status.Contains($"3 of {HealthCheck.Count}"));
         Assert.Equal(("Stop", "Stop checking"), (button.Content, AutomationProperties.GetName(button)));
         Press(button);
         await Wait(() => !model.Health.IsRunning);

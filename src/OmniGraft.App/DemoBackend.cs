@@ -28,6 +28,17 @@ internal partial class DemoBackend : IBackend
         ];
     }
 
+    /// Accounts of Kimi and Grok, of which one still has to sign in.
+    public bool HasNewer
+    {
+        get;
+        init
+        {
+            field = value;
+            if (value) accounts.AddRange([Account.Default(Provider.Kimi), Made(Provider.Kimi, "studio"), Account.Default(Provider.Grok), Made(Provider.Grok, "work") with { Group = "Client" }]);
+        }
+    }
+
     /// For pictures of a long list: many accounts, with many and long tags.
     public bool HasMany
     {
@@ -74,7 +85,7 @@ internal partial class DemoBackend : IBackend
         lock (gate) return accounts.OrderBy(a => a.Provider).ThenBy(a => !a.IsDefault).ToList();
     }
 
-    public bool Installed(Provider provider) => !HasNoApps && (provider != Provider.Antigravity || antigravity);
+    public bool Installed(Provider provider) => !HasNoApps && provider switch { Provider.Antigravity => antigravity, Provider.Kimi or Provider.Grok => HasNewer, _ => true };
     public static readonly Version Newest = new(19, 56994, 1, 0);
     /// Whether the newest Claude is installed, or was only downloaded.
     public bool IsUpdated { get; init; }
@@ -97,7 +108,10 @@ internal partial class DemoBackend : IBackend
         "ChatGpt/default" when IsFirst && !hasSignedIn => new(false, null),
         "ChatGpt/default" or "ChatGpt/laptop" => new(true, "you@example.com") { Allowance = "demo|YOU@EXAMPLE.COM", Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
         "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
-        "Antigravity/default" => new(true, null),
+        "Antigravity/default" or "Kimi/default" => new(true, null),
+        "Grok/default" => new(true, "you@example.com"),
+        "Grok/work" => new(true, "you@work.example"),
+        "Kimi/studio" => new(false, null),
         _ => HasMany ? new(true, null) : new(false, null),
     };
 
@@ -313,7 +327,7 @@ internal partial class DemoBackend : IBackend
         return Task.Delay(Timeout.Infinite, cancel);
     }
     public void OpenPage(SignInStep step) { }
-    public void SignInToCommand(Account account) => OpenTerminal(account);
+    public void SignInToCommand(Account account, string? region = null) => OpenTerminal(account);
     public IReadOnlyList<CommandCopy> FindCommands(Provider app) => app switch
     {
         Provider.Claude =>
@@ -322,6 +336,8 @@ internal partial class DemoBackend : IBackend
             new(app, @"C:\Users\you\.local\bin\claude.exe", CommandSource.Maker) { IsOnPath = true, OmniGraftUses = true, Version = "2.1.358" },
         ],
         Provider.ChatGpt => [new(app, @"C:\Users\you\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe", CommandSource.Maker) { IsOnPath = true, WindowsUses = true, OmniGraftUses = true, Version = "0.163.0" }],
+        Provider.Kimi when HasNewer => [new(app, @"C:\Users\you\.kimi-code\bin\kimi.exe", CommandSource.Maker) { IsOnPath = true, WindowsUses = true, OmniGraftUses = true, Version = "0.61.0" }],
+        Provider.Grok when HasNewer => [new(app, @"C:\Users\you\.grok\bin\grok.exe", CommandSource.Maker) { IsOnPath = true, WindowsUses = true, OmniGraftUses = true, Version = "1.4.2" }],
         _ => [],
     };
     public Task UpdateCommandAsync(CommandCopy copy) => throw new GraftException("The demo updates nothing.");

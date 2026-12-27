@@ -28,7 +28,12 @@ internal static class TokenRecords
     internal static string Home(Account account) => account.Provider == Provider.Antigravity
         // Never the whole home folder, which has those of the others in it.
         ? Path.Combine(account.HomeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".gemini")
-        : account.HomeDir ?? (account.Provider == Provider.ChatGpt ? Launcher.DefaultCodexHome : Usage.DefaultClaudeHome);
+        : account.HomeDir ?? account.Provider switch
+        {
+            Provider.ChatGpt => Launcher.DefaultCodexHome,
+            Provider.Claude => Usage.DefaultClaudeHome,
+            _ => Launcher.ChosenHome(AppParts.HomeVariable(account.Provider)!) ?? KimiGrok.FolderOf(account.Provider, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+        };
 
     /// After how many days without use the tool deletes a chat, or null when it never does. Some type a huge number to keep them all.
     /// Those of the Claude app are kept for good, unless a setting of their own says otherwise.
@@ -51,6 +56,7 @@ internal static class TokenRecords
     /// The same for each place they are in, which can be searched at the same time. Nothing is read before a list is gone through.
     internal static IEnumerable<IEnumerable<(string Key, FileInfo File)>> Places(Account account)
     {
+        if (!AppParts.HasRecords(account.Provider)) return [];
         // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
         IEnumerable<FileInfo> In(string folder, string pattern) =>
@@ -93,7 +99,8 @@ internal static class TokenRecords
         {
             Provider.Claude => ReadClaude(key, stream, from, project, cancel),
             Provider.ChatGpt => ReadCodex(key, stream, cancel),
-            _ => ReadAntigravity(key, stream, project, cancel),
+            Provider.Antigravity => ReadAntigravity(key, stream, project, cancel),
+            _ => new([], from, project),
         };
 
     /// Also the request with which it shortens a chat. The folder isn't in the record, so it has to be given.

@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace OmniGraft.Core;
 
-/// <summary>The saved accounts, in accounts.json under the OmniGraft folder.</summary>
+/// <summary>The saved accounts, in accounts.json under the OmniGraft folder. Those of NewerApps are in a file beside it, and so are the notes about the apps' own accounts.</summary>
 public sealed partial class AccountStore(string root)
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -18,23 +18,60 @@ public sealed partial class AccountStore(string root)
     internal static string UsualRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".omnigraft");
 
     public string Root { get; } = Files.Full(root);
-    private string ListFile => Path.Combine(Root, "accounts.json");
+    /// Which commands run now. Tests say it.
+    internal Func<IReadOnlyList<RunningCommands.Entry>> CommandsNow { get; init; } = RunningCommands.Now;
+    private const string ListName = "accounts.json", DefaultsName = "defaults.json";
+    /// Where those of an app that came later are.
+    public const string NewerListName = NewerApps.Accounts, NewerDefaultsName = NewerApps.Defaults;
+    public static bool IsNewer(Provider app) => NewerApps.Has(app);
+    private string ListFile => ListFor(false);
+    private string ListFor(bool isNewer) => Path.Combine(Root, NewerApps.FileFor(ListName, isNewer));
     // Kept apart, because the list holds only accounts with folders of their own.
-    private string DefaultsFile => Path.Combine(Root, "defaults.json");
+    private string DefaultsFor(bool isNewer) => Path.Combine(Root, NewerApps.FileFor(DefaultsName, isNewer));
     private string Profiles => Path.Combine(Root, "profiles");
 
-    public IReadOnlyList<Account> Saved()
+    public IReadOnlyList<Account> Saved() => [.. SavedIn(false), .. SavedIn(true)];
+
+    private IReadOnlyList<Account> SavedIn(bool isNewer)
     {
+        var file = ListFor(isNewer);
         try
         {
             // Strict, or a list saved in another encoding would quietly name different folders.
-            return Files.ReadIfThere(ListFile, new UTF8Encoding(false, throwOnInvalidBytes: true)) is { } text ? AccountMarks.AddTo(AccountTags.AddTo(ListIn(text), Root), Root) : [];
+            return Files.ReadIfThere(file, new UTF8Encoding(false, throwOnInvalidBytes: true)) is { } text ? AccountMarks.AddTo(AccountTags.AddTo(ListIn(text, isNewer), Root), Root) : [];
         }
-        catch (Exception e) when (e is JsonException or DecoderFallbackException) { throw new DamagedException($"{ListFile} can't be read, so nothing was changed. Fix it or move it aside.", "accounts.json"); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{ListFile} can't be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
+        catch (Exception e) when (e is JsonException or DecoderFallbackException) { throw new DamagedException($"{file} can't be read, so nothing was changed. Fix it or move it aside.", Path.GetFileName(file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{file} can't be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
     }
 
-    private static List<Account> ListIn(string text) => JsonSerializer.Deserialize<List<Account>>(text, Json) is { } list && list.All(IsUsable) ? list : throw new JsonException();
+    private static List<Account> ListIn(string text, bool isNewer) =>
+        JsonSerializer.Deserialize<List<Account>>(text, Json) is { } list && list.All(a => IsUsable(a) && NewerApps.Has(a.Provider) == isNewer) ? list : throw new JsonException();
+
+    /// Writes only what differs, so that a change to one app can't harm the other file. Without what was there before, all is written.
+    private void WriteList(IReadOnlyList<Account>? before, IReadOnlyList<Account> list)
+    {
+        var written = new List<bool>();
+        // One that is missing was lost, and is written anew, or it would be missing for ever. Only that of NewerApps comes with their first account.
+        bool IsOther(bool isNewer) => Of(list, isNewer) is var now && (before is null || !now.SequenceEqual(Of(before, isNewer)) || !File.Exists(ListFor(isNewer))) && (!isNewer || now.Count > 0 || File.Exists(ListFor(true)) || HasFolders(true));
+        try
+        {
+            foreach (var isNewer in new[] { true, false })
+            {
+                if (!IsOther(isNewer)) continue;
+                Write(isNewer, list);
+                written.Add(isNewer);
+            }
+        }
+        catch (Exception e) when (before is not null && written.Count > 0 && e is IOException or UnauthorizedAccessException)
+        {
+            // Both or none.
+            foreach (var isNewer in written) Write(isNewer, before!);
+            throw;
+        }
+
+        static List<Account> Of(IReadOnlyList<Account> all, bool isNewer) => [.. all.Where(a => NewerApps.Has(a.Provider) == isNewer)];
+        void Write(bool isNewer, IReadOnlyList<Account> all) => Files.WriteAtomic(ListFor(isNewer), JsonSerializer.Serialize(Of(all, isNewer), Json));
+    }
 
     private static bool IsUsable(Account? a) =>
         a is not null && Enum.IsDefined(a.Provider) && a.Name is not null && IsWord(a.Name) && !IsReserved(a.Name)
@@ -58,14 +95,16 @@ public sealed partial class AccountStore(string root)
     /// The tags, note, pause and chosen sign-in of each app's own account. Losing those must not hide the accounts themselves.
     private Dictionary<Provider, Account> Defaults()
     {
-        try
+        // One that can't be read costs only the notes in it.
+        IEnumerable<Account> In(bool isNewer)
         {
-            var saved = Files.ReadIfThere(DefaultsFile) is { } text ? DefaultsIn(text) : [];
-            // One that only has further tags, as an older version took the first one away, is in the other file alone.
-            return AccountMarks.AddTo(AccountTags.AddTo(Enum.GetValues<Provider>().Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p)).ToList(), Root), Root)
-                .ToDictionary(a => a.Provider);
+            List<Account?> saved;
+            try { saved = Files.ReadIfThere(DefaultsFor(isNewer)) is { } text ? DefaultsIn(text) : []; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { saved = []; }
+            return Enum.GetValues<Provider>().Where(p => NewerApps.Has(p) == isNewer).Select(p => saved.FirstOrDefault(a => a?.Provider == p) is { } a ? Noted(a) : Account.Default(p));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return []; }
+        // One that only has further tags, as an older version took the first one away, is in the other file alone.
+        return AccountMarks.AddTo(AccountTags.AddTo([.. In(false), .. In(true)], Root), Root).ToDictionary(a => a.Provider);
     }
 
     private static List<Account?> DefaultsIn(string text) => JsonSerializer.Deserialize<List<Account?>>(text, Json) ?? [];
@@ -86,11 +125,14 @@ public sealed partial class AccountStore(string root)
     {
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
         {
+            var file = DefaultsFor(NewerApps.Has(provider));
+            // What is noted about its other apps would be written over unread. One that can't be opened now stops this.
+            if (IsDamaged(Path.GetFileName(file), t => DefaultsIn(t))) SetAsideDamaged(file, stays: true);
             var defaults = Defaults();
             var before = defaults.GetValueOrDefault(provider) ?? Account.Default(provider);
             var described = defaults[provider] = change(before);
             SaveWithTags([before], [described], () =>
-                Files.WriteAtomic(DefaultsFile, JsonSerializer.Serialize(defaults.Values.Where(a => a with { MoreTags = null, Initials = null, Colour = null } != Account.Default(a.Provider)).ToList(), Json)));
+                Files.WriteAtomic(file, JsonSerializer.Serialize(defaults.Values.Where(a => NewerApps.Has(a.Provider) == NewerApps.Has(provider) && a with { MoreTags = null, Initials = null, Colour = null } != Account.Default(a.Provider)).ToList(), Json)));
             return described;
         }
         var index = IndexOf(list, provider, name);
@@ -208,7 +250,7 @@ public sealed partial class AccountStore(string root)
             // Before the list, which others need meanwhile. An export takes them in the same order, so that neither waits for the other.
             foreach (var offer in offers.Where(o => o.Kind == OfferKind.Login).OrderBy(o => order.FindIndex(a => Files.Same(a.DataDir!, o.Here!.DataDir!)))) held.Add(LoginUse.Alone(offer.Here!, wait));
             using var gate = Gate();
-            NoteLostList(HasLostList);
+            NoteLostLists(MissingLists(), offers.Any(o => NewerApps.Has(o.App)));
             var before = Saved();
             var list = before.ToList();
             try
@@ -233,7 +275,7 @@ public sealed partial class AccountStore(string root)
                     added.Add((account, offer));
                 }
                 putTagsBack = SaveBeside(before, list);
-                Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json));
+                WriteList(before, list);
                 foreach (var (account, offer) in added)
                 {
                     if (offer.Login is not { } login) continue;
@@ -281,7 +323,7 @@ public sealed partial class AccountStore(string root)
         // No check could use one of them until here, and the folders can't be deleted before.
         letGo();
         foreach (var folder in made.Select(a => Path.GetDirectoryName(a.HomeDir!)!)) Try(folder, () => Files.DeleteTree(folder));
-        Try(ListFile, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(before, Json)));
+        Try(ListFile, () => WriteList(null, before));
         if (putTagsBack is not null) Try("the tags", putTagsBack);
         if (left.Count > 0) throw new GraftException($"The accounts couldn’t be added, and this couldn’t be taken back: {string.Join(", ", left)}. Nothing else was changed. Restart the PC, then import the file again.");
     }
@@ -375,6 +417,8 @@ public sealed partial class AccountStore(string root)
             throw new GraftException($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again.");
         if (deleteData)
         {
+            // Nothing else of these apps is ever open.
+            if (!AppParts.HasDesktop(provider) && RunningCommands.Why(account.HomeDir!, CommandsNow()) is { } busy) throw new GraftException($"{busy} Nothing was deleted.");
             // Windows doesn't notice that one, because its command runs from the folder of the other account.
             var all = list.Prepend(Account.Default(Provider.Claude)).ToList();
             if (ChatResume.UserOf(account, all) is { } user)
@@ -547,13 +591,12 @@ public sealed partial class AccountStore(string root)
         {
             Directory.CreateDirectory(Root);
             using var gate = Gate();
-            // The change can make a folder.
-            var hadFolders = HasLostList;
+            var missing = MissingLists();
             var before = Saved();
             var list = before.ToList();
             var result = change(list);
             // The app's own accounts are in another file, which is saved by now.
-            if (!list.SequenceEqual(before)) { NoteLostList(hadFolders); SaveWithTags(before, list, () => Files.WriteAtomic(ListFile, JsonSerializer.Serialize(list, Json))); }
+            if (!list.SequenceEqual(before)) { NoteLostLists(missing, list.Any(a => NewerApps.Has(a.Provider))); SaveWithTags(before, list, () => WriteList(before, list)); }
             return result;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

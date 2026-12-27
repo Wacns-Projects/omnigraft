@@ -79,13 +79,13 @@ internal sealed partial class Settings
         {
             if (unread is not null && InFile(root) is { } own)
             {
-                var all = WithChanges(own);
-                Files.WriteAtomic(PathIn(root), all.ToJsonString(Json));
+                var all = WithChanges(NewerChoices.Joined(own));
+                Files.WriteAtomic(PathIn(root), NewerChoices.Apart(all).ToJsonString(Json));
                 KnowLog(ProblemLog.Read(all[nameof(LogDetail)] is JsonValue level && level.TryGetValue(out string? text) ? text : null, false));
                 (before, wasDamaged, choseLog) = (Now(), false, false);
                 return;
             }
-            Files.WriteAtomic(PathIn(root), WithOffline(Now()).ToJsonString(Json));
+            Files.WriteAtomic(PathIn(root), NewerChoices.Apart(WithOffline(Now())).ToJsonString(Json));
             (unread, wasDamaged, choseLog, knowsLog) = (null, false, false, false);
         }
     }

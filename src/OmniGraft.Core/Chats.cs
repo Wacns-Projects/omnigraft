@@ -114,7 +114,8 @@ internal abstract class ChatReader
     {
         Provider.Claude => new ClaudeChats(),
         Provider.ChatGpt => new CodexChats(),
-        _ => new AntigravityChats(),
+        Provider.Antigravity => new AntigravityChats(),
+        _ => new NoChats(),
     };
 
     /// Stops what is looked up in a file before its steps are read.
