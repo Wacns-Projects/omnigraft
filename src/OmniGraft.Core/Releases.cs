@@ -1,3 +1,4 @@
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 
@@ -11,14 +12,19 @@ public static class Releases
     private static readonly HttpClient web = new(Internet.Handler(InternetUse.Updates, redirects: true)) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 1 << 20, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
 
     /// The newest published version, from the small file that every release has. Unlike a question to GitHub's API this doesn't count towards
-    /// the few that it answers in an hour, so it can be asked often. That file only knows what is out for everybody, so test versions take such a question. Null when there is no answer to go by.
-    public static async Task<string?> NewestAsync(bool withTests = false)
+    /// the few that it answers in an hour, so it can be asked often. That file only knows what is out for everybody, so test versions take such a question, and so does a release that has no such file for this processor. Null when there is no answer to go by.
+    public static Task<string?> NewestAsync(bool withTests = false) => NewestAsync(web.GetStringAsync, withTests, ListFor(RuntimeInformation.ProcessArchitecture));
+
+    /// <param name="get">Reads an address, so that a test can stand in for GitHub.</param>
+    public static async Task<string?> NewestAsync(Func<string, Task<string>> get, bool withTests, string file)
     {
-        var file = ListFor(RuntimeInformation.ProcessArchitecture);
+        async Task<string?> OfAllAsync() => NewestOfAll(await get("https://api.github.com/repos" + new Uri(Project).AbsolutePath + "/releases?per_page=10"), file, withTests);
         try
         {
-            return withTests ? NewestOfAll(await web.GetStringAsync("https://api.github.com/repos" + new Uri(Project).AbsolutePath + "/releases?per_page=10"), file)
-                : Newest(await web.GetStringAsync($"{Project}/releases/latest/download/{file}"));
+            if (withTests) return await OfAllAsync();
+            try { return Newest(await get($"{Project}/releases/latest/download/{file}")); }
+            // An urgent version can come out without the files for ARM. The one before it may still be newer than this copy.
+            catch (HttpRequestException e) when (e.StatusCode == HttpStatusCode.NotFound) { return await OfAllAsync(); }
         }
         catch (Exception e) when (e is HttpRequestException or HttpIOException or IOException or TimeoutException or TaskCanceledException or OfflineException) { return null; }
     }
@@ -30,12 +36,12 @@ public static class Releases
     public static string ListFor(Architecture processor) => processor == Architecture.Arm64 ? "releases.win-arm64.json" : "releases.win.json";
 
     /// The same choice as the app makes: a release without the list for this processor is passed over.
-    public static string? NewestOfAll(string answer, string file)
+    public static string? NewestOfAll(string answer, string file, bool withTests = true)
     {
         try
         {
             using var read = JsonDocument.Parse(answer);
-            return read.RootElement.EnumerateArray().Where(r => r.GetProperty("assets").EnumerateArray().Any(a => a.GetProperty("name").GetString() == file))
+            return read.RootElement.EnumerateArray().Where(r => (withTests || !(r.TryGetProperty("prerelease", out var its) && its.GetBoolean())) && r.GetProperty("assets").EnumerateArray().Any(a => a.GetProperty("name").GetString() == file))
                 .Select(r => r.GetProperty("tag_name").GetString()?.TrimStart('v')).Where(v => Version.TryParse(v, out _)).MaxBy(v => Version.Parse(v!));
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }

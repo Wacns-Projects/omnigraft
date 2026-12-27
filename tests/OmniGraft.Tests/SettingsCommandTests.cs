@@ -270,6 +270,31 @@ public sealed class SettingsCommandTests : IDisposable
     [InlineData("<html>", "releases.win.json", null)]
     public void Test_versions_are_found_in_the_list_of_all_releases(string answer, string file, string? newest) => Assert.Equal(newest, Releases.NewestOfAll(answer, file));
 
+    /// An urgent version can come out without the files for ARM.
+    [Fact]
+    public async Task A_release_without_files_for_this_processor_does_not_hide_the_one_before()
+    {
+        const string All = """[ { "tag_name": "v1.5.0", "prerelease": true, "assets": [ { "name": "releases.win-arm64.json" } ] }, { "tag_name": "v1.4.0", "prerelease": false, "assets": [ { "name": "releases.win.json" } ] }, { "tag_name": "v1.3.0", "prerelease": false, "assets": [ { "name": "releases.win-arm64.json" } ] } ]""";
+        var asked = new List<string>();
+        Task<string> Get(string address)
+        {
+            asked.Add(address);
+            return address.EndsWith("releases.win.json") ? Task.FromResult("""{"Assets":[{"Version":"1.4.0"}]}""")
+                : address.StartsWith("https://api.github.com/") ? Task.FromResult(All) : throw new HttpRequestException("Not Found", null, System.Net.HttpStatusCode.NotFound);
+        }
+        // Without the test version, which this person didn't choose.
+        Assert.Equal("1.3.0", await Releases.NewestAsync(Get, false, "releases.win-arm64.json"));
+        Assert.Equal("1.5.0", await Releases.NewestAsync(Get, true, "releases.win-arm64.json"));
+        asked.Clear();
+        Assert.Equal("1.4.0", await Releases.NewestAsync(Get, false, "releases.win.json"));
+        // The question that GitHub answers only a few times an hour isn't used up without need.
+        Assert.Single(asked);
+        // No connection isn't the same as a list that isn't there.
+        asked.Clear();
+        Assert.Null(await Releases.NewestAsync(a => { asked.Add(a); throw new HttpRequestException("No connection"); }, false, "releases.win-arm64.json"));
+        Assert.Single(asked);
+    }
+
     [Fact]
     public void Test_versions_are_only_looked_for_by_whoever_chose_them()
     {
