@@ -614,7 +614,13 @@ internal sealed partial class LiveBackend : IBackend
     public void AddNotices(IReadOnlyList<PastNotice> notices, DateTimeOffset now) => Notices.Add(notices, now);
     public void RemoveNotices(IReadOnlySet<Guid> ids) => Notices.Remove(ids);
     public Task<int?> RunCommandAsync(string program, string arguments, LimitEvent what, CancellationToken cancel) => LimitCommand.RunAsync(program, arguments, what, cancel);
-    public Settings LoadSettings() => Settings.Load(store.Root);
+    public Settings LoadSettings()
+    {
+        var its = Settings.Load(store.Root);
+        // At once, as a second start finds what the first one left here.
+        if (its.ShowsGuide && !File.Exists(Settings.PathIn(store.Root))) try { its.Save(store.Root); } catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { }
+        return its;
+    }
     public void SaveSettings(Settings settings) => settings.Save(store.Root);
 
     /// Only when it is installed. A copy that was unpacked somewhere, or one with a folder of its own, must not take the links of the installed one.

@@ -69,14 +69,15 @@ internal partial class DemoBackend : IBackend
 
     public IReadOnlyList<Account> Accounts()
     {
+        if (ListFails) throw new GraftException("accounts.json can’t be read, so nothing was changed. Another program may be using it.");
         lock (gate) return accounts.OrderBy(a => a.Provider).ThenBy(a => !a.IsDefault).ToList();
     }
 
-    public bool Installed(Provider provider) => provider != Provider.Antigravity || antigravity;
+    public bool Installed(Provider provider) => !HasNoApps && (provider != Provider.Antigravity || antigravity);
     public static readonly Version Newest = new(19, 56994, 1, 0);
     /// Whether the newest Claude is installed, or was only downloaded.
     public bool IsUpdated { get; init; }
-    public ClaudeVersions? ClaudeVersions() => IsUpdated ? new(Newest) : new(new(19, 39161, 7, 0), Newest);
+    public ClaudeVersions? ClaudeVersions() => HasNoApps ? null : IsUpdated ? new(Newest) : new(new(19, 39161, 7, 0), Newest);
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> all) { lock (gate) return all.Where(a => open.Contains(Id(a))).Select(a => new OpenAccount(a, false)).ToList(); }
 
     // Its accounts aren't real, so no update closes them.
@@ -92,6 +93,7 @@ internal partial class DemoBackend : IBackend
         // Its Claude Code is signed in as the person's own account.
         "Claude/work" => new(true, null) { Claude = new(new("client", "b"), new(null, "a")) },
         "Claude/studio" => new(true, null) { Claude = new(null, new(null, "c")) },
+        "ChatGpt/default" when IsFirst && !hasSignedIn => new(false, null),
         "ChatGpt/default" or "ChatGpt/laptop" => new(true, "you@example.com") { Allowance = "demo|YOU@EXAMPLE.COM", Paid = new(DateTimeOffset.Now.AddDays(24), DateTimeOffset.Now.AddDays(-1)) },
         "ChatGpt/work" => new(true, "you@work.example") { Paid = new(DateTimeOffset.Now.AddDays(-3), DateTimeOffset.Now.AddDays(-20)) },
         "Antigravity/default" => new(true, null),
@@ -184,7 +186,7 @@ internal partial class DemoBackend : IBackend
     }
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => DemoChats.Find(chat, words);
 
-    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => DemoChats.Agents(accounts);
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => HasNoApps ? [] : DemoChats.Agents(accounts);
     public bool ShowSession(Agent agent, bool guesses) => true;
     public IReadOnlyList<AgentWarning> Check(IReadOnlyList<Agent> agents, GuardRules? rules, CancellationToken cancel) => [];
     public StopResult StopSession(Agent agent) => StopResult.Failed;
@@ -281,7 +283,7 @@ internal partial class DemoBackend : IBackend
 
     public string? Warning(Account account) => null;
     public string? OpenQuestion(Account account, IReadOnlyList<Account>? together = null) => null;
-    public void Open(Account account) { lock (gate) open.Add(Id(account)); }
+    public void Open(Account account) { lock (gate) open.Add(Id(account)); SignInSoon(account); }
     public CloseResult Close(Account account) { lock (gate) open.Remove(Id(account)); return CloseResult.Closed; }
     public void Quit(Account account) => Close(account);
     public void CreateShortcut(Account account) { }
@@ -410,7 +412,7 @@ internal partial class DemoBackend : IBackend
     public bool IsUnread { get; init; }
     public void SaveSettings(Settings changed) { }
     public bool StartsWithWindows { get; set; }
-    /// Only for the views about it. Its download never ends.
+    /// Only for the views about it.
     public string? NewVersion { get; init; }
     public Task<string?> FindUpdate() => Task.FromResult(NewVersion);
     public Task<string?> NewestVersion() => Task.FromResult<string?>(null);
@@ -420,12 +422,10 @@ internal partial class DemoBackend : IBackend
         ? [new("Elevated errors for several models in Claude Code and on claude.ai", "major", DateTimeOffset.Now.AddMinutes(-40), false), new("Slow sign-in", "minor", DateTimeOffset.Now.AddHours(-2), false)]
         : [new("File uploads fail for some people", "minor", DateTimeOffset.Now.AddHours(-3), true)]);
     public bool Metered => false;
-    public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) { progress(42); return Task.Delay(Timeout.Infinite, cancel); }
     public bool HasUpdate() => false;
     public void DropUpdate() { }
     public bool IsCommandInUse => false;
     public bool TakeShortNews() => false;
-    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false) { }
 
     private Account Insert(Account account) { lock (gate) accounts.Add(account); return account; }
 

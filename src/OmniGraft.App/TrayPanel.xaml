@@ -175,6 +175,7 @@
           <TextBlock x:Name="RefreshText" Text="{Binding RefreshState}" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Quiet}" VerticalAlignment="Center" TextAlignment="Right" />
         </DockPanel>
       </Border>
+      <local:DemoMark x:Name="DemoPart" DockPanel.Dock="Top" Margin="16,16,16,0" />
       <!-- Takes the keyboard and the finger, so that every limit can be reached without a mouse. -->
       <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="True" PanningMode="VerticalOnly" AutomationProperties.Name="Accounts">
         <StackPanel Margin="16,14,16,0">

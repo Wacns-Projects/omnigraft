@@ -84,6 +84,7 @@ internal partial class SettingsPage
         Choose(setting.Category);
         UpdateLayout();
         var line = setting.Item is null ? setting.Line : AccountsPage.Parts(setting.Category).OfType<SettingLine>().First(l => l.DataContext == setting.Item);
+        if (line.Named is Unfold more) { more.IsChecked = true; UpdateLayout(); }
         // Not at the very edge, so that its heading or its neighbours show where it is.
         Scroller.ScrollToVerticalOffset(Scroller.VerticalOffset + line.TranslatePoint(default, Scroller).Y - Math.Max(0, (Scroller.ViewportHeight - line.ActualHeight) / 3));
         UpdateLayout();
@@ -97,6 +98,27 @@ internal partial class SettingsPage
         goes = () => { its.Stop(); line.IsFound = false; };
         frame.Tick += (_, _) => goes();
         frame.Start();
+    }
+
+    /// Where a how-to page leads: a setting by its name, or another page.
+    private void Lead(HowTo its)
+    {
+        if (its.Setting is { } name) Go(SettingFinder.All(Categories.Children.OfType<SettingCategory>()).First(s => s.Name == name && s.Category != HowTo));
+        else model.GoToPage?.Invoke(its.Place);
+    }
+
+    /// The help, with one of its pages open.
+    internal void ShowHowTo(HowTo? its)
+    {
+        if (its is not null && SettingFinder.All([HowTo]).FirstOrDefault(s => s.Name == its.Title) is { } found) Go(found);
+        else GoTo(HowTo);
+    }
+
+    internal void OpenInfo(string name)
+    {
+        var its = SettingFinder.All(Categories.Children.OfType<SettingCategory>()).First(s => s.Name == name);
+        Go(its);
+        its.Line.ShowInfo();
     }
 
     private void ShowKeys(object sender, RoutedEventArgs e) => new KeysDialog(model) { Owner = Host }.ShowDialog();

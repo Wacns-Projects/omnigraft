@@ -496,10 +496,24 @@ The **search in Settings** (Ctrl+F) looks through names, explanations, choices a
 and read nothing new: the line that searches your conversations just takes your words to that page. Keys count by Windows' name for them, so they stay the same with a layout that types other letters. The keys that work now are listed under **Keyboard shortcuts**.
 
 You can **change the keys** in that list: click one and press another, choose **No key**, or go back to the original, for one or for all. Ctrl or Ctrl+Shift with a letter or digit works, and so do F keys, alone or with Ctrl or Shift.
-Keys that Windows, text boxes and screen readers rely on can't be taken, such as Tab, Enter, Esc, the arrows, F1, everything with Alt, and Ctrl+C or Ctrl+V. Nor can Ctrl+Plus, Ctrl+Minus and Ctrl+0, which zoom. No two actions share a key: the list says which one has it, and nothing changes.
+Keys that Windows, text boxes and screen readers rely on can't be taken, such as Tab, Enter, Esc, the arrows, F1 for anything but the help, everything with Alt, and Ctrl+C or Ctrl+V. Nor can Ctrl+Plus, Ctrl+Minus and Ctrl+0, which zoom. No two actions share a key: the list says which one has it, and nothing changes.
 Only what you changed is saved, in `settings.json`. A key you chose goes before the original key of something else, such as when another page joins the menu. This page names the original keys.
 
 Enter counts when you let it go, so holding it never answers a question that opens. Before something is done with an account, the list of accounts is read again. If the account is gone or has another name, nothing is done and the list says so. Quitting OmniGraft from there asks first.
+
+### The setup guide and the help
+
+On the very first start, a **setup guide** stands above the accounts. It has a step for each app that is there: installed, and signed in or not. Of the sign-in it reads only whether there is one. The next step has a button, such as one that opens the app, and the guide follows by itself when you come back. When only Claude Code is signed in and the Claude app isn't, the step for Claude says so and stays open.
+What it can't tell, it says, and doesn't count. **Close** takes it away for good. **Settings > How to use OmniGraft > Show guide** brings it back. First start means that OmniGraft's folder isn't there, is empty, or holds only what the installer put there for [typing `omnigraft`](#the-commands), so the guide doesn't come up by itself after an update. It does after **Erase everything**, unless files that OmniGraft doesn't know are left there: the files `.lock` and `.opening.lock` and an empty `backups` folder don't count. `settings.json` keeps whether it is open.
+
+**Settings > How to use OmniGraft** also has short pages with steps, and a button to the place they are about. **F1** opens the one that fits the page you are on, unless you chose another key. The search in Settings and **Ctrl+K** find them too. The two about conversations are gone while **Show conversations** is off. A small **i** beside a setting explains it in place. Nothing of this needs the internet.
+
+### The demo
+
+**Settings > How to use OmniGraft > Open demo** starts OmniGraft a second time, as a program of its own with made-up accounts. It never reads or writes your accounts, settings or files, and asks no service. Every page says that it is the demo. So do its icon by the clock, the panel it opens, the mini window and the details of the rings.
+Choose first what you want to see: everyday use, the first start, a PC without the apps, many accounts, a used-up limit, an overdue payment, an update of OmniGraft, accounts closed by an update of Claude, faults of the services, or a list or settings that can't be read. For another one, open the demo again; the one that is open closes. It also closes when OmniGraft quits or updates, even with a dialog open. One that doesn't answer within 2 seconds is stopped.
+
+In a terminal, `OmniGraft.exe --demo` does the same, with `--scene` and one of `everyday`, `first`, `no-apps`, `many`, `used-up`, `unpaid`, `update`, `claude-closed`, `fault`, `list-lost` or `settings-lost`.
 
 ### Pages in the menu
 

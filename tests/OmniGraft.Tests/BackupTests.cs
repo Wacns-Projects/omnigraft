@@ -490,6 +490,24 @@ public sealed partial class BackupTests : IDisposable
     }
 
     [Fact]
+    public void Folder_counts_as_unused_once_everything_was_erased()
+    {
+        Assert.True(Erase.IsUnused(temp.At("nowhere")));
+        Fill();
+        temp.File("{}", "own", "settings.json");
+        var backup = temp.File("{}", "own", "backups", "2026-12-20 09-00-00.omnigraft-backup");
+        Assert.False(Erase.IsUnused(store.Root));
+        foreach (var account in store.Saved()) EraseOne(account);
+        Assert.False(Erase.IsUnused(store.Root));
+        Assert.Empty(Rest());
+        Assert.False(File.Exists(backup));
+        Assert.True(File.Exists(Path.Combine(store.Root, ".lock")));
+        Assert.True(Erase.IsUnused(store.Root));
+        temp.File("mine", "own", "my own notes.txt");
+        Assert.False(Erase.IsUnused(store.Root));
+    }
+
+    [Fact]
     public void Own_files_go_back_when_the_bin_does_not_take_them()
     {
         temp.File("{}", "own", "settings.json");

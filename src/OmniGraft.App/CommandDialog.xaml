@@ -10,8 +10,9 @@
     <Button DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="24,16,24,0">
-        <TextBlock TextWrapping="Wrap" Margin="0,0,0,16"
-                   Text="OmniGraft can start a program of yours each time it tells you something about a limit, also in quiet hours. It runs with your rights, so choose only a program that you know. It must end by itself: OmniGraft never ends it, and a console program gets no window to close." />
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="OmniGraft can start a program of yours each time it tells you something about a limit, also in quiet hours. It must end by itself: OmniGraft never ends it, and a console program gets no window to close." />
+        <local:CautionText x:Name="Risk" Margin="0,0,0,16" Text="It runs with your rights and can read and change all that you can. Choose only a program that you know." />
         <local:SettingCard Heading="Program">
           <local:SettingLine Text="Run this program on a limit event" Control="{Binding ElementName=Switch}">
             <CheckBox x:Name="Switch" Style="{StaticResource Switch}" IsChecked="{Binding RunsCommand}" />

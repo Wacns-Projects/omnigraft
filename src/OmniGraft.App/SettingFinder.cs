@@ -31,7 +31,7 @@ internal static class SettingFinder
             // What a card says about all of its lines would else bring each of them.
             var note = card is not null && card != last ? card.Note : "";
             last = card;
-            if (TypedWords.Rank(typed, setting.Name, setting.Heading, line.Words, string.Join(' ', choices), line.Note + " " + string.Join(' ', buttons), category.Title, note) is not { } rank) continue;
+            if (TypedWords.Rank(typed, setting.Name, setting.Heading, line.Words, string.Join(' ', choices), line.Note + " " + line.Info + " " + string.Join(' ', buttons), category.Title, note) is not { } rank) continue;
             found.Add((setting, Why(typed, setting, line, choices, buttons, note), rank));
         }
         return [.. found.OrderBy(f => f.Rank)];
@@ -45,7 +45,7 @@ internal static class SettingFinder
             if (TypedWords.With(word, [setting.Name, setting.Place]) is not null) continue;
             if (TypedWords.With(word, choices) is { } choice) return $"With the choice “{choice}”";
             // A note can be long, and only one of its sentences is the reason.
-            if (TypedWords.With(word, new[] { line.Note, cardNote }.SelectMany(n => System.Text.RegularExpressions.Regex.Split(n, @"(?<=[.!?])\s+"))) is { } sentence) return sentence;
+            if (TypedWords.With(word, new[] { line.Note, line.Info, cardNote }.SelectMany(n => System.Text.RegularExpressions.Regex.Split(n, @"(?<=[.!?])\s+"))) is { } sentence) return sentence;
             if (TypedWords.With(word, buttons) is { } button) return $"With the button “{button}”";
             if (TypedWords.With(word, line.Words.Split(' ')) is { } other) return Other(other);
         }

@@ -109,6 +109,7 @@
 
     <Border x:Name="PagePart" Grid.Column="1" Grid.RowSpan="2" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <DockPanel>
+        <local:DemoStrip x:Name="DemoPart" DockPanel.Dock="Top" Visibility="Collapsed" />
         <local:MessageStrip x:Name="Strip" DockPanel.Dock="Top" />
         <!-- Each page stays as it was left while another one is open. -->
         <Grid x:Name="Pages" />

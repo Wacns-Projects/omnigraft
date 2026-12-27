@@ -99,6 +99,7 @@ internal sealed class Tray : IDisposable
         var wanted = model.TrayIcons;
         hasDot = model.UpdateWaits;
         icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen, model.UpdateHint) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "", model.UpdateHint);
+        if (model.Scene is not null) icon.Text = "OmniGraft demo";
         Draw(icon, wanted.FirstOrDefault());
         for (var i = 0; i < more.Length; i++)
         {
@@ -155,7 +156,8 @@ internal sealed class Tray : IDisposable
             clicked = () => { (click ?? show)(); model.SayWithheld(); };
         }
         ComeToTell();
-        Pop(shown.Title, shown.Text, model.Heard(sound));
+        // It comes up beside those of the real one.
+        Pop(model.Scene is null ? shown.Title : "Demo: " + shown.Title, shown.Text, model.Heard(sound));
     }
 
     /// Set while a hidden icon is there for a notification, which Windows shows only for an icon.

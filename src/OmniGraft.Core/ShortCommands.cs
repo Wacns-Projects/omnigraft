@@ -51,11 +51,18 @@ public sealed class ShortCommands(AccountStore store)
     public const string Itself = "omnigraft";
     public string Folder { get; } = Path.Combine(store.Root, FolderName);
     private string Place => Path.Combine(store.Root, ListName);
-    private const string ListName = "short-commands.json";
+    internal const string ListName = "short-commands.json";
     /// Beside our folder, so that no terminal looks there, and on the same drive.
     internal string AsideFolder => Path.Combine(store.Root, FolderName + "-old");
     private string FileOf(string word) => Path.Combine(Folder, word + ".exe");
     private string Searched => store.UserPath?.Searched ?? Environment.GetEnvironmentVariable("PATH") ?? "";
+
+    /// Whether the list says no more than what the installer writes: no account's command, and no choice of a person.
+    internal static bool IsOnlyOfInstaller(string list)
+    {
+        try { return JsonSerializer.Deserialize<Saved>(File.ReadAllText(list), Json) is { IsUnwanted: false, Commands: [{ IsItself: true }], Aside.Count: 0 }; }
+        catch (Exception e) when (e is JsonException or NullReferenceException) { return false; }
+    }
 
     private Saved Read()
     {

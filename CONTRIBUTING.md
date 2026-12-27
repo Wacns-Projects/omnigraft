@@ -30,6 +30,8 @@ To work on the window with made-up accounts:
 dotnet run --project src/OmniGraft.App -- --demo
 ```
 
+Add `--scene` and a name for a rare situation, such as `--scene no-apps`. `DemoScenes.cs` has them all.
+
 Tests must use made-up data in temporary folders. They must not start a provider's
 app, contact a provider, or read a real sign-in.
 

@@ -197,7 +197,7 @@ internal sealed partial class FakeBackend : IBackend
     public Dictionary<string, string?> ChatGpts { get; } = [];
     public string? PausedChatGpt { get; set; }
     public SignIn ReadSignIn(Account account) => ChatGpts.TryGetValue(account.Name, out var whose) ? Look(account, whose) : account.Provider == Provider.Antigravity ? new(null, null)
-        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand, Claude = account.Provider == Provider.Claude ? Claudes.GetValueOrDefault(account.Name) : null };
+        : new((account.Name is "work" or "side" || EveryoneSignedIn) && !SignedOut, Email) { Paid = Paid, Organisation = Organisation, OutOfCommand = OutOfCommand, OutOfApp = OutOfApp, Claude = account.Provider == Provider.Claude ? Claudes.GetValueOrDefault(account.Name) : null };
     /// What the sign-ins of a Claude account say, by its name, and which one its limits are read with.
     public Dictionary<string, ClaudeLogins> Claudes { get; } = [];
     public Dictionary<string, string> Sources { get; } = [];
@@ -211,6 +211,8 @@ internal sealed partial class FakeBackend : IBackend
     /// The ChatGPT account that is signed in with an API key, which names nobody.
     public string? WithKey { get; set; }
     public bool OutOfCommand { get; set; }
+    /// Only Claude Code is signed in, and the app isn't.
+    public bool OutOfApp { get; set; }
     /// The workspace, as ChatGPT names it.
     public string? Allowance { get; set; }
     public PaidUntil? Paid { get; set; }

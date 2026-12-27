@@ -1,0 +1,51 @@
+<UserControl x:Class="OmniGraft.App.GuideBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Styles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <DataTemplate x:Key="Step">
+        <DockPanel Margin="0,16,0,0">
+          <TextBlock x:Name="Sign" Text="{Binding Sign}" Style="{StaticResource Glyph}" FontSize="16" Width="16" Margin="0,2,12,0" VerticalAlignment="Top" local:AppFont.Beside="14"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" AutomationProperties.Name="{Binding SignSpoken}" />
+          <local:BesideOrBelow>
+            <StackPanel>
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,2,0,0" />
+              <TextBlock Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />
+            </StackPanel>
+            <WrapPanel>
+              <Button x:Name="ActionButton" Content="{Binding Action}" Click="Do" MinWidth="104" Margin="0,2" Visibility="{Binding Action, Converter={StaticResource HasText}}" />
+              <Button x:Name="OtherButton" Content="{Binding Other}" Click="DoOther" Margin="8,2,0,2" AutomationProperties.Name="Import accounts from other tools" Visibility="{Binding Other, Converter={StaticResource HasText}}" />
+            </WrapPanel>
+          </local:BesideOrBelow>
+        </DockPanel>
+        <DataTemplate.Triggers>
+          <DataTrigger Binding="{Binding IsDone}" Value="True">
+            <Setter TargetName="Sign" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding IsNext}" Value="True">
+            <Setter TargetName="ActionButton" Property="Style" Value="{DynamicResource AccentButtonStyle}" />
+          </DataTrigger>
+        </DataTemplate.Triggers>
+      </DataTemplate>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <Border Padding="16" CornerRadius="6" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+    <StackPanel>
+      <DockPanel>
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Content="Close" Click="Leave" VerticalAlignment="Top" Margin="16,0,0,0" AutomationProperties.Name="Close the setup guide" />
+        <StackPanel>
+          <TextBlock Text="Set up OmniGraft" Style="{StaticResource GroupHeading}" TextWrapping="Wrap" Margin="0" />
+          <TextBlock x:Name="ProgressText" TextWrapping="Wrap" Margin="0,2,0,0" />
+        </StackPanel>
+      </DockPanel>
+      <ItemsControl x:Name="Steps" ItemTemplate="{StaticResource Step}" Focusable="False" AutomationProperties.Name="Steps" />
+      <TextBlock Style="{StaticResource Quiet}" TextWrapping="Wrap" Margin="0,16,0,0" Text="You can close this at any time. It is also in Settings, under How to use OmniGraft." />
+      <Button x:Name="HelpButton" Content="See how to use OmniGraft" Click="ShowHelp" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="Collapsed" />
+    </StackPanel>
+  </Border>
+</UserControl>

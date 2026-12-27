@@ -8,7 +8,7 @@ internal enum KeyAction
 {
     Palette, Names, Find, Refresh, CopyMessage, AddAccount,
     Accounts, Usage, Conversations, Agents, Subscriptions, Settings,
-    NextPlace, PreviousPlace, PreviousMessage, NextMessage,
+    NextPlace, PreviousPlace, PreviousMessage, NextMessage, Help,
 }
 
 /// <summary>What a page does for a key. They have no keys themselves, as WPF's own commands do, which would go on working after another one was chosen.</summary>
@@ -37,6 +37,7 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
 
     public static string Does(KeyAction action) => action switch
     {
+        KeyAction.Help => "Open the help about this page",
         KeyAction.Palette => "Go somewhere or do something by typing it",
         KeyAction.Names => "Hide names and emails, or show them again",
         KeyAction.Find => "Search, on a page that has a search",
@@ -66,7 +67,7 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
     public KeyCombination? Original(KeyAction action) => KeyCombination.Read(action switch
     {
         KeyAction.Palette => "Ctrl+K", KeyAction.Names => KeyList.Names, KeyAction.Find => "Ctrl+F", KeyAction.Refresh => "F5", KeyAction.CopyMessage => "Ctrl+Shift+C", KeyAction.AddAccount => "Ctrl+N",
-        KeyAction.NextPlace => "F3", KeyAction.PreviousPlace => "Shift+F3", KeyAction.PreviousMessage => "Ctrl+Up", KeyAction.NextMessage => "Ctrl+Down",
+        KeyAction.NextPlace => "F3", KeyAction.PreviousPlace => "Shift+F3", KeyAction.PreviousMessage => "Ctrl+Up", KeyAction.NextMessage => "Ctrl+Down", KeyAction.Help => "F1",
         _ => NumberOf(action) is > 0 and var number ? $"Ctrl+{number}" : "",
     });
 

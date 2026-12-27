@@ -104,6 +104,7 @@ internal sealed class PaletteLines(MainWindow window, MainModel model, Window? f
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
         yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, SwitchNames) { Keys = model.Keys.Text(KeyAction.Names), IsAnywhere = true }, "privacy private screenshot anonymous sharing");
         yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
+        yield return new(new("\uE897", "How to use OmniGraft", app, () => window.ShowHelp(null)) { Keys = model.Keys.Text(KeyAction.Help) }, "help guide manual instructions learn questions");
         yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help change");
         if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");
     }

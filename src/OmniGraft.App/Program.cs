@@ -14,7 +14,7 @@ namespace OmniGraft.App;
 
 internal static class Program
 {
-    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int process);
+    [DllImport("user32.dll")] internal static extern bool AllowSetForegroundWindow(int process);
 
     [STAThread]
     public static int Main(string[] args)
@@ -48,7 +48,7 @@ internal static class Program
                 return Fail(WhyNotOpened(e, open.Provider, open.Name, hides), false);
             }
         }
-        if (options.Demo) return Run(options, Screenshot.Backend(options.View), null, null);
+        if (options.Demo) return Run(options, Screenshot.DemoOf(options), null, null);
 
         Mutex only;
         EventWaitHandle shown, answered;
@@ -277,6 +277,7 @@ internal sealed class Session
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = Quit, ComeForward = Show };
+        if (model.Scene is not null) DemoProcess.WhenAsked(() => app.Dispatcher.BeginInvoke(Quit));
         keeper = new(window, model) { HasIcon = () => model.ShowsTrayIcon && tray!.IsThere };
         window.ComeBackTo(model.Settings.LastPage);
         // Told to every window when Explorer has started again, also to a hidden one.
@@ -299,7 +300,7 @@ internal sealed class Session
         model.OpenKey.Start(opens.Take);
         Every(TimeSpan.FromMinutes(1), () => { model.UsageKey.TryAgain(); model.OpenKey.TryAgain(); return Task.CompletedTask; });
         app.Exit += (_, _) => { key.Dispose(); opens.Dispose(); };
-        app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); };
+        app.Exit += (_, _) => { model.Quit(); model.AgentAlerts.Close(); tray.Dispose(); accounts.Dispose(); model.CloseDemo(); };
         app.SessionEnding += (_, _) => { quitting = true; keeper.Remember(); model.ClaudeUpdates.Stop(); SignOut.Wait(window, model.Backup); };
         app.DispatcherUnhandledException += (_, e) =>
         {
@@ -311,6 +312,8 @@ internal sealed class Session
         {
             if (quitting) { keeper.Remember(); return; }
             e.Cancel = true;
+            // Nobody wants a demo that goes on by the clock.
+            if (model.Scene is not null) { Quit(); return; }
             if (!keeper.Close()) { Quit(); return; }
             if (model.Settings.ToldAboutTray || window.IsVisible || model.IsUpdating) return;
             model.Settings.ToldAboutTray = true;
@@ -357,7 +360,7 @@ internal sealed class Session
         Every(TimeSpan.FromSeconds(5), model.ClaudeUpdates.OpenWaitingAsync);
 
         model.ReadyToUpdate += Quit;
-        model.Backup.Restart += () => { Program.StartsAgain = true; Quit(); };
+        model.Backup.Restart += () => { Program.StartsAgain = model.Scene is null; Quit(); };
 
         Every(TimeSpan.FromMinutes(1), () => model.RefreshDueAsync());
         TellOfRefresh(model, window, text => tray.Tell("OmniGraft", text, "", ShowAccounts));
@@ -449,6 +452,7 @@ internal sealed class Session
         if (asksAt is not null) _ = model.Asks.StartAsync(asksAt, saysAt);
         model.StayAwake();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, LookForFaults(), model.RefreshDueAsync(), model.CheckForUpdateAsync());
+        model.Scene?.Then?.Invoke(model);
     }
 
     private async Task LookAsync()
@@ -512,7 +516,8 @@ internal sealed class Session
     {
         if (ends) return;
         ends = true;
-        await model.QuitWhenDoneAsync();
+        // Nothing in a demo has to be finished.
+        if (model.Scene is null) await model.QuitWhenDoneAsync();
         quitting = true;
         if (Program.StartsAgain) Program.StartAgain();
         app.Shutdown();
@@ -573,10 +578,18 @@ internal static class Screenshot
     /// What a view is to be shown with stands after it: "panel+marks+4" has marks on the squares and four accounts, and "details+covered" is covered as when names are hidden.
     private static (string? View, string[] More) Split(string? view) => view?.Split('+') is [var first, .. var more] ? (first is "" or "main" ? null : first, more) : (null, []);
 
+    internal static DemoBackend DemoOf(Options options) => options.Screenshot is null || options.Scene is not null ? DemoScenes.Backend(options.Scene ?? DemoScenes.All[0]) : Backend(options.View);
+
     /// The demo's accounts as an update of Claude left them, for the views that are about one.
     internal static DemoBackend Backend(string? view)
     {
         (view, var more) = Split(view);
+        if (view?.StartsWith("demo-") == true) return DemoScenes.Backend(DemoScenes.Of(view[5..])!);
+        // Marked as the demo that a person opens: "panel+demo".
+        if (more.Contains("demo")) return DemoScenes.Backend(DemoScenes.Of("used-up")!);
+        if (view is "guide" or "guide-import") return new(antigravity: false) { IsFirst = true, OffersImport = view == "guide-import" };
+        if (view == "guide-none") return DemoScenes.Backend(DemoScenes.Of("no-apps")!);
+        if (view == "guide-done") return new DemoBackend().WithGuide();
         var backend = new DemoBackend { BackupOffer = view == "backup-done" ? new(NextKind.Restore, DateTimeOffset.Now.AddMinutes(-1)) : null, EraseIsBlocked = view == "backup-blocked", HasLostFiles = more.Contains("lost"), IsUnread = view == "settings-unread", HasMarks = more.Contains("marks"), Most = more.Select(m => int.TryParse(m, out var most) ? most : 0).Append(0).Max(), HasMany = view?.StartsWith("many") == true || more.Contains("many"), HasUsedUp = more.Contains("used-up"), IsUnpaid = more.Contains("unpaid"), IsUpdated = view is "claude-update" or "claude-closed", HasFaults = view == "faults", ProxyRefuses = view == "internet-failed", StartLevel = view == "start-options-newer" ? "strictest" : "", ShortView = view?.StartsWith("short") == true ? view : view switch { "tab-missing" => "short-path", "tab-other" => "short-other", _ => "" }, StartIsBlocked = view == "start-blocked", IsTerminalGone = view?.EndsWith("terminal-gone") == true, MeasuringFails = view == "storage-failed", Measures = view is not ("storage-measuring" or "storage-stopped"), HasBrokenTags = view == "details-broken", NewVersion = more.Any(m => m.StartsWith("update")) ? "9.0.0" : null, IsInSpacedFolder = view is "status-line-space" or "status-line-end" or "status-line-agy", Health = view ?? "" };
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
@@ -617,6 +630,7 @@ internal static class Screenshot
         await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
         await model.Faults.LookAsync();
         ShowUpdate(model, view);
+        model.Scene?.Then?.Invoke(model);
         Example(model, more);
         await ShowNewVersion(model, more);
         if (view == "claude-hidden") model.Show(Provider.Claude, false);
@@ -641,11 +655,12 @@ internal static class Screenshot
             await model.Storage.ComeAsync();
             await model.Storage.CleanOwnAsync(lines => { foreach (var line in lines) line.Chosen = true; return true; });
         }
+        if (view is "guide-none") await model.DoStepAsync(model.GuideSteps()[0]);
         if (view is "many-tag") model.Tag = "Berlin";
         if (view is "many-sorted") model.Sort = SortBy.LeastLeft;
         Window window = view switch { "panel" => new TrayPanel(model, () => { }), "account" or "account-terminal-gone" => Shown(new(model), Place.Accounts), "settings" or "settings-unread" => Shown(new(model), Place.Settings), "settings-search" => Searched(new(model), "sound"), "settings-nothing" => Searched(new(model), "printer"), "settings-found" => Searched(new(model), "dark", go: true), "window-settings" => ShownAt(new(model), p => p.WindowsAndUpdates), "window-no-icon" or "internet" or "internet-offline" or "internet-tested" or "internet-failed" or "internet-ways" or "internet-wrong" or "words-no-icon" or "name-no-icon" or "help-offline" or "dictation-offer" => RunsExample.At(model, view), "proxy" or "proxy-saved" or "proxy-lost" or "proxy-wrong" => RunsExample.Proxy(model, view), "start-offer" or "start-offered" => RunsExample.Offer(model), "start-blocked" => ShownAt(new(Starting(model)), p => p.WindowsAndUpdates), "help" => ShownAt(new(model), p => p.Help), "health" or "health-fine" or "health-offline" or "health-running" or "health-stopped" or "health-step" => await CheckedAsync(ShownAt(new(model), p => p.Help), model, view), "report" or "report-issue" or "report-log" => await Reported(new(model), view), "licence" => LegalWindow.Licence(), "credits" => LegalWindow.Credits(), "own-files" => new CachesDialog(CachesDialog.Own, StorageModel.OwnLines(DemoBackend.OwnFiles)), "window-key-taken" => KeyTaken(new(model), model), "palette" or "palette-typed" or "palette-account" or "palette-names" or "palette-nothing" => Asked(new MainWindow(model), view), "keys" => more.Contains("rings") ? EdgeWindow.ExampleKeys(model) : new KeysDialog(model), "keys-choosing" or "keys-taken" or "keys-original" => ChoosingKey(new(model), view, model), "agent-settings" => new PageWindow(SettingsPage.AtAgents(model)), "alert-settings" => ShownAt(new(model), p => p.Notifications), "terminal-settings" or "terminal-gone" or "tab-missing" or "tab-other" or "tab-found" => ShownAt(new(model), p => p.WindowsAndUpdates), "terminal-folder" => new TerminalFolderDialog(null, model, model.Rows.First(r => r.OpensApart)), "short" or "short-path" or "short-none" or "short-problem" or "short-other" or "short-missing" => new ShortDialog(null, model, model.Rows.First(r => r.OpensApart)), "start-options" or "start-options-newer" => new StartDialog(null, model, model.Rows.First(r => r.OpensApart)),
             "start-options-warning" or "start-options-wrong" or "start-options-pasted" => Typed(new(null, model, model.Rows.First(r => r.OpensApart)), view), "alert-levels" => new LevelsDialog(model), "alert-command" => new CommandDialog(model),
-            "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-menu" or "tray-menu-own" => new TrayMenuDialog(view == "tray-menu" ? model : OwnMenu(model)), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "backup" or "backup-end" or "backup-done" or "backup-blocked" => ShownAt(new(await BackupShown(model, view)), p => p.BackupAndReset), "backup-restore" => await Restoring(model, more.Contains("kept")), "backup-undo" => new RestoreDialog(model.Backup, (await model.Backup.LookAtUndoAsync())!, false), "backup-reset" => new RestoreDialog(model.Backup, await model.Backup.LookAtResetAsync()), "backup-erase" => new EraseDialog((await model.Backup.LookAtEraseAsync())!), "edge" => EdgeWindow.Example(model, more), "mini-limits" => new MiniLimitsDialog(model),
+            "how-to" or "how-to-open" or "how-to-demo" => ShownAt(new(model), p => p.HowTo), "info" or "limit-settings" => ShownAt(new(model), p => p.Limits), "usage-settings" => ShownAt(new(model), p => p.Look), "tray-settings" => ShownAt(new(Several(model)), p => p.Look), "tray-menu" or "tray-menu-own" => new TrayMenuDialog(view == "tray-menu" ? model : OwnMenu(model)), "tray-accounts" => new TrayAccountsDialog(Several(model)), "storage" or "storage-end" or "storage-measuring" or "storage-stopped" or "storage-failed" or "storage-result" or "storage-own" or "many-storage" => ShownAt(new(model), p => p.Storage), "caches" => new CachesDialog(CachesDialog.Caches, DemoBackend.CacheLines(model.Rows.Select(r => r.Account))), "sound-settings" => ShownAt(new(Held(model)), p => p.Notifications), "mini" => new MiniWindow(model), "backup" or "backup-end" or "backup-done" or "backup-blocked" => ShownAt(new(await BackupShown(model, view)), p => p.BackupAndReset), "backup-restore" => await Restoring(model, more.Contains("kept")), "backup-undo" => new RestoreDialog(model.Backup, (await model.Backup.LookAtUndoAsync())!, false), "backup-reset" => new RestoreDialog(model.Backup, await model.Backup.LookAtResetAsync()), "backup-erase" => new EraseDialog((await model.Backup.LookAtEraseAsync())!), "edge" => EdgeWindow.Example(model, more), "mini-limits" => new MiniLimitsDialog(model),
             "dictation-settings" => new PageWindow(SettingsPage.AtDictation(model)), "dictation-setup" => Setup(model), "dictation-key-used" => KeyUsed(model), "dictation" => new DictationBar(model.Dictation.Example("")), "dictation-late" => new DictationBar(model.Dictation.ExampleLate()), "dictation-words" => new DictationBar(model.Dictation.Example("Please send me the notes from this morning’s meeting before lunch.")),
             "several-details" => new SeveralDialog(null, model, [.. model.Rows.Where(r => r.IsExtra)]), "many-details" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Tags.Count > 4)), "details" or "details-broken" => new DetailsDialog(null, model, model.Rows.First(r => r.Account.Note?.Length > 0)), "browser" => new BrowserDialog(null, model, model.Rows.First(r => r.OpensApart)), "remove" => new RemoveDialog(null, model, model.Rows.First(r => r.Account.Imported)),
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat()), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
@@ -711,6 +726,12 @@ internal static class Screenshot
             if (view.StartsWith("several-failed")) await model.Several.RefreshAsync(its.Picked);
             if (view == "several-busy") model.Several.Hold(its.Picked);
         }
+        if (view is "how-to-open" or "info" && page is SettingsPage helped)
+        {
+            if (view == "info") helped.OpenInfo("Show the pace"); else helped.ShowHowTo(HowTos.For(Place.Accounts));
+            await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+        }
+        if (view == "how-to-demo" && page is SettingsPage tries) await tries.HowToPart.TryDemoAsync();
         if (more.Contains("moving") && window is MainWindow moving) moving.Dragging.Hold(moving.PlacesNow[4], moving.PlacesNow[1], after: false);
         if (more.Contains("pages") && page is SettingsPage pages) { pages.PagesCard.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
         if (more.Contains("sizes") && page is SettingsPage sizes) { sizes.SizeAndTime.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }

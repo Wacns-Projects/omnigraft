@@ -29,7 +29,9 @@ internal sealed record EdgeRing(string Key, Provider? Provider, string Letter, s
     /// The ends of a ring look alike, so only nothing looks empty and only everything looks full.
     public double Arc => Bar is <= 0 or >= 100 ? Math.Clamp(Bar, 0, 100) : Math.Clamp(Bar, 4, 96);
     public bool HasApp => Provider is not null;
-    public string Spoken => string.Join(". ", new[] { Name, State is RingState.UsedUp ? "Used up" : "", Note.TrimEnd('.') }.Concat(Limits.Select(l => l.Spoken)).Append(Shared.TrimEnd('.')).Where(t => t.Length > 0));
+    /// Of a made-up account.
+    public bool IsDemo { get; init; }
+    public string Spoken => string.Join(". ", new[] { IsDemo ? DemoMark.Spoken : "", Name, State is RingState.UsedUp ? "Used up" : "", Note.TrimEnd('.') }.Concat(Limits.Select(l => l.Spoken)).Append(Shared.TrimEnd('.')).Where(t => t.Length > 0));
     public override string ToString() => Spoken;
 }
 
@@ -47,7 +49,8 @@ internal static class EdgeRings
     {
         var all = new List<EdgeRing>();
         foreach (var (row, shown) in MiniLimits.Rows(model)) all.Add(Of(row, shown, all.Count > 0 && all[^1].Provider != shown.Provider));
-        return all.Count > 0 ? all : [new("", null, "", null, "Nothing to show", RingState.Unknown, 0, "?", [], MiniLimits.WhyNone(model), "", false)];
+        if (all.Count == 0) all.Add(new("", null, "", null, "Nothing to show", RingState.Unknown, 0, "?", [], MiniLimits.WhyNone(model), "", false));
+        return model.Scene is null ? all : [.. all.Select(r => r with { IsDemo = true })];
     }
 
     private static EdgeRing Of(AccountRow row, MiniAccount shown, bool startsApp)

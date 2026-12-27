@@ -48,6 +48,17 @@ public static partial class Erase
         }
     }
 
+    /// Whether nobody has used OmniGraft in this folder. What erasing everything leaves behind doesn't count: the gates, and the place of the backups once it is empty.
+    /// Nor does what the installer put there, which comes before the first start.
+    public static bool IsUnused(string root) => !Directory.Exists(root) || Directory.EnumerateFileSystemEntries(root).All(e => Path.GetFileName(e).ToLowerInvariant() switch
+    {
+        ".lock" or AccountStore.OpeningLock => File.Exists(e),
+        Backups => Directory.Exists(e) && !Directory.EnumerateFileSystemEntries(e).Any(),
+        ShortCommands.ListName => ShortCommands.IsOnlyOfInstaller(e),
+        ShortCommands.FolderName => Directory.Exists(e) && Directory.EnumerateFileSystemEntries(e).All(f => Path.GetFileName(f).Equals(ShortCommands.Itself + ".exe", StringComparison.OrdinalIgnoreCase)),
+        _ => false,
+    });
+
     /// Nothing is changed. What can't be told for certain is a reason not to.
     public static EraseLook Look(AccountStore store) => Look(store, Asks.Windows());
 

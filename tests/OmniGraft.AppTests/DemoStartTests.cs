@@ -46,7 +46,7 @@ public sealed class DemoStartTests
             List<string> titles = [];
             for (var i = 0; i < 120 && !demo.HasExited && titles.Count == 0; i++) { await Task.Delay(500); titles = Titles(demo.Id); }
             Assert.True(!demo.HasExited, demo.HasExited ? $"It ended with {demo.ExitCode}. {(await problem).ReplaceLineEndings(" ")}" : "");
-            Assert.Contains("OmniGraft", titles);
+            Assert.Contains("OmniGraft demo", titles);
             await Task.Delay(3000);
             Assert.False(demo.HasExited);
         }

@@ -135,6 +135,7 @@
         <!-- With large text, many limits can be higher than the screen. The bar stands in the space at the side. -->
         <ScrollViewer x:Name="CardScroller" VerticalScrollBarVisibility="Hidden" ScrollChanged="CardScrolled" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,-14,0">
         <StackPanel Margin="0,0,14,0">
+          <local:DemoMark x:Name="DemoPart" Margin="0,0,0,8" />
           <DockPanel Margin="0,0,0,8">
             <local:AccountMark DataContext="{Binding Ring}" DockPanel.Dock="Left" Side="24" Margin="0,0,8,0" VerticalAlignment="Top" Visibility="{Binding HasApp, Converter={StaticResource Shown}}" />
             <TextBlock Text="{Binding Ring.Name}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
