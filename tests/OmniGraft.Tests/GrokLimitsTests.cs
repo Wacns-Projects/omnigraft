@@ -241,6 +241,28 @@ public sealed class GrokLimitsTests : IDisposable
         Assert.DoesNotContain("use Grok", why);
     }
 
+    [Theory]
+    [InlineData("oidc")]
+    [InlineData("external")]
+    [InlineData("api_key")]
+    public async Task A_sign_in_that_names_nobody_shows_nothing_and_never_the_figures_of_before(string mode)
+    {
+        Log(Line(Now, Weekly(30)));
+        var watch = new LimitWatch(TimeSpan.FromMinutes(5), a => Usage.ReadAsync(a, Gate, []), a => LastReading.Of(a, Gate), () => now);
+        async Task<WatchedLimits> Look() { now = now.AddMinutes(1); return (await watch.LookAsync([account])).Single(); }
+        Assert.Equal(70, (await Look()).Reading!.Limits.Single().Remaining);
+        // Nothing would tell when somebody else signs in after this one, not even within the minutes until the next look.
+        foreach (var key in new[] { Secret, Kims })
+        {
+            temp.File(new JsonObject { ["x"] = new JsonObject { ["key"] = key, ["auth_mode"] = mode } }.ToJsonString(), "home", "auth.json");
+            LogAll([.. Starts(key), Line(now, Weekly(30))]);
+            var its = await Look();
+            Assert.Null(its.Reading);
+            Assert.Contains("doesn't say whose it is", its.Problem);
+        }
+        Assert.False(Figures.AreOf(account, SignIn.Read(account), Figures.Mark(account, "you@example.com")));
+    }
+
     [Fact]
     public async Task Nothing_is_known_before_Grok_was_used_after_a_reset_or_with_a_wrong_clock()
     {

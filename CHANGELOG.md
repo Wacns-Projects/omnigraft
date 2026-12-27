@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 - The limit of Grok: what is left of the week or month, its reset and the plan, wherever limits are shown. OmniGraft reads it from what Grok has written down itself, so nobody is asked, the sign-in isn’t used, and it works offline.
 - Grok’s figures are of when you last used it, and say “As of” with the time. Old ones cause no notification, forecast or icon by the clock. Without any, the account says why and never shows zero.
-- A figure shows only when it is certainly of the sign-in that is there now. After another person signs in, close the Grok windows that were open before, open Grok again and use it once.
+- A figure shows only when it is certainly of the sign-in that is there now. After another person signs in, close the Grok windows that were open before, open Grok again and use it once. A sign-in without an email address, such as an API key, shows none.
 - `omnigraft usage` lists Grok if you have it, and `--json` then gives the time of its figures as `asOf`. `omnigraft check` says of when the figures are when they are not of just now.
 - **Tell me about Grok** under **Settings > Notifications** turns its notifications off. It shows only where Grok is.
 - Not tried with a real account of Grok yet. The limits of Kimi can’t be read yet, as the only way could end a sign-in that another Kimi uses.

@@ -170,6 +170,19 @@ public sealed class GrokLimitsModelTests
     }
 
     [Fact]
+    public async Task Figures_go_with_the_next_look_when_a_sign_in_that_names_nobody_follows()
+    {
+        var (backend, model, clock, row) = await Made(TimeSpan.Zero);
+        Assert.Equal(62, row.LowestLeft);
+        backend.Email = null;
+        // Also when nothing can be read just then, as something else has read a moment ago.
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.UsageProblems["side"] = new TooSoonException("Too soon.", clock.Now.AddSeconds(40));
+        await model.RefreshOneAsync(row);
+        Assert.False(row.HasLimits);
+    }
+
+    [Fact]
     public async Task Offline_they_are_still_read_as_nobody_is_asked()
     {
         var (backend, _, _, row) = await Made(TimeSpan.Zero, s => s.Offline = true);

@@ -31,6 +31,9 @@ public static partial class Usage
         var file = Path.Combine(home, "auth.json");
         if (KimiGrok.GrokKey(file) is null)
             throw new NotNotedException("OmniGraft doesn't know the kind of sign-in Grok has here. So it can't tell whose the figures in Grok's log are, and shows none.");
+        // An API key, for one. Figures already shown couldn't be taken away when somebody else signs in, as nothing would tell.
+        if (SignIn.Read(account).Email is null)
+            throw new NotNotedException("Grok's sign-in here doesn't say whose it is. OmniGraft couldn't tell when somebody else signs in, so it shows no figures.");
         take();
         var lines = LinesOfGrok(Path.Combine(home, "logs", "unified.jsonl"));
         var answers = Enumerable.Range(0, lines.Count).Reverse().Where(i => lines[i].Says == GrokSays && lines[i].At <= now).ToList();
