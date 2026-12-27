@@ -129,14 +129,14 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     /// updater's window, whose only button did nothing. Its messages are gone too, so MainModel.SayIfUpdateFailed has our own.
     public void InstallAfterExit()
     {
-        StopIfInUse();
+        StopIfInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared);
         manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true);
     }
 
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.
-    private void StopIfInUse()
+    internal void StopIfInUse(string folder, ConsoleHelper? helper)
     {
-        var folder = Path.Combine(AppContext.BaseDirectory, "cli");
+        using var rests = helper?.Rest();
         // First those of a person, because nothing starts the ones that stay with sessions again if there is no update then.
         // Those that asked something were handed back just now, and need a moment to end.
         if (StillInUse(process => !CommandLine.EndsWhenAsked(process), 10) is { } word) throw InTerminal(word);
