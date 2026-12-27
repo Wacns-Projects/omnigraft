@@ -1,0 +1,112 @@
+name: Tests
+
+# All tests, shared by several PCs. CI asks for them for every change, and Release once more before it publishes.
+# Git's hash of everything in the project names what was tested. When exactly the same content has passed already, that
+# counts and nothing runs again: a merge or a release often has the content of the pull request before it.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read # to look for a run that passed
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  known:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.look.outputs.name }}
+      passed: ${{ steps.look.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only runs of our own branches count, as a fork could give its files any name. Without an answer the tests run.
+      - name: Look whether this content has passed
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          name="tests-passed-$(git rev-parse 'HEAD^{tree}')"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          run=$(gh api "repos/$GH_REPO/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id][0] // empty') || run=
+          if [[ -n $run ]]; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            echo "This content passed all tests in $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$run" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+  part:
+    needs: known
+    if: needs.known.outputs.passed != 'true'
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: core 1, project: tests/OmniGraft.Tests, part: 1, of: 2 }
+          - { name: core 2, project: tests/OmniGraft.Tests, part: 2, of: 2 }
+          - { name: app 1, project: tests/OmniGraft.AppTests, part: 1, of: 5 }
+          - { name: app 2, project: tests/OmniGraft.AppTests, part: 2, of: 5 }
+          - { name: app 3, project: tests/OmniGraft.AppTests, part: 3, of: 5 }
+          - { name: app 4, project: tests/OmniGraft.AppTests, part: 4, of: 5 }
+          - { name: app 5, project: tests/OmniGraft.AppTests, part: 5, of: 5 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', '.config/dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # Everything, as a project that no test uses has to build too.
+      - name: Build
+        run: dotnet build OmniGraft.slnx -c Release
+
+      - name: Test
+        shell: pwsh
+        run: ./tools/test-part.ps1 $env:PROJECT $env:PART $env:OF
+        env:
+          PROJECT: ${{ matrix.project }}
+          PART: ${{ matrix.part }}
+          OF: ${{ matrix.of }}
+          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
+
+  # Fails unless every part passed, now or before. A part that was skipped for another reason isn't enough.
+  passed:
+    needs: [known, part]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All tests passed
+        run: |
+          [[ $PASSED == true && $PART == skipped ]] || [[ $KNOWN == success && $PART == success ]]
+          echo "$NAME" > passed.txt
+        env:
+          NAME: ${{ needs.known.outputs.name }}
+          KNOWN: ${{ needs.known.result }}
+          PASSED: ${{ needs.known.outputs.passed }}
+          PART: ${{ needs.part.result }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.part.result == 'success'
+        with:
+          name: ${{ needs.known.outputs.name }}
+          path: passed.txt
+          if-no-files-found: error
+          retention-days: 3 # Windows and .NET change on GitHub's PCs
