@@ -75,15 +75,18 @@ public static partial class Usage
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
                 throw new BusyException("Claude is getting too many usage checks. Wait a few minutes, then try again.", WaitAsked(response.Headers.RetryAfter, now));
             if (response.StatusCode == HttpStatusCode.Unauthorized) refused[token.Hash] = now;
-            var code = response.StatusCode == HttpStatusCode.Forbidden ? CodeOf(await response.Content.ReadAsStringAsync(cancel)) : null;
-            if (code == "subscription_past_due")
-                throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing.");
+            if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.PaymentRequired)
+            {
+                var (code, unpaid) = WhyRefused(await response.Content.ReadAsStringAsync(cancel));
+                if (unpaid) throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing.", code);
+                throw new RefusedException($"Claude couldn't report usage (error {(int)response.StatusCode}{(code is null ? "" : $", {code}")}). Try again later.", code);
+            }
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new GraftException(response.StatusCode switch
                 {
                     HttpStatusCode.Unauthorized when account.LimitsOnly => "Claude didn't accept the sign-in in this folder. " + UseItsTool,
                     HttpStatusCode.Unauthorized => $"Claude didn't accept {LoginOf(source)}. {Renew(source)}",
-                    var status => $"Claude couldn't report usage (error {(int)status}{(code is null ? "" : $", {code}")}). Try again later.",
+                    var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
                 });
             refused.TryRemove(token.Hash, out _);
             var body = await response.Content.ReadAsStringAsync(cancel);
@@ -99,9 +102,16 @@ public static partial class Usage
         }
     }
 
-    /// The short name Claude gives a refusal. Its sentence isn't shown, as it could name somebody.
-    private static string? CodeOf(string body) =>
-        JsonFields.Parse(body).Field("error").Field("details").Field("error_code").Text() is { Length: <= 60 } code && code.All(c => c is >= 'a' and <= 'z' or '_') ? code : null;
+    /// The short name Claude gives a refusal, else its kind. The sentence is only looked at for an unpaid bill and never shown, as it could name somebody.
+    private static (string? Code, bool Unpaid) WhyRefused(string body)
+    {
+        var error = JsonFields.Parse(body).Field("error");
+        var (reason, kind, words) = (Plain(error.Field("details").Field("error_code").Text()), Plain(error.Field("type").Text()), error.Field("message").Text() ?? "");
+        return (reason ?? kind, reason == "subscription_past_due" || kind == "billing_error"
+            || new[] { "past due", "overdue" }.Any(w => words.Contains(w, StringComparison.OrdinalIgnoreCase)));
+
+        static string? Plain(string? code) => code is { Length: > 0 and <= 60 } && code.All(c => c is >= 'a' and <= 'z' or '_') ? code : null;
+    }
 
     private const string UseItsTool = "Use the tool the folder belongs to once, then try again.";
 

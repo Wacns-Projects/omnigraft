@@ -74,6 +74,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.19 | Backup and a fresh start | Done |
 | 0.7.20 | Your numbers and your font | Done |
 | 0.7.21 | Overdue payments | Done |
+| 0.7.22 | Refused accounts left alone | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -552,6 +553,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.7.21: Overdue payments
 
 - [x] **Payment overdue**: A Claude account whose subscription hasn't been paid says so, with where to pay, instead of an error number.
+
+## 0.7.22: Refused accounts left alone
+
+- [x] **Fewer questions after a refusal**: An account whose limits a service refuses to report is asked again after 30 minutes, not two, and the reason stays in view when the service also asks for a wait.
 
 ## 0.5: Claude extras
 

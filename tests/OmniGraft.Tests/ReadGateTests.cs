@@ -209,6 +209,20 @@ public sealed class ReadGateTests : IDisposable
             Usage.ReadAsync(account, Gate(), new HttpClient(new Web(HttpStatusCode.TooManyRequests))))).Wait);
     }
 
+    [Fact]
+    public async Task ARefusalInBetweenStartsTheWaitsAfresh()
+    {
+        var account = SignedIn(60);
+        foreach (var _ in new int[3])
+        {
+            var busy = await Assert.ThrowsAsync<BusyException>(() => Usage.ReadAsync(account, Gate(), new HttpClient(new Web(HttpStatusCode.TooManyRequests))));
+            Assert.Equal(TimeSpan.FromMinutes(5), busy.Wait);
+            now += TimeSpan.FromMinutes(5);
+            Assert.Contains("403", (await Assert.ThrowsAnyAsync<GraftException>(() => Usage.ReadAsync(account, Gate(), new HttpClient(new Web(HttpStatusCode.Forbidden))))).Message);
+            now += TimeSpan.FromMinutes(1);
+        }
+    }
+
     /// Answers without sending anything.
     private sealed class Web(HttpStatusCode status) : HttpMessageHandler
     {

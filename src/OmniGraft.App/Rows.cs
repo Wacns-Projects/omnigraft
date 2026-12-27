@@ -115,6 +115,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool UsageFailed { get => usageFailed; set => Set(ref usageFailed, value); }
     /// What the last reading failed with. A reading that works ends it.
     public bool IsUnpaid { get => usageFailed && field; set; }
+    /// Why the service doesn't let its limits be read. A wait that comes after it doesn't change that.
+    public string? Refused { get => usageFailed ? field : null; set; }
     public bool Busy { get => busy; set { busy = value; Changed(""); } }
 
     /// What to expect: when a limit runs out, and resets that are saved up.

@@ -736,6 +736,56 @@ public class AppTests
     }
 
     [Fact]
+    public async Task ARefusedAccountIsNotAskedAgainSoon()
+    {
+        var (model, backend, clock) = await Loaded();
+        backend.Open.Add("work");
+        await model.PollAsync();
+        backend.UsageProblem = new UnpaidException("The payment is overdue.");
+        clock.Now += TimeSpan.FromMinutes(10);
+        await model.RefreshDueAsync();
+        var gaps = new List<int>();
+        for (var (minute, last) = (1, 0); minute <= 70; minute++)
+        {
+            backend.Reads.Clear();
+            clock.Now += TimeSpan.FromMinutes(1);
+            await model.RefreshDueAsync();
+            await model.WindowShownAsync();
+            if (backend.Reads.Contains("work")) { gaps.Add(minute - last); last = minute; }
+        }
+        Assert.Equal([30, 30], gaps);
+        // The person can still ask, as after paying.
+        backend.UsageProblem = null;
+        await model.RefreshOneAsync(Row(model, "work"));
+        Assert.False(Row(model, "work").UsageFailed);
+    }
+
+    [Fact]
+    public async Task AWaitDoesNotHideThatThePaymentIsOverdue()
+    {
+        var (model, backend, clock) = await Loaded();
+        var row = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(10);
+        backend.UsageProblem = new UnpaidException("The payment is overdue.");
+        await model.RefreshOneAsync(row);
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.UsageProblem = new BusyException("Busy.", TimeSpan.FromMinutes(20));
+        await model.RefreshOneAsync(row);
+        Assert.Equal("Payment overdue", row.Badge);
+        Assert.Contains("The payment is overdue.", row.UsageNote);
+        Assert.Contains("can ask again from", row.UsageNote);
+        Assert.DoesNotContain("too many", row.UsageNote);
+        // A second wait says it once.
+        clock.Now += TimeSpan.FromMinutes(20);
+        await model.RefreshOneAsync(row);
+        Assert.Equal(2, row.UsageNote.Split("can ask again from").Length);
+        clock.Now += TimeSpan.FromMinutes(20);
+        backend.UsageProblem = null;
+        await model.RefreshOneAsync(row);
+        Assert.NotEqual("Payment overdue", row.Badge);
+    }
+
+    [Fact]
     public async Task A_reading_that_fails_is_tried_again_sooner_and_less_often_each_time()
     {
         var (model, backend, clock) = await Loaded();

@@ -68,6 +68,12 @@ public static partial class Usage
         {
             throw new BusyException(e.Message, gate.Refused(account, e.Wait, whose, same, signIn));
         }
+        catch (RefusedException)
+        {
+            // An answer all the same. Otherwise the waits of an account that is always refused would only ever grow.
+            gate.Answered(account, whose, same, signIn);
+            throw;
+        }
     }
 
     /// Reads each account once, and gives the answer to every entry signed in to it.

@@ -38,6 +38,7 @@ public sealed class ProblemLogTests : IDisposable
     public void A_problem_has_its_kind_its_code_and_where_it_was()
     {
         Assert.StartsWith("problem: HttpRequestException 429 in ProblemLogTests.Throw < ProblemLogTests.Thrown", new LogEntry(LogEvent.Problem, Error: Thrown(new HttpRequestException("x", null, HttpStatusCode.TooManyRequests))).Text);
+        Assert.StartsWith("problem: RefusedException some_reason", new LogEntry(LogEvent.Problem, Error: Thrown(new RefusedException("x", "some_reason"))).Text);
         Assert.Equal("problem: IOException 0x80070020 from Win32Exception 5", new LogEntry(LogEvent.Problem, Error: new IOException("x", new Win32Exception(5)) { HResult = unchecked((int)0x80070020) }).Text);
     }
 
