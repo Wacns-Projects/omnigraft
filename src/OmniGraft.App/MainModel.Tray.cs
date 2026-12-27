@@ -8,6 +8,8 @@ internal sealed record TrayIcon(TrayStyle Style, string Mark, double? Shown, boo
 {
     /// Without an account there is no letter to show.
     public bool IsLogo => Mark.Length == 0;
+    /// It has a dot, as an update waits.
+    public bool HasDot { get; init; }
 }
 
 /// What the icons by the clock show.
@@ -68,8 +70,9 @@ internal sealed partial class MainModel
     private double? TrayLeftOf(AccountRow row) => !row.IsCurrent ? null : Settings.TrayLimit.Length == 0 ? row.Usable
         : row.Chosen.Where(l => l.Limit.Name == Settings.TrayLimit).Select(l => (double?)(row.Newest.Stopped is null ? l.Limit.Remaining : 0)).FirstOrDefault();
 
-    /// Never empty. The first one is always there.
-    public IReadOnlyList<TrayIcon> TrayIcons
+    /// Never empty. The first one is always there, and has the dot.
+    public IReadOnlyList<TrayIcon> TrayIcons => Icons is var icons && UpdateWaits ? [icons[0] with { HasDot = true }, .. icons.Skip(1)] : icons;
+    private IReadOnlyList<TrayIcon> Icons
     {
         get
         {

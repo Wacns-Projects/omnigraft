@@ -80,6 +80,10 @@ It downloads one by itself and installs it when you choose **Restart now**. On a
 connection it asks before downloading. You can cancel a download or skip a version beside the button,
 and choose in **Settings** how often it looks, or that it only does when you ask. Your accounts are kept.
 
+Unless the window in front shows it already, a notification offers to install it, and the icon by the clock has a small dot.
+In **Settings > Windows and updates** you can also turn on **Install updates by itself**. It is off at first.
+It then installs when no window has been open for 5 minutes and nothing runs that it would cut off.
+
 If an `omnigraft` command is running in a terminal, finish it before you update.
 
 ## Quick start
@@ -92,14 +96,19 @@ If an `omnigraft` command is running in a terminal, finish it before you update.
 
 ### The `omnigraft` command
 
-The installer does not add the command to your PATH. It is here:
+After installing, open a new terminal and type `omnigraft`. For this the installer adds one folder,
+`%USERPROFILE%\.omnigraft\short-commands`, at the end of your own PATH. OmniGraft says so the first time
+it opens. To take it out, turn off **Type omnigraft in every terminal** in **Settings > Windows and
+updates**, or run `omnigraft alias omnigraft --remove`. No update or later installation adds it again.
+It changes nothing when you already have short commands or another `omnigraft`.
+
+The portable copy adds nothing by itself. The same switch does it, or use the program directly:
 
 - Installed: `%LOCALAPPDATA%\OmniGraft\current\cli\omnigraft.exe`
 - Portable: `cli\omnigraft.exe` in the unpacked folder
 
-To type just `omnigraft`, open **…** at an account, choose **Short command and project
-folders…**, and there **Add omnigraft and this folder to my PATH**. In the same place you can
-give the account a short command such as `claude-work`, and tie project folders to it.
+To give an account a short command such as `claude-work`, or tie project folders to it, open **…** at
+the account and choose **Short command and project folders…**.
 
 ```powershell
 omnigraft add chatgpt work

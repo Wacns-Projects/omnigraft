@@ -46,6 +46,8 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     public bool CanOpenAgain => closed.Count > 0;
     public bool HasStray => stray is not null;
     public bool IsIdle => !working;
+    /// Accounts that open again once the PC is unlocked.
+    public bool HasWaiting => waiting.Count > 0;
     /// From the question whether to erase until it is over, as an account that opens then would lose its folder while it runs.
     public Func<bool> IsHeldBack { get; init; } = () => false;
 

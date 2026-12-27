@@ -1,0 +1,356 @@
+using System.Reflection;
+using OmniGraft.App;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.AppTests;
+
+/// Installing an update without asking, and everything that keeps it from that.
+public sealed class QuietUpdateTests
+{
+    public QuietUpdateTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
+    private readonly FakeBackend backend = new() { NewVersion = "9.0.0" };
+    private readonly List<string> told = [];
+    private DateTimeOffset time = AppTests.Now;
+    private int ends;
+    private bool hasWindow;
+
+    private async Task<MainModel> Start(Action<Settings>? choose = null)
+    {
+        backend.LoadSettings().InstallUpdates = true;
+        choose?.Invoke(backend.LoadSettings());
+        var model = new MainModel(backend, () => time) { HasWindow = () => hasWindow };
+        model.Alert += (title, _) => told.Add(title);
+        model.UpdateAnswered += () => { if (model.UpdateStatus.Length > 0) told.Add("said: " + model.UpdateStatus); };
+        model.ReadyToUpdate += () => ends++;
+        // As in the running app, where it waits for an update that is being prepared.
+        _ = model.Backup.IsFree;
+        await model.LoadAsync();
+        await model.CheckForUpdateAsync();
+        return model;
+    }
+
+    /// As the running app does, every minute.
+    private async Task Pass(MainModel model, int minutes)
+    {
+        for (var i = 0; i < minutes; i++, time = time.AddMinutes(1)) await model.InstallQuietlyAsync();
+    }
+
+    [Fact]
+    public async Task It_installs_when_nothing_was_open_for_a_while_and_comes_back_without_a_window()
+    {
+        var model = await Start();
+        Assert.True(model.UpdateIsReady);
+        await Pass(model, 5);
+        Assert.Equal(0, ends);
+        await Pass(model, 1);
+        Assert.Equal((1, true, false, "9.0.0", "9.0.0"), (ends, backend.Installing, backend.CameBackWithWindow, model.Settings.Installing, model.Settings.QuietTried));
+        Assert.True(backend.WasByItself);
+        // Nobody was disturbed.
+        Assert.Empty(told);
+    }
+
+    [Theory]
+    [InlineData("not chosen")]
+    [InlineData("no download")]
+    [InlineData("no checks")]
+    [InlineData("skipped")]
+    [InlineData("a window")]
+    [InlineData("a command")]
+    [InlineData("signing in")]
+    [InlineData("reading usage")]
+    [InlineData("opening an account")]
+    [InlineData("the PC is kept awake")]
+    [InlineData("work of a page")]
+    [InlineData("a dictation")]
+    [InlineData("dictated words that wait")]
+    [InlineData("a speech model being downloaded")]
+    [InlineData("a backup or a restore")]
+    [InlineData("an erase")]
+    [InlineData("work on several accounts")]
+    [InlineData("tried before")]
+    [InlineData("settings are not saved")]
+    [InlineData("a notification whose details were hidden")]
+    public async Task It_never_installs_with(string what)
+    {
+        var model = await Start(s =>
+        {
+            if (what == "not chosen") s.InstallUpdates = false;
+            if (what == "no download") s.DownloadUpdates = false;
+            if (what == "no checks") s.CheckForUpdates = false;
+            if (what == "skipped") s.SkippedVersion = "9.0.0";
+            if (what == "tried before") s.QuietTried = "9.0.0";
+        });
+        if (what == "a notification whose details were hidden") model.Withhold("Claude has finished", "Send the report");
+        if (what == "a window") hasWindow = true;
+        if (what == "a command") backend.InUse = () => true;
+        if (what == "signing in") model.AllRows.First().SigningIn = true;
+        if (what == "reading usage") model.AllRows.First().Reading = true;
+        if (what == "opening an account") model.AllRows.First().Busy = true;
+        if (what == "the PC is kept awake") model.Awake.Choice = 2;
+        if (what == "work of a page") model.Watched(0, _ => true);
+        if (what == "a dictation") model.Dictation.Example("");
+        if (what == "dictated words that wait") model.Dictation.Example("Hello.");
+        if (what == "a speech model being downloaded") model.Dictation.ExampleSetup();
+        if (what == "a backup or a restore") typeof(BackupModel).GetField("isBusy", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(model.Backup, true);
+        if (what == "an erase") typeof(BackupModel).GetProperty(nameof(BackupModel.IsErasing))!.SetValue(model.Backup, true);
+        if (what == "work on several accounts") typeof(SeveralWork).GetProperty(nameof(SeveralWork.IsIdle))!.SetValue(model.Several, false);
+        if (what == "settings are not saved") backend.SettingsProblem = new System.IO.IOException("The disk is full.");
+        await Pass(model, 60);
+        Assert.Equal((0, false), (ends, backend.Installing));
+        if (what is "not chosen" or "no download" or "tried before") Assert.NotEmpty(told);
+        else if (what != "no checks") Assert.Empty(told);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_begins_during_the_last_check_keeps_it_from_installing(bool isWindow)
+    {
+        var model = await Start();
+        var checks = backend.UpdateChecks;
+        backend.InUse = () => { if (isWindow) hasWindow = true; else model.AllRows.First().Busy = true; return false; };
+        await Pass(model, 10);
+        Assert.Equal((checks + 1, 0, false, ""), (backend.UpdateChecks, ends, backend.Installing, model.Settings.QuietTried));
+        Assert.True(model is { CanUpdate: true, OffersInstall: true });
+    }
+
+    [Fact]
+    public async Task The_time_without_a_window_begins_again_with_each_one()
+    {
+        var model = await Start();
+        await Pass(model, 4);
+        hasWindow = true;
+        await Pass(model, 1);
+        hasWindow = false;
+        await Pass(model, 5);
+        Assert.Equal(0, ends);
+        await Pass(model, 1);
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task A_version_that_fails_is_tried_once_and_told_once_and_the_next_one_is_tried()
+    {
+        backend.InstallProblem = new GraftException("The disk is full.");
+        var model = await Start();
+        await Pass(model, 200);
+        Assert.Equal((0, "", "9.0.0"), (ends, model.Settings.Installing, model.Settings.QuietTried));
+        Assert.Equal(["OmniGraft 9.0.0 couldn’t be installed by itself"], told);
+        Assert.Contains("The disk is full.", model.UpdateStatus);
+        // By hand it can still be done.
+        Assert.True(model.OffersInstall);
+
+        (backend.InstallProblem, backend.NewVersion) = (null, "9.1.0");
+        time = time.AddHours(13);
+        await model.CheckForUpdateAsync();
+        await Pass(model, 1);
+        Assert.Equal((1, "9.1.0"), (ends, model.Settings.QuietTried));
+    }
+
+    [Fact]
+    public async Task When_the_updater_fails_the_next_start_says_so_and_does_not_try_again()
+    {
+        var model = await Start(s => (s.Installing, s.QuietTried) = ("9.0.0", "9.0.0"));
+        told.Clear();
+        model.SayIfUpdateFailed(noWindow: true);
+        Assert.Equal(["OmniGraft 9.0.0 couldn’t be installed by itself"], told);
+        Assert.True(model.UpdateFailed);
+        await Pass(model, 200);
+        Assert.Equal(0, ends);
+    }
+
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, "OmniGraft was updated to ")]
+    public async Task One_that_worked_is_told_only_to_somebody_who_asked_for_it(bool byItself, string? expected)
+    {
+        var model = await Start(s => (s.Installing, s.QuietTried) = (MainModel.VersionNumber, byItself ? MainModel.VersionNumber : ""));
+        told.Clear();
+        model.SayIfUpdateFailed(noWindow: true);
+        Assert.Equal(expected is null ? [] : [expected + MainModel.VersionNumber], told);
+        Assert.Equal("", model.Settings.Installing);
+    }
+
+    [Fact]
+    public async Task A_command_that_begins_at_the_last_moment_is_no_failure_and_it_is_tried_later()
+    {
+        var model = await Start();
+        backend.InstallProblem = new StillRunsException("omnigraft");
+        await Pass(model, 10);
+        Assert.Equal((0, "", ""), (ends, model.Settings.Installing, model.Settings.QuietTried));
+        Assert.Empty(told);
+        backend.InstallProblem = null;
+        await Pass(model, 5);
+        Assert.Equal(0, ends);
+        await Pass(model, 10);
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task Without_an_answer_from_GitHub_nothing_is_installed()
+    {
+        var model = await Start();
+        backend.CheckAnswer = new();
+        backend.CheckAnswer.SetException(new NoConnectionException("GitHub couldn't be reached."));
+        await Pass(model, 30);
+        Assert.Equal((0, true), (ends, model.UpdateIsReady));
+        Assert.Empty(told);
+        backend.CheckAnswer = null;
+        await Pass(model, 15);
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task A_successor_is_downloaded_and_installed_in_its_place()
+    {
+        var model = await Start();
+        backend.NewVersion = "9.0.1";
+        await Pass(model, 30);
+        Assert.Equal((1, "9.0.1"), (ends, model.Settings.QuietTried));
+        Assert.Empty(told);
+    }
+
+    [Fact]
+    public async Task Somebody_whose_update_cannot_be_installed_for_a_day_hears_of_it()
+    {
+        backend.InUse = () => true;
+        var model = await Start();
+        model.RemindOfUpdate();
+        Assert.Empty(told);
+        time = time.AddDays(1);
+        model.RemindOfUpdate();
+        model.RemindOfUpdate();
+        Assert.Equal(["OmniGraft 9.0.0 is ready"], told);
+    }
+
+    [Fact]
+    public async Task Turning_checks_or_downloads_off_turns_it_off_without_forgetting_the_choice()
+    {
+        var model = await Start();
+        Assert.True(model.InstallsUpdates && model.CanInstallByItself);
+        model.DownloadsUpdates = false;
+        Assert.False(model.InstallsUpdates || model.CanInstallByItself);
+        model.DownloadsUpdates = true;
+        Assert.True(model.InstallsUpdates);
+        Assert.False(new Settings().InstallUpdates);
+    }
+
+    [Fact]
+    public async Task What_a_notification_left_out_is_waited_for_at_most_a_day_and_news_of_the_update_not_at_all()
+    {
+        var model = await Start();
+        model.Withhold("OmniGraft 9.0.0 is ready", "Restart OmniGraft to install it.");
+        await Pass(model, 1);
+        model.Withhold("Claude has finished", "Send the report");
+        await Pass(model, 24 * 60 - 1);
+        Assert.Equal(0, ends);
+        await Pass(model, 20);
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task NewsThatKeepsComingDoesNotKeepItFromInstalling()
+    {
+        var model = await Start();
+        for (var i = 0; i < 40; i++)
+        {
+            model.Withhold("Claude has finished", $"Report {i}");
+            await Pass(model, 30);
+        }
+        Assert.Equal(0, ends);
+        for (var i = 40; i < 52; i++)
+        {
+            model.Withhold("Claude has finished", $"Report {i}");
+            await Pass(model, 30);
+        }
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task NewsFromBeforeTheWindowWasOpenIsNotWaitedFor()
+    {
+        var model = await Start();
+        model.Withhold("Claude has finished", "Send the report");
+        await Pass(model, 10);
+        Assert.Equal(0, ends);
+        hasWindow = true;
+        await Pass(model, 2);
+        hasWindow = false;
+        await Pass(model, 20);
+        Assert.Equal(1, ends);
+    }
+
+    [Fact]
+    public async Task News_of_the_update_itself_does_not_keep_it_from_installing()
+    {
+        var model = await Start();
+        model.Withhold("OmniGraft 9.0.0 is ready", "Restart OmniGraft to install it.");
+        await Pass(model, 6);
+        Assert.Equal(1, ends);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_window_whose_agent_finished_keeps_its_mark_over_an_update(bool byItself)
+    {
+        backend.Windows["a"] = 7;
+        var model = await Start(s => (s.MarkAgents, s.InstallUpdates) = (true, byItself));
+        var home = model.AllRows.First().Account;
+        foreach (var state in new[] { AgentState.Working, AgentState.Idle })
+        {
+            backend.Sessions = _ => [new(home, "a", state, null)];
+            await model.AgentAlerts.LookAsync();
+        }
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+        if (byItself) await Pass(model, 6); else await model.UpdateAsync();
+        Assert.Equal(1, ends);
+        model.AgentAlerts.Close();
+        Assert.Empty(backend.Marks);
+
+        // The next start looks before the accounts are there, too.
+        var next = new MainModel(backend, () => time);
+        await next.AgentAlerts.LookAsync();
+        await next.LoadAsync();
+        next.SayIfUpdateFailed(noWindow: true);
+        await next.AgentAlerts.LookAsync();
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+        Assert.Empty(next.Settings.Finished);
+    }
+
+    [Fact]
+    public async Task When_nothing_is_installed_after_all_no_note_of_finished_agents_stays()
+    {
+        backend.Windows["a"] = 7;
+        var model = await Start(s => s.MarkAgents = true);
+        var home = model.AllRows.First().Account;
+        foreach (var state in new[] { AgentState.Working, AgentState.Idle })
+        {
+            backend.Sessions = _ => [new(home, "a", state, null)];
+            await model.AgentAlerts.LookAsync();
+        }
+        IReadOnlyList<string>? noted = null;
+        backend.Preparing = () => noted = model.Settings.Finished;
+        backend.InstallProblem = new StillRunsException("omnigraft");
+        await Pass(model, 10);
+        Assert.Single(noted!);
+        Assert.Empty(model.Settings.Finished);
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+    }
+
+    [Fact]
+    public async Task A_day_of_waiting_goes_on_over_a_restart()
+    {
+        backend.InUse = () => true;
+        await Start();
+        time = time.AddHours(20);
+        var next = await Start();
+        Assert.Empty(told);
+        time = time.AddHours(4);
+        next.RemindOfUpdate();
+        next.RemindOfUpdate();
+        Assert.Equal(["OmniGraft 9.0.0 is ready"], told);
+    }
+}

@@ -13,6 +13,8 @@ internal partial interface IBackend
     void SetItselfShort(bool on);
     /// Only after the person agreed.
     void AddShortsToPath();
+    /// True once after the installer made omnigraft known to terminals.
+    bool TakeShortNews();
     IReadOnlyList<ProjectFolder> Projects();
     /// The nearest tied folder at or above this one.
     ProjectFolder? ProjectAt(Provider app, string folder);
@@ -30,6 +32,9 @@ internal sealed partial class LiveBackend
     public ShortLook ItselfShort() => Shorts.LookAtItself();
     public void SetItselfShort(bool on) { if (on) Shorts.SetItself(HookProgram); else Shorts.RemoveItself(); }
     public void AddShortsToPath() => Shorts.AddToPath();
+    public bool TakeShortNews() => Shorts.TakeNews();
+    /// For the installer.
+    public void SetUpShorts() => Shorts.SetUp(HookProgram);
     public void RemoveShorts() => Shorts.RemoveAll(HookProgram);
 
     /// After an update, and for what still ran when it was taken away.

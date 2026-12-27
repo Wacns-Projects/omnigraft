@@ -54,6 +54,8 @@ internal sealed partial class MainModel
     /// Without words of its own, a text with a name in it can't be written anew.
     public void Withhold(string title, string text, Func<string>? words = null)
     {
+        // The update itself is told of again anyway.
+        if (OfferedIn(title) is null) newsSince ??= now();
         withheld.Add((now(), title, words ?? Kept(text, "This names an account, and names are hidden now.")));
         if (withheld.Count > MostWithheld) { withheld.RemoveAt(0); dropped++; }
     }
@@ -65,6 +67,7 @@ internal sealed partial class MainModel
         if (withheld.Count == 0) return;
         var (news, more, at) = (withheld.AsEnumerable().Reverse().ToList(), dropped, now());
         withheld.Clear();
+        newsSince = null;
         dropped = 0;
         // The click led to the page of the newest, where some have a place of their own.
         var there = news[0].Text() is var newest && (newest == UpdateStatus || newest == RefreshState || ShowsList && newest == ClaudeUpdates.Text) ? newest : "";

@@ -333,6 +333,25 @@ public sealed class ChatsModelTests
         Assert.Equal("", model.EmptyText);
     }
 
+    /// Its model is kept, and an update that installs by itself would wait for it for ever.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASearchEndsWithItsPage(bool isLoaded)
+    {
+        await Task.Yield();
+        var model = Model(Three(), pause: 1000);
+        if (isLoaded) await model.LoadAsync();
+        model.Search = "mid";
+        Assert.True(model.IsAtWork);
+        model.Close();
+        Assert.False(model.IsAtWork);
+        await Task.Delay(1500);
+        Assert.False(model.IsAtWork);
+        model.Search = "old";
+        Assert.False(model.IsAtWork);
+    }
+
     [Fact]
     public async Task Titles_are_found_at_once_and_the_text_after_a_pause()
     {
@@ -452,8 +471,11 @@ public sealed class ChatsModelTests
         await Until(() => model.Rows.Count == 2);
         Assert.Equal(("Also in 1 helper agent…", ""), (model.Rows[0].HelperText, model.Rows[1].HelperText));
         Assert.StartsWith("Searching helper agents: 0%. 2 conversations", model.Status);
+        // An update that installs by itself waits for it.
+        Assert.True(model.IsAtWork);
         goOn.Set();
         await searching;
+        Assert.False(model.IsAtWork);
         Assert.Equal(("Also in 2 helper agents…", "2 conversations found.", false), (model.Rows[0].HelperText, model.Status, model.CanSearchHelpers));
         Assert.EndsWith("found in 2 helper agents", model.Rows[0].Spoken);
         var (list, placeIn) = model.ListHelpers(model.Rows[0]);

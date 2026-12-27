@@ -368,4 +368,27 @@ public sealed class AgentAlertsTests
         await later.LookAsync();
         Assert.Single(told);
     }
+
+    [Fact]
+    public async Task One_that_finished_before_a_restart_is_marked_again_until_it_is_looked_at()
+    {
+        (backend.Windows["a"], backend.Windows["b"]) = (7, 8);
+        await Look(One("a", AgentState.Working), One("b", AgentState.Working));
+        await Look(One("a", AgentState.Idle), One("b", AgentState.Idle));
+        Assert.Equal(2, alerts.Unseen.Count);
+        backend.Marks.Clear();
+        List<Account> all = [];
+        var next = new AgentAlerts(backend, () => all, () => wanted, default) { UnseenBefore = alerts.Unseen };
+        // The list of accounts takes a moment.
+        backend.Sessions = _ => all.Count == 0 ? [] : [One("a", AgentState.Idle), One("b", AgentState.Working)];
+        await next.LookAsync();
+        all.Add(Home);
+        await next.LookAsync();
+        Assert.Equal(7, Assert.Single(backend.Marks).Key);
+        backend.InFront = (7, true);
+        await next.LookAsync();
+        backend.InFront = (0, true);
+        await next.LookAsync();
+        Assert.Empty(backend.Marks);
+    }
 }

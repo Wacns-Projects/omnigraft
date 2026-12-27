@@ -123,7 +123,7 @@ internal sealed class WindowKeeper
     public Func<IReadOnlyList<ScreenNow>> Screens { get; init; } = () => MainModel.Screens();
 
     /// Windows starts it with an option that says so. Somebody who starts it by hand wants to see it.
-    public static bool ShowsAtStart(bool byWindows, Settings settings) => !byWindows || settings.ShowAtSignIn;
+    public static bool ShowsAtStart(bool byWindows, Settings settings, bool noWindow = false) => !noWindow && (!byWindows || settings.ShowAtSignIn);
 
     public void Show()
     {

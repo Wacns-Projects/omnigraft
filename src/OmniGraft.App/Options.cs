@@ -8,6 +8,9 @@ namespace OmniGraft.App;
 internal sealed record Options
 {
     public bool Background { get; init; }
+    /// How it comes back after an update that was installed while no window was open. Whatever Settings say about starting with Windows. Every later version has to know it.
+    public const string WithoutWindow = "--no-window";
+    public bool NoWindow { get; init; }
     public bool Demo { get; init; }
     public string? Screenshot { get; init; }
     public string? Theme { get; init; }
@@ -45,6 +48,7 @@ internal sealed record Options
             options = args[i] switch
             {
                 "--background" => options with { Background = true },
+                WithoutWindow => options with { Background = true, NoWindow = true },
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },

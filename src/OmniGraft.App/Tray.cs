@@ -44,6 +44,7 @@ internal sealed class Tray : IDisposable
         listen(icon);
         MakeMore();
         model.UsageShown += Update;
+        model.PropertyChanged += LookForUpdate;
         model.AgentAlerts.OnScreenChanged += Update;
         icon.BalloonTipClicked += (_, _) => Follow();
         Pop = PopUp;
@@ -89,7 +90,8 @@ internal sealed class Tray : IDisposable
     {
         MakeMore();
         var wanted = model.TrayIcons;
-        icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "");
+        hasDot = model.UpdateWaits;
+        icon.Text = model.HasSeveralIcons && wanted is [{ Row: not null } first, ..] ? Hint(first, model.OnScreen, model.UpdateHint) : Hint(model.Lowest, model.OnScreen, wanted is [{ Row: not null } one] ? one.Words : "", model.UpdateHint);
         Draw(icon, wanted.FirstOrDefault());
         for (var i = 0; i < more.Length; i++)
         {
@@ -103,17 +105,17 @@ internal sealed class Tray : IDisposable
     private void Draw(Forms.NotifyIcon icon, TrayIcon? wanted)
     {
         // Only what can be seen, so that it isn't drawn again for a new text.
-        var key = (wanted is null or { IsLogo: true } ? null : wanted with { Words = "", Row = null }, TrayInk.Now, Forms.SystemInformation.SmallIconSize);
+        var key = (wanted is null or { IsLogo: true, HasDot: false } ? null : wanted with { Words = "", Row = null }, TrayInk.Now, Forms.SystemInformation.SmallIconSize);
         if (drawn.TryGetValue(icon, out var last) && last == key) return;
         var old = icon.Icon;
-        icon.Icon = key.Item1 is { } its ? TrayPicture.Draw(its, key.Now, key.SmallIconSize) : logo;
+        icon.Icon = key.Item1 is not { } its ? logo : its.IsLogo ? TrayPicture.WithDot(logo, key.Now) : TrayPicture.Draw(its, key.Now, key.SmallIconSize);
         if (old != logo) old?.Dispose();
         drawn[icon] = key;
     }
 
     /// For an icon that stands for one account: what it shows, and every limit of that account.
-    internal static string Hint(TrayIcon its, string onScreen = "") =>
-        Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + "\n" + its.Words : its.Words, its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
+    internal static string Hint(TrayIcon its, string onScreen = "", string update = "") =>
+        Fit((update.Length > 0 ? update + "\n" : "") + (onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + "\n" + its.Words : its.Words), its.Shown is null || its.Row!.Newest.Stopped is not null || its.Row.Chosen.Count < 2 ? [] : its.Row.Chosen.Select(l => $"{Wording.Capital(l.Label)}: {(its.Row.ShowsUsed ? Wording.Used(l.Limit.Remaining) : Wording.Left(l.Limit.Remaining))}"));
 
     private static string Fit(string text, IEnumerable<string> lines)
     {
@@ -127,8 +129,8 @@ internal sealed class Tray : IDisposable
     }
 
     /// Windows allows 127 characters.
-    internal static string Hint(IEnumerable<AccountRow> lowest, string onScreen = "", string shown = "") =>
-        Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) : "OmniGraft",
+    internal static string Hint(IEnumerable<AccountRow> lowest, string onScreen = "", string shown = "", string update = "") =>
+        Fit(onScreen.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(onScreen), 60) + (update.Length > 0 ? "\n" + update : "") : update.Length > 0 ? update : "OmniGraft",
             lowest.Select(r => r.TrayTextWithApp).Where(l => !shown.StartsWith(l, StringComparison.OrdinalIgnoreCase)).Prepend(shown).Where(l => l.Length > 0));
 
     public void Tell(string title, string text, string undetailed = Undetailed.Any, Func<string>? words = null) => Tell(title, text, "", null, undetailed, words);
@@ -255,8 +257,16 @@ internal sealed class Tray : IDisposable
         }
     }
 
+    /// Whether the dot is there now.
+    private bool hasDot;
+    private void LookForUpdate(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (hasDot != model.UpdateWaits) Update(); }
+
+    /// Open, so that a restart would take it from under the mouse.
+    public bool IsMenuOpen => icon.ContextMenuStrip!.Visible;
+
     public void Dispose()
     {
+        model.PropertyChanged -= LookForUpdate;
         model.UsageShown -= Update;
         icon.ContextMenuStrip?.Dispose();
         foreach (var each in more.Prepend(icon))

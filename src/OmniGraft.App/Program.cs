@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using OmniGraft.Core;
 using Velopack;
+using Velopack.Locators;
 using Forms = System.Windows.Forms;
 
 namespace OmniGraft.App;
@@ -21,7 +22,7 @@ internal static class Program
         if (Options.IsLinkMisused(args)) return Fail("This link can’t be opened.", false);
         // Setup starts the app with its own options, which end the process here.
         if (!args.Contains("--demo"))
-            VelopackApp.Build().OnBeforeUninstallFastCallback(_ => { RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
+            VelopackApp.Build().OnAfterInstallFastCallback(_ => SetUpShorts()).OnBeforeUninstallFastCallback(_ => { RemoveHooks(); RemoveShorts(); ForgetStartup(); LinkType.Remove(Environment.ProcessPath!); Shortcuts.ClearStartMenu(Environment.ProcessPath!); }).SetAutoApplyOnStartup(false).Run(); // Only when asked.
 
         Options options;
         try { options = Options.Parse(args); }
@@ -99,6 +100,10 @@ internal static class Program
         }
         try
         {
+            // Opened while an update is installed that comes back without a window: the updater would end this one, and nothing would show.
+            var returns = ComesBack.Of(AccountStore.DefaultRoot);
+            if (!options.Background && returns.Ask(ComesBack.UpdaterRuns)) return 0;
+            if (returns.Take()) options = options with { Background = false, NoWindow = false };
             // Before anything reads the settings or the accounts.
             var began = new Backups(new AccountStore(AccountStore.DefaultRoot)).Start();
             var backend = new LiveBackend();
@@ -147,6 +152,16 @@ internal static class Program
     private static void RemoveShorts()
     {
         try { new LiveBackend().RemoveShorts(); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        // It can have been installed before there was an OMNIGRAFT_HOME.
+        try { ShortCommands.RemoveFromUsualFolder(new LiveBackend().HookProgram); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+    }
+
+    /// Only after installing. An update never does this, and nobody has to have the command: Settings add it as well.
+    private static void SetUpShorts()
+    {
+        try { new LiveBackend().SetUpShorts(); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
     }
 
@@ -228,7 +243,7 @@ internal static class Program
             TaskScheduler.UnobservedTaskException += (_, e) => model.Log(new(LogEvent.Crash, Error: e.Exception.InnerException));
             app.Exit += (_, _) => model.EndLog();
         }
-        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, shown, pipe, options.Link, answered, began));
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began));
         return app.Run();
     }
 }
@@ -253,7 +268,7 @@ internal sealed class Session
     private AskWindow? question;
     private string? asksAt, saysAt;
 
-    public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null)
+    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null)
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = Quit, ComeForward = Show };
@@ -301,10 +316,17 @@ internal sealed class Session
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
         model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
+        model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel);
+        // The demo has no installation, and asking for it would be an error.
+        var known = VelopackLocator.IsCurrentSet ? VelopackLocator.Current.AppUserModelId : null;
+        var updates = new UpdateNotice(model, Show, (xml, answer, values) => known is { Length: > 0 } ? Toast.Show(known, xml, answer, values) : null, act => app.Dispatcher.BeginInvoke(act)) { SeesIt = () => window.ShowsUpdate(WindowFamily.InFront()) };
+        app.Exit += (_, _) => updates.Dispose();
+        if (known is { Length: > 0 }) Toast.Clear(known);
         // What it is about is on that page. An update is told on every page.
         model.Alert += (title, text) =>
         {
             var about = model.AlertIsAbout;
+            if (updates.Offer(title, text, model.Heard(model.LimitSoundPath))) return;
             tray.Tell(title, text, model.LimitSoundPath, () => { ShowFor(about); window.ShowPage(about); }, model.AlertUndetailed, model.AlertWords);
         };
         Every(TimeSpan.FromSeconds(15), () => { model.TellHeld(); return Task.CompletedTask; });
@@ -339,6 +361,8 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), model.KeepOldChatsAsync);
         Every(TimeSpan.FromMinutes(1), model.Backup.DailyAsync);
         Every(TimeSpan.FromMinutes(1), () => model.CheckForUpdateAsync());
+        Every(TimeSpan.FromMinutes(1), model.InstallQuietlyAsync);
+        Every(TimeSpan.FromMinutes(1), () => { model.RemindOfUpdate(); return Task.CompletedTask; });
         Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
         // Countdowns and "runs out about" move on by themselves. So does the taskbar's colour.
         Every(TimeSpan.FromMinutes(1), () => { model.ShowUsage(); return Task.CompletedTask; });
@@ -358,7 +382,7 @@ internal sealed class Session
 
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(() => ShowWhenAsked(answered)), null, Timeout.Infinite, executeOnlyOnce: false);
-        if (WindowKeeper.ShowsAtStart(background, model.Settings)) Show();
+        if (WindowKeeper.ShowsAtStart(background, model.Settings, noWindow)) Show();
         Every(TimeSpan.FromMinutes(1), () => { keeper.LookForIcon(); return Task.CompletedTask; });
         MiniWindow.Follow(model, () => quitting, row =>
         {
@@ -368,7 +392,7 @@ internal sealed class Session
             window.Accounts.Pane.TakeKeyboard();
         }, () => { Show(); window.ShowMiniSettings(); });
         loaded = model.LoadAsync();
-        _ = Start();
+        _ = Start(noWindow);
         if (began is not null) _ = TellAsync(began);
         if (pipe is not null)
         {
@@ -411,10 +435,11 @@ internal sealed class Session
 
     private void ShowAccounts() { Show(); window.GoTo(Place.Accounts); }
 
-    private async Task Start()
+    private async Task Start(bool noWindow)
     {
         await loaded;
-        model.SayIfUpdateFailed();
+        model.SayIfUpdateFailed(noWindow);
+        _ = model.TellOfCommandAsync();
         if (asksAt is not null) _ = model.Asks.StartAsync(asksAt, saysAt);
         model.StayAwake();
         await Task.WhenAll(model.PollAsync(), Watching ? model.WindowShownAsync() : Task.CompletedTask, LookForFaults(), model.RefreshDueAsync(), model.CheckForUpdateAsync());

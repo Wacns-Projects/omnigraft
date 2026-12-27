@@ -55,11 +55,11 @@ internal sealed partial class MainModel
 
     /// Before every install, as it can be withdrawn, replaced or have a successor since the last check. The person agreed to this
     /// version only, so another one waits for them to choose it.
-    private async Task<bool> IsStillOfferedAsync(string version)
+    private async Task<bool> IsStillOfferedAsync(string version, bool says = true, Action? changed = null)
     {
         UpdateOffer = "Checking for updates…";
-        try { if (!await TakeAnswerAsync(await Task.Run(backend.FindUpdate))) { SayNotOffered(); return false; } }
-        catch (NoConnectionException) when (UpdateIsReady)
+        try { if (!await TakeAnswerAsync(await Task.Run(backend.FindUpdate))) { changed?.Invoke(); if (says) SayNotOffered(); return false; } }
+        catch (NoConnectionException) when (says && UpdateIsReady)
         {
             // What is here and as it was offered last needs no connection.
             if (await Task.Run(backend.HasUpdate)) return true;
@@ -67,8 +67,10 @@ internal sealed partial class MainModel
             throw;
         }
         if (newVersion == version) return true;
+        if (!says) return false;
         // They know of it.
         told = (newVersion!, true);
+        changed?.Invoke();
         SayUpdate(System.Version.Parse(newVersion!) > System.Version.Parse(version) ? $"OmniGraft {newVersion} is out by now."
             : $"OmniGraft {version} was withdrawn. OmniGraft {newVersion} is available.");
         return false;
@@ -81,9 +83,12 @@ internal sealed partial class MainModel
     {
         Quiet.Drop(AvailableTitle(version), ReadyTitle(version));
         withheld.RemoveAll(w => w.Title == AvailableTitle(version) || w.Title == ReadyTitle(version));
+        if (Settings.RemindOf == version) ForgetReminder();
     }
 
     public bool IsDownloading => download is not null;
+    /// The percentage of the download that runs.
+    public int Downloaded { get; private set; }
     public bool CanCancelDownload => download is { IsCancellationRequested: false };
     /// Something to install or to skip, and not on its way.
     public bool OffersInstall => OffersUpdate && !IsDownloading;
@@ -100,11 +105,16 @@ internal sealed partial class MainModel
     /// The person cancelled it. It can also have come to its end just before.
     private void DownloadStopped(string version)
     {
+        readyVersion = null;
         backend.DropUpdate();
-        stopped = version;
-        // They know of it.
-        told = (version, true);
         UpdateOffer = Offered(version);
+        SayStopped(version);
+    }
+
+    private void SayStopped(string version)
+    {
+        // They know of it.
+        (stopped, told) = (version, (version, true));
         SayUpdate($"Download cancelled. OmniGraft {version} is still available.");
     }
 

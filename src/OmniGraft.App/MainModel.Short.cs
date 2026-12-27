@@ -12,6 +12,14 @@ internal sealed partial class MainModel
     public Task<ShortLook> ItselfShortAsync() => Task.Run(backend.ItselfShort);
     public Task<string?> SetItselfShortAsync(bool on) => TryAsync(() => backend.SetItselfShort(on), "The word omnigraft couldn’t be changed.");
     public Task<string?> AddShortsToPathAsync() => TryAsync(backend.AddShortsToPath, "The PATH couldn’t be changed.");
+    /// The installer changed something for the person without asking, so it is said once, with the place to undo it.
+    public async Task TellOfCommandAsync()
+    {
+        try { if (!await Task.Run(backend.TakeShortNews)) return; }
+        catch (Exception e) when (e is not OutOfMemoryException) { return; }
+        Say("You can type omnigraft in every new terminal. The installer added its folder to your PATH. To take it out, turn it off in Settings, under Windows and updates.");
+    }
+
     /// With the names of the other accounts that it was tied to until now.
     public async Task<(string? Problem, IReadOnlyList<string> From)> TieProjectAsync(AccountRow row, string folder)
     {

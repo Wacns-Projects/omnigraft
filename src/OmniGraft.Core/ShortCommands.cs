@@ -38,6 +38,10 @@ public sealed class ShortCommands(AccountStore store)
         public IReadOnlyList<Moved> Aside { get; init; } = [];
         public IReadOnlyList<MadeFrom> Programs { get; init; } = [];
         public string? Program { get; init; }
+        /// The person doesn't want omnigraft in terminals, so the installer doesn't make it known again.
+        public bool IsUnwanted { get; init; }
+        /// The installer made it known, and the window hasn't said so yet.
+        public bool IsNews { get; init; }
         public Saved Without(Entry entry) => this with { Commands = [.. Commands.Where(e => e != entry)] };
     }
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -209,6 +213,7 @@ public sealed class ShortCommands(AccountStore store)
     {
         var saved = Read();
         if (OtherItself(saved, Searched) is { } file) throw new GraftException($"Terminals find omnigraft already: {file}. Nothing was changed.");
+        saved = saved with { IsUnwanted = false };
         Make(saved, new("", "", default, Itself, ""), e => e.IsItself, program);
         return true;
     });
@@ -359,7 +364,28 @@ public sealed class ShortCommands(AccountStore store)
     public string? RemoveWord(string word) => store.Alone(() => Remove(Read(), e => !e.IsItself && e.Word.Equals(word.Trim(), StringComparison.OrdinalIgnoreCase)));
 
     /// Says whether there was one.
-    public bool RemoveItself() => store.Alone(() => Remove(Read(), e => e.IsItself)) is not null;
+    public bool RemoveItself() => store.Alone(() => Remove(Read() with { IsUnwanted = true, IsNews = false }, e => e.IsItself)) is not null;
+
+    /// Only by the installer, which asks nobody. Says whether it made omnigraft known. It never does so against the person, who may have taken it away before or keeps
+    /// the folder of their short commands out of the PATH, nor beside another omnigraft.
+    public bool SetUp(string program)
+    {
+        if (store.UserPath is null || !store.Alone(() => Read() is { IsUnwanted: false, Commands.Count: 0 } saved && OtherItself(saved, Searched) is null)) return false;
+        SetItself(program);
+        try { AddToPath(); }
+        // A word that no terminal finds would look like the choice of a person.
+        catch { store.Alone(() => Remove(Read(), e => e.IsItself)); throw; }
+        store.Alone(() => { Write(Read() with { IsNews = true }); return true; });
+        return true;
+    }
+
+    /// True once after the installer made omnigraft known, for the window to say it.
+    public bool TakeNews() => File.Exists(Place) && store.Alone(() =>
+    {
+        if (Read() is not { IsNews: true } saved) return false;
+        Write(saved with { IsNews = false });
+        return true;
+    });
 
     private string? Remove(Saved saved, Func<Entry, bool> which)
     {
@@ -488,18 +514,35 @@ public sealed class ShortCommands(AccountStore store)
     /// Before OmniGraft is uninstalled. Only what runs now is left, beside our folder, and the list still knows it for the next installation.
     /// Words that another copy of OmniGraft made from its own program stay with it.
     /// <param name="program">The omnigraft.exe that goes.</param>
-    public void RemoveAll(string program)
+    public void RemoveAll(string program) => RemoveAll(program, onlyIts: false);
+
+    /// The same in the folder that OmniGraft usually has, for one that is uninstalled with a folder of its own: before that was chosen, the installer may have made omnigraft known from there.
+    /// Only words made from this very program go, as another copy can use that folder.
+    public static void RemoveFromUsualFolder(string program)
+    {
+        if (Files.Same(AccountStore.DefaultRoot, AccountStore.UsualRoot)) return;
+        new ShortCommands(new AccountStore(AccountStore.UsualRoot) { UserPath = WindowsPath.For(null) }).RemoveMadeFrom(program);
+    }
+
+    internal void RemoveMadeFrom(string program) => RemoveAll(program, onlyIts: true);
+
+    private void RemoveAll(string program, bool onlyIts)
     {
         if (!File.Exists(Place) && !Directory.Exists(Folder)) return;
         store.Alone(() =>
         {
             Saved saved;
             try { saved = Read(); }
-            catch (GraftException) { RemoveUnlisted(program); return true; }
-            var hasOther = saved.Program is { } its && !Files.Same(its, program) && File.Exists(its);
+            // Whose words those are can't be told then.
+            catch (GraftException) { if (!onlyIts) RemoveUnlisted(program); return true; }
+            var hasOther = onlyIts ? saved.Program is not { } made || !Files.Same(made, program) : saved.Program is { } its && !Files.Same(its, program) && File.Exists(its);
             if (!hasOther) saved = Know(saved, program);
             var id = IdOf(program);
             bool Goes(string word) => !hasOther || id is { Length: > 0 } && IdOf(FileOf(word)) == id;
+            if (onlyIts && hasOther && !saved.Commands.Any(e => Goes(e.Word))) return true;
+            // Taken out by hand, or never wanted there. Who said no to omnigraft before can have the folder in the PATH for another word, and still means it.
+            if (saved.Commands.Count > 0 && store.UserPath is { } path) Try(() => saved = saved with { IsUnwanted = saved.IsUnwanted || !PathText.Has(path.Searched, Folder) });
+            saved = saved with { IsNews = false };
             foreach (var entry in saved.Commands.Where(e => Goes(e.Word))) Try(() => Write(saved = Take(saved, entry).Without(entry)));
             // After the list was moved aside, some of our files aren't in it.
             foreach (var word in Unlisted(saved, id).Where(Goes)) Try(() => saved = Take(saved, new("", "", default, word, id ?? "")));

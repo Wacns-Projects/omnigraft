@@ -17,9 +17,15 @@ against `SHA256SUMS.txt` from the same release before you run it.
 
 ## "omnigraft" is not recognised
 
-The installer does not add the command to your PATH. See
-[The omnigraft command](../README.md#the-omnigraft-command). Open a new terminal
-after you change PATH.
+Open a new terminal first: one that was open while you installed doesn't know the command yet.
+
+Then look at **Settings > Windows and updates > Type omnigraft in every terminal**, and turn it on.
+It is off when OmniGraft was installed before version 0.7.23 and only updated since, for the portable copy, after you took the command away, and when you had short commands
+before you installed it. If another `omnigraft` is in the way, it is named there. See
+[The omnigraft command](../README.md#the-omnigraft-command).
+
+With `OMNIGRAFT_HOME`, OmniGraft leaves your PATH alone and the switch is off. Add the folder that is named there to
+your PATH yourself.
 
 If typing `omnigraft` opens the desktop window, PATH points at the main folder.
 Change it to the `cli` folder inside.

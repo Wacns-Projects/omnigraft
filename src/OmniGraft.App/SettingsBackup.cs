@@ -59,11 +59,12 @@ internal static partial class SettingsBackup
         new("WindowOnTop", "Windows and updates", "Keep the window above others"), new("OutOfTaskbar", "Windows and updates", "Leave the window out of the taskbar"), new("OpenOn", "Windows and updates", "Screen the window opens on", _ => "", Travels: false), new("ClickOpensWindow", "Windows and updates", "A click on the icon opens the window"),
         new("OpenKey", "Windows and updates", "Shortcut key to show OmniGraft", Key), new("UsageKey", "Windows and updates", "Shortcut key to show usage", Key), new("Keys", "Windows and updates", "Keyboard shortcuts"),
         new("CheckForUpdates", "Windows and updates", "Check for updates automatically"), new("UpdatesEvery", "Windows and updates", "Check for updates", Days), new("DownloadUpdates", "Windows and updates", "Download updates by itself"),
+        new("InstallUpdates", "Windows and updates", "Install updates by itself", Travels: false),
         new("LogDetail", "Help and about", "What goes into the log", v => MainModel.LogChoices.First(c => c.Value.Equals(v)).Text),
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = ["Held", "Alerted", "BudgetTold", "Installing", "NewsSeen", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
+    internal static readonly IReadOnlyList<string> Notes = ["Held", "Alerted", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
 
     private static string Tray(object? value) => value switch { "" => "The logo", Settings.LowestLimit => "The lowest limit", Settings.SeveralAccounts => "Several accounts", _ => "One account" };
 

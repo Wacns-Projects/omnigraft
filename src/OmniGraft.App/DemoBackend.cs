@@ -423,7 +423,9 @@ internal partial class DemoBackend : IBackend
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) { progress(42); return Task.Delay(Timeout.Infinite, cancel); }
     public bool HasUpdate() => false;
     public void DropUpdate() { }
-    public void InstallUpdateAfterExit() { }
+    public bool IsCommandInUse => false;
+    public bool TakeShortNews() => false;
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false) { }
 
     private Account Insert(Account account) { lock (gate) accounts.Add(account); return account; }
 
