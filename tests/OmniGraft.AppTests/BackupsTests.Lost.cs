@@ -66,7 +66,8 @@ public sealed partial class BackupsTests
             Assert.ThrowsAny<GraftException>(() => Its.SaveDaily());
         }
         Assert.Equal(good, Its.Made().Single(m => m.IsLastGood).File);
-        // Said once.
+        // Said once, by a start: nobody sees the daily look.
+        if (!atStart) Assert.Contains("accounts.json was missing", Its.Start()!.Text);
         Assert.Null(Its.Start());
         for (var day = 0; day < Backups.Most + 3; day++)
         {
@@ -75,6 +76,91 @@ public sealed partial class BackupsTests
             Its.SaveDaily();
         }
         Assert.Contains(Its.Made(), m => m.File == good);
+    }
+
+    [Theory]
+    [InlineData("settings.json", 0)]
+    [InlineData("accounts.json", 0)]
+    [InlineData("tags.json", 0)]
+    // OmniGraft stays open for days, and saves the poorer state meanwhile.
+    [InlineData("settings.json", 3)]
+    [InlineData("tags.json", 3)]
+    public void What_the_daily_look_found_is_still_said_by_the_next_start(string file, int days)
+    {
+        Make("work");
+        store.Describe(Provider.Claude, "work", "a", null, false, null, ["b"]);
+        Set(s => s.Theme = Theme.Dark);
+        Its.SaveDaily();
+        var good = Its.Made()[0].File;
+        File.Delete(In(file));
+        now = now.AddDays(1);
+        Assert.ThrowsAny<GraftException>(() => Its.SaveDaily());
+        for (var day = 0; day < days; day++)
+        {
+            now = now.AddDays(1);
+            Set(s => s.Rings = !s.Rings);
+            Its.SaveDaily();
+        }
+        var said = Its.Start()!;
+        Assert.True(said.Failed);
+        Assert.Contains(file, said.Text);
+        Assert.Contains("missing", said.Text);
+        Assert.Contains("last backup from before", said.Text);
+        Assert.Equal(good, Its.Made().Single(m => m.IsLastGood).File);
+        Assert.Null(Its.Start());
+    }
+
+    [Theory]
+    [InlineData("settings.json")]
+    [InlineData("accounts.json")]
+    public void A_file_that_was_put_back_and_is_lost_again_is_said_again(string file)
+    {
+        Make("work");
+        Set(s => s.Theme = Theme.Dark);
+        Its.SaveDaily();
+        var (good, was) = (Its.Made()[0].File, File.ReadAllBytes(In(file)));
+        for (var time = 0; time < 2; time++)
+        {
+            now = now.AddDays(1);
+            File.Delete(In(file));
+            Assert.Contains($"{file} is missing", Its.Start()?.Text);
+            Assert.Null(Its.Start());
+            File.WriteAllBytes(In(file), was);
+            Assert.Null(Its.Start());
+            now = now.AddDays(1);
+            Its.SaveDaily();
+            Assert.Equal(good, Assert.Single(Its.Made(), m => m.IsLastGood).File);
+        }
+    }
+
+    /// Then nothing is wrong any more.
+    [Fact]
+    public void A_file_that_was_put_back_before_the_next_start_is_not_said()
+    {
+        Make("work");
+        Its.SaveDaily();
+        var was = File.ReadAllBytes(In("accounts.json"));
+        File.Delete(In("accounts.json"));
+        now = now.AddDays(1);
+        Assert.ThrowsAny<GraftException>(() => Its.SaveDaily());
+        File.WriteAllBytes(In("accounts.json"), was);
+        Assert.Null(Its.Start());
+    }
+
+    /// It has no word on what a start has said.
+    [Fact]
+    public void The_note_of_0_7_19_is_still_read()
+    {
+        Make("work");
+        Its.SaveDaily();
+        var good = Its.Made()[0].File;
+        File.Delete(In("accounts.json"));
+        File.WriteAllText(In("backups", "found damaged.json"), $$"""{"At":"{{now.AddHours(1):O}}","Files":["accounts.json"],"LastGood":"{{Path.GetFileName(good)}}"}""");
+        Assert.Equal(good, Its.Made().Single(m => m.IsLastGood).File);
+        now = now.AddDays(1);
+        Assert.Contains("accounts.json is missing", Its.Start()?.Text);
+        Assert.Null(Its.Start());
+        Assert.Equal(good, Its.Made().Single(m => m.IsLastGood).File);
     }
 
     [Fact]

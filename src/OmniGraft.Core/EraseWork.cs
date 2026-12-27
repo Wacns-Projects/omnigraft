@@ -19,7 +19,11 @@ public sealed class EraseWork
 {
     private sealed record Link(string From, string To);
     /// Account is null for the folder of a removed one, and Folder for an account without a folder of ours. The list doesn't save the last three with the account.
-    private sealed record Hand(Account? Account, string? MoreTags, string? Initials, string? Colour, int At, string? Folder, string? Aside, IReadOnlyList<Link> Links);
+    private sealed record Hand(Account? Account, string? MoreTags, string? Initials, string? Colour, int At, string? Folder, string? Aside, IReadOnlyList<Link> Links)
+    {
+        /// Where the data of the account was before its folder got a free name. What is tied to the account names that.
+        public string? Was { get; init; }
+    }
     private sealed record Note(int Accounts, int GoneAccounts, int Folders, int GoneFolders, Hand? InHand)
     {
         /// Nothing goes any more, and only the one in hand is still to be put back.
@@ -199,7 +203,7 @@ public sealed class EraseWork
                     if (free != folder)
                     {
                         string? Moved(string? place) => place is not null && Files.IsInside(place, folder) ? Path.Combine(free, Path.GetRelativePath(folder, place)) : place;
-                        its = its with { InHand = hand = hand with { Folder = free, Account = hand.Account is { } old ? old with { DataDir = Moved(old.DataDir), HomeDir = Moved(old.HomeDir) } : null } };
+                        its = its with { InHand = hand = hand with { Folder = free, Account = hand.Account is { } old ? old with { DataDir = Moved(old.DataDir), HomeDir = Moved(old.HomeDir) } : null, Was = hand.Was ?? hand.Account?.DataDir } };
                         Files.WriteAtomic(file, JsonSerializer.Serialize(its));
                     }
                     Files.Move(aside, free);
@@ -213,7 +217,7 @@ public sealed class EraseWork
                 }
                 var account = hand.Account is { } was ? was with { MoreTags = hand.MoreTags, Initials = hand.Initials, Colour = hand.Colour } : null;
                 var isListed = account is not null && store.IsListed(account);
-                if (isBack && account is not null && !isListed && hand.Folder is not null) renamed = store.PutBack(account, hand.At) is var back && back.Name != account.Name ? back : null;
+                if (isBack && account is not null && !isListed && hand.Folder is not null) renamed = store.PutBack(account, hand.At, hand.Was) is var back && back.Name != account.Name ? back : null;
                 else if (account is not null && !isListed) its = its with { GoneAccounts = its.GoneAccounts + 1 };
                 else if (account is null && !isBack) its = its with { GoneFolders = its.GoneFolders + 1 };
                 its = its with { InHand = null };

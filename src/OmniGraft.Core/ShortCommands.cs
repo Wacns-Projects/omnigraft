@@ -543,6 +543,17 @@ public sealed class ShortCommands(AccountStore store)
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// The folder of the account has another name. By the store, which has its turn already.
+    internal void Follow(Account account, string was)
+    {
+        try
+        {
+            var (saved, before) = (Read(), account with { DataDir = was });
+            if (saved.Commands.Any(e => e.Is(before))) Write(saved with { Commands = [.. saved.Commands.Select(e => e.Is(before) ? e with { Account = account.DataDir ?? "" } : e)] });
+        }
+        catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { }
+    }
+
     /// The word a program was started by, or null for omnigraft itself.
     public static string? CalledBy(string? program) => program is not null && Path.GetFileName(Path.GetDirectoryName(program)) is { } folder && folder.Equals(FolderName, StringComparison.OrdinalIgnoreCase)
         && Path.GetFileNameWithoutExtension(program) is var word && !word.Equals(Itself, StringComparison.OrdinalIgnoreCase) ? word : null;

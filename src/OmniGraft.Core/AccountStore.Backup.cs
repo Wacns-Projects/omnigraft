@@ -305,13 +305,15 @@ public sealed partial class AccountStore
     }
 
     /// Where it was, after its folder couldn't be erased. Under another name when a new account has its own by now.
-    internal Account PutBack(Account account, int at) => Locked(list =>
+    /// <param name="was">Where its data was, when its folder has another name by now.</param>
+    internal Account PutBack(Account account, int at, string? was = null) => Locked(list =>
     {
         var name = account.Name;
         for (var n = 2; list.Any(a => a.Provider == account.Provider && Named(a, name)); n++) name = $"{(account.Name.Length > 36 ? account.Name[..36] : account.Name)}-{n}";
         var its = name == account.Name ? account : account with { Name = name, NameFromEmail = false };
         list.Insert(Math.Clamp(at, 0, list.Count), its);
-        if (its.Name != account.Name) new ProjectFolders(this).Renamed(its);
+        if (its.Name != account.Name || was is not null) new ProjectFolders(this).Renamed(its, was);
+        if (was is not null) new ShortCommands(this).Follow(its, was);
         return its;
     });
 }

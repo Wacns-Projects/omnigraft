@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using OmniGraft.Core;
 using Xunit;
 
@@ -62,6 +63,31 @@ public sealed partial class BackupTests
         Assert.Equal(its.Created, The("work-2").Created);
         Assert.True(File.Exists(Path.Combine(The("work-2").HomeDir!, "a.txt")));
         BackupFile.Save(temp.At("a.omnigraft-backup"), With(store.ForBackup()));
+    }
+
+    /// They are found by the folder of the account, which is another one then.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Project_folders_and_short_commands_follow_an_account_to_its_free_folder(bool wasCutOff)
+    {
+        Fill();
+        var (its, project) = (The("work"), temp.Folder("project"));
+        new ProjectFolders(store).Tie(its, project);
+        File.WriteAllText(Path.Combine(store.Root, "short-commands.json"), new JsonObject { ["Commands"] = new JsonArray(new JsonObject
+            { ["App"] = "claude", ["Account"] = its.DataDir, ["Created"] = its.Created, ["Word"] = "claude-work", ["File"] = "1-2" }) }.ToJsonString());
+        FileStream? held = null;
+        var work = Work(bin: f => { held = new(Path.Combine(f, "home", "a.txt"), FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete); throw new GraftException("no"); });
+        Assert.Throws<GraftException>(() => work.One(its));
+        work.Over();
+        store.Add(Provider.Claude, "work");
+        // The start gets as far as the free name, and no further while the folder is held.
+        if (wasCutOff) Assert.NotNull(EraseWork.Mend(store)!.Problem);
+        held!.Dispose();
+        Assert.Null(EraseWork.Mend(store)!.Problem);
+        var back = The("work-2");
+        Assert.Equal(("work-2", back.DataDir), (new ProjectFolders(store).At(Provider.Claude, project)!.Account?.Name, new ProjectFolders(store).At(Provider.Claude, project)!.Account?.DataDir));
+        Assert.Equal(("claude-work", "work-2"), (Assert.Single(new ShortCommands(store).All()).Word, new ShortCommands(store).All()[0].Account?.Name));
     }
 
     /// Its folder went, and the one that has its name by now is of somebody else.
