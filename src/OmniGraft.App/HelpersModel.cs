@@ -21,7 +21,7 @@ internal sealed class HelperRow(Chat chat, string heading, Func<string> time, bo
 
     public void Show(HelperUse? use)
     {
-        used = use is null ? "tokens not recorded" : $"{TokensModel.ModelOf(use.Model)} · {Wording.Tokens(use.Tokens)} tokens";
+        used = use is null ? "tokens not recorded" : $"{TokensModel.ModelOf(use.Model)} · {Wording.Tokens(use.Tokens)}{(use.IsLow ? "+" : "")} tokens";
         Changed("");
     }
 
@@ -62,12 +62,13 @@ internal sealed class HelpersModel : Observable
             var (many, done) = (shown.Count == 1 ? "1 helper agent" : $"{Numbers.Count(shown.Count)} helper agents", Rows.Count(r => uses.ContainsKey(r.Key)));
             if (done < shown.Count) return $"Counted {Numbers.Count(done)} of {many}.";
             var tokens = Rows.Sum(r => uses[r.Key]?.Tokens ?? 0);
-            return tokens > 0 ? $"{many}, {Wording.Tokens(tokens)} tokens in all." : $"{many}.";
+            return tokens > 0 ? $"{many}, {Wording.Tokens(tokens)}{(Rows.Any(r => uses[r.Key]?.IsLow == true) ? "+" : "")} tokens in all." : $"{many}.";
         }
     }
 
     public string Note => "All replies are added up, with what was read from the cache. "
-        + (all.Any(h => h.Home.Provider == Provider.Claude) ? "Claude Code itself shows only the size of the last reply, so its number is smaller. " : "") + "The conversation’s own tokens aren’t in this.";
+        + (all.Any(h => h.Home.Provider == Provider.Claude) ? "Claude Code itself shows only the size of the last reply, so its number is smaller. " : "") + "The conversation’s own tokens aren’t in this."
+        + (Rows.Any(r => uses.GetValueOrDefault(r.Key)?.IsLow == true) ? $" + means that {TokensModel.TooLow}." : "");
 
     public void ShowAll() { shown = all; MakeRows(); Changed(""); }
 
@@ -120,7 +121,7 @@ internal sealed class HelpersModel : Observable
                     // More are shown by now, in rows of their own.
                     if (!Rows.Contains(rows[key])) Rows.FirstOrDefault(r => r.Key == key)?.Show(one.Use);
                 }
-                if (any) Changed(nameof(Status));
+                if (any) { Changed(nameof(Status)); Changed(nameof(Note)); }
                 if (over) break;
                 // All that came meanwhile at once, or many answers would keep the window busy.
                 await Task.WhenAny(work, Task.Delay(100, cancel));

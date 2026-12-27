@@ -10,8 +10,9 @@ public sealed record Price(double Input, double CacheRead, double CacheWrite, do
 public static partial class Prices
 {
     /// When the lists below were read:
-    /// platform.claude.com/docs/en/about-claude/pricing and developers.openai.com/api/docs/pricing.
-    public static readonly DateOnly Checked = new(2026, 12, 22);
+    /// platform.claude.com/docs/en/about-claude/pricing, developers.openai.com/api/docs/pricing,
+    /// platform.kimi.ai/docs/pricing/chat and docs.grok.com/docs/models.
+    public static readonly DateOnly Checked = new(2026, 12, 27);
 
     private static readonly Dictionary<string, Price> List = new()
     {
@@ -57,6 +58,27 @@ public static partial class Prices
         ["gpt-5.3-codex"] = Flat(1.75, 0.175, 14),
         ["gpt-5.2"] = Flat(1.75, 0.175, 14),
         ["gpt-5.1"] = Flat(1.25, 0.125, 10),
+
+        ["kimi-k3.2-flash"] = Kimi(0.30, 0.006, 1.20),
+        ["kimi-k3.1-pro"] = Kimi(2, 0.20, 10),
+        ["kimi-k3.1-pro-highspeed"] = Kimi(4, 0.20, 20),
+        ["kimi-k3"] = Kimi(3, 0.30, 15),
+        ["kimi-k2.7-code"] = Flat(0.95, 0.19, 4),
+        ["kimi-k2.7-code-highspeed"] = Flat(1.90, 0.38, 8),
+        ["kimi-k2.6"] = Flat(0.95, 0.16, 4),
+        // The same models as Kimi Code names them. Its other names stand for a model that changes, or are in no list.
+        ["kimi-code/k3.2-flash"] = Kimi(0.30, 0.006, 1.20),
+        ["kimi-code/k3.1-pro"] = Kimi(2, 0.20, 10),
+        ["kimi-code/k3.1-pro-highspeed"] = Kimi(4, 0.20, 20),
+        ["kimi-code/k3"] = Kimi(3, 0.30, 15),
+
+        ["grok-4.7"] = Grok(2, 0.50, 6),
+        ["grok-4.6"] = Grok(2, 0.50, 6),
+        ["grok-4.5"] = Grok(2, 0.30, 6),
+        ["grok-4.3"] = Grok(1.25, 0.20, 2.50),
+        ["grok-4.20-multi-agent-0309"] = Grok(1.25, 0.20, 2.50),
+        ["grok-4.20-0309-reasoning"] = Grok(1.25, 0.20, 2.50),
+        ["grok-4.20-0309-non-reasoning"] = Grok(1.25, 0.20, 2.50),
     };
 
     // Writing to the cache costs 1.25 times the input for five minutes and twice the input for an hour.
@@ -65,6 +87,12 @@ public static partial class Prices
     // Without a price of its own, writing to the cache is ordinary input.
     private static Price Gpt(double input, double read, double output, double? write = null) =>
         new(input, read, write ?? input, write ?? input, output, 272_000, 2, 1.5);
+
+    // Writing for five minutes is ordinary input, and for an hour twice as much.
+    private static Price Kimi(double input, double read, double output) => new(input, read, input, input * 2, output);
+
+    // From 200,000 sent tokens on, the whole request costs twice as much.
+    private static Price Grok(double input, double read, double output) => Flat(input, read, output) with { LongFrom = 199_999, LongSent = 2, LongOutput = 2 };
 
     private static Price Flat(double input, double read, double output) => new(input, read, input, input, output);
 

@@ -135,6 +135,8 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft resume claude work --", "--copy")]
     [InlineData("omnigraft resume codex client 1 ", "--copy")]
     [InlineData("omnigraft resume agy default 1 ", "")]
+    [InlineData("omnigraft resume ", "claude chatgpt antigravity kimi grok")]
+    [InlineData("omnigraft chat ", "claude chatgpt antigravity kimi grok")]
     [InlineData("omnigraft usage --json --", "")]
     [InlineData("omnigraft usage --watch --", "--every")]
     [InlineData("omnigraft tokens --today --", "--model --project --by-model --by-project --by-day --json --csv --out")]
@@ -152,6 +154,14 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal(offered, Offered(line));
     }
 
+    [Fact]
+    public void The_tokens_of_every_app_can_be_asked_for()
+    {
+        Store().Add(Provider.Grok, "moon");
+        Assert.Equal("claude chatgpt antigravity kimi grok", string.Join(' ', Offered("omnigraft tokens ").Split(' ').Where(w => !w.StartsWith('-'))));
+        Assert.Contains("moon", Offered("omnigraft tokens grok "));
+    }
+
     /// By what OmniGraft can do with an app, so that the app is offered as soon as it can do more.
     [Fact]
     public void An_app_is_offered_only_where_the_command_can_do_something_with_it()
@@ -160,7 +170,7 @@ public sealed class TabCompletionTests : IDisposable
         foreach (var app in new[] { Provider.Kimi, Provider.Grok }) store.Add(app, "moon");
         foreach (var (commands, can) in new (string, Func<Provider, bool>)[]
         {
-            ("close", AppParts.HasDesktop), ("web", AppParts.HasPage), ("usage check", AppParts.HasLimits), ("tokens resume chat", AppParts.HasRecords),
+            ("close", AppParts.HasDesktop), ("web", AppParts.HasPage), ("usage check", AppParts.HasLimits), ("tokens", AppParts.HasTokens), ("resume chat", AppParts.HasConversations),
             ("open run login status shortcut project alias tags note move rename remove add", _ => true),
         })
             foreach (var command in commands.Split(' '))

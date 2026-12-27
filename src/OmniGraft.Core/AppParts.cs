@@ -1,6 +1,6 @@
 namespace OmniGraft.Core;
 
-/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal so far, and the limits of Grok, and nothing may promise the rest or count it as zero.</summary>
+/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal, the tokens and the conversations so far, and the limits of Grok, and nothing may promise the rest or count it as zero.</summary>
 public static class AppParts
 {
     private static bool IsOnlyCommand(Provider app) => app is Provider.Kimi or Provider.Grok;
@@ -11,14 +11,16 @@ public static class AppParts
     public static bool HasLimits(Provider app) => app != Provider.Kimi;
     /// They come from a file that the app itself has written, so nobody is asked and the internet isn't needed.
     public static bool LimitsAreHere(Provider app) => app == Provider.Grok;
-    /// Records whose tokens are counted and whose conversations are shown.
-    public static bool HasRecords(Provider app) => !IsOnlyCommand(app);
-    /// The names of the apps among these accounts without such records, or nothing.
-    public static string WithoutRecords(IEnumerable<Account> accounts) => string.Join(" and ", accounts.Select(a => a.Provider).Where(p => !HasRecords(p)).Distinct().Order().Select(Providers.Label));
+    /// Records whose conversations are shown.
+    public static bool HasConversations(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity or Provider.Kimi or Provider.Grok;
     /// Sessions that are shown while they run.
     public static bool HasSessions(Provider app) => app is Provider.Claude or Provider.ChatGpt;
+    /// A line at the bottom of its terminal that can show the limits.
+    public static bool HasStatusLine(Provider app) => !IsOnlyCommand(app);
     /// A web page that opens in a browser of the account's own.
     public static bool HasPage(Provider app) => !IsOnlyCommand(app);
+    /// Records whose tokens are counted.
+    public static bool HasTokens(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity or Provider.Kimi or Provider.Grok;
     /// An account can be signed in by the app's command, in a terminal.
     public static bool SignsInByCommand(Provider app) => app is Provider.Claude or Provider.ChatGpt || IsOnlyCommand(app);
 

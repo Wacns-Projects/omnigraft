@@ -11,10 +11,3 @@ internal static class NewerApps
     public static string FileFor(string name, bool isNewer) => isNewer ? "more-" + name : name;
     public static IReadOnlyList<string> Both(string name) => [FileFor(name, false), FileFor(name, true)];
 }
-
-/// <summary>For an app whose records OmniGraft can't read yet.</summary>
-internal sealed class NoChats : ChatReader
-{
-    public override ChatList List(Account account, CancellationToken cancel) => new([]);
-    public override Func<System.Text.Json.JsonElement, IEnumerable<ChatStep>> Steps(ChatPart part) => _ => [];
-}

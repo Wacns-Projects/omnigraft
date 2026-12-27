@@ -158,6 +158,9 @@ internal partial class DemoBackend : IBackend
             "Claude/work" => (["claude-sonnet-5-6", "claude-opus-5-6"], 0.7),
             "ChatGpt/default" => (["gpt-6-sol", "gpt-6-sol", ""], 0.5),
             "ChatGpt/work" => (["gpt-6-astra"], 0.2),
+            "Kimi/default" => (["kimi-code/k3", "kimi-code/k3.2-flash"], 0.4),
+            "Grok/default" => (["grok-4.6"], 0.3),
+            "Grok/work" => (["grok-4.6"], 0.15),
             _ => ([], 0),
         };
         if (models.Length == 0) return new([], DateTimeOffset.MinValue);

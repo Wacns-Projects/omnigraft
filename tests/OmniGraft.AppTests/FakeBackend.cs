@@ -50,7 +50,7 @@ internal sealed partial class FakeBackend : IBackend
     public ChatList LoadChats(Account account, CancellationToken cancel)
     {
         LoadingChats?.Invoke(account);
-        return ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider == Provider.Claude ? Conversations.GetValueOrDefault(account.Name) ?? new([]) : new([]);
+        return ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider is Provider.Claude or Provider.Kimi or Provider.Grok ? Conversations.GetValueOrDefault(account.Provider == Provider.Claude ? account.Name : $"{Providers.Label(account.Provider)}: {account.Name}") ?? new([]) : new([]);
     }
     /// Runs on another thread.
     public Action<Account>? LoadingChats { get; set; }

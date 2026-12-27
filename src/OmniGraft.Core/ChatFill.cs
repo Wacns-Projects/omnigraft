@@ -6,7 +6,12 @@ namespace OmniGraft.Core;
 public sealed record ChatMemory(long? Tokens, long? Window, bool HasParts, long Start, long Written, long Added, int Shortened, DateTimeOffset? LastShortened, long? Before);
 
 /// <summary>What was sent for a reply, with what the cache read, and what the model wrote. An app can save a reply several times. An estimate is only the app's guess at the size.</summary>
-internal sealed record ReplySize(string Reply, long Sent, long Written, long? Window = null, bool IsEstimate = false);
+internal sealed record ReplySize(string Reply, long Sent, long Written, long? Window = null, bool IsEstimate = false)
+{
+    /// The size right after the conversation was shortened. Before is what it was until then, where the app says so.
+    public bool IsShortened { get; init; }
+    public long? Before { get; init; }
+}
 
 /// <summary>Works out what fills a conversation from how it grew between replies, in the order of its record. The length of the texts says too little about their tokens.</summary>
 internal sealed class ChatFill
@@ -23,7 +28,8 @@ internal sealed class ChatFill
         window = next.Window ?? window;
         if (next.IsEstimate)
         {
-            if (!isEstimate) beforeEstimate = tokens;
+            // Where all are estimates, only the one after a shortening has another before it that counts.
+            if (!isEstimate || next.IsShortened) beforeEstimate = next.Before ?? tokens;
             (tokens, isEstimate, hasParts, reply) = (next.Sent, true, false, null);
             return;
         }

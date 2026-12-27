@@ -47,7 +47,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     /// Whether the app kept any records for the account on this PC.
     public static bool HasChats(Account account)
     {
-        try { return TokenRecords.Files(account).Any(); }
+        // Older versions of Grok saved no counts, and their conversations are shown all the same.
+        try { return account.Provider is Provider.Kimi or Provider.Grok ? ChatSessions.Folders(account).Count > 0 : TokenRecords.Files(account).Any(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
@@ -219,13 +220,19 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
         try
         {
             var changed = file.LastWriteTimeUtc.Ticks;
+            if (provider == Provider.Kimi) folder = KimiTokens.FolderOf(file);
+            // A helper of Grok, which is counted with the session that started it.
+            else if (provider == Provider.Grok && (folder = GrokTokens.FolderOf(file)) is null) return new(size, changed, packed, 0, 0, "", []);
             using var raw = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
             using var stream = packed ? new ZstdSharp.DecompressionStream(raw) : (Stream)raw;
-            // Claude only adds to a file, and each line there stands by itself.
+            // Claude and Kimi only add to a file, and each line there stands by itself.
             // It can also take the end back, and what follows is then not where it was.
-            var from = provider == Provider.Claude && old is not null && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
-            var got = TokenRecords.Read(provider, key, stream, from, folder is not null ? TokenRecords.ProjectOf(folder) : from > 0 || provider == Provider.Antigravity ? old?.Project ?? "" : "", cancel);
-            return new(size, changed, packed, got.Offset, provider == Provider.Claude ? Tail(stream, got.Offset) : 0, got.Project, from > 0 ? [.. old!.Uses, .. got.Uses] : got.Uses);
+            var onlyGrows = provider is Provider.Claude or Provider.Kimi;
+            var from = onlyGrows && old is not null && size >= old.Offset && Tail(stream, old.Offset) == old.Tail ? old.Offset : 0;
+            var got = TokenRecords.Read(provider, key, stream, from, folder is not null ? TokenRecords.ProjectOf(folder) : from > 0 || provider is Provider.Antigravity or Provider.Kimi ? old?.Project ?? "" : "", cancel);
+            return new(size, changed, packed, got.Offset, onlyGrows ? Tail(stream, got.Offset) : 0, got.Project,
+                // The folder can be named later than the first replies.
+                from == 0 ? got.Uses : [.. got.Project == old!.Project ? old.Uses : old.Uses.Select(u => u with { Use = u.Use with { Project = got.Project } }), .. got.Uses]);
         }
         // What was counted of it before still holds.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ZstdSharp.ZstdException) { return null; }
@@ -277,9 +284,12 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                 var session = TokenRecords.Session(key);
                 var uses = new List<TokenRecords.Found>();
                 for (var left = reader.ReadInt32(); left > 0; left--)
-                    uses.Add(new(reader.ReadUInt64(), new(new(reader.ReadInt64(), TimeSpan.Zero), words[reader.ReadInt32()], project, session,
-                        reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(),
-                        reader.Read7BitEncodedInt64(), reader.ReadBoolean())));
+                {
+                    var (id, use) = (reader.ReadUInt64(), new TokenUse(new(reader.ReadInt64(), TimeSpan.Zero), words[reader.ReadInt32()], project, session,
+                        reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64(), reader.Read7BitEncodedInt64()));
+                    var marks = reader.ReadByte();
+                    uses.Add(new(id, use with { Fast = (marks & 1) != 0, IsLow = (marks & 2) != 0 }));
+                }
                 index.Files[key] = new(size, changed, packed, offset, tail, project, uses);
             }
             return index;
@@ -309,7 +319,8 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                 {
                     writer.Write(id); writer.Write(u.At.UtcTicks); writer.Write(Word(u.Model));
                     foreach (var count in new[] { u.Input, u.CacheRead, u.CacheWrite, u.CacheWriteLong, u.Output }) writer.Write7BitEncodedInt64(count);
-                    writer.Write(u.Fast);
+                    // Two marks in the byte that was one, so that the counts of before stay good.
+                    writer.Write((byte)((u.Fast ? 1 : 0) | (u.IsLow ? 2 : 0)));
                 }
             }
         }

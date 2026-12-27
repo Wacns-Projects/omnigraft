@@ -20,17 +20,15 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     public static ChatResume Of(Chat chat, string? chosen = null)
     {
         var app = Providers.Label(chat.Home.Provider);
-        if (!AppParts.HasRecords(chat.Home.Provider)) return new(NotYet(chat.Home.Provider));
         if (chat.Deleted is not null) return new("This conversation is deleted. Restore it first.");
         if (chat.OnlyRead is { } why) return new(why);
         if (chat.Home.IsPlace) return new("This conversation is in an added folder, which belongs to no account here, so OmniGraft can’t continue it.");
         if (chat.Home.LimitsOnly) return new("OmniGraft only shows the limits of this account, so it can’t continue its conversations.");
-        if (!IsId(chat.Id)) return new($"{app} gave this conversation an ID that OmniGraft doesn’t know, so it can’t be continued here.");
+        if (!IsIdOf(chat.Home.Provider, chat.Id)) return new($"{app} gave this conversation an ID that OmniGraft doesn’t know, so it can’t be continued here.");
         if (chat.Archived && chat.Home.Provider == Provider.ChatGpt) return new("This conversation is archived. Take it out of the archive in ChatGPT first.");
-        // Antigravity's command has no way to say it.
-        var can = CanCopy(chat.Home.Provider);
+        var can = CanMove(chat.Home.Provider);
         if (chosen is not null)
-            return !can ? new("Antigravity continues a conversation only in its own folder.")
+            return !can ? new($"{app} continues a conversation only in its own folder.")
                 : IsHere(chosen) ? new(null, chosen) { Note = NoteOf(chat) } : new($"{chosen} isn’t a folder on a drive of this PC.") { NeedsFolder = true };
         if (chat.Folder.Length == 0) return new("The folder of this conversation isn’t recorded, so it can’t be continued here.") { NeedsFolder = can };
         // An agent's own copy of a project may be gone, and the project still there.
@@ -45,18 +43,18 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     public static bool IsKeptUnder(Chat chat, string folder) => chat.Home.Provider != Provider.Claude
         || string.Concat(Files.Full(folder).Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Equals(Path.GetFileName(Path.GetDirectoryName(chat.File)), StringComparison.OrdinalIgnoreCase);
 
-    private static string NotYet(Provider app) => $"OmniGraft can’t continue conversations of {Providers.Label(app)} yet. In its own terminal, {(app == Provider.Kimi ? "kimi --continue" : "grok --continue")} goes on with the last one.";
+    /// Whether it can go on in another folder. Kimi refuses that, Antigravity has no way to say it, and of Grok it isn’t known.
+    public static bool CanMove(Provider provider) => provider is Provider.Claude or Provider.ChatGpt;
 
-    /// Antigravity's command can't begin a copy.
+    /// Only for these the command to begin a copy is known.
     public static bool CanCopy(Provider provider) => provider is Provider.Claude or Provider.ChatGpt;
 
     /// The arguments that continue a chat in whatever folder the tool is started. As a copy, the tool begins a new chat with
     /// what was said so far, and the old one stays as it is.
     public static IReadOnlyList<string> FromAnywhere(Account account, string id, bool copy = false)
     {
-        if (!AppParts.HasRecords(account.Provider)) throw new GraftException(NotYet(account.Provider));
-        if (!IsId(id)) throw new GraftException("That isn’t the ID of a conversation.");
-        if (copy && !CanCopy(account.Provider)) throw new GraftException("Antigravity can’t continue a conversation as a copy.");
+        if (!IsIdOf(account.Provider, id)) throw new GraftException("That isn’t the ID of a conversation.");
+        if (copy && !CanCopy(account.Provider)) throw new GraftException($"{Providers.Label(account.Provider)} can’t continue a conversation as a copy here.");
         if (copy) return account.Provider == Provider.Claude ? [.. FromAnywhere(account, id), "--fork-session"] : ["fork", id];
         if (account.Provider != Provider.Claude) return Arguments(new Chat(account, id, "", "", "", default));
         return ["--resume", ClaudeChats.FileOf(account, id) ?? throw new GraftException("This account has no conversation with that ID.")];
@@ -86,15 +84,32 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
     /// What the tool's own command needs. The ID goes through a command line, so nothing but a plain one is let through.
     public static IReadOnlyList<string> Arguments(Chat chat)
     {
-        if (!IsId(chat.Id)) throw new GraftException("The ID of this conversation can’t be used in a command.");
+        if (!IsIdOf(chat.Home.Provider, chat.Id)) throw new GraftException("The ID of this conversation can’t be used in a command.");
         return chat.Home.Provider switch
         {
             Provider.Claude => ["--resume", chat.Id],
             Provider.ChatGpt => ["resume", chat.Id],
-            Provider.Kimi or Provider.Grok => throw new GraftException(NotYet(chat.Home.Provider)),
+            Provider.Kimi => ["--session", chat.Id],
+            Provider.Grok => ["--resume", chat.Id],
             _ => ["--conversation", chat.Id],
         };
     }
+
+    /// The conversation that omnigraft resume goes on with in this folder. File is what FromAnywhere gave, for whoever is asked whether it is open.
+    /// Antigravity finds one anywhere, also one that isn't in the list here or whose folder isn't recorded, so nothing is refused there.
+    public static Chat ForCommand(Account account, string id, string file, string folder) => account.Provider is Provider.Kimi or Provider.Grok ? In(account, id, folder) : new(account, id, file, "", "", default);
+
+    /// The conversation of an app that isn't known to move one, for a command that is typed in this folder. The window opens its folder itself.
+    public static Chat In(Account account, string id, string folder)
+    {
+        var chat = ChatFiles.List(account, default).Chats.FirstOrDefault(c => c.Id.Equals(id, StringComparison.OrdinalIgnoreCase)) ?? throw new GraftException("OmniGraft found no conversation with that ID in this account.");
+        var found = Of(chat);
+        if (found.Refusal is { } refusal) throw new GraftException(refusal);
+        return Files.Same(found.Folder, folder) ? chat : throw new GraftException($"{Providers.Label(account.Provider)} continues a conversation only in its own folder. Go to {found.Folder} first.");
+    }
+
+    /// Kimi puts a word before it.
+    internal static bool IsIdOf(Provider app, string id) => app != Provider.Kimi ? IsId(id) : id.StartsWith("session_", StringComparison.OrdinalIgnoreCase) && IsId(id[8..]);
 
     internal static bool IsId(string id) => Guid.TryParseExact(id, "D", out _) && id.All(c => char.IsAsciiHexDigit(c) || c == '-');
 
@@ -120,7 +135,7 @@ public sealed record ChatResume(string? Refusal, string Folder = "")
             false => null,
         };
         if (Changed(chat) is { } at && now - at < Recent) return $"This conversation was changed a moment ago and may still be open. {harm}";
-        // These two don't say which conversations they have open.
+        // These don't say which conversations they have open.
         return isOpen(chat.Home) ? $"{app} is open and may have this conversation open too. {harm}" : null;
     }
 

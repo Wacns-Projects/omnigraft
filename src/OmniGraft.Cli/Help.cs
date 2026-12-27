@@ -46,8 +46,10 @@ internal static class Help
           hooks remove                       Take the entries for that out of the settings of Claude Code and Codex
           chat <app> <id>                    Show a conversation in OmniGraft's window, by its ID
           chat <link>                        The same with a link copied there
-          resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it
-              --copy                         In a new conversation. The old one stays as it is. Not for Antigravity
+          resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it.
+                                             Kimi and Grok do it only in the folder it belongs to
+              --copy                         In a new conversation. The old one stays as it is.
+                                             Only for Claude and ChatGPT
               --as <name>                    As another account of Claude, with its limits. The tokens count for the
                                              account that holds the conversation
 

@@ -23,14 +23,14 @@ internal static class DemoChats
         {
             (Provider.Claude, true, _) => (16, 0), (Provider.Claude, _, "work") => (7, 3),
             (Provider.ChatGpt, true, _) => (9, 5), (Provider.ChatGpt, _, "work") => (4, 8),
-            (Provider.Antigravity, true, _) => (4, 10), _ => (0, 0),
+            (Provider.Antigravity, true, _) => (4, 10), (Provider.Kimi, true, _) => (3, 6), (Provider.Grok, true, _) => (3, 1), _ => (0, 0),
         };
         var chats = new List<Chat>();
         for (var i = 0; i < count; i++)
         {
             var (title, project) = Subjects[(first + i) % Subjects.Length];
             var last = DateTimeOffset.Now.AddMinutes(-14 - first * 61).AddHours(-i * i * 5.5);
-            chats.Add(new(account, new Guid(first, (short)i, (short)account.Provider, new byte[8]).ToString(), $@"C:\Users\you\{account.Provider}-{account.Name}-{i}.jsonl", title, $@"C:\Users\you\Projects\{project}", last)
+            chats.Add(new(account, (account.Provider == Provider.Kimi ? "session_" : "") + new Guid(first, (short)i, (short)account.Provider, new byte[8]), $@"C:\Users\you\{account.Provider}-{account.Name}-{i}.jsonl", title, $@"C:\Users\you\Projects\{project}", last)
             {
                 Started = last.AddMinutes(-52), Branch = i % 3 == 0 ? "main" : "", Size = 40_000 + i * 90_000, Archived = account.Provider == Provider.ChatGpt && i % 4 == 3,
             });

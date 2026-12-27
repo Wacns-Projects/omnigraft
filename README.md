@@ -15,7 +15,7 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `
 </picture>
 
 - **Several accounts at once.** Open the normal desktop apps, or the `claude`, `codex`, `agy`, `kimi` and `grok` commands, as the account you choose. Of Kimi and Grok, only the command.
-- **One place for your services.** Search the past conversations of Claude, ChatGPT and Antigravity. For Claude Code and Codex, also see which sessions wait for you and what the tokens would cost.
+- **One place for your services.** Search the past conversations of Claude, ChatGPT, Antigravity, Kimi and Grok, and see what the tokens would cost. For Claude Code and Codex, also see which sessions wait for you.
 - **Nothing goes to us.** You need no OmniGraft account. [Privacy](#privacy) lists what it reads and what it connects to.
 
 > [!IMPORTANT]
@@ -141,7 +141,7 @@ letters, digits, `-` and `_`.
 | `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them |
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
-| `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
+| `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
 | `omnigraft web claude work` | Opens claude.ai in a browser only for that account |
@@ -193,7 +193,7 @@ letters, digits, `-` and `_`.
 </picture>
 
 **Usage and cost**
-- Count the tokens Claude Code and Codex used on this PC, by day, account, model, project or chat,
+- Count the tokens Claude Code, Codex, Kimi Code and Grok Build used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
 - See the tokens used since each limit last reset.
@@ -225,7 +225,7 @@ letters, digits, `-` and `_`.
 - Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
 
 **Conversations**
-- List the past conversations of Claude Code, Codex and Antigravity on this PC in one list, by date, project or app.
+- List the past conversations of Claude Code, Codex, Antigravity, Kimi Code and Grok Build on this PC in one list, by date, project or app.
 - Search their titles, folders and text across all accounts, and open one at the place that was found.
 - Read one with its replies, commands, file changes and pictures, jump between your prompts and find words in it.
 - Resume a conversation in a terminal as the account whose folder holds it, also in another folder, or copy the command that does it.
@@ -280,9 +280,9 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 
 ## Limits
 
-- **Kimi and Grok are new here.** OmniGraft opens their commands as an account and signs them in. It shows the
-  limit of Grok as of when you last used it. It can't show the limits of Kimi, or tokens and conversations of the two, yet, and doesn't open their desktop apps. It was not tried with real
-  accounts of the two yet.
+- **Kimi and Grok are new here.** OmniGraft opens their commands as an account, signs them in, counts their tokens and
+  shows their conversations. It shows the limit of Grok as of when you last used it. It can't show the limits of Kimi yet,
+  and doesn't open their desktop apps. It was not tried with real accounts of the two yet.
 - **Do not use Google or company sign-in for an extra Claude account.** They finish
   in your browser, which opens a `claude://` link, and Windows gives that link to
   your usual Claude. The extra account then stays signed out, and your usual one may
@@ -351,7 +351,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   `huggingface.co` only when you choose **Download**. That site, and any server it hands the download on to, sees your IP address, as with any download, and nothing about you or your
   accounts is added. The microphone is on only while you hold the key. Sound and words stay in memory on this PC: they are never sent, saved or
   logged. The words are typed into the program in front, and go to the clipboard only if you ask.
-- To count tokens, it reads the chat records that Claude Code and Codex keep on this PC.
+- To count tokens, it reads the records that Claude Code, Codex, Antigravity, Kimi Code and Grok Build keep on this PC.
   It saves only times, model names, project folders and numbers, never text from a chat,
   in `.omnigraft\tokens`. It looks in the folders of your accounts and in those you add under **Usage and cost > More > Other folders**, only
   on this PC, and changes nothing in them. This happens when you open **Usage and cost**, when a limit resets while
@@ -359,7 +359,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   the background about once an hour, until the budget is reached or you turn its warning off. Nothing is sent anywhere. **Usage and cost > More > Erase and stop counting** deletes
   the counts, and OmniGraft then counts nothing until you turn it on again.
   Prices, the exchange rate, the budget you type and the folders you add are kept in `.omnigraft\tokens.json`.
-- **Conversations** reads the titles, folders and text of the conversations that Claude Code, Codex and Antigravity keep on this PC.
+- **Conversations** reads the titles, folders and text of the conversations that Claude Code, Codex, Antigravity, Kimi Code and Grok Build keep on this PC.
   It reads them when you open that page, **Agents** or a conversation, while **Keep the PC awake** waits for agents, and for the alerts, answers and copies you turn on in **Settings**. It reads only on this PC, and changes nothing unless you ask. No list, search or text of them is saved or
   written in a log, unless you save a conversation yourself with **Save as**; only how the list is grouped is remembered. What you copy goes to the Windows clipboard, whose
   history may keep it. Turn off **Settings > Conversations > Show conversations** to take **Conversations** and **Agents** out of the menu and close open conversations.

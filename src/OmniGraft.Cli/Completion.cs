@@ -207,7 +207,7 @@ internal static class Completion
     private static bool Works(string command, Provider app) => command switch
     {
         "close" => AppParts.HasDesktop(app), "web" => AppParts.HasPage(app), "usage" or "check" => AppParts.HasLimits(app),
-        "tokens" or "resume" or "chat" => AppParts.HasRecords(app), _ => true,
+        "tokens" => AppParts.HasTokens(app), "resume" or "chat" => AppParts.HasConversations(app), _ => true,
     };
 
     /// Whether a command does something with this account. The others would only be refused.

@@ -94,7 +94,8 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 - **Each account you add** has a data folder of its own. Settings, connected tools and sessions in it aren't shared, as they can hold keys.
 - **Signed in or not** is told by the file with the sign-in: `credentials\kimi-code.json` or `auth.json`. No key or token in it is shown, logged or saved elsewhere. For Grok the email address in it is shown, and hidden with **Hide names**. Kimi writes no name.
 - **Other programs of the same name** are left out. A community project is also called `grok` and also uses `.grok`. OmniGraft takes a `grok` only where the maker's installer or WinGet puts it, with the files of that installer beside it. A `kimi` from npm or pnpm is found through its package.
-- **Not there yet:** the limits of Kimi, and tokens, conversations and running sessions of both. Such an account says so where you choose it, and is counted nowhere as zero.
+- **Conversations** of both can be listed, read, searched, exported and continued, see [Conversations](#conversations).
+- **Not there yet:** the limits of Kimi, and running sessions of both. Such an account says so where you choose it, and is counted nowhere as zero.
 - **Why not the limits of Kimi:** Kimi writes them down nowhere on this PC, and its maker describes no way for other programs to ask its service. Kimi can start a server on this PC that tells them, but the sign-in can be renewed only once each time, and that server renews it by rules that can change with each of Kimi's frequent updates. Another Kimi that is open could then lose its sign-in. Starting it also marks prompts that still wait as failed and clears away unfinished worktrees, and Kimi's guidelines say that a subscription is for interactive use only. This is from Kimi's source of 27 December 2026, version 2.11.1.
 - **Going back to an older version** keeps your other accounts: what belongs to Kimi and Grok is in files of its own, whose names begin with `more-`. Without accounts or notes of the two there are no such files, and backups are as before.
 - **If one of these files is lost or damaged,** the other accounts and their notes stay, and OmniGraft names the file that it is about. It is written anew with the next change of any account, as `accounts.json` is.
@@ -367,7 +368,7 @@ They can't read the saved logins.
   - The figures are as old as the last use of Grok in this account on this PC, and say so: "As of" with the time, also in `omnigraft usage`, where `--json` has it as `asOf`. What you use elsewhere shows after the next message here.
   - The log doesn't say whose an answer is, and its time proves nothing: a Grok that was open before somebody else signed in goes on with the sign-in it has. But Grok names every key it reads, writes or takes over, by its last 12 characters. So an answer counts only when all keys that any Grok named here, from the start of the one that answered up to its answer, are the key in `auth.json` or one that it was renewed from. A renewal counts only when Grok asked for it with the old key and didn't find another key instead. Renewing the sign-in therefore keeps the figures.
   - Whatever can't be decided shows no figure: the start of that Grok is no longer in the log, its key came from a variable, or something else changed the file. OmniGraft then says what to do: close every Grok that is open in this account, open it again and use it once. The parts of keys are only compared, and never shown, logged or saved.
-  - A sign-in without an email address, such as an API key, shows no figures: nothing would tell OmniGraft when somebody else signs in.
+  - A sign-in without an email address, such as an API key, shows no figures: nothing would tell OmniGraft when somebody else signs in. Its tokens are still counted.
   - When Grok doesn't say how much is used, or the limit has reset since, OmniGraft says that and shows no figure. Old figures never cause a notification, a forecast up to now or an icon by the clock. The amounts of money in the log aren't shown, as their meaning isn't certain.
   - This is from the source that Grok's maker published on 29 September 2026. Later versions could write it differently: then nothing is shown.
 - **Antigravity:** runs `agy` with its `/usage` command as the account. For an extra
@@ -816,7 +817,7 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 | `get_tokens`: tokens and estimated cost of today, 7 days, 30 days or everything, by account, app, model or day | The last count, with its time for each account |
 | `get_service_faults`: faults that Anthropic and OpenAI report | Their public status pages, at most every 10 minutes for each session, and not when you turned that off in **Settings** |
 
-- **Kimi and Grok:** it is told that the limits of Kimi and the tokens of both can't be read yet, so that it doesn't take them for used up or unused.
+- **Kimi and Grok:** it is told that the limits of Kimi can't be read yet, so that it doesn't take them for used up, and that those of Grok get newer only when Grok is used.
 - **What it gets:** names of accounts and of folders you added to the counts, plans, percentages, times, models and sums. The window and `omnigraft mcp --setup` list the names as they are sent.
 - **Names:** one that you typed is sent as it is, so rename the account if it says too much. One that OmniGraft made from an email address, or from the part before the @, is sent as a number,
   such as "account 2", until you rename the account. For accounts imported before 0.6.1 this wasn't noted, so every name that could come from an address is a number too. The name of a folder is one as well, until you change it.
@@ -824,7 +825,7 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 - **What it can't do:** open, switch, sign in, change or run anything. It asks no service about your accounts and never uses a sign-in to do so. It does look at the accounts' saved sign-ins on this PC, to tell whether the last reading
   is still about whoever is signed in, and whether a name comes from an email address. Sign-ins in folders you added only for their tokens are never opened.
 - **When it isn't certain:** some sign-ins don't say whose they are, such as Claude Code's own. Their figures are given with the remark that they may be of another sign-in. Figures that are surely of somebody else are left out.
-  A cost without a known price is left out too, and a sum with such a part is called "at least".
+  A cost without a known price is left out too, and a sum with such a part is called "at least", as is one with a count that Grok marked as too low.
 - **After an update of OmniGraft**, sessions that were open can't look anything up any more. In Claude Code, open `/mcp` and choose **Reconnect**. Close Codex or the Claude app and open it again.
 - **Newer figures:** choose **Refresh** in OmniGraft for limits, and open **Usage and cost** for tokens. An assistant can't cause a reading, so asking it often costs your accounts nothing here.
 - **To take it out:** `claude mcp remove omnigraft --scope user`, `codex mcp remove omnigraft`, or delete the part `omnigraft` in the Claude app's file. For another account, use its own terminal,
@@ -1110,6 +1111,15 @@ OmniGraft counts tokens from the records the tools already keep:
 - **Antigravity:** the texts under `brain`, in `.gemini` of each account's home folder, where they name the tokens. The
   folder of a chat comes from `conversation_summaries.db`. Many replies don't name their model and are listed as unknown, and OmniGraft has no
   prices for Gemini, so these tokens have no cost unless you type a price.
+- **Kimi:** the files `wire.jsonl` under `sessions`, in `.kimi-code` or the account's folder. Kimi Code writes down each request that finished, also those that shorten
+  a conversation, and each helper has a file of its own. A request that you stop or that fails isn't in it, so its tokens are missing here. Now and then the service names no number, and Kimi estimates it from the length of the text. Such requests are left out.
+- **Grok:** the files `usage.json` under `sessions`, in `.grok` or the account's folder. Grok Build saves them since version 1.0.14, for each turn and model, so older
+  sessions aren't in the counts. Nor is what shortening a conversation used, as Grok doesn't write that down. What helpers used is in the turns of the session that started them, so their own
+  files are passed over. Grok writes the file only when a turn ends. If you stop a turn, its tokens come with the next turn that ends before you close Grok, and otherwise they are missing. The same goes
+  for a helper that ends after the last turn. Where Grok itself marks a turn as too low, the sums with it end in `+`, and the budget and the comparison with your plans say "at least". A turn can have many requests, and the price of one depends on its size: OmniGraft gives each an equal share of the turn.
+
+A session of Kimi or Grok that continues a copy of another begins with that one's counts, and they count once. Both formats were read in the makers' public source, Kimi Code 2.11.1 and Grok Build 1.0.45,
+and tried only with made-up files.
 
 The usual folders of Claude Code and Codex count as the default accounts, also when the desktop app isn't installed.
 
@@ -1163,7 +1173,8 @@ period is chosen, and follows the chosen account and filter. The start is the re
 last reported, less the length of the window. A limit is left out when either is unknown, when its
 reset has passed and it was not read again, when you hid it, or when it covers only one kind of work.
 Opening **Usage and cost** never reads a limit. If a limit has reset since the last count, new
-records are counted by themselves while it is open. The bar of each limit shows what is left, or used, as OmniGraft last read it, and says "as of" with the time when that is old. It says
+records are counted by themselves while it is open. The bar of each limit shows what is left, or used, as OmniGraft last read it, and says "as of" with the time when that is old.
+For Grok that is when you last used it there, while its tokens are counted up to now. Once its reset has passed, it has no line until you use Grok again. It says
 "Not known" where that window was never read. The tokens are not turned into a share of the
 limit: the limit also counts use on other devices and in the apps, and Claude Code inside an extra
 Claude window may be counted under Default. They can also be another person's: the chat records don't
@@ -1177,7 +1188,7 @@ chosen and that has not ended. A yearly price is divided by 12, and several plan
 are added up. The card follows the chosen account, but not the period or the filter, because a plan is paid by the month and
 for every model. Different currencies are never added up: a plan is compared only if its price is in US dollars or
 in the currency you show costs in, at the rate you typed. It says "at least" when a model has no known
-price or chats may be missing. Every account is given in percent of its plan price, with a bar on the same scale. The mark is the price itself, as the line above the bars says, and a bar beyond 300% ends in an arrow. Use on other devices and in the apps' own chats is not counted.
+price, chats may be missing or Grok marked a count as too low. Every account is given in percent of its plan price, with a bar on the same scale. The mark is the price itself, as the line above the bars says, and a bar beyond 300% ends in an arrow. Use on other devices and in the apps' own chats is not counted.
 
 **Budget for this month**, in the same tab, is one amount for all accounts, models and projects, from the 1st of the calendar month by
 your PC's clock. It is off until you type an amount, and an empty box takes it away. The estimated API price is
@@ -1216,7 +1227,8 @@ A Git worktree in `.claude\worktrees` counts towards its project.
 
 The cost uses the public API list prices, which are part of OmniGraft and carry their
 date. It includes the higher prices for long prompts and fast mode. A model that isn't in
-the list gets no price, and the total then ends in `+`.
+the list gets no price, and the total then ends in `+`. Kimi Code has names such as `kimi-for-coding` that stand for another model
+from time to time, and they get none either.
 
 With **More > Prices and currency** you can type your own price for a model, or say that a name costs the
 same as a model in the list. OmniGraft never guesses this from a similar name. An own price comes
@@ -1240,6 +1252,14 @@ them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_u
   database `state_5.sqlite` and its file `session_index.jsonl`. Codex can import Claude chats. A copy is left out of the list and counted above it
   as long as the original is still there and the copy wasn't continued in Codex.
 - **Antigravity:** `conversation_summaries.db` and the texts under `brain`, in `.gemini` of each account's home folder.
+- **Kimi:** `sessions` in each account's `.kimi-code` folder. Each session has its title, folder and times in `state.json` and what was said in `agents\main\wire.jsonl`.
+- **Grok:** `sessions` in each account's `.grok` folder, with `summary.json` and `updates.jsonl` for each session. Sessions that Grok hides itself aren't listed.
+
+What is known of the last two comes from the public source of Kimi Code 2.11.1 and Grok Build 1.0.45. Newer versions of Grok say in their documentation that they save and continue sessions, but not in which files. If they changed
+them, such a session is missing here or counted as one that couldn't be read. OmniGraft only reads these two: it doesn't copy, delete, restore or pack their conversations.
+Both apps put texts of their own into what a person sent. Only what was typed stands there as a prompt, in the title, in a search and in a saved copy too. Of Kimi, the text of a skill, what a hook added and notes about files are left out. Of Grok,
+such a text is a note named **Added by the app**: the text of a skill, a reminder, a scheduled task, or news of a background task. Grok doesn't mark what another agent sent while it was working, so that still looks like a prompt.
+A session that is archived in Kimi says so in the list. Whether Kimi continues one isn't known, and it says so itself in the terminal if not.
 
 Folders added under **Usage and cost > More > Other folders** are included. Helper agents that a conversation started aren’t in the list, but open from that conversation.
 Their records can be far larger than the conversations, so a search reads them only when you press **Search helper agents too**. That works for those of Claude.
@@ -1260,20 +1280,21 @@ anything or run. Pictures are shown only if they are saved in the conversation. 
 Claude Code and Codex can start **helper agents**, and keep a record of each one’s work. The step that started one has a button to read it, and
 **Helper agents** at the top lists all of a conversation, with the model and tokens of each. Claude’s are in the folder `subagents` beside the conversation,
 also those of a workflow. Codex’s are among its other records, and are found by the step that started them. Codex saves the task it gave a helper agent encrypted, so only its work can be shown.
-The tokens are counted while the list is open and aren’t saved. A helper agent can’t be continued or linked to by itself. Those of Antigravity
+The tokens are counted while the list is open and aren’t saved. Those of a helper agent of Grok are in its own session, since version 1.0.14 of Grok, and what it took over from another session isn't in them. A helper agent can’t be continued or linked to by itself. Those of Antigravity
 are the conversations that its list names as part of another one. The list doesn’t say which step started them, so they only show under **Helper agents**.
+Kimi keeps those of a session beside it under `agents`, and Grok keeps each as a session of its own. Both note in the conversation when one was started, and that note has the button.
 
 When Claude Code shortens a conversation it can go on in a **new file**. The reader finds the file before it by the line both have, in the same project, and shows its part first.
 If that file is gone, it says so. A search over all conversations finds such a part under its own conversation. Workflow agents of an earlier part are only listed there too. Under **Shares a part with** are other
 conversations of the account that hold the same first message, such as after a split. The records don’t say which came first, and all of them stay in the list. A prompt that was edited or repeated is shown
 where it was sent, with a button to the earlier version. **Version** then shows one version alone: the latest,
 or what was there before a prompt was sent again or taken back. For ChatGPT, the records from before a conversation was taken back are named too, and can be read. The records of Antigravity
-don’t tell versions apart, and name no other conversations.
+don’t tell versions apart, and name no other conversations. Kimi and Grok note when something was taken back, and **Version** shows it where the note can be matched to a prompt.
 
 Under the title stands how much of the model’s **working memory** the conversation takes, about how much of it was there at the start or right after the last shortening,
 how much the model wrote and how much came in since, and when it was last shortened. This comes from the token counts of each reply, not from the length of the
 texts. If a conversation shrank without its record saying why, only the size is shown. Codex records how much fits. Claude Code doesn’t, so OmniGraft uses the usual sizes of its models,
-and can’t see if you made it smaller. For models it doesn’t know, and for Antigravity, it doesn’t say how much fits.
+and can’t see if you made it smaller. For models it doesn’t know, and for Antigravity, Kimi and Grok, it doesn’t say how much fits. Grok notes only the size.
 
 **Save as** writes a file where you choose: a web page or text of the conversation, or a picture of the chosen steps. Untick
 a kind of step under **Show** to leave it out. Page and text hold the whole text of all other steps, also what is folded in the window. They start
@@ -1297,6 +1318,8 @@ writes to the conversation and uses that account's limits. **Copy command** give
 | Claude | `omnigraft run claude <name> -- --resume <id>` |
 | ChatGPT | `omnigraft run chatgpt <name> -- resume <id>` |
 | Antigravity | `omnigraft run antigravity <name> -- --conversation <id>` |
+| Kimi | `omnigraft run kimi <name> -- --session <id>` |
+| Grok | `omnigraft run grok <name> -- --resume <id>` |
 
 - The terminal opens in the conversation's folder. If an agent worked in its own copy of a project and that copy is gone, a Claude
   chat goes on in the project itself. If there is no folder left, or it is on another PC, the button is off and the window says why.
@@ -1304,16 +1327,16 @@ writes to the conversation and uses that account's limits. **Copy command** give
   shortcut. `omnigraft open` only says it. OmniGraft sees which conversations an app lists, not which one is on its screen.
 - **Resume as a copy** begins a new conversation with what was said so far, so it is safe while the conversation is open elsewhere.
   It starts `claude --resume <path> --fork-session` or `codex fork <id>`, for which the command is
-  `omnigraft resume <app> <name> <id> --copy`. Antigravity's command can't do it. The copy is an ordinary conversation of the
+  `omnigraft resume <app> <name> <id> --copy`. Antigravity's command can't do it, and for Kimi and Grok OmniGraft doesn't offer it. The copy is an ordinary conversation of the
   same account, with an ID of its own.
-- **Resume in another folder…** opens the terminal in a folder you choose, for Claude and ChatGPT. Antigravity's command can't do that.
+- **Resume in another folder…** opens the terminal in a folder you choose, for Claude and ChatGPT. Antigravity's command can't do that, Kimi refuses a session of another folder, and Grok isn't known to take one. For Kimi and Grok, `omnigraft resume` says which folder the conversation belongs to when it is typed in another one, or that no folder is recorded. For Antigravity it starts in the folder you are in.
   Claude Code finds a conversation by its ID only in the folder it is kept under. For any other folder, the command is
   `omnigraft resume claude <name> <id>`, which looks up the record and hands its path to Claude Code. The record stays with
   its old project. To move it, type `/cd` and the folder in Claude Code. Codex may ask which folder to use.
 - It is off too for archived ChatGPT chats, the Claude app's own agents, added folders and accounts that only show limits.
 - **Resume in a terminal** asks first if the conversation may still be open, and **Copy command** warns you, because parts of it can be lost when two programs write to it. Claude Code
   says which conversations are open, in `sessions` in the folder of the account it runs as, so OmniGraft looks there in every account. For ChatGPT and Antigravity, OmniGraft asks while that account's
-  app is open, for five minutes after a change, and after you resumed the conversation from here.
+  app is open. For all but Claude, it asks for five minutes after a change, and after you resumed the conversation from here.
 - If another account's Claude app lists the conversation, the window says so, because the limits of the account that holds it are used.
   **Resume as** beside it goes on as the account that lists it, with its limits. The command is
   `omnigraft resume claude <holder> <id> --as <name>`. Claude Code then runs in that account's folder and gets the path of the record,

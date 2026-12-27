@@ -121,13 +121,13 @@ public sealed partial class TokensWindowTests
         var day = new DateTime(2030, 5, 7);
         var columns = TokensModel.Columns(day, day.AddDays(2), hours: false);
         TokenUse Use(string model, long output) => new(DateTimeOffset.Now, model, "p", "s", 5, 0, 0, 0, output);
-        var uses = new[] { (Use("claude-opus-5-6", 1000), day.AddHours(3), Provider.Claude), (Use("unknown", 70), day.AddHours(4), Provider.ChatGpt), (Use("claude-opus-5-6", 10), day.AddDays(2), Provider.Antigravity),
+        var uses = new[] { (Use("claude-opus-5-6", 1000), day.AddHours(3), Provider.Claude), (Use("unknown", 70), day.AddHours(4), Provider.ChatGpt), (Use("claude-opus-5-6", 10), day.AddDays(2), Provider.Antigravity), (Use("grok-4.6", 20), day.AddDays(2), Provider.Grok),
             (Use("claude-opus-5-6", 999), day.AddTicks(-1), Provider.Claude) };
         var prices = new PriceTable(new());
         var byApp = TokensModel.FillByApp(columns, uses, prices);
-        Assert.Equal([1, 1, 0], byApp[0].Select(s => s.Replies));
-        Assert.Equal([0, 0, 1], byApp[2].Select(s => s.Replies));
-        Assert.Equal(TokensModel.Fill(columns, uses.Select(u => (u.Item1, u.Item2)), prices), byApp.Select(c => c[0] + c[1] + c[2]));
+        Assert.Equal([1, 1, 0, 0, 0], byApp[0].Select(s => s.Replies));
+        Assert.Equal([0, 0, 1, 0, 1], byApp[2].Select(s => s.Replies));
+        Assert.Equal(TokensModel.Fill(columns, uses.Select(u => (u.Item1, u.Item2)), prices), byApp.Select(c => c.Aggregate((a, b) => a + b)));
     }
 
     [Theory]

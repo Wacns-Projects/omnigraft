@@ -114,18 +114,82 @@ public sealed class GrokLimitsModelTests
         Assert.Equal($"side: 62% left as of {Wording.At(clock.Now.AddHours(-2), clock.Now)}", row.TrayText);
     }
 
+    private static TokenUse Used(DateTimeOffset at, long tokens) => new(at, "grok-4.6", @"C:\work\shop", "s", tokens, 0, 0, 0, 0);
+
     [Fact]
-    public async Task Tokens_that_cannot_be_counted_are_not_shown_as_none()
+    public async Task Tokens_since_the_reset_go_on_after_the_figure_and_the_figure_says_of_when_it_is()
     {
-        var (backend, main, clock, row) = await Made(TimeSpan.Zero);
-        backend.Limits["work"] = [new("Weekly", 50, clock.Now.AddDays(3), TimeSpan.FromDays(7))];
-        clock.Now += TimeSpan.FromMinutes(2);
-        await main.RefreshAsync();
-        Assert.True(row.HasLimits);
+        var (backend, main, clock, _) = await Made(TimeSpan.FromHours(3));
+        // The week began four days ago. What came before it doesn't count, and what came after the figure does.
+        backend.Tokens["side"] = [Used(clock.Now.AddDays(-5), 7000), Used(clock.Now.AddDays(-1), 1000), Used(clock.Now.AddHours(-1), 500)];
         var model = main.Tokens();
         await model.CountAsync();
-        Assert.True(model.HasReset);
+        var line = Assert.Single(model.SinceReset, l => l.Provider == Provider.Grok);
+        Assert.Equal(("side", "Weekly", "1.5 K"), (line.Owner.Split(": ")[^1], line.Limit, line.Tokens));
+        Assert.Equal("62% left as of " + Wording.At(clock.Now.AddHours(-3), clock.Now), line.LimitText);
+        Assert.DoesNotContain(model.SinceReset, l => l.Provider == Provider.Kimi);
+    }
+
+    [Fact]
+    public async Task A_week_that_was_unused_long_ago_is_counted_anew_and_never_said_to_be_unused()
+    {
+        var (backend, main, clock, row) = await Made(TimeSpan.Zero);
+        var model = main.Tokens();
+        await model.CountAsync();
+        // A new week began after that count, and Grok wrote down that nothing was used yet. Then it was used for three hours.
+        clock.Now += TimeSpan.FromDays(4);
+        backend.Limits["side"] = [new("Weekly", 100, clock.Now.AddDays(7).AddHours(-4), TimeSpan.FromDays(7))];
+        backend.NotedAt = clock.Now.AddHours(-3);
+        backend.Tokens["side"] = [Used(clock.Now.AddHours(-1), 500)];
+        Assert.True(await main.RefreshOneAsync(row));
+        await model.LookAgainAsync();
+        Assert.Equal("500", Assert.Single(model.SinceReset, l => l.Provider == Provider.Grok).Tokens);
+        // Once is enough.
+        var counts = backend.Counts.Count;
+        await model.LookAgainAsync();
+        Assert.Equal(counts, backend.Counts.Count);
+    }
+
+    [Fact]
+    public async Task Its_tokens_are_compared_with_its_plan()
+    {
+        var (backend, main, clock, row) = await Made(TimeSpan.FromHours(3));
+        backend.Tokens["side"] = [Used(clock.Now.AddDays(-1), 1_000_000)];
+        backend.Subscriptions = [new(Guid.NewGuid(), "Grok SuperGrok", new(10, "USD"), Every.Month, DateOnly.FromDateTime(clock.Now.LocalDateTime).AddDays(9)) { Account = MainModel.LinkTo(row) }];
+        await main.LoadSubscriptionsAsync();
+        Assert.Contains(main.Payable, p => p.Link == MainModel.LinkTo(row));
+        var model = main.Tokens();
+        await model.CountAsync();
+        Assert.Equal(Provider.Grok, Assert.Single(model.Plans).Provider);
+    }
+
+    [Fact]
+    public async Task A_sign_in_that_names_nobody_has_tokens_and_a_plan_but_no_line_of_a_limit()
+    {
+        var (backend, main, clock, row) = await Made(TimeSpan.Zero);
+        backend.Tokens["side"] = [Used(clock.Now.AddDays(-1), 1_000_000)];
+        backend.Subscriptions = [new(Guid.NewGuid(), "Grok SuperGrok", new(10, "USD"), Every.Month, DateOnly.FromDateTime(clock.Now.LocalDateTime).AddDays(9)) { Account = MainModel.LinkTo(row) }];
+        await main.LoadSubscriptionsAsync();
+        var model = main.Tokens();
+        await model.CountAsync();
+        Assert.Contains(model.SinceReset, l => l.Provider == Provider.Grok);
+        backend.Email = null;
+        backend.UsageProblems["side"] = new NotNotedException(Reason);
+        clock.Now += TimeSpan.FromMinutes(2);
+        await main.RefreshOneAsync(row);
+        await model.LookAgainAsync();
+        // Neither the figure of before nor one of zero.
         Assert.DoesNotContain(model.SinceReset, l => l.Provider == Provider.Grok);
+        Assert.Equal((true, "1 M"), (model.HasUse, model.Total));
+        Assert.Equal(Provider.Grok, Assert.Single(model.Plans).Provider);
+    }
+
+    /// Below a bar that is partly used, no tokens at all would look like a fault.
+    [Fact]
+    public void The_example_has_tokens_for_each_Grok_with_a_limit()
+    {
+        var backend = new DemoBackend { HasNewer = true };
+        Assert.NotEmpty(backend.CountTokens(backend.Accounts().Single(a => a.Provider == Provider.Grok && a.Name == "work"), new Progress<double>(), default).Uses);
     }
 
     [Fact]

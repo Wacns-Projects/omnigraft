@@ -198,7 +198,7 @@ internal sealed partial class CodexChats : ChatReader
         return prompt.Length > 0 ? prompt : command;
     }
 
-    private static string OneLine(string text)
+    internal static string OneLine(string text)
     {
         const int longest = 200;
         // A prompt can be a whole pasted file.
@@ -208,7 +208,7 @@ internal sealed partial class CodexChats : ChatReader
     }
 
     /// Codex saves most folders in the form Windows has for long paths.
-    private static string Plain(string folder) =>
+    internal static string Plain(string folder) =>
         folder.StartsWith(@"\\?\UNC\", StringComparison.OrdinalIgnoreCase) ? @"\\" + folder[8..] : folder.StartsWith(@"\\?\") ? folder[4..] : folder;
 
     /// A chat that was branched off or taken back begins in the file of the chat it came from.
@@ -549,7 +549,7 @@ internal sealed partial class CodexChats : ChatReader
     }
 
     /// What a tool was given: the command itself, then the rest by name. It can be packed in a text.
-    private static string Asked(JsonElement? input)
+    internal static string Asked(JsonElement? input)
     {
         if (input.Text() is ['{', ..] packed && JsonFields.Parse(packed) is { } inside) input = inside;
         if (input is not { ValueKind: JsonValueKind.Object } given) return Whole(input);
@@ -578,7 +578,7 @@ internal sealed partial class CodexChats : ChatReader
     }
 
     /// All of a value, also when it isn't a text or holds half a character.
-    private static string Whole(JsonElement? value)
+    internal static string Whole(JsonElement? value)
     {
         if (value is not { } v || v.ValueKind == JsonValueKind.Null) return "";
         if (value.Text() is { } text) return text;

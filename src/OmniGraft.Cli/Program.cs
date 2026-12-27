@@ -352,8 +352,9 @@ static int Resume(string[] args)
     var signer = signs ? Store().Find(App(input.Words[0]), input.Words[3]) : account;
     signer.RefuseIfOnlyRead();
     var arguments = signs ? ChatResume.FromAnywhere(account, input.Words[2], signer) : ChatResume.FromAnywhere(account, input.Words[2], input.Has("--copy"));
+    var chat = ChatResume.ForCommand(account, input.Words[2], arguments[1], Environment.CurrentDirectory);
     // Nothing writes to the old one when it goes on as a copy.
-    if (!input.Has("--copy") && ChatResume.Caution(new(account, input.Words[2], arguments[1], "", "", default), DateTimeOffset.Now, Store().All()) is { } caution) Console.Error.WriteLine(caution);
+    if (!input.Has("--copy") && ChatResume.Caution(chat, DateTimeOffset.Now, Store().All()) is { } caution) Console.Error.WriteLine(caution);
     return Launcher.Run(signer, arguments, new(Store().Root));
 }
 
@@ -480,8 +481,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     // First, because a count takes longer than finding out that these can't be read.
     var choices = TokenChoices.Load(store.Root);
     if (choices.Off) throw new GraftException(TokenLog.IsOff);
-    if (input.Words.Length > 0 && !AppParts.HasRecords(App(input.Words[0]))) throw new GraftException($"OmniGraft can't count the tokens of {Providers.Label(App(input.Words[0]))} yet.");
-    var all = store.All().Where(a => AppParts.HasRecords(a.Provider)).ToList();
+    var all = store.All();
     var accounts = all.Concat(TokenPlaces.Accounts(choices, all)).Where(a => input.Words.Length == 0 || a.Provider == App(input.Words[0])).ToList();
     // An account and an added folder can have the same name. Both count then, each on a line of its own.
     if (input.Words.Length == 2) accounts = accounts.Where(a => a.Name.Equals(input.Words[1], StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } named ? named : [Chosen(input)];
@@ -538,7 +538,7 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
         WriteJson(groups.Select(g => new
         {
             name = g.Name, input = g.Sum.Input, cacheRead = g.Sum.CacheRead, cacheWrite = g.Sum.CacheWrite, output = g.Sum.Output, total = g.Sum.Total,
-            replies = g.Sum.Replies, costUsd = Math.Round(g.Sum.Cost, 4), tokensWithoutPrice = g.Sum.Unpriced,
+            replies = g.Sum.Replies, costUsd = Math.Round(g.Sum.Cost, 4), tokensWithoutPrice = g.Sum.Unpriced, isAtLeast = g.Sum.IsLow,
         }));
         return 0;
     }
@@ -551,12 +551,14 @@ static int Tokens(Input input, string? file, DateTime? from, DateTime? to, List<
     var total = TokenSum.Of(uses.Select(u => u.Use), prices);
     string[] Line(string name, TokenSum sum) =>
         [name, .. new[] { sum.Input, sum.CacheRead, sum.CacheWrite, sum.Output, sum.Total }.Select(n => n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
-            sum.Unpriced == sum.Total ? "-" : choices.Convert(sum.Cost).ToString(choices.IsInDollars ? "$#,0.00" : "#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (choices.IsInDollars ? "" : " " + choices.Currency) + (sum.Unpriced > 0 ? "+" : "")];
+            sum.Unpriced == sum.Total ? "-" : choices.Convert(sum.Cost).ToString(choices.IsInDollars ? "$#,0.00" : "#,0.00", System.Globalization.CultureInfo.InvariantCulture) + (choices.IsInDollars ? "" : " " + choices.Currency) + (sum.Unpriced > 0 || sum.IsLow ? "+" : "")];
     WriteTable([by switch { "--by-model" => "MODEL", "--by-project" => "PROJECT", "--by-day" => "DAY", _ => "ACCOUNT" }, "INPUT", "CACHE READ", "CACHE WRITE", "OUTPUT", "TOTAL", "API PRICE"],
         groups.Select(g => Line(g.Name, g.Sum)).Concat(groups.Count > 1 ? [Line("Total", total)] : []));
     Console.WriteLine($"\nAPI price: an estimate at list prices of {Prices.Checked.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}{(choices.Changes > 0 ? $" with the prices you changed ({choices.Changes})" : "")}, not what your plan costs."
         + (choices.IsInDollars ? "" : string.Create(System.Globalization.CultureInfo.InvariantCulture, $" In {choices.Currency} at the rate you typed{(choices.RateSet is { } day ? $" on {day:yyyy-MM-dd}" : "")}: 1 USD is {choices.Rate:0.##########} {choices.Currency}."))
-        + (total.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : ""));
+        + (total.Unpriced > 0 ? " + means some tokens have no known price and aren't in it." : "")
+        + (total.IsLow ? " Grok marked some of these counts as too low, so what has them is at least that much." : "")
+        + (uses.Any(u => u.Account.Provider is Provider.Kimi or Provider.Grok) ? " Kimi and Grok don't save the use of everything that was stopped, so the real use can be higher." : ""));
     return 0;
 }
 

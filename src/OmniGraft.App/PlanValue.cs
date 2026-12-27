@@ -38,7 +38,7 @@ internal static class PlanValue
         var totals = priced.GroupBy(p => p.Price!.Currency).Select(c => new Money(c.Sum(Monthly), c.Key)).ToList();
         var total = totals.Count == 1 ? totals[0] : null;
         var inDollars = total?.Currency == TokenChoices.Dollar;
-        var (known, atLeast) = (sum.Total == 0 || sum.Unpriced < sum.Total, sum.Unpriced > 0 || mayMiss);
+        var (known, atLeast) = (sum.Total == 0 || sum.Unpriced < sum.Total, sum.Unpriced > 0 || sum.IsLow || mayMiss);
         // In the plan's own currency, so that the two amounts can be compared.
         var cost = Wording.Cost(sum.Cost, inDollars ? new() : choices);
 
@@ -56,6 +56,7 @@ internal static class PlanValue
             total is not null && priced.Count > 1 ? $"Together: {Wording.Money(total)} a month." : "",
             why,
             known && sum.Unpriced > 0 ? "Some models have no known price." : "",
+            sum.IsLow ? $"{TokensModel.TooLow}." : "",
             mayMiss ? "Some chats may be missing." : "",
         ];
         return new(name, result, string.Join(" ", detail.Where(t => t.Length > 0))) { Times = times };

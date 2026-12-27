@@ -8,24 +8,28 @@ public sealed record TokenSum(long Input, long CacheRead, long CacheWrite, long 
 {
     public long Total => Input + CacheRead + CacheWrite + Output;
 
+    /// Whether an app marked one of these counts as too low itself, so that the sum is at least this.
+    public bool IsLow { get; init; }
+
     /// The part of what was sent that came from the cache, from 0 to 1. Null when nothing was sent.
     public double? Reused => Input + CacheRead + CacheWrite is > 0 and var sent ? (double)CacheRead / sent : null;
 
     public static TokenSum operator +(TokenSum a, TokenSum b) => new(a.Input + b.Input, a.CacheRead + b.CacheRead, a.CacheWrite + b.CacheWrite, a.Output + b.Output,
-        a.Cost + b.Cost, a.Saved + b.Saved, a.Unpriced + b.Unpriced, a.Replies + b.Replies);
+        a.Cost + b.Cost, a.Saved + b.Saved, a.Unpriced + b.Unpriced, a.Replies + b.Replies) { IsLow = a.IsLow || b.IsLow };
 
     public static TokenSum Of(IEnumerable<TokenUse> uses, PriceTable? own = null)
     {
         long input = 0, read = 0, write = 0, output = 0, unpriced = 0;
         double cost = 0, saved = 0;
-        var replies = 0;
+        var (replies, isLow) = (0, false);
         foreach (var use in uses)
         {
             (input, read, write, output, replies) = (input + use.Input, read + use.CacheRead, write + use.CacheWrite + use.CacheWriteLong, output + use.Output, replies + 1);
+            isLow |= use.IsLow;
             if (Prices.Cost(use, own) is { } price) (cost, saved) = (cost + price, saved + Prices.Saved(use, own)!.Value);
             else unpriced += use.Total;
         }
-        return new(input, read, write, output, cost, saved, unpriced, replies);
+        return new(input, read, write, output, cost, saved, unpriced, replies) { IsLow = isLow };
     }
 }
 
