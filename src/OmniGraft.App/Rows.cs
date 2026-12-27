@@ -204,9 +204,9 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public DateTimeOffset? LastRead { get; set; }
     /// The last reading was refused because the omnigraft command had just read it.
     public bool HeldBack { get; set; }
-    /// The last look left it alone, because a conversation of Antigravity was at work.
+    /// The last look brought nothing, because a conversation of Antigravity was at work, or Grok hasn’t written its limit down.
     public bool AtWork { get; set; }
-    /// And that has gone on for so long that the figures say little about now.
+    /// The figures are so old that they say little about now, though nothing failed.
     public bool IsOutdated { get; set; }
     public DateTimeOffset? LastSuccess { get => lastSuccess; set { if (lastSuccess != value) { lastSuccess = value; Changed(""); } } }
     private DateTimeOffset? lastSuccess;
@@ -383,6 +383,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public LimitRow? PanelTightest => standsAt is null ? TightestOf(limits) : null;
     public IReadOnlyList<LimitRow> PanelOthers => Others(limits, PanelTightest);
     public string PanelBadge => standsAt is null ? StandingText : "";
+    /// " as of 10:02" while the figures say little about now, else "".
+    public string AsOf { get; set; } = "";
     public string PanelAge => standsAt is null ? age : "";
     public string PanelReadWith => standsAt is null ? readWith : "";
     public string PanelShared { get => panelShared; set { if (panelShared != value) { panelShared = value; Changed(""); } } }
@@ -397,7 +399,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string TrayText => TrayTextAs(Name);
     /// After the name of its app, or with it.
     public string TrayTextWithApp => TrayTextAs(HiddenNames.WithApp(account));
-    private string TrayTextAs(string name) => standsAt is null && Usable is { } left ? $"{name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}" : name;
+    /// The figures of an app that writes them down itself are often old, so there they come with their time.
+    private string TrayTextAs(string name) => standsAt is null && Usable is { } left ? $"{name}: {(showsUsed ? Wording.Used(left) : Wording.Left(left))}{(AppParts.LimitsAreHere(Provider) ? AsOf : "")}" : name;
 }
 
 internal sealed class AppGroup(Provider provider) : Observable

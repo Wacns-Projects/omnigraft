@@ -8,7 +8,7 @@ using Xunit;
 
 namespace OmniGraft.Tests;
 
-/// Kimi and Grok in the full-screen view: only a command in a terminal is known of them, and no limits yet.
+/// Kimi and Grok in the full-screen view: only a command in a terminal is known of them, and no limits of Kimi yet.
 public sealed class ScreenNewerAppsTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
@@ -47,7 +47,6 @@ public sealed class ScreenNewerAppsTests : IDisposable
 
     [Theory]
     [InlineData(Provider.Kimi, false, false)] [InlineData(Provider.Kimi, true, false)] [InlineData(Provider.Kimi, true, true)]
-    [InlineData(Provider.Grok, false, false)] [InlineData(Provider.Grok, true, false)] [InlineData(Provider.Grok, true, true)]
     public void Limits_that_cannot_be_read_yet_are_neither_awaited_nor_zero(Provider app, bool wasAsked, bool isPaused)
     {
         foreach (var width in new[] { 60, 80 })
@@ -83,11 +82,11 @@ public sealed class ScreenNewerAppsTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Their_limits_are_never_asked_for(bool hasOther)
+    public async Task The_limits_of_Kimi_are_never_asked_for(bool hasOther)
     {
         var (terminal, asked, looks) = (new Screen(), new ConcurrentBag<Account>(), 0);
-        List<ScreenAccount> all = [new(Of(Provider.Kimi)), new(Of(Provider.Grok))];
-        if (hasOther) all.Add(new(Of(Provider.Claude)));
+        List<ScreenAccount> all = [new(Of(Provider.Kimi))];
+        if (hasOther) all.AddRange([new(Of(Provider.Claude)), new(Of(Provider.Grok))]);
         var view = ScreenView.ShowAsync(terminal, new(), new(() => [], () => all, (whom, _) =>
         {
             foreach (var account in whom) asked.Add(account);
@@ -103,8 +102,7 @@ public sealed class ScreenNewerAppsTests : IDisposable
         else await Until(() => terminal.Text.Contains("No account here has limits that OmniGraft can read yet."), "what R says");
         terminal.Keys.Enqueue(new('q', 0, false, false, false));
         await view.WaitAsync(TimeSpan.FromSeconds(20));
-        Assert.All(asked, a => Assert.Equal(Provider.Claude, a.Provider));
-        Assert.Equal(hasOther, !asked.IsEmpty);
+        Assert.Equal(hasOther ? [Provider.Claude, Provider.Grok] : [], asked.Select(a => a.Provider).Distinct().Order());
     }
 
     [Fact]

@@ -280,6 +280,9 @@
             <local:SettingLine Text="Tell me about Antigravity" Words="mute silence app">
               <CheckBox x:Name="AntigravitySwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfAntigravity}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
             </local:SettingLine>
+            <local:SettingLine Text="Tell me about Grok" Words="mute silence app" Visibility="{Binding HasGrok, Mode=OneWay, Converter={StaticResource Shown}}">
+              <CheckBox x:Name="GrokSwitch" Style="{StaticResource Switch}" IsChecked="{Binding TellsOfGrok}" AutomationProperties.HelpText="{Binding Note, ElementName=AppsCard}" />
+            </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard x:Name="QuietCard" Heading="When they come">
             <local:SettingLine Text="Hold notifications back in quiet hours" Words="do not disturb silence snooze pause night"

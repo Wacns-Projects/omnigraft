@@ -103,6 +103,8 @@ public sealed record UsageReport(IReadOnlyList<Limit> Limits, string? Plan = nul
     public string? Stopped { get; init; }
     /// The names of general limits that came without a figure that can be read.
     public IReadOnlyList<string> Unread { get; init; } = [];
+    /// When the figures were true, for an app that only wrote them down when it was used. Null for an answer of just now.
+    public DateTimeOffset? AsOf { get; init; }
     /// The sign-in it was read with, one of LimitSource. Null when the app has only one.
     public string? Source { get; init; }
     /// A mark of the organisation they are for, as in Figures. Null when the sign-in doesn't say.

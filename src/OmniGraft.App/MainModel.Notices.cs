@@ -17,6 +17,9 @@ internal sealed partial class MainModel
     public bool TellsOfClaude { get => !Mutes(Provider.Claude); set => Mute(Provider.Claude, !value); }
     public bool TellsOfChatGpt { get => !Mutes(Provider.ChatGpt); set => Mute(Provider.ChatGpt, !value); }
     public bool TellsOfAntigravity { get => !Mutes(Provider.Antigravity); set => Mute(Provider.Antigravity, !value); }
+    public bool TellsOfGrok { get => !Mutes(Provider.Grok); set => Mute(Provider.Grok, !value); }
+    /// Whoever doesn't have Grok isn't told of it.
+    public bool HasGrok => Groups.First(g => g.Provider == Provider.Grok).IsThere;
     private void Mute(Provider app, bool on) { if (on != Mutes(app)) Choose(() => Settings.MutedApps = on ? [.. Settings.MutedApps, app] : [.. Settings.MutedApps.Where(a => a != app)]); }
     /// For where levels are chosen, which don't count for these apps.
     public string MutedNote => Enum.GetValues<Provider>().Where(Mutes).Select(Providers.Label).ToList() switch

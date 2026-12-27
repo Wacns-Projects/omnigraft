@@ -30,7 +30,7 @@ public static partial class Usage
     /// Also asked before the command of an app, which connects by itself.
     private static Task<UsageReport> ReadOnlineAsync(Account account, ReadGate gate, HttpClient http, CancellationToken cancel, IReadOnlyList<Account> all, Func<Account, bool> isOff)
     {
-        Internet.Require();
+        if (!AppParts.LimitsAreHere(account.Provider)) Internet.Require();
         return ReadAsync(account, gate, http, cancel, all, isOff: isOff);
     }
 
@@ -68,6 +68,7 @@ public static partial class Usage
                 Provider.ChatGpt => await (codex ?? ReadCodexAsync)(account, () => Take(null), cancel),
                 Provider.Claude => await ReadClaudeAsync(account, account.DataDir ?? DefaultClaudeData(),
                     account.HomeDir ?? DefaultClaudeHome, http, DateTimeOffset.UtcNow, Take, cancel, RefusedLogins),
+                Provider.Grok => ReadGrok(account, () => Take(null), gate.Now),
                 _ => await ReadAntigravityAsync(account, () => Take(null), cancel),
             };
             gate.Answered(account, whose, same, signIn);

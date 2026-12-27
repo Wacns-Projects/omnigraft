@@ -86,6 +86,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.30 | Lighter, and on more PCs | Done |
 | 0.7.31 | Reasons in plain words | Done |
 | 0.7.32 | Kimi and Grok | Done |
+| 0.7.33 | The limit of Grok | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -642,6 +643,13 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Kimi and Grok in the terminal**: The `omnigraft` command with its full screen, short commands, start options and Tab work with both.
 - [x] **Health check and backup for Kimi and Grok**: The health check tells when a variable on this PC changes which account their commands use, and the backup holds their accounts and the choices about them.
 
+## 0.7.33: The limit of Grok
+
+Tried with made-up accounts only so far, not with real ones.
+
+- [x] **Limits of Grok**: Shows what is left of the weekly or monthly limit as of the last use of Grok, also by the clock, in the mini window, in alerts and in the history. It reads what Grok has written down, so nothing is asked, and shows a figure only when it is certainly of the sign-in that is there now.
+- [x] **Mute Grok**: Grok has its own switch for notifications, shown where Grok is.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -731,7 +739,7 @@ What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, 
 
 - [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts.
 - [ ] **Use a Kimi or Grok folder you already have**: Adds a folder that you made for a second account yourself, where it is, after you choose it.
-- [ ] **Limits of Kimi and Grok**: Shows what is left of each account where the service reports it, also by the clock, in the mini window, in alerts and in the history.
+- [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
 - [ ] **Tokens and cost of Kimi and Grok**: Counts what each account used, with prices, charts and export.
 - [ ] **Conversations of Kimi and Grok**: Read, search, export and continue those that are kept on this PC.
 - [ ] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and lets you answer where the app allows it.

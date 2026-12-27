@@ -18,7 +18,8 @@ public sealed record LastReading(DateTimeOffset Read, IReadOnlyList<Limit> Limit
     /// The mark of the organisation, as in UsageReport.Who. It stays the same when a sign-in is renewed.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Organisation { get; init; }
 
-    public static LastReading From(UsageReport report, DateTimeOffset read) => new(read, report.Limits) { Stopped = report.Stopped, Source = report.Source, Plan = report.Plan, Unread = report.Unread };
+    /// Read is when the figures were true, which can be long before they were looked up.
+    public static LastReading From(UsageReport report, DateTimeOffset read) => new(report.AsOf ?? read, report.Limits) { Stopped = report.Stopped, Source = report.Source, Plan = report.Plan, Unread = report.Unread };
 
     /// The newest that was saved, by the app or the command, of whoever is signed in now, also after the sign-in ran out or was renewed.
     /// IsSure is null when nothing is known, false when nothing tells whether it is still the same person, as with Claude Code's own sign-in.

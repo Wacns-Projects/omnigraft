@@ -1,7 +1,7 @@
 namespace OmniGraft.Core;
 
-/// <summary>An account wasn't asked for its limits, so that nothing that runs there is disturbed. Nothing went wrong.</summary>
-public sealed class AtWorkException(string message) : GraftException(message);
+/// <summary>There is no newer answer about the limits now: asking could disturb something that runs there, or the app hasn't written one down. Nothing went wrong.</summary>
+public class AtWorkException(string message) : GraftException(message);
 
 /// <summary>Tells whether a conversation of Antigravity's command is at work or waits for an answer. Any start of that command,
 /// also only for the limits, can take back what such a conversation waits for, and go on with one that was cut short.</summary>

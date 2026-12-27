@@ -52,6 +52,8 @@ public sealed class LimitWatch(TimeSpan every, Func<Account, Task<UsageReport>> 
         catch (TooSoonException e) when (e.ServiceAsked) { return new(null, e.Message, e.Until) { Waits = true }; }
         // Somebody else asked first, or an agent is at work there. The next look tries again.
         catch (TooSoonException) { return new(null, last(account) is null ? "Something else asked for it less than a minute ago. The next look is in a minute." : null, now()); }
+        // That was a look, and the next one within a minute would only be refused.
+        catch (NotNotedException e) { return new(null, e.Message, now() + AtLeast); }
         catch (AtWorkException e) { return new(null, e.Message, now()); }
         catch (BusyException e) { return new(null, e.Message, now() + (e.Wait ?? every)) { Waits = true }; }
         catch (GraftException e) { return new(null, e.Message, now() + every); }
