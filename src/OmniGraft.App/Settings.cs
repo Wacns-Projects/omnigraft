@@ -103,6 +103,14 @@ internal sealed partial class Settings
     /// Days between two checks for a new version. 0 is at each start and every few minutes. Whether there are any at all is CheckForUpdates.
     public static readonly int[] UpdateChoices = [0, 1, 7];
     public int UpdatesEvery { get; set { field = value; Choose(); } }
+    /// Looks less often at what goes on, see Pace.
+    public bool LowResources { get; set; }
+    /// The processor draws the windows, for a graphics card that does it wrong.
+    public bool NoGraphicsCard { get; set; }
+    /// Also versions that aren't out for everybody yet.
+    public bool TestVersions { get; set; }
+    /// The one in FoundVersion came with that choice, so without it nobody offers it.
+    public bool FoundWithTests { get; set; }
     /// When GitHub answered last.
     public DateTimeOffset? UpdatesChecked { get; set; }
     /// The newer version of that answer, unless it was skipped. It is offered at each start without asking anybody, until it is installed. "" for none.

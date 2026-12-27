@@ -6,13 +6,19 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: [.github/workflows/release.yml, Directory.Build.props, tools/*.ps1, .config/dotnet-tools.json]
+    paths: [.github/workflows/release.yml, Directory.Build.props, tools/*.ps1, tools/*release*, .config/dotnet-tools.json]
   workflow_dispatch: # to try again after a problem outside the repository
+    inputs:
+      without_arm:
+        description: Only for an urgent version while GitHub has no ARM PCs. It then comes out without files for ARM. Cancel the run that waits first.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# One after the other, so that nothing is published twice. When a merge replaces one that waits, it has that one's changes too.
+# One after the other, so that nothing is published twice. When a merge replaces one that waits, it has that one's changes
+# too, and release-version.sh sees to it that a test version doesn't overtake one for everybody.
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -29,10 +35,17 @@ jobs:
       version: ${{ steps.decide.outputs.version }}
       publish: ${{ steps.decide.outputs.publish }}
       notes: ${{ steps.decide.outputs.notes }}
+      test: ${{ steps.decide.outputs.test }}
+      since: ${{ steps.decide.outputs.since }}
+      tests: ${{ steps.decide.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Try the deciding itself
+        run: python3 -m unittest test_release
+        working-directory: tools
 
       - name: Decide what to build
         id: decide
@@ -50,13 +63,30 @@ jobs:
       actions: read # to look for a run that passed
     uses: ./.github/workflows/tests.yml
 
+  # Also for a pull request, as nothing else runs them there.
+  tests-arm64:
+    needs: version
+    if: needs.version.outputs.version != '' && !inputs.without_arm
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/tests.yml
+    with:
+      runner: windows-11-arm
+
   package:
     needs: version
     if: needs.version.outputs.version != ''
     runs-on: windows-latest
     timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { processor: x64, artifact: release }
+          - { processor: arm64, artifact: release-arm64 }
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      PROCESSOR: ${{ matrix.processor }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,23 +98,39 @@ jobs:
 
       - name: Package
         shell: pwsh
-        run: ./tools/package.ps1 -Version $env:VERSION
+        run: |
+          # No version for ARM is downloaded to try the update from, so a lower number of the same files does for that.
+          $before = $env:PROCESSOR -eq 'arm64' ? @{ Before = '0.0.1' } : @{}
+          ./tools/package.ps1 -Version $env:VERSION -Processor $env:PROCESSOR @before
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release
+          name: ${{ matrix.artifact }}
           path: artifacts/release/
           if-no-files-found: error
           retention-days: 7
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.processor == 'arm64'
+        with:
+          name: before-arm64
+          path: artifacts/before/
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Write the notes
-        if: needs.version.outputs.notes == 'true'
+        if: needs.version.outputs.notes == 'true' && matrix.processor == 'x64'
         shell: pwsh
-        run: ./tools/release-notes.ps1 -Version $env:VERSION -Out artifacts/notes.md
+        run: ./tools/release-notes.ps1 -Version $env:VERSION -Since $env:SINCE -Tests $env:TESTS -Test:($env:TEST -eq 'true') -WithoutArm:($env:WITHOUT_ARM -eq 'true') -Out artifacts/notes.md
+        env:
+          SINCE: ${{ needs.version.outputs.since }}
+          TEST: ${{ needs.version.outputs.test }}
+          TESTS: ${{ needs.version.outputs.tests }}
+          WITHOUT_ARM: ${{ inputs.without_arm == true }}
 
       # Apart from the packages, because everything beside those is offered for download.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: needs.version.outputs.notes == 'true'
+        if: needs.version.outputs.notes == 'true' && matrix.processor == 'x64'
         with:
           name: notes
           path: artifacts/notes.md
@@ -113,7 +159,8 @@ jobs:
         run: |
           gh run download $env:GITHUB_RUN_ID --name release --dir release
           if ($LASTEXITCODE) { throw 'The packages could not be downloaded.' }
-          gh release download --pattern '*-Setup.exe' --dir before
+          # Never a test version, and tools/downloads.py takes these downloads out of the count.
+          gh release download --pattern '*-win-x64-Setup.exe' --dir before
           if ($LASTEXITCODE) { throw 'The version before could not be downloaded.' }
 
       - name: Try the command after installing
@@ -133,10 +180,59 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # The same with the version for ARM, on a PC with such a processor. There, the installer for x64 is replaced too.
+  try-arm64:
+    needs: [version, package]
+    if: needs.version.outputs.version != '' && !inputs.without_arm
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # to download the packages
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the packages
+        shell: pwsh
+        run: |
+          foreach ($name in 'release', 'release-arm64', 'before-arm64') {
+            gh run download $env:GITHUB_RUN_ID --name $name --dir $name
+            if ($LASTEXITCODE) { throw "$name could not be downloaded." }
+          }
+
+      - name: Try the command after installing
+        shell: pwsh
+        run: ./tools/try-command.ps1 -Setup (Get-Item release-arm64/*-Setup.exe).FullName -Version $env:VERSION
+      - name: Try them
+        shell: pwsh
+        run: |
+          ./tools/try-release.ps1 -Version $env:VERSION -Release release-arm64 -Processor arm64 -Pictures pictures `
+            -Before (Get-Item before-arm64/*-Setup.exe).FullName -Other (Get-Item release/*-Setup.exe).FullName
+        env:
+          OMNIGRAFT_HOME: ${{ runner.temp }}\omnigraft
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures-arm64
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Only this job can write, and it runs none of the repository's code.
   publish:
-    needs: [version, tests, try]
-    if: needs.version.outputs.publish == 'true' # and only when the three before it passed
+    needs: [version, tests, tests-arm64, try, try-arm64]
+    # Only when all before it passed. Those for ARM may be left out by hand and never by themselves.
+    if: >-
+      !cancelled() && needs.version.outputs.publish == 'true'
+      && needs.tests.result == 'success' && needs.try.result == 'success'
+      && (inputs.without_arm || (needs.tests-arm64.result == 'success' && needs.try-arm64.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -148,15 +244,26 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       VERSION: ${{ needs.version.outputs.version }}
+      TEST: ${{ needs.version.outputs.test }}
+      SINCE: ${{ needs.version.outputs.since }}
+      WITHOUT_ARM: ${{ inputs.without_arm == true }}
     steps:
       - name: Download the packages
         run: |
-          gh run download "$GITHUB_RUN_ID" --name release --dir release
-          gh run download "$GITHUB_RUN_ID" --name notes --dir notes
+          names=(release notes)
+          if [[ $WITHOUT_ARM != true ]]; then names+=(release-arm64); fi
+          for name in "${names[@]}"; do gh run download "$GITHUB_RUN_ID" --name "$name" --dir "$name"; done
 
-      - name: Check them
-        run: sha256sum --check SHA256SUMS.txt
-        working-directory: release
+      - name: Check them, and put them together
+        run: |
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          if [[ $WITHOUT_ARM == true ]]; then exit 0; fi
+          (cd release-arm64 && sha256sum --check SHA256SUMS.txt)
+          cat release-arm64/SHA256SUMS.txt >> release/SHA256SUMS.txt
+          rm release-arm64/SHA256SUMS.txt
+          mv --no-clobber release-arm64/* release/
+          rmdir release-arm64
+          cd release && sha256sum --check SHA256SUMS.txt
 
       # Signed proof that these files were built here, from this commit. Anyone can check it.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -165,13 +272,27 @@ jobs:
 
       # It becomes public, with its tag, only once all files are uploaded.
       - name: Publish
-        run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --latest --title "OmniGraft $VERSION" --notes-file notes/notes.md --generate-notes
+        run: |
+          # Installed copies leave out what is marked as a pre-release, unless the person chose test versions.
+          if [[ $TEST == true ]]; then kind=(--prerelease --latest=false --title "OmniGraft $VERSION (test version)")
+          else kind=(--latest --title "OmniGraft $VERSION"); fi
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" "${kind[@]}" --notes-file notes/notes.md --generate-notes ${SINCE:+--notes-start-tag "v$SINCE"}
 
       - name: Check that installed copies can find it
         run: |
+          list() { curl -fsSL "https://github.com/$GH_REPO/releases/$1/$2" -o feed.json; }
+          if [[ $TEST == true ]]; then at="download/v$VERSION"; else at=latest/download; fi
+          names=(releases.win.json)
+          if [[ $WITHOUT_ARM != true ]]; then names+=(releases.win-arm64.json); fi
           for attempt in 1 2 3 4 5 6; do
-            if curl -fsSL "https://github.com/$GH_REPO/releases/latest/download/releases.win.json" -o feed.json && cmp feed.json release/releases.win.json; then exit 0; fi
+            right=true
+            for name in "${names[@]}"; do
+              list "$at" "$name" && cmp feed.json "release/$name" || right=false
+            done
+            # Everybody else must not be offered a test version.
+            if [[ $TEST == true ]] && { ! list latest/download releases.win.json || cmp -s feed.json release/releases.win.json; }; then right=false; fi
+            if [[ $right == true ]]; then exit 0; fi
             sleep 10
           done
-          echo "::error::$VERSION is published, but the newest list of updates isn't the one of this version."
+          echo "::error::$VERSION is published, but the lists that installed copies read aren't the right ones."
           exit 1

@@ -73,7 +73,7 @@ internal sealed partial class MainModel
             if (!await IsStillOfferedAsync(version, says: false))
             {
                 // It was withdrawn or has a successor, which is installed the next time.
-                if (newVersion is { } next && !UpdateIsReady && !IsSkipped(next) && stopped != next && !await Task.Run(() => backend.Metered)) { triedQuietly = null; await FetchAsync(next, wasAsked: false); }
+                if (newVersion is { } next && !UpdateIsReady && !IsSkipped(next) && stopped != next && !await Task.Run(() => backend.Metered) && newVersion == next) { triedQuietly = null; await FetchAsync(next, wasAsked: false); }
                 return;
             }
             // Everything can have changed meanwhile. From here on nothing else gets a turn until OmniGraft ends.

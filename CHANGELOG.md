@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.30
+
+- A version for PCs with an ARM processor, such as a Snapdragon: an installer and a portable copy, with updates of their own. If you have the other one there, install this over it. Accounts and settings stay. Dictation works there too.
+- **Get test versions** under **Settings > Windows and updates**: get versions before everyone else. Turn it off at any time: OmniGraft then keeps the version it has until a newer one is out for everybody, and never goes back to an older one.
+- OmniGraft needs less processor time, and gives memory back once all its windows are closed, also the panel by the clock.
+- **Low-resource mode** under **Settings > Windows and updates > Performance** looks less often in the background and frees the memory of dictation sooner. The line says what then comes a few seconds later.
+- **Use graphics acceleration** in the same place: turn it off if a window flickers, stays black or shows wrong colours.
+- On a PC with an ARM processor, OmniGraft also finds a `codex` that npm installed for a Node.js made for Intel and AMD.
+- `omnigraft settings` also has low-resource mode, graphics acceleration and test versions, and `omnigraft update` also finds test versions once you get them.
+
 ## 0.7.29
 
 - `omnigraft settings` lists, shows and changes about 60 settings from a terminal, also in older consoles. An open OmniGraft uses the change at once.

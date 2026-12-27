@@ -10,6 +10,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF0001: ThemeMode is marked experimental. WFO0003: WPF needs the DPI setting in the manifest. -->
     <NoWarn>$(NoWarn);WPF0001;WFO0003</NoWarn>
+    <!-- Watching the code to compile it better costs more than it brings here, as there is nothing that calculates for long. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
@@ -27,10 +29,17 @@
     <PackageReference Include="Whisper.net.Runtime" Version="1.9.6" />
     <ProjectReference Include="..\OmniGraft.Core\OmniGraft.Core.csproj" />
   </ItemGroup>
-  <!-- OmniGraft is for x64 only, and the package brings its libraries for all of Windows. -->
+  <ItemGroup Condition="'$(TestVersion)' == 'true'">
+    <AssemblyMetadata Include="TestVersion" Value="true" />
+  </ItemGroup>
+  <!-- The package brings its libraries for all of Windows. Only those for the processor that this is built for belong here. -->
   <Target Name="LeaveOutOtherProcessors" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <BuiltFor>$(RuntimeIdentifier)</BuiltFor>
+      <BuiltFor Condition="'$(BuiltFor)' == ''">$(NETCoreSdkRuntimeIdentifier)</BuiltFor>
+    </PropertyGroup>
     <ItemGroup>
-      <None Remove="@(None)" Condition="$([System.String]::new('%(None.TargetPath)').Replace('\', '/').StartsWith('runtimes/win-x86/')) or $([System.String]::new('%(None.TargetPath)').Replace('\', '/').StartsWith('runtimes/win-arm64/'))" />
+      <None Remove="@(None)" Condition="$([System.String]::new('%(None.TargetPath)').Replace('\', '/').StartsWith('runtimes/win-')) and !$([System.String]::new('%(None.TargetPath)').Replace('\', '/').StartsWith('runtimes/$(BuiltFor)/'))" />
     </ItemGroup>
   </Target>
 </Project>

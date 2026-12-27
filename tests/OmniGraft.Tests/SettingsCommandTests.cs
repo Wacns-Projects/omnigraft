@@ -259,6 +259,32 @@ public sealed class SettingsCommandTests : IDisposable
         Assert.Contains("isn't open", (await Assert.ThrowsAsync<GraftException>(() => UpdateView.RunAsync(true, "1.0.0", newest, _ => true, ask => UpdateView.AskApp(root, ask)))).Message);
     }
 
+    private const string Two = """[ { "tag_name": "v1.3.0", "prerelease": true, "assets": [ { "name": "releases.win.json" } ] }, { "tag_name": "v1.10.0", "assets": [] }, { "tag_name": "v1.2.0", "assets": [ { "name": "releases.win.json" }, { "name": "releases.win-arm64.json" } ] } ]""";
+
+    [Theory]
+    [InlineData(Two, "releases.win.json", "1.3.0")]
+    // One without files for this processor can't be installed there.
+    [InlineData(Two, "releases.win-arm64.json", "1.2.0")]
+    [InlineData("[]", "releases.win.json", null)]
+    [InlineData("""{ "message": "rate limit" }""", "releases.win.json", null)]
+    [InlineData("<html>", "releases.win.json", null)]
+    public void Test_versions_are_found_in_the_list_of_all_releases(string answer, string file, string? newest) => Assert.Equal(newest, Releases.NewestOfAll(answer, file));
+
+    [Fact]
+    public void Test_versions_are_only_looked_for_by_whoever_chose_them()
+    {
+        Assert.False(Releases.WantsTests(root));
+        File.WriteAllText(Place, """{ "UpdatesChecked": "2026-12-01T00:00:00+00:00" }""");
+        Assert.Equal("Nothing was changed.", Change("test-versions", "on", _ => false));
+        Assert.False(Releases.WantsTests(root));
+        Change("test-versions", "on", _ => true);
+        Assert.True(Releases.WantsTests(root));
+        // With a check once a week, the window would otherwise find none for days.
+        Assert.False(Saved.ContainsKey("UpdatesChecked"));
+        Change("test-versions", "off");
+        Assert.False(Releases.WantsTests(root));
+    }
+
     [Theory]
     [InlineData("omnigraft settings th", "theme")]
     [InlineData("omnigraft settings theme ", "system,light,dark,--json")]

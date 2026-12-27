@@ -414,7 +414,7 @@ internal partial class DemoBackend : IBackend
     public bool StartsWithWindows { get; set; }
     /// Only for the views about it.
     public string? NewVersion { get; init; }
-    public Task<string?> FindUpdate() => Task.FromResult(NewVersion);
+    public Task<string?> FindUpdate(bool withTests) => Task.FromResult(NewVersion);
     public Task<string?> NewestVersion() => Task.FromResult<string?>(null);
     /// Only for the view about it.
     public bool HasFaults { get; init; }

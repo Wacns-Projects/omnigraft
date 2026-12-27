@@ -322,7 +322,9 @@ internal sealed partial class FakeBackend : IBackend
     public string? NewVersion { get; set; }
     public Exception? UpdateProblem { get; set; }
     public Exception? InstallProblem { get; set; }
-    public bool Metered { get; set; }
+    public bool Metered { get { LooksAt?.Invoke("connection"); return field; } set; }
+    /// Told on another thread that this is looked at now. It goes on once this returns.
+    public Action<string>? LooksAt { get; set; }
     public int Downloads { get; private set; }
     public int UpdateChecks { get; private set; }
     public bool Installing { get; set; }
@@ -333,10 +335,12 @@ internal sealed partial class FakeBackend : IBackend
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) { lock (FaultReads) FaultReads.Add(app); return FaultsError is { } error ? Task.FromException<IReadOnlyList<ServiceFault>?>(error) : Task.FromResult(Faults); }
     public Exception? FaultsError { get; set; }
     public Task<string?> NewestVersion() { Looks++; return Task.FromResult(NewVersion); }
-    public async Task<string?> FindUpdate()
+    /// Out only for those who chose test versions.
+    public string? TestVersion { get; set; }
+    public async Task<string?> FindUpdate(bool withTests)
     {
         UpdateChecks++;
-        var found = CheckAnswer is { } answer ? await answer.Task : NewVersion;
+        var found = CheckAnswer is { } answer ? await answer.Task : withTests && TestVersion is { } test ? test : NewVersion;
         lastAnswer = (found, Published);
         return found;
     }
@@ -353,7 +357,7 @@ internal sealed partial class FakeBackend : IBackend
     public int Published { get; set; }
     /// The package that waits to be installed.
     public (string? Version, int Published)? OnDisk { get; set; }
-    public bool HasUpdate() { if (lastAnswer.Version is null || OnDisk != lastAnswer) OnDisk = null; return OnDisk is not null; }
+    public bool HasUpdate() { LooksAt?.Invoke("package"); if (lastAnswer.Version is null || OnDisk != lastAnswer) OnDisk = null; return OnDisk is not null; }
     public async Task DownloadUpdate(Action<int> progress, CancellationToken cancel)
     {
         Downloads++;

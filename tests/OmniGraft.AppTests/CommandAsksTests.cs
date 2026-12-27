@@ -122,6 +122,19 @@ public sealed class CommandAsksTests : IDisposable
         Assert.Equal((true, true, "9.0.0"), (backend.Installing, backend.WasByItself, model.Settings.Installing));
     }
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task A_test_version_is_installed_only_for_whoever_gets_them(bool wants, bool installs)
+    {
+        (backend.TestVersion, backend.LoadSettings().TestVersions) = ("9.1.0", wants);
+        var (model, ends) = await Updating();
+        var answer = await model.AnswerCommandAsync(new(AppAsk.Update, Value: "9.1.0"));
+        Assert.Equal(installs, answer.Done);
+        if (installs) await Until(() => ends() > 0);
+        Assert.Equal(installs, backend.Installing);
+    }
+
     [Fact]
     public async Task A_program_that_begins_meanwhile_keeps_the_update_away()
     {

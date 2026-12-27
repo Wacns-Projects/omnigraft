@@ -683,13 +683,14 @@ static async Task<int> Update(Input input)
     if (input.Words is [var word] && !word.Equals("install", StringComparison.OrdinalIgnoreCase)) throw new UsageError($"Usage: {UpdateView.Usage}");
     var install = input.Words.Length > 0;
     if (install && input.Has("--json") || !install && input.Has("--yes")) throw new UsageError($"Usage: {UpdateView.Usage}");
+    Task<string?> Newest() => Releases.NewestAsync(Releases.WantsTests(Store().Root));
     if (input.Has("--json"))
     {
-        var newest = await UpdateView.FindAsync(Releases.NewestAsync);
+        var newest = await UpdateView.FindAsync(Newest);
         WriteJson(new { version = OwnVersion(), newest, isNewer = Releases.IsNewer(newest, OwnVersion()) });
         return 0;
     }
-    return Say(await UpdateView.RunAsync(install, OwnVersion(), Releases.NewestAsync, Asker(input.Has("--yes"), "install it"), ask => UpdateView.AskApp(Store().Root, ask)));
+    return Say(await UpdateView.RunAsync(install, OwnVersion(), Newest, Asker(input.Has("--yes"), "install it"), ask => UpdateView.AskApp(Store().Root, ask)));
 }
 
 static bool Confirm()

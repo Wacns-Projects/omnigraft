@@ -144,7 +144,7 @@ public sealed partial class TokensWindowTests
         Press(help.ProjectButton);
         for (var i = 0; help.ProjectText.Text.Length == 0; i++) { Assert.True(i < 500); await Task.Delay(10); }
         Assert.Contains("There is no browser.", help.ProjectText.Text);
-        Assert.Contains(Inside<SettingLine>(page.Help), l => l.Note == MainModel.VersionNumber);
+        Assert.Contains(Inside<SettingLine>(page.Help), l => l.Note == MainModel.VersionText);
         Assert.Equal(help.ReportButton, page.Find("support").Select(f => f.Setting.Line!.Content).First());
         foreach (var each in shown) each.Close();
         window.Close();

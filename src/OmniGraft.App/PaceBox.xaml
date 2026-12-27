@@ -1,0 +1,18 @@
+<UserControl x:Class="OmniGraft.App.PaceBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingCard Heading="Performance">
+    <local:SettingLine x:Name="LowLine" Text="_Low-resource mode" Words="performance slow memory ram processor cpu battery energy light lite eco background"
+                       Note="Does less in the background. News of agents can come up to 12 seconds later, what you open or close shows up to 15 seconds later, and the first dictation after a pause takes longer.">
+      <CheckBox x:Name="LowSwitch" Style="{StaticResource Switch}" IsChecked="{Binding LowResources}" />
+    </local:SettingLine>
+    <local:SettingLine x:Name="CardLine" Text="Use _graphics acceleration" Words="hardware gpu graphics card driver display flicker black blank screen rendering software"
+                       Note="Turn this off if a window of OmniGraft flickers, stays black or shows wrong colours. It counts at once.">
+      <CheckBox x:Name="CardSwitch" Style="{StaticResource Switch}" IsChecked="{Binding UsesGraphicsCard}" />
+    </local:SettingLine>
+  </local:SettingCard>
+</UserControl>

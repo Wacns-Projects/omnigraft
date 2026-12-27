@@ -66,13 +66,14 @@ internal static partial class SettingsBackup
         new("ProxyExcept", "Windows and updates", "Sites without your own proxy", _ => "", Travels: false), new("ProxyUser", "Windows and updates", "Name for your own proxy", _ => "", Travels: false),
         new("ProxyPassword", "Windows and updates", "Password for your own proxy", _ => "", Travels: false),
         new("OpenKey", "Windows and updates", "Shortcut key to show OmniGraft", Key), new("UsageKey", "Windows and updates", "Shortcut key to show usage", Key), new("Keys", "Windows and updates", "Keyboard shortcuts"),
+        new("LowResources", "Windows and updates", "Low-resource mode", Travels: false), new("NoGraphicsCard", "Windows and updates", "Leave out graphics acceleration", Travels: false),
         new("CheckForUpdates", "Windows and updates", "Check for updates automatically"), new("UpdatesEvery", "Windows and updates", "Check for updates", Days), new("DownloadUpdates", "Windows and updates", "Download updates by itself"),
-        new("InstallUpdates", "Windows and updates", "Install updates by itself", Travels: false),
+        new("InstallUpdates", "Windows and updates", "Install updates by itself", Travels: false), new("TestVersions", "Windows and updates", "Get test versions", Travels: false),
         new("LogDetail", "Help and about", "What goes into the log", v => MainModel.LogChoices.First(c => c.Value.Equals(v)).Text),
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = ["StartAnswered", "Held", "Alerted", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
+    internal static readonly IReadOnlyList<string> Notes = ["StartAnswered", "Held", "Alerted", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "FoundWithTests", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
 
     private static string Tray(object? value) => value switch { "" => "The logo", Settings.LowestLimit => "The lowest limit", Settings.SeveralAccounts => "Several accounts", _ => "One account" };
 

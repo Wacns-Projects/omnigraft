@@ -775,7 +775,7 @@ public sealed partial class TokensWindowTests
 
     private sealed class NoUpdates : DemoBackend, IBackend
     {
-        Task<string?> IBackend.FindUpdate() => throw new GraftException(
+        Task<string?> IBackend.FindUpdate(bool withTests) => throw new GraftException(
             "The connection to GitHub was closed before it answered. Windows said: The remote party ended the connection without completing the handshake. Check your connection, then try again.");
     }
 
