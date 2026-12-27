@@ -9,6 +9,8 @@ namespace OmniGraft.AppTests;
 
 public sealed class TrayIconTests
 {
+    public TrayIconTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     [DllImport("user32.dll")] private static extern int GetGuiResources(nint process, int kind);
 
     private static TrayIcon Icon(TrayStyle style, double? shown, string mark = "W", bool low = false) => new(style, mark, shown, low, "", null);

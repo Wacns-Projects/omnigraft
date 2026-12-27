@@ -7,6 +7,8 @@ namespace OmniGraft.AppTests;
 /// <summary>What the list shows, in which order, and what it says about each account.</summary>
 public sealed class ListingTests
 {
+    public ListingTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private static readonly DateTimeOffset Now = new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Week = TimeSpan.FromDays(7), FiveHours = TimeSpan.FromHours(5);
 

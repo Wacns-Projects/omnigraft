@@ -12,6 +12,8 @@ namespace OmniGraft.AppTests;
 [Collection("Windows")]
 public class FaultsTests
 {
+    public FaultsTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private static readonly ServiceFault One = new("Errors_in a_model", "major", AppTests.Now.AddMinutes(-5), false);
 
     /// Only Claude is installed there.

@@ -6,6 +6,8 @@ namespace OmniGraft.AppTests;
 
 public sealed class BudgetTests
 {
+    public BudgetTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     /// By the PC's own clock, as months are.
     private static DateTimeOffset At(int month, int day, int hour = 12, int minute = 0) => new(new DateTime(2030, month, day, hour, minute, 0, DateTimeKind.Local));
     /// $20 for a million.

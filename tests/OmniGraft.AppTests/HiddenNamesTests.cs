@@ -19,6 +19,8 @@ public sealed class HiddenNamesAlone;
 [Collection("Hidden names")]
 public sealed partial class HiddenNamesTests : IDisposable
 {
+    public HiddenNamesTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private readonly Func<Window?, string, bool> usual = HiddenNames.Confirm;
     private readonly Func<Window?, string, string, MessageBoxButton, MessageBoxImage, MessageBoxResult> usualBox = QuestionBox.Show;
     public void Dispose() { HiddenNames.Follow(null); (HiddenNames.Confirm, QuestionBox.Show, secrets) = (usual, usualBox, [Name, .. Others]); }

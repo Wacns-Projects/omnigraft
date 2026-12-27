@@ -7,6 +7,8 @@ namespace OmniGraft.AppTests;
 /// What is done with several accounts, without a window.
 public sealed class SeveralWorkTests
 {
+    public SeveralWorkTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     internal static async Task<(FakeBackend Backend, MainModel Model, Func<string[], AccountRow[]> Rows)> Make(params string[] open)
     {
         var backend = new FakeBackend { HasChatGpt = true, ChatGpts = { ["second"] = null } };
@@ -187,7 +189,7 @@ public sealed class SeveralWorkTests
     {
         var (backend, model, rows) = await Make("work", "second");
         var its = rows(["work", "second"]);
-        await model.Several.EndAsync(its, restarts: false, _ => { backend.ChatGpts.Remove("second"); model.LoadAsync().Wait(5000); return true; });
+        await model.Several.EndAsync(its, restarts: false, _ => { backend.ChatGpts.Remove("second"); Task.Run(model.LoadAsync).Wait(5000); return true; });
         Assert.Equal(["work"], backend.Closing);
         Assert.EndsWith("ChatGPT account second: it isn’t in the list any more.", model.Several.Newest);
     }

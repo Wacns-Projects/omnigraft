@@ -8,6 +8,8 @@ namespace OmniGraft.AppTests;
 /// Nothing here is ever heard: what would play is only written down.
 public sealed class SoundTests
 {
+    public SoundTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private static byte[] Wave(double seconds, ushort format = 1, int? claims = null, bool extra = true)
     {
         const int perSecond = 8000;
