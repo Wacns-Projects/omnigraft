@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.18
+
+- Open **Usage and cost**, **Conversations**, **Agents** or **Subscriptions** in a window of its own: right-click the page in the menu, press Ctrl+Enter on it, or type its name after Ctrl+K. The main window says where the page is and brings it back. Each window remembers its place and size, and those that were open when you quit are open again the next time.
+- With more than one screen, choose where the window opens: **Settings > Windows and updates > Window and icon > Screen the window opens on**. If that screen isn't there, the window opens on one that is, and your choice stays.
+- Lists of screens now say on which side each one is, also for the rings at the edge.
+- A session you stop under **Agents** is gone from the list at once. Before, it could stay for about two seconds.
+- Accounts that Claude closed also open again after you unlock the PC when it updated itself more than once meanwhile.
+- An update no longer stops with “The omnigraft command is still running in a terminal” when only OmniGraft itself was looking at your open sessions.
+
 ## 0.7.17
 
 - When Claude updates itself while your PC is locked, the accounts it closed open again within seconds after you unlock it. Until now they stayed closed until you chose **Open again**, and no notification said so if OmniGraft's window was open.

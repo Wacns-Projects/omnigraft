@@ -46,7 +46,7 @@ internal static class KeyList
                 new("Alt", "Show the letters that press buttons together with Alt"),
                 new(ZoomKeys.Spelled(model.Keys), "Make everything larger, smaller, or as large as at first"),
             ]),
-            ("Pages of the menu", [.. model.Keys.Pages.Select(Its), new("Alt+Up, Alt+Down", "Move the page you are at in the menu")]),
+            ("Pages of the menu", [.. model.Keys.Pages.Select(Its), new("Ctrl+Enter", "Open the page you are at in its own window"), new("Alt+Up, Alt+Down", "Move the page you are at in the menu")]),
             ("Accounts",
             [
                 .. model.ShowsList ? [Its(KeyAction.AddAccount)] : Array.Empty<KeyLine>(),

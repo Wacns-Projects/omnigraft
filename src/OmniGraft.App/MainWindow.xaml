@@ -73,11 +73,15 @@
                   Visibility="{Binding Count, Converter={StaticResource HasText}}">
             <TextBlock x:Name="Number" Text="{Binding Count}" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
           </Border>
+          <!-- In a window of its own. The strip of pictures says it in its tip. -->
+          <TextBlock x:Name="Out" DockPanel.Dock="Right" Text="&#xE8A7;" Style="{StaticResource Glyph}" Margin="4,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                     Visibility="{Binding IsOut, Converter={StaticResource Shown}}" />
           <TextBlock x:Name="Label" Text="{Binding Label}" Margin="14,0,4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
         </DockPanel>
         <DataTemplate.Triggers>
           <DataTrigger Binding="{Binding IsRail, ElementName=Main}" Value="True">
             <Setter TargetName="Label" Property="Visibility" Value="Collapsed" />
+            <Setter TargetName="Out" Property="Visibility" Value="Collapsed" />
             <Setter TargetName="Badge" Property="Margin" Value="-7,-16,0,0" />
           </DataTrigger>
           <DataTrigger Binding="{Binding (SystemParameters.HighContrast)}" Value="True">
@@ -105,39 +109,7 @@
 
     <Border x:Name="PagePart" Grid.Column="1" Grid.RowSpan="2" BorderThickness="1,0,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
       <DockPanel>
-    <Border x:Name="MessageStrip" DockPanel.Dock="Top" Margin="24,16,24,0" Padding="14,8,8,8" CornerRadius="6" BorderThickness="1"
-            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Visibility="{Binding Message, Converter={StaticResource HasText}}">
-      <Border.Style>
-        <Style TargetType="Border">
-          <Setter Property="Background" Value="{DynamicResource SystemFillColorAttentionBackgroundBrush}" />
-          <Style.Triggers>
-            <DataTrigger Binding="{Binding MessageIsError}" Value="True">
-              <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
-            </DataTrigger>
-          </Style.Triggers>
-        </Style>
-      </Border.Style>
-      <DockPanel>
-        <Button DockPanel.Dock="Right" Content="Dismiss" Click="Dismiss" Margin="12,0,0,0" AutomationProperties.Name="Dismiss message" />
-        <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,10,0"
-                   AutomationProperties.Name="Problem" Visibility="{Binding MessageIsError, Converter={StaticResource Shown}}" />
-        <!-- Several pieces of news can be long, and the page must stay in sight. -->
-        <ScrollViewer x:Name="MessageScroller" MaxHeight="168" VerticalScrollBarVisibility="Auto" VerticalAlignment="Center" AutomationProperties.Name="Message">
-          <ScrollViewer.Style>
-            <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
-              <Setter Property="Focusable" Value="False" />
-              <Style.Triggers>
-                <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Visible">
-                  <Setter Property="Focusable" Value="True" />
-                  <Setter Property="IsTabStop" Value="True" />
-                </Trigger>
-              </Style.Triggers>
-            </Style>
-          </ScrollViewer.Style>
-          <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,16,0" AutomationProperties.LiveSetting="Assertive" />
-        </ScrollViewer>
-      </DockPanel>
-    </Border>
+        <local:MessageStrip x:Name="Strip" DockPanel.Dock="Top" />
         <!-- Each page stays as it was left while another one is open. -->
         <Grid x:Name="Pages" />
       </DockPanel>

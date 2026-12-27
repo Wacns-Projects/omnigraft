@@ -1,0 +1,29 @@
+<local:AppPage x:Class="OmniGraft.App.OutPage" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:OmniGraft.App">
+  <local:AppPage.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="UsageStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </local:AppPage.Resources>
+
+  <!-- Stands in the main window for a page that is in a window of its own. -->
+  <DockPanel Background="Transparent">
+    <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <TextBlock x:Name="Heading" Style="{StaticResource PageTitle}" />
+    </DockPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Style="{StaticResource Nothing}" VerticalAlignment="Center" Margin="24,8,24,40">
+        <TextBlock x:Name="Where" Style="{StaticResource NothingTitle}" />
+        <TextBlock Text="Close that window, or bring the page back, and it is here again as you left it." Style="{StaticResource NothingHint}" />
+        <WrapPanel HorizontalAlignment="Center" Margin="0,14,0,0">
+          <Button x:Name="GoButton" Content="Show its window" Style="{DynamicResource AccentButtonStyle}" Click="GoThere" Margin="4" />
+          <Button x:Name="BackButton" Content="Bring it back here" Click="BringBack" Margin="4" />
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</local:AppPage>

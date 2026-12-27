@@ -6,6 +6,8 @@ namespace OmniGraft.AppTests;
 
 public sealed class EraseTests
 {
+    public EraseTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private static TokenUse Used(DateTimeOffset at, long output) => new(at, "claude-opus-5-6", @"C:\work\shop", "a", 0, 0, 0, 0, output);
 
     private static async Task<(MainModel Main, TokensModel Model, FakeBackend Backend, Clock Clock)> Counted()

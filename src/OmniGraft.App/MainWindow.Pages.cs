@@ -15,7 +15,7 @@ internal partial class MainWindow
 
     private void StartMenu()
     {
-        Dragging = new(Menu, place => { Go(place.Place); FocusPlace(place); }, (place, beside, after) => { model.MovePage(place.Place, beside.Place, after); TellPlace(place); });
+        Dragging = new(Menu, place => { Open(place.Place); FocusPlace(place); }, (place, beside, after) => { model.MovePage(place.Place, beside.Place, after); TellPlace(place); });
         // The list would open the page that only its menu is wanted of.
         Menu.PreviewMouseRightButtonDown += (_, e) => e.Handled = MenuDrag.LineAt(e.OriginalSource) is not null;
         Menu.ContextMenuOpening += (_, e) =>
@@ -32,6 +32,12 @@ internal partial class MainWindow
         };
         Menu.PreviewKeyDown += (_, e) =>
         {
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && MenuDrag.LineAt(e.OriginalSource) is { DataContext: MenuPlace { IsReady: true } its })
+            {
+                e.Handled = true;
+                if (!e.IsRepeat && OpenOut(its.Place) is null) Tell(Menu, $"{its.Label} stays in this window");
+                return;
+            }
             if (e.Key != Key.System || e.SystemKey is not (Key.Up or Key.Down) || Keyboard.Modifiers != ModifierKeys.Alt || MenuDrag.LineAt(e.OriginalSource) is not { DataContext: MenuPlace place }) return;
             e.Handled = true;
             MovePlace(place, e.SystemKey == Key.Up);
@@ -71,6 +77,17 @@ internal partial class MainWindow
             System.Windows.Automation.AutomationProperties.SetHelpText(item, tip ?? "");
             item.Click += (_, _) => does();
             menu.Items.Add(item);
+        }
+        if (IsOut(place.Place))
+        {
+            Add("Show its _window", "\uE8A7", () => GoTo(place.Place), keys: "Ctrl+Enter");
+            Add("_Bring it back here", "\uE72B", () => { BringBack(place.Place); GoTo(place.Place); });
+            menu.Items.Add(new Separator());
+        }
+        else if (MenuPages.CanGoOut(place.Place))
+        {
+            Add("Open in its _own window", "\uE8A7", () => OpenOut(place.Place), place.IsReady, "Ctrl+Enter");
+            menu.Items.Add(new Separator());
         }
         if (place.IsLeftOut) Add("_Show in the menu", "\uE7B3", () => { model.ShowPage(place.Place, true); FocusPlace(place); TellPlace(place); });
         else

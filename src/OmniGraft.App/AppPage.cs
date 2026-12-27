@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace OmniGraft.App;
 
-/// <summary>A page of the main window. It can also stand in a window of its own.</summary>
+/// <summary>A page of the main window. It can also stand in a window of its own, and go from one to the other.</summary>
 internal class AppPage : UserControl
 {
     private Window? hooked;
@@ -20,6 +20,13 @@ internal class AppPage : UserControl
             if (hooked is not null) hooked.Activated += Came;
         };
         IsVisibleChanged += (_, _) => { if (IsActive) Came(this, EventArgs.Empty); };
+    }
+
+    /// For the first reading. A page that goes to another window is loaded there again, but has read everything already.
+    protected void OnceLoaded(Func<Task> read)
+    {
+        async void Read(object sender, RoutedEventArgs e) { Loaded -= Read; await read(); }
+        Loaded += Read;
     }
 
     public string Title { get; protected init; } = "OmniGraft";
@@ -69,7 +76,7 @@ internal class AppPage : UserControl
     protected void ScaleMenu(object sender, RoutedEventArgs e) => ((ContextMenu)sender).LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
 }
 
-/// <summary>One page in a window of its own, beside the main window.</summary>
+/// <summary>One page alone in a window that ends it, for the pictures and the tests. A person gets an OutWindow.</summary>
 internal sealed class PageWindow : Window
 {
     public AppPage Page { get; }

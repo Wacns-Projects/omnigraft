@@ -12,7 +12,11 @@ public sealed class AgentsModelTests
     private readonly AgentsModel model;
     private DateTimeOffset now = Noon;
 
-    public AgentsModelTests() => model = new(backend, () => [Home], () => now, default);
+    public AgentsModelTests()
+    {
+        SynchronizationContext.SetSynchronizationContext(new OneThread());
+        model = new(backend, () => [Home], () => now, default);
+    }
 
     private static Agent One(string id, AgentState state, int minutes = 5, params string[] steps) => new(Home, id, state, Noon.AddMinutes(-minutes))
         { Folder = @"C:\work\shop", Steps = steps, Process = 7, Started = Noon, Chat = new(Home, id, @"C:\b\" + id, "Chat " + id, @"C:\work\shop", Noon) };
@@ -73,6 +77,26 @@ public sealed class AgentsModelTests
         Assert.False(model.CanStop);
         await model.StopAsync();
         Assert.Single(backend.Stopped);
+    }
+
+    [Fact]
+    public async Task OneThatWasStoppedIsGoneAlsoWhenALookWasUnderWay()
+    {
+        backend.Sessions = _ => [One("a", AgentState.Working), One("b", AgentState.Idle)];
+        await model.LookAsync();
+        model.Confirm = _ => true;
+        using ManualResetEventSlim hasRead = new(), goOn = new();
+        // The look of the timer, which has read the list when the session is stopped.
+        backend.Sessions = _ => { hasRead.Set(); goOn.Wait(TimeSpan.FromSeconds(30)); return [One("a", AgentState.Working), One("b", AgentState.Idle)]; };
+        var before = model.LookAsync();
+        Assert.True(await Task.Run(() => hasRead.Wait(TimeSpan.FromSeconds(30))));
+        backend.Sessions = _ => [One("b", AgentState.Idle)];
+        var stopping = model.StopAsync();
+        for (var i = 0; model.Problem.Length == 0; i++) { Assert.True(i < 2000); await Task.Delay(5); }
+        goOn.Set();
+        await stopping;
+        Assert.Equal(("It was stopped.", "b"), (model.Problem, Assert.Single(model.Rows).Agent.Id));
+        await before;
     }
 
     private static Agent OfCodex(string id, AgentState state = AgentState.Idle) => One(id, state) with { Home = Home with { Provider = Provider.ChatGpt }, IsOnScreen = true, Process = 0 };
@@ -332,7 +356,7 @@ public sealed class AgentsModelTests
         backend.Sessions = _ => [OfCodex("a")];
         await model.LookAsync();
         model.Message = "Go on";
-        model.Confirm = _ => { backend.Sessions = _ => [OfCodex("a") with { HasPlan = true }]; model.LookAsync().GetAwaiter().GetResult(); return true; };
+        model.Confirm = _ => { backend.Sessions = _ => [OfCodex("a") with { HasPlan = true }]; Task.Run(model.LookAsync).Wait(); return true; };
         await model.SendAsync();
         Assert.Equal((0, "Go on", true), (sent, model.Message, model.MessageStatus.Contains("plan")));
     }

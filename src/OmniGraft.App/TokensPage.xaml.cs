@@ -77,8 +77,8 @@ internal partial class TokensPage : AppPage
             // The keyboard is on the box inside, so that needs the name for a screen reader.
             box.Loaded += (_, _) => { if (box.Template.FindName("PART_TextBox", box) is DatePickerTextBox inside) AutomationProperties.SetName(inside, AutomationProperties.GetName(box)); };
         }
-        Loaded += async (_, _) => await model.CountAsync();
-        // The main window keeps the page, so it is loaded only once.
+        OnceLoaded(() => model.CountAsync());
+        // The page stays as long as the app, so it reads everything only once by itself.
         IsVisibleChanged += async (_, _) => { if (IsLoaded && IsVisible) await model.ComeBackAsync(); };
         Activated += async (_, _) => await model.LookAgainAsync();
         // A limit can be read or reset while the window stays in front.

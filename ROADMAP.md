@@ -70,10 +70,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.15 | Finding what is wrong | Done |
 | 0.7.16 | Less to type | Done |
 | 0.7.17 | Back after an update | Done |
+| 0.7.18 | Pages beside each other | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 27 |
+| 0.8 | The app itself | 25 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -527,6 +528,11 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Reopen accounts after an update that came while the PC was locked**: The accounts that an update of Claude closed open again within seconds after you unlock the PC, and OmniGraft says so.
 
+## 0.7.18: Pages beside each other
+
+- [x] **Pages in windows of their own**: Opens Usage and cost, Conversations, Agents or Subscriptions in a window beside the main one, which remembers its place.
+- [x] **Open the window on a chosen screen**: Choose the main screen or another one. Where it was last stays the default.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -604,8 +610,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
-- [ ] **Pages in windows of their own**: Opens a page, such as Agents, in a window beside the main one.
-- [ ] **Open the window on a chosen screen**: So far it opens where it was last.
 - [ ] **Reset or erase the app's data**: Start again with clean settings, or delete everything the app has stored.
 - [ ] **Colour themes** *(partly there)*: Choose a ready-made colour scheme, your own colours or a theme file. So far there are four accent colours.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.

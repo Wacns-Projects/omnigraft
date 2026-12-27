@@ -469,13 +469,16 @@
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Window and icon">
+            <local:SettingLine x:Name="OpenOnLine" Text="Screen the window opens on" Words="monitor display second position where start" Note="From the next time it opens. Pages in a window of their own open where they were last.">
+              <ComboBox x:Name="OpenOnChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedItem="{Binding OpenOn}" />
+            </local:SettingLine>
             <local:SettingLine Text="_When I close the window" Words="x exit quit minimize tray background hide">
               <ComboBox x:Name="CloseChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding QuitOnClose}">
                 <ComboBoxItem Content="Keep running by the clock"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Quit OmniGraft"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
             </local:SettingLine>
-            <local:SettingLine Text="Keep the window above others" Note="Also conversations that are open in a window of their own. An app that you open from here comes up behind them." Words="always on top topmost float pin front">
+            <local:SettingLine Text="Keep the window above others" Note="Also conversations and pages that are open in a window of their own. An app that you open from here comes up behind them." Words="always on top topmost float pin front">
               <CheckBox x:Name="OnTopChoice" Style="{StaticResource Switch}" IsChecked="{Binding WindowOnTop}" />
             </local:SettingLine>
             <local:SettingLine Text="Leave the window out of the taskbar" Note="The icon by the clock brings it back. Minimizing then hides it as well." Words="button hide tray minimize">

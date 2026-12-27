@@ -664,6 +664,22 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void TheHelperForConsolesRestsWhenToldTo()
+    {
+        using var helper = new ConsoleHelper(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe"));
+        helper.Ask(Environment.ProcessId);
+        Assert.True(helper.IsRunning);
+        using (helper.Rest())
+        {
+            using (helper.Rest()) Assert.False(helper.IsRunning);
+            Assert.Null(helper.Ask(Environment.ProcessId));
+            Assert.False(helper.IsRunning);
+        }
+        helper.Ask(Environment.ProcessId);
+        Assert.True(helper.IsRunning);
+    }
+
+    [Fact]
     public void AnswersAboutAConsoleAreReadCarefully()
     {
         Assert.Equal(((nint)12, "a\tb"), ConsoleHelper.Read("12\ta\tb"));

@@ -21,6 +21,8 @@ internal sealed partial class Settings
 
     /// OmniGraft remembers these by itself, and from the original ones they would only be worse.
     private static readonly string[] OfItself = [nameof(WindowPlace), nameof(LastPage), nameof(Listed)];
+    /// Which pages are out, and where, belongs to the person's own settings only, also when these don't have it yet.
+    private static readonly string[] OfPages = [nameof(OutPages), nameof(PagePlaces)];
     /// These lists are whole in themselves. Others get what was added and lose what was removed.
     private static readonly string[] Orders = [nameof(AppOrder), nameof(PageOrder), nameof(TrayMenuOrder)];
 
@@ -105,7 +107,8 @@ internal sealed partial class Settings
     {
         var now = Now();
         var all = Merge(own, before, now, "")!.AsObject();
-        foreach (var name in OfItself.Where(own.ContainsKey)) all[name] = own[name]?.DeepClone();
+        foreach (var name in OfPages) all.Remove(name);
+        foreach (var name in OfItself.Concat(OfPages).Where(own.ContainsKey)) all[name] = own[name]?.DeepClone();
         if (choseLog) all[nameof(LogDetail)] = now[nameof(LogDetail)]?.DeepClone();
         return all;
     }

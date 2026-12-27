@@ -282,7 +282,7 @@ public sealed partial class TokensWindowTests
         }
         Assert.Equal("Move up (off),Move down,Choose pages…", Items(Place.Accounts));
         Assert.Equal("Move up,Move down (off),Choose pages…", Items(Place.Settings));
-        Assert.Equal("Move up,Move down,Hide from the menu,Choose pages…", Items(Place.Usage));
+        Assert.Equal("Open in its own window,Move up,Move down,Hide from the menu,Choose pages…", Items(Place.Usage));
         // How it comes back is said before it is gone, and what goes with it.
         string Tip(Place page) => (string)window.MenuFor(LineOf(window, page)).Items.OfType<MenuItem>().Single(i => $"{i.Header}".StartsWith("_Hide")).ToolTip;
         Assert.Contains("Choose pages…", Tip(Place.Usage));
@@ -303,7 +303,7 @@ public sealed partial class TokensWindowTests
         await Settle(window);
         window.MovePlace(LineOf(window, Place.Usage), up: true);
         Assert.Equal("Usage and cost is hidden from the menu. Settings › Look shows it there again, and then it can be moved", told[^1]);
-        Assert.Equal("Show in the menu,Choose pages…", Items(Place.Usage));
+        Assert.Equal("Open in its own window,Show in the menu,Choose pages…", Items(Place.Usage));
         await Do(Place.Usage, "Show in the menu");
         Assert.Equal("Accounts,Conversations,Usage,Agents,Subscriptions,Settings", MenuOf(window));
         Assert.IsType<TokensPage>(window.Page);

@@ -21,11 +21,14 @@ public sealed class ConsoleHelper(string program) : IDisposable
 
     private readonly Lock asking = new();
     private Process? helper;
+    private int resting;
 
     /// The window can be one that isn't shown. Null when the program has no console, or none that we may join.
     public (nint Window, string Title)? Ask(int process)
     {
         lock (asking)
+        {
+            if (resting > 0) return null;
             // It may have ended with the last terminal, or because it wasn't used.
             for (var tries = 0; tries < 2; tries++)
                 try
@@ -37,11 +40,31 @@ public sealed class ConsoleHelper(string program) : IDisposable
                     End();
                 }
                 catch (Exception e) when (e is IOException or OperationCanceledException or InvalidOperationException or Win32Exception) { End(); }
+        }
         return null;
     }
 
     internal static (nint Window, string Title)? Read(string said) =>
         said.Split('\t', 2) is [var window, var title] && long.TryParse(window, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? ((nint)number, title) : null;
+
+    internal bool IsRunning => helper is { HasExited: false };
+
+    /// Ends the helper, and asks nothing for as long as this is held. It runs from the program's folder, so an update would take it for a command of the person.
+    public IDisposable Rest() => new Resting(this);
+
+    private sealed class Resting : IDisposable
+    {
+        private ConsoleHelper? its;
+        public Resting(ConsoleHelper helper)
+        {
+            its = helper;
+            lock (helper.asking) { helper.resting++; helper.End(); }
+        }
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref its, null) is { } helper) lock (helper.asking) helper.resting--;
+        }
+    }
 
     private void Start()
     {

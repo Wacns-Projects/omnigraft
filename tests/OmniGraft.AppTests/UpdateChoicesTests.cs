@@ -13,6 +13,8 @@ namespace OmniGraft.AppTests;
 /// Cancelling a download, skipping a version, and how often to look for one.
 public sealed class UpdateChoicesTests : IDisposable
 {
+    public UpdateChoicesTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private readonly FakeBackend backend = new();
     private readonly List<string> told = [];
     private readonly string folder = Directory.CreateTempSubdirectory("og-updates-").FullName;

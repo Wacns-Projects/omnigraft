@@ -1,7 +1,9 @@
+using System.Windows;
+
 namespace OmniGraft.App;
 
-/// <summary>All that can be gone to or done by typing it. What is done is what the button with the same name does, with the same questions.</summary>
-internal sealed class PaletteLines(MainWindow window, MainModel model)
+/// <summary>All that can be gone to or done by typing it, from the main window or from that of a page. What is done is what the button with the same name does, with the same questions.</summary>
+internal sealed class PaletteLines(MainWindow window, MainModel model, Window? from = null)
 {
     internal const int Most = 50;
     /// Everything here is opened or shown, so these words need no explanation.
@@ -20,21 +22,21 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
             _ = window.SettingsHere;
             return ([.. Pages().Concat(Accounts()).Concat(Commands()).Select(o => o.Line)], 0);
         }
-        var fits = Pages().Concat(Accounts()).Concat(Commands()).Concat(OfAccounts())
+        var fits = Pages().Concat(Accounts()).Concat(Commands()).Concat(OwnWindows()).Concat(OfAccounts())
             .Select(o => (Line: o.Line with { Why = o.Line.Why.Length > 0 ? o.Line.Why : Why(typed, o) }, Rank: TypedWords.Rank(typed, o.Line.Name, o.Line.Place, o.Words + " " + string.Join(' ', o.Tags ?? []))))
             .Where(l => l.Rank is not null).Select(l => (l.Line, Rank: l.Rank!.Value))
             .Concat(Settings(typed)).OrderBy(l => l.Rank).ThenBy(l => l.Line.IsLast).Select(l => l.Line).ToList();
         var lines = fits.Take(Most).ToList();
         // Only leads to the search there. Reading them takes longer than typing.
         if (window.Reachable.Any(p => p is { Place: Place.Conversations, IsReady: true }))
-            lines.Add(new("\uE8BD", $"Search conversations for “{text}”", "Conversations", () => { if (window.GoTo(Place.Conversations) is ChatsPage page) page.SearchBox.Text = text; }));
+            lines.Add(new("\uE8BD", $"Search conversations for “{text}”", "Conversations", () => { if (window.GoTo(Place.Conversations) is ChatsPage page) page.SearchBox.Text = text; }) { IsAnywhere = window.IsOut(Place.Conversations) });
         return (lines, fits.Count);
     }
 
     /// The names were hidden or can be seen again, so the lines have to be made anew.
     public event Action NamesChanged { add => model.NamesChanged += value; remove => model.NamesChanged -= value; }
     public AppKeys Keys => model.Keys;
-    public void SwitchNames() => window.SwitchNames();
+    public void SwitchNames() => window.SwitchNames(from);
 
     private static string Why(IReadOnlyList<string> typed, Offer offer)
     {
@@ -47,7 +49,12 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
     }
 
     private IEnumerable<Offer> Pages() => window.Reachable.Where(p => p.IsReady)
-        .Select(p => new Offer(new(p.Icon, p.Label, "Page", () => window.GoTo(p.Place)) { Keys = p.Keys, Why = p.IsLeftOut ? "Hidden from the menu. Settings › Look shows it there again" : "" }, "go open"));
+        .Select(p => new Offer(new(p.Icon, p.Label, "Page", () => window.GoTo(p.Place)) { Keys = p.Keys, IsAnywhere = p.IsOut, Why = p.IsLeftOut ? "Hidden from the menu. Settings › Look shows it there again" : "" }, "go open"));
+
+    /// Only for somebody who types it, as four more lines would push what is wanted more often out of sight.
+    private IEnumerable<Offer> OwnWindows() => window.Reachable.Where(p => p.IsReady && MenuPages.CanGoOut(p.Place)).Select(p => p.IsOut
+        ? new Offer(new("\uE72B", $"Bring {p.Label} back", "In its own window now", () => { window.BringBack(p.Place); window.GoTo(p.Place); }), "page main close separate return")
+        : new Offer(new("\uE8A7", $"Open {p.Label} in its own window", "Page", () => { window.AwaitNothing(); window.OpenOut(p.Place); }) { IsAnywhere = true }, "separate detach pop out new beside second"));
 
     private IEnumerable<Offer> Accounts() => !model.ShowsList ? [] : model.Rows.Where(CanOpen)
         .Select(r => new Offer(new("\uE8A7", r.ActionSpoken, "Accounts", () => { At(r); _ = model.OpenAsync(r); }) { Look = Again(r, () => CanOpen(r)) }, "open show", r.Tags));
@@ -88,12 +95,12 @@ internal sealed class PaletteLines(MainWindow window, MainModel model)
                 yield return new(new("\uE711", "Close all open accounts…", "Accounts", () => { window.GoTo(Place.Accounts); window.Accounts.EndAll(restarts: false); }) { IsLast = true }, "quit end stop every");
             }
         }
-        yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini), "small show hide");
-        if (model.GoToRings is { } go) yield return new(new("\uE765", "Go to the rings", "At the edge of the screen. Escape goes back", go), "mini window edge panel keyboard");
+        yield return new(new("\uE737", "Mini window", model.ShowMini ? "On screen now. This takes it away" : "Keeps a few limits on screen", () => model.ShowMini = !model.ShowMini) { IsAnywhere = true }, "small show hide");
+        if (model.GoToRings is { } go) yield return new(new("\uE765", "Go to the rings", "At the edge of the screen. Escape goes back", () => { window.AwaitNothing(); go(); }) { IsAnywhere = true }, "mini window edge panel keyboard");
         yield return new(new("\uEA8F", "Past notifications", "What OmniGraft told you, and what was held back", window.ShowNotices), "history earlier missed alerts messages list");
         if (model.OffersUpdate && model.CanUpdate) yield return new(new("\uE896", model.UpdateAction, "The new version of OmniGraft", () => _ = model.UpdateAsync()), "update version");
         else if (model.CanCheck) yield return new(new("\uE896", "Check for updates", app, () => _ = model.CheckForUpdateAsync(asked: true)), "new version");
-        yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, window.SwitchNames) { Keys = model.Keys.Text(KeyAction.Names) }, "privacy private screenshot anonymous sharing");
+        yield return new(new("\uED1A", model.HideNames ? "Show names again" : "Hide names and emails", app, SwitchNames) { Keys = model.Keys.Text(KeyAction.Names), IsAnywhere = true }, "privacy private screenshot anonymous sharing");
         yield return new(new("\uE789", "What’s new", app, () => window.ShowNews(window, new())), "changes version release notes");
         yield return new(new("\uE765", "Keyboard shortcuts", app, () => new KeysDialog(model) { Owner = window }.ShowDialog()), "keys hotkeys help change");
         if (window.Quit is { } quit) yield return new(new("\uE7E8", "Quit OmniGraft…", app, () => { if (window.Confirm(QuitQuestion)) quit(); }) { IsLast = true }, "exit close end stop");

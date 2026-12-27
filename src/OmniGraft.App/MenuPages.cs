@@ -16,6 +16,9 @@ internal static class MenuPages
 
     /// Without them, nobody would find the way back.
     public static bool Stays(Place page) => page is Place.Accounts or Place.Settings;
+    /// Whether it can be in a window of its own. The accounts are what notifications, the mini window and most of the palette lead to, and Settings what every other page leads to.
+    /// Without them the main window would have nothing to go back to.
+    public static bool CanGoOut(Place page) => !Stays(page);
     /// False while its feature is turned off.
     public static bool IsThere(Settings settings, Place page) => settings.ShowConversations || page is not (Place.Conversations or Place.Agents);
     public static bool IsHidden(Settings settings, Place page) => !Stays(page) && settings.HiddenPages.Contains(page.ToString());

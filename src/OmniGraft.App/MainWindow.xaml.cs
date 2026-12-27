@@ -18,7 +18,7 @@ internal enum Place { Accounts, Usage, Conversations, Agents, Subscriptions, Set
 internal sealed class MenuPlace(Place place, string label, string icon) : Observable
 {
     private string count = "", keys = "";
-    private bool isReady = true, isLeftOut, isDragged;
+    private bool isReady = true, isLeftOut, isDragged, isOut;
     private Drop drop;
 
     public Place Place { get; } = place;
@@ -27,14 +27,16 @@ internal sealed class MenuPlace(Place place, string label, string icon) : Observ
     /// How many there need the person. Empty for none.
     public string Count { get => count; set { if (count == value) return; count = value; Changed(""); } }
     public string Keys { get => keys; set { if (keys == value) return; keys = value; Changed(""); } }
-    public string Hint => KeyTip.In(isLeftOut ? $"{Label}{{key}}. In the menu only while it is open" : Label, keys, "");
+    public string Hint => KeyTip.In(isLeftOut || isOut ? $"{Label}{{key}}{(isLeftOut ? ". In the menu only while it is open" : "")}{(isOut ? ". In its own window" : "")}" : Label, keys, "");
     public bool IsReady { get => isReady; set => Set(ref isReady, value); }
     /// Hidden by the person, and here only while it is open.
     public bool IsLeftOut { get => isLeftOut; set { if (isLeftOut == value) return; isLeftOut = value; Changed(""); } }
+    /// In a window of its own.
+    public bool IsOut { get => isOut; set { if (isOut == value) return; isOut = value; Changed(""); } }
     public bool IsDragged { get => isDragged; set => Set(ref isDragged, value); }
     /// Where the page that is dragged would land beside this one.
     public Drop Drop { get => drop; set => Set(ref drop, value); }
-    public string Spoken => (count.Length > 0 ? $"{Label}, {count} waiting for you" : Label) + (isLeftOut ? ", in the menu only while it is open" : "");
+    public string Spoken => (count.Length > 0 ? $"{Label}, {count} waiting for you" : Label) + (isLeftOut ? ", in the menu only while it is open" : "") + (isOut ? ", in its own window" : "");
     public override string ToString() => Spoken;
 }
 
@@ -53,6 +55,7 @@ internal partial class MainWindow : Window
     {
         this.model = model;
         Confirm = question => QuestionBox.Asks(this, question, image: MessageBoxImage.Question);
+        ComeForward = () => { if (!IsVisible) Show(); Bring(this); };
         DataContext = model;
         KeyTip.SetKeys(this, model.Keys);
         WindowFamily.Follow(this, model);
@@ -68,8 +71,9 @@ internal partial class MainWindow : Window
         model.AgentAlerts.WaitingChanged += ShowWaiting;
         model.AgentAlerts.IsShown = IsMenuShown;
         IsVisibleChanged += (_, _) => { LookIfShown(); GoBack(); };
-        StateChanged += (_, _) => LookIfShown();
-        model.MessageShown += () => Announce(MessageText);
+        StateChanged += (_, _) => { LookIfShown(); GoBack(); };
+        model.MessageShown += SayMessage;
+        Activated += (_, _) => TakeKeyboardLater();
         model.UpdateAnswered += () => Announce(UpdateText);
         FollowUpdates();
         model.WithheldShown += SayWithheld;
@@ -82,44 +86,46 @@ internal partial class MainWindow : Window
             if (!model.IsChoosingKey && model.Keys.Pressed(e) is { } action) e.Handled = Do(action, held: e.IsRepeat);
         };
         Menu.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; GoTo((MenuDrag.LineAt(e.OriginalSource)?.DataContext as MenuPlace)?.Place ?? at); } };
-        KeyDown += PageKey;
-        Closed += (_, _) => { model.NamesChanged -= NamesChanged; foreach (var page in pages.Values) page.Close(); CloseReaders(); };
+        KeyDown += (_, e) => PageKey(Page, e);
+        Closed += (_, _) => { model.NamesChanged -= NamesChanged; CloseOuts(); foreach (var page in pages.Values) page.Close(); CloseReaders(); };
         Go(Place.Accounts);
     }
 
-    /// False when it does nothing here. While the key is held, it counts once.
-    private bool Do(KeyAction action, bool held)
+    /// False when it does nothing here. While the key is held, it counts once. In the window of a page, the keys are about that page, and what belongs to this window brings it to the front.
+    private bool Do(KeyAction action, bool held, OutWindow? from = null)
     {
+        var on = from?.Page ?? Page;
         if (action is KeyAction.Find or KeyAction.Refresh)
         {
             var command = action == KeyAction.Find ? AppCommands.Find : AppCommands.Refresh;
-            if (!command.CanExecute(null, Page)) return false;
-            if (!held) command.Execute(null, Page);
+            if (!command.CanExecute(null, on)) return false;
+            if (!held) command.Execute(null, on);
             return true;
         }
         // Also one that is hidden from the menu, as only a key of the person's own choice gets here for it.
         var place = Reachable.FirstOrDefault(p => p.IsReady && MenuPages.KeyOf(p.Place) == action);
         if (place is null && action is not (KeyAction.Palette or KeyAction.Names or KeyAction.AddAccount)) return false;
         if (held) return true;
+        if (from is not null && (place is { } its ? !IsOut(its.Place) : action == KeyAction.AddAccount)) ComeForward();
         if (place is not null) GoTo(place.Place);
-        else if (action == KeyAction.Palette) FindOrDo();
-        else if (action == KeyAction.Names) SwitchNames();
+        else if (action == KeyAction.Palette) FindOrDo(from);
+        else if (action == KeyAction.Names) SwitchNames(from);
         else AddAccount(this, new());
         return true;
     }
 
     /// Keys of the page also work while the menu, or nothing at all, has the keyboard.
-    private void PageKey(object sender, KeyEventArgs e)
+    private static void PageKey(AppPage page, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape && Page is AccountsPage { HasMore: true } accounts)
+        if (e.Key == Key.Escape && page is AccountsPage { HasMore: true } accounts)
         {
             e.Handled = true;
             accounts.Leave();
             return;
         }
-        if (Page.InputBindings.OfType<KeyBinding>().FirstOrDefault(k => k.Key == e.Key && k.Modifiers == Keyboard.Modifiers)?.Command is not RoutedCommand command || !command.CanExecute(null, Page)) return;
+        if (page.InputBindings.OfType<KeyBinding>().FirstOrDefault(k => k.Key == e.Key && k.Modifiers == Keyboard.Modifiers)?.Command is not RoutedCommand command || !command.CanExecute(null, page)) return;
         e.Handled = true;
-        command.Execute(null, Page);
+        command.Execute(null, page);
     }
 
     /// WPF doesn't tell a screen reader about new text by itself. What isn't on screen is told by a notification or not at all, so that nothing is heard twice.
@@ -137,9 +143,11 @@ internal partial class MainWindow : Window
     {
         (UIElementAutomationPeer.FromElement(about) ?? UIElementAutomationPeer.CreatePeerForElement(about))?.RaiseNotificationEvent(System.Windows.Automation.AutomationNotificationKind.ActionCompleted, System.Windows.Automation.AutomationNotificationProcessing.MostRecent, text, "OmniGraft.Moved");
         Told?.Invoke(text);
+        ToldAbout?.Invoke(about, text);
     }
 
     internal static event Action<string>? Told;
+    internal static event Action<UIElement, string>? ToldAbout;
 
     /// For the tests, as Windows doesn't tell what was read out.
     internal static event Action<UIElement>? Announced;
@@ -178,6 +186,7 @@ internal partial class MainWindow : Window
         {
             place.Keys = model.Keys.Text(MenuPages.KeyOf(place.Place));
             place.IsReady = model.ShowsList || MenuPages.Stays(place.Place);
+            place.IsOut = IsOut(place.Place);
             place.IsLeftOut = MenuPages.IsHidden(model.Settings, place.Place);
         }
         Menu.SelectedItem = all[(int)at];
@@ -208,9 +217,18 @@ internal partial class MainWindow : Window
         else if (places.Contains(all[(int)at]) && Menu.SelectedItem != all[(int)at]) Menu.SelectedItem = all[(int)at];
     }
 
-    /// Opens a page from anywhere, also one that is hidden from the menu, unless its feature is turned off.
+    /// Opens a page from anywhere, also one that is hidden from the menu, unless its feature is turned off. One in a window of its own comes to the front there.
     internal AppPage Go(Place place)
     {
+        // The newest way counts, also when an earlier one still waits for a dialog.
+        awaited = null;
+        if (outs.TryGetValue(place, out var window))
+        {
+            led = window;
+            Bring(window);
+            return window.Page;
+        }
+        led = null;
         if (MenuPages.IsThere(model.Settings, place)) Open(place);
         return Page;
     }
@@ -218,16 +236,16 @@ internal partial class MainWindow : Window
     /// The same, and the person goes on there with the keyboard.
     internal AppPage GoTo(Place place)
     {
-        Go(place);
+        var page = Go(place);
         // The parts of a page that is new aren't there before this.
-        UpdateLayout();
-        Page.TakeKeyboard();
-        return Page;
+        page.UpdateLayout();
+        page.TakeKeyboard();
+        return page;
     }
 
     private void Open(Place place)
     {
-        var page = PageOf(place);
+        var page = ShownAt(place);
         (at, wished) = (place, null);
         if (page != Page)
         {
@@ -241,13 +259,22 @@ internal partial class MainWindow : Window
     /// The page of the last time. It waits until the window and the accounts are there, and for nobody who goes elsewhere meanwhile.
     internal void ComeBackTo(string page)
     {
+        comesBack = true;
+        GoBack();
         if (!Enum.GetNames<Place>().Contains(page)) return;
         wished = Enum.Parse<Place>(page);
         GoBack();
     }
 
     private Place? wished;
-    private void GoBack() { if (wished is { } place && IsVisible && model.ShowsList) { wished = null; Go(place); } }
+    private void GoBack()
+    {
+        if (!IsVisible || !model.ShowsList) return;
+        ShowOutsAgain();
+        if (wished is not { } place) return;
+        wished = null;
+        if (MenuPages.IsThere(model.Settings, place)) Open(place);
+    }
     internal string PageNow => (wished ?? at).ToString();
 
     /// Set by the running app. A picture or a test can't be quit.
@@ -257,22 +284,26 @@ internal partial class MainWindow : Window
 
     internal IReadOnlyList<MenuPlace> PlacesNow => places;
     internal SettingsPage SettingsHere => (SettingsPage)PageOf(Place.Settings);
-    internal PaletteWindow MakePalette() => new(new PaletteLines(this, model));
+    /// In the window it is opened from, which also hears what came of it.
+    internal PaletteWindow MakePalette(Window? from = null) => new(new PaletteLines(this, model, from));
 
-    internal void SwitchNames()
+    internal void SwitchNames(Window? from = null)
     {
         model.HideNames = !model.HideNames;
-        Tell(this, model.HideNames ? "Names are hidden" : "Names are shown");
+        Tell(from ?? this, model.HideNames ? "Names are hidden" : "Names are shown");
     }
 
-    private void FindOrDo()
+    private void FindOrDo(Window? from)
     {
-        var palette = MakePalette();
-        palette.Owner = this;
-        OnScreen.Centre(palette, this);
+        var palette = MakePalette(from);
+        palette.Owner = from ?? this;
+        OnScreen.Centre(palette, palette.Owner);
         palette.ShowDialog();
         // Only now, as it can ask something in a dialog of its own.
-        palette.Chosen?.Go();
+        if (palette.Chosen is not { } chosen) return;
+        // Most of it is asked, answered or shown in this window.
+        if (from is not null && !chosen.IsAnywhere) ComeForward();
+        chosen.Go();
     }
 
     private AppPage PageOf(Place place)
@@ -280,7 +311,7 @@ internal partial class MainWindow : Window
         if (pages.TryGetValue(place, out var page)) return page;
         pages[place] = page = place switch
         {
-            Place.Usage => new TokensPage(model.Tokens()) { OpenSubscriptions = () => GoTo(Place.Subscriptions) },
+            Place.Usage => new TokensPage(model.Tokens()) { OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
             Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
             Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage },
             Place.Subscriptions => new SubscriptionsPage(model),
@@ -305,10 +336,12 @@ internal partial class MainWindow : Window
         else new NewsWindow(model) { Owner = this }.ShowDialog();
     }
 
-    internal static void BringForward(Window window)
+    /// Every way to a window of ours goes through here: a notification, a link, a key, the palette and the menu. A dialog that has to be answered first comes before it.
+    private void Bring(Window window)
     {
-        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Activate();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = window is OutWindow its ? its.Spot.Before : WindowState.Normal;
+        // The dialog went away with this window, so only this one can bring it back.
+        if (!WindowFamily.BringForward(window) && window != this) ComeForward();
     }
 
     /// The open conversations, by their key. This window doesn't own them, or Windows would keep them in front of the list. They stay
@@ -336,27 +369,32 @@ internal partial class MainWindow : Window
     internal IReadOnlyCollection<ChatWindow> Readers => readers.Values;
     private void CloseReaders() { foreach (var reader in readers.Values.ToList()) reader.Close(); }
 
-    /// From a notification. This window can't be used while a dialog is open, so that comes first.
-    public void ShowAgents()
+    public void ShowAgents() => ShowPage(Place.Agents);
+
+    /// From a notification. No page can be used while a dialog is open, so that comes first.
+    internal void ShowPage(Place place)
     {
-        if (!model.ShowConversations) return;
-        if (OpenDialog() is not { } dialog) { GoTo(Place.Agents); return; }
-        BringForward(dialog);
+        if (!MenuPages.IsThere(model.Settings, place)) return;
+        if (OpenDialog() is not { } dialog) { GoTo(place); return; }
+        led = outs.GetValueOrDefault(place);
+        Bring(led ?? dialog);
+        awaited = place;
         if (waitedFor == dialog) return;
         waitedFor = dialog;
         // Another one can be open under it.
-        agentsWait = true;
-        dialog.Closed += (_, _) => { waitedFor = null; Dispatcher.BeginInvoke(() => { if (IsVisible && agentsWait) ShowAgents(); }); };
+        dialog.Closed += (_, _) => { waitedFor = null; Dispatcher.BeginInvoke(() => { if (awaited is { } page && (IsVisible || IsOut(page))) ShowPage(page); }); };
     }
-    /// Until the dialog that is in the way is closed. A later choice in it goes first.
-    private bool agentsWait;
+    /// Shown once the dialog that is in the way is closed. A later choice in it goes first.
+    private Place? awaited;
+    /// The person has chosen something else to look at.
+    internal void AwaitNothing() => awaited = null;
     private Window? waitedFor;
 
     /// The only window of ours that can be used now, or null when all can.
     internal Window? OpenDialog()
     {
         static IEnumerable<Window> Under(Window window) => window.OwnedWindows.Cast<Window>().SelectMany(o => Under(o).Append(o));
-        return ComponentDispatcher.IsThreadModal ? readers.Values.Append<Window>(this).SelectMany(Under).FirstOrDefault(w => w.IsVisible && IsWindowEnabled(new WindowInteropHelper(w).Handle)) : null;
+        return ComponentDispatcher.IsThreadModal ? readers.Values.Concat<Window>(outs.Values).Append(this).SelectMany(Under).FirstOrDefault(w => w.IsVisible && IsWindowEnabled(new WindowInteropHelper(w).Handle)) : null;
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -368,7 +406,7 @@ internal partial class MainWindow : Window
         {
             if (Files.Same(open.Chat.File, chat.File))
             {
-                BringForward(open);
+                Bring(open);
                 await open.ShowAsync(words, place);
                 return;
             }
@@ -382,9 +420,9 @@ internal partial class MainWindow : Window
         readers[chat.Key] = reader;
         FollowZoomKeys(reader);
         reader.Closed += (_, _) => readers.Remove(chat.Key);
-        OnScreen.Centre(reader, this);
+        OnScreen.Centre(reader, outs.Values.FirstOrDefault(o => o.IsActive) ?? (Window)this);
         reader.Show();
-        BringForward(reader);
+        Bring(reader);
     }
 
     /// Turned off in Settings, so nothing of a conversation stays on screen.
@@ -392,8 +430,9 @@ internal partial class MainWindow : Window
     {
         foreach (var place in new[] { Place.Conversations, Place.Agents })
         {
+            EndOut(place);
             if (!pages.TryGetValue(place, out var page)) continue;
-            if (Page == page) Go(Place.Accounts);
+            if (at == place) Go(Place.Accounts);
             pages.Remove(place);
             Pages.Children.Remove(page);
             page.Close();
@@ -405,7 +444,7 @@ internal partial class MainWindow : Window
     private void NamesChanged()
     {
         // The small window has dialogs of its own.
-        var all = readers.Values.Append<Window>(this).Union(Application.Current?.Windows.Cast<Window>().Where(w => w.Owner is null) ?? []).ToList();
+        var all = readers.Values.Concat<Window>(outs.Values).Append(this).Union(Application.Current?.Windows.Cast<Window>().Where(w => w.Owner is null) ?? []).ToList();
         if (model.HideNames)
         {
             QuestionBox.CloseAll();
@@ -420,7 +459,6 @@ internal partial class MainWindow : Window
         foreach (var page in pages.Values) page.NamesChanged();
     }
 
-    private void Dismiss(object sender, RoutedEventArgs e) => model.Say("");
 }
 
 /// <summary>Shows something only when its text isn't empty.</summary>

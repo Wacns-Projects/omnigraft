@@ -12,7 +12,11 @@ public sealed class AwakeTests
     private readonly Awake awake;
     private DateTimeOffset now = new(2030, 5, 14, 12, 0, 0, default);
 
-    public AwakeTests() => awake = new(backend, () => [Home], () => now, saved.Add, default);
+    public AwakeTests()
+    {
+        SynchronizationContext.SetSynchronizationContext(new OneThread());
+        awake = new(backend, () => [Home], () => now, saved.Add, default);
+    }
 
     private Agent One(AgentState state, DateTimeOffset? written = null) => new(Home, "a", state, now.AddHours(-9)) { Written = written ?? now };
 

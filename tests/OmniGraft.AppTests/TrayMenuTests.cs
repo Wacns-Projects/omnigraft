@@ -9,6 +9,8 @@ namespace OmniGraft.AppTests;
 /// What the menu of the icon by the clock has after each choice. "|" is a line between its items.
 public sealed class TrayMenuTests
 {
+    public TrayMenuTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
     private const string Original = "Show OmniGraft,Mini window,Hide names and emails,|,Claude,Default,work,new,|,Refresh,Start with Windows,Check for updates,Quit";
 
     private static async Task<(MainModel Model, FakeBackend Backend)> Loaded()

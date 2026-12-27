@@ -11,6 +11,16 @@ internal sealed partial class MainModel
     public bool ClickOpensWindow { get => Settings.ClickOpensWindow; set => Choose(() => Settings.ClickOpensWindow = value); }
     public bool ShowAtSignIn { get => Settings.ShowAtSignIn; set => Choose(() => Settings.ShowAtSignIn = value); }
 
+    /// With one screen there is nothing to choose, unless the chosen one is away.
+    public bool OffersOpenOn => Screens().Count > 1 || Settings.OpenOn is not null;
+    public IReadOnlyList<Choice<ScreenSpot?>> OpenOnChoices => WindowScreens.Choices(Screens(), Settings.OpenOn);
+    /// A list that is filled anew hands back nothing.
+    public Choice<ScreenSpot?>? OpenOn
+    {
+        get => WindowScreens.Chosen(Screens(), Settings.OpenOn);
+        set { if (value is not null && value.Key != OpenOn!.Key) Choose(() => Settings.OpenOn = value.Key); }
+    }
+
     /// What the list shows once names can be seen again: a tag that is put aside comes back unless there is another filter by then.
     private string ToList => aside.Tag.Length > 0 ? "#" + aside.Tag : Shown!;
 

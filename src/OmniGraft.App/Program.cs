@@ -226,8 +226,8 @@ internal sealed class Session
     private readonly TrayPanel panel;
     private readonly WindowKeeper keeper;
 
-    /// The main window with its dialogs, and the panel by the clock. Whoever uses one of them needn't be told about limits.
-    internal static bool ShowsLimits(Window one, Window main, Window panel) => one == main || one == panel || one.Owner == main;
+    /// The window in front is one of OmniGraft, or the panel by the clock. Whoever uses one of them needn't be told about limits.
+    internal static bool IsInUse(nint front, MainWindow main, Window panel) => main.IsInUse(front) || WindowFamily.Has(WindowFamily.Handle(panel), front);
 
     private readonly Task loaded;
     private bool quitting;
@@ -237,7 +237,7 @@ internal sealed class Session
     public Session(Application app, MainModel model, bool background, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered)
     {
         (this.app, this.model) = (app, model);
-        window = new MainWindow(model) { Quit = Quit };
+        window = new MainWindow(model) { Quit = Quit, ComeForward = Show };
         keeper = new(window, model) { HasIcon = () => tray!.IsThere };
         window.ComeBackTo(model.Settings.LastPage);
         // Told to every window when Explorer has started again, also to a hidden one.
@@ -281,12 +281,12 @@ internal sealed class Session
         };
         model.PlaySound = sound => _ = Sounds.Windows.Play(sound);
         model.StopSound = () => _ = Sounds.Windows.Stop();
-        model.IsInFront = () => app.Windows.OfType<Window>().Any(w => w.IsActive && ShowsLimits(w, window, panel));
+        model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
         // What it is about is on that page. An update is told on every page.
         model.Alert += (title, text) =>
         {
             var about = model.AlertIsAbout;
-            tray.Tell(title, text, model.LimitSoundPath, () => { Show(); if (about == Place.Agents) window.ShowAgents(); else window.GoTo(about); }, model.AlertUndetailed, model.AlertWords);
+            tray.Tell(title, text, model.LimitSoundPath, () => { ShowFor(about); window.ShowPage(about); }, model.AlertUndetailed, model.AlertWords);
         };
         Every(TimeSpan.FromSeconds(15), () => { model.TellHeld(); return Task.CompletedTask; });
         model.AgentAlerts.Told += (title, text, agents) =>
@@ -296,14 +296,14 @@ internal sealed class Session
             tray.Tell(title, text, model.Settings.AgentSound, async () =>
             {
                 // One session has a window of its own to go to. For more, or when it isn't found, there is the list. What was hidden is told there too.
-                if (hidden || agents.Count != 1 || !await model.GoToAsync(agents[0])) { Show(); window.ShowAgents(); }
+                if (hidden || agents.Count != 1 || !await model.GoToAsync(agents[0])) { ShowFor(Place.Agents); window.ShowAgents(); }
             }, Undetailed.Agent, model.AgentAlerts.Words);
         };
         Every(TimeSpan.FromSeconds(4), model.AgentAlerts.LookAsync);
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
         var signal = new SessionSignal();
         Every(TimeSpan.FromSeconds(1), async () => { if (model.SignalAccounts is { Count: > 0 } all && await Task.Run(() => signal.HasChanged(all))) await model.AgentAlerts.LookAsync(); });
-        model.MessageShown += () => { if (!Watching) tray.Tell("OmniGraft", model.Message, words: model.MessageWords); };
+        model.MessageShown += () => { if (!window.ShowsMessages) tray.Tell("OmniGraft", model.Message, words: model.MessageWords); };
         model.UpdateAnswered += () => { if (!Watching) tray.Tell("OmniGraft", model.UpdateStatus, words: model.UpdateWords); };
 
         model.ClaudeUpdates.Told += () => { if (!SeesAccounts || !model.ShowsList) if (model.MayTellOfClaudeUpdate()) tray.Tell("OmniGraft", model.ClaudeUpdates.Text, "", ShowAccounts, Undetailed.Account, model.ClaudeUpdates.Words); };
@@ -414,7 +414,9 @@ internal sealed class Session
         timer.Start();
     }
 
-    private void Show() => keeper.Show();
+    private void Show() { window.LeadHere(); keeper.Show(); }
+    /// A page in a window of its own needs no other one.
+    private void ShowFor(Place page) { if (!window.IsOut(page)) Show(); }
 
     /// No answer while it is ending, so that the one that asks takes over.
     private void ShowWhenAsked(EventWaitHandle? answered)
@@ -429,7 +431,7 @@ internal sealed class Session
         // Which accounts there are has to be known first.
         await loaded;
         if (quitting) return;
-        Show();
+        ShowFor(Place.Conversations);
         await window.OpenLinkAsync(link);
     }
 
@@ -565,6 +567,17 @@ internal static class Screenshot
             "ask-usage" => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, []), "ask-usage-space" => new AskUsageDialog(model.OmniGraftProgram.Replace("you", "Your Name"), model.NamesSent, [new("OMNIGRAFT_HOME", @"D:\My accounts\.omnigraft")]),
             // One that names what it covers.
             "limit" => new LimitWindow(null, model, model.Rows.First(r => r.HasLimits), "Fable weekly"), _ => new MainWindow(model) };
+        // A page that is in a window of its own: that window with "own", or with "out" what the main one shows meanwhile.
+        if (window is MainWindow main && Enum.Parse<Place>(main.PageNow) is var apart && more.Contains("own")) window = main.MakeOut(apart);
+        else if (window is MainWindow other && more.Contains("out")) other.MakeOut(Enum.Parse<Place>(other.PageNow));
+        // After a click on a notification whose details were hidden.
+        if (window is OutWindow told && more.Contains("news"))
+        {
+            model.Withhold("Claude usage is low", "", () => $"{model.Rows.First(r => r.RealName == "work").Name}: 5-hour limit, 6% left. Resets in 2 hours.");
+            model.Withhold("Your budget", "80% of what you wanted to use this month is used.");
+            model.SayWithheld();
+            told.Strip.Visibility = Visibility.Visible;
+        }
         (window.Left, window.Top, window.WindowStartupLocation, window.ShowInTaskbar, window.ShowActivated) = (-20_000, 0, WindowStartupLocation.Manual, false, false);
         var root = (FrameworkElement)window.FindName("Root");
         // Windows keeps a window about as small as the screen, unless it is told a larger size in answer to WM_GETMINMAXINFO.
@@ -574,7 +587,7 @@ internal static class Screenshot
             return 0;
         });
         if (size is { } wanted) (window.Width, window.Height) = (wanted.Width, wanted.Height);
-        var page = (window as MainWindow)?.Page;
+        var page = (window as MainWindow)?.Page ?? (window as OutWindow)?.Page;
         window.Show();
         if (more.Contains("covered"))
         {
@@ -655,6 +668,14 @@ internal static class Screenshot
     /// How a person can have set up the panel by the clock and the menu.
     private static void Example(MainModel model, string[] more)
     {
+        if (more.Contains("screens") || more.Contains("screen-gone"))
+        {
+            static ScreenNow Made(int left, int width, int height, string id) => new(new(left, 0, width, height - 48), 1) { Whole = new(left, 0, width, height), Id = id };
+            ScreenNow[] made = [Made(0, 1920, 1080, "a"), Made(1920, 2560, 1440, "b"), Made(-1280, 1280, 1024, "c")];
+            MainModel.Screens = () => made;
+            model.OpenOn = model.OpenOnChoices[^1];
+            if (more.Contains("screen-gone")) MainModel.Screens = () => made[..1];
+        }
         if (more.Contains("tags")) model.PanelGrouping = PanelGrouping.Tag;
         if (more.Contains("ungrouped")) model.PanelGrouping = PanelGrouping.Nothing;
         if (more.Contains("compact")) model.PanelSize = PanelSize.Compact;
