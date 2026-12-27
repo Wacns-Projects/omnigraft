@@ -639,7 +639,7 @@ internal sealed class ChatsModel : Observable
     public void Close()
     {
         closed.Cancel();
-        asked = null;
+        (asked, searching) = (null, false);
     }
 
     /// The day may be another one by now.
@@ -653,10 +653,10 @@ internal sealed class ChatsModel : Observable
         helping.Clear();
         if (unsearched.Length > 0) { unsearched = ""; Changed(nameof(Problem)); }
         if (!keeps) matches.Clear();
-        searching = LooksInside;
+        searching = LooksInside && !closed.IsCancellationRequested;
         Show();
         // Begins once the list is there.
-        if (!searching || loading || closed.IsCancellationRequested) return;
+        if (!searching || loading) return;
         using var mine = CancellationTokenSource.CreateLinkedTokenSource(closed.Token);
         asked = mine;
         var (cancel, text, heard) = (mine.Token, search, new Heard());

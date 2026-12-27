@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using OmniGraft.App;
+using OmniGraft.Core;
 using Velopack.Locators;
 using Xunit;
 
@@ -50,6 +51,31 @@ public sealed class ComesBackTests : IDisposable
         var gone = new ComesBack(Path.Combine(folder.FullName, "gone", "note"));
         gone.Expect();
         Assert.False(gone.Ask(() => true) || gone.Take());
+    }
+
+    /// Such as omnigraft mcp, which its session doesn't start again. It can have begun since the first look.
+    [Fact]
+    public void AnUpdateByItselfAsksNothingToEnd()
+    {
+        var cli = Directory.CreateDirectory(Path.Combine(folder.FullName, "current", "cli")).FullName;
+        var file = Path.Combine(cli, "omnigraft.exe");
+        var updates = new Updates(new TestVelopackLocator("OmniGraft", "0.1.0", folder.FullName, folder.FullName, folder.FullName, Path.Combine(folder.FullName, "Update.exe"))) { Folder = Path.GetDirectoryName(cli)! };
+        // It only has to stay open.
+        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), file);
+        using var end = HookListen.EndOf(file);
+        using var wasAsked = new ManualResetEvent(false);
+        var waits = ThreadPool.RegisterWaitForSingleObject(end, (_, _) => wasAsked.Set(), null, Timeout.Infinite, executeOnlyOnce: true);
+        using var process = Process.Start(new ProcessStartInfo(file, "mcp") { CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
+        try
+        {
+            Assert.True(CommandLine.EndsWhenAsked(process.Id));
+            Assert.Throws<StillRunsException>(() => updates.InstallAfterExit(false, byItself: true));
+            Assert.False(wasAsked.WaitOne(500));
+            // Whoever presses the button wants it installed.
+            Assert.ThrowsAny<Exception>(() => updates.InstallAfterExit(true));
+            Assert.True(wasAsked.WaitOne(5000));
+        }
+        finally { waits.Unregister(null); process.Kill(); process.WaitForExit(); }
     }
 
     [Fact]

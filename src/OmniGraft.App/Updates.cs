@@ -130,8 +130,10 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     /// <param name="byItself">Nobody pressed a button, so nothing at all that runs from the folder may be ended.</param>
     public void InstallAfterExit(bool withWindow, bool byItself = false)
     {
-        StopIfInUse(Path.Combine(Folder, "cli"), ConsoleHelper.Shared);
-        if (byItself && OthersRun(Folder)) throw new StillRunsException("OmniGraft");
+        var command = Path.Combine(Folder, "cli");
+        if (!byItself) StopIfInUse(command, ConsoleHelper.Shared);
+        // Begun since the first look. Those that end when asked aren't asked, as their session doesn't start them again.
+        else if (IsInUse(command, ConsoleHelper.Shared) || OthersRun(Folder)) throw new StillRunsException("OmniGraft");
         manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true, withWindow ? null : [Options.WithoutWindow]);
     }
 
