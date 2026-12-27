@@ -34,14 +34,14 @@ Windows 10 or 11, 64-bit. Choose the file that ends in `Setup.exe`. It isn't cod
 
 ## Project status
 
-OmniGraft is an early version. Its maker has signed in to extra accounts in all three apps, and the
-usual accounts stayed signed in. Few other people have tried it yet, so please read [Limits](#limits) first.
-For Claude, use the emailed code.
+OmniGraft is an early version. Its maker has signed in to extra accounts of Claude and ChatGPT, and the
+usual accounts stayed signed in. For Antigravity that is still being tested. Few other people have tried
+OmniGraft yet, so please read [Limits](#limits) first. For Claude, use the emailed code.
 
 | App | Two windows side by side | Signing in to an extra account |
 |---|---|---|
 | ChatGPT 26.1215 | Tested | Tested |
-| Antigravity 2.36.0 | Tested | Tested |
+| Antigravity 2.36.0 | Tested | Being tested |
 | Claude | Tested | Tested |
 
 ## Install
