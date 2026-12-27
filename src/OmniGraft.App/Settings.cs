@@ -140,6 +140,11 @@ internal sealed partial class Settings
     public List<string> Finished { get; set; } = [];
     public Theme Theme { get; set; }
     public Accent Accent { get; set; }
+    public Scheme Scheme { get; set; }
+    /// Colours of the person's own as #RRGGBB, for Scheme.Own. "" is the original one.
+    public string OwnPage { get; set; } = "";
+    public string OwnAccent { get; set; } = "";
+    public WindowBack WindowBack { get; set; }
     /// Colours of limits and charts that more people can tell apart.
     public bool ClearColours { get; set; }
     public ClockFormat Clock { get; set; }
@@ -311,6 +316,9 @@ internal sealed partial class Settings
         if (!Enum.IsDefined(settings.LogDetail)) settings.LogDetail = LogDetail.Problems;
         if (!Enum.IsDefined(settings.Theme)) settings.Theme = Theme.System;
         if (!Enum.IsDefined(settings.Accent)) settings.Accent = Accent.Windows;
+        if (!Enum.IsDefined(settings.Scheme)) settings.Scheme = Scheme.Original;
+        (settings.OwnPage, settings.OwnAccent) = (Shade.Clean(settings.OwnPage), Shade.Clean(settings.OwnAccent));
+        if (!Enum.IsDefined(settings.WindowBack)) settings.WindowBack = WindowBack.Windows;
         if (!ZoomChoices.Contains(settings.Zoom)) settings.Zoom = 100;
         if (!Enum.IsDefined(settings.Clock)) settings.Clock = ClockFormat.Windows;
         return settings;

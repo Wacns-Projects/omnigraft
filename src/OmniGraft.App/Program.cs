@@ -205,8 +205,7 @@ internal static class Program
         if (options.TextScale is null) TextSize.Zoom = model.Zoom / 100.0;
         void DressApp()
         {
-            AccentColours.Dress(app, model.Accent, model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System });
-            AppColours.Dress(app, model.ClearColours);
+            Schemes.Dress(app, model, model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System });
         }
         void Dress()
         {
@@ -221,6 +220,10 @@ internal static class Program
         model.ThemeChanged += Dress;
         // Windows can change between light, dark and high contrast while OmniGraft runs. WPF takes that over a moment later.
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += (_, _) => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => { DressApp(); TextSize.LookAgain(); });
+        // The battery saver and Remote Desktop turn off what shines through.
+        void DressSoon() => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => { if (WindowPaint.WhyNot() != model.TransparencyOff) DressApp(); });
+        WindowPaint.HearSaver(DressSoon);
+        Microsoft.Win32.SystemEvents.SessionSwitch += (_, _) => DressSoon();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (_, _) => app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, model.LookAtScreens);
         if (options.Screenshot is { } picture)
         {
@@ -739,6 +742,7 @@ internal static class Screenshot
         if (more.Contains("moving") && window is MainWindow moving) moving.Dragging.Hold(moving.PlacesNow[4], moving.PlacesNow[1], after: false);
         if (more.Contains("pages") && page is SettingsPage pages) { pages.PagesCard.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
         if (more.Contains("sizes") && page is SettingsPage sizes) { sizes.SizeAndTime.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
+        if (more.Contains("backs") && page is SettingsPage backs) { backs.BackPart.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
         if (more.Contains("fonts") && page is SettingsPage fonts) { fonts.FontPart.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
         if (view is "tab-missing" or "tab-other" or "tab-found" && page is SettingsPage tab) { if (more.Contains("copied")) { tab.CopyText = _ => { }; tab.TabButton.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); } tab.TabLine.BringIntoView(new(0, 0, 1, 2000)); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
         if (more.Contains("ownkey") && window is KeysDialog keys) { keys.Of(KeyAction.Subscriptions).Line.BringIntoView(); await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }

@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.28
+
+- Colour schemes under Settings > Look: Sea, Forest, Dusk, Sand and Slate, each with a light and a dark look. All windows follow at once.
+- Colours of your own for the background and for what stands out. OmniGraft uses the nearest shade on which text can be read, and says which. An accent that looks like a warning leaves the bars of limits blue.
+- Theme files: save your colours in a small file, or open one. It holds two colours, and nothing else in such a file is ever used. Opening one can be undone.
+- A window background of your choice: same as Windows, see-through, one colour, or a picture of your own. The picture is shown pale or dim so that text can be read. OmniGraft keeps a small copy and never changes your file.
+- See-through windows have one colour while transparency effects are off in Windows, the battery saver is on, or over Remote Desktop, and always in Windows 10 and in Windows 11 before version 22H2. The setting says why.
+- The example of colours in Settings also shows a button, text, a link and a warning.
+
 ## 0.7.27
 
 - Updates that install by themselves no longer wait for a window that you minimized. OmniGraft then comes back minimized, as you left it.

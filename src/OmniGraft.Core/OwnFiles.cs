@@ -26,6 +26,7 @@ internal static partial class OwnFiles
                 // The first two are from before there was one log for everything.
                 "usage-log.txt" or "usage-log.old.txt" or ProblemLog.FileName or ProblemLog.OldName => OwnKind.Logs,
                 var name when Lists.Contains(name) => OwnKind.Lists,
+                "wallpaper.jpg" => OwnKind.Lists,
                 // It has a button of its own to clear it, under Notifications.
                 "notices.jsonl" => OwnKind.Notices,
                 // The last figures of each account, in limits.json, are read anew with the next check.

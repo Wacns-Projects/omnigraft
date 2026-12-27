@@ -1,0 +1,211 @@
+using System.IO;
+using System.Windows.Media;
+using OmniGraft.Core;
+
+namespace OmniGraft.App;
+
+/// <summary>Colour schemes, colours of the person's own, theme files, and what is behind the pages.</summary>
+internal sealed partial class MainModel
+{
+    public static IReadOnlyList<Choice<Scheme>> Schemes { get; } = [.. Enum.GetValues<Scheme>().Select(s => new Choice<Scheme>(s, s switch { Scheme.Original => "The original", Scheme.Own => "Your own colours", _ => $"{s}" }))];
+    public static IReadOnlyList<Choice<WindowBack>> WindowBacks { get; } =
+        [new(WindowBack.Windows, "Same as Windows"), new(WindowBack.SeeThrough, "See-through"), new(WindowBack.Solid, "One colour"), new(WindowBack.Picture, "Your own picture")];
+
+    private void Dye(Action change)
+    {
+        Choose(change);
+        ThemeChanged?.Invoke();
+    }
+
+    public Scheme Scheme
+    {
+        get => Settings.Scheme;
+        set
+        {
+            if (value == Scheme) return;
+            Forget();
+            Dye(() =>
+            {
+                // Nothing jumps: somebody who has no colours yet begins with those that are there.
+                if (value == Scheme.Own && Settings is { OwnPage: "", OwnAccent: "" })
+                {
+                    (Settings.OwnPage, Settings.OwnAccent) = App.Schemes.Begin(Settings.Scheme, Settings.Accent);
+                    // That of Windows has shades of its own, which no single colour gives.
+                    if (Settings is { Scheme: Scheme.Original, Accent: Accent.Windows }) Settings.OwnAccent = "";
+                }
+                Settings.Scheme = value;
+            });
+        }
+    }
+    public bool HasOwnColours => Scheme == Scheme.Own;
+    public bool CanChooseAccent => Scheme == Scheme.Original;
+    public string AccentNote => Scheme switch { Scheme.Original => "", Scheme.Own => OwnAccent.Length > 0 ? "Your own accent colour above is used." : "That of Windows is used, until you choose one of your own above.", _ => $"“{Scheme}” has its own. Choose “The original” above to have this one." };
+
+    /// What is typed. A colour that can't be read as one stays out, and the line says how to write it.
+    public string OwnPage { get => Settings.OwnPage; set => ChooseOwn(value, isPage: true); }
+    public string OwnAccent { get => Settings.OwnAccent; set => ChooseOwn(value, isPage: false); }
+    private (string Page, string Accent) wrong = ("", "");
+    private void ChooseOwn(string typed, bool isPage)
+    {
+        typed = typed.Trim();
+        var colour = Shade.Clean(typed.StartsWith('#') ? typed : "#" + typed);
+        var problem = colour.Length > 0 ? "" : $"“{typed}” is no colour. Write # and six digits or letters from A to F, such as #1E6FC4. The one before stays.";
+        wrong = isPage ? (problem, wrong.Accent) : (wrong.Page, problem);
+        themeState = () => "";
+        if (colour.Length > 0) beforeTheme = null;
+        if (colour.Length == 0 || colour == (isPage ? OwnPage : OwnAccent)) { Changed(""); return; }
+        Dye(() => { if (isPage) Settings.OwnPage = colour; else Settings.OwnAccent = colour; });
+    }
+
+    public Brush? OwnPageFill => Shade.Read(OwnPage) is { } its ? AppColours.Fixed(its) : null;
+    public Brush? OwnAccentFill => AppColours.Fixed(Shade.Read(OwnAccent) ?? System.Windows.SystemColors.AccentColor);
+    /// Which shades came of a colour, as text has to be read on it.
+    public string OwnPageNote => wrong.Page.Length > 0 ? wrong.Page : Shade.Read(OwnPage) is not { } page ? "The original one is used."
+        : $"{Shades(page, Shade.Page(page, false), Shade.Page(page, true))}, so that every text can be read on it.";
+    public string OwnAccentNote
+    {
+        get
+        {
+            if (wrong.Accent.Length > 0) return wrong.Accent;
+            if (Shade.Read(OwnAccent) is not { } own || App.Schemes.Of(Settings).Accent is not { } its) return "That of Windows is used.";
+            var looks = new[] { (Name: "light", IsLike: Shade.IsLikeWarning(its.Light, false), ForMost: Shade.LooksLikeWarning(its.Light, false)), (Name: "dark", IsLike: Shade.IsLikeWarning(its.Dark, true), ForMost: Shade.LooksLikeWarning(its.Dark, true)) }.Where(l => l.IsLike).ToList();
+            return $"{Shades(own, its.Light, its.Dark)}, so that buttons and links can be read."
+                + (looks.Count == 0 || ClearColours ? "" : $" {(looks.Any(l => l.ForMost) ? "It is close to" : "People who see little red, green or blue could take it for")} the amber or red of a low limit, so bars of limits are blue in the {string.Join(" and the ", looks.Select(l => l.Name))} look.")
+                + ((Shade.LikeApp(its.Light, false) ?? Shade.LikeApp(its.Dark, true)) is { } app ? $" It is close to the colour of {Providers.Label(app)}, so go by the names in charts." : "");
+        }
+    }
+    private static string Shades(Color own, Color light, Color dark) => light == own ? $"Used as it is in the light look, and as {Shade.Write(dark)} in the dark one" : dark == own ? $"Used as it is in the dark look, and as {Shade.Write(light)} in the light one"
+        : $"Used as {Shade.Write(light)} in the light look and {Shade.Write(dark)} in the dark one";
+
+    private Func<string> themeState = () => "";
+    public string ThemeState => themeState();
+    private void SayTheme(Func<string> its) { themeState = its; Changed(nameof(ThemeState)); }
+    /// What was said about the colours before.
+    private void Forget() => (wrong, themeState, beforeTheme) = (("", ""), () => "", null);
+    /// What a theme file replaced, until something else is chosen or OmniGraft closes.
+    private (Scheme Scheme, string Page, string Accent)? beforeTheme;
+    public bool CanPutThemeBack => beforeTheme is not null;
+    public void PutThemeBack()
+    {
+        if (beforeTheme is not { } its) return;
+        Forget();
+        Dye(() => (Settings.Scheme, Settings.OwnPage, Settings.OwnAccent) = its);
+        SayTheme(() => "The colours of before are back.");
+    }
+    public bool CanSaveTheme => Scheme != Scheme.Original;
+    public string ThemeNote => (CanSaveTheme ? "" : "To save one, choose a colour scheme first. ") + "It holds two colours and nothing else. Opening one replaces your own colours.";
+
+    public async Task SaveThemeAsync(string file)
+    {
+        var (page, accent) = HasOwnColours ? (OwnPage, OwnAccent) : App.Schemes.Begin(Scheme, Accent);
+        // One of the two can be missing after a restore.
+        var (usualPage, usualAccent) = App.Schemes.Begin(Scheme.Original, Accent.Windows);
+        try { await Task.Run(() => ThemeFile.Save(file, page.Length > 0 ? page : usualPage, accent.Length > 0 ? accent : usualAccent)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { var why = Problem.Describe(e, "The theme couldn’t be saved."); SayTheme(() => why); return; }
+        SayTheme(() => $"Saved as {HiddenNames.Folder(Path.GetFileName(file))}.");
+    }
+
+    public async Task OpenThemeAsync(string file)
+    {
+        (string Page, string Accent) its;
+        try { its = await Task.Run(() => ThemeFile.Read(file)); }
+        catch (Exception e) when (e is not OutOfMemoryException) { var why = Problem.Describe(e, "The file couldn’t be opened."); SayTheme(() => $"The theme wasn’t taken. {why}"); return; }
+        Forget();
+        beforeTheme = (Settings.Scheme, Settings.OwnPage, Settings.OwnAccent);
+        Dye(() => (Settings.Scheme, Settings.OwnPage, Settings.OwnAccent) = (Scheme.Own, its.Page, its.Accent));
+        SayTheme(() => $"These are the colours of {HiddenNames.Folder(Path.GetFileName(file))} now.");
+    }
+
+    public WindowBack WindowBack
+    {
+        get => Settings.WindowBack;
+        set
+        {
+            if (value == WindowBack) return;
+            pictureState = "";
+            Dye(() => Settings.WindowBack = value);
+        }
+    }
+    public bool ShowsPicture => WindowBack == WindowBack.Picture;
+    /// Why Windows lets nothing shine through now, or "".
+    public string TransparencyOff { get; private set; } = "";
+    public string BackNote => System.Windows.SystemParameters.HighContrast ? "High contrast is on in Windows, so windows have its one colour." : WindowBack switch
+    {
+        WindowBack.SeeThrough => TransparencyOff.Length > 0 ? TransparencyOff : "A little of what is behind the window shines through, softly enough for every text to be read.",
+        WindowBack.Solid => "The panel by the clock and the mini window always have one.",
+        WindowBack.Picture => HasPicture ? "Shown pale in the light look and dim in the dark one, so that text can be read on it." : "Choose a picture below. Until then windows have one colour.",
+        _ => TransparencyOff.Length > 0 ? TransparencyOff : "Windows lets a little of your desktop’s colours through.",
+    };
+    /// Said by what dresses the app, which asked Windows.
+    internal void TellColours(string whyNot)
+    {
+        TransparencyOff = whyNot;
+        Changed(nameof(BackNote));
+    }
+
+    private byte[]? picture;
+    private bool hasLooked;
+    private (bool IsDark, Brush? Its)? painted;
+    private byte[]? KeptPicture
+    {
+        get
+        {
+            if (!hasLooked) (hasLooked, picture) = (true, backend.Wallpaper());
+            return picture;
+        }
+        set => (hasLooked, picture, painted) = (true, value, null);
+    }
+    public bool HasPicture => KeptPicture is not null;
+    /// Null unless a picture is chosen and there.
+    internal Brush? PictureBrush(bool isDark)
+    {
+        if (!ShowsPicture || KeptPicture is not { } its) return null;
+        if (painted is not { } ready || ready.IsDark != isDark) painted = ready = (isDark, Wallpaper.Paint(its, isDark));
+        // A damaged one is as good as none.
+        if (ready.Its is null) KeptPicture = null;
+        return ready.Its;
+    }
+
+    private string pictureState = "";
+    public string PictureState => pictureState;
+    private void SayPicture(string its) { pictureState = its; Changed(""); }
+    /// Counts the choices, as only the newest one is taken. A file on a slow drive can take long.
+    private int pictureTurn;
+
+    /// False when something else was chosen meanwhile.
+    public async Task<bool> ChoosePictureAsync(string file)
+    {
+        var turn = ++pictureTurn;
+        SayPicture("Making a copy of the picture… You can choose another one meanwhile.");
+        try
+        {
+            var made = await Task.Run(() => CopyPicture(file));
+            if (turn != pictureTurn) return false;
+            backend.KeepWallpaper(made);
+            TakePicture(made);
+            Dye(() => Settings.WindowBack = WindowBack.Picture);
+            pictureState = "OmniGraft made a small copy. Your file stays as it is, and can be moved or deleted.";
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            if (turn != pictureTurn) return false;
+            pictureState = $"The picture wasn’t taken. {Problem.Describe(e, "It couldn’t be saved.")}";
+        }
+        Changed("");
+        return true;
+    }
+    /// Replaced by tests, which have no slow drive.
+    internal Func<string, byte[]> CopyPicture { get; set; } = Wallpaper.Copy;
+
+    internal void TakePicture(byte[] copy) => KeptPicture = copy;
+
+    public void RemovePicture()
+    {
+        pictureTurn++;
+        try { backend.DropWallpaper(); }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayPicture(Problem.Describe(e, "The copy couldn’t be deleted.")); return; }
+        KeptPicture = null;
+        Dye(() => { if (ShowsPicture) Settings.WindowBack = WindowBack.Windows; });
+        SayPicture("OmniGraft’s copy is deleted. Your own file was not touched.");
+    }
+}

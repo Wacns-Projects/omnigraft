@@ -16,6 +16,8 @@ internal static class Picture
         using (var pen = drawing.RenderOpen())
         {
             pen.DrawRectangle((Brush)part.FindResource("SolidBackgroundFillColorBaseBrush"), null, whole);
+            // What is painted behind the pages is a part of the window, and not of what is in it.
+            if (Window.GetWindow(part) is { } window && window != part && window.Background is { } back) pen.DrawRectangle(back, null, whole);
             pen.DrawRectangle(new VisualBrush(part) { Stretch = Stretch.Fill }, null, whole);
         }
         var bitmap = new RenderTargetBitmap((int)(size.Width * sharpness), (int)(size.Height * sharpness), 96 * sharpness, 96 * sharpness, PixelFormats.Pbgra32);

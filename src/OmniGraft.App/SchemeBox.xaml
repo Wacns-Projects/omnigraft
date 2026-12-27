@@ -1,0 +1,85 @@
+<UserControl x:Class="OmniGraft.App.SchemeBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="SettingStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="Answer" TargetType="TextBlock">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,8,0,0" />
+        <Setter Property="AutomationProperties.LiveSetting" Value="Polite" />
+      </Style>
+      <Style x:Key="OnlyOwn" TargetType="local:SettingLine" BasedOn="{StaticResource {x:Type local:SettingLine}}">
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding HasOwnColours, Mode=OneWay}" Value="False">
+            <Setter Property="Visibility" Value="Collapsed" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+      <Style x:Key="Square" TargetType="Border">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlStrongStrokeColorDefaultBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+      </Style>
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingLine Text="Colour _scheme" Words="color colors palette own custom background blue green purple sand grey gray theme" Note="Colours the background and what stands out. Each has a light and a dark look.">
+      <ComboBox x:Name="SchemeChoice" Style="{StaticResource Choice}" SelectedValuePath="Key" SelectedValue="{Binding Scheme}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate DataType="{x:Type local:SchemeLine}">
+            <StackPanel Orientation="Horizontal">
+              <Border Style="{StaticResource Square}" Background="{Binding Page}">
+                <Border Width="8" Height="8" CornerRadius="4" Background="{Binding Accent}" />
+              </Border>
+              <TextBlock Text="{Binding Value}" VerticalAlignment="Center" />
+            </StackPanel>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </local:SettingLine>
+    <local:SettingLine x:Name="PageLine" Style="{StaticResource OnlyOwn}" Text="Your own back_ground" Control="{Binding ElementName=PageBox}" Words="color colour hex custom page" Note="{Binding OwnPageNote, Mode=OneWay}" NoteIsMessage="True">
+      <WrapPanel MaxWidth="{Binding Room, ElementName=PageLine}">
+        <Border Style="{StaticResource Square}" Background="{Binding OwnPageFill, Mode=OneWay}" />
+        <TextBox x:Name="PageBox" MinWidth="96" MaxLength="20" Margin="0,2,8,2" Text="{Binding OwnPage, UpdateSourceTrigger=LostFocus}" KeyDown="Typed" AutomationProperties.Name="Your own background, as a colour code" AutomationProperties.HelpText="{Binding OwnPageNote, Mode=OneWay}" />
+        <Button x:Name="PageButton" Content="Choose…" Margin="0,2" Click="ChoosePage" AutomationProperties.Name="Choose your own background" />
+      </WrapPanel>
+    </local:SettingLine>
+    <local:SettingLine x:Name="AccentLine" Style="{StaticResource OnlyOwn}" Text="Your own acc_ent colour" Control="{Binding ElementName=AccentBox}" Words="color hex custom button link highlight" Note="{Binding OwnAccentNote, Mode=OneWay}" NoteIsMessage="True">
+      <WrapPanel MaxWidth="{Binding Room, ElementName=AccentLine}">
+        <Border Style="{StaticResource Square}" Background="{Binding OwnAccentFill, Mode=OneWay}" />
+        <TextBox x:Name="AccentBox" MinWidth="96" MaxLength="20" Margin="0,2,8,2" Text="{Binding OwnAccent, UpdateSourceTrigger=LostFocus}" KeyDown="Typed" AutomationProperties.Name="Your own accent colour, as a colour code" AutomationProperties.HelpText="{Binding OwnAccentNote, Mode=OneWay}" />
+        <Button x:Name="AccentButton" Content="Choose…" Margin="0,2" Click="ChooseAccent" AutomationProperties.Name="Choose your own accent colour" />
+      </WrapPanel>
+    </local:SettingLine>
+    <local:SettingLine x:Name="FileLine" Text="Theme file" Words="import export share save open load colour color scheme custom style" Note="{Binding ThemeNote, Mode=OneWay}">
+      <WrapPanel MaxWidth="{Binding Room, ElementName=FileLine}">
+        <Button x:Name="SaveButton" Content="Save…" Margin="0,2,8,2" Click="Save" IsEnabled="{Binding CanSaveTheme, Mode=OneWay}" AutomationProperties.Name="Save the colours as a theme file" />
+        <Button x:Name="OpenButton" Content="Open…" Margin="0,2" Click="Open" AutomationProperties.Name="Open a theme file" />
+      </WrapPanel>
+      <local:SettingLine.Below>
+        <StackPanel>
+          <TextBlock x:Name="FileText" Text="{Binding ThemeState, Mode=OneWay}" Style="{StaticResource Answer}" Visibility="{Binding ThemeState, Mode=OneWay, Converter={StaticResource HasText}}" />
+          <Button x:Name="BackButton" Content="Put the colours of before back" Margin="0,8,0,0" Click="PutBack">
+            <Button.Style>
+              <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding CanPutThemeBack, Mode=OneWay}" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Button.Style>
+          </Button>
+        </StackPanel>
+      </local:SettingLine.Below>
+    </local:SettingLine>
+  </StackPanel>
+</UserControl>

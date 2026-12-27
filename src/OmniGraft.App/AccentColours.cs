@@ -25,6 +25,9 @@ internal static class AccentColours
     /// Null for Windows' own.
     internal static Shades? Of(Accent accent) => All.GetValueOrDefault(accent);
 
+    /// The checked shades of the one that begins with this colour, as somebody's own colour can come from a scheme.
+    internal static Shades? Of(Color middle) => All.Values.FirstOrDefault(s => s.Middle == middle);
+
     /// The colour of a button now, for a square beside the name.
     public static Color Shown(Accent accent, bool isDark) => Of(accent) is { } own ? isDark ? own.Dark : own.Light : isDark ? SystemColors.AccentColorLight2 : SystemColors.AccentColorDark1;
 
@@ -32,10 +35,12 @@ internal static class AccentColours
     private static readonly (ResourceKey Key, Func<Shades, Color> Of)[] Places =
     [
         (SystemColors.AccentColorKey, s => s.Middle),
-        (SystemColors.AccentColorDark1Key, s => s.Light), (SystemColors.AccentColorDark2Key, s => Towards(s.Light, Colors.Black, 0.2)), (SystemColors.AccentColorDark3Key, s => Towards(s.Light, Colors.Black, 0.4)),
-        (SystemColors.AccentColorLight1Key, s => Towards(s.Middle, s.Dark, 0.5)), (SystemColors.AccentColorLight2Key, s => s.Dark), (SystemColors.AccentColorLight3Key, s => Towards(s.Dark, Colors.White, 0.3)),
+        (SystemColors.AccentColorDark1Key, s => s.Light), (SystemColors.AccentColorDark2Key, s => LightLink(s.Light)), (SystemColors.AccentColorDark3Key, s => Towards(s.Light, Colors.Black, 0.4)),
+        (SystemColors.AccentColorLight1Key, s => Towards(s.Middle, s.Dark, 0.5)), (SystemColors.AccentColorLight2Key, s => s.Dark), (SystemColors.AccentColorLight3Key, s => DarkLink(s.Dark)),
     ];
 
+    internal static Color LightLink(Color button) => Towards(button, Colors.Black, 0.2);
+    internal static Color DarkLink(Color button) => Towards(button, Colors.White, 0.3);
     private static Color Towards(Color from, Color to, double part)
     {
         byte Mix(byte a, byte b) => (byte)Math.Round(a + (b - a) * part);
@@ -43,9 +48,10 @@ internal static class AccentColours
     }
 
     /// True when something changed. In high contrast, the person's own colours count.
-    internal static bool Choose(ResourceDictionary resources, Accent accent, bool isHighContrast)
+    internal static bool Choose(ResourceDictionary resources, Accent accent, bool isHighContrast) => Choose(resources, Of(accent), isHighContrast);
+    internal static bool Choose(ResourceDictionary resources, Shades? shades, bool isHighContrast)
     {
-        var shades = isHighContrast ? null : Of(accent);
+        if (isHighContrast) shades = null;
         var changed = false;
         foreach (var (key, of) in Places)
         {
@@ -57,10 +63,10 @@ internal static class AccentColours
         return changed;
     }
 
-    public static void Dress(Application app, Accent accent, ThemeMode mode)
+    public static void Dress(Application app, Shades? shades, ThemeMode mode)
     {
         // The theme reads the shades only while it is loaded, so it has to come anew. Nothing is drawn in between.
-        if (Choose(app.Resources, accent, SystemParameters.HighContrast)) app.ThemeMode = ThemeMode.None;
+        if (Choose(app.Resources, shades, SystemParameters.HighContrast)) app.ThemeMode = ThemeMode.None;
         if (app.ThemeMode != mode) app.ThemeMode = mode;
     }
 }

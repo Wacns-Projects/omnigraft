@@ -77,10 +77,25 @@ internal static class AppColours
     public static void Dress(Application app, bool isClear) =>
         Dress(app.Resources, IsDark((app.TryFindResource("TextFillColorPrimaryBrush") as SolidColorBrush)?.Color), SystemParameters.HighContrast, isClear, app.TryFindResource);
 
+    /// What would be hard to see over a picture or what shines through, where the page can be as light as #363636 or as dark as #DBDBDB, and what it is there. By calculation, all still as far from each other as they have to be.
+    private static readonly Dictionary<Color, Color> StrongLight = Pairs("CC7210 B9670D 1195B4 0E87A3 9E57F9 9B55F5 A38118 987816"),
+        StrongDark = Pairs("D0602F DE6733 DD5B01 E86001 9E5FF8 A669FF 966C13 A88633 8CD03C 8ED035 2BADC1 3FC6B8 3C72CB 3E92C9 AF7AFE AF7BFF E92980 F7428D");
+    private static Dictionary<Color, Color> Pairs(string codes) => codes.Split(' ').Select(c => Shade.Read("#" + c)!.Value).Chunk(2).ToDictionary(p => p[0], p => p[1]);
+    /// After Dress, which takes it back the next time.
+    internal static void Strengthen(ResourceDictionary resources, bool isDark)
+    {
+        foreach (var key in Enum.GetValues<Provider>().Select(KeyOf).Concat(AccountMarks.Colours.Select(KeyOf)).Concat(Limits))
+            if (resources[key] is SolidColorBrush its && (isDark ? StrongDark : StrongLight).TryGetValue(its.Color, out var strong)) resources[key] = Fixed(strong);
+    }
+
+    internal static Color Usual(Provider app, bool isDark) => (isDark ? Dark : Light)[app switch { Provider.Claude => 0, Provider.ChatGpt => 1, _ => 2 }];
+    /// For an accent colour that looks like the amber or red of a limit that runs low.
+    internal static void DressFine(ResourceDictionary resources, bool isDark) => resources[Fine] = Fixed((isDark ? ClearLimitsDark : ClearLimitsLight)[0]);
+
     /// The look is dark when its text is light.
     internal static bool IsDark(Color? text) => text is { } its && its.R + its.G + its.B > 382;
 
-    private static SolidColorBrush Fixed(Color colour)
+    internal static SolidColorBrush Fixed(Color colour)
     {
         var brush = new SolidColorBrush(colour);
         brush.Freeze();

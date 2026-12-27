@@ -81,10 +81,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.25 | Finding your way | Done |
 | 0.7.26 | Tab ready after installing | Done |
 | 0.7.27 | Updates while minimized | Done |
+| 0.7.28 | Your colours | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 12 |
+| 0.8 | The app itself | 10 |
 | 0.8.1 | Kimi and Grok | 10 |
 | 0.8.2 | Closer looks at limits and sessions | 15 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -605,6 +606,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Install updates while minimized**: An update that installs by itself no longer waits for a window that you minimized, and OmniGraft comes back minimized. A page or dialog in a window of its own still holds it back.
 
+## 0.7.28: Your colours
+
+- [x] **Colour themes**: Choose one of five ready-made colour schemes, or a background and an accent colour of your own. OmniGraft uses the nearest shade on which text can be read, and says which. The two colours can be saved as a theme file and opened from one.
+- [x] **Window background**: Choose what Windows gives every app, see-through, one colour, or a picture of your own. A picture is shown pale or dim so that text can be read, and OmniGraft keeps a small copy.
+- [x] **Custom styling by a theme file**: Instead of style rules, which could hide a warning or run something, a theme file names two colours and nothing else.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -682,8 +689,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.8: The app itself
 
-- [ ] **Colour themes** *(partly there)*: Choose a ready-made colour scheme, your own colours or a theme file. So far there are four accent colours.
-- [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
 - [ ] **Test versions**: Try a version before everyone gets it. This needs test versions to be published first.
