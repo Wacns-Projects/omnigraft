@@ -259,6 +259,7 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
   a message or file for a session, a question that waits for an answer, a dictation or its words, a backup, a restore, an erase, a search in conversations, an update of Claude, or a PC that is kept awake for some hours. The mini window and the rings at the edge only count while the mouse or the keyboard is on them, and are there again afterwards. It looks again every 15 minutes.
   What a notification left out while details are hidden can name a conversation, so it isn't saved, and the installation waits until you click on it or open OmniGraft, for a day at most, however much more comes. The dots of agents that have finished are kept over the restart. For that, the settings note which sessions they are, without their titles, until the next start.
   It asks GitHub first, as with every install, and without an answer it installs nothing. Then OmniGraft comes back by the clock, without a window. Its main window doesn't count as open while it is minimized. If its button was in the taskbar, it is there again afterwards, still minimized. Nothing pops up, but **Past notifications** has a line about it.
+  Until then, the text below the menu says what it waits for and what ends that: a window that is open, also behind others, a PC that is kept awake, other work that has gone on for more than a minute, or a terminal or session that was in the way at the last try. The icon by the clock says it under the mouse, and so does the notification that comes after a day. A window behind others still counts as open, because what you typed, searched or chose in it would be gone after the restart.
   If you open OmniGraft while it is being installed, that start ends at once, and the window comes as soon as the new version runs.
 - **Each version is tried once.** That is written down before it begins, and when it can't be, nothing is installed. If it fails, a notification says so and the version waits for you. The next version is tried again.
 - **A notification with buttons** comes unless the window in front shows the update already. It installs with one click, and downloads first where that is still to be done, with its progress and **Cancel download**, which holds for everything up to the installation itself. **Later** asks again after a day, also when OmniGraft was closed meanwhile, and only about that version. It installs only the version that it names: if another one is out by then, or none, the window opens and says so.
@@ -330,7 +331,9 @@ They can't read the saved logins.
   a minute later at the earliest, then uses the other one, unless you chose. OmniGraft
   remembers a refusal only while it runs, so `omnigraft usage` always starts with the app's
   sign-in unless you chose the other. The choice counts for the command too.
-  When Claude answers that the payment is overdue (`subscription_past_due`, or words that say so), the account says so. Of any
+  When Claude answers that the payment is overdue (`subscription_past_due`, or words that say so), the account says so. When it answers that
+  the sign-in isn't allowed for its organization (`oauth_not_allowed_for_organization`, or the sentence that says so), the account says that, and what to check:
+  whether the plan is active, and in a team whether you have a seat and may use Claude Code. Claude doesn't give the cause, so OmniGraft names none. Of any
   other refusal with error 402 or 403 only the short code is shown and written to the log, never its sentence. A refused
   account is asked again by itself after 30 minutes, not sooner, and at once when you choose **Refresh**. The reason stays
   in view when Claude also asks for a wait.

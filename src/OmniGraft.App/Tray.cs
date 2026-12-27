@@ -303,7 +303,7 @@ internal sealed class Tray : IDisposable
 
     /// Whether the dot is there now.
     private bool hasDot;
-    private void LookForUpdate(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (hasDot != model.UpdateWaits) Update(); }
+    private void LookForUpdate(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (hasDot != model.UpdateWaits || e.PropertyName == nameof(MainModel.UpdateHint)) Update(); }
 
     /// Open, so that a restart would take it from under the mouse.
     public bool IsMenuOpen => icon.ContextMenuStrip!.Visible;

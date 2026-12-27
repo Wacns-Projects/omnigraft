@@ -16,6 +16,37 @@ public sealed partial class TokensWindowTests
 {
     private static Hyperlink LinkIn(TextBlock part) => part.Inlines.OfType<Hyperlink>().Single();
 
+    /// Beside the buttons it would be a tall column that takes the page away.
+    [Theory]
+    [InlineData(400, 1, true)]
+    [InlineData(850, 2.25, true)]
+    [InlineData(700, 1, false)]
+    public void Why_an_update_waits_has_the_whole_width_of_a_narrow_window(double width, double scale, bool isBelow) => OnWindowThread(async () =>
+    {
+        var before = TextSize.Scale;
+        TextSize.Scale = scale;
+        try
+        {
+            var backend = new FakeBackend { NewVersion = "9.0.0" };
+            backend.LoadSettings().InstallUpdates = true;
+            var model = new MainModel(backend, () => AppTests.Now);
+            await model.LoadAsync();
+            var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, ShowActivated = false, Width = width };
+            window.Show();
+            await model.CheckForUpdateAsync();
+            await Settle(window);
+            double Top(FrameworkElement e) => e.TransformToAncestor(window.Updates).Transform(new()).Y;
+            Assert.True(Top(window.UpdateButtons) < Top(window.UpdateText) + window.UpdateText.ActualHeight);
+            model.ShowsWindow = () => true;
+            model.LookWhyItWaits();
+            await Settle(window);
+            Assert.Contains("waits while its window is open", window.UpdateText.Text);
+            Assert.Equal(isBelow, Top(window.UpdateButtons) >= Top(window.UpdateText) + window.UpdateText.ActualHeight);
+            window.Close();
+        }
+        finally { TextSize.Scale = before; }
+    });
+
     [Theory]
     [InlineData(1180, 1)]
     [InlineData(700, 1)]

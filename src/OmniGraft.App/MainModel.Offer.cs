@@ -8,13 +8,11 @@ internal sealed partial class MainModel
     internal static readonly TimeSpan RemindsAfter = TimeSpan.FromDays(1);
 
     public bool UpdateWaits => OffersUpdate && newVersion is { } version && !IsSkipped(version);
-    /// For the tip of the icon, as a dot alone says nothing to somebody who can't see it.
-    public string UpdateHint => UpdateWaits ? $"OmniGraft {newVersion} is waiting to be installed" : "";
 
     private void TellOfUpdate(string version)
     {
         ForgetReminder();
-        if (UpdateIsReady) Tell(NoticeKind.Update, ReadyTitle(version), "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
+        if (UpdateIsReady) Tell(NoticeKind.Update, ReadyTitle(version), ReadyText, keep: false);
         else Tell(NoticeKind.Update, AvailableTitle(version), "Open OmniGraft to install it.", keep: false);
     }
 

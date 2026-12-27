@@ -56,6 +56,7 @@ internal partial class DemoBackend : IBackend
     /// Nothing is left of the first account’s 5-hour limit.
     public bool HasUsedUp { get; init; }
     public bool IsUnpaid { get; init; }
+    public bool IsNotAllowed { get; init; }
     /// Only so many accounts. 0 for all.
     public int Most { init { if (value > 0) accounts.RemoveRange(Math.Min(value, accounts.Count), Math.Max(0, accounts.Count - value)); } }
 
@@ -110,6 +111,7 @@ internal partial class DemoBackend : IBackend
         return Id(a) switch
         {
             "Claude/default" when IsUnpaid => throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing."),
+            "Claude/default" when IsNotAllowed => throw new RefusedException(Usage.NotAllowedText),
             "Claude/default" when HasUsedUp => Both(0, 1.6, 58, 3.2, "Max 5x"),
             "Claude/default" => Both(72, 2.4, 58, 3.2, "Max 5x", null, new Limit("Fable weekly", 47, now.AddDays(3.2), TimeSpan.FromDays(7), Extra: true) { Covers = "Fable" })
                 with { Spending = new(new(4.20m, "USD"), new(50, "USD")) },

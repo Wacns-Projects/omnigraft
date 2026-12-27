@@ -172,9 +172,10 @@ internal partial class MainWindow : Window
         Grid.SetRowSpan(PagePart, IsRail ? 1 : 2);
         Grid.SetColumnSpan(Updates, IsRail ? 2 : 1);
         Updates.MaxWidth = IsRail ? double.PositiveInfinity : 212 - Updates.Margin.Left - Updates.Margin.Right;
-        // On one line there, as every line is taken from the page.
-        DockPanel.SetDock(UpdateButtons, IsRail ? Dock.Right : Dock.Bottom);
-        UpdateButtons.Margin = IsRail ? new(12, 0, 0, 0) : new(0, 6, 0, 0);
+        // On one line there, as every line is taken from the page. Why an update waits would be a tall column beside the buttons in a narrow window.
+        var isBeside = IsRail && !(model.ExplainsWait && ActualWidth / TextSize.Scale < 620);
+        DockPanel.SetDock(UpdateButtons, isBeside ? Dock.Right : Dock.Bottom);
+        UpdateButtons.Margin = isBeside ? new(12, 0, 0, 0) : new(0, 6, 0, 0);
     }
 
     private void ShowPlaces()
