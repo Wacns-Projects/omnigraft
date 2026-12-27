@@ -93,7 +93,7 @@
         </StackPanel>
       </DataTemplate>
       <Style x:Key="More" TargetType="Button" BasedOn="{StaticResource Cell}">
-        <Setter Property="Height" Value="24" />
+        <Setter Property="MinHeight" Value="24" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="IsTabStop" Value="False" />
       </Style>

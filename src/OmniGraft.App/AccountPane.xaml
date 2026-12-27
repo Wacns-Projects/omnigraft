@@ -63,7 +63,7 @@
             <TextBlock Text="{Binding SharedText}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding SharedText, Converter={StaticResource HasText}}" />
             <TextBlock Text="{Binding ReadWith}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding ReadWith, Converter={StaticResource HasText}}" />
             <DockPanel Margin="0,4,0,0" Visibility="{Binding ShownNote, Converter={StaticResource HasText}}">
-              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="13" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                          Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
               <TextBlock Text="{Binding ShownNote}" Style="{StaticResource Quiet}" local:Messages.IsMessage="True" />
             </DockPanel>

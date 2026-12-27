@@ -107,8 +107,8 @@ internal sealed class StepRow : Observable
     /// The helper agents this step started.
     public IReadOnlyList<Chat> Helpers { get; private set; } = [];
     public string HelperHelp => Helpers.Count > 0 ? "Ctrl+Enter opens what was started" : Earlier is not null ? "Ctrl+Enter goes to the earlier version" : "";
-    public string HelperText => Helpers.Count switch { 0 => "", 1 => "Open helper agent", _ => $"Helper agents ({Helpers.Count:N0})…" };
-    public string HelperSpoken => Helpers.Count == 1 ? $"Open helper agent: {ChatModel.OneLine(HiddenNames.Own(Helpers[0].Title), 200)}" : $"Show {Helpers.Count:N0} helper agents";
+    public string HelperText => Helpers.Count switch { 0 => "", 1 => "Open helper agent", _ => $"Helper agents ({Numbers.Count(Helpers.Count)})…" };
+    public string HelperSpoken => Helpers.Count == 1 ? $"Open helper agent: {ChatModel.OneLine(HiddenNames.Own(Helpers[0].Title), 200)}" : $"Show {Numbers.Count(Helpers.Count)} helper agents";
     public void ShowHelpers(IReadOnlyList<Chat> helpers) { if (helpers.Count + Helpers.Count == 0) return; Helpers = helpers; Changed(""); }
 
     /// The same prompt as it was sent before, or another one from the same point. Only while the list is made.
@@ -175,7 +175,7 @@ internal sealed class StepRow : Observable
     public void ResizePicture() => (IsOpen, picture) = (!IsOpen, null);
 
     /// One line for a screen reader.
-    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, Time, Failed ? "Failed" : "", Earlier is null ? "" : "sent again from the same point", Helpers.Count switch { 0 => "", 1 => "started a helper agent", var many => $"started {many:N0} helper agents" } }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
+    public string Spoken => ChatModel.OneLine(string.Join(", ", new[] { Who, Time, Failed ? "Failed" : "", Earlier is null ? "" : "sent again from the same point", Helpers.Count switch { 0 => "", 1 => "started a helper agent", var many => $"started {Numbers.Count(many)} helper agents" } }.Concat(Texts.Select(t => ChatModel.OneLine(t.Step.Text, 200))).Where(t => t.Length > 0)), 200);
     public override string ToString() => Spoken;
 }
 
@@ -268,7 +268,7 @@ internal sealed class ChatModel : Observable
     private bool filling;
     /// The list hands back null while it is filled.
     public VersionChoice? Version { get => filling ? null : version; set { if (value is null || value == version) return; version = value; ShowRows(); } }
-    public string VersionText => version?.Shows is { } its && all.Count > its.Count ? $"{all.Count - its.Count:N0} of {all.Count:N0} steps are only in other versions." : "";
+    public string VersionText => version?.Shows is { } its && all.Count > its.Count ? $"{Numbers.Count(all.Count - its.Count)} of {Numbers.Count(all.Count)} steps are only in other versions." : "";
     public bool HasPrompts => Prompts.Count > 0;
     /// The row the person is at. The window sets it.
     public StepRow? Selected { get; set; }
@@ -385,6 +385,7 @@ internal sealed class ChatModel : Observable
     public void TimesChanged()
     {
         foreach (var row in all) row.TimesChanged();
+        if (found.Count > 0) FoundText = Places();
         About = Describe(Chat, now());
         Changed(nameof(About));
         Others = Others.Select(o => OtherOf(o.Chat)).ToList();
@@ -450,7 +451,7 @@ internal sealed class ChatModel : Observable
             var chats = await Task.Run(() => backend.Sharing(Chat, lines, closed.Token));
             if (all != rows || closed.IsCancellationRequested) return;
             Others = chats.Take(MostOthers).Select(c => OtherOf(c)).ToList();
-            OthersText = chats.Count == 0 ? "" : chats.Count > MostOthers ? $"Shares a part with {chats.Count:N0} conversations. The newest are:" : "Shares a part with:";
+            OthersText = chats.Count == 0 ? "" : chats.Count > MostOthers ? $"Shares a part with {Numbers.Count(chats.Count)} conversations. The newest are:" : "Shares a part with:";
             Changed(nameof(Others));
             Changed(nameof(OthersText));
         }
@@ -459,7 +460,7 @@ internal sealed class ChatModel : Observable
 
     /// The helper agents this conversation started, oldest first.
     public IReadOnlyList<Chat> Helpers { get; private set; } = [];
-    public string HelpersText => Helpers.Count > 0 ? $"Helper _agents ({Helpers.Count:N0})…" : "";
+    public string HelpersText => Helpers.Count > 0 ? $"Helper _agents ({Numbers.Count(Helpers.Count)})…" : "";
     /// The keys of its window.
     public AppKeys Keys { get; init; } = AppKeys.Originals;
     private string ReadAgain => Keys.Text(KeyAction.Refresh) is { Length: > 0 } key ? $"Press {key}" : "Open the conversation again";
@@ -508,7 +509,7 @@ internal sealed class ChatModel : Observable
             : $"Working memory: about {Wording.Tokens(tokens)} of {Wording.Tokens(window)} tokens{(provider != Provider.Claude && tokens <= window ? $" ({Math.Round(100.0 * tokens / window):0}%)" : "")}.";
         var parts = !its.HasParts ? "" : $"About {Wording.Tokens(its.Start)} was there {(its.Shortened > 0 ? "right after it was shortened" : "at the start")}, {Wording.Tokens(its.Written)} was written by the model"
             + $" and {Wording.Tokens(its.Added)} came from results, messages and the app.";
-        var times = its.Shortened == 0 ? "" : (its.Shortened == 1 ? "Shortened once" : $"Shortened {its.Shortened:N0} times")
+        var times = its.Shortened == 0 ? "" : (its.Shortened == 1 ? "Shortened once" : $"Shortened {Numbers.Count(its.Shortened)} times")
             + (its.LastShortened is { } at ? $"{(its.Shortened == 1 ? "" : ", last")} on {Wording.Day(at, now)}, {Clock(at, now)}" : "") + (its.Before is { } before ? $", at about {Wording.Tokens(before)}" : "") + ".";
         return string.Join(" ", new[] { size, parts, times }.Where(t => t.Length > 0));
     }
@@ -736,9 +737,11 @@ internal sealed class ChatModel : Observable
 
     private void SayFound()
     {
-        FoundText = at >= 0 ? $"{at + 1:N0} of {found.Count:N0}" : found.Count switch { 0 => "Nothing found", 1 => "1 place", var many => $"{many:N0} places" };
+        FoundText = Places();
         Answered?.Invoke();
     }
+
+    private string Places() => at >= 0 ? $"{Numbers.Count(at + 1)} of {Numbers.Count(found.Count)}" : found.Count switch { 0 => "Nothing found", 1 => "1 place", var many => $"{Numbers.Count(many)} places" };
 
     /// The next place with the words, seen from the row the person is at. After the last comes the first.
     public async Task StepAsync(bool back = false)

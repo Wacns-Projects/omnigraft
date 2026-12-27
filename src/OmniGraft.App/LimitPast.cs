@@ -34,8 +34,8 @@ internal sealed record LimitPast(DateTimeOffset From, IReadOnlyList<LimitReading
             var until = s == spans[0] && s.Reset is null && now - s.To <= LimitChart.Gap ? "now" : stop.Date == start.Date ? ClockTime.Text(stop) : Wording.At(end, now);
             return $"{Wording.Capital(Wording.At(s.From, now))} to {until}: {word} {Small(Amount(s.Least))}";
         }).ToList();
-        if (spans.Count > MostLines) lines.Add($"The latest {MostLines} of {spans.Count:N0} are shown. Export has every reading.");
-        var count = resets.Count switch { 0 => "No resets", 1 => "1 reset", var n => $"{n:N0} resets" };
+        if (spans.Count > MostLines) lines.Add($"The latest {MostLines} of {Numbers.Count(spans.Count)} are shown. Export has every reading.");
+        var count = resets.Count switch { 0 => "No resets", 1 => "1 reset", var n => $"{Numbers.Count(n)} resets" };
         return new(from, shown, resets, $"{Wording.Capital(word)}: {Small(Amount(least.Left))}, {Wording.At(least.At, now)}. {count}.", lines);
     }
 }

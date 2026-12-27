@@ -53,7 +53,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         foreach (var chat in chats)
             try { act(chat); count++; }
             catch (GraftException e) { problem ??= new GraftException(chats.Count == 1 || chat.Title.Length == 0 ? e.Message : $"“{chat.Title}”: {e.Message}"); }
-        return problem is null ? count : throw new GraftException(count == 0 ? problem.Message : $"{problem.Message} {(count == 1 ? "1 other was" : $"{count:N0} others were")} {done}.");
+        return problem is null ? count : throw new GraftException(count == 0 ? problem.Message : $"{problem.Message} {(count == 1 ? "1 other was" : $"{MessageNumbers.Count(count)} others were")} {done}.");
     }
 
     public void Delete(Chat chat, IReadOnlyList<Account> accounts, CancellationToken cancel)

@@ -152,7 +152,7 @@
   <!-- What the mark on the bars below is. Once for each place, above them. Nothing is shown without a MarkKey. -->
   <DataTemplate DataType="{x:Type local:MarkKey}">
     <DockPanel Margin="2,0,0,12">
-      <Rectangle DockPanel.Dock="Left" Width="2" Height="12" Margin="0,2,8,0" VerticalAlignment="Top" Fill="{DynamicResource TextFillColorPrimaryBrush}" />
+      <Rectangle DockPanel.Dock="Left" Width="2" Height="12" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="12" Fill="{DynamicResource TextFillColorPrimaryBrush}" />
       <TextBlock Text="{Binding Text, Mode=OneWay}" Style="{StaticResource Quiet}" AutomationProperties.Name="{Binding Spoken, Mode=OneWay}" />
     </DockPanel>
   </DataTemplate>

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows;
 using OmniGraft.Core;
 
@@ -248,7 +249,7 @@ internal sealed class TokensModel : Observable
     public bool IsFilterOpen { get => filterOpen && CanFilter; set { Set(ref filterOpen, value); } }
     public bool IsFiltered => models.Count + projects.Count > 0;
     public string FilterText => IsFiltered ? "F_ilter: " + string.Join(", ", new[] { Many(models.Count, "model"), Many(projects.Count, "project") }.Where(t => t.Length > 0)) : "F_ilter";
-    private static string Many(int count, string what) => count switch { 0 => "", 1 => $"1 {what}", _ => $"{count:N0} {what}s" };
+    private static string Many(int count, string what) => count switch { 0 => "", 1 => $"1 {what}", _ => $"{Numbers.Count(count)} {what}s" };
 
     public void ShowEverything()
     {
@@ -299,7 +300,7 @@ internal sealed class TokensModel : Observable
     /// Kept, because a new list would take the keyboard's place with it.
     private IReadOnlyList<TokenLine> few = [];
     public bool HasMany => !InChat && Lines.Count > FewLines + 2;
-    public string ManyText => allLines ? "S_how fewer" : $"S_how all {Lines.Count:N0}";
+    public string ManyText => allLines ? "S_how fewer" : $"S_how all {Numbers.Count(Lines.Count)}";
     public void ShowMany()
     {
         allLines = !allLines;
@@ -350,10 +351,16 @@ internal sealed class TokensModel : Observable
     public string BudgetName => BudgetLabel.Replace("_", "");
     private string budgetText = "", filledIn = "", budgetAnswer = "";
     /// What is in the box, saved or not.
-    public string BudgetText { get => budgetText; set { if (value == budgetText) return; Set(ref budgetText, value); AnswerBudget(""); } }
+    public string BudgetText { get => budgetText; set { if (value == budgetText) return; isFromBefore = false; Set(ref budgetText, value); AnswerBudget(""); } }
     /// Beside the button.
     public string BudgetAnswer => budgetAnswer;
-    private void AnswerBudget(string text) { budgetAnswer = text; Changed(nameof(BudgetAnswer)); }
+    private void AnswerBudget(string text, bool refuses = false) { (budgetAnswer, isRefused) = (text, refuses); Changed(nameof(BudgetAnswer)); }
+    /// The amount in the box was refused, and it is still there.
+    private bool isRefused;
+    /// It couldn't be read before the form of numbers changed. Read in the new one it could be another number than was meant, so it waits until the person types it again.
+    private bool isFromBefore;
+    private void RefuseBudget(string text) => AnswerBudget((isFromBefore ? $"“{text}” was typed before the form of numbers changed, so it could mean another number now. Type it again, like {Numbers.Example(80.5)}."
+        : Numbers.Read(text).Unclear is { Length: > 0 } unclear ? unclear : $"“{text}” isn’t an amount. Type a number above 0, like {Numbers.Example(80.5)}.") + " Nothing has changed yet.", refuses: true);
 
     public bool TellBudget
     {
@@ -368,9 +375,11 @@ internal sealed class TokensModel : Observable
     /// What was typed and not saved yet stays.
     private void FillBudget()
     {
-        var saved = Choices.Budget is { } budget && budget.Currency == Choices.Currency ? budget.Amount.ToString("0.##") : "";
+        var saved = Choices.Budget is { } budget && budget.Currency == Choices.Currency ? Numbers.ToType(budget.Amount) : "";
         if (budgetText == filledIn) budgetText = saved;
         filledIn = saved;
+        // By chance it is what is saved.
+        if (budgetText == filledIn && isFromBefore) { isFromBefore = false; AnswerBudget(""); }
     }
 
     /// An empty box takes the budget away.
@@ -378,9 +387,9 @@ internal sealed class TokensModel : Observable
     {
         var (text, currency) = (budgetText.Trim(), Choices.Currency);
         // First, or a number too large for the other kind would fail.
-        var amount = Wording.Number(text) is { } number && number < (double)TokenChoices.BudgetLimit ? Math.Round((decimal)number, 2, MidpointRounding.AwayFromZero) : 0;
+        var amount = !isFromBefore && Wording.Number(text) is { } number && number < (double)TokenChoices.BudgetLimit ? Math.Round((decimal)number, 2, MidpointRounding.AwayFromZero) : 0;
         if (text.Length == 0 && Choices.Budget is null) { AnswerBudget("Type an amount first."); return; }
-        if (text.Length > 0 && !TokenChoices.FitsBudget(amount)) { AnswerBudget($"“{text}” isn’t an amount. Type a number above 0, like {80.5:0.00}. Nothing has changed yet."); return; }
+        if (text.Length > 0 && !TokenChoices.FitsBudget(amount)) { RefuseBudget(text); return; }
         var problem = Save(now => now with { Budget = text.Length == 0 ? null : new(amount, currency) });
         if (problem.Length == 0) { budgetText = filledIn; Changed(nameof(BudgetText)); }
         AnswerBudget(problem.Length > 0 ? problem : text.Length == 0 ? "The budget is removed." : "Saved.");
@@ -467,10 +476,10 @@ internal sealed class TokensModel : Observable
         + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. " + MayBeDefault
         + (accounts.Any(a => a.Provider == Provider.Antigravity) ? " Many replies of Antigravity don’t name their model, and OmniGraft knows no prices for Gemini." : "");
 
-    private string InCurrency => Choices.IsInDollars ? "" : $"It is shown in {Choices.Currency} at the rate you typed{(Choices.RateSet is { } day ? $" on {Date(day)}" : "")}: 1 US dollar is {Choices.Rate.ToString("0.##########")} {Choices.Currency}. ";
+    private string InCurrency => Choices.IsInDollars ? "" : $"It is shown in {Choices.Currency} at the rate you typed{(Choices.RateSet is { } day ? $" on {Date(day)}" : "")}: 1 US dollar is {Choices.Rate.ToString("0.##########", Numbers.Of())} {Choices.Currency}. ";
     internal static string Date(DateOnly day) => day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates);
     public DateOnly Today => DateOnly.FromDateTime(now().LocalDateTime);
-    private string Changes => Choices.Changes switch { 0 => "", 1 => ", with your change to 1 model", var many => $", with your changes to {many:N0} models" };
+    private string Changes => Choices.Changes switch { 0 => "", 1 => ", with your change to 1 model", var many => $", with your changes to {Numbers.Count(many)} models" };
 
     private static string Key(Account a) => $"{a.Provider}/{a.DataDir}";
     private static string Title(Account a) => ChatsModel.TitleOf(a);
@@ -539,8 +548,22 @@ internal sealed class TokensModel : Observable
         await CountAsync();
     }
 
-    /// Another clock was chosen.
-    public Task TimesChanged() => ShowAsync();
+    /// Another clock or form of numbers was chosen. What was typed for the budget and isn't saved yet is written in the new form too, or it would be read as another number.
+    public Task TimesChanged()
+    {
+        if (budgetForm != Numbers.Of() && budgetText != filledIn && budgetText.Trim().Length > 0)
+        {
+            if (!isFromBefore && Numbers.Read(budgetText, budgetForm).Exact is { } typed) budgetText = Numbers.ToType(typed);
+            else isFromBefore = true;
+        }
+        budgetForm = Numbers.Of();
+        FillBudget();
+        if (isFromBefore || isRefused) RefuseBudget(budgetText.Trim());
+        Changed("");
+        return ShowAsync();
+    }
+    /// The form that the box for the budget is written in.
+    private NumberFormatInfo budgetForm = Numbers.Of();
 
     /// The names were hidden, or can be seen again. Everything with one is added up anew.
     public Task NamesChanged()
@@ -866,11 +889,11 @@ internal sealed class TokensModel : Observable
             // Tokens without a price would make a price that only seems to fall or rise.
             var priced = byPrice && sum.Unpriced == 0 && before.Unpriced == 0;
             var (is_, was) = priced ? (sum.Cost, before.Cost) : (sum.Total, (double)before.Total);
-            var than = days > 1 ? $"the {days:N0} days before" : first == time.Date ? "yesterday by this time" : "the day before";
+            var than = days > 1 ? $"the {Numbers.Count(days)} days before" : first == time.Date ? "yesterday by this time" : "the day before";
             if (was > 0) change = $"{(priced ? "Price" : "Tokens")}: " + (Math.Round((is_ / was - 1) * 100) switch
             {
                 0 => $"about the same as {than}",
-                >= 100 => $"{is_ / was:0.#} times {than}",
+                >= 100 => $"{(is_ / was).ToString("0.#", Numbers.Of())} times {than}",
                 > 0 and var more => $"{more:0}% more than {than}",
                 var less => $"{-less:0}% less than {than}",
             });
@@ -917,21 +940,21 @@ internal sealed class TokensModel : Observable
                 Apps = several && split is SplitBy.Model or SplitBy.Project ? string.Join(" and ", g.Apps.Select(Providers.Label)) : "",
             };
         }).ToList();
-        var note = groups.Count > MostLines ? $"The {MostLines} largest of {groups.Count:N0} are shown. Export has all of them." : "";
+        var note = groups.Count > MostLines ? $"The {MostLines} largest of {Numbers.Count(groups.Count)} are shown. Export has all of them." : "";
 
         var (chatName, chatNote) = ("", "");
         if (openChat is not null && chosen.Where(u => ChatKey(u.Account, u.Use) == openChat).OrderBy(u => u.At).ToList() is { Count: > 0 } replies)
         {
             var chatSum = TokenSum.Of(replies.Select(u => u.Use), prices);
             chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
-            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{replies.Count:N0} replies")} in this period, {Wording.Tokens(chatSum.Total)} tokens, {(PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
+            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{Numbers.Count(replies.Count)} replies")} in this period, {Wording.Tokens(chatSum.Total)} tokens, {(PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
                 + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "");
             var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use], prices))).ToList();
             var largest = latest.Max(u => Measure(u.Sum));
             // With seconds, because several replies can come within a minute.
             lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum, prices.Choices),
                 largest > 0 ? Measure(u.Sum) / largest * 100 : 0) { Provider = several ? replies[0].Account.Provider : null }).ToList();
-            note = replies.Count > MostReplies ? $"The latest {MostReplies} of {replies.Count:N0} are shown. Export has all of them." : "";
+            note = replies.Count > MostReplies ? $"The latest {MostReplies} of {Numbers.Count(replies.Count)} are shown. Export has all of them." : "";
         }
 
         return new(Wording.Tokens(sum.Total), change, PriceOf(sum, prices.Choices) is { Length: > 0 } all ? all : "Unknown",

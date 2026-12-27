@@ -68,7 +68,7 @@
               <WrapPanel>
                 <Ellipse Width="8" Height="8" Margin="0,1,5,0" VerticalAlignment="Center" Fill="{DynamicResource SystemFillColorSuccessBrush}"
                          Visibility="{Binding ShowsOpenInPanel, Converter={StaticResource Shown}}" />
-                <TextBlock x:Name="Brief" VerticalAlignment="Center" Text="{Binding PanelBrief}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxHeight="32" />
+                <TextBlock x:Name="Brief" VerticalAlignment="Center" Text="{Binding PanelBrief}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" local:AppFont.Most="32" />
                 <ContentControl x:Name="BadgeBeside" Margin="0,3" Content="{Binding}" ContentTemplate="{StaticResource PanelBadge}" Focusable="False" Visibility="Collapsed" />
               </WrapPanel>
               <!-- The first limit beside it can be a pinned one, so this tells that another is low. -->
@@ -112,7 +112,7 @@
               <TextBlock Text="{Binding PanelShared}" Style="{StaticResource Quiet}" Visibility="{Binding PanelShared, Converter={StaticResource HasText}}" />
               <TextBlock Text="{Binding PanelReadWith}" Style="{StaticResource Quiet}" Visibility="{Binding PanelReadWith, Converter={StaticResource HasText}}" />
               <DockPanel x:Name="Note" Visibility="{Binding PanelNote, Converter={StaticResource HasText}}">
-                <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" local:AppFont.Beside="12" Margin="0,2,6,0" Foreground="{DynamicResource SystemFillColorCautionBrush}"
                            AutomationProperties.Name="Problem" Visibility="{Binding UsageFailed, Converter={StaticResource Shown}}" />
                 <TextBlock Text="{Binding PanelNote}" local:Messages.IsMessage="True" Style="{StaticResource Quiet}" />
               </DockPanel>

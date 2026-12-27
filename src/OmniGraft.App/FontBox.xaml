@@ -1,0 +1,38 @@
+<UserControl x:Class="OmniGraft.App.FontBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <StackPanel>
+    <local:SettingLine Text="_Font" Words="typeface letters text serif dyslexia readable arial verdana cambria comic segoe" Note="{Binding FontNote, Mode=OneWay}">
+      <ComboBox x:Name="FontChoice" Style="{StaticResource Choice}" DisplayMemberPath="Text" SelectedValuePath="Name" SelectedValue="{Binding Font}" IsSynchronizedWithCurrentItem="False">
+        <ComboBox.GroupStyle>
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate><TextBlock Text="{Binding Name}" Style="{StaticResource Quiet}" Margin="12,8,12,4" /></DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </ComboBox.GroupStyle>
+      </ComboBox>
+    </local:SettingLine>
+    <local:SettingLine Text="_Line spacing" Words="space between lines height leading rows room distance dense" Note="How much room each line of text has. Rows grow with it.">
+      <ComboBox x:Name="SpaceChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding LineSpace}">
+        <ComboBoxItem Content="Normal" Tag="{x:Static local:LineSpace.Normal}" />
+        <ComboBoxItem Content="Wide" Tag="{x:Static local:LineSpace.Wide}" />
+        <ComboBoxItem Content="Extra wide" Tag="{x:Static local:LineSpace.ExtraWide}" />
+      </ComboBox>
+    </local:SettingLine>
+    <local:SettingLine x:Name="ExampleLine" Text="How text looks now" Words="reset original default font spacing">
+      <Button x:Name="BackButton" Content="Put b_oth back" Click="PutBack" IsEnabled="{Binding HasOwnText, Mode=OneWay}" AutomationProperties.Name="Put both back, font and line spacing" />
+      <local:SettingLine.Below>
+        <StackPanel Margin="0,8,0,0">
+          <TextBlock Text="Usage and cost" Style="{StaticResource GroupHeading}" AutomationProperties.HeadingLevel="None" />
+          <TextBlock Text="Claude has 72% left. Letters that are easy to mix up: Il1, O0, rn m, B8." TextWrapping="Wrap" />
+          <TextBlock Text="Small text like this stands below many settings, and can take more than one line." Style="{StaticResource Quiet}" />
+        </StackPanel>
+      </local:SettingLine.Below>
+    </local:SettingLine>
+  </StackPanel>
+</UserControl>

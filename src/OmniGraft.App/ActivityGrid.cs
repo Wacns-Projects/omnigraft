@@ -173,7 +173,7 @@ internal sealed class ActivityGrid : FrameworkElement
 
     private void DrawMonths(DrawingContext drawing, IReadOnlyList<ActivityDay> days, Places places)
     {
-        var face = new Typeface(TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var face = AppFont.Drawn(this);
         var sharpness = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         int Month(int week) => days[week * 7].Date.Month;
         for (var week = 0; week < places.Weeks; week++)

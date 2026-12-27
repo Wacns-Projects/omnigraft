@@ -24,7 +24,7 @@
             <TextBlock Text="{Binding Title}" TextWrapping="Wrap" local:Messages.IsMessage="True" local:Messages.Copies="{Binding Copied}" />
             <TextBlock Text="{Binding Text}" Style="{StaticResource Quiet}" Margin="0,2,0,0" local:Messages.Copies="{Binding Copied}" Visibility="{Binding Text, Converter={StaticResource HasText}}" />
             <DockPanel Margin="0,4,0,0" Visibility="{Binding Reason, Converter={StaticResource HasText}}">
-              <TextBlock DockPanel.Dock="Left" Text="{Binding ReasonIcon}" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" />
+              <TextBlock DockPanel.Dock="Left" Text="{Binding ReasonIcon}" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" local:AppFont.Beside="12" />
               <TextBlock Text="{Binding Reason}" FontSize="12" TextWrapping="Wrap" />
             </DockPanel>
             <TextBlock x:Name="Answer" local:Messages.IsMessage="True" Text="{Binding Answer}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />

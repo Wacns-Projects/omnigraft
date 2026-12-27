@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using OmniGraft.App;
 using OmniGraft.Core;
 using Xunit;
@@ -37,14 +38,88 @@ public sealed partial class LookTests
     public void What_would_change_has_the_words_of_the_page_and_the_clock() => TokensWindowTests.OnWindowThread(() =>
     {
         ClockTime.Choice = ClockFormat.Hours12;
-        App.Settings old = new() { Accent = Accent.Teal, ClearColours = true, Zoom = 125, Clock = ClockFormat.Hours24, Theme = Theme.Dark, QuietFrom = 21 * 60, TrayMenuOrder = ["Quit"], HiddenTrayItems = ["Mini"] };
+        App.Settings old = new() { Accent = Accent.Teal, ClearColours = true, Zoom = 125, Clock = ClockFormat.Hours24, Theme = Theme.Dark, QuietFrom = 21 * 60, TrayMenuOrder = ["Quit"], HiddenTrayItems = ["Mini"], NumberForm = NumberForm.PointComma, Font = "Zebra Sans", LineSpace = LineSpace.ExtraWide };
         Assert.Equal(
         [
-            "Theme: Dark → Same as Windows", "Accent colour: Teal → Same as Windows", "Colours that are easier to tell apart: On → Off", "Zoom: 125% → 100%", "Show times in: 24 hours → Same as Windows",
+            "Theme: Dark → Same as Windows", "Accent colour: Teal → Same as Windows", "Colours that are easier to tell apart: On → Off", "Font: Zebra Sans, which isn’t on this PC → The original", "Line spacing: Extra wide → Normal", "Zoom: 125% → 100%",
+            "Show times in: 24 hours → Same as Windows", "Show numbers as: 1.234,56 → Same as Windows",
             "Order in the menu of the icon by the clock: Changed", "Hidden in the menu of the icon by the clock: Changed", "Quiet hours from: 9:00 PM → 10:00 PM",
         ], SettingsBackup.Changes(old, SettingsBackup.Reset(old)).Select(c => $"{c.Name}: {Plain(c.Text)}"));
         return Task.CompletedTask;
     }, "de-DE");
+
+    [Fact]
+    public async Task Several_files_that_were_lost_are_told_in_a_whole_sentence()
+    {
+        var model = new MainModel(new DemoBackend { HasLostFiles = true });
+        await model.Backup.LookAsync();
+        Assert.Contains("until you restore one, as accounts.json and tags.json were damaged or missing after it. So is one from before an earlier damage.", model.Backup.DailyNote);
+    }
+
+    /// A restore and a reset begin with the next start, which has to know them before it draws anything.
+    [Fact]
+    public void What_a_restore_brings_holds_in_every_window_and_so_does_what_a_reset_takes() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        var folder = Directory.CreateTempSubdirectory("omnigraft-test-").FullName;
+        try
+        {
+            Backups its = new(new AccountStore(folder), () => DateTimeOffset.Now);
+            new App.Settings { NumberForm = NumberForm.PointComma, Font = "Verdana", LineSpace = LineSpace.ExtraWide }.Save(folder);
+            var file = Path.Combine(folder, "a.omnigraft-backup");
+            its.Save(file);
+            var backend = new FakeBackend { Backups = its, SettingsIn = folder, Choices = new() { Budget = new(1234.5m, "USD") } };
+            async Task Look(NextKind kind, NumberForm form, string font, double times, string budget)
+            {
+                its.Prepare(kind, kind == NextKind.Restore ? its.Read(file).Backup : null);
+                Assert.False(its.Start()!.Failed);
+                var (model, main) = await TokensWindowTests.OpenFrame(backend, before: m => m.TakeLook());
+                Assert.Equal((form, form, times), (model.NumberForm, Numbers.Choice, AppFont.Times));
+                var own = main.OpenOut(Place.Usage)!;
+                var mini = new MiniWindow(model) { Left = -20_000, WindowStartupLocation = WindowStartupLocation.Manual };
+                mini.Show();
+                await Idle(own);
+                foreach (var window in new Window[] { main, own, mini })
+                    Assert.Equal(font, window.FontFamily.Source ?? window.FontFamily.FamilyMaps[0].Target.Split(',')[0]);
+                // The same amount in the new form. Pressing Save without typing changes nothing.
+                var tokens = (TokensModel)own.Page.DataContext;
+                Assert.Equal(budget, tokens.BudgetText);
+                tokens.SaveBudget();
+                Assert.Equal(("Saved.", 1234.5m), (tokens.BudgetAnswer, backend.Choices.Budget!.Amount));
+                foreach (var window in new Window[] { mini, own, main }) window.Close();
+            }
+            await Look(NextKind.Reset, NumberForm.Windows, AppFont.Usual.Source, 1, "1234.5");
+            await Look(NextKind.Restore, NumberForm.PointComma, "Verdana", 1.4, "1234,5");
+            await Look(NextKind.Reset, NumberForm.Windows, AppFont.Usual.Source, 1, "1234.5");
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }, "en-US");
+
+    [Fact]
+    public void A_font_that_is_not_on_this_PC_is_told_where_it_is_chosen() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        var (model, window, page) = await Settings();
+        var box = page.FontPart;
+        string Told() => System.Windows.Automation.AutomationProperties.GetHelpText(box.FontChoice);
+        var usual = Told();
+        model.Font = "Zebra Sans";
+        await Idle(window);
+        Assert.Equal(("Zebra Sans", "", ""), (model.Settings.Font, model.Font, box.FontChoice.SelectedValue));
+        Assert.Contains("“Zebra Sans” isn’t on this PC", Told());
+        Assert.Contains(TokensWindowTests.Inside<TextBlock>(box), t => t.IsVisible && t.Text == Told());
+        Assert.Equal(AppFont.Usual.Source, window.FontFamily.Source);
+        // More room between the lines doesn't forget it.
+        model.LineSpace = LineSpace.Wide;
+        await Idle(window);
+        Assert.Contains("Zebra Sans", Told());
+        box.FontChoice.SelectedValue = "Verdana";
+        await Idle(window);
+        Assert.Equal(usual, Told());
+        model.Font = "Zebra Sans";
+        box.BackButton.RaiseEvent(new(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await Idle(window);
+        Assert.Equal((usual, ""), (Told(), model.Settings.Font));
+        window.Close();
+    });
 
     [Fact]
     public void The_questions_before_a_restore_and_erasing_follow_the_zoom() => TokensWindowTests.OnWindowThread(async () =>

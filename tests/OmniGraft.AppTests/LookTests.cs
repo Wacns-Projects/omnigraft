@@ -10,7 +10,7 @@ using Xunit;
 
 namespace OmniGraft.AppTests;
 
-/// The clock and the size are the same for the whole app, so nothing else may run while these change them.
+/// The clock, the form of numbers and the size are the same for the whole app, so nothing else may run while these change them.
 [CollectionDefinition("Look", DisableParallelization = true)]
 public sealed class Look;
 
@@ -20,7 +20,14 @@ public sealed partial class LookTests : IDisposable
 {
     private readonly double scale = TextSize.Scale;
 
-    public void Dispose() => (ClockTime.Choice, TextSize.Scale) = (ClockFormat.Windows, scale);
+    public LookTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
+
+    public void Dispose() => Reset();
+    private void Reset()
+    {
+        (ClockTime.Choice, Numbers.Choice, TextSize.Scale) = (ClockFormat.Windows, NumberForm.Windows, scale);
+        AppFont.Choose("", LineSpace.Normal);
+    }
 
     /// Some languages have a narrow space before AM.
     private static string Plain(string text) => text.Replace('\u202f', ' ').Replace('\u00a0', ' ');

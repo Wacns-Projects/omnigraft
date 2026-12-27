@@ -36,6 +36,38 @@ public sealed partial class BackupsTests : IDisposable
     }
 
     [Fact]
+    public void The_font_the_lines_and_the_form_of_numbers_go_with_a_backup_a_reset_and_its_undo()
+    {
+        (NumberForm, string?, LineSpace) Look() => (Now.NumberForm, Now.Font, Now.LineSpace);
+        var (mine, original) = ((NumberForm.PointComma, "Verdana", LineSpace.ExtraWide), (NumberForm.Windows, "", LineSpace.Normal));
+        Set(s => (s.NumberForm, s.Font, s.LineSpace) = mine);
+        var file = Saved();
+        Its.Prepare(NextKind.Reset);
+        Its.Start();
+        Assert.Equal(original, Look());
+        Its.Prepare(NextKind.Undo);
+        Its.Start();
+        Assert.Equal(mine, Look());
+        Set(s => (s.NumberForm, s.Font, s.LineSpace) = original);
+        Restore(file);
+        Its.Start();
+        Assert.Equal(mine, Look());
+    }
+
+    [Fact]
+    public void A_font_that_is_not_here_comes_along_and_what_can_be_none_changes_nothing()
+    {
+        Settings mine = new() { NumberForm = NumberForm.SpaceComma, Font = "Verdana", LineSpace = LineSpace.Wide };
+        Settings With(JsonNode? font) => SettingsBackup.Restored(mine, new() { ["Font"] = font }, []);
+        Assert.Equal("Zebra Sans", With("Zebra Sans").Font);
+        Assert.Equal("", With("").Font);
+        foreach (var font in new JsonNode?[] { null, 5, @"\\pc\share\#Zebra", "file:///c:/a.ttf#Zebra", "Zebra\nSans", new string('z', 5000) }) Assert.Equal("Verdana", With(font).Font);
+        // Of a later version, or of nobody.
+        Assert.Empty(SettingsBackup.Changes(mine, SettingsBackup.Restored(mine, new() { ["NumberForm"] = 99, ["LineSpace"] = 99 }, [])));
+        Assert.Empty(SettingsBackup.Changes(mine, SettingsBackup.Restored(mine, new() { ["NumberForm"] = "x", ["LineSpace"] = null }, [])));
+    }
+
+    [Fact]
     public void A_backup_names_no_program_file_or_folder()
     {
         var account = Make("work");

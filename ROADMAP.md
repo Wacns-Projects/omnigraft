@@ -72,10 +72,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.17 | Back after an update | Done |
 | 0.7.18 | Pages beside each other | Done |
 | 0.7.19 | Backup and a fresh start | Done |
+| 0.7.20 | Your numbers and your font | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 23 |
+| 0.8 | The app itself | 21 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -541,6 +542,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Back up, restore and export settings**: Saves the choices in Settings and the account list to a file, or by itself once a day, and restores them after showing what changes. The last restore can be undone. Sign-ins and conversations are never in a backup.
 - [x] **Reset or erase the app's data**: Puts the settings back to their beginning, with an undo, or puts everything OmniGraft has stored into the Recycle Bin, if all of it has room there. The apps' own accounts stay.
 
+## 0.7.20: Your numbers and your font
+
+- [x] **Number format**: Choose how numbers and currency are written, whatever Windows has. Typed numbers are read the same way, and unclear ones are asked about.
+- [x] **Fonts and spacing**: Change the font of the window and the space between its lines.
+- [x] **Steadier backups and erasing**: Every missing file of the account list is noticed, the last good backups from before several damages stay, and what erasing had to leave goes back to its place.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -620,9 +627,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [ ] **Colour themes** *(partly there)*: Choose a ready-made colour scheme, your own colours or a theme file. So far there are four accent colours.
 - [ ] **Window background and custom styling**: Choose a see-through or solid window background, a wallpaper, or your own style rules.
-- [ ] **Fonts and spacing**: Change the font of the window and the space between its lines.
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
-- [ ] **Number format**: Choose how numbers and currency are written, whatever Windows has.
 - [ ] **Suggest starting with Windows**: Offers to turn that on when a feature you use stops working while OmniGraft is closed.
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.

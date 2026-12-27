@@ -163,10 +163,12 @@ internal static class SubscriptionText
     public static bool TryDay(string text, out DateOnly day) =>
         DateOnly.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day) || DateOnly.TryParse(text, Wording.Dates, out day);
 
-    /// Without a mark for thousands, which is another country's decimal point: "20.00" must not become 2000.
-    public static bool TryPrice(string text, out decimal price) =>
-        decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.CurrentCulture, out price)
-        && price <= Subscriptions.MostExpensive;
+    /// Another country's decimal point must not make 2000 of "20.00".
+    public static bool TryPrice(string text, out decimal price)
+    {
+        price = Numbers.Read(text).Exact ?? -1;
+        return price >= 0 && price <= Subscriptions.MostExpensive;
+    }
 
     public static string UsualCurrency()
     {

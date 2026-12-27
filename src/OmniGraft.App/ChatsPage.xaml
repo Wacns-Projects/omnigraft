@@ -15,7 +15,7 @@
       </Style>
 
       <DataTemplate x:Key="Hit" DataType="{x:Type local:HitLine}">
-        <TextBlock local:Marked.Hit="{Binding}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" MaxHeight="34" Margin="0,2,0,0" />
+        <TextBlock local:Marked.Hit="{Binding}" Style="{StaticResource Quiet}" TextTrimming="CharacterEllipsis" local:AppFont.Most="34" Margin="0,2,0,0" />
       </DataTemplate>
 
       <!-- Project and time have fixed places, so that the eye can go down one of them. -->
@@ -33,12 +33,12 @@
           </Grid.RowDefinitions>
           <ContentControl Content="{Binding}" ContentTemplate="{StaticResource TalkTile}" Focusable="False" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,3,0,0" />
           <StackPanel Grid.Column="1">
-            <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" />
+            <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="40" />
             <TextBlock x:Name="Rest" Text="{Binding Rest}" Style="{StaticResource Quiet}" />
             <!-- Without columns of their own, all of it stands under the title. -->
             <TextBlock x:Name="Together" Style="{StaticResource Quiet}" Visibility="Collapsed"><Run Text="{Binding When, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Narrow, Mode=OneWay}" /></TextBlock>
             <DockPanel Margin="0,2,0,0" Visibility="{Binding Warning, Converter={StaticResource HasText}}">
-              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" local:AppFont.Beside="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
               <TextBlock Text="{Binding Warning}" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap" />
             </DockPanel>
           </StackPanel>

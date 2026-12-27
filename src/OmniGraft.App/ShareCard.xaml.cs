@@ -3,10 +3,14 @@ using System.Windows.Controls;
 
 namespace OmniGraft.App;
 
-/// <summary>The picture itself. It has the same size whatever the size of the text in Windows.</summary>
+/// <summary>The picture itself. It has the same size whatever the size of the text in Windows, and the same font.</summary>
 internal partial class ShareCard : UserControl
 {
-    public ShareCard() => InitializeComponent();
+    public ShareCard()
+    {
+        InitializeComponent();
+        AppFont.KeepUsual(this);
+    }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 

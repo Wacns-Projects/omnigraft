@@ -133,37 +133,30 @@ internal static class Wording
     {
         var (size, unit) = count switch { >= 999_500_000 => (1e9, " B"), >= 999_500 => (1e6, " M"), >= 1000 => (1e3, " K"), _ => (1.0, "") };
         var number = count / size;
-        return number.ToString(unit == "" || number >= 99.95 ? "0" : number >= 9.995 ? "0.#" : "0.##", culture ?? CultureInfo.CurrentCulture) + unit;
+        return number.ToString(unit == "" || number >= 99.95 ? "0" : number >= 9.995 ? "0.#" : "0.##", Numbers.Of(culture)) + unit;
     }
 
-    /// A number as it was typed, or null. Never with marks between thousands, or "1,000" would be 1 in some languages.
-    public static double? Number(string text, CultureInfo? culture = null)
-    {
-        const NumberStyles style = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
-        culture ??= CultureInfo.CurrentCulture;
-        return double.TryParse(text, style, culture, out var number)
-            // Many keyboards have only a point, also where a language writes something else.
-            || culture.NumberFormat.NumberGroupSeparator != "." && double.TryParse(text, style, CultureInfo.InvariantCulture, out number) ? number : null;
-    }
+    /// A number as it was typed, or null when it isn't one or could be two.
+    public static double? Number(string text, CultureInfo? culture = null) => Numbers.Read(text, culture).Value;
 
     /// In US dollars, as the price lists are.
     public static string Dollars(double amount, CultureInfo? culture = null) => amount is > 0 and < 0.01 ? "<$0.01"
-        : (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);
+        : (amount < 0 ? "-$" : "$") + Math.Abs(amount).ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", Numbers.Of(culture));
 
     /// An estimated cost, in the currency the person chose. Some currencies run into millions, which are shortened as tokens are.
     public static string Cost(double dollars, TokenChoices choices, CultureInfo? culture = null)
     {
         if (choices.IsInDollars) return Dollars(dollars, culture);
         var amount = choices.Convert(dollars);
-        return (amount is > 0 and < 0.01 ? "<" + 0.01.ToString("N2", culture ?? CultureInfo.CurrentCulture)
+        return (amount is > 0 and < 0.01 ? "<" + 0.01.ToString("N2", Numbers.Of(culture))
             : amount >= 999_500 ? Tokens((long)amount, culture)
-            : amount.ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture)) + " " + choices.Currency;
+            : amount.ToString(Math.Abs(amount) >= 1000 ? "N0" : "N2", Numbers.Of(culture))) + " " + choices.Currency;
     }
 
     /// Credits have no currency.
     public static string Money(Money money, CultureInfo? culture = null)
     {
-        var amount = money.Amount.ToString(money.Currency is null && money.Amount == Math.Truncate(money.Amount) ? "N0" : "N2", culture ?? CultureInfo.CurrentCulture);
+        var amount = money.Amount.ToString(money.Currency is null && money.Amount == Math.Truncate(money.Amount) ? "N0" : "N2", Numbers.Of(culture));
         return money.Currency switch { null => amount, "USD" => "$" + amount, var currency => $"{amount} {currency}" };
     }
 

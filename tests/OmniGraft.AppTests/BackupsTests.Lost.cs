@@ -110,6 +110,26 @@ public sealed partial class BackupsTests
         Assert.Null(Its.Start());
     }
 
+    /// OmniGraft wrote it anew with what is left, so it isn't missing any more, but something in it can be.
+    [Theory]
+    [InlineData(false, "settings.json was missing for a while.")]
+    [InlineData(true, "settings.json and tags.json were missing for a while.")]
+    public void A_start_says_what_was_missing_for_a_while_and_was_written_anew(bool both, string words)
+    {
+        Make("work");
+        store.Describe(Provider.Claude, "work", "a", null, false, null, ["b"]);
+        Set(s => s.Theme = Theme.Dark);
+        Its.SaveDaily();
+        File.Delete(In("settings.json"));
+        if (both) File.Delete(In("tags.json"));
+        now = now.AddDays(1);
+        Assert.ThrowsAny<GraftException>(() => Its.SaveDaily());
+        Set(s => s.Rings = !s.Rings);
+        if (both) store.Describe(Provider.Claude, "work", "a", null, false, null, ["c"]);
+        Assert.Equal((true, words + " Look whether everything is as it was. You can restore the last backup from before."), Its.Start() is { } said ? (said.Failed, said.Text) : default);
+        Assert.Null(Its.Start());
+    }
+
     [Theory]
     [InlineData("settings.json")]
     [InlineData("accounts.json")]

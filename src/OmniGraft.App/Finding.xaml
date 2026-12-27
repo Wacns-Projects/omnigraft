@@ -19,7 +19,7 @@
             <Grid>
               <Rectangle x:Name="Mark" Width="3" Height="16" RadiusX="1.5" RadiusY="1.5" HorizontalAlignment="Left" Fill="{DynamicResource AccentFillColorDefaultBrush}" Visibility="Hidden" />
               <DockPanel Margin="14,6,12,7">
-                <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="16" Width="16" Margin="0,2,14,0" VerticalAlignment="Top" />
+                <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Style="{StaticResource Glyph}" FontSize="16" Width="16" Margin="0,2,14,0" VerticalAlignment="Top" local:AppFont.Beside="14" />
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Keys}" Style="{StaticResource Quiet}" Margin="12,2,0,0" VerticalAlignment="Top" Visibility="{Binding Keys, Converter={StaticResource HasText}}" />
                 <StackPanel>
                   <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />

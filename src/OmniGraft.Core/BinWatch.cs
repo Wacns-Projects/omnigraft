@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace OmniGraft.Core;
 
 /// <summary>Something that was in the Recycle Bin isn't there any more. What was just put there went all the same.</summary>
@@ -15,7 +13,10 @@ internal sealed class BinWatch(Func<string, BinState> state, IReadOnlyDictionary
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Seen => seen.ToDictionary(s => s.Key, s => (IReadOnlyList<string>)[.. s.Value]);
 
     /// Why all of these together have no room, or null. Nothing is changed.
-    public string? WhyNoRoom(IEnumerable<(string Path, long Bytes)> all)
+    public string? WhyNoRoom(IEnumerable<(string Path, long Bytes)> all) => NoRoom(all)?.Invoke();
+
+    /// The same, to be written anew when numbers are shown another way.
+    public Func<string>? NoRoom(IEnumerable<(string Path, long Bytes)> all)
     {
         try
         {
@@ -23,12 +24,12 @@ internal sealed class BinWatch(Func<string, BinState> state, IReadOnlyDictionary
             {
                 var (its, needed) = (drive.First().State, Needed(drive.Sum(d => d.Bytes)));
                 if (needed <= its.Room) continue;
-                return $"The Recycle Bin of {its.Drive} has room for {Size(its.Room)} more, and this needs {Size(needed)}. Windows would delete the oldest things in it for good. "
+                return () => $"The Recycle Bin of {its.Drive} has room for {Size(its.Room)} more, and this needs {Size(needed)}. Windows would delete the oldest things in it for good. "
                     + (needed <= its.Most ? $"Make room for {Size(needed - its.Room)} more: open the bin and delete what you don’t need any more, or give it more room in its Properties." : $"Give it at least {Size(needed + its.Used)} in its Properties, or remove large accounts one by one.");
             }
             return null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return $"OmniGraft can’t tell whether there is room in the Recycle Bin. {e.Message}"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return () => $"OmniGraft can’t tell whether there is room in the Recycle Bin. {e.Message}"; }
     }
 
     /// Right before one of them goes.
@@ -65,5 +66,5 @@ internal sealed class BinWatch(Func<string, BinState> state, IReadOnlyDictionary
             .Sum(i => i is FileInfo file ? Whole(file.Length) : part);
     }
 
-    internal static string Size(long bytes) => bytes < 1L << 30 ? $"{Math.Ceiling(bytes / (double)(1 << 20)):0} MB" : $"{(Math.Ceiling(bytes / (double)(1L << 30) * 10) / 10).ToString("0.#", CultureInfo.InvariantCulture)} GB";
+    internal static string Size(long bytes) => bytes < 1L << 30 ? $"{Math.Ceiling(bytes / (double)(1 << 20)):0} MB" : $"{MessageNumbers.Tenths(Math.Ceiling(bytes / (double)(1L << 30) * 10) / 10)} GB";
 }

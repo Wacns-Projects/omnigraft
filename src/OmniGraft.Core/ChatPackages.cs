@@ -32,7 +32,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
         {
             var (packed, places) = (new List<PackedChat>(), new Dictionary<string, (string From, PackedFile Item)>(StringComparer.OrdinalIgnoreCase));
             var its = chats.GroupBy(c => (c.Home.Provider, c.Id.ToUpperInvariant())).Select(g => g.MaxBy(c => c.Last)!).ToList();
-            if (its.Count > MostChats) throw new GraftException($"A file can have up to {MostChats:N0} conversations. Choose fewer.");
+            if (its.Count > MostChats) throw new GraftException($"A file can have up to {MessageNumbers.Count(MostChats)} conversations. Choose fewer.");
             using (var zip = new ZipArchive(new FileStream(made, FileMode.Create), ZipArchiveMode.Create))
             {
                 var count = 0;
@@ -186,7 +186,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
                 catch (GraftException e) { problem ??= new($"“{chat.Title}”: {e.Message}"); }
                 catch (Exception e) when (e is InvalidDataException or NotSupportedException) { problem ??= new($"“{chat.Title}” is damaged in this file, so it wasn't added."); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem ??= new($"“{chat.Title}” couldn't be added. {e.Message}"); }
-            return problem is null ? (added, known) : throw new GraftException(added == 0 ? problem.Message : $"{problem.Message} {(added == 1 ? "1 conversation was" : $"{added:N0} conversations were")} added.");
+            return problem is null ? (added, known) : throw new GraftException(added == 0 ? problem.Message : $"{problem.Message} {(added == 1 ? "1 conversation was" : $"{MessageNumbers.Count(added)} conversations were")} added.");
         }
         catch (Exception e) when (e is InvalidDataException or JsonException or NotSupportedException) { throw new GraftException("This isn't a file with conversations from OmniGraft, or it is damaged."); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The conversations couldn't be added. {e.Message}"); }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Windows;
@@ -116,7 +117,7 @@ internal static class ChatExport
             // A line break right after the tag would be left out.
             var pre = $"<pre {Any}{(text.IsCode ? " class=\"code\"" : "")}>\n{Html(all)}</pre>";
             // As in the window, a long one is closed at first.
-            to.Write(text.HasMore ? $"<details><summary>{text.Label}, {(whole[i] is null ? "cut off" : $"{all.Length:N0} characters")}</summary>{pre}</details>\n" : pre + "\n");
+            to.Write(text.HasMore ? $"<details><summary>{text.Label}, {(whole[i] is null ? "cut off" : $"{all.Length.ToString("N0", CultureInfo.CurrentCulture)} characters")}</summary>{pre}</details>\n" : pre + "\n");
             if (whole[i] is null) to.Write($"<p>{Gone}</p>\n");
         }
         to.Write("</section>\n");

@@ -294,7 +294,7 @@ internal sealed partial class MainModel : Observable
             var (all, cancel) = (Counted, quitting.Token);
             var count = await Task.Run(() => backend.KeepOldChats(all, cancel), cancel);
             var at = now();
-            SayKept(() => $"Last looked {Wording.At(at, at)}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{count:N0} copies were made" })}.");
+            SayKept(() => $"Last looked {Wording.At(at, at)}: {(count switch { 0 => "nothing new to keep", 1 => "1 copy was made", _ => $"{Numbers.Count(count)} copies were made" })}.");
         }
         // Sent away while something was erased, so it begins again soon.
         catch (OperationCanceledException) { keptLast = null; }

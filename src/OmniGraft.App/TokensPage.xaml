@@ -216,7 +216,7 @@
       <StackPanel Margin="24,0,24,20">
         <Border Style="{StaticResource Card}" Padding="14,10" Visibility="{Binding Problem, Converter={StaticResource HasText}}">
           <DockPanel>
-            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="14" Margin="0,3,10,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
+            <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" local:AppFont.Beside="14" FontSize="14" Margin="0,3,10,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
             <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
           </DockPanel>
         </Border>

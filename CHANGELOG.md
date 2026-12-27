@@ -2,6 +2,22 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.20
+
+- Choose how numbers and prices are written with **Settings > Look > Show numbers as**, such as 1,234.56, 1.234,56 or 1 234,56, whatever Windows has. It holds everywhere in the window at once. Exported files and the command line stay as they are.
+- Prices, rates and budgets are read the way numbers are shown. If a number could mean two things, such as 1.234, OmniGraft says so and shows how to type each.
+- Choose the font and the space between lines under **Settings > Look > Font and line spacing**, with an example beside them. **Put both back** returns to the original. A backup takes the font, the spacing and the form of numbers along. If a font isn't on the other PC, the original is used and the setting says so.
+- Other accounts open while the files of a removed account are deleted, however long that takes.
+- After erasing stopped, accounts open again even when another program holds OmniGraft's note about it.
+- Signing out of Windows or quitting no longer waits while erasing only looks at everything once more.
+- Conversations say why they weren't read while OmniGraft erased, and are read when you come back to the page.
+- A missing list of accounts is noticed also when an account was added before OmniGraft looked. Missing tags, initials, colours and choices for the apps' own accounts are noticed too.
+- A missing file is said once when OmniGraft starts, also when the daily look noticed it first, and again if it is lost another time. Daily backups go on the next day once there is a list again. The last good backups from before up to four damages stay until you restore one.
+- A restore begins a new list when the old one is missing and none of its accounts can come back.
+- A backup that wasn't written well never replaces a good one.
+- An account that erasing left without its place comes back under a free name when a new one has its name. Its project folders and short command stay with it.
+- Settings and kept conversations go back to their place when the last step of erasing can't go on.
+
 ## 0.7.19
 
 - Back up your choices and your list of accounts under **Settings > Backup and reset**: to a file, or by itself once a day when something changed. The last seven daily ones are kept in OmniGraft's folder, and you can turn them off. A backup never has sign-ins, passwords or conversations. It is a readable file with the names, tags and notes of your accounts.

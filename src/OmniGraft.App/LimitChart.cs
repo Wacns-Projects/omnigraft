@@ -57,7 +57,7 @@ internal sealed class LimitChart : FrameworkElement
 
     protected override void OnRender(DrawingContext drawing)
     {
-        var face = new Typeface(TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var face = AppFont.Drawn(this);
         var sharpness = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var names = new[] { 100, 50, 0 }.Select(p => (Percent: p, Text: new FormattedText($"{p}%", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, 12, Mark, sharpness))).ToList();
         var (left, edge) = (names.Max(n => n.Text.Width) + 8, names[0].Text.Height / 2);

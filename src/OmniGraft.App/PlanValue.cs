@@ -71,6 +71,6 @@ internal static class PlanValue
         times = Math.Round(times, 6);
         if (times < 0.01) return atLeast ? ("", null) : (times > 0 ? "Less than 1% of the plan price" : "0% of the plan price", times);
         var percent = Math.Floor(Math.Round(times * 100, 4));
-        return ($"{(atLeast ? "At least " : "")}{percent:#,0}% of the plan price", percent / 100);
+        return ($"{(atLeast ? "At least " : "")}{Numbers.Count(percent)}% of the plan price", percent / 100);
     }
 }

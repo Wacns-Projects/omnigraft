@@ -117,7 +117,7 @@
             <!-- About the whole conversation, so beside its name. -->
             <Button x:Name="HelpersButton" Content="{Binding HelpersText}" Click="ShowHelpers" DockPanel.Dock="Right" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,0,0,0" ToolTip="The agents that worked for this conversation" Visibility="{Binding HelpersText, Converter={StaticResource HasText}}" />
             <StackPanel>
-          <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
+          <TextBlock x:Name="TitleText" Text="{Binding Title, Mode=OneTime}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" local:AppFont.Most="44" ToolTip="{Binding Title, Mode=OneTime}" AutomationProperties.HeadingLevel="Level1" />
           <TextBlock x:Name="AboutText" Text="{Binding About, Mode=OneWay}" Style="{StaticResource Quiet}" Margin="0,2,0,10" />
             </StackPanel>
           </DockPanel>
