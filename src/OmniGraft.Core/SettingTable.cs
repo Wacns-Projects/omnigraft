@@ -140,6 +140,9 @@ public static class SettingTable
         One("hide-tray-icon", "HideTrayIcon", Windows, "Hide the icon by the clock", Switch, "off"),
         One("offline", "Offline", Windows, "Stay offline", Switch, "off"),
         One("proxy", "ProxyUse", Windows, "Proxy", [Word("windows", "Windows", "same as Windows"), Word("none", "None", "no proxy"), Word("own", "Own", "the one you set up in the window")], "windows"),
+        One("low-resources", "LowResources", Windows, "Low-resource mode", Switch, "off"),
+        // In a terminal it can be chosen also when no window can be read.
+        One("no-graphics-card", "NoGraphicsCard", Windows, "Leave out graphics acceleration", Switch, "off"),
         One("check-updates", "CheckForUpdates", Windows, "Check for updates automatically", Switch, "on"),
         One("check-updates-every", "UpdatesEvery", Windows, "Check for updates", [new("15-minutes", "0", "and at each start"), new("day", "1"), new("week", "7")], "15-minutes",
             own => Is(own, "CheckForUpdates") ? null : "This needs checks for updates. Turn them on first: omnigraft settings check-updates on"),
@@ -147,6 +150,13 @@ public static class SettingTable
         One("install-updates", "InstallUpdates", Windows, "Install updates by itself", Switch, "off",
             own => Is(own, "CheckForUpdates") && Is(own, "DownloadUpdates") ? null : "This needs check-updates and download-updates. Turn both on first.")
             with { Warning = ("on", "OmniGraft then installs new versions without asking, when no window of it has been open for 5 minutes and nothing is running that this would cut off. It restarts for that.") },
+        One("test-versions", "TestVersions", Windows, "Get test versions", Switch, "off")
+            with
+            {
+                Warning = ("on", "Test versions aren't out for everybody yet and can have faults that nobody has found. If you turn this off again, you keep the version you have until a newer one is out for everybody."),
+                // Whatever was found came with the other choice, so the window looks again when it starts.
+                Along = (own, _) => own.Remove("UpdatesChecked"),
+            },
 
         One("log", "LogDetail", Help, "What goes into the log", [Word("off", "Off", "nothing"), Word("problems", "Problems"), Word("actions", "Actions", "problems and actions"), Word("everything", "Everything", "also every usage check")], "problems"),
     ];

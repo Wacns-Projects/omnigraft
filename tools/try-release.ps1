@@ -5,10 +5,14 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$Release, # the folder that tools/package.ps1 filled
     [Parameter(Mandatory)][string]$Before, # the installer of the version before
-    [Parameter(Mandatory)][string]$Pictures
+    [Parameter(Mandatory)][string]$Pictures,
+    [ValidateSet('x64', 'arm64')][string]$Processor = 'x64',
+    [string]$Other # the installer for x64, which PCs with an ARM processor run too
 )
 
 $ErrorActionPreference = 'Stop'
+$system = "win-$Processor"
+$channel = $Processor -eq 'x64' ? 'win' : $system
 $installed = Join-Path $env:LOCALAPPDATA 'OmniGraft'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'This installs and removes OmniGraft, so it only runs on GitHub. To try a build here, start artifacts/publish/OmniGraft.exe --demo.'
@@ -46,10 +50,21 @@ function Wait-Installed([string]$Expected) {
     throw "$Expected was not installed."
 }
 
+# What the installed copy looks for from now on, and the processor that its program is for.
+function Assert-Kind([string]$Kind) {
+    $its = ([xml](Get-Content (Join-Path $installed 'current/sq.version') -Raw)).package.metadata.channel
+    if ($its -ne ($Kind -eq 'x64' ? 'win' : "win-$Kind")) { throw "The installed copy would look for updates in '$its'." }
+    $file = [IO.File]::OpenRead((Join-Path $installed 'current/OmniGraft.exe'))
+    try { $machine = [Reflection.PortableExecutable.PEReader]::new($file).PEHeaders.CoffHeader.Machine } finally { $file.Dispose() }
+    if ($machine -ne ($Kind -eq 'x64' ? 'Amd64' : 'Arm64')) { throw "The installed program is for $machine." }
+}
+
 function Stop-App { Get-Process OmniGraft -ErrorAction Ignore | Stop-Process -Force; Start-Sleep 2 }
 
 # The files are whole, and installed copies are told of the right one.
-$names = 'SHA256SUMS.txt', 'releases.win.json', "OmniGraft-$Version-full.nupkg", "OmniGraft-$Version-win-x64-Setup.exe", "OmniGraft-$Version-win-x64-portable.zip"
+# Copies that are installed already look for exactly these names.
+$packageName = $Processor -eq 'x64' ? "OmniGraft-$Version-full.nupkg" : "OmniGraft-$Version-$channel-full.nupkg"
+$names = 'SHA256SUMS.txt', "releases.$channel.json", $packageName, "OmniGraft-$Version-$system-Setup.exe", "OmniGraft-$Version-$system-portable.zip"
 $there = (Get-ChildItem $Release -File).Name
 if (Compare-Object $names $there) { throw "The release should hold $($names -join ', '), but holds $($there -join ', ')." }
 $sums = Get-Content (Join-Path $Release 'SHA256SUMS.txt')
@@ -58,18 +73,18 @@ foreach ($line in $sums) {
     $sum, $name = $line -split '  ', 2
     if ((Get-FileHash (Join-Path $Release $name) -Algorithm SHA256).Hash -ne $sum) { throw "$name does not match SHA256SUMS.txt." }
 }
-$package = Join-Path $Release "OmniGraft-$Version-full.nupkg"
-$offered = @((Get-Content (Join-Path $Release 'releases.win.json') -Raw | ConvertFrom-Json).Assets)
+$package = Join-Path $Release $packageName
+$offered = @((Get-Content (Join-Path $Release "releases.$channel.json") -Raw | ConvertFrom-Json).Assets)
 if ($offered.Count -ne 1 -or $offered[0].Version -ne $Version -or $offered[0].FileName -ne (Split-Path $package -Leaf) -or
-    $offered[0].SHA256 -ne (Get-FileHash $package -Algorithm SHA256).Hash) { throw 'releases.win.json does not describe this package.' }
+    $offered[0].SHA256 -ne (Get-FileHash $package -Algorithm SHA256).Hash) { throw "releases.$channel.json does not describe this package." }
 Write-Host 'The files are whole.'
 
 $portable = Join-Path $env:RUNNER_TEMP 'portable'
-Expand-Archive (Join-Path $Release "OmniGraft-$Version-win-x64-portable.zip") $portable
+Expand-Archive (Join-Path $Release "OmniGraft-$Version-$system-portable.zip") $portable
 Test-Copy $portable $Version 'portable'
 & (Join-Path $PSScriptRoot 'try-short-commands.ps1') (Join-Path $portable 'cli/omnigraft.exe') (Join-Path $env:RUNNER_TEMP 'short')
 
-if ((Split-Path $Before -Leaf) -notmatch '^OmniGraft-(\d+\.\d+\.\d+)-win-x64-Setup\.exe$') { throw "$Before isn't an installer of OmniGraft." }
+if ((Split-Path $Before -Leaf) -notmatch "^OmniGraft-(\d+\.\d+\.\d+)-$system-Setup\.exe$") { throw "$Before isn't an installer of OmniGraft." }
 $old = $Matches[1]
 if ([version]$old -ge [version]$Version) { throw "$Version isn't newer than $old, so nobody would get it." }
 $update = Join-Path $installed 'Update.exe'
@@ -88,6 +103,7 @@ Start-Sleep 3
 if ($running.HasExited) { throw 'The second name of omnigraft.exe did not run.' }
 Invoke-Program $update @('--silent', 'apply', '--norestart', '--package', "`"$package`"")
 Wait-Installed $Version
+Assert-Kind $Processor
 Test-Copy (Join-Path $installed 'current') $Version "updated-from-$old"
 if ($running.HasExited) { throw 'The update ended a short command that ran.' }
 $running.StandardInput.Close()
@@ -105,8 +121,17 @@ Stop-App
 
 # As for a person: with OMNIGRAFT_HOME it would leave their profile alone.
 $env:OMNIGRAFT_HOME = $null
-Invoke-Program (Join-Path $Release "OmniGraft-$Version-win-x64-Setup.exe") @('--silent')
+if ($Other) {
+    # Somebody who has the copy for x64 there gets the one that fits by installing it over that.
+    Invoke-Program $Other @('--silent')
+    Wait-Installed $Version
+    Assert-Kind 'x64'
+    Test-Copy (Join-Path $installed 'current') $Version 'installed-x64'
+    Stop-App
+}
+Invoke-Program (Join-Path $Release "OmniGraft-$Version-$system-Setup.exe") @('--silent')
 Wait-Installed $Version
+Assert-Kind $Processor
 Test-Copy (Join-Path $installed 'current') $Version 'installed'
 
 # Only installing sets up Tab, and only where PowerShell reads a profile. It is tried in new windows, with the PATH that Windows has now.

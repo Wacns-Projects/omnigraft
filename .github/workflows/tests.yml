@@ -5,6 +5,10 @@ name: Tests
 # counts and nothing runs again: a merge or a release often has the content of the pull request before it.
 on:
   workflow_call:
+    inputs:
+      runner: # Release also asks for them on a PC with an ARM processor
+        type: string
+        default: windows-latest
 
 permissions:
   contents: read
@@ -32,8 +36,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RUNNER: ${{ inputs.runner }}
         run: |
-          name="tests-passed-$(git rev-parse 'HEAD^{tree}')"
+          [[ $RUNNER == windows-latest ]] && kind= || kind="$RUNNER-"
+          name="tests-passed-$kind$(git rev-parse 'HEAD^{tree}')"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           run=$(gh api "repos/$GH_REPO/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id) | .id][0] // empty') || run=
           if [[ -n $run ]]; then
@@ -45,7 +51,7 @@ jobs:
     needs: known
     if: needs.known.outputs.passed != 'true'
     name: ${{ matrix.name }}
-    runs-on: windows-latest
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     strategy:
       fail-fast: false

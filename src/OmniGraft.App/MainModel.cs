@@ -429,7 +429,7 @@ internal sealed partial class MainModel : Observable
     }
 
     public static string VersionNumber => typeof(MainModel).Assembly.GetName().Version?.ToString(3) ?? "";
-    public static string Version => "OmniGraft " + VersionNumber;
+    public static string Version => "OmniGraft " + VersionText;
 
     public bool ChecksForUpdates
     {
@@ -513,11 +513,12 @@ internal sealed partial class MainModel : Observable
         if (checkAsked || !installFailed) ClearUpdateMessage();
         try
         {
-            var found = await Task.Run(backend.FindUpdate);
-            if (!await TakeAnswerAsync(found) || found is null) { if (checkAsked) SayNotOffered(); return; }
+            var answer = await AskForUpdateAsync();
+            var found = answer.Version;
+            if (!TakeAnswer(answer) || found is null) { if (checkAsked) SayNotOffered(); return; }
             var before = stopped;
-            var ready = UpdateIsReady || (goesOn == (found, true) || Settings.DownloadUpdates && stopped != found && await Task.Run(() => !backend.Metered)) && await FetchAsync(found, wasAsked: goesOn == (found, true));
-            if (stopped != before || paused is not null || !ready && IsOffline) return;
+            var ready = UpdateIsReady || (goesOn == (found, true) || Settings.DownloadUpdates && stopped != found && await Task.Run(() => !backend.Metered)) && newVersion == found && await FetchAsync(found, wasAsked: goesOn == (found, true));
+            if (newVersion != found || stopped != before || paused is not null || !ready && IsOffline) return;
             // Told once for each version, and once more if it could only be downloaded later.
             if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
@@ -557,6 +558,8 @@ internal sealed partial class MainModel : Observable
         try { await DownloadAsync(version); }
         catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version, wasAsked); return false; }
         catch (Exception) { }
+        // It was dropped meanwhile, and came to another end than being stopped.
+        if (newVersion != version) { DownloadStopped(version, wasAsked); return false; }
         UpdateOffer = Offered(version);
         return UpdateIsReady;
     }

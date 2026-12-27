@@ -20,6 +20,8 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
     /// Replaced by tests.
     internal Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
     internal Func<TimeSpan> Clock { get; init; } = () => TimeSpan.FromMilliseconds(Environment.TickCount64);
+    /// How long the speech model waits in memory for the next use.
+    internal Func<TimeSpan> Stays { get; set; } = () => StaysLoaded;
     internal Func<bool> IsSupported { get; set; } = () => Recogniser.IsSupported;
     /// After this the words are shown, and not typed: by then the person may be somewhere else, which not every program tells. Nothing is given up,
     /// because a slow or busy PC needs longer. On a busy one, a short sentence once took 35 seconds, and half a minute of speech 72.
@@ -287,7 +289,7 @@ internal sealed class Dictation(DictationSettings settings, Action save) : Obser
 
     private async Task UnloadLaterAsync(CancellationToken stop)
     {
-        try { await Wait(StaysLoaded, stop); }
+        try { await Wait(Stays(), stop); }
         catch (OperationCanceledException) { return; }
         if (!stop.IsCancellationRequested) await recogniser!.UnloadAsync();
     }

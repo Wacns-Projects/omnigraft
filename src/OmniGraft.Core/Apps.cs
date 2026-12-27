@@ -58,7 +58,7 @@ public static class Apps
             .Select(folder => folder.Trim('"', ' '))
             // A relative entry would run whatever is in the current folder.
             .Where(Path.IsPathFullyQualified).Select(folder =>
-                Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider switch { Provider.ChatGpt => CodexOfNpm(folder), Provider.Claude => ClaudeOfNpm(folder), _ => null })
+                Path.Combine(folder, exe) is var file && File.Exists(file) ? file : provider switch { Provider.ChatGpt => CodexOfNpm(folder, RuntimeInformation.OSArchitecture), Provider.Claude => ClaudeOfNpm(folder), _ => null })
             .FirstOrDefault(found => found is not null) ?? (provider == Provider.ChatGpt && appInstalled ? CodexOfTheApp(exe) : null);
     }
 
@@ -73,14 +73,16 @@ public static class Apps
 
     /// npm puts a script on the PATH that starts the program in a package for this kind of processor.
     // The places follow CodexClient.swift in Codex Account Switcher, (c) 2026 liuzhao1225, MIT.
-    private static string? CodexOfNpm(string folder)
+    internal static string? CodexOfNpm(string folder, Architecture windows)
     {
         if (!File.Exists(Path.Combine(folder, "codex.cmd"))) return null;
-        var (cpu, machine) = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? ("arm64", "aarch64") : ("x64", "x86_64");
+        // It is the kind that Node was made for, and Windows on ARM also runs a Node for x64.
+        var kinds = new[] { (Cpu: "arm64", Machine: "aarch64"), (Cpu: "x64", Machine: "x86_64") }.Skip(windows == Architecture.Arm64 ? 0 : 1);
         var modules = Path.Combine(folder, "node_modules");
-        return (from packages in new[] { Path.Combine(modules, "@openai", "codex", "node_modules"), modules }
+        return (from kind in kinds
+                from packages in new[] { Path.Combine(modules, "@openai", "codex", "node_modules"), modules }
                 from last in new[] { "bin", "codex" }
-                select Path.Combine(packages, "@openai", "codex-win32-" + cpu, "vendor", machine + "-pc-windows-msvc", last, "codex.exe")).FirstOrDefault(File.Exists);
+                select Path.Combine(packages, "@openai", "codex-win32-" + kind.Cpu, "vendor", kind.Machine + "-pc-windows-msvc", last, "codex.exe")).FirstOrDefault(File.Exists);
     }
 
     /// The ChatGPT app brings a codex of its own and copies it to a folder with another name for each version.

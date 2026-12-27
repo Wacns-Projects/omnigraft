@@ -20,6 +20,13 @@ class Downloads(unittest.TestCase):
         self.assertEqual(people(files(4, 2, 2), 2), 0)
         self.assertEqual(people(files(8, 3, 2), 2), 5)
 
+    def test_each_kind_of_processor_has_files_of_its_own(self):
+        both = files(8, 3, 2) | {'OmniGraft-1.0.0-win-arm64-Setup.exe': 6, 'OmniGraft-1.0.0-win-arm64-portable.zip': 1}
+        self.assertEqual(people(both, 2), 5 + 4 + 0)
+
+    def test_the_workflow_never_downloads_a_test_version(self):
+        self.assertEqual(tag_at([*RELEASES, {'tag_name': 'v4', 'published_at': '2026-12-24T10:00:00Z', 'prerelease': True}], '2026-12-29T10:00:00Z'), 'v3')
+
     def test_a_count_is_never_below_zero(self):
         # GitHub's counters are some time behind, and somebody can fetch only the checksums.
         self.assertEqual(people(files(0, 0, 0), 3), 0)

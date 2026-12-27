@@ -53,6 +53,8 @@ internal sealed partial class MainModel
             case nameof(Settings.UpdatesEvery): LooksForUpdates = int.Parse(value.Json, System.Globalization.CultureInfo.InvariantCulture); break;
             case nameof(Settings.DownloadUpdates): DownloadsUpdates = on; break;
             case nameof(Settings.InstallUpdates): InstallsUpdates = on; break;
+            case nameof(Settings.TestVersions): GetsTestVersions = on; break;
+            case nameof(Settings.NoGraphicsCard): UsesGraphicsCard = !on; break;
             case nameof(Settings.BackUpDaily): BacksUpDaily = on; break;
             default:
                 var property = typeof(MainModel).GetProperty(its.Property)!;
@@ -77,7 +79,7 @@ internal sealed partial class MainModel
         if (await StillBusyAsync() is { } busy) return No(busy);
         if (newVersion != version)
         {
-            await TakeAnswerAsync(await Task.Run(backend.FindUpdate));
+            TakeAnswer(await AskForUpdateAsync());
             UpdateStateChanged();
             if (newVersion != version) return No(newVersion is null ? $"The open OmniGraft is already {VersionNumber}, and nothing newer is out." : $"OmniGraft {newVersion} is out by now. Run it again for that one.");
         }

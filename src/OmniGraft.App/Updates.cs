@@ -22,20 +22,30 @@ internal sealed class StillRunsException(string word) : GraftException(Text($"Th
 /// <summary>GitHub gave no answer, so nothing is known about what is out now.</summary>
 internal sealed class NoConnectionException(string message) : GraftException(message);
 
+/// <summary>The releases on GitHub. Test versions are marked there as pre-releases, and are left out for whoever didn't choose them.</summary>
+internal sealed class ReleaseSource(Func<bool> withTests, IFileDownloader downloader) : GithubSource(Updates.Project, null, prerelease: false, downloader)
+{
+    public override bool Prerelease => withTests();
+}
+
 /// <summary>New versions, from the releases of the project on GitHub. Nothing about the person or their accounts is sent.</summary>
 /// <param name="shorts">The short commands that run now, with their processes.</param>
 /// <param name="source">Only for tests.</param>
 internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null, IUpdateSource? source = null)
 {
     public const string Project = Releases.Project;
-    private readonly Lazy<UpdateManager> manager = new(() => new(source ?? new GithubSource(Project, null, prerelease: false, new UpdateDownloads()), null, locator));
+    /// What the last check was asked for. A download belongs to that.
+    private volatile bool tests;
     private UpdateInfo? found;
+    private Lazy<UpdateManager> manager => field ??= new(() => new(source ?? new ReleaseSource(() => tests, new UpdateDownloads()), null, locator));
 
     public bool IsInstalled => manager.Value.IsInstalled;
 
     /// The newer version, or null when this is the newest. The portable copy has no installer to update it.
-    public async Task<string?> FindAsync()
+    /// <param name="withTests">Also the test versions. Never one that is lower than the one that runs.</param>
+    public async Task<string?> FindAsync(bool withTests = false)
     {
+        tests = withTests;
         if (!IsInstalled)
             throw new GraftException($"This copy wasn't installed, so it can't update itself. New versions are at {Project}/releases.");
         if (Internet.Choice().Refusal is { } why) throw new NoConnectionException(why);

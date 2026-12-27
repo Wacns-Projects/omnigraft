@@ -24,7 +24,8 @@ internal sealed partial class MainModel
 
     private async Task<bool> IsCheckDueAsync() => Settings.UpdatesEvery > 0 ? !IsWithin(Settings.UpdatesChecked, TimeSpan.FromDays(Settings.UpdatesEvery))
         // Counted from the last answer, so that a check without a connection is tried again soon.
-        : !IsWithin(lastChecked, ChecksEvery) || await IsNewerOutAsync();
+        // The small file only names the newest version for everybody.
+        : !IsWithin(lastChecked, Settings.TestVersions ? TestsEvery : ChecksEvery) || await IsNewerOutAsync();
 
     private static bool IsNewer(string? version) => System.Version.TryParse(version, out var there) && there > System.Version.Parse(VersionNumber);
 
@@ -32,22 +33,23 @@ internal sealed partial class MainModel
     /// downloaded of it is whole, is looked at before it is installed. A copy without the setup has the same settings and can't install it.
     private void OfferFound()
     {
+        if (Settings.FoundWithTests && !Settings.TestVersions) return;
         if (IsNewer(Settings.FoundVersion) && !IsSkipped(Settings.FoundVersion) && backend.FromSetup) updateOffer = Offered(newVersion = Settings.FoundVersion);
     }
 
     /// Takes over what GitHub answered. False when there is nothing to offer.
-    private async Task<bool> TakeAnswerAsync(string? found)
+    private bool TakeAnswer((string? Version, bool IsHere) answer)
     {
+        var (found, isHere) = answer;
         lastChecked = Settings.UpdatesChecked = now();
         var (before, offered) = (newVersion, found is not null && !IsSkipped(found));
         var kept = offered ? found! : "";
+        Settings.FoundWithTests = Settings.TestVersions;
         // With the shortest choice the next start checks in any case, so the time alone needn't be saved.
         var saves = Settings.UpdatesEvery > 0 || Settings.FoundVersion != kept;
         Settings.FoundVersion = kept;
         if (saves) SaveSettings();
         if (before is not null && before != found) Forget(before);
-        // It can have been published again with other contents.
-        var isHere = await Task.Run(backend.HasUpdate);
         (newVersion, readyVersion) = (found, offered && isHere ? found : null);
         UpdateOffer = offered ? Offered(found!) : "";
         return offered;
@@ -58,7 +60,7 @@ internal sealed partial class MainModel
     private async Task<bool> IsStillOfferedAsync(string version, bool says = true, Action? changed = null)
     {
         UpdateOffer = "Checking for updates…";
-        try { if (!await TakeAnswerAsync(await Task.Run(backend.FindUpdate))) { changed?.Invoke(); if (says) SayNotOffered(); return false; } }
+        try { if (!TakeAnswer(await AskForUpdateAsync())) { changed?.Invoke(); if (says) SayNotOffered(); return false; } }
         catch (NoConnectionException) when (says && UpdateIsReady)
         {
             // What is here and as it was offered last needs no connection.
@@ -146,6 +148,8 @@ internal sealed partial class MainModel
     {
         readyVersion = null;
         backend.DropUpdate();
+        // The person left the test versions, and this was one.
+        if (newVersion != version) { UpdateOffer = ""; return; }
         if (pausing)
         {
             pausing = false;

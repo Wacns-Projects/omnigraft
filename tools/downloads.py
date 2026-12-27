@@ -21,15 +21,15 @@ TRIALS = {'v0.7.11': 1, 'v0.7.12': 4, 'v0.7.13': 1}
 
 def people(files, own):
     """Of one release. files: name -> downloads. own: how often our workflow downloaded its installer."""
-    def of(end):
-        return sum(count for name, count in files.items() if name.endswith(end))
-    whole = of('SHA256SUMS.txt')
-    return max(0, of('-Setup.exe') - whole - own) + max(0, of('-portable.zip') - whole)
+    whole = files.get('SHA256SUMS.txt', 0)
+    ours = {name: own for name in files if name.endswith('-win-x64-Setup.exe')}
+    return sum(max(0, count - whole - ours.get(name, 0)) for name, count in files.items()
+               if name.endswith(('-Setup.exe', '-portable.zip')))
 
 
 def tag_at(releases, moment):
-    """The newest release at that time, which is the one the workflow downloads. Times are ISO texts in UTC."""
-    before = [r for r in releases if r['published_at'] <= moment]
+    """The newest release at that time, which is the one the workflow downloads. It is never a test version. Times are ISO texts in UTC."""
+    before = [r for r in releases if r['published_at'] <= moment and not r.get('prerelease')]
     return max(before, key=lambda r: r['published_at'])['tag_name'] if before else None
 
 

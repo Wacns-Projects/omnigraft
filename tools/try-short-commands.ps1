@@ -87,7 +87,8 @@ try {
     $null = Invoke-Graft alias codex home codex-house
     Assert-Words 'codex-house'
     Copy-Item $Program "$Folder\app\new.exe"
-    Remove-Item $Program
+    # Windows or a virus scanner can still look at a file that ended just now. One that stays held is a fault.
+    foreach ($attempt in 1..20) { try { Remove-Item $Program; break } catch [IO.IOException] { if ($attempt -eq 20) { throw }; Start-Sleep -Milliseconds 250 } }
     Rename-Item "$Folder\app\new.exe" 'omnigraft.exe'
     $null = Invoke-Graft alias codex work codex-work
     $null = Invoke-Graft alias codex home --remove

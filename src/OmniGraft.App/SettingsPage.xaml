@@ -532,6 +532,7 @@
               <Button x:Name="KeysButton" Content="See and change…" Click="ShowKeys" AutomationProperties.Name="See and change the keyboard shortcuts" />
             </local:SettingLine>
           </local:SettingCard>
+          <local:PaceBox x:Name="PacePart" />
           <local:InternetBox x:Name="InternetPart" />
           <local:SettingCard Heading="Updates of OmniGraft">
             <local:SettingLine Text="Check for _updates" Note="Every 15 minutes also checks at each start." Words="new version automatically how often interval daily weekly never frequency">
@@ -552,6 +553,9 @@
             <local:SettingLine x:Name="InstallLine" Text="_Install updates by itself" Words="automatic silent quiet background restart unattended" IsEnabled="{Binding CanInstallByItself}"
                          Note="{Binding InstallNote}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding InstallsUpdates}" />
+            </local:SettingLine>
+            <local:SettingLine x:Name="TestLine" Text="Get test versions" Words="beta preview early insider prerelease pre-release channel try new" Note="{Binding TestVersionsNote, Mode=OneWay}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding GetsTestVersions}" />
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Command-line tools">

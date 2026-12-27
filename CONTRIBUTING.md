@@ -70,6 +70,26 @@ Nobody publishes by hand. Merging a change that raises the number in `Directory.
 3. After the merge, GitHub builds, tests and tries it again and then publishes it. If a step fails, nothing is
    published, and the next merge tries again. So does the **Release** workflow, started by hand on `main`.
 
-`.\tools\package.ps1` in PowerShell 7 builds the same packages on your PC.
+The version for ARM is built, tested and tried beside the other one, on GitHub's PCs with such a processor, and is part of the same
+release. Installed copies look for updates by the names `releases.win.json` and `releases.win-arm64.json`, so these never change.
+
+If GitHub has no ARM PCs for hours and a version for everybody else is urgent, cancel the run that waits and start **Release** by hand
+on `main` with the box about ARM ticked. All tests and trials of the x64 version still have to pass. The release then has no files for
+ARM at all, and copies on ARM stay as they are until the next version. Nothing adds the missing files later.
+
+### Test versions
+
+To give a version only to people who chose test versions, set `TestVersion` in `Directory.Build.props` to `true` in the pull request
+that raises the number. The rest is the same. GitHub then marks the release as a pre-release, which all other copies leave out.
+
+- For the next version that is for everybody, raise the number again and set `TestVersion` back to `false`. Its notes also tell what
+  the test versions before it brought.
+- Don't take the mark off a published test version instead. It would still call itself a test version.
+- Installed copies see only the 10 newest releases. So after 9 test versions in a row, a normal one has to come first. The workflow
+  refuses another test version until then.
+- It also refuses one while an earlier number in `CHANGELOG.md` never came out. Nobody else would get that version any more. Publish it
+  first, or put its part into that of the test version.
+
+`.\tools\package.ps1` in PowerShell 7 builds the same packages on your PC, and with `-Processor arm64` those for ARM.
 
 By contributing you agree that your work is under the [MIT licence](LICENSE).

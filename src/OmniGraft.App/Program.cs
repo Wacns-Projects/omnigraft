@@ -200,6 +200,7 @@ internal static class Program
         model.TakeLook();
         // A picture has the size it was asked for.
         if (options.TextScale is null) TextSize.Zoom = model.Zoom / 100.0;
+        if (!model.UsesGraphicsCard) WindowDrawing.Use(card: false);
         void DressApp()
         {
             Schemes.Dress(app, model, model.Theme switch { Theme.Light => ThemeMode.Light, Theme.Dark => ThemeMode.Dark, _ => ThemeMode.System });
@@ -352,7 +353,7 @@ internal sealed class Session
                 if (hidden || agents.Count != 1 || !await model.GoToAsync(agents[0])) { ShowFor(Place.Agents); window.ShowAgents(); }
             }, Undetailed.Agent, model.AgentAlerts.Words);
         };
-        Every(TimeSpan.FromSeconds(4), model.AgentAlerts.LookAsync);
+        Every(() => Pace.Of(model.Settings).Agents, model.AgentAlerts.LookAsync);
         // A look takes longer than seeing that Claude Code changed something, which is worth one at once.
         var signal = new SessionSignal();
         Every(TimeSpan.FromSeconds(1), async () => { if (model.SignalAccounts is { Count: > 0 } all && await Task.Run(() => signal.HasChanged(all))) await model.AgentAlerts.LookAsync(); });
@@ -375,21 +376,23 @@ internal sealed class Session
         Every(TimeSpan.FromMinutes(1), () => model.CheckForUpdateAsync());
         Every(TimeSpan.FromMinutes(1), model.InstallQuietlyAsync);
         Every(TimeSpan.FromMinutes(1), () => { model.RemindOfUpdate(); return Task.CompletedTask; });
-        Every(TimeSpan.FromSeconds(5), () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
+        Every(() => Pace.Of(model.Settings).List, () => Watching || panel.IsVisible ? model.PollAsync() : Task.CompletedTask);
         // Countdowns and "runs out about" move on by themselves. So does the taskbar's colour.
         Every(TimeSpan.FromMinutes(1), () => { model.ShowUsage(); return Task.CompletedTask; });
         Every(TimeSpan.FromSeconds(15), () => model.Awake.LookAsync());
         // An icon must not outlive its account while nobody looks at the list.
-        Every(TimeSpan.FromSeconds(20), () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
+        Every(() => Pace.Of(model.Settings).HiddenList, () => !Watching && accounts.Any ? model.PollAsync() : Task.CompletedTask);
         Every(TimeSpan.FromMinutes(1), () => Watching ? Task.CompletedTask : model.NoticeClaudeAsync());
         // A window that appears while nobody looks at the list still needs its own taskbar button.
         var soon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         soon.Tick += async (_, _) => { soon.Stop(); await model.PollAsync(); };
         var watcher = new Taskbar.Watcher(soon.Start);
         app.Exit += (_, _) => watcher.Dispose();
+        var rest = new Rest(() => window.IsVisible && window.WindowState != WindowState.Minimized, () => !tray.IsMenuOpen && !WindowFamily.AnyOpen(window, panel), () => model.Dictation.Stage != DictationStage.Idle);
         void Used() { if (Watching) model.WasUsed(); }
         window.IsVisibleChanged += async (_, _) => { Used(); await LookAsync(); };
         window.StateChanged += async (_, _) => { Used(); await LookAsync(); };
+        rest.Follow(window, panel);
         window.Accounts.IsVisibleChanged += async (_, _) => { if (model.ShowsList) await LookForFaults(); };
         panel.IsVisibleChanged += async (_, _) => { model.WasUsed(); if (panel.IsVisible && model.ShowsList) await model.WindowShownAsync(); };
 
@@ -415,6 +418,7 @@ internal sealed class Session
             model.ListenToCommand(AccountStore.DefaultRoot, act => app.Dispatcher.InvokeAsync(act).Task.Unwrap());
             model.Asks.Changed += ShowQuestion;
             DictationBar.Follow(model.Dictation);
+            model.Dictation.Stays = () => Pace.Of(model.Settings).SpeechStays;
             model.Dictation.Start(new DictationDesk(), new Microphone(new WaveCalls()), new Recogniser(), new SpeechModels(Path.Combine(AccountStore.DefaultRoot, "speech")));
             app.Exit += (_, _) => model.Dictation.Dispose();
             var instance = HookFile.InstanceOf(AccountStore.DefaultRoot);
@@ -470,10 +474,12 @@ internal sealed class Session
     /// Only for someone who sees the answer.
     private Task LookForFaults() => SeesAccounts ? model.Faults.LookAsync() : Task.CompletedTask;
 
-    private static void Every(TimeSpan time, Func<Task> action)
+    private static void Every(TimeSpan time, Func<Task> action) => Every(() => time, action);
+    /// With a time that can change by a choice.
+    private static void Every(Func<TimeSpan> time, Func<Task> action)
     {
-        var timer = new DispatcherTimer { Interval = time };
-        timer.Tick += async (_, _) => await action();
+        var timer = new DispatcherTimer { Interval = time() };
+        timer.Tick += async (_, _) => { if (timer.Interval != time()) timer.Interval = time(); await action(); };
         timer.Start();
     }
 

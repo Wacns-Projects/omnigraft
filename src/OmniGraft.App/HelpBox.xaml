@@ -22,7 +22,7 @@
       </local:SettingLine>
     </local:SettingCard>
     <local:SettingCard Heading="About OmniGraft">
-      <local:SettingLine Text="_Version" Note="{Binding VersionNumber, Mode=OneTime}" Words="about release notes changelog news update">
+      <local:SettingLine Text="_Version" Note="{Binding VersionText, Mode=OneTime}" Words="about release notes changelog news update">
         <Button x:Name="NewsButton" Content="What’s new…" Click="ShowNews" MinWidth="104" AutomationProperties.Name="What’s new in OmniGraft" />
       </local:SettingLine>
       <local:SettingLine Text="S_ource code" Note="{x:Static local:HelpBox.ProjectName}" Words="about website github homepage link open source project">

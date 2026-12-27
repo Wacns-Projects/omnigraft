@@ -282,8 +282,8 @@ public sealed class QuietUpdateTests
         await Pass(model, 20);
         Assert.Equal((0, checks), (ends, backend.UpdateChecks));
         model.StaysOffline = false;
-        for (var i = 0; model.IsAtWork; i++) { Assert.True(i < 500); await Task.Delay(10); }
-        await Pass(model, 1);
+        // It then also reads the usage again. An installation that meets that is tried again 15 minutes later.
+        for (var i = 0; ends == 0 && i < 500; i++) { await Pass(model, 1); await Task.Delay(10); }
         Assert.Equal(1, ends);
     }
 

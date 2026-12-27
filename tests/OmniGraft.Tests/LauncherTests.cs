@@ -249,6 +249,18 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal(exe, Apps.FindCli(Provider.ChatGpt));
     }
 
+    /// npm brings the kind that Node was made for, and an ARM PC can have a Node for x64.
+    [Fact]
+    public void OnAnArmPcCodexFromNpmCanBeTheOneForX64()
+    {
+        string Exe(string cpu, string machine) => _temp.File("", "npm", "node_modules", "@openai", "codex-win32-" + cpu, "vendor", machine + "-pc-windows-msvc", "bin", "codex.exe");
+        _temp.File("", "npm", "codex.cmd");
+        var x64 = Exe("x64", "x86_64");
+        Assert.Equal(x64, Apps.CodexOfNpm(_temp.At("npm"), System.Runtime.InteropServices.Architecture.Arm64));
+        var arm = Exe("arm64", "aarch64");
+        Assert.Equal((arm, x64), (Apps.CodexOfNpm(_temp.At("npm"), System.Runtime.InteropServices.Architecture.Arm64), Apps.CodexOfNpm(_temp.At("npm"), System.Runtime.InteropServices.Architecture.X64)));
+    }
+
     [Fact]
     public void AMissingCommandSaysWhereToGetIt()
     {

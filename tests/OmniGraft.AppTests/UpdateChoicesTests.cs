@@ -579,9 +579,9 @@ public sealed class UpdateChoicesTests : IDisposable
 
         // Only without an answer may what is here already be installed.
         source.ListProblem = new HttpRequestException("no such host");
-        await Assert.ThrowsAsync<NoConnectionException>(updates.FindAsync);
+        await Assert.ThrowsAsync<NoConnectionException>(() => updates.FindAsync());
         source.ListProblem = new HttpRequestException("404", null, System.Net.HttpStatusCode.NotFound);
-        Assert.Equal("GitHub has no list of versions at the moment. Try again later.", (await Assert.ThrowsAsync<OmniGraft.Core.GraftException>(updates.FindAsync)).Message);
+        Assert.Equal("GitHub has no list of versions at the moment. Try again later.", (await Assert.ThrowsAsync<OmniGraft.Core.GraftException>(() => updates.FindAsync())).Message);
     }
 
     private static byte[] PackageOf(string version, string inside)

@@ -7,7 +7,7 @@ Free and open source, with no server and no analytics.
 
 ### [Download for Windows](https://github.com/Wacns-Projects/omnigraft/releases/latest)
 
-Windows 10 or 11, 64-bit. Choose the file that ends in `Setup.exe`. It isn't code-signed, so [Windows warns about it](#install).
+Windows 10 or 11, 64-bit. Choose the file that ends in `win-x64-Setup.exe`, or `win-arm64-Setup.exe` for a PC with an ARM processor. It isn't code-signed, so [Windows warns about it](#install).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/window-dark.png">
@@ -46,10 +46,11 @@ OmniGraft yet, so please read [Limits](#limits) first. For Claude, use the email
 
 ## Install
 
-You need 64-bit Windows 10 or 11, and at least one of Claude, ChatGPT or Antigravity.
+You need Windows 10 or 11, 64-bit, or Windows 11 on ARM, and at least one of Claude, ChatGPT or Antigravity.
 
 1. Download `OmniGraft-<version>-win-x64-Setup.exe` from the
    [latest release](https://github.com/Wacns-Projects/omnigraft/releases/latest).
+   For a PC with an ARM processor, such as a Snapdragon, take `OmniGraft-<version>-win-arm64-Setup.exe`.
 2. Run it. It installs for your Windows account only and needs no administrator rights.
 
 The installer is not code-signed, so Windows SmartScreen warns about it. Before you choose

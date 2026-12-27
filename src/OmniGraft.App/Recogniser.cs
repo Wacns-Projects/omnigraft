@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 using System.Text;
 using OmniGraft.Core;
@@ -25,8 +26,8 @@ internal sealed class Recogniser : IRecogniser
     private string loaded = "";
     private static readonly int threads = Cores();
 
-    /// The version for other processors took over 20 seconds for a short sentence.
-    public static bool IsSupported => Avx2.IsSupported && Fma.IsSupported;
+    /// The version for other processors of this kind took over 20 seconds for a short sentence.
+    public static bool IsSupported => Avx2.IsSupported && Fma.IsSupported || AdvSimd.Arm64.IsSupported;
 
     public void Warm(string model) => _ = Task.Run(async () =>
     {

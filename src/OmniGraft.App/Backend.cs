@@ -247,7 +247,8 @@ internal partial interface IBackend
     bool StartsWithWindows { get; set; }
 
     /// The newer version, or null when there is none.
-    Task<string?> FindUpdate();
+    /// Also the test versions, when the person chose them.
+    Task<string?> FindUpdate(bool withTests);
     /// A quick look at which version is the newest. Null when that can't be seen.
     Task<string?> NewestVersion();
     /// What the maker's public status page reports. Null when it can't be read.
@@ -577,7 +578,7 @@ internal sealed partial class LiveBackend : IBackend
     public string OpenBrowser(Account account) => OwnBrowser.Open(store, account);
 
     private readonly Updates updates = new(shorts: () => new ShortCommands(new(AccountStore.DefaultRoot)).Running());
-    public Task<string?> FindUpdate() => updates.FindAsync();
+    public Task<string?> FindUpdate(bool withTests) => updates.FindAsync(withTests);
     public Task<string?> NewestVersion() => Releases.NewestAsync();
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => ServiceStatus.ReadAsync(app, cancel, throwsOffline: true);
     public bool Metered => Updates.IsMetered();

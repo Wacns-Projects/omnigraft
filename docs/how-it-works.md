@@ -263,13 +263,17 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
 - **Each version is tried once.** That is written down before it begins, and when it can't be, nothing is installed. If it fails, a notification says so and the version waits for you. The next version is tried again.
 - **A notification with buttons** comes unless the window in front shows the update already. It installs with one click, and downloads first where that is still to be done, with its progress and **Cancel download**, which holds for everything up to the installation itself. **Later** asks again after a day, also when OmniGraft was closed meanwhile, and only about that version. It installs only the version that it names: if another one is out by then, or none, the window opens and says so.
   While details are hidden, or when Windows can't show buttons, it is a plain notification as before. The quiet hours hold it back like others. The portable copy can't update itself, so it isn't told of updates.
+- **Get test versions** in the same place offers versions that aren't out for everybody yet. They are marked as pre-releases on GitHub, and OmniGraft leaves those out for everyone who didn't choose them. For those who did, it asks for the whole list every hour, as the small file only names versions for everybody. With one of the other choices under **Check for updates**, that choice counts.
+  Turned off, a test version that is offered or downloaded is dropped, and a running download stops. One that is installed stays until a newer version is out for everybody. OmniGraft never goes back to an older version, as that one could misread or lose settings that a newer one saved. Test versions and normal ones share their numbers, so the next normal version is always higher.
+  **Settings > Help and about** says whether the version you have is a test version. The choice stays on this PC: a backup of your settings doesn't take it along.
+- **PCs with an ARM processor** have an installer and updates of their own. A copy only ever gets updates for the processor it was made for, and passes over a version that came out without files for it. To change from the one for Intel and AMD, which also runs there, install the one for ARM over it. Accounts and settings stay.
 - **The dot at the icon** by the clock stands there for as long as a version waits, at the first icon only. The words under the mouse say which. The letter or number makes room for it and is never covered.
 
 ### How downloads are counted
 
 The number of downloads at the top of the README comes from GitHub, which counts how often each file of a
 release was fetched. OmniGraft itself sends nothing for it, so nobody can tell who uses the app or how often.
-Once a day, `tools/downloads.py` adds up the installer and the portable copy of all versions, and leaves out:
+Once a day, `tools/downloads.py` adds up the installers and the portable copies of all versions, and leaves out:
 
 - our own tests, which install the version before to try the update,
 - whatever fetches every file of a release, such as robots. These also fetch the list of checksums, which people hardly ever do,
@@ -277,6 +281,17 @@ Once a day, `tools/downloads.py` adds up the installer and the portable copy of 
 
 One person who installs two versions counts twice, so it isn't the number of people. The figures of each version are in
 [`details.json`](https://github.com/Wacns-Projects/omnigraft/blob/numbers/details.json) on the branch `numbers`.
+
+## Memory and processor use
+
+10 to 20 seconds after its last window is closed or minimized, OmniGraft gives back memory that it no longer needs. The panel and the menu by the clock count as windows here. While you dictate, that waits.
+
+Two switches are under **Settings > Windows and updates > Performance**. Both stay on this PC: a backup of your settings doesn't take them along.
+
+- **Low-resource mode** looks less often at what goes on: every 12 seconds instead of 4 at the agents, every 15 seconds instead of 5 at which accounts are open, and every minute instead of 20 seconds while only the icons by the clock show them.
+  So news of an agent can come up to 12 seconds later. Changes that Claude Code notes in its list of sessions are still seen each second. Questions from agents, reading limits, alerts about them, backups and the shortcut keys keep their times. The speech model leaves memory after 30 seconds, so the next dictation has to load it again, which takes a few seconds.
+- **Use graphics acceleration** is on at first. Turned off, the processor draws the windows, which helps when a graphics card or its driver shows them wrong. It counts at once.
+  If you can't read the window at all, run `omnigraft settings no-graphics-card on` in a terminal. It counts at once there too.
 
 ## ChatGPT's sandbox
 
@@ -730,8 +745,8 @@ so for a ChatGPT account the window shows how to turn on Codex's own limits.
   This also works over SSH and in a terminal that runs as administrator. If the window doesn't answer, nothing is changed. If OmniGraft itself runs as administrator, a normal terminal can't reach it, and the command says so.
 - **While it is closed, the command changes that one line of `settings.json`** and leaves everything else as it is, also what a newer version wrote there. A window that starts at that moment waits until this is done.
 - **A damaged file, or one that another program holds, is never written to.** The command says so and changes nothing. The same goes when there is no settings file but there are backups, as the file can be lost: OmniGraft then offers to go back to one when you open it.
-- **Two choices ask first**: keeping old conversations, and installing updates by itself. A script needs `--yes` for these.
-- **`omnigraft update`** asks GitHub for the newest version. **`omnigraft update install`** has the open OmniGraft install it, because the command itself runs from the folder that is replaced. So OmniGraft has to be open, and has to come from the installer.
+- **Three choices ask first**: keeping old conversations, installing updates by itself, and getting test versions. A script needs `--yes` for these.
+- **`omnigraft update`** asks GitHub for the newest version, also among the test versions if you get those. **`omnigraft update install`** has the open OmniGraft install it, because the command itself runs from the folder that is replaced. So OmniGraft has to be open, and has to come from the installer.
   The command ends at once, and OmniGraft waits for that. It ends no other program for it: while a session runs in a terminal that `omnigraft` opened, or another program of OmniGraft is at work, it says so and installs nothing.
   It also installs nothing while the window is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message or a backup, or while a dialog or a window such as Settings is open. If that begins only after the command has ended, the window says why there was no update.
   A version you skipped is only installed after **Offer it again** in the window. **Stay offline** stops both commands.
@@ -1484,7 +1499,7 @@ Off until you turn it on under **Settings > Dictation**. It is new: it was tried
   chosen key while dictation is ready. When dictation is off or has no model, they do.
   If you gave the key to something in OmniGraft's window, dictation doesn't take it. **Settings > Dictation** then says what the key does, and you choose another one or give it to dictation. If another program has it too, nothing changes and the text says so. As soon as the key is free, dictation uses it.
 - **Microphone:** the one chosen in Windows, open only while the key is held and for 2 minutes at most.
-- **Recognising:** on this PC, with the processor, which needs AVX2. The model leaves memory after 5 minutes without use. Sound and words are never written to a file or a log.
+- **Recognising:** on this PC, with the processor, which needs AVX2 unless it is an ARM one. The model leaves memory after 5 minutes without use, or after 30 seconds in low-resource mode. Sound and words are never written to a file or a log.
 - **Typing:** the words are typed as signs into the box that had the keyboard when you pressed the key. OmniGraft types nothing into a box known to be for a password, onto a button, an entry of a list or a page or box that is only for reading, or into a
   window with more rights, such as one that runs as administrator. If you went somewhere else, it stops as far as it can tell. Words that weren't typed are shown to copy.
   Not every program tells what has the keyboard. One that doesn't say that it has no box for text still gets the letters, and may take them as its shortcuts.

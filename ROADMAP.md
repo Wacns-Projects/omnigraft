@@ -83,10 +83,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.27 | Updates while minimized | Done |
 | 0.7.28 | Your colours | Done |
 | 0.7.29 | All of it in a terminal | Done |
+| 0.7.30 | Lighter, and on more PCs | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 8 |
+| 0.8 | The app itself | 5 |
 | 0.8.1 | Kimi and Grok | 10 |
 | 0.8.2 | Closer looks at limits and sessions | 15 |
 | 0.9 | Tools, providers and remote access | 39 |
@@ -618,6 +619,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Commands for settings and updates**: `omnigraft settings` lists, shows and changes about 60 of the choices in Settings, also while the window is open, which uses them at once. `omnigraft update` looks for a new version, and `omnigraft update install` has the open app install it. Both work in older consoles. Lists, levels for each account, sounds, fonts, screens, keys, dictation and programs of your own are still chosen in the window.
 - [x] **Full-screen terminal view**: `omnigraft screen` shows the accounts with their limits and the settings on one screen, for the keyboard: open, close, add, rename, tag, move, read again, change a setting, hide names, update. It says which entries share one account's limits. Removing, importing, exporting, signing in to a command, sessions and tokens stay commands of their own.
 
+## 0.7.30: Lighter, and on more PCs
+
+- [x] **Low-resource mode**: OmniGraft needs less processor time, and gives memory back once its windows are closed. A switch makes it look less often in the background and free the memory of dictation sooner, and says what then comes later. Another one draws the windows without the graphics card, if the display misbehaves.
+- [x] **Test versions**: Whoever turns it on in Settings gets versions before everyone else. Turned off again, OmniGraft keeps the version it has until a newer one is out for everybody, and never goes back to an older one.
+- [x] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor, with updates of their own. Installing it over the other one keeps accounts and settings.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -696,9 +703,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 ## 0.8: The app itself
 
 - [ ] **Interface languages**: Show the app in your own language or follow the system language, including right-to-left languages.
-- [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
-- [ ] **Test versions**: Try a version before everyone gets it. This needs test versions to be published first.
-- [ ] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.

@@ -98,7 +98,7 @@ internal sealed class ScreenWorker(string root, string version, Func<Account, st
 
     private async Task<Outcome> LookForUpdate()
     {
-        var found = await UpdateView.FindAsync(Releases.NewestAsync);
+        var found = await UpdateView.FindAsync(() => Releases.NewestAsync(Releases.WantsTests(root)));
         return !Releases.IsNewer(found, version) ? new($"This is OmniGraft {version}, the newest version.")
             : new("", Question: $"OmniGraft {found} is out. This is {version}. To install it, this view ends, and OmniGraft closes and comes back by itself. Your accounts and terminals stay open. Install it?", Next: new(Do.InstallUpdate, Value: found));
     }
