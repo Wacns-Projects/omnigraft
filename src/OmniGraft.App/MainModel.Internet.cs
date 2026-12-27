@@ -106,7 +106,7 @@ internal sealed partial class MainModel
         SayRefresh(Nothing);
         // Rows without figures say why there are none.
         const string choose = "Choose Refresh to see this account’s usage.";
-        foreach (var row in AllRows.Where(r => r.UsageNote == (IsOffline ? choose : RowIsOffline))) row.UsageNote = IsOffline ? RowIsOffline : choose;
+        foreach (var row in AllRows.Where(r => !AppParts.LimitsAreHere(r.Provider) && r.UsageNote == (IsOffline ? choose : RowIsOffline))) row.UsageNote = IsOffline ? RowIsOffline : choose;
         if (updateMessage.StartsWith(NotChecked, StringComparison.Ordinal)) SayUpdate("");
         Changed("");
         Faults.Show();

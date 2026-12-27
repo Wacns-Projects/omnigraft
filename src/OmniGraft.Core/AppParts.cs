@@ -1,14 +1,16 @@
 namespace OmniGraft.Core;
 
-/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal so far, and nothing may promise the rest or count it as zero.</summary>
+/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal so far, and the limits of Grok, and nothing may promise the rest or count it as zero.</summary>
 public static class AppParts
 {
     private static bool IsOnlyCommand(Provider app) => app is Provider.Kimi or Provider.Grok;
 
     /// A desktop app that can be opened as an account. Without one, an account opens in a terminal.
     public static bool HasDesktop(Provider app) => !IsOnlyCommand(app);
-    /// Limits that can be read.
-    public static bool HasLimits(Provider app) => !IsOnlyCommand(app);
+    /// Limits that can be read. Kimi's could be asked for only by starting its own server, which can renew the sign-in while another copy of Kimi uses it.
+    public static bool HasLimits(Provider app) => app != Provider.Kimi;
+    /// They come from a file that the app itself has written, so nobody is asked and the internet isn't needed.
+    public static bool LimitsAreHere(Provider app) => app == Provider.Grok;
     /// Records whose tokens are counted and whose conversations are shown.
     public static bool HasRecords(Provider app) => !IsOnlyCommand(app);
     /// The names of the apps among these accounts without such records, or nothing.

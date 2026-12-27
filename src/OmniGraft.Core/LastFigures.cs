@@ -38,6 +38,8 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
         if (who is null) return null;
         // A ChatGPT sign-in that names nobody is an API key, which has no plan and shares nothing.
         if (account.Provider == Provider.ChatGpt && signIn is { SignedIn: true, Email: null }) return false;
+        // No figures are read with a sign-in of Grok that names nobody.
+        if (account.Provider == Provider.Grok && signIn is { SignedIn: true, Email: null }) return false;
         // Up to 0.3.1, the mark was of the email address alone.
         return WhoIs(account, signIn) is { } now ? who == now || who == Mark(account, signIn.Email) : null;
     }

@@ -280,8 +280,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 
 ## Limits
 
-- **Kimi and Grok are new here.** OmniGraft opens their commands as an account and signs them in. It can't show
-  their limits, tokens or conversations yet, and doesn't open their desktop apps. It was not tried with real
+- **Kimi and Grok are new here.** OmniGraft opens their commands as an account and signs them in. It shows the
+  limit of Grok as of when you last used it. It can't show the limits of Kimi, or tokens and conversations of the two, yet, and doesn't open their desktop apps. It was not tried with real
   accounts of the two yet.
 - **Do not use Google or company sign-in for an extra Claude account.** They finish
   in your browser, which opens a `claude://` link, and Windows gives that link to

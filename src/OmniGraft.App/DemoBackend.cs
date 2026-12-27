@@ -133,6 +133,8 @@ internal partial class DemoBackend : IBackend
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
             "ChatGpt/default" or "ChatGpt/laptop" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
             "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself."),
+            "Grok/work" => new([new("Weekly", 62, now.AddDays(2.6), TimeSpan.FromDays(7))], "SuperGrok") { AsOf = now.AddHours(-3) },
+            "Grok/default" => throw new NotNotedException(Usage.GrokUnused),
             _ when HasMany && a.Provider != Provider.Antigravity => Both(20 + Id(a).Length * 3 % 80, 2 + Id(a).Length % 3, 15 + Id(a).Length * 7 % 80, 1 + Id(a).Length % 6, "Pro"),
             _ => Both(88, 4.1, 91, 6),
         };

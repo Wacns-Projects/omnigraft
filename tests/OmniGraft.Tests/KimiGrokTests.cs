@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using OmniGraft.Core;
 using Xunit;
 
@@ -311,12 +312,12 @@ public sealed class KimiGrokTests : IDisposable
 
     // What isn't there yet.
 
-    [Theory, MemberData(nameof(Both))]
-    public async Task Limits_are_refused_before_anything_is_asked(Provider app)
+    [Fact]
+    public async Task The_limits_of_Kimi_are_refused_before_anything_is_asked()
     {
+        const Provider app = Provider.Kimi;
         var account = store.Add(app, "work");
-        temp.File(app == Provider.Grok ? Grok("https://auth.x.ai/x", "oidc") : $$"""{"access_token":"{{Secret}}","refresh_token":"{{Secret}}"}""",
-            [Path.GetRelativePath(temp.Root, account.HomeDir!), .. app == Provider.Grok ? new[] { "auth.json" } : ["credentials", "kimi-code.json"]]);
+        temp.File($$"""{"access_token":"{{Secret}}","refresh_token":"{{Secret}}"}""", Path.GetRelativePath(temp.Root, account.HomeDir!), "credentials", "kimi-code.json");
         Assert.True(SignIn.Read(account).SignedIn);
         using var http = new HttpClient(new Refuses());
         var why = await Assert.ThrowsAsync<GraftException>(() => Usage.ReadAsync(account, new(temp.At("gate")), http));
@@ -355,8 +356,76 @@ public sealed class KimiGrokTests : IDisposable
         foreach (var (name, about) in new[] { ("get_limits", "accounts"), ("get_tokens", "counted") })
         {
             var its = (await tools.Single(t => t.Name == name).Look(new Dictionary<string, string>(), default))[about]!.AsArray();
-            Assert.Contains("OmniGraft can't", Assert.Single(its)!["problem"]!.ToString());
+            Assert.Contains(app == Provider.Grok && name == "get_limits" ? "Nobody is signed in" : "OmniGraft can't", Assert.Single(its)!["problem"]!.ToString());
         }
+    }
+
+    // Who has neither of them gets the answers of 0.7.32.
+
+    private void HasNeither()
+    {
+        foreach (var name in new[] { "GROK_HOME", "KIMI_CODE_HOME" }) Set(name, temp.Folder("nobody", name));
+        Set("PATH", temp.Folder("nothing"));
+    }
+
+    [Fact]
+    public void Usage_lists_Grok_only_for_who_has_it()
+    {
+        HasNeither();
+        store.Add(Provider.Claude, "work");
+        Provider[] others = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];
+        Assert.Equal([Provider.Claude, .. others], UsageAnswer.Listed(store.All(), null).Select(a => a.Provider).Order());
+        Assert.Empty(UsageAnswer.Listed(store.All(), Provider.Grok));
+        Assert.Equal("Grok isn't on this PC.", UsageAnswer.WhyNone(store.All(), Provider.Grok));
+        // As in 0.7.32, also where Claude itself isn't installed.
+        foreach (Provider? app in others.Select(p => (Provider?)p).Prepend(null)) Assert.StartsWith("Usage checks are off", UsageAnswer.WhyNone(store.All(), app));
+        // With all others off there is nothing to look at, and nothing that could fail.
+        Assert.Empty(UsageAnswer.Listed(store.All().Select(a => others.Contains(a.Provider) ? a with { Paused = true } : a), null));
+        temp.File(Grok("https://auth.x.ai/x", "oidc"), "nobody", "GROK_HOME", "auth.json");
+        Assert.Equal([Provider.Claude, .. others, Provider.Grok], UsageAnswer.Listed(store.All(), null).Select(a => a.Provider).Order());
+        Assert.True(Assert.Single(UsageAnswer.Listed(store.All(), Provider.Grok)).IsDefault);
+        Assert.StartsWith("Usage checks are off", UsageAnswer.WhyNone(store.All(), Provider.Grok));
+        // One that the person added is always there.
+        HasNeither();
+        File.Delete(temp.At("nobody", "GROK_HOME", "auth.json"));
+        store.Add(Provider.Grok, "side");
+        Assert.Equal("side", Assert.Single(UsageAnswer.Listed(store.All(), Provider.Grok)).Name);
+    }
+
+    [Fact]
+    public void The_json_of_other_apps_has_the_same_fields_as_before()
+    {
+        var now = new DateTimeOffset(2030, 5, 14, 10, 0, 0, TimeSpan.Zero);
+        JsonObject Json(UsageReport report) => JsonSerializer.SerializeToNode(UsageAnswer.Of(Account.Default(Provider.Claude), report, null, now), new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase })!.AsObject();
+        Limit week = new("Weekly", 10, now.AddDays(3), TimeSpan.FromDays(7));
+        var its = Json(new([week], "Max"));
+        Assert.Equal("app name plan team source savedResets credits unlimitedCredits extraUsageSpent extraUsageAllowed stopped limits error", string.Join(" ", its.Select(p => p.Key)));
+        Assert.Equal("name remainingPercent resets runsOut", string.Join(" ", its["limits"]![0]!.AsObject().Select(p => p.Key)));
+        Assert.Equal(("claude", "Max", false, 10.0), ((string?)its["app"], (string?)its["plan"], (bool)its["team"]!, (double)its["limits"]![0]!["remainingPercent"]!));
+        Assert.NotNull(its["limits"]![0]!["runsOut"]);
+        // Written down long ago: with its time, and without an end that would be over by now.
+        its = Json(new([week with { Resets = now.AddHours(1) }]) { AsOf = now.AddDays(-2) });
+        Assert.Equal(now.AddDays(-2), (DateTimeOffset)its["asOf"]!);
+        Assert.Null(its["limits"]![0]!["runsOut"]);
+    }
+
+    [Fact]
+    public async Task An_agent_hears_of_them_only_from_who_has_them()
+    {
+        HasNeither();
+        var tools = new McpAnswers(store.Root, () => DateTimeOffset.Now, p => AppParts.HasDesktop(p), _ => Task.FromResult<IReadOnlyList<ServiceFault>?>([]), store.All).Tools;
+        var its = (await tools.Single(t => t.Name == "get_limits").Look(new Dictionary<string, string>(), default))["accounts"]!.AsArray();
+        Assert.Equal(["Claude", "ChatGPT", "Antigravity"], its.Select(a => a!["app"]!.ToString()));
+    }
+
+    [Fact]
+    public void An_agent_is_told_of_which_app_nothing_can_be_known()
+    {
+        Assert.Contains("can't read the limits of Kimi, or the tokens of Kimi and Grok, yet", McpAnswers.Instructions);
+        Assert.Contains("only when Grok is used", McpAnswers.Instructions);
+        var limits = new McpAnswers(store.Root, () => DateTimeOffset.Now, _ => false, _ => Task.FromResult<IReadOnlyList<ServiceFault>?>([]), store.Saved).Tools.Single(t => t.Name == "get_limits");
+        Assert.Contains("Claude, ChatGPT/Codex, Antigravity and Grok accounts", limits.About);
+        Assert.Contains("Those of Kimi can't be read yet", limits.About);
     }
 
     [Fact]

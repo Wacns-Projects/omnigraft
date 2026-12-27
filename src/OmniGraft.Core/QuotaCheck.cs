@@ -12,7 +12,7 @@ public sealed record QuotaCheck(Quota Result, string Why)
     {
         QuotaCheck Unknown(string why) => new(Quota.Unknown, problem is null ? why : $"{why} {problem}".Trim());
         if (reading is null) return Unknown("");
-        var asOf = problem is null ? "" : $" Read at {LimitText.When(reading.Read, now)}.";
+        var asOf = problem is null && now - reading.Read < TimeSpan.FromMinutes(1) ? "" : $" Read at {LimitText.When(reading.Read, now)}.";
         if (reading.Read > now || now - reading.Read > longest) return Unknown($"The last figures are from {LimitText.When(reading.Read, now)}, which is too old.");
         if (reading.Stopped is { } stopped) return new(Quota.TooLow, stopped + asOf);
 

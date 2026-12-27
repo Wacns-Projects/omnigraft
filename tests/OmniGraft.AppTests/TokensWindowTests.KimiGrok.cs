@@ -40,7 +40,7 @@ public sealed partial class TokensWindowTests
     }
 
     [Fact]
-    public async Task Kimi_and_Grok_come_by_themselves_and_are_never_asked_for_limits()
+    public async Task Kimi_and_Grok_come_by_themselves_and_only_Grok_is_asked_for_limits()
     {
         var (backend, model) = await KimiAndGrok();
         await model.RefreshAsync(asked: true);
@@ -52,19 +52,21 @@ public sealed partial class TokensWindowTests
             foreach (var row in group.Rows)
             {
                 await model.RefreshOneAsync(row);
+                Assert.Equal(app == Provider.Grok, row.ChecksUsage);
                 // Signing in comes first, where that is known to be missing.
-                Assert.Equal(row.SignIn?.SignedIn != false ? $"OmniGraft can’t read the limits of {Providers.Label(app)} yet." : row.IsExtra ? "Choose “Sign in” in the menu of this account to use it."
+                if (app == Provider.Kimi) Assert.Equal(row.SignIn?.SignedIn != false ? $"OmniGraft can’t read the limits of {Providers.Label(app)} yet." : row.IsExtra ? "Choose “Sign in” in the menu of this account to use it."
                     : $"Open {Providers.Label(app)} here to sign in.", row.UsageNote);
-                Assert.False(row.UsageFailed || row.ChecksUsage || row.HasLimits);
+                Assert.False(row.UsageFailed);
+                Assert.Equal(app == Provider.Grok && row.SignIn?.SignedIn == true, row.HasLimits);
                 // Nobody can tell whether a terminal is still open.
                 Assert.Equal("", row.State);
                 Assert.Equal(("Open", false, false), (row.Action, row.CanClose, row.CanQuit));
-                Assert.Null(row.Usable);
+                if (app == Provider.Kimi) Assert.Null(row.Usable);
             }
         }
         // “side” and “work” are signed in, and “moon” isn’t.
         Assert.Equal(("Signed in", "Not signed in"), (RowOf(model, Provider.Grok, "side").Identity, RowOf(model, Provider.Kimi, "moon").Identity));
-        Assert.DoesNotContain("side", backend.Reads);
+        Assert.Contains("side", backend.Reads);
         Assert.DoesNotContain("moon", backend.Reads);
     }
 
@@ -80,7 +82,8 @@ public sealed partial class TokensWindowTests
             Assert.Contains(its, a => a.StartsWith("Sign in"));
             foreach (var name in new[] { "Open terminal in another folder…", "Show folder", "Terminal options…", "Rename…", "Remove…", "Colour, tags and note…", "Create desktop shortcut" }) Assert.Contains(name, its);
             // The large button does that already.
-            foreach (var name in new[] { "Open terminal as this account", "Refresh usage", "Status line in the terminal…", "Restart…", "Close…", "Quit…" }) Assert.DoesNotContain(name, its);
+            Assert.Equal(row.Provider == Provider.Grok, its.Contains("Refresh usage"));
+            foreach (var name in new[] { "Open terminal as this account", "Status line in the terminal…", "Restart…", "Close…", "Quit…" }) Assert.DoesNotContain(name, its);
             Assert.DoesNotContain(its, a => a.EndsWith(" as this account"));
         }
         // Claude has all of them still.
@@ -193,21 +196,24 @@ public sealed partial class TokensWindowTests
         Assert.Equal(["C", "G", "K", "R"], MainModel.MarksOf(own));
     }
 
-    /// It would never have a figure.
+    /// Without limits that can be read, it would never have a figure.
     [Fact]
-    public async Task Kimi_and_Grok_get_no_icon_by_the_clock_before_their_limits_can_be_read()
+    public async Task Kimi_and_Grok_get_an_icon_by_the_clock_once_their_limits_can_be_read()
     {
         var (_, model) = await KimiAndGrok();
         await model.RefreshAsync(asked: true);
         model.TrayShows = App.Settings.SeveralAccounts;
         Assert.NotEmpty(model.TrayCandidates);
         Assert.All(model.TrayCandidates, r => Assert.True(r.HasReadableLimits));
-        Assert.DoesNotContain(model.TrayIcons, i => i.Row is { } row && Newer.Contains(row.Provider));
-        var side = MainModel.Key(RowOf(model, Provider.Grok, "side").Account);
-        Assert.DoesNotContain(model.TrayChoices, c => c.Key == side);
+        Assert.DoesNotContain(model.TrayIcons, i => i.Row?.Provider == Provider.Kimi);
+        var grok = RowOf(model, Provider.Grok, "side");
+        Assert.Contains(grok, model.TrayCandidates);
+        Assert.Contains(model.TrayChoices, c => c.Key == MainModel.Key(grok.Account));
+        var moon = MainModel.Key(RowOf(model, Provider.Kimi, "moon").Account);
+        Assert.DoesNotContain(model.TrayChoices, c => c.Key == moon);
         // One that was chosen before keeps its name in the list.
-        model.TrayShows = side;
-        Assert.Contains("side", Assert.Single(model.TrayChoices, c => c.Key == side).Value);
+        model.TrayShows = moon;
+        Assert.Contains("moon", Assert.Single(model.TrayChoices, c => c.Key == moon).Value);
     }
 
     [Fact]
@@ -233,12 +239,12 @@ public sealed partial class TokensWindowTests
         Assert.Empty(backend.CommandSignIns);
     }
 
-    /// Nothing in the window could end a pause of theirs, as there are no checks to turn on.
+    /// Nothing in the window could end a pause of Kimi, as there are no checks to turn on.
     [Fact]
-    public void Kimi_and_Grok_stay_in_the_panel_when_they_came_back_paused()
+    public void Kimi_and_Grok_of_which_only_Kimi_stays_in_the_panel_when_it_came_back_paused()
     {
         AccountRow Row(Provider app) => new(new() { Provider = app, Name = "moon", DataDir = @"X:\d", HomeDir = @"X:\h", Paused = true }, true);
-        Assert.Equal([false, true, true], new[] { Provider.Claude, Provider.Kimi, Provider.Grok }.Select(p => Row(p).ShowsInPanel));
+        Assert.Equal([false, true, false], new[] { Provider.Claude, Provider.Kimi, Provider.Grok }.Select(p => Row(p).ShowsInPanel));
     }
 
     [Fact]

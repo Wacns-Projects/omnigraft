@@ -135,6 +135,10 @@ public static partial class KimiGrok
         return new(isKnown ? false : null, null);
     }
 
+    /// The key of the sign-in that Grok above names, only to compare it. Null when there is none, or it isn't known what it is.
+    internal static string? GrokKey(string file) => JsonFields.ReadFile(file) is { ValueKind: JsonValueKind.Object } all
+        ? all.EnumerateObject().Select(p => p.Value).Where(its => its.ValueKind == JsonValueKind.Object && its.Field("auth_mode").Text() is "oidc" or "external" or "api_key" && IsFilled(its, "key")).Select(its => its.Field("key").Text()).FirstOrDefault() : null;
+
     private static bool IsFilled(JsonElement its, string name) => its.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !value.ValueEquals("");
 
     [GeneratedRegex(@"""((?:%~dp0|[A-Z]:\\)[^""%\r\n]*\\node_modules\\@moonshot-ai\\kimi-code\\dist\\main\.mjs)""", RegexOptions.IgnoreCase)] private static partial Regex KimiScript();

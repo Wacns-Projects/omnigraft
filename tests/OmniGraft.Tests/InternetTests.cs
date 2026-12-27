@@ -182,7 +182,8 @@ public sealed class InternetTests : IDisposable
     public async Task Offline_no_limits_are_read_also_not_through_the_command_of_an_app()
     {
         Internet.Choice = () => new() { Offline = true };
-        foreach (var app in Enum.GetValues<Provider>().Where(AppParts.HasLimits))
+        // Grok's are in a file on this PC, so its test is offline as a whole: GrokLimitsTests.
+        foreach (var app in Enum.GetValues<Provider>().Where(a => AppParts.HasLimits(a) && !AppParts.LimitsAreHere(a)))
             Assert.Equal(InternetChoice.IsOffline, (await Assert.ThrowsAsync<OfflineException>(async () =>
                 await Usage.ReadAsync(new Account { Provider = app, Name = "a", DataDir = temp.Folder("d"), HomeDir = temp.Folder("h") }, new(temp.Root), []))).Message);
         // Not a page that couldn't be read, or somebody would look for a fault.

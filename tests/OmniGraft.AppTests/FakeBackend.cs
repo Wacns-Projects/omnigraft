@@ -240,8 +240,10 @@ internal sealed partial class FakeBackend : IBackend
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
         if (Answers.Remove(account.Name, out var answer)) await answer.Task;
-        return (UsageProblem ?? UsageProblems.GetValueOrDefault(account.Name)) is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = account.Provider == Provider.Claude ? Sources.GetValueOrDefault(account.Name, Source!) : Source, Who = Source == LimitSource.App ? Organisation : null, ReadAs = Claudes.GetValueOrDefault(account.Name)?.Of(Sources.GetValueOrDefault(account.Name, Source!)), Allowance = Allowance };
+        return (UsageProblem ?? UsageProblems.GetValueOrDefault(account.Name)) is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = account.Provider == Provider.Claude ? Sources.GetValueOrDefault(account.Name, Source!) : Source, Who = Source == LimitSource.App ? Organisation : null, ReadAs = Claudes.GetValueOrDefault(account.Name)?.Of(Sources.GetValueOrDefault(account.Name, Source!)), Allowance = Allowance, AsOf = NotedAt };
     }
+    /// When the app itself wrote the figures down.
+    public DateTimeOffset? NotedAt { get; set; }
     public Dictionary<string, Figures> Figures { get; set; } = [];
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Figures;
     public void SaveFigures(IReadOnlyDictionary<string, Figures> all) => Figures = new(all);

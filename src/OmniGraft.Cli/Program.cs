@@ -401,16 +401,16 @@ static async Task<int> ShowUsage(Input input, int? every)
     if (every is not null && !input.Has("--watch")) throw new UsageError("--every works only with --watch.");
     IReadOnlyList<Account> Listed() => input.Words.Length switch
     {
-        0 => Store().All().Where(a => !a.Paused && AppParts.HasLimits(a.Provider)).ToList(),
+        0 => UsageAnswer.Listed(Store().All(), null),
         1 when !AppParts.HasLimits(App(input.Words[0])) => throw new GraftException(Usage.NotYet(App(input.Words[0]))),
-        1 => Store().All().Where(a => !a.Paused && a.Provider == App(input.Words[0])).ToList(),
+        1 => UsageAnswer.Listed(Store().All(), App(input.Words[0])),
         _ => [Chosen(input)],
     };
     var accounts = Listed();
     if (accounts.Count == 0)
     {
         if (input.Has("--json")) WriteJson(Array.Empty<object>());
-        else Console.WriteLine("Usage checks are off for these accounts. Name one to check it anyway.");
+        else Console.WriteLine(UsageAnswer.WhyNone(Store().All(), input.Words.Length == 1 ? App(input.Words[0]) : null));
         return 0;
     }
     if (input.Has("--watch"))
@@ -424,16 +424,7 @@ static async Task<int> ShowUsage(Input input, int? every)
     var readings = (await Usage.OnceEachAsync(accounts, a => Task.Run(() => ReadUsage(a, all, timeout.Token)))).Select(r => r.Answer with { Account = r.Account }).ToList();
 
     if (input.Has("--json"))
-        WriteJson(readings.Select(r => new
-        {
-            app = Providers.Key(r.Account.Provider), name = r.Account.Name,
-            plan = r.Usage.Plan, team = r.Usage.IsTeam, source = r.Usage.Source, savedResets = r.Usage.SavedResets?.Count,
-            credits = r.Usage.Spending?.Balance, unlimitedCredits = r.Usage.Spending?.Unlimited == true, extraUsageSpent = r.Usage.Spending?.Spent, extraUsageAllowed = r.Usage.Spending?.Allowed, stopped = r.Usage.Stopped,
-            limits = r.Usage.Limits.Select(l => new
-            {
-                name = l.Name, remainingPercent = l.Remaining, resets = l.Resets, runsOut = Forecast.RunsOut(l, DateTimeOffset.UtcNow),
-            }), error = r.Error,
-        }));
+        WriteJson(readings.Select(r => UsageAnswer.Of(r.Account, r.Usage, r.Error, DateTimeOffset.UtcNow)));
     else
     {
         var rows = readings.Where(r => r.Error is null).SelectMany(r => r.Usage.Limits.Count == 0
@@ -447,6 +438,8 @@ static async Task<int> ShowUsage(Input input, int? every)
         if (rows.Count > 0) WriteTable(["APP", "NAME", "PLAN", "LIMIT", "LEFT", "RESETS"], rows);
         foreach (var r in readings)
             if (LimitSource.ToName(r.Usage.Source, r.Account.ReadFrom) is { } name) Console.WriteLine($"{Title(r.Account)}: read with {name}'s sign-in.");
+        foreach (var r in readings)
+            if (LimitText.AsOf(r.Usage, DateTimeOffset.UtcNow) is { } old) Console.WriteLine($"{Title(r.Account)}: {old}");
         foreach (var r in readings.Where(r => r.Error is null))
             if (readings.First(o => o.Usage == r.Usage) is var first && first.Account != r.Account) Console.WriteLine($"{Title(r.Account)}: the same account as '{first.Account.Name}', so it was read once.");
         foreach (var r in readings.Where(r => r.Error is not null)) Console.Error.WriteLine($"{Title(r.Account)}: {r.Error}");

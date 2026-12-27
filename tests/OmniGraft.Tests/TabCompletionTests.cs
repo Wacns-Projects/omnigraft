@@ -93,8 +93,8 @@ public sealed class TabCompletionTests : IDisposable
     [InlineData("omnigraft add claude ", "")]
     [InlineData("omnigraft rename claude ", "work Web-shop 1st")]
     [InlineData("omnigraft rename claude work ", "")]
-    // Kimi and Grok stood here too, but the command only answers that it can't read their limits yet.
-    [InlineData("omnigraft usage ", "claude chatgpt antigravity --json --watch --every")]
+    // Kimi isn't here, as the command only answers that it can't read its limits yet.
+    [InlineData("omnigraft usage ", "claude chatgpt antigravity grok --json --watch --every")]
     [InlineData("omnigraft usage --watch --every ", "")]
     [InlineData("omnigraft usage --watch --every 5 claude w", "work Web-shop")]
     [InlineData("omnigraft move claude work --before ", "default Web-shop 1st")]

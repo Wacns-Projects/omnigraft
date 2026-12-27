@@ -94,7 +94,8 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 - **Each account you add** has a data folder of its own. Settings, connected tools and sessions in it aren't shared, as they can hold keys.
 - **Signed in or not** is told by the file with the sign-in: `credentials\kimi-code.json` or `auth.json`. No key or token in it is shown, logged or saved elsewhere. For Grok the email address in it is shown, and hidden with **Hide names**. Kimi writes no name.
 - **Other programs of the same name** are left out. A community project is also called `grok` and also uses `.grok`. OmniGraft takes a `grok` only where the maker's installer or WinGet puts it, with the files of that installer beside it. A `kimi` from npm or pnpm is found through its package.
-- **Not there yet:** limits, tokens, conversations and running sessions. Such an account says so where you choose it, and is counted nowhere as zero.
+- **Not there yet:** the limits of Kimi, and tokens, conversations and running sessions of both. Such an account says so where you choose it, and is counted nowhere as zero.
+- **Why not the limits of Kimi:** Kimi writes them down nowhere on this PC, and its maker describes no way for other programs to ask its service. Kimi can start a server on this PC that tells them, but the sign-in can be renewed only once each time, and that server renews it by rules that can change with each of Kimi's frequent updates. Another Kimi that is open could then lose its sign-in. Starting it also marks prompts that still wait as failed and clears away unfinished worktrees, and Kimi's guidelines say that a subscription is for interactive use only. This is from Kimi's source of 27 December 2026, version 2.11.1.
 - **Going back to an older version** keeps your other accounts: what belongs to Kimi and Grok is in files of its own, whose names begin with `more-`. Without accounts or notes of the two there are no such files, and backups are as before.
 - **If one of these files is lost or damaged,** the other accounts and their notes stay, and OmniGraft names the file that it is about. It is written anew with the next change of any account, as `accounts.json` is.
 
@@ -361,6 +362,14 @@ They can't read the saved logins.
   paid comes from the saved sign-in instead, if it says so. That date can be old:
   once it has passed, or ChatGPT last checked it more than a week ago, OmniGraft says when
   that was. It never says that a plan has ended.
+- **Grok:** reads the last answer about the limit that Grok itself has written into its log, `logs\unified.jsonl` in the account's data folder. Grok adds one
+  after each message. Nobody is asked, Grok isn't started and the sign-in isn't used, so this works offline too. The weekly or monthly limit, its reset and the plan are shown.
+  - The figures are as old as the last use of Grok in this account on this PC, and say so: "As of" with the time, also in `omnigraft usage`, where `--json` has it as `asOf`. What you use elsewhere shows after the next message here.
+  - The log doesn't say whose an answer is, and its time proves nothing: a Grok that was open before somebody else signed in goes on with the sign-in it has. But Grok names every key it reads, writes or takes over, by its last 12 characters. So an answer counts only when all keys that any Grok named here, from the start of the one that answered up to its answer, are the key in `auth.json` or one that it was renewed from. A renewal counts only when Grok asked for it with the old key and didn't find another key instead. Renewing the sign-in therefore keeps the figures.
+  - Whatever can't be decided shows no figure: the start of that Grok is no longer in the log, its key came from a variable, or something else changed the file. OmniGraft then says what to do: close every Grok that is open in this account, open it again and use it once. The parts of keys are only compared, and never shown, logged or saved.
+  - A sign-in without an email address, such as an API key, shows no figures: nothing would tell OmniGraft when somebody else signs in.
+  - When Grok doesn't say how much is used, or the limit has reset since, OmniGraft says that and shows no figure. Old figures never cause a notification, a forecast up to now or an icon by the clock. The amounts of money in the log aren't shown, as their meaning isn't certain.
+  - This is from the source that Grok's maker published on 29 September 2026. Later versions could write it differently: then nothing is shown.
 - **Antigravity:** runs `agy` with its `/usage` command as the account. For an extra
   account this waits until a saved sign-in is found or you choose Refresh, because
   `agy` could otherwise start a sign-in. A version of `agy` too old to know the
@@ -456,7 +465,7 @@ finish, so that a sign-in it is renewing is not lost.
   5-hour limits and those of a day or longer have levels of their own. With several, a fall past two at once is told once. With **Never**, nothing is told about that limit.
 - **Too fast** means that, at the pace since the window began, the limit would run out well before its reset. Nothing is said in the first tenth of a window or while more than 80% is left.
   **Much left** means at least half of a weekly or longer limit on its last day. **A saved reset of ChatGPT** is told 2 days before it expires.
-- **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
+- **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity, and for Grok if it is on this PC. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
   Nothing is shown or heard about its limits, its agents and the warnings about them, or updates that closed it, and nothing comes afterwards. While the list of past notifications is on, what you missed is in it. While it is off, that is lost.
   What was held back before the app was muted isn't told either, unless the app is on again by then. In the past notifications it keeps the reason why it was held back. The window with a question of an agent still opens, without a sound,
   dots on the taskbar and the count beside **Agents** stay, and a program of your own still runs. An account whose usage checks are paused isn't read, so nothing is told about its limits either way.
@@ -622,6 +631,7 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 |---|---|
 | Limits and usage of Claude | `api.anthropic.com` |
 | Limits and usage of ChatGPT and Antigravity | nowhere itself: it starts `codex` and `agy`, which ask their services |
+| The limit of Grok | nowhere: it is in a file that Grok has written |
 | Faults of the services | `status.claude.com`, `status.openai.com` |
 | Updates of OmniGraft | `github.com`, `api.github.com` and where GitHub hands downloads on to |
 | The speech model | `huggingface.co` and where it hands the download on to |
@@ -779,7 +789,7 @@ so for a ChatGPT account the window shows how to turn on Codex's own limits.
 - **Limits** are read as with `omnigraft usage --watch`: what was saved is used first, and an account is asked again after 5 minutes. **R** asks sooner, but never within a minute, and not before the time a service named.
   `!` stands behind a limit that runs low and `!!` where little is left, by the two levels in Settings. A `*` says that the figures are old or were read with another sign-in, and the details say which.
   A `=` stands behind entries that certainly use the same account, and the details name the others: their limits count once.
-- **Kimi and Grok** have no limits that OmniGraft can read yet, so their lines say that, and nothing is asked. They have no window either: **O**, **C** and **W** say which command to use instead.
+- **Kimi** has no limits that OmniGraft can read yet, so its lines say that, and nothing is asked. Kimi and Grok have no window either: **O**, **C** and **W** say which command to use instead.
 - **The same rules as for the commands** count for everything it does, and the same warnings come first. Closing an app is asked about.
 - **Hide names and emails** counts here too: accounts are then called "Claude 2" as in the window, and emails, tags, notes and messages with a name in them are gone. **H** hides names at once. The numbers can differ from those in the window after an account was removed.
   While the settings can't be read, names are hidden. What needs a name typed waits until names are shown.
@@ -806,7 +816,7 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 | `get_tokens`: tokens and estimated cost of today, 7 days, 30 days or everything, by account, app, model or day | The last count, with its time for each account |
 | `get_service_faults`: faults that Anthropic and OpenAI report | Their public status pages, at most every 10 minutes for each session, and not when you turned that off in **Settings** |
 
-- **Kimi and Grok:** it is told that their limits and tokens can't be read yet, so that it doesn't take them for used up or unused.
+- **Kimi and Grok:** it is told that the limits of Kimi and the tokens of both can't be read yet, so that it doesn't take them for used up or unused.
 - **What it gets:** names of accounts and of folders you added to the counts, plans, percentages, times, models and sums. The window and `omnigraft mcp --setup` list the names as they are sent.
 - **Names:** one that you typed is sent as it is, so rename the account if it says too much. One that OmniGraft made from an email address, or from the part before the @, is sent as a number,
   such as "account 2", until you rename the account. For accounts imported before 0.6.1 this wasn't noted, so every name that could come from an address is a number too. The name of a folder is one as well, until you change it.

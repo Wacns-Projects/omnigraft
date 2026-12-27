@@ -298,7 +298,7 @@ public sealed partial class TokensWindowTests
         await Idle(window);
         var cards = Inside<SettingCard>(page.Notifications).ToList();
         Assert.Equal(["About limits", "Which apps", "When they come", "How they look and sound", "Past notifications", "More"], cards.Select(c => c.Heading));
-        Assert.Equal([7, 3, 3, 3, 2, 2], cards.Select(c => c.Items.Count));
+        Assert.Equal([7, 3, 3, 3, 2, 2], cards.Select(c => c.Items.OfType<UIElement>().Count(l => l.Visibility == Visibility.Visible)));
         // Each note is short, and what it says about the line stands alone in the search.
         Assert.All(cards, c => Assert.InRange(c.Note.Split(". ").Length, 1, 2));
         Assert.Equal("When they come", page.Find("quiet hours")[0].Setting.Heading);
@@ -349,6 +349,25 @@ public sealed partial class TokensWindowTests
         await Idle(window);
         Assert.False(note.IsVisible);
         Assert.Single(Inside<ClaudeUpdateNote>(window.Accounts), n => n.Said.IsVisible);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Grok_has_a_switch_of_its_own_only_where_it_is(bool isHere) => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new FakeBackend { KimiGrok = isHere }, () => AppTests.Now);
+        await model.LoadAsync();
+        var page = new SettingsPage(model);
+        var window = new PageWindow(page) { Left = -20_000, Top = 0, Width = 1000, Height = 700, WindowStartupLocation = WindowStartupLocation.Manual };
+        window.Show();
+        page.Choose(page.Notifications);
+        await Idle(window);
+        var grok = Assert.IsType<CheckBox>(page.FindName("GrokSwitch"));
+        Assert.Equal((isHere, true), (grok.IsVisible, grok.IsChecked));
+        grok.IsChecked = false;
+        Assert.Equal([Provider.Grok], model.Settings.MutedApps);
         window.Close();
     });
 
