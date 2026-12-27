@@ -285,6 +285,10 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   account, choose **No**: each new setup changes passwords the other accounts rely on.
 - **No automatic switching.** A conversation stays with the account it started in,
   even when that account reaches its limit.
+- **Reading Claude's limits may not fit Anthropic's rules.** OmniGraft uses the sign-in that Claude saved on your PC and sends it
+  only to Anthropic. [Anthropic's rules](https://code.claude.com/docs/en/legal-and-compliance) say such sign-ins are for its own apps, and don't
+  clearly allow this. Decide for yourself: to stop it for an account, untick **Check this account’s usage**
+  under **…**, **Colour, tags and note…**.
 - **Usage can be unavailable.** Antigravity needs the `agy` command, which
   its app doesn't include ([get it from Google](https://antigravity.google/download)). ChatGPT needs `codex`,
   which comes with its app. A service can also change how it reports usage.
