@@ -159,6 +159,8 @@ internal static class Program
         // It can have been installed before there was an OMNIGRAFT_HOME.
         try { ShortCommands.RemoveFromUsualFolder(new LiveBackend().HookProgram); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
+        try { TabProfiles.UninstallFromUsualFolder(); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
     }
 
     /// Only after installing. An update never does this, and nobody has to have the command: Settings add it as well.

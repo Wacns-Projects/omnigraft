@@ -24,6 +24,9 @@ internal partial class DemoBackend
         hasItself is null && ShortView == "short-other" ? @"C:\Tools\omnigraft.exe" : null);
     public void SetItselfShort(bool on) => hasItself = on;
     public void AddShortsToPath() => isInPath = true;
+    private bool? hasTab;
+    public TabLook Tab() => new([new("PowerShell 7", hasTab ?? ShortView is not ("short-path" or "short-none"), null), new("Windows PowerShell 5.1", false, "it isn’t allowed to run scripts")], true);
+    public void SetTab(bool on) => hasTab = on;
 
     public IReadOnlyList<ProjectFolder> Projects()
     {

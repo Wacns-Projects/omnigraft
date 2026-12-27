@@ -102,6 +102,9 @@ it opens. To take it out, turn off **Type omnigraft in every terminal** in **Set
 updates**, or run `omnigraft alias omnigraft --remove`. No update or later installation adds it again.
 It changes nothing when you already have short commands or another `omnigraft`.
 
+The installer also adds one line to your PowerShell profile, where PowerShell reads one, so that Tab completes `omnigraft`. A second
+switch there, **Complete omnigraft with Tab**, takes it out.
+
 The portable copy adds nothing by itself. The same switch does it, or use the program directly:
 
 - Installed: `%LOCALAPPDATA%\OmniGraft\current\cli\omnigraft.exe`
@@ -397,7 +400,8 @@ Or do it by hand:
 
 1. For the portable copy, turn off **Start with Windows** in OmniGraft if you had
    turned it on, and run `cli\omnigraft.exe hooks remove` in its folder if you let Claude Code
-   be answered or sent messages in OmniGraft. The installed copy does both when it is uninstalled.
+   be answered or sent messages in OmniGraft. If you turned them on, also turn off **Complete omnigraft with Tab** and
+   **Type omnigraft in every terminal** in **Settings > Windows and updates**. The installed copy does all this when it is uninstalled.
 2. Remove each extra account and choose to delete its files, or run:
 
    ```powershell

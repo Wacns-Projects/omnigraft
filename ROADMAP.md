@@ -11,6 +11,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 
 | Version | Theme | Features |
 |---|---|---|
+| 0.1 | Accounts side by side | Done |
 | 0.2 | See everything at a glance | Done |
 | 0.2.1 | Automatic updates | Done |
 | 0.3 | Tokens and cost | Done |
@@ -78,6 +79,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.23 | Updates that take care of themselves | Done |
 | 0.7.24 | How OmniGraft runs | Done |
 | 0.7.25 | Finding your way | Done |
+| 0.7.26 | Tab ready after installing | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -129,6 +131,18 @@ Every feature that touches a login or private data reads as little as it can, ke
 - [x] **Commands to manage accounts**: Add, list, open, rename and remove accounts by typing commands.
 - [x] **Limits from the command line**: `omnigraft usage` shows them in a terminal, and `usage` and `list` can also write JSON for other programs.
 - [x] **Check from the command line**: `omnigraft doctor` shows which apps and commands it finds, with their versions.
+
+## 0.1: Accounts side by side
+
+Built before this roadmap was written.
+
+- [x] **Several accounts at once**: Add, open, close, rename and remove accounts of Claude, ChatGPT and Antigravity, and run `claude`, `codex` and `agy` as one of them.
+- [x] **Limits of each account**: See how much is left, and be warned when it is low.
+- [x] **Bring your accounts**: Import from Claude Graft and Codex Account Switcher.
+- [x] **ChatGPT's sandbox for every account**: Share its setup between accounts, and keep saved logins from it.
+- [x] **Accounts that Windows tells apart**: Each extra account has its own taskbar button, icon and Start menu entry, and an open ChatGPT account its own icon near the clock.
+- [x] **Close an account completely**: Also one that keeps running without a window, with the commands its agent still ran.
+- [x] **App, command, installer and portable copy**: With a check for new versions when you ask.
 
 ## 0.2: See everything at a glance
 
@@ -529,7 +543,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 ## 0.7.16: Less to type
 
-- [x] **Help with typing commands**: Tab completes the commands of `omnigraft`, their options, and the names of accounts and tags, in PowerShell and Git Bash. It needs one line in your profile, which you add yourself.
+- [x] **Help with typing commands**: Tab completes the commands of `omnigraft`, their options, and the names of accounts and tags, in PowerShell and Git Bash. It needs one line in your profile. From 0.7.26 the installer adds it for PowerShell.
 
 ## 0.7.17: Back after an update
 
@@ -579,6 +593,10 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **First-run setup guide**: On the first start OmniGraft finds which apps are installed and signed in, and shows the missing steps above your accounts. Close it at any time and open it again from Settings. It doesn’t come up by itself for people who have used OmniGraft before. Starting with Windows isn’t one of its steps.
 - [x] **Help inside the app**: Nine short how-to pages under Settings, found with F1, the search and the Ctrl+K list. Six settings that need it have a small info button. Two more risky choices have a warning where they are made: answering agents from OmniGraft, and running a program of your own.
 - [x] **Demo from inside the app, with rare situations**: Opens a second OmniGraft with made-up accounts from Settings, in a situation you choose, such as an update, an error or no apps. To see another one, open the demo again. In the taskbar it stands together with the real one.
+
+## 0.7.26: Tab ready after installing
+
+- [x] **Tab set up by the installer**: Tab completes `omnigraft` in PowerShell without any step of yours. The installer adds one line to your profile where PowerShell reads one, OmniGraft says so, and a switch in Settings turns it on and off. Uninstalling takes the line out. Git Bash still needs the line from you.
 
 ## 0.5: Claude extras
 

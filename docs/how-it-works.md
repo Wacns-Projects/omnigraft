@@ -654,11 +654,20 @@ Google's public status pages cover only the edition of Antigravity for enterpris
 
 In PowerShell and in Git Bash, Tab can fill in the commands of `omnigraft`, their options, the apps, the names of accounts that fit the app before them, and tags. The Command Prompt can't do that.
 
+It needs one line in your profile, the file the shell reads when it starts. The line ends in `# OmniGraft` and stays the same after an update.
+
+**In PowerShell** the installer adds it, and OmniGraft says so when it first opens. An update never adds it. **Settings > Windows and updates > Complete omnigraft with Tab** turns it on and off.
+
+- **Where:** at the end of `Microsoft.PowerShell_profile.ps1` in `Documents\PowerShell` for PowerShell 7, and in `Documents\WindowsPowerShell` for Windows PowerShell 5.1. The file is made if there is none. Everything else in it stays, letter for letter. A line that you added yourself counts as well, also in `profile.ps1`.
+- **Only where PowerShell reads a profile:** version 5.1 doesn't on most PCs, as Windows doesn't let it run scripts, and would show an error in each new window. OmniGraft adds nothing there and never changes what may run. The same goes for rules of an administrator, a Documents folder on another PC, and a profile that is signed, read-only or can't be read. A line in a signed profile also stays when you turn this off, as taking it out would break the signature. While text after the line moves up, a copy of the profile lies beside it with `.before-omnigraft` at the end of its name, and it is only left there if the PC goes off in that moment.
+- **Not** with `OMNIGRAFT_HOME`, or when the installer didn't make `omnigraft` known to terminals.
+- **Taking it out:** the switch and uninstalling remove the line. A profile with nothing else in it is deleted. Once you took the line away, no installation adds it again for as long as OmniGraft's own folder is kept. When terminals still find another `omnigraft` after uninstalling, the line stays for that one.
+
+**In Git Bash**, or to do it by hand, these print the line and the steps to put it there:
+
     omnigraft completion powershell
     omnigraft completion bash
 
-Each prints one line for your profile, the file the shell reads when it starts, and the steps to put it there. **Settings > Windows and updates > Complete omnigraft with Tab** copies the one for PowerShell. OmniGraft
-never changes a profile. To undo it, delete the line, which ends in `# OmniGraft`. The line stays the same after an update.
 
 - **What the line does:** the first time you press Tab behind `omnigraft` in a window, it runs the `omnigraft` command of this PC, takes the function that completes the words from it, and uses that in this window from then on. So an update of OmniGraft also updates it, from the next window on.
   Nothing comes from the internet and no file is written. The function comes as readable text: `omnigraft complete powershell load 1` shows it. If `omnigraft` is missing, fails or answers something else, the line does nothing, and the next Tab asks again.

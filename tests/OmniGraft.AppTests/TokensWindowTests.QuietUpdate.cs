@@ -198,9 +198,18 @@ public sealed partial class TokensWindowTests
         var model = new MainModel(backend, () => AppTests.Now);
         await model.TellOfCommandAsync();
         Assert.StartsWith("You can type omnigraft", model.Message);
+        Assert.DoesNotContain("profile", model.Message);
         model.Say("");
         await model.TellOfCommandAsync();
         Assert.Equal("", model.Message);
+        backend.SetTab(true);
+        backend.HasShortNews = true;
+        await model.TellOfCommandAsync();
+        Assert.Contains("one line to your PowerShell profile", model.Message);
+        // The person had put it there before.
+        (backend.TabIs, backend.HasShortNews) = (backend.TabIs with { IsOurs = false }, true);
+        await model.TellOfCommandAsync();
+        Assert.DoesNotContain("profile", model.Message);
     }
 
     [Fact]

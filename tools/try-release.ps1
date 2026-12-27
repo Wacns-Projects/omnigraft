@@ -103,6 +103,30 @@ Stop-App
     Write-Host "Removed after $attempt seconds."
 }
 
+# As for a person: with OMNIGRAFT_HOME it would leave their profile alone.
+$env:OMNIGRAFT_HOME = $null
 Invoke-Program (Join-Path $Release "OmniGraft-$Version-win-x64-Setup.exe") @('--silent')
 Wait-Installed $Version
 Test-Copy (Join-Path $installed 'current') $Version 'installed'
+
+# Only installing sets up Tab, and only where PowerShell reads a profile. It is tried in new windows, with the PATH that Windows has now.
+# A new PowerShell says where its profile is: Windows still gives this one the made-up folders of the trial before.
+$profiles = foreach ($shell in 'pwsh', 'powershell') { (& $shell -NoProfile -NoLogo -Command '$PROFILE.CurrentUserCurrentHost' | Out-String).Trim() }
+if (@($profiles | Where-Object { $_ -and [IO.Path]::IsPathRooted($_) }).Count -ne 2) { throw "PowerShell says that its profiles are [$($profiles -join '] and [')]." }
+function Get-Lines([string]$File) { @(Get-Content $File -ErrorAction Ignore | Where-Object { $_ -like 'Register-ArgumentCompleter*omnigraft*# OmniGraft' }).Count }
+if ((Get-Lines $profiles[0]) -ne 1) {
+    $its = Join-Path $env:USERPROFILE '.omnigraft'
+    throw "The installer did not set up Tab for PowerShell 7 in $($profiles[0]). For this script, Documents is '$([Environment]::GetFolderPath('MyDocuments'))'. Its list: $(Get-Content (Join-Path $its 'short-commands.json') -Raw -ErrorAction Ignore). PATH: $([Environment]::GetEnvironmentVariable('PATH', 'User')). Policies: $(pwsh -NoProfile -Command 'Get-ExecutionPolicy -List | Out-String')"
+}
+$env:PATH = [Environment]::GetEnvironmentVariable('PATH', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('PATH', 'User')
+$ask = "[Management.Automation.CommandCompletion]::CompleteInput('omnigraft comp', 14, `$null).CompletionMatches.CompletionText"
+foreach ($shell in @(@('pwsh', $profiles[0]), @('powershell', $profiles[1]))) {
+    if ((Get-Lines $shell[1]) -eq 0) { Write-Host "Nothing was added for $($shell[0])."; continue }
+    $said = (& $shell[0] -NoLogo -Command $ask 2>&1 | Out-String).Trim()
+    if ($said -ne 'completion') { throw "Tab in $($shell[0]) offers '$said'." }
+    Write-Host "Tab works in $($shell[0])."
+}
+Stop-App
+Invoke-Program $update @('--silent', 'uninstall')
+foreach ($file in $profiles) { if (Get-Lines $file) { throw "Uninstalling left the line for Tab in $file." } }
+Write-Host 'Uninstalling took the line for Tab out.'

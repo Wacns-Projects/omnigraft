@@ -15,6 +15,9 @@ internal partial interface IBackend
     void AddShortsToPath();
     /// True once after the installer made omnigraft known to terminals.
     bool TakeShortNews();
+    /// Whether Tab completes omnigraft in PowerShell.
+    TabLook Tab();
+    void SetTab(bool on);
     IReadOnlyList<ProjectFolder> Projects();
     /// The nearest tied folder at or above this one.
     ProjectFolder? ProjectAt(Provider app, string folder);
@@ -34,8 +37,14 @@ internal sealed partial class LiveBackend
     public void AddShortsToPath() => Shorts.AddToPath();
     public bool TakeShortNews() => Shorts.TakeNews();
     /// For the installer.
-    public void SetUpShorts() => Shorts.SetUp(HookProgram);
-    public void RemoveShorts() => Shorts.RemoveAll(HookProgram);
+    public void SetUpShorts() { if (Shorts.SetUp(HookProgram)) TabProfiles.For(store)?.SetUp(Shorts); }
+    public void RemoveShorts()
+    {
+        try { Shorts.RemoveAll(HookProgram); }
+        finally { TabProfiles.For(store)?.Uninstall(Shorts); }
+    }
+    public TabLook Tab() => TabProfiles.For(store) is { } tabs ? tabs.Look() with { IsOurs = Shorts is { CanRead: true, Tab: true } } : new([], store.UserPath is not null);
+    public void SetTab(bool on) => (TabProfiles.For(store) ?? throw new GraftException("There is no profile that this OmniGraft can change.")).Set(Shorts, on);
 
     /// After an update, and for what still ran when it was taken away.
     public Task KeepShortsAsync() => Shorts.KeepFreshAsync(HookProgram, TimeSpan.FromMinutes(5));

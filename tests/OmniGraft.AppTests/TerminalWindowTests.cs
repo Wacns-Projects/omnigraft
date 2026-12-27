@@ -217,6 +217,44 @@ public sealed partial class TokensWindowTests
     });
 
     [Fact]
+    public void TabIsTurnedOnAndOffWithASwitch() => OnWindowThread(async () =>
+    {
+        var (backend, model, _) = await WithTerminals();
+        (backend.HasItself, backend.IsInPath) = (true, true);
+        backend.TabIs = new([new("PowerShell 7", false, null), new("Windows PowerShell 5.1", false, "it isn’t allowed to run scripts")], true);
+        var page = new SettingsPage(model);
+        var window = new PageWindow(page) { Left = -20_000, Top = 0, Width = 1000, Height = 700, WindowStartupLocation = WindowStartupLocation.Manual };
+        window.Show();
+        page.Choose(page.WindowsAndUpdates);
+        await page.LookForOmniGraftAsync();
+        Assert.Equal((false, true), (page.TabSwitch.IsChecked, page.TabSwitch.IsEnabled));
+        Assert.Contains("Not in Windows PowerShell 5.1: it isn’t allowed to run scripts.", page.TabLine.Note);
+        await page.ChangeTabAsync(true);
+        Assert.Equal((true, true, true), (page.TabSwitch.IsChecked, page.TabSwitch.IsEnabled, backend.TabIs.IsOn));
+        Assert.StartsWith("Done. Open a new terminal", page.TabState.Text);
+        backend.TabProblem = new GraftException("The profile is signed.");
+        await page.ChangeTabAsync(false);
+        Assert.Equal((true, "The profile is signed."), (page.TabSwitch.IsChecked, page.TabState.Text));
+        backend.TabProblem = null;
+        await page.ChangeTabAsync(false);
+        Assert.False(page.TabSwitch.IsChecked);
+        // PowerShell 7 came later, and the other one may no longer run scripts.
+        backend.TabIs = new([new("PowerShell 7", false, null), new("Windows PowerShell 5.1", true, "it isn’t allowed to run scripts")], true);
+        await page.LookForOmniGraftAsync();
+        Assert.Equal((true, true), (page.TabSwitch.IsChecked, page.TabSwitch.IsEnabled));
+        Assert.Contains("Not in PowerShell 7 yet: turn this off and on again.", page.TabLine.Note);
+        Assert.Contains("The line is there for Windows PowerShell 5.1, but it isn’t allowed to run scripts.", page.TabLine.Note);
+        // A copy on trial has a folder of its own, and one on a guarded PC no PowerShell that reads a profile.
+        foreach (var look in new TabLook[] { new([], false), new([new("Windows PowerShell 5.1", false, "it isn’t allowed to run scripts")], true) })
+        {
+            backend.TabIs = look;
+            await page.LookForOmniGraftAsync();
+            Assert.Equal((false, false, true), (page.TabSwitch.IsChecked, page.TabSwitch.IsEnabled, page.TabButton.IsVisible));
+        }
+        window.Close();
+    });
+
+    [Fact]
     public void The_line_for_Tab_is_copied_and_says_when_terminals_dont_find_omnigraft() => OnWindowThread(async () =>
     {
         var (backend, model, _) = await WithTerminals();
