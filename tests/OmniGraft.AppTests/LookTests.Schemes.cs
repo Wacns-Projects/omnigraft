@@ -353,6 +353,26 @@ public sealed partial class LookTests
         Assert.False(WholePicture.Is([0xFF, 0xD8, 0xFF, 0xE1, 0, 6, 1, 2, 0xFF, 0xD9, 0xFF, 0xDA, 0, 2, 1, 2, 3]));
     }
 
+    [Theory]
+    [InlineData("Solid")]
+    [InlineData("SeeThrough")]
+    // Who chooses the picture while it is copied still wants it.
+    [InlineData("Picture")]
+    public async Task A_background_that_is_chosen_while_a_picture_is_copied_stays(string name)
+    {
+        var chosen = Enum.Parse<WindowBack>(name);
+        var backend = new FakeBackend();
+        var model = new MainModel(backend);
+        using var go = new ManualResetEventSlim();
+        model.CopyPicture = _ => { go.Wait(TimeSpan.FromSeconds(30)); return [1, 2, 3]; };
+        var copying = model.ChoosePictureAsync("slow");
+        model.WindowBack = chosen;
+        go.Set();
+        Assert.Equal(chosen == WindowBack.Picture, await copying);
+        Assert.Equal((chosen, chosen == WindowBack.Picture), (model.WindowBack, model.HasPicture));
+        if (chosen != WindowBack.Picture) Assert.Equal("", model.PictureState);
+    }
+
     [Fact]
     public async Task The_newest_picture_is_taken_when_an_earlier_one_is_slow()
     {

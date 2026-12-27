@@ -122,7 +122,8 @@ internal sealed partial class MainModel
         set
         {
             if (value == WindowBack) return;
-            pictureState = "";
+            // One that is still being copied would take the place of this newer choice.
+            if (value != WindowBack.Picture) (pictureTurn, pictureState) = (pictureTurn + 1, "");
             Dye(() => Settings.WindowBack = value);
         }
     }
