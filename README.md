@@ -42,7 +42,7 @@ have not yet confirmed that it always leaves your usual account signed in, so pl
 |---|---|---|
 | ChatGPT 26.1215 | Tested | Being tested |
 | Antigravity 2.36.0 | Tested | Being tested |
-| Claude | Not yet tested | Being tested |
+| Claude | Tested | Being tested |
 
 ## Install
 
