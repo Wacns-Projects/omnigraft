@@ -13,7 +13,7 @@ internal enum Filter { All, Open, Low, Plenty, Attention }
 internal enum Layout { Full, Lines, FoldPlenty, Cards }
 
 /// <summary>What stands out about an account, the most urgent first.</summary>
-internal enum Standing { UsedUp, Low, ResetsSoon, MostLeft, None }
+internal enum Standing { Unpaid, UsedUp, Low, ResetsSoon, MostLeft, None }
 
 /// <summary>The person's choice for one limit of an app. The list they are in is also their order, after the pinned ones.</summary>
 internal sealed record LimitChoice(Provider App, string Name, string Label = "", bool Hidden = false, bool Pinned = false);
@@ -59,7 +59,7 @@ internal static class Listing
         // Two that are equal are both a good choice, so neither is "the" one.
         if (most is not null && current.Count(r => r.Usable >= most.Usable) > 1) most = null;
         foreach (var row in rows)
-            row.Standing = !row.IsCurrent || row.Usable is not { } left ? Standing.None
+            row.Standing = row.IsUnpaid ? Standing.Unpaid : !row.IsCurrent || row.Usable is not { } left ? Standing.None
                 : left <= 0 ? Standing.UsedUp
                 : left < settings.RedBelow ? Standing.Low
                 // Worth using before it is gone. A 5-hour limit always resets soon, so that says nothing.

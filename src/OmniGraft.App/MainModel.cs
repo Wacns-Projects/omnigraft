@@ -1078,6 +1078,7 @@ internal sealed partial class MainModel : Observable
                 ? $"{Providers.Label(row.Account.Provider)} took too long to answer."
                 : Problem.Describe(e, "Usage couldn’t be read.");
             var problem = () => why;
+            row.IsUnpaid = e is UnpaidException;
             row.UsageFailed = true;
             row.Failures++;
             if (e is BusyException { Wait: { } wait })

@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.21
+
+- A Claude account whose payment is overdue is marked **Payment overdue**, and says where to pay, instead of "error 403". The mark goes when Claude reports its limits again.
+- When Claude refuses a usage check for another reason, the short name of the reason stands beside the error number.
+
 ## 0.7.20
 
 - Choose how numbers and prices are written with **Settings > Look > Show numbers as**, such as 1,234.56, 1.234,56 or 1 234,56, whatever Windows has. It holds everywhere in the window at once. Exported files and the command line stay as they are.

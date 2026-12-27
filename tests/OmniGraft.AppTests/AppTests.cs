@@ -303,6 +303,34 @@ public class AppTests
     }
 
     [Fact]
+    public async Task AnOverduePaymentIsShownUntilAReadingWorks()
+    {
+        var (model, backend, clock) = await Loaded();
+        var row = Row(model, "work");
+        clock.Now += TimeSpan.FromMinutes(2);
+        backend.UsageProblem = new UnpaidException("The payment is overdue.");
+        await model.RefreshOneAsync(row);
+        Assert.Equal(("Payment overdue", true), (row.Badge, row.IsUrgent));
+        Assert.Equal("Payment overdue", row.PanelBadge);
+        Assert.Contains("The payment is overdue.", row.UsageNote);
+
+        // Another failure says nothing about the payment.
+        clock.Now += TimeSpan.FromMinutes(10);
+        backend.UsageProblem = new GraftException("Claude couldn't be reached.");
+        await model.RefreshOneAsync(row);
+        Assert.NotEqual("Payment overdue", row.Badge);
+
+        clock.Now += TimeSpan.FromMinutes(10);
+        backend.UsageProblem = new UnpaidException("The payment is overdue.");
+        await model.RefreshOneAsync(row);
+        Assert.Equal("Payment overdue", row.Badge);
+        clock.Now += TimeSpan.FromMinutes(10);
+        backend.UsageProblem = null;
+        await model.RefreshOneAsync(row);
+        Assert.NotEqual("Payment overdue", row.Badge);
+    }
+
+    [Fact]
     public async Task Choosing_another_sign_in_forgets_the_figures_but_is_no_way_around_one_reading_a_minute()
     {
         var (model, backend, clock) = await Loaded();
