@@ -532,6 +532,8 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Pages in windows of their own**: Opens Usage and cost, Conversations, Agents or Subscriptions in a window beside the main one, which remembers its place.
 - [x] **Open the window on a chosen screen**: Choose the main screen or another one. Where it was last stays the default.
+- [x] **Downloads and stars on the project's page**: The README shows both. The downloads are counted daily without our own tests, robots and updates, and the app sends nothing for it.
+- [x] **Fixes reach you sooner**: Several PCs share the tests, and content that has passed all of them isn’t tested again before it is published.
 
 ## 0.5: Claude extras
 
