@@ -53,7 +53,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); ShowMiniScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); return; }
+            if (IsVisible) { ShowTrayChoices(); ShowMiniScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); _ = LookForOmniGraftAsync(); return; }
             Keep();
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.

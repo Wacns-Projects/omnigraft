@@ -215,4 +215,67 @@ public sealed partial class TokensWindowTests
         Assert.Equal(2, page.TerminalChoice.Items.Count);
         window.Close();
     });
+
+    [Fact]
+    public void The_line_for_Tab_is_copied_and_says_when_terminals_dont_find_omnigraft() => OnWindowThread(async () =>
+    {
+        var (backend, model, _) = await WithTerminals();
+        (backend.HasItself, backend.IsInPath) = (true, true);
+        var page = new SettingsPage(model);
+        var window = new PageWindow(page) { Left = -20_000, Top = 0, Width = 1000, Height = 700, WindowStartupLocation = WindowStartupLocation.Manual };
+        window.Show();
+        page.Choose(page.WindowsAndUpdates);
+        await page.LookForOmniGraftAsync();
+        Assert.Equal("", page.TabState.Text);
+        var copied = "";
+        page.CopyText = text => copied = text;
+        page.TabButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Equal(TabCompletion.Line(TabCompletion.PowerShell), copied);
+        Assert.StartsWith("Copied.", page.TabState.Text);
+        foreach (var part in new[] { "omnigraft completion powershell", TabCompletion.OpenProfile, TabCompletion.AllowScripts, TabCompletion.UndoAllowScripts, "PowerShell 7 needs nothing" }) Assert.Contains(part, page.TabSteps.Text);
+        Assert.True(page.TabState.IsVisible);
+        page.CopyText = _ => throw new System.Runtime.InteropServices.ExternalException();
+        page.TabButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.StartsWith("Another program", page.TabState.Text);
+        Assert.False(page.TabSteps.IsVisible);
+
+        backend.IsInPath = false;
+        await page.LookForOmniGraftAsync();
+        Assert.StartsWith("Terminals don’t find omnigraft yet", page.TabState.Text);
+        Assert.True(page.TabState.IsVisible);
+        page.CopyText = _ => { };
+        page.TabButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Matches("^Copied\\..*\nTerminals don’t find omnigraft yet", page.TabState.Text);
+        Assert.DoesNotContain("omnigraft completion", page.TabSteps.Text);
+        Assert.Contains(TabCompletion.AllowScripts, page.TabSteps.Text);
+        // Another one comes first in the PATH. It may know nothing of this.
+        (backend.IsInPath, backend.ItselfElsewhere) = (true, @"C:\made up\other\omnigraft.exe");
+        await page.LookForOmniGraftAsync();
+        Assert.StartsWith(@"Terminals find another omnigraft: C:\made up\other\omnigraft.exe.", page.TabState.Text);
+        page.TabButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.Contains("Terminals find another omnigraft", page.TabState.Text);
+        Assert.DoesNotContain("omnigraft completion", page.TabSteps.Text);
+        // Without our word it is the one that was installed.
+        backend.HasItself = false;
+        await page.LookForOmniGraftAsync();
+        Assert.False(page.TabState.IsVisible);
+        (backend.HasItself, backend.ItselfElsewhere) = (true, null);
+        // Also when the button is quicker than the look at what terminals find.
+        backend.IsInPath = true;
+        await page.LookForOmniGraftAsync();
+        backend.IsInPath = false;
+        var looking = page.LookForOmniGraftAsync();
+        page.TabButton.RaiseEvent(new(ButtonBase.ClickEvent));
+        Assert.False(looking.IsCompleted);
+        await looking;
+        Assert.Matches("^Copied\\..*\nTerminals don’t find omnigraft yet", page.TabState.Text);
+        Assert.DoesNotContain("omnigraft completion", page.TabSteps.Text);
+        foreach (var typed in new[] { "tab", "autocomplete" })
+        {
+            page.SearchBox.Text = typed;
+            await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Assert.Contains(page.Results.Items.Cast<FoundLine>(), l => l.Spoken.Contains("Complete omnigraft with Tab"));
+        }
+        window.Close();
+    });
 }

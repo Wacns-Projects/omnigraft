@@ -74,7 +74,7 @@ internal static class Help
               --every <minutes>              Ask an account again after this long, 5 minutes if you don't say. 1 is the least
           check <app> <name>                 For scripts: whether an account has enough left. See the exit codes below
               --least <percent>              What has to be left of each limit, such as 20
-              --limit <name>                 Look only at this limit, by its name in 'usage'. Otherwise at all of them but
+              --limit <limit>                Look only at this limit, by its name in 'usage'. Otherwise at all of them but
                                              those for one model or kind of work
               --max-age <minutes>            How old the figures may be when they can't be read now, 10 if you don't say
           statusline --setup                 Show how to get your limits, their pace and the cost of a session at the bottom
@@ -88,7 +88,7 @@ internal static class Help
                                              One with the same name as an account counts together with it
               --today, --week, --month       Only today, the last 7 days or the last 30
               --from <date>, --to <date>     Only these days, both included, written like 2026-12-31
-              --model <name>                 Only this model. Can be used more than once
+              --model <model>                Only this model. Can be used more than once
               --project <folder>             Only this folder, by its name or full path. Can be used more than once
               --by-model, --by-project, --by-day
               --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply
@@ -96,6 +96,8 @@ internal static class Help
                                              PowerShell's own > can lose letters of other alphabets
           commands [--json]                  Show every copy of claude, codex and agy, which one is used, and the
                                              makers' lines to install, update or remove them
+          completion powershell              Print the line for your PowerShell profile that lets Tab complete commands, options and accounts
+          completion bash                    The same for Git Bash. The Command Prompt can't do this
           doctor [--names]                   Check what is installed, and look for problems: saved keys that stand in
                                              for a sign-in, damaged files, the disk, the clock and the internet.
                                              It asks two status pages and GitHub, without a sign-in. --names also

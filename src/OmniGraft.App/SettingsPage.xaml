@@ -520,6 +520,16 @@
                          Note="See and update them. An update always opens in the Command Prompt.">
               <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
             </local:SettingLine>
+            <local:SettingLine x:Name="TabLine" Text="Complete omnigraft with Tab" Words="completion autocomplete typing powershell bash profile" Control="{Binding ElementName=TabButton}"
+                         Note="In PowerShell, Tab then fills in commands, options and names of accounts. It needs one line in your profile, the file PowerShell reads when it starts. At the first Tab in a window, that line loads the completion from the omnigraft command of this PC. OmniGraft doesn’t change your profile.">
+              <Button x:Name="TabButton" Content="Copy the line" Click="CopyTabLine" AutomationProperties.Name="Copy the line that lets Tab complete omnigraft in PowerShell" />
+              <local:SettingLine.Below>
+                <StackPanel>
+                  <TextBlock x:Name="TabState" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                  <TextBlock x:Name="TabSteps" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="Collapsed" />
+                </StackPanel>
+              </local:SettingLine.Below>
+            </local:SettingLine>
           </local:SettingCard>
         </local:SettingCategory>
         <local:SettingCategory x:Name="Help" Title="Help and about" Icon="&#xE897;">

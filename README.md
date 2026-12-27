@@ -225,6 +225,7 @@ letters, digits, `-` and `_`.
 | `omnigraft commands` | Lists every copy of `claude`, `codex` and `agy`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
 | `omnigraft status` | Shows whether Anthropic or OpenAI reports a fault. Add `--json` for other programs |
 | `omnigraft doctor [--names]` | Checks what is installed, looks for problems and says what to do about them. Names of accounts and your user folder show only with `--names` |
+| `omnigraft completion powershell` | Prints the line for your profile that lets Tab complete commands, options and accounts |
 | `omnigraft help` | Shows every command and option |
 
 ## What each account keeps to itself

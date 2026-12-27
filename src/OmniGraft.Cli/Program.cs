@@ -14,6 +14,13 @@ if (ShortCommands.CalledBy(Environment.ProcessPath) is not null)
     }
 }
 
+// The line in the profile calls this for Tab. Before the next step, as that would start a second program while somebody waits.
+if (args is [TabCompletion.Command, ..])
+{
+    Completion.Answer(args[1..], AccountStore.DefaultRoot, Console.OpenStandardOutput());
+    return 0;
+}
+
 // Started by the word omnigraft in the same folder. The installed program does the work: what it writes down for others must lead there, it needs
 // the files beside it, and a file that is taken away while its program runs can't be read from any more.
 if (ShortCommands.InstalledFor(Environment.ProcessPath) is { } installed) return Launcher.HandOn(installed, args);
@@ -98,7 +105,7 @@ static async Task<int> Dispatch(string[] args)
         case "status": return await ShowStatus(Read(rest, "omnigraft status [<app>] [--json]", 0, 1, "--json"));
         case "check":
             var (least, age, limit) = (TakeNumber(ref rest, "--least", "percent", 100), TakeNumber(ref rest, "--max-age", "minutes", 1440), TakeValue(ref rest, "--limit", "the name of a limit"));
-            const string how = "omnigraft check <app> <name> --least <percent> [--limit <name>] [--max-age <minutes>]";
+            const string how = "omnigraft check <app> <name> --least <percent> [--limit <limit>] [--max-age <minutes>]";
             return await Check(Read(rest, how, 2, 2), least ?? throw new UsageError($"Usage: {how}"), limit, TimeSpan.FromMinutes(age ?? 10));
         case "statusline":
             Read(rest, "omnigraft statusline [--setup]", 0, 0, "--setup");
@@ -112,7 +119,7 @@ static async Task<int> Dispatch(string[] args)
             var file = TakeValue(ref rest, "--out", "a file name");
             var (from, to) = (TakeDate(ref rest, "--from"), TakeDate(ref rest, "--to"));
             var (models, projects) = (TakeValues(ref rest, "--model", "a model name"), TakeValues(ref rest, "--project", "a folder"));
-            return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month|--from <date> --to <date>] [--model <name>] [--project <folder>] [--by-model|--by-project|--by-day] [--json|--csv [--out <file>]]", 0, 2,
+            return Tokens(Read(rest, "omnigraft tokens [<app> [<name>]] [--today|--week|--month|--from <date> --to <date>] [--model <model>] [--project <folder>] [--by-model|--by-project|--by-day] [--json|--csv [--out <file>]]", 0, 2,
                 "--today", "--week", "--month", "--by-model", "--by-project", "--by-day", "--json", "--csv"), file, from, to, models, projects);
         case "rename": return Rename(Read(rest, "omnigraft rename <app> <old> <new>", 3, 3));
         case "remove": return Remove(Read(rest, "omnigraft remove <app> <name> [--delete-data] [--yes]", 2, 2, "--delete-data", "--yes"));
@@ -138,6 +145,7 @@ static async Task<int> Dispatch(string[] args)
         case "resume": return Resume(rest);
         case "chat": return ShowChat(Read(rest, "omnigraft chat <link>, or omnigraft chat <app> <id>", 1, 2));
         case "commands": return ShowCommands(Read(rest, "omnigraft commands [--json]", 0, 0, "--json"));
+        case "completion": return ShowCompletion(Read(rest, Completion.Usage, 1, 1));
         case "doctor": return Doctor(Read(rest, "omnigraft doctor [--names]", 0, 0, "--names").Has("--names"));
         default: throw new UsageError($"There is no command called '{args[0]}'.");
     }
@@ -890,6 +898,18 @@ static int ShowCommands(Input input)
         Console.WriteLine();
     }
     Console.WriteLine("The lines are for PowerShell. OmniGraft doesn't look whether a newer version is out.");
+    return 0;
+}
+
+/// Only the line goes to the output, so that it can be piped. Where it belongs is for a person.
+static int ShowCompletion(Input input)
+{
+    var shell = input.Words[0].ToLowerInvariant();
+    if (shell is "cmd") throw new UsageError("The Command Prompt can't complete the words of a command. PowerShell and Git Bash can.");
+    if (shell is "pwsh") shell = TabCompletion.PowerShell;
+    if (shell is not (TabCompletion.PowerShell or TabCompletion.Bash)) throw new UsageError($"Usage: {Completion.Usage}");
+    Console.WriteLine(TabCompletion.Line(shell));
+    if (Completion.IsSeen()) Console.Error.WriteLine(Completion.Where(shell));
     return 0;
 }
 
