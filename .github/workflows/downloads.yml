@@ -1,0 +1,80 @@
+name: Downloads
+
+# Counts the downloads by people once a day, for the badge in README.md. The figures are on the branch "numbers".
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/downloads.yml, 'tools/*downloads.py']
+  pull_request:
+    paths: [.github/workflows/downloads.yml, 'tools/*downloads.py']
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: downloads-${{ github.event.pull_request.number || 'main' }}
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # to see how often our own workflow downloaded a version
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the counting
+        run: python3 -m unittest test_downloads
+        working-directory: tools
+
+      - name: Count
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir numbers
+          # What our own workflow downloaded of older versions is known already. The first time there is nothing yet.
+          if git ls-remote --exit-code origin refs/heads/numbers; then
+            gh api "repos/$GH_REPO/contents/own.json?ref=numbers" -H 'Accept: application/vnd.github.raw+json' > numbers/own.json
+          fi
+          python3 tools/downloads.py numbers | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: numbers
+          path: numbers/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Only this job can write, and it runs none of the repository's code.
+  save:
+    needs: count
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read # to download the figures
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Save the figures on their branch
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name numbers --dir new
+          git init -q -b numbers saved
+          cd saved
+          git remote add origin "https://github.com/$GH_REPO"
+          git config credential.helper '!gh auth git-credential'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code origin refs/heads/numbers; then git pull -q origin numbers; fi
+          cp ../new/{own,downloads,details}.json .
+          git add own.json downloads.json details.json
+          git diff --cached --quiet || git commit -qm "Downloads up to $(date -u +%F)"
+          git push -q origin numbers

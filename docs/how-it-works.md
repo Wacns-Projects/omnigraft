@@ -252,6 +252,19 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
   A check by hand says that the version is out and that you skipped it.
 - **Nothing is installed by itself.** That happens when you choose **Restart now** or **Install and restart**.
 
+### How downloads are counted
+
+The number of downloads at the top of the README comes from GitHub, which counts how often each file of a
+release was fetched. OmniGraft itself sends nothing for it, so nobody can tell who uses the app or how often.
+Once a day, `tools/downloads.py` adds up the installer and the portable copy of all versions, and leaves out:
+
+- our own tests, which install the version before to try the update,
+- whatever fetches every file of a release, such as robots. These also fetch the list of checksums, which people hardly ever do,
+- updates and checks for them, as one PC makes many of them.
+
+One person who installs two versions counts twice, so it isn't the number of people. The figures of each version are in
+[`details.json`](https://github.com/Wacns-Projects/omnigraft/blob/numbers/details.json) on the branch `numbers`.
+
 ## ChatGPT's sandbox
 
 ChatGPT can run commands as two restricted Windows users, `CodexSandboxOffline` and

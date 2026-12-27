@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml/badge.svg)](https://github.com/Wacns-Projects/omnigraft/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Wacns-Projects/omnigraft)](https://github.com/Wacns-Projects/omnigraft/releases/latest)
+[![Downloads by people](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FWacns-Projects%2Fomnigraft%2Fnumbers%2Fdownloads.json)](docs/how-it-works.md#how-downloads-are-counted)
+[![Stars](https://img.shields.io/github/stars/Wacns-Projects/omnigraft?style=flat&label=stars&color=blue)](https://github.com/Wacns-Projects/omnigraft/stargazers)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 
 **Use several Claude, ChatGPT/Codex and Antigravity accounts on one Windows PC, side by
