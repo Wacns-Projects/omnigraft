@@ -516,6 +516,10 @@
                          Note="And only ask to restart. Not on a metered connection.">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding DownloadsUpdates}" />
             </local:SettingLine>
+            <local:SettingLine x:Name="InstallLine" Text="_Install updates by itself" Words="automatic silent quiet background restart unattended" IsEnabled="{Binding CanInstallByItself}"
+                         Note="When no window of OmniGraft has been open for 5 minutes and nothing is running that it would cut off. OmniGraft restarts for it, and only its icon by the clock comes back. It needs the two choices above.">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding InstallsUpdates}" />
+            </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Command-line tools">
             <local:SettingLine Text="T_erminal" Words="powershell cmd command prompt shell console"
@@ -528,6 +532,12 @@
             <local:SettingLine Text="Commands claude, codex and agy"
                          Note="See and update them. An update always opens in the Command Prompt.">
               <Button x:Name="CommandsButton" Content="Commands…" Click="ShowCommands" AutomationProperties.Name="See and update the commands claude, codex and agy" />
+            </local:SettingLine>
+            <local:SettingLine x:Name="WordLine" Text="Type _omnigraft in every terminal" Words="path command line cli short word environment" Note="Looking…">
+              <CheckBox x:Name="WordSwitch" Style="{StaticResource Switch}" IsEnabled="False" Click="ChangeWord" />
+              <local:SettingLine.Below>
+                <TextBlock x:Name="WordState" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine x:Name="TabLine" Text="Complete omnigraft with Tab" Words="completion autocomplete typing powershell bash profile" Control="{Binding ElementName=TabButton}"
                          Note="In PowerShell, Tab then fills in commands, options and names of accounts. It needs one line in your profile, the file PowerShell reads when it starts. At the first Tab in a window, that line loads the completion from the omnigraft command of this PC. OmniGraft doesn’t change your profile.">

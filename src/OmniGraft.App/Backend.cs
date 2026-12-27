@@ -258,7 +258,10 @@ internal partial interface IBackend
     bool HasUpdate();
     /// Deletes what was downloaded and isn't installed yet.
     void DropUpdate();
-    void InstallUpdateAfterExit();
+    /// Whether the omnigraft command runs in a terminal or a session, which would be cut off.
+    bool IsCommandInUse { get; }
+    /// Comes back with its window or without one. By itself, it ends nothing of the person's, whatever that is.
+    void InstallUpdateAfterExit(bool withWindow, bool byItself = false);
 }
 
 /// <summary>Windows' own log of app installs, which everybody may read.</summary>
@@ -576,7 +579,14 @@ internal sealed partial class LiveBackend : IBackend
     public Task DownloadUpdate(Action<int> progress, CancellationToken cancel) => updates.DownloadAsync(progress, cancel);
     public bool HasUpdate() => updates.HasDownload();
     public void DropUpdate() => updates.Drop();
-    public void InstallUpdateAfterExit() => updates.InstallAfterExit();
+    public bool IsCommandInUse => updates.IsInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared) || Updates.OthersRun(AppContext.BaseDirectory);
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false)
+    {
+        var returns = ComesBack.Of(store.Root);
+        if (withWindow) returns.Take(); else returns.Expect();
+        try { updates.InstallAfterExit(withWindow, byItself); }
+        catch { returns.Take(); throw; }
+    }
 
     private LastFigures Last { get; } = new(AccountStore.DefaultRoot);
     public IReadOnlyDictionary<string, Figures> LoadFigures() => Last.Load();

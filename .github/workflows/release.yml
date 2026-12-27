@@ -116,6 +116,9 @@ jobs:
           gh release download --pattern '*-Setup.exe' --dir before
           if ($LASTEXITCODE) { throw 'The version before could not be downloaded.' }
 
+      - name: Try the command after installing
+        shell: pwsh
+        run: ./tools/try-command.ps1 -Setup (Get-Item release/*-Setup.exe).FullName -Version $env:VERSION
       - name: Try them
         shell: pwsh
         run: ./tools/try-release.ps1 -Version $env:VERSION -Release release -Before (Get-Item before/*-Setup.exe).FullName -Pictures pictures

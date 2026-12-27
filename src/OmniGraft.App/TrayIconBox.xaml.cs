@@ -44,7 +44,7 @@ internal partial class TrayIconBox : UserControl
         var back = new SolidColorBrush(Color.FromRgb(ink.Back.R, ink.Back.G, ink.Back.B));
         // As many pixels as it gets here, so that it isn't blurred.
         var side = (int)Math.Round(16 * VisualTreeHelper.GetDpi(this).DpiScaleX * TextSize.Scale);
-        Preview.ItemsSource = model.TrayIcons.Select(i => new TrayPreview(Picture(i, ink, side), back, i.IsLogo ? ("The OmniGraft logo. " + i.Words).Trim() : i.Words)).ToList();
+        Preview.ItemsSource = model.TrayIcons.Select(i => new TrayPreview(Picture(i, ink, side), back, (i.IsLogo ? ("The OmniGraft logo. " + i.Words).Trim() : i.Words) + (i.HasDot ? $"\nThe dot: {model.UpdateHint}" : ""))).ToList();
     }
 
     /// Also for the search of Settings, which looks at them while this isn't on screen.
@@ -65,6 +65,7 @@ internal partial class TrayIconBox : UserControl
     private static BitmapSource Picture(TrayIcon icon, TrayInk ink, int side)
     {
         using var drawn = icon.IsLogo ? Logo(side) : TrayPicture.Paint(icon, ink, new(side, side));
+        if (icon is { IsLogo: true, HasDot: true }) TrayPicture.AddDot(drawn, ink);
         // Through a file in memory, so that there is no handle to give back.
         using var file = new MemoryStream();
         drawn.Save(file, System.Drawing.Imaging.ImageFormat.Png);

@@ -60,7 +60,7 @@ internal sealed partial class MainModel : Observable
         Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey };
         StartKeys();
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
-        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn };
+        AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
         Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
@@ -81,11 +81,11 @@ internal sealed partial class MainModel : Observable
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
     public TokensModel Tokens() => new(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem));
     /// The same for the list of conversations.
-    public ChatsModel Chats() => new(backend, () => Counted, now, quitting.Token)
+    public ChatsModel Chats() => Watched(new ChatsModel(backend, () => Counted, now, quitting.Token)
     {
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
-    };
+    }, its => its.IsAtWork);
     public AgentsModel Agents() => new(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) };
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
@@ -435,6 +435,7 @@ internal sealed partial class MainModel : Observable
             Settings.CheckForUpdates = value;
             Changed();
             Changed(nameof(LooksForUpdates));
+            InstallChoiceChanged();
             SaveSettings();
         }
     }
@@ -446,6 +447,7 @@ internal sealed partial class MainModel : Observable
         {
             Settings.DownloadUpdates = value;
             Changed();
+            InstallChoiceChanged();
             SaveSettings();
         }
     }
@@ -512,8 +514,11 @@ internal sealed partial class MainModel : Observable
             told = (found, ready);
             Log(new(LogEvent.UpdateFound));
             if (checkAsked) { UpdateAnswered?.Invoke(); return; }
-            if (ready) Tell(NoticeKind.Update, ReadyTitle(found), "Restart OmniGraft to install it. Your accounts stay open.", keep: false);
-            else Tell(NoticeKind.Update, AvailableTitle(found), "Open OmniGraft to install it.", keep: false);
+            // The person said when they want to hear of it, or it is about to be installed. If something keeps it from that for a day, they hear of it.
+            if (IsPutOff(found)) return;
+            if (!ready || !InstallsUpdates || Settings.QuietTried == found) TellOfUpdate(found);
+            // Counted from the first time, also over a restart. RemindOfUpdate sees that the day is over.
+            else if (Settings.RemindOf != found) RemindLater();
         }
         // Nobody asked, and the next check is hours away.
         catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
@@ -541,17 +546,18 @@ internal sealed partial class MainModel : Observable
         return UpdateIsReady;
     }
 
-    private async Task DownloadAsync(string version)
+    private async Task DownloadAsync(string version, CancellationToken cancel = default)
     {
         var running = true;
+        Downloaded = 0;
         // Each download deletes the one before.
         readyVersion = null;
-        using var its = CancellationTokenSource.CreateLinkedTokenSource(quitting.Token);
+        using var its = CancellationTokenSource.CreateLinkedTokenSource(quitting.Token, cancel);
         download = its;
         UpdateStateChanged();
         UpdateOffer = $"Downloading OmniGraft {version}…";
         // The last reports can arrive after the end.
-        var progress = new Progress<int>(done => { if (running && !its.IsCancellationRequested) UpdateOffer = $"Downloading OmniGraft {version}… {done}%"; });
+        var progress = new Progress<int>(done => { if (running && !its.IsCancellationRequested) (Downloaded, UpdateOffer) = (done, $"Downloading OmniGraft {version}… {done}%"); });
         try
         {
             await Task.Run(() => backend.DownloadUpdate(((IProgress<int>)progress).Report, its.Token));
@@ -586,11 +592,17 @@ internal sealed partial class MainModel : Observable
     private Func<string>? updateWords;
     public void SayUpdate(string text, bool isError = false, Func<string>? again = null)
     {
+        SetUpdateMessage(text, isError, again);
+        if (text.Length > 0) UpdateAnswered?.Invoke();
+    }
+
+    /// For the window alone.
+    private void SetUpdateMessage(string text, bool isError, Func<string>? again = null)
+    {
         updateWords = again;
         (updateMessage, updateFailed, answered, installFailed) = (text, isError, now(), false);
         Changed(nameof(UpdateStatus));
         Changed(nameof(UpdateFailed));
-        if (text.Length > 0) UpdateAnswered?.Invoke();
     }
 
     /// An old answer must not stay beside a new one.
@@ -604,52 +616,77 @@ internal sealed partial class MainModel : Observable
 
     private void RememberInstalling(string version)
     {
-        if (Settings.Installing == version) return;
-        Settings.Installing = version;
+        // Also those that finished, whose marks go when OmniGraft ends.
+        (Settings.Installing, Settings.Finished) = (version, [.. AgentAlerts.Unseen]);
+        SaveSettings();
+    }
+
+    private void ForgetInstalling()
+    {
+        if (Settings.Installing.Length == 0) return;
+        (Settings.Installing, Settings.Finished) = ("", []);
         SaveSettings();
     }
 
     /// At the start after an update, which is installed while OmniGraft is closed. HasNews tells of one that worked.
-    public void SayIfUpdateFailed()
+    /// <param name="noWindow">It came back without one, so the person sees nothing of it.</param>
+    public void SayIfUpdateFailed(bool noWindow = false)
     {
         if (Settings.Installing is not { Length: > 0 } version) return;
-        RememberInstalling("");
-        if (!System.Version.TryParse(version, out var wanted) || System.Version.Parse(VersionNumber) >= wanted) return;
-        SayUpdate($"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.", true);
+        ForgetInstalling();
+        var byItself = Settings.QuietTried == version;
+        if (!System.Version.TryParse(version, out var wanted)) return;
+        if (System.Version.Parse(VersionNumber) >= wanted)
+        {
+            if (byItself) NoteQuietUpdate(version);
+            else if (noWindow) Tell(NoticeKind.Update, $"OmniGraft was updated to {version}", "It is by the clock, as before.", keep: false);
+            return;
+        }
+        var text = $"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.";
+        if (byItself) { SetUpdateMessage(text, true); TellQuietFailed(version); } else SayUpdate(text, true);
         installFailed = true;
     }
 
-    public async Task UpdateAsync()
+    public Task UpdateAsync() => UpdateAsync(null);
+    /// <param name="press">Of the notification, which has a way to cancel all of it.</param>
+    private async Task UpdateAsync(UpdatePress? press)
     {
+        var cancel = press?.Cancel ?? default;
         if (updating || checking || newVersion is not { } version || IsSkipped(version)) return;
         updating = true;
         UpdateStateChanged();
         ClearUpdateMessage();
         try
         {
-            if (!await IsStillOfferedAsync(version)) { UpdateStopped?.Invoke(); return; }
-            if (!UpdateIsReady) await DownloadAsync(version);
+            if (!await IsStillOfferedAsync(version, changed: press?.Changed)) { UpdateStopped?.Invoke(); return; }
+            cancel.ThrowIfCancellationRequested();
+            if (!UpdateIsReady) await DownloadAsync(version, cancel);
             UpdateOffer = $"Installing OmniGraft {version}…";
             // An account that was closed to be restarted would stay closed.
             if (!Several.IsIdle)
             {
                 const string waits = "OmniGraft is still at work on your accounts, and restarts when that is done.";
                 SayUpdate(waits, again: () => waits);
-                await Several.IdleAsync();
+                await Several.IdleAsync().WaitAsync(cancel);
                 ClearUpdateMessage();
             }
             if (Backup.IsErasing)
             {
                 const string waits = "The update waits until OmniGraft is done erasing its data.";
                 SayUpdate(waits, again: () => waits);
-                await Backup.ErasedAsync();
+                await Backup.ErasedAsync().WaitAsync(cancel);
                 ClearUpdateMessage();
             }
-            await Backup.ErasedAsync();
+            await Backup.ErasedAsync().WaitAsync(cancel);
             // Whoever chose Quit meanwhile wants it closed, not started again.
             if (Several.IsQuitting) return;
+            cancel.ThrowIfCancellationRequested();
+            // From here on it can't be cancelled any more.
+            press?.Begins();
             RememberInstalling(version);
-            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(); });
+            // Asked for in a notification, it comes back by the clock, as it was.
+            var withWindow = HasWindow();
+            await Task.Run(() => { Asks.Stop(); backend.InstallUpdateAfterExit(withWindow); });
             Log(new(LogEvent.UpdateInstalled));
             ReadyToUpdate?.Invoke();
         }
@@ -657,7 +694,7 @@ internal sealed partial class MainModel : Observable
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
-            RememberInstalling("");
+            ForgetInstalling();
             UpdateOffer = Offered(version);
             var runs = e as StillRunsException;
             SayUpdate(runs?.Shown ?? Problem.Describe(e, "The update couldn’t be installed."), true, runs is null ? null : () => runs.Shown);

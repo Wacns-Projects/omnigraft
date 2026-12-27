@@ -75,10 +75,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.20 | Your numbers and your font | Done |
 | 0.7.21 | Overdue payments | Done |
 | 0.7.22 | Refused accounts left alone | Done |
+| 0.7.23 | Updates that take care of themselves | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 21 |
+| 0.8 | The app itself | 18 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 4 |
 | 0.11 | Switching the usual login | 11 |
@@ -558,6 +559,12 @@ Codex often runs its sessions in a server in the background, also when it is sta
 
 - [x] **Fewer questions after a refusal**: An account whose limits a service refuses to report is asked again after 30 minutes, not two, and the reason stays in view when the service also asks for a wait.
 
+## 0.7.23: Updates that take care of themselves
+
+- [x] **Install updates without asking**: New versions install quietly when no window has been open for 5 minutes and nothing would be cut off, and OmniGraft comes back by the clock. Off by default. Each version is tried once.
+- [x] **Update notification with buttons and icon mark**: A Windows notification offers to install or to wait a day, also over a restart, and shows the progress of the download, and a small dot on the icon says an update is waiting.
+- [x] **Command ready after installing**: `omnigraft` can be typed in every new terminal right after installing. The installer adds one folder to your PATH and OmniGraft says so. Whoever takes it away isn’t given it again. The portable copy has a switch for it.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -642,8 +649,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Hide the tray icon**: Run the app without its icon near the clock.
 - [ ] **Low-resource mode**: Use less memory and background work while hidden, or turn off graphics acceleration if the display misbehaves.
 - [ ] **Test versions**: Try a version before everyone gets it. This needs test versions to be published first.
-- [ ] **Install updates without asking**: New versions install quietly when no window is open. Off by default.
-- [ ] **Update notification with buttons and icon mark** *(partly there)*: A Windows notification offers Install and shows progress, and a small dot on the icon says an update is waiting.
 - [ ] **Version for ARM PCs**: An installer and a portable copy made for PCs with an ARM processor.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **First-run setup guide** *(partly there)*: On first start the app finds what is installed and signed in, and walks you through the missing steps.
@@ -654,7 +659,6 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Offline switch** *(partly there)*: One switch stops all internet connections the app makes itself.
 - [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
 - [ ] **Commands for settings and updates**: Change settings and update the app from a terminal, also in older consoles.
-- [ ] **Command ready after installing**: `omnigraft` can be typed in every terminal right after installing, without adding it first.
 - [ ] **Full-screen terminal view**: Manage everything with the keyboard on a screen inside the terminal.
 
 ## 0.9: Tools, providers and remote access
@@ -690,7 +694,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [ ] **Choose, fetch and hide models**: Loads a provider's model list and sets which models show, with their context size, including 1M context.
 - [ ] **Test and compare accounts or models**: Sends a sample question to check that an account works, or to compare speed and answers.
 - [ ] **Risk warning before a risky feature**: Explains the danger to your account and asks you to accept it before turning the feature on.
-- [ ] **Schedule a message or task**: Sends a prompt or starts a piece of work at a time you choose, once or repeatedly.
+- [ ] **Schedule a message or task**: Sends a prompt or starts a piece of work at a time you choose, once or repeatedly. Updates that install by themselves then wait for it.
 - [ ] **Open an app through a local proxy**: Finds a proxy already on your PC and opens an app, shortcut or command through it.
 - [ ] **See usage on your phone**: Shows account limits on a phone or in a phone widget, without control over the PC.
 - [ ] **Pair and remove devices**: Links a phone or browser with a QR code, lists linked devices and lets you remove them.
@@ -710,7 +714,7 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 
 - [ ] **Read limits with a tiny request**: Sends a one-word message to learn the limits when the normal reading fails.
 - [ ] **Start a 5-hour window by hand**: Sends one short message so the 5-hour clock starts now.
-- [ ] **Start windows automatically or on a schedule**: Sends short messages at set times or after a reset to start the next window, with planning, tests and a log.
+- [ ] **Start windows automatically or on a schedule**: Sends short messages at set times or after a reset to start the next window, with planning, tests and a log. Updates that install by themselves then wait for it.
 - [ ] **Use saved resets automatically**: Spends saved resets by itself before they expire or when usage is low, and keeps a log.
 
 ## 0.11: Switching the usual login

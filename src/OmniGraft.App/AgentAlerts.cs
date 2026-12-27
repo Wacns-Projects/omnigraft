@@ -13,6 +13,11 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
     private Dictionary<string, Agent>? known;
     /// Those that finished and weren't looked at since.
     private readonly HashSet<string> unseen = [];
+    /// Their keys, which name no conversation.
+    public IReadOnlyList<string> Unseen => [.. unseen];
+    /// Those of before a restart, until the first look that knows the accounts.
+    public IReadOnlyList<string> UnseenBefore { get; init => field = unseenBefore = value; } = [];
+    private IReadOnlyList<string> unseenBefore = [];
     /// Finding a window takes a moment, and a session stays in its own. 0 when none was found. One of Codex is told only from all the processes of Codex, so those are in the key.
     private readonly Dictionary<(string Key, string Processes), (nint Window, DateTimeOffset Found)> windows = [];
     private readonly Dictionary<nint, AgentState> marked = [];
@@ -172,6 +177,7 @@ internal sealed class AgentAlerts(IBackend backend, Func<IReadOnlyList<Account>>
         foreach (var gone in windows.Where(w => !states.ContainsKey(w.Key.Key) || (now - w.Value.Found).Duration() >= UntilFoundAgain).Select(w => w.Key).ToList()) windows.Remove(gone);
 
         unseen.UnionWith(news.Where(a => a.State == AgentState.Idle).Select(a => a.Key));
+        if (all.Count > 0) { unseen.UnionWith(unseenBefore); unseenBefore = []; }
         unseen.RemoveWhere(k => !states.TryGetValue(k, out var its) || its.State != AgentState.Idle);
         var marks = new Dictionary<nint, AgentState>();
         if (wishes.Badges)

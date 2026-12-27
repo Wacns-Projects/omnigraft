@@ -97,6 +97,8 @@ internal sealed partial class Settings
     public bool ShowFaults { get; set; } = true;
     public bool CheckForUpdates { get => field && !IsOnlyForNow(); set { if (value != CheckForUpdates) { field = value; Choose(); } } } = true;
     public bool DownloadUpdates { get => field && !IsOnlyForNow(); set { if (value != DownloadUpdates) { field = value; Choose(); } } } = true;
+    /// Off until the person wants it: the installer isn't signed, and OmniGraft restarts for it.
+    public bool InstallUpdates { get => field && !IsOnlyForNow(); set { if (value != InstallUpdates) { field = value; Choose(); } } }
     public const int OnlyWhenAsked = -1;
     /// Days between two checks for a new version. 0 is at each start and every few minutes. Whether there are any at all is CheckForUpdates.
     public static readonly int[] UpdateChoices = [0, 1, 7];
@@ -127,6 +129,13 @@ internal sealed partial class Settings
     public string NewsSeen { get; set; } = "";
     /// The version that OmniGraft closed for to install. The next start says so if that failed.
     public string Installing { get; set; } = "";
+    /// The version that was installed without asking last. When that fails, it isn't tried again by itself.
+    public string QuietTried { get; set; } = "";
+    /// The version that the person wants to be asked about later, and since when. "" for none.
+    public string RemindOf { get; set; } = "";
+    public DateTimeOffset? RemindSince { get; set; }
+    /// The sessions of agents that finished and weren't looked at when OmniGraft closed for an update, by their keys. The next start marks their windows again.
+    public List<string> Finished { get; set; } = [];
     public Theme Theme { get; set; }
     public Accent Accent { get; set; }
     /// Colours of limits and charts that more people can tell apart.
@@ -233,6 +242,9 @@ internal sealed partial class Settings
         settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.TrayStyle)) settings.TrayStyle = TrayStyle.Number;
         settings.Installing ??= "";
+        settings.QuietTried ??= "";
+        settings.RemindOf ??= "";
+        settings.Finished = (settings.Finished ?? []).Where(k => k is { Length: > 0 }).ToList();
         settings.SkippedVersion ??= "";
         settings.FoundVersion ??= "";
         if (!UpdateChoices.Contains(settings.UpdatesEvery)) settings.UpdatesEvery = 0;

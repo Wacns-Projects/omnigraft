@@ -452,8 +452,11 @@ public sealed class ChatsModelTests
         await Until(() => model.Rows.Count == 2);
         Assert.Equal(("Also in 1 helper agent…", ""), (model.Rows[0].HelperText, model.Rows[1].HelperText));
         Assert.StartsWith("Searching helper agents: 0%. 2 conversations", model.Status);
+        // An update that installs by itself waits for it.
+        Assert.True(model.IsAtWork);
         goOn.Set();
         await searching;
+        Assert.False(model.IsAtWork);
         Assert.Equal(("Also in 2 helper agents…", "2 conversations found.", false), (model.Rows[0].HelperText, model.Status, model.CanSearchHelpers));
         Assert.EndsWith("found in 2 helper agents", model.Rows[0].Spoken);
         var (list, placeIn) = model.ListHelpers(model.Rows[0]);

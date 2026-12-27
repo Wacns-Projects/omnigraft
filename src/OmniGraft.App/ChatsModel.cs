@@ -316,6 +316,8 @@ internal sealed class ChatsModel : Observable
     /// What came of opening or removing one, beside the button.
     public string ExportAnswer { get; private set => Set(ref field, value); } = "";
     private bool exporting;
+    /// Copies, deletes, opens or searches files now.
+    public bool IsAtWork => exporting || keeping || searching;
     public bool CanChangeExports => !exporting;
 
     /// Shows the conversations of the export afterwards.

@@ -127,10 +127,48 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
 
     /// Waits for this program to end, installs the update and opens it again, or the old version if that fails. Without the
     /// updater's window, whose only button did nothing. Its messages are gone too, so MainModel.SayIfUpdateFailed has our own.
-    public void InstallAfterExit()
+    /// <param name="byItself">Nobody pressed a button, so nothing at all that runs from the folder may be ended.</param>
+    public void InstallAfterExit(bool withWindow, bool byItself = false)
     {
-        StopIfInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared);
-        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true);
+        StopIfInUse(Path.Combine(Folder, "cli"), ConsoleHelper.Shared);
+        if (byItself && OthersRun(Folder)) throw new StillRunsException("OmniGraft");
+        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true, withWindow ? null : [Options.WithoutWindow]);
+    }
+
+    /// Where the program is. Only tests have another one.
+    internal string Folder { get; init; } = AppContext.BaseDirectory;
+
+    /// Whether another program from this folder runs, such as the demo or an OmniGraft with a folder of accounts of its own. The omnigraft command is looked at apart, as some of those end when asked.
+    internal static bool OthersRun(string folder)
+    {
+        var start = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        var command = Path.Combine(start, "cli", ShortCommands.Itself + ".exe");
+        var found = false;
+        foreach (var process in Process.GetProcesses())
+            using (process)
+            {
+                if (found || process.Id == Environment.ProcessId || ProcessFile.Of(process) is not { } file) continue;
+                found = file.Length == 0 ? CountsByName(process) : file.StartsWith(start, StringComparison.OrdinalIgnoreCase) && !file.Equals(command, StringComparison.OrdinalIgnoreCase);
+            }
+        return found;
+    }
+
+    /// Windows says nothing about one that runs as administrator, nor about that of somebody else who is signed in to this PC, which has an installation of its own.
+    private static bool CountsByName(Process process)
+    {
+        try { using var own = Process.GetCurrentProcess(); return CountsByName(process.ProcessName, process.SessionId, own.SessionId); }
+        // It has ended.
+        catch (InvalidOperationException) { return false; }
+    }
+    internal static bool CountsByName(string name, int session, int own) => name == "OmniGraft" && session == own;
+
+    /// Whether anything runs that installing would end, also what ends when asked. Only looks: nothing of it is asked to end.
+    internal bool IsInUse(string folder, ConsoleHelper? helper)
+    {
+        using var rests = helper?.Rest();
+        // Our own helper needs a moment to be gone.
+        for (var wait = 0; wait < 10 && WordInUse(folder) is not null; wait++) Thread.Sleep(100);
+        return WordInUse(folder) is not null;
     }
 
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.

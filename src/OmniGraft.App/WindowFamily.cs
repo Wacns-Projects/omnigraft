@@ -26,6 +26,24 @@ internal static class WindowFamily
     /// Those that can be seen, without the first one. Not lists and tips, which have no title bar and go away by themselves.
     public static IReadOnlyList<nint> Others(nint family) => [.. Seen().Where(w => w != family && HasTitle(w) && Has(family, w))];
 
+    /// Whether a restart would take a window from the person, wherever it is now: also a dialog or a page that was put away with the window it belongs to.
+    public static bool AnyOpen(Window main, Window panel) => All().Any(handle => (HwndSource.FromHwnd(handle)?.RootVisual as Window) switch
+    {
+        null => HasTitle(handle) && (IsWindowVisible(handle) || IsPutAway(handle)),
+        // These are only hidden when they are closed, and kept for the next time.
+        var its when its == main || its == panel || its is DictationBar => its.IsVisible,
+        // Limits that stay on screen come back by themselves, so they count only while they are used.
+        var limits when limits is MiniWindow or EdgeWindow => limits.IsVisible && (limits.IsMouseOver || limits.IsKeyboardFocusWithin),
+        var its => its.IsLoaded,
+    });
+
+    /// A question of Windows that was hidden with the window that waits for its answer.
+    private static bool IsPutAway(nint window)
+    {
+        var name = new char[16];
+        return GetWindow(window, 4) is not 0 and var owner && !IsWindowEnabled(owner) && new string(name, 0, GetClassName(window, name, name.Length)) == "#32770";
+    }
+
     public static bool CanBeUsed(nint window) => IsWindowEnabled(window);
     public static nint InFront() => GetForegroundWindow();
     public static void Bring(nint window) { Lift(window); SetActiveWindow(window); SetForegroundWindow(window); }
@@ -170,6 +188,7 @@ internal static class WindowFamily
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll")] private static extern int GetWindowLong(nint window, int what);
     [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")] private static extern int GetClassName(nint window, [Out] char[] name, int most);
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int how);
     [DllImport("user32.dll")] private static extern nint GetWindow(nint window, uint which);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();

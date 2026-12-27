@@ -19,16 +19,19 @@ internal partial class SettingsPage
         (copied, hasCopied) = ("", false);
         try
         {
-            inTheWay = await model.ItselfShortAsync() switch
+            var look = await model.ItselfShortAsync();
+            ShowWord(look);
+            inTheWay = look switch
             {
                 // Somebody put it there without us, as an installer does.
                 { Word: "", Elsewhere: not null } or { Word.Length: > 0, Elsewhere: null, IsFound: true } => "",
                 { Elsewhere: { } other } => $"Terminals find another omnigraft: {other}. Tab asks that one, so it may offer something else or nothing. Take it out of your PATH if you don’t need it.",
-                _ => "Terminals don’t find omnigraft yet. Add it first: open the menu of an account you added and choose “Short command and project folders…”.",
+                { CanAdd: true } => "Terminals don’t find omnigraft yet. Turn on “Type omnigraft in every terminal” first.",
+                _ => "Terminals don’t find omnigraft.",
             };
         }
         // Where the word is added says what is wrong.
-        catch (Exception) { inTheWay = ""; }
+        catch (Exception e) { inTheWay = ""; ShowNoWord(Problem.Describe(e, "Whether terminals find omnigraft couldn’t be read.")); }
         ShowTabState();
     }
 

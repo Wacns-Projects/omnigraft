@@ -32,6 +32,9 @@ internal partial class MainWindow
         Updates.PreviewKeyDown += (_, e) => { if (e.IsRepeat && e.Key is Key.Enter or Key.Space) e.Handled = true; };
     }
 
+    /// Whether somebody who uses this window has the update before their eyes.
+    internal bool ShowsUpdate(nint front) => WindowFamily.Has(WindowFamily.Handle(this), front) && Updates.IsVisible && WindowState != WindowState.Minimized && model.UpdateWaits;
+
     private (bool, bool, bool, bool, string) Pressable => (model.CanCancelDownload, model.OffersInstall, model.UpdateIsReady, model.HasSkipped, model.SkipName);
 
     /// Every press goes through here, by mouse, by key or by a screen reader.

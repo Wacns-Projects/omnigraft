@@ -47,6 +47,8 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
     private bool Comes(HeldNotice held) => held.App is not { } app || !settings.MutedApps.Contains(app);
     private IEnumerable<HeldNotice> Coming => settings.Held.Concat(brief).Where(Comes);
     public int Count => Coming.Count();
+    /// Some are only in memory, so a restart would lose them.
+    public bool HoldsBriefly => brief.Any(Comes);
     public int CountInFront => Coming.Count(h => h.InFront);
     /// Whether the person is using a window of OmniGraft. Only asked for notifications about limits, which can be seen there.
     public Func<bool> IsInFront { get; init; } = () => false;

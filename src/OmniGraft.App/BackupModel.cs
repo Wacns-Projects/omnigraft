@@ -50,6 +50,8 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
         try { running.Wait(most); } catch (AggregateException) { }
     }
 
+    /// Saves, puts back, resets or erases now, or is about to start OmniGraft again.
+    public bool IsAtWork => isBusy || IsErasing || HoldsChecks || restarts;
     public bool IsFree => !isBusy && Waits.Length == 0;
     /// Why the buttons are off, for the card and for a screen reader.
     public string Waits => isBusy ? "" : waitsFor();

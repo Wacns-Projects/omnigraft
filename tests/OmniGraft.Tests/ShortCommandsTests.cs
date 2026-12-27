@@ -11,8 +11,9 @@ internal sealed class MadeUpPath : IUserPath
     public (string Text, bool Expands)? Value { get; set; }
     public string Machine { get; set; } = "";
     public int Writes { get; private set; }
+    public bool Fails { get; set; }
     public (string Text, bool Expands)? Read() => Value;
-    public void Write((string Text, bool Expands)? value) => (Value, Writes) = (value, Writes + 1);
+    public void Write((string Text, bool Expands)? value) => (Value, Writes) = Fails ? throw new UnauthorizedAccessException() : (value, Writes + 1);
     public string Searched => Machine + ";" + Value?.Text;
 }
 

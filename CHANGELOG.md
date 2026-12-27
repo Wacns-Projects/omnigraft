@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.23
+
+- Updates can install by themselves, when no window of OmniGraft has been open for 5 minutes and nothing would be cut off. OmniGraft then comes back by the clock, without a window. This is off until you turn it on under **Settings > Windows and updates**.
+- Each version is tried once by itself. If it can't be installed, a notification says so and it waits for you.
+- The notification about a new version has buttons to install it or to be asked again tomorrow, and shows the progress of a download, which can be cancelled. It stays away while the window in front shows the update.
+- A small dot on the icon by the clock says that an update waits. Letters and numbers there make room for it.
+- `omnigraft` can be typed in every new terminal right after installing. For this the installer adds one folder at the end of your PATH, and OmniGraft says so. Once you take it away, no update or installation adds it again.
+- A switch takes the command away or adds it again: **Settings > Windows and updates > Type omnigraft in every terminal**.
+
 ## 0.7.22
 
 - Fixed: when Claude refused to report limits, OmniGraft asked again after two minutes, and Claude then said it got too many checks. A refused account is now asked again after 30 minutes, or when you choose **Refresh**.
