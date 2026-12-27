@@ -40,6 +40,25 @@ public sealed class StartOptionsTests : IDisposable
         return text.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
     }
 
+    /// Only what begins with a line is an option. The second letter of a value says nothing.
+    [Theory]
+    [InlineData(Provider.Grok, "-m grok")]
+    [InlineData(Provider.Grok, "--model grok-code --cwd src")]
+    [InlineData(Provider.Grok, "--rules ask")]
+    [InlineData(Provider.Kimi, "--add-dir src")]
+    [InlineData(Provider.Kimi, "-m ACE")]
+    [InlineData(Provider.Kimi, "-m by")]
+    public void The_value_of_an_option_is_not_taken_for_a_short_option(Provider app, string text)
+    {
+        var its = StartOptions.Of(app, text);
+        Assert.Null(its.Problem);
+        Assert.Null(its.Warning);
+        Assert.Equal(text.Split(' '), its.Arguments);
+        // The short ones themselves are still recognised.
+        Assert.Contains("chooses a conversation", StartOptions.Of(app, "-r").Problem);
+        Assert.Contains("chooses a conversation", StartOptions.Of(app, text + " -c").Problem);
+    }
+
     [Fact]
     public void WhatIsTypedReachesTheCommandAsItIs()
     {

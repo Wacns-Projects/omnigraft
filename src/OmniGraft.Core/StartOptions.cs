@@ -72,9 +72,11 @@ public sealed record StartOptions(IReadOnlyList<string> Arguments, string? Probl
     private static string Long(Provider app, string name) => name.StartsWith("--", StringComparison.Ordinal) ? name.ToLowerInvariant()
         // For agy one line and two mean the same, and letters are never put together.
         : app == Provider.Antigravity && name.Length > 2 && name[0] == '-' ? "-" + name.ToLowerInvariant()
-        : app == Provider.Kimi && name.Length > 1 ? name[1] switch { 'S' or 'r' => "--resume", 'c' or 'C' => "--continue", 'y' => "--yolo", _ => name }
-        : app == Provider.Grok && name.Length > 1 ? name[1] switch { 'r' => "--resume", 'c' => "--continue", 's' => "--session-id", _ => name }
-        : app != Provider.ChatGpt || name.Length < 2 || name[0] != '-' ? name : name[1] switch { 's' => "--sandbox", 'a' => "--ask-for-approval", 'c' => "--config", 'p' => "--profile", _ => name };
+        // The value of an option comes here too, as a word of its own.
+        : name.Length < 2 || name[0] != '-' ? name
+        : app == Provider.Kimi ? name[1] switch { 'S' or 'r' => "--resume", 'c' or 'C' => "--continue", 'y' => "--yolo", _ => name }
+        : app == Provider.Grok ? name[1] switch { 'r' => "--resume", 'c' => "--continue", 's' => "--session-id", _ => name }
+        : app != Provider.ChatGpt ? name : name[1] switch { 's' => "--sandbox", 'a' => "--ask-for-approval", 'c' => "--config", 'p' => "--profile", _ => name };
 
     private static bool PicksConversation(Provider app, string name) => Conversations.Contains(Long(app, name)) || app == Provider.Kimi && Long(app, name) == "--session"
         // Claude Code takes several letters behind one line, such as -pc.
