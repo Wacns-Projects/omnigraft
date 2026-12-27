@@ -22,6 +22,8 @@ Only the latest version gets security fixes.
 
 ## What OmniGraft connects to
 
+**Settings > Windows and updates > Stay offline** stops all of this. A test looks through the compiled code, so that no connection can be added past that switch.
+
 - `api.anthropic.com`, to read Claude's limits with the access token Claude saved. No other address gets it.
 - GitHub, to look for and download new versions. You can turn that off in **Settings**.
 - `status.claude.com` and `status.openai.com`, public pages that tell of faults of the services. No sign-in and nothing about you or your accounts
@@ -52,6 +54,8 @@ have been made from one before 0.6.1, is given as a number until you rename the 
 
 **Settings > Notifications > Program…** starts a program you chose, with your rights. It can be chosen only there, but it is kept in
 `.omnigraft\settings.json`, which a program running as your Windows user could change.
+
+The password of **your own proxy** is encrypted for your Windows user too, together with the address it is for. It goes only to that proxy, and the way there isn't encrypted with an `http://` or `socks5://` address.
 
 **Terminal options…** of an account can hold variables. Their values are encrypted for your Windows user, which keeps them out of copies and backups, but not from a program running as
 that user. The command gets them, and so does everything it starts. Options you type there can turn off the questions or the sandbox of Claude Code or Codex. OmniGraft offers

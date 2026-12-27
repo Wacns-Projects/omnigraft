@@ -53,7 +53,7 @@ internal partial class SettingsPage : AppPage
         Closed += (_, _) => Keep();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { ShowTrayChoices(); ShowScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); _ = LookForOmniGraftAsync(); return; }
+            if (IsVisible) { model.ForgetStartAnswers(); ShowTrayChoices(); ShowScreens(); model.LookAtStart(); _ = model.LookForCommandAsync(); _ = model.LookAtSoundAsync(); _ = model.LookForTerminalsAsync(); _ = LookForOmniGraftAsync(); return; }
             Keep();
         };
         // The person comes back from the settings of Windows. Nobody tells what was changed there.
@@ -125,6 +125,10 @@ internal partial class SettingsPage : AppPage
         else if (CategoryList.ItemContainerGenerator.ContainerFromItem(chosen) is ListBoxItem item) item.Focus();
         else CategoryList.Focus();
     }
+
+    /// Asks first, and quits. Set by the window that knows how.
+    internal Action<Window>? Quit { get; init; }
+    private void AskToQuit(object sender, RoutedEventArgs e) => Quit?.Invoke(Host);
 
     private void GoToAgents(object sender, RoutedEventArgs e) => GoTo(Agents);
     private void GoToConversations(object sender, RoutedEventArgs e) => GoTo(Conversations);
@@ -247,9 +251,18 @@ internal partial class SettingsPage : AppPage
     }
 
     /// The next step of a finding in the health check.
+    private void ShowInternet()
+    {
+        GoTo(WindowsAndUpdates);
+        UpdateLayout();
+        InternetPart.BringIntoView();
+        InternetPart.OfflineSwitch.Focus();
+    }
+
     private void Lead(HealthPlace to)
     {
         if (to == HealthPlace.Storage) GoTo(Storage);
+        else if (to == HealthPlace.Internet) ShowInternet();
         else ShowCommands(this, new());
     }
 }

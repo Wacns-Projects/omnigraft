@@ -63,6 +63,27 @@ public sealed partial class HiddenNamesTests
         return Task.CompletedTask;
     });
 
+    /// Nobody chose to hide the emails, they only are hidden for now.
+    [Fact]
+    public Task Showing_names_by_hand_saves_nothing_about_emails() => WithUnread("""{ "HideNames": true, "HideEmails": false }""", (model, folder) =>
+    {
+        model.HideNames = false;
+        model.SaveSettings();
+        Assert.Equal((true, false, false), (model.HidesEmails, Settings.Load(folder).HideNames, Settings.Load(folder).HideEmails));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public Task What_is_turned_off_while_nobody_knows_is_saved_as_off() => WithUnread("""{ "CheckForUpdates": true, "DownloadUpdates": true, "Offline": false }""", (model, folder) =>
+    {
+        model.LooksForUpdates = Settings.OnlyWhenAsked;
+        model.DownloadsUpdates = false;
+        model.StaysOffline = true;
+        var saved = Settings.Load(folder);
+        Assert.Equal((false, false, true), (saved.CheckForUpdates, saved.DownloadUpdates, saved.Offline));
+        return Task.CompletedTask;
+    });
+
     [Fact]
     public Task Only_emails_chosen_by_hand_is_saved() => WithUnread("{ }", (model, folder) =>
     {

@@ -15,6 +15,8 @@ internal partial class DictationBox : UserControl
         InitializeComponent();
         // The key may be free by now.
         IsVisibleChanged += (_, _) => { if (!IsVisible) return; said = StateText.Text; (DataContext as Dictation)?.Renew(); };
+        // It goes with the words, and would take the keyboard along.
+        WordsLine.IsVisibleChanged += (_, _) => { if (IsVisible && !WordsLine.IsVisible && WordsButton.IsFocused) AppPage.GiveKeyboard(OnBox); };
     }
 
     private void Said(object? sender, DataTransferEventArgs e)
@@ -32,6 +34,12 @@ internal partial class DictationBox : UserControl
         if (its.TakeKey()) return;
         AppPage.GiveKeyboard(TakeKeyButton);
         MainWindow.Announce(KeyText);
+    }
+
+    private void CopyWords(object sender, RoutedEventArgs e)
+    {
+        ((Dictation)DataContext).CopyWords();
+        MainWindow.Announce(WordsText);
     }
 
     private async void ChangeModel(object sender, RoutedEventArgs e)

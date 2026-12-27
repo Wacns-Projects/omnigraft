@@ -28,7 +28,7 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel>
-    <local:SettingCard Heading="Health check" Note="{x:Static local:HealthBox.Asks}">
+    <local:SettingCard Heading="Health check" Note="{Binding Asks, Mode=OneWay}">
       <local:SettingLine x:Name="CheckLine" Text="_Check for problems" Note="{Binding Status}" NoteIsMessage="{Binding HasNews}" Words="health doctor diagnose repair fix broken internet connection proxy offline clock api key environment variable not working error">
         <Button x:Name="CheckButton" Content="{Binding Button}" Click="CheckOrStop" MinWidth="104" AutomationProperties.Name="{Binding ButtonSpoken}" />
       </local:SettingLine>

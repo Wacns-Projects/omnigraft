@@ -61,7 +61,7 @@ internal sealed partial class Settings
     internal static Settings Unread(string root, bool isDamaged)
     {
         var its = new Settings { unread = root, wasDamaged = isDamaged };
-        its.onlyForNow.UnionWith([nameof(HideNames), nameof(HideEmails), nameof(CheckForUpdates), nameof(UpdatesEvery), nameof(DownloadUpdates)]);
+        its.onlyForNow.UnionWith([nameof(HideNames), nameof(HideEmails), nameof(CheckForUpdates), nameof(UpdatesEvery), nameof(DownloadUpdates), nameof(InstallUpdates), nameof(Offline)]);
         its.before = its.Now();
         return its;
     }
@@ -85,7 +85,7 @@ internal sealed partial class Settings
                 (before, wasDamaged, choseLog) = (Now(), false, false);
                 return;
             }
-            Files.WriteAtomic(PathIn(root), Now().ToJsonString(Json));
+            Files.WriteAtomic(PathIn(root), WithOffline(Now()).ToJsonString(Json));
             (unread, wasDamaged, choseLog, knowsLog) = (null, false, false, false);
         }
     }

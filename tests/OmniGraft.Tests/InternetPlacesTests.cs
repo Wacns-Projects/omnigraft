@@ -1,0 +1,37 @@
+using OmniGraft.AppTests;
+using OmniGraft.Core;
+using Xunit;
+
+namespace OmniGraft.Tests;
+
+/// Whoever adds a connection has to come through Internet, and whoever starts a program has to say here for whom. The same for the app is in OfflineTests.
+public sealed class InternetPlacesTests
+{
+    private static readonly System.Reflection.Assembly Core = typeof(Internet).Assembly;
+
+    [Fact]
+    public void Only_one_place_makes_connections_and_every_client_goes_through_it()
+    {
+        Assert.All(Connections.OfItself(Core), c => Assert.StartsWith("Internet.", c));
+        var (all, stoppable) = Connections.Clients(Core);
+        Assert.Equal(["HealthSources.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
+        Assert.Equal(all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")), stoppable);
+        Assert.Empty(Connections.OfItself(typeof(WatchView).Assembly));
+        Assert.Empty(Connections.Clients(typeof(WatchView).Assembly).All);
+    }
+
+    [Fact]
+    public void Every_use_has_a_line_for_the_person() =>
+        Assert.Equal(Enum.GetValues<InternetUse>(), Internet.Places.Select(p => p.Use));
+
+    /// The commands of the apps connect by themselves. Those that read limits are asked by ReadAsync only, which refuses while offline. All others do what the person just asked for.
+    [Fact]
+    public void Every_program_that_is_started_is_known()
+    {
+        // Accounts and terminals that the person opens, the version of a command, their own program for limits, and Linux on this PC. Only the sixth is for something that OmniGraft reads by itself.
+        Assert.Equal("Commands.Ask, ConsoleHelper.Start, Launcher.Leave, Launcher.Start, LimitCommand.RunAsync, Usage.WithCommandAsync, Wsl.Ask", string.Join(", ", Connections.Starts(Core)));
+        // The first two read limits. The others send a message, move a conversation or sign in, which the person asked for.
+        Assert.Equal("Usage.AskAntigravityAsync, Usage.AskCodexAsync, Usage.RunCodexAsync, Usage.SignInToCodexAsync, Usage.WithCodexAsync", string.Join(", ", Connections.Uses(Core, "WithCommandAsync")));
+        Assert.Empty(Connections.Starts(typeof(WatchView).Assembly));
+    }
+}

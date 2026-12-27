@@ -21,6 +21,8 @@ internal sealed partial class FakeBackend
     public Func<Action<int>, CancellationToken, Task<HealthResult>> CheckingHealth { get; set; } = (_, _) => Task.FromResult(new HealthResult([], 8, 8));
     public Task<HealthResult> CheckHealthAsync(Action<int> done, Action<Exception> failed, CancellationToken cancel) => CheckingHealth(done, cancel);
     public void ShowHealthPlace(HealthPlace place, string? file) => Note(file is null ? $"{place}" : $"{place} {file}");
+    public Func<Task<HealthFinding>> Testing { get; set; } = () => Task.FromResult(new HealthFinding(HealthLevel.Fine, "The internet connection works", "a.example answered."));
+    public Task<HealthFinding> TestConnectionAsync(CancellationToken cancel) => Testing();
     public List<LogEntry> Logged { get; } = [];
     public void Log(LogEntry entry) { lock (Logged) Logged.Add(entry); }
     public int LogRound { get; set; }

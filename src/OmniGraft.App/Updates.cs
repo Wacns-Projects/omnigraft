@@ -29,7 +29,7 @@ internal sealed class NoConnectionException(string message) : GraftException(mes
 internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null, IUpdateSource? source = null)
 {
     public const string Project = "https://github.com/Wacns-Projects/omnigraft";
-    private readonly Lazy<UpdateManager> manager = new(() => new(source ?? new GithubSource(Project, null, prerelease: false), null, locator));
+    private readonly Lazy<UpdateManager> manager = new(() => new(source ?? new GithubSource(Project, null, prerelease: false, new UpdateDownloads()), null, locator));
     private UpdateInfo? found;
 
     public bool IsInstalled => manager.Value.IsInstalled;
@@ -39,20 +39,21 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     {
         if (!IsInstalled)
             throw new GraftException($"This copy wasn't installed, so it can't update itself. New versions are at {Project}/releases.");
+        if (Internet.Choice().Refusal is { } why) throw new NoConnectionException(why);
         try { found = await manager.Value.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromMinutes(1)); }
         catch (Exception e) when (IsGone(e)) { throw new GraftException("GitHub has no list of versions at the moment. Try again later."); }
         catch (Exception e) when (IsConnection(e)) { throw new NoConnectionException("GitHub couldn't be reached to check for updates. Try again later."); }
         return found?.TargetFullRelease.Version.ToString();
     }
 
-    private static readonly HttpClient web = new() { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 1 << 20, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
+    private static readonly HttpClient web = new(Internet.Handler(InternetUse.Updates, redirects: true)) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 1 << 20, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
 
     /// The newest published version, from the small file that every release has. Unlike FindAsync this doesn't count towards
     /// the few questions GitHub answers in an hour, so it can be asked often. Null when there is no answer to go by.
     public static async Task<string?> NewestAsync()
     {
         try { return Newest(await web.GetStringAsync($"{Project}/releases/latest/download/releases.win.json")); }
-        catch (Exception e) when (IsConnection(e) || e is TaskCanceledException) { return null; }
+        catch (Exception e) when (IsConnection(e) || e is TaskCanceledException or OfflineException) { return null; }
     }
 
     internal static string? Newest(string file)

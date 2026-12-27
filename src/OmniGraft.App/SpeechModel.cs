@@ -59,7 +59,7 @@ internal sealed class SpeechModels(string folder, HttpMessageHandler? web = null
         using var quiet = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         try
         {
-            using var client = new HttpClient(web ?? new SocketsHttpHandler(), disposeHandler: web is null) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
+            using var client = new HttpClient(web ?? Internet.Handler(InternetUse.Speech, redirects: true), disposeHandler: web is null) { Timeout = Timeout.InfiniteTimeSpan, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
             quiet.CancelAfter(Silence);
             using var answer = await client.GetAsync(model.Address, HttpCompletionOption.ResponseHeadersRead, quiet.Token);
             answer.EnsureSuccessStatusCode();

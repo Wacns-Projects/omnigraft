@@ -95,14 +95,14 @@ internal sealed partial class Settings
     public bool ReopenAfterUpdate { get; set; } = true;
     /// Reads the makers' public status pages.
     public bool ShowFaults { get; set; } = true;
-    public bool CheckForUpdates { get => field && !IsOnlyForNow(); set { if (value != CheckForUpdates) { field = value; Choose(); } } } = true;
-    public bool DownloadUpdates { get => field && !IsOnlyForNow(); set { if (value != DownloadUpdates) { field = value; Choose(); } } } = true;
+    public bool CheckForUpdates { get => field && !IsOnlyForNow(); set { field = value; Choose(); } } = true;
+    public bool DownloadUpdates { get => field && !IsOnlyForNow(); set { field = value; Choose(); } } = true;
     /// Off until the person wants it: the installer isn't signed, and OmniGraft restarts for it.
-    public bool InstallUpdates { get => field && !IsOnlyForNow(); set { if (value != InstallUpdates) { field = value; Choose(); } } }
+    public bool InstallUpdates { get => field && !IsOnlyForNow(); set { field = value; Choose(); } }
     public const int OnlyWhenAsked = -1;
     /// Days between two checks for a new version. 0 is at each start and every few minutes. Whether there are any at all is CheckForUpdates.
     public static readonly int[] UpdateChoices = [0, 1, 7];
-    public int UpdatesEvery { get; set; }
+    public int UpdatesEvery { get; set { field = value; Choose(); } }
     /// When GitHub answered last.
     public DateTimeOffset? UpdatesChecked { get; set; }
     /// The newer version of that answer, unless it was skipped. It is offered at each start without asking anybody, until it is installed. "" for none.
@@ -154,9 +154,9 @@ internal sealed partial class Settings
     /// Shows how long until a reset instead of its time.
     public bool ShowCountdown { get; set; }
     public bool ShowPace { get; set; } = true;
-    public bool HideEmails { get => field || IsOnlyForNow(); set { if (value != HideEmails) { field = value; Choose(); } } }
+    public bool HideEmails { get => field || IsOnlyForNow(); set { field = value; Choose(); } }
     /// The names of the accounts too, with their tags and notes. Apart from the other, which is what to go back to, and which an older version knows.
-    public bool HideNames { get => field || IsOnlyForNow(); set { if (value != HideNames) { field = value; Choose(); } } }
+    public bool HideNames { get => field || IsOnlyForNow(); set { field = value; Choose(); } }
     /// Without this, there is no button for conversations, and none is opened.
     public bool ShowConversations { get; set; } = true;
     /// Keeps copies of conversations that Claude Code deletes soon.
@@ -200,6 +200,10 @@ internal sealed partial class Settings
     /// The window stays above others, or has no button in the taskbar.
     public bool WindowOnTop { get; set; }
     public bool OutOfTaskbar { get; set; }
+    /// No icon by the clock. The window then stays in the taskbar.
+    public bool HideTrayIcon { get; set; }
+    /// The features beside which the person answered whether OmniGraft should start with Windows, as StartFeature has them.
+    public List<string> StartAnswered { get; set; } = [];
     /// Alerts already shown: account and limit, with the reset time of that window.
     public Dictionary<string, DateTimeOffset?> Alerted { get; set; } = [];
 
@@ -231,6 +235,7 @@ internal sealed partial class Settings
                 if (saved[property.Name] is { } value) property.SetValue(settings, value.Deserialize(property.PropertyType, Json));
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException) { }
+        if (saved.ContainsKey(nameof(Offline)) && saved[nameof(Offline)] is null) settings.LeaveOffline();
         if (!AlertChoices.Contains(settings.AlertBelow)) settings.AlertBelow = 10;
         if (!RefreshChoices.Contains(settings.RefreshEvery)) settings.RefreshEvery = 10;
         if (!RedChoices.Contains(settings.RedBelow)) settings.RedBelow = 10;
@@ -242,6 +247,9 @@ internal sealed partial class Settings
         settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.TrayStyle)) settings.TrayStyle = TrayStyle.Number;
         settings.Installing ??= "";
+        settings.StartAnswered = (settings.StartAnswered ?? []).Where(f => f is { Length: > 0 }).Distinct().ToList();
+        if (!Enum.IsDefined(settings.ProxyUse)) settings.ProxyUse = ProxyUse.Windows;
+        (settings.ProxyAddress, settings.ProxyExcept, settings.ProxyUser, settings.ProxyPassword) = (settings.ProxyAddress ?? "", settings.ProxyExcept ?? "", settings.ProxyUser ?? "", settings.ProxyPassword ?? "");
         settings.QuietTried ??= "";
         settings.RemindOf ??= "";
         settings.Finished = (settings.Finished ?? []).Where(k => k is { Length: > 0 }).ToList();
@@ -299,7 +307,7 @@ internal sealed partial class Settings
         return settings;
     }
 
-    internal JsonObject ToJson() => (JsonObject)JsonSerializer.SerializeToNode(this, Json)!;
+    internal JsonObject ToJson() => WithOffline((JsonObject)JsonSerializer.SerializeToNode(this, Json)!);
 
     internal static string PathIn(string root) => Path.Combine(root, "settings.json");
 }

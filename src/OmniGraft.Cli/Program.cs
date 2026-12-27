@@ -920,7 +920,7 @@ static int Doctor(bool names) => DoctorView.Write(Console.Out, Checkup.AppsNow, 
     foreach (var e in failures) Log(new(LogEvent.CheckFailed, Error: e));
     Log(new(LogEvent.HealthChecked, Number: result.Of(HealthLevel.NeedsYou).Count));
     return result;
-}, names) ? 0 : 1;
+}, names, Internet.Choice()) ? 0 : 1;
 
 /// As much as the person chose in the window. A command makes no folder for it and waits only a moment.
 static void Log(LogEntry entry)

@@ -524,7 +524,7 @@ public sealed class McpTests : IDisposable
         faults = null;
         Assert.Contains("couldn't be read", (await Ask("get_service_faults", """{"app":"chatgpt"}""", tools)).Said.GetProperty("services")[0].GetProperty("problem").GetString());
         Assert.Equal(3, asked.Count);
-        foreach (var settings in new[] { """{"ShowFaults":false}""", "{" })
+        foreach (var settings in new[] { """{"ShowFaults":false}""", """{"Offline":true}""", "{" })
         {
             File.WriteAllText(Path.Combine(root, "settings.json"), settings);
             Assert.True((await Ask("get_service_faults")).Failed);

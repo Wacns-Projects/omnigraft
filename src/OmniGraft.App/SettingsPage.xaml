@@ -82,11 +82,11 @@
           <local:SettingCard Heading="Size, times and numbers">
             <local:SizeAndTimeBox x:Name="SizeAndTime" />
           </local:SettingCard>
-          <local:SettingCard Heading="By the clock">
-            <local:SettingLine Text="Icon by the cloc_k shows" Words="tray taskbar notification area system">
+          <local:SettingCard Heading="By the clock" Note="{Binding TrayCardNote, Mode=OneWay}">
+            <local:SettingLine Text="Icon by the cloc_k shows" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" Words="tray taskbar notification area system">
               <ComboBox x:Name="TrayChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TrayChoices, Mode=OneTime}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding TrayShows}" />
             </local:SettingLine>
-            <local:TrayIconBox x:Name="TrayIconBox" />
+            <local:TrayIconBox x:Name="TrayIconBox" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" />
             <local:PanelBox x:Name="PanelBox" />
             <local:UsageKeyBox x:Name="UsageKeyBox" DataContext="{Binding UsageKey}" />
           </local:SettingCard>
@@ -213,6 +213,9 @@
                 <ComboBoxItem Content="When I open OmniGraft"><ComboBoxItem.Tag><sys:Int32>-1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Only when I choose Refresh"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
+              <local:SettingLine.Below>
+                <TextBlock Text="{Binding OfflineNote, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding OfflineNote, Mode=OneWay, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Refresh o_pen accounts every 3 minutes" IsEnabled="{Binding RefreshesByTime}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding OpenOnesMoreOften}" />
@@ -225,6 +228,9 @@
           <local:SettingCard x:Name="FaultsCard" Heading="Faults of the services" Note="{Binding FaultsNote, Mode=OneTime}">
             <local:SettingLine Text="Show when Claude or ChatGPT reports a fault" Note="In the list of accounts, below the name of the app">
               <CheckBox x:Name="FaultsChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowFaults}" AutomationProperties.HelpText="{Binding Note, ElementName=FaultsCard}" />
+              <local:SettingLine.Below>
+                <TextBlock Text="{Binding OfflineNote, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding OfflineNote, Mode=OneWay, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
         </local:SettingCategory>
@@ -237,6 +243,9 @@
                 <ComboBoxItem Content="Below 10% left"><ComboBoxItem.Tag><sys:Int32>10</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Below 20% left"><ComboBoxItem.Tag><sys:Int32>20</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
+              <local:SettingLine.Below>
+                <local:StartOfferBox DataContext="{Binding StartForLimits}" />
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Levels for each account" Note="Several levels, and others for 5-hour and weekly limits">
               <Button Content="Levels…" Click="ShowLevels" AutomationProperties.Name="Levels for each account and kind of limit" />
@@ -342,7 +351,10 @@
                          Note="Claude Code deletes conversations that were not used for 30 days, or as long as its settings say. Copies are plain text in OmniGraft’s folder.">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepOldChats}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="KeepState" Text="{Binding KeepState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
+                <StackPanel>
+                  <TextBlock x:Name="KeepState" Text="{Binding KeepState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
+                  <local:StartOfferBox DataContext="{Binding StartForCopies}" />
+                </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
@@ -369,6 +381,9 @@
             </local:SettingLine>
             <local:SettingLine Text="Tell me when an agent has finished" IsEnabled="{Binding ShowConversations}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding AlertWhenAgentIsDone}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
+              <local:SettingLine.Below>
+                <local:StartOfferBox DataContext="{Binding StartForAgents}" />
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Sound for agents" IsEnabled="{Binding AlertsAboutAgents}" Control="{Binding ElementName=SoundChoice}">
               <WrapPanel Margin="0,0,-8,0">
@@ -380,8 +395,12 @@
                          Note="Red while an agent waits for you, green when one has finished">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding MarkAgents}" />
             </local:SettingLine>
-            <local:SettingLine Text="Name the conversation on screen at the icon by the clock" IsEnabled="{Binding ShowConversations}">
-              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding NameOnScreen}" AutomationProperties.HelpText="{Binding Note, ElementName=AgentsHeading}" />
+            <local:SettingLine Text="Name the conversation on screen at the icon by the clock" Note="{Binding OnScreenNote, Mode=OneWay}" IsEnabled="{Binding CanNameOnScreen, Mode=OneWay}">
+              <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding NameOnScreen}">
+                <AutomationProperties.HelpText>
+                  <MultiBinding StringFormat="{}{0} {1}"><Binding Path="OnScreenNote" Mode="OneWay" /><Binding Path="Note" ElementName="AgentsHeading" /></MultiBinding>
+                </AutomationProperties.HelpText>
+              </CheckBox>
             </local:SettingLine>
           </local:SettingCard>
           <local:SettingCard Heading="Warnings">
@@ -467,10 +486,10 @@
                 </StackPanel>
               </local:SettingLine.Below>
             </local:SettingLine>
-            <local:SettingLine Text="Show when Windows starts it" Words="autostart startup hidden minimized" IsEnabled="{Binding StartsWithWindows}">
+            <local:SettingLine Text="When Windows starts OmniGraft" Note="{Binding StartNote, Mode=OneWay}" Words="autostart startup hidden minimized" IsEnabled="{Binding StartsWithWindows}">
               <ComboBox x:Name="StartChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ShowAtSignIn}">
-                <ComboBoxItem Content="Only the icon by the clock"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
-                <ComboBoxItem Content="The window"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Don’t open the window"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Open the window"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
             </local:SettingLine>
           </local:SettingCard>
@@ -478,19 +497,25 @@
             <local:SettingLine x:Name="OpenOnLine" Text="Screen the window opens on" Words="monitor display second position where start" Note="From the next time it opens. Pages in a window of their own open where they were last.">
               <ComboBox x:Name="OpenOnChoice" Style="{StaticResource Choice}" DisplayMemberPath="Value" SelectedItem="{Binding OpenOn}" />
             </local:SettingLine>
-            <local:SettingLine Text="_When I close the window" Words="x exit quit minimize tray background hide">
+            <local:SettingLine Text="Show the icon by the clock" Note="{Binding TrayIconNote, Mode=OneWay}" Words="tray notification area hide remove taskbar quit exit">
+              <CheckBox x:Name="IconChoice" Style="{StaticResource Switch}" IsChecked="{Binding ShowsTrayIcon}" />
+              <local:SettingLine.Below>
+                <Button x:Name="QuitButton" Content="_Quit OmniGraft" Click="AskToQuit" HorizontalAlignment="Left" Margin="0,8,0,4" Visibility="{Binding OffersQuit, Mode=OneWay, Converter={StaticResource Shown}}" />
+              </local:SettingLine.Below>
+            </local:SettingLine>
+            <local:SettingLine Text="_When I close the window" Note="{Binding CloseNote, Mode=OneWay}" Words="x exit quit minimize tray background hide">
               <ComboBox x:Name="CloseChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding QuitOnClose}">
-                <ComboBoxItem Content="Keep running by the clock"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="Keep OmniGraft running"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Quit OmniGraft"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
             </local:SettingLine>
             <local:SettingLine Text="Keep the window above others" Note="Also conversations and pages that are open in a window of their own. An app that you open from here comes up behind them." Words="always on top topmost float pin front">
               <CheckBox x:Name="OnTopChoice" Style="{StaticResource Switch}" IsChecked="{Binding WindowOnTop}" />
             </local:SettingLine>
-            <local:SettingLine Text="Leave the window out of the taskbar" Note="The icon by the clock brings it back. Minimizing then hides it as well." Words="button hide tray minimize">
+            <local:SettingLine Text="Leave the window out of the taskbar" Note="{Binding OutNote, Mode=OneWay}" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" Words="button hide tray minimize">
               <CheckBox x:Name="OutChoice" Style="{StaticResource Switch}" IsChecked="{Binding OutOfTaskbar}" />
             </local:SettingLine>
-            <local:SettingLine Text="A _click on the icon by the clock opens" Note="A right click always opens its menu" Words="tray taskbar notification area">
+            <local:SettingLine Text="A _click on the icon by the clock opens" Note="A right click always opens its menu" IsEnabled="{Binding ShowsTrayIcon, Mode=OneWay}" Words="tray taskbar notification area">
               <ComboBox x:Name="ClickChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding ClickOpensWindow}">
                 <ComboBoxItem Content="The panel with your limits"><ComboBoxItem.Tag><sys:Boolean>False</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="The window"><ComboBoxItem.Tag><sys:Boolean>True</sys:Boolean></ComboBoxItem.Tag></ComboBoxItem>
@@ -503,6 +528,7 @@
               <Button x:Name="KeysButton" Content="See and change…" Click="ShowKeys" AutomationProperties.Name="See and change the keyboard shortcuts" />
             </local:SettingLine>
           </local:SettingCard>
+          <local:InternetBox x:Name="InternetPart" />
           <local:SettingCard Heading="Updates of OmniGraft">
             <local:SettingLine Text="Check for _updates" Note="Every 15 minutes also checks at each start." Words="new version automatically how often interval daily weekly never frequency">
               <ComboBox x:Name="UpdateChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding LooksForUpdates}">
@@ -511,13 +537,16 @@
                 <ComboBoxItem Content="Once a week"><ComboBoxItem.Tag><sys:Int32>7</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="Only when I ask"><ComboBoxItem.Tag><sys:Int32>-1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
               </ComboBox>
+              <local:SettingLine.Below>
+                <TextBlock Text="{Binding OfflineNoteHere, Mode=OneWay}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding OfflineNoteHere, Mode=OneWay, Converter={StaticResource HasText}}" />
+              </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Download updates by itself"
                          Note="And only ask to restart. Not on a metered connection.">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding DownloadsUpdates}" />
             </local:SettingLine>
             <local:SettingLine x:Name="InstallLine" Text="_Install updates by itself" Words="automatic silent quiet background restart unattended" IsEnabled="{Binding CanInstallByItself}"
-                         Note="When no window of OmniGraft has been open for 5 minutes and nothing is running that it would cut off. OmniGraft restarts for it, and only its icon by the clock comes back. It needs the two choices above.">
+                         Note="{Binding InstallNote}">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding InstallsUpdates}" />
             </local:SettingLine>
           </local:SettingCard>

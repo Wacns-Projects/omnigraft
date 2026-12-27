@@ -151,7 +151,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         isDamaged = false;
         try { return Settings.From(Settings.Read(store.Root, waits)); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
-        catch (JsonException) { isDamaged = true; return new(); }
+        catch (JsonException) { isDamaged = true; var its = new Settings(); its.LeaveOffline(); return its; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{SettingsName} can’t be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
     }
 
@@ -475,7 +475,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             var plan = next.Accounts ? store.LookAtRestore(backup!.Accounts!) : null;
             var isDamaged = false;
             if (next.Settings) SettingsNow(out isDamaged);
-            var text = next.Settings && !isDamaged ? Files.ReadIfThere(Settings.PathIn(store.Root)) : null;
+            var text = next.Settings && !isDamaged ? Settings.WithoutPassword(Files.ReadIfThere(Settings.PathIn(store.Root))) : null;
             before = new(next.Id, next.Kind, now(), false, next.Settings && !isDamaged ? text ?? "{}" : null,
                 was is null ? null : BackupFile.ToOwnJson(was), next.Accounts ? [.. backup!.Accounts!.Where(a => !a.IsDefault).Select(a => a.Id)] : [])
             {

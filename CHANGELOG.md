@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.24
+
+- **Stay offline**: one switch under Settings > Windows and updates > Internet stops all that OmniGraft itself asks the internet for. Each place says why nothing is read, and old figures stay. The download of an update goes on once you are online again.
+- **Your own proxy** for what OmniGraft reads itself, with exceptions, a name and a password, or no proxy at all. **Test** says beside the button whether the connection works, and which sites were asked without the proxy. The limits of ChatGPT and Antigravity are read by the commands of these apps, which don't use it.
+- **Hide the icon by the clock**: OmniGraft then stays in the taskbar when you close its window. The icon comes only for as long as a notification is shown, and **Quit OmniGraft** stands below the switch.
+- What works only while OmniGraft runs, such as alerts and daily backups, offers beside its own switch to start OmniGraft with Windows. It asks once for each.
+- While your settings can't be read, OmniGraft and the `omnigraft` command connect to nothing until they know whether they may. After a damaged file, that is when you choose it.
+- Ctrl+K can cancel dictation and copy the dictated words. While there are words to copy, **Settings > Dictation** has a button for it too.
+
 ## 0.7.23
 
 - Updates can install by themselves, when no window of OmniGraft has been open for 5 minutes and nothing would be cut off. OmniGraft then comes back by the clock, without a window. This is off until you turn it on under **Settings > Windows and updates**.

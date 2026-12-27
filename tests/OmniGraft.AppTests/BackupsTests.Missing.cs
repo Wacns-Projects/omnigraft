@@ -161,10 +161,21 @@ public sealed partial class BackupsTests
     {
         Readers readers = new();
         var began = new TaskCompletionSource();
-        var counts = Task.Run(() => readers.In(default, cancel => { began.SetResult(); cancel.WaitHandle.WaitOne(); cancel.ThrowIfCancellationRequested(); return 1; }));
+        var hasLeft = false;
+        var counts = Task.Run(() => readers.In(default, cancel =>
+        {
+            began.SetResult();
+            cancel.WaitHandle.WaitOne();
+            // It may need a moment to close its file.
+            Thread.Sleep(200);
+            Volatile.Write(ref hasLeft, true);
+            cancel.ThrowIfCancellationRequested();
+            return 1;
+        }));
         await began.Task;
         await Task.Run(readers.SendAway);
-        Assert.True(counts.IsCompleted);
+        // The task itself ends a little later than what it did.
+        Assert.True(Volatile.Read(ref hasLeft));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => counts);
         Assert.ThrowsAny<OperationCanceledException>(() => readers.In(default, _ => 1));
         Assert.Contains("erasing", Assert.Throws<GraftException>(() => readers.In(default, _ => 1, isAsked: true)).Message);

@@ -57,14 +57,15 @@ internal sealed partial class MainModel : Observable
         ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
         Groups = new(Enum.GetValues<Provider>().Select(p => new AppGroup(p) { Updates = p == Provider.Claude ? ClaudeUpdates : null }));
         Awake = new(backend, () => Counted, this.now, on => { if (on == Settings.AwakeForAgents) return; Settings.AwakeForAgents = on; SaveSettings(); }, quitting.Token);
-        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey };
+        Dictation = new(Settings.Dictation, SaveSettings) { IsForAnother = TakesDictationKey, WhyOffline = () => WhyOffline, HasIcon = () => ShowsTrayIcon };
         StartKeys();
         Asks = new(backend, () => Counted, () => ShowConversations, this.now, quitting.Token);
         AgentAlerts = new(backend, () => Counted, () => AgentWishes, quitting.Token) { IsAsking = Asks.IsAsking, MayAsk = Asks.MayAsk, WithAsked = Asks.WithAsked, Now = this.now, IsMuted = a => Mutes(a.Home.Provider), IsQuiet = () => Quiet.IsOn, UnseenBefore = Settings.Finished };
         AgentAlerts.OnScreenChanged += () => Changed(nameof(OnScreen));
-        Faults = new(backend, Groups, () => Settings.ShowFaults, this.now, quitting.Token);
+        Faults = new(backend, Groups, () => Settings.ShowFaults && !IsOffline, this.now, quitting.Token);
         Storage = new(backend, () => Counted, this.now, quitting.Token) { Found = left => HiddenNames.LearnRemoved(this, left) };
-        Health = new(backend, this.now, Log, quitting.Token);
+        Health = new(backend, this.now, Log, quitting.Token) { Choice = () => Settings.Internet };
+        Settings.InternetLearned += () => { hasLearned = true; ui?.Post(_ => TakeLearned(), null); };
         OrderGroups();
         OfferFound();
     }
@@ -168,7 +169,7 @@ internal sealed partial class MainModel : Observable
     public bool Refreshing { get => refreshing; private set { Set(ref refreshing, value); Changed(nameof(RefreshState)); } }
     public string Updated => updatedAt is { } at ? UpdatedAt(at) : "";
     /// Beside the Refresh button, which is where the person looks for it.
-    public string RefreshState => refreshing ? "Refreshing…" : refreshNote() is { Length: > 0 } note ? note : Updated;
+    public string RefreshState => refreshing ? "Refreshing…" : refreshNote() is { Length: > 0 } note ? note : IsOffline ? $"Offline. {Updated}".TrimEnd() : Updated;
     private void SayRefresh(Func<string> text)
     {
         (refreshNote, refreshNoted) = (text, now());
@@ -192,7 +193,7 @@ internal sealed partial class MainModel : Observable
     public bool AlertWhenAgentIsDone { get => Settings.AlertWhenAgentIsDone; set => Choose(() => Settings.AlertWhenAgentIsDone = value); }
     public bool MarkAgents { get => Settings.MarkAgents; set => Choose(() => Settings.MarkAgents = value); }
     public bool NameOnScreen { get => Settings.NameOnScreen; set => Choose(() => Settings.NameOnScreen = value); }
-    private AgentWishes AgentWishes => ShowConversations ? new(AlertWhenAgentWaits, AlertWhenAgentIsDone, MarkAgents, NameOnScreen, Guard) : default;
+    private AgentWishes AgentWishes => ShowConversations ? new(AlertWhenAgentWaits, AlertWhenAgentIsDone, MarkAgents, NameOnScreen && CanNameOnScreen, Guard) : default;
     private GuardRules? Guard => Settings is { WarnOfSecrets: false, WarnOfRunaways: false, WarnOfCost: 0, WarnOfWords: "" } ? null : new(WarnOfSecrets, WordsOf(WarnOfWords), WarnOfRunaways, WarnOfCost);
     /// One letter would be in every command.
     private static string[] WordsOf(string lines) => lines.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(w => w.Length > 1).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToArray();
@@ -417,8 +418,10 @@ internal sealed partial class MainModel : Observable
         get { try { return backend.StartsWithWindows; } catch (Exception) { return false; } }
         set
         {
+            var was = StartsWithWindows;
             try { backend.StartsWithWindows = value; }
             catch (Exception e) { Say(Problem.Describe(e, "Couldn’t change whether OmniGraft starts with Windows."), true); }
+            if (was && !StartsWithWindows) TurnedStartOff();
             Changed();
             LookAtStart();
         }
@@ -433,6 +436,7 @@ internal sealed partial class MainModel : Observable
         set
         {
             Settings.CheckForUpdates = value;
+            if (!value) LeaveWaiting();
             Changed();
             Changed(nameof(LooksForUpdates));
             InstallChoiceChanged();
@@ -446,6 +450,7 @@ internal sealed partial class MainModel : Observable
         set
         {
             Settings.DownloadUpdates = value;
+            if (!value) LeaveWaiting();
             Changed();
             InstallChoiceChanged();
             SaveSettings();
@@ -457,7 +462,7 @@ internal sealed partial class MainModel : Observable
     public string UpdateOffer { get => updateOffer; private set { Set(ref updateOffer, value); Changed(nameof(UpdateStatus)); Changed(nameof(OffersUpdate)); Changed(nameof(OffersInstall)); Changed(nameof(HasSkipped)); } }
     public bool OffersUpdate => updateOffer.Length > 0;
     /// Beside the button, so that the answer is where the person looks for it.
-    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…"
+    public string UpdateStatus => updateMessage.Length > 0 ? updateMessage : OffersUpdate ? updateOffer : checking ? "Checking for updates…" : IsOffline ? $"{Version}. Offline, so no updates are looked for."
         : HasSkipped ? $"{Version}. You skipped {Skipped}." : HasNews ? $"Updated to {Version}." : Version;
     public bool HasNews => Settings.NewsSeen != VersionNumber;
     /// The page about the version on offer, whose changes this copy can't know yet. Null when the news is in the app.
@@ -485,12 +490,15 @@ internal sealed partial class MainModel : Observable
     public bool CanUpdate => !updating && !checking;
     public bool CanCheck => CanUpdate;
 
-    public async Task CheckForUpdateAsync(bool asked = false)
+    public Task CheckForUpdateAsync(bool asked = false) => CheckForUpdateAsync(asked, null);
+
+    private async Task CheckForUpdateAsync(bool asked, (string Version, bool WasAsked)? goesOn)
     {
+        if (IsOffline) { if (asked && !updating) SayUpdate($"{NotChecked} {WhyOffline}"); return; }
         // A check that is already running answers the person too.
         checkAsked |= asked && !updating;
         if (checking || updating) return;
-        if (!asked)
+        if (!asked && goesOn is null)
         {
             if (!Settings.CheckForUpdates || IsWithin(lastLooked, LooksForUpdatesEvery)) return;
             lastLooked = now();
@@ -507,8 +515,8 @@ internal sealed partial class MainModel : Observable
             var found = await Task.Run(backend.FindUpdate);
             if (!await TakeAnswerAsync(found) || found is null) { if (checkAsked) SayNotOffered(); return; }
             var before = stopped;
-            var ready = UpdateIsReady || Settings.DownloadUpdates && stopped != found && await Task.Run(() => !backend.Metered) && await FetchAsync(found);
-            if (stopped != before) return;
+            var ready = UpdateIsReady || (goesOn == (found, true) || Settings.DownloadUpdates && stopped != found && await Task.Run(() => !backend.Metered)) && await FetchAsync(found, wasAsked: goesOn == (found, true));
+            if (stopped != before || paused is not null || !ready && IsOffline) return;
             // Told once for each version, and once more if it could only be downloaded later.
             if (!checkAsked && (told == (found, ready) || told == (found, true))) return;
             told = (found, ready);
@@ -521,11 +529,17 @@ internal sealed partial class MainModel : Observable
             else if (Settings.RemindOf != found) RemindLater();
         }
         // Nobody asked, and the next check is hours away.
-        catch (Exception e) { if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true); }
+        catch (Exception e)
+        {
+            if (checkAsked) SayUpdate(Problem.Describe(e, "Couldn’t check for updates."), true);
+            // The next look tries it again.
+            if (goesOn is not null) (lastChecked, Settings.UpdatesChecked) = (null, null);
+        }
         finally
         {
             checking = checkAsked = false;
             UpdateStateChanged();
+            GoOnDownloading();
         }
     }
 
@@ -537,10 +551,10 @@ internal sealed partial class MainModel : Observable
         UpdateIsReady ? $"OmniGraft {version} is ready. Restart to install it." : $"OmniGraft {version} is available.";
 
     /// Downloads without being asked. When that fails, the update can still be installed by hand.
-    private async Task<bool> FetchAsync(string version)
+    private async Task<bool> FetchAsync(string version, bool wasAsked)
     {
         try { await DownloadAsync(version); }
-        catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version); return false; }
+        catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version, wasAsked); return false; }
         catch (Exception) { }
         UpdateOffer = Offered(version);
         return UpdateIsReady;
@@ -551,7 +565,7 @@ internal sealed partial class MainModel : Observable
         var running = true;
         Downloaded = 0;
         // Each download deletes the one before.
-        readyVersion = null;
+        (readyVersion, pausing, unwanted) = (null, false, false);
         using var its = CancellationTokenSource.CreateLinkedTokenSource(quitting.Token, cancel);
         download = its;
         UpdateStateChanged();
@@ -565,6 +579,8 @@ internal sealed partial class MainModel : Observable
             readyVersion = version;
             Log(new(LogEvent.UpdateDownloaded));
         }
+        // Its next request was refused before it heard of the stop.
+        catch (OfflineException) when (its.IsCancellationRequested) { throw new OperationCanceledException(its.Token); }
         finally
         {
             (running, download) = (false, null);
@@ -639,7 +655,7 @@ internal sealed partial class MainModel : Observable
         if (System.Version.Parse(VersionNumber) >= wanted)
         {
             if (byItself) NoteQuietUpdate(version);
-            else if (noWindow) Tell(NoticeKind.Update, $"OmniGraft was updated to {version}", "It is by the clock, as before.", keep: false);
+            else if (noWindow) Tell(NoticeKind.Update, $"OmniGraft was updated to {version}", ComesBackText, keep: false);
             return;
         }
         var text = $"OmniGraft {version} couldn’t be installed, so this is still {VersionNumber}. Quit the accounts that are open and try again, or restart the PC.";
@@ -690,7 +706,7 @@ internal sealed partial class MainModel : Observable
             Log(new(LogEvent.UpdateInstalled));
             ReadyToUpdate?.Invoke();
         }
-        catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version); }
+        catch (OperationCanceledException) when (!quitting.IsCancellationRequested) { DownloadStopped(version, wasAsked: true); }
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
@@ -704,6 +720,7 @@ internal sealed partial class MainModel : Observable
         {
             updating = false;
             UpdateStateChanged();
+            GoOnDownloading();
         }
     }
 
@@ -739,6 +756,8 @@ internal sealed partial class MainModel : Observable
     /// Reads the list of accounts again and fits the rows to it.
     public async Task LoadAsync()
     {
+        ui ??= SynchronizationContext.Current;
+        TakeLearned();
         try
         {
             IReadOnlyList<Account> accounts;
@@ -906,7 +925,8 @@ internal sealed partial class MainModel : Observable
     private Func<string> Refusal(AccountRow row)
     {
         var (app, at) = (Providers.Label(row.Account.Provider), now());
-        return row.WaitUntil is { } end && end > at ? () => $"{app} asked OmniGraft to wait until {Wording.When(end, at)}."
+        return row.WaitUntil is { } end && end > at && !IsOffline ? () => $"{app} asked OmniGraft to wait until {Wording.When(end, at)}."
+            : IsOffline ? () => "Nothing was read. " + WhyOffline
             : row.AtWork ? () => "Not checked, so that Antigravity isn’t interrupted." : () => "Checked less than a minute ago. Try again shortly.";
     }
 
@@ -945,6 +965,7 @@ internal sealed partial class MainModel : Observable
                 Changed(nameof(RefreshState));
             }
             else if (asked && !follows && HoldsUsage) SayRefresh(() => UsageWaits);
+            else if (asked && !follows && IsOffline) SayRefresh(() => "Nothing was read. " + WhyOffline);
             else if (asked && !follows && read.All(r => r is null) && Rows.Any(r => r.LastRead is not null || r.HeldBack))
                 SayRefresh((Rows.FirstOrDefault(r => r.WaitUntil > now()) ?? Rows.FirstOrDefault(r => r.AtWork)) is { } busy ? Refusal(busy) : () => "Checked less than a minute ago. Try again shortly.");
             if (asked && read.Any(r => r == false))
@@ -972,6 +993,8 @@ internal sealed partial class MainModel : Observable
     {
         // While somebody signs in, nothing else may use that login, whichever entry it is asked for.
         if (row.Reading || row.SigningIn || Same(row).Any(r => r.SigningIn) || HoldsUsage) return null;
+        // Whether it is signed in is still looked at, as that is on this PC.
+        service &= !IsOffline;
         row.Reading = true;
         var (tried, lastRead, note, before, wasAtWork) = (row.LastTried, row.LastRead, Nothing, row.LastSuccess, row.AtWork);
         TaskCompletionSource<bool?>? asking = null;
@@ -1022,7 +1045,7 @@ internal sealed partial class MainModel : Observable
             Follow(row);
             if (!service)
             {
-                if (row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = "Choose Refresh to see this account’s usage.";
+                if (row.Chosen.Count == 0 && !row.UsageFailed && row.UsageNote.Length == 0) row.UsageNote = IsOffline ? RowIsOffline : "Choose Refresh to see this account’s usage.";
                 return null;
             }
             // One answer is enough for every entry signed in to the account.
@@ -1087,6 +1110,14 @@ internal sealed partial class MainModel : Observable
             if (e.ServiceAsked) row.WaitUntil = e.Until;
             LeaveOut(row);
             SaveFigures();
+            return null;
+        }
+        // Turned on just now. Nothing failed.
+        catch (OfflineException)
+        {
+            (row.LastTried, row.LastRead) = (tried, lastRead);
+            row.SayNote(ChoseAnother() ? Nothing : note);
+            LeaveOut(row);
             return null;
         }
         catch (AtWorkException e) when (!ChoseAnother())

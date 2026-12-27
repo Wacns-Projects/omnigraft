@@ -212,7 +212,12 @@ internal sealed class WindowKeeper
         if (window.IsVisible) StandInTaskbar();
         var isLost = !window.IsVisible && !HasIcon();
         (var show, wasMissing) = (isLost && wasMissing, isLost && !wasMissing);
-        if (!show) return;
+        if (show) StandBy();
+    }
+
+    /// Not on screen, but with a button in the taskbar that leads to it.
+    public void StandBy()
+    {
         if (!wasShown) PlaceAsBefore();
         wasShown = true;
         StandInTaskbar();

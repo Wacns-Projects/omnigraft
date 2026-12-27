@@ -11,14 +11,23 @@
   </UserControl.Resources>
   <StackPanel>
     <local:SettingCard Heading="Dictation"
-                       Note="This is new, and was tried only with English computer voices, not with a microphone. You can speak for up to 2 minutes at a time. Stay where you are until you see the words: not every program tells OmniGraft that you went to another tab, chat or box. Words that couldn’t be typed can be copied from the bar, or from the menu of OmniGraft’s icon by the clock.">
+                       Note="This is new, and was tried only with English computer voices, not with a microphone. You can speak for up to 2 minutes at a time. Stay where you are until you see the words: not every program tells OmniGraft that you went to another tab, chat or box. Words that couldn’t be typed can be copied from the bar that shows them, or here.">
       <local:SettingLine Text="_Type what I say while I hold a key" Note="Hold the key, speak, let go, and the words are typed where the cursor is" IsEnabled="{Binding CanTurnOn}">
         <CheckBox x:Name="OnBox" Style="{StaticResource Switch}" IsChecked="{Binding On}" />
         <local:SettingLine.Below>
+          <StackPanel>
           <DockPanel Margin="0,8,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}">
             <TextBlock DockPanel.Dock="Left" Text="{Binding StateSign}" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" />
             <TextBlock x:Name="StateText" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="Said" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
+          <local:StartOfferBox DataContext="{Binding DataContext.StartForDictation, RelativeSource={RelativeSource AncestorType=local:SettingsPage}}" />
+          </StackPanel>
+        </local:SettingLine.Below>
+      </local:SettingLine>
+      <local:SettingLine x:Name="WordsLine" Text="Copy _dictated words" Note="They couldn’t be typed, and wait here while the bar shows them" Visibility="{Binding HasWords, Converter={StaticResource Shown}}">
+        <Button x:Name="WordsButton" Content="Copy" Click="CopyWords" MinWidth="96" AutomationProperties.Name="Copy dictated words" />
+        <local:SettingLine.Below>
+          <TextBlock x:Name="WordsText" AutomationProperties.LiveSetting="Polite" Text="{Binding CopyState}" TextWrapping="Wrap" Margin="0,8,0,4" Visibility="{Binding CopyState, Converter={StaticResource HasText}}" />
         </local:SettingLine.Below>
       </local:SettingLine>
     </local:SettingCard>

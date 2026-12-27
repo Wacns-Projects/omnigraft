@@ -197,6 +197,7 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
     private async Task<JsonObject> FaultsAsync(Provider? only, CancellationToken cancel)
     {
         if (!AsksForFaults()) throw new McpProblem("The person turned this off in OmniGraft, under Settings, Limits, Faults of the services.");
+        if (InternetChoice.In(root).Refusal is { } why) throw new McpProblem(why);
         var said = new JsonArray();
         foreach (var app in new[] { Provider.Claude, Provider.ChatGpt }.Where(a => only is null || a == only))
         {

@@ -913,14 +913,16 @@ public sealed class DictationTests : IDisposable
         Assert.Empty(Directory.GetFiles(folder));
     }
 
-    [Fact]
-    public async Task A_download_can_be_cancelled()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_download_can_be_cancelled(bool byGoingOffline)
     {
         settings.Model = "small-q5_1";
         var made = Make(models: new(folder, new Web(_ => new(HttpStatusCode.OK) { Content = new StreamContent(new Stuck()) })) { Metered = () => false, HasRoom = (_, _) => true });
         var download = made.ChangeModelAsync();
         Assert.Equal(("Cancel", false, "Downloading", "Not ready yet. The speech model is being downloaded."), (made.ModelButton, made.CanChooseModel, made.ModelTitle, made.State));
-        await made.ChangeModelAsync();
+        if (byGoingOffline) made.StopDownload(); else await made.ChangeModelAsync();
         await download;
         Assert.Equal(("The download was cancelled.", "Download", true), (made.ModelState, made.ModelButton, made.CanChooseModel));
     }

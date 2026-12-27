@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
 using OmniGraft.App;
@@ -23,6 +24,8 @@ public sealed partial class HiddenNamesTests
         await Settle(window);
         // Which pages were out isn't known, so none opens.
         Assert.Empty(window.Outs);
+        // The accounts are read as soon as the settings can be, and what was told about them is saved. That isn't what this looks at.
+        await Until(window, () => !model.Refreshing && Settings.Load(folder).Alerted.Count > 0, "What was told");
         Window own;
         using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
@@ -33,7 +36,10 @@ public sealed partial class HiddenNamesTests
         }
         await Until(own, () => Words(((OutWindow)own).Page).Any(w => w.Contains("Claude 1")), "The accounts");
         Assert.Empty(Leaks([.. Words(((OutWindow)own).Page)]));
-        Assert.Equal(text, File.ReadAllText(file));
+        // The accounts are read as soon as the settings can be, and only what was told about them is kept.
+        var kept = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        kept.Remove(nameof(Settings.Alerted));
+        Assert.Equal(JsonNode.Parse(text)!.ToJsonString(), kept.ToJsonString());
         // A choice of the person is saved, and nothing of the pages with it.
         for (var i = 0; i < 2; i++)
         {

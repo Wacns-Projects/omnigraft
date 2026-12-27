@@ -6,6 +6,9 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\OmniGraft.AppTests\NumberCalls.cs;..\OmniGraft.AppTests\Connections.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\OmniGraft.Core\OmniGraft.Core.csproj" />
     <ProjectReference Include="..\..\src\OmniGraft.Cli\OmniGraft.Cli.csproj" />
   </ItemGroup>

@@ -15,7 +15,7 @@ public static partial class Usage
     internal static readonly string[] ClaudeCacheKeys = ["oauth:tokenCacheV2", "oauth:tokenCache"];
 
     private static readonly HttpClient ClaudeHttp =
-        new(new SocketsHttpHandler { UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+        new(Internet.Handler(InternetUse.Limits)) { Timeout = TimeSpan.FromSeconds(10) };
 
     // When Claude last refused a saved login, by its hash. Kept in memory only.
     private static readonly ConcurrentDictionary<string, DateTimeOffset> RefusedLogins = new();

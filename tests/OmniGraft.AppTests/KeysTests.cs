@@ -1484,4 +1484,36 @@ public sealed class KeysTests : IDisposable
         Assert.Equal(["work"], backend.Closing);
         window.Close();
     });
+
+    [Fact]
+    public void Without_the_icon_OmniGraft_can_be_quit_beside_the_switch() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new FakeBackend(), () => AppTests.Now);
+        await model.LoadAsync();
+        var (quits, says) = (0, false);
+        List<string> asked = [];
+        var window = new MainWindow(model) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Quit = () => quits++ };
+        QuestionBox.Show = (_, text, _, _, _) => { asked.Add(text); return says ? MessageBoxResult.OK : MessageBoxResult.Cancel; };
+        try
+        {
+            window.Show();
+            window.GoTo(Place.Settings);
+            var page = window.SettingsHere;
+            page.Choose(page.WindowsAndUpdates);
+            await Settle(window);
+            Button? Quits() => Inside<Button>(page.WindowsAndUpdates).SingleOrDefault(b => b.IsVisible && (b.Content as string)?.Replace("_", "") == "Quit OmniGraft");
+            Assert.Null(Quits());
+            page.IconChoice.IsChecked = false;
+            await Settle(window);
+            Assert.NotNull(Quits());
+            Assert.Contains("quit", model.TrayIconNote);
+            Quits()!.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal((1, 0), (asked.Count, quits));
+            Assert.StartsWith("Quit OmniGraft?", asked[0]);
+            says = true;
+            Quits()!.RaiseEvent(new(ButtonBase.ClickEvent));
+            Assert.Equal(1, quits);
+        }
+        finally { window.Close(); }
+    });
 }
