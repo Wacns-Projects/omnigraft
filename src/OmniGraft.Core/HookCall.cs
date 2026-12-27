@@ -297,7 +297,7 @@ public static class HookCall
 
     [StructLayout(LayoutKind.Sequential)] private struct Basic { public nint Exit, Block, Affinity, Priority, Id, Parent; }
     [DllImport("ntdll.dll")] private static extern int NtQueryInformationProcess(SafeHandle process, int what, out Basic about, int size, out int written);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern bool WaitNamedPipe(string name, uint milliseconds);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] internal static extern bool WaitNamedPipe(string name, uint milliseconds);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeServerProcessId(SafeHandle pipe, out uint process);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeClientProcessId(SafeHandle pipe, out uint process);
 }

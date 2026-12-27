@@ -59,6 +59,8 @@ public static partial class Erase
         _ => false,
     });
 
+    internal static bool HasBackups(string root) => Directory.Exists(Path.Combine(root, Backups)) && Directory.EnumerateFiles(Path.Combine(root, Backups)).Any();
+
     /// Nothing is changed. What can't be told for certain is a reason not to.
     public static EraseLook Look(AccountStore store) => Look(store, Asks.Windows());
 

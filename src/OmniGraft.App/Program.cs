@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Media;
@@ -71,9 +70,7 @@ internal static class Program
     internal static string RunsAsAdministrator(bool hidesIcon) =>
         $"OmniGraft is already running as administrator. Quit it {(hidesIcon ? "in its settings, under Windows and updates," : "from its icon by the clock,")} then open it again.";
 
-    /// A copy with an OMNIGRAFT_HOME of its own must not hand over to the installed one, which shows the real accounts.
-    internal static string InstanceName(string root) => @"Local\OmniGraft.App."
-        + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Files.Full(root).ToUpperInvariant())))[..16];
+    internal static string InstanceName(string root) => RunningApp.NameOf(root);
 
     internal static string WhyNotOpened(Exception e, Provider app, string name, bool hides) =>
         hides ? $"The {Providers.Label(app)} account of this shortcut couldn’t be opened. Open OmniGraft and show names again to see more, then try once more."
@@ -331,6 +328,7 @@ internal sealed class Session
         model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
         model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel);
         model.WaitsInTaskbar = () => window.IsVisible && window.WindowState == WindowState.Minimized;
+        model.HasDialog = () => WindowFamily.AnyOpen(window, panel, butMain: true);
         // The demo has no installation, and asking for it would be an error.
         var known = VelopackLocator.IsCurrentSet ? VelopackLocator.Current.AppUserModelId : null;
         var updates = new UpdateNotice(model, Show, (xml, answer, values) => known is { Length: > 0 } ? Toast.Show(known, xml, answer, values) : null, act => app.Dispatcher.BeginInvoke(act)) { SeesIt = () => window.ShowsUpdate(WindowFamily.InFront()) };
@@ -414,6 +412,7 @@ internal sealed class Session
         {
             var links = new LinkPipe(pipe, l => app.Dispatcher.BeginInvoke(() => OpenAsync(l)));
             app.Exit += (_, _) => { links.Dispose(); model.Asks.Dispose(); };
+            model.ListenToCommand(AccountStore.DefaultRoot, act => app.Dispatcher.InvokeAsync(act).Task.Unwrap());
             model.Asks.Changed += ShowQuestion;
             DictationBar.Follow(model.Dictation);
             model.Dictation.Start(new DictationDesk(), new Microphone(new WaveCalls()), new Recogniser(), new SpeechModels(Path.Combine(AccountStore.DefaultRoot, "speech")));

@@ -129,6 +129,9 @@ letters, digits, `-` and `_`.
 | `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft usage --watch` | Keeps the limits open in the terminal and up to date until Ctrl+C |
+| `omnigraft screen` | Accounts, limits and settings on one full screen in the terminal, for the keyboard |
+| `omnigraft settings` | Shows the settings that can be changed here. `omnigraft settings theme dark` changes one, also while OmniGraft is open |
+| `omnigraft update` | Looks for a new version. `omnigraft update install` has the open OmniGraft install it |
 | `omnigraft check claude work --least 20` | For scripts: returns 0 when at least 20% of each general limit is left, 3 when it is less and 4 when that isn't known |
 | `omnigraft statusline --setup` | Shows the lines to add to the settings of Claude Code or `agy`, to see your limits at the bottom of their terminal |
 | `omnigraft mcp --setup` | Shows how Claude or Codex can look up your limits, tokens and costs when you ask them |

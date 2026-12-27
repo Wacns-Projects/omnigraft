@@ -96,6 +96,16 @@ internal static class Help
                                              PowerShell's own > can lose letters of other alphabets
           commands [--json]                  Show every copy of claude, codex and agy, which one is used, and the
                                              makers' lines to install, update or remove them
+          screen                             Accounts, limits and settings on one full screen, for the keyboard.
+                                             With a screen reader, use list, usage and settings instead
+          settings [--json]                  Show the settings of OmniGraft that can be changed here
+          settings <setting> [--json]        Show one of them, with its choices
+          settings <setting> <value>         Change it. An open OmniGraft uses it at once
+              --yes                          Don't ask, for the few that ask first
+          update [--json]                    Look whether a new version of OmniGraft is out
+          update install                     Install it, after asking. The open OmniGraft does that, closes and comes back.
+                                             It never ends a session in a terminal for it
+              --yes                          Don't ask
           completion powershell              Print the line for your PowerShell profile that lets Tab complete commands, options and accounts
           completion bash                    The same for Git Bash. The Command Prompt can't do this
           doctor [--names]                   Check what is installed, and look for problems: saved keys that stand in

@@ -34,6 +34,17 @@ public sealed partial class TokensWindowTests
         Assert.False(Open());
         main.Show();
         Assert.True(Open());
+        // An update that was asked for in a terminal goes on with the main window open, but not with anything else.
+        bool OpenButMain() => WindowFamily.AnyOpen(main, panel, butMain: true);
+        Assert.False(OpenButMain());
+        var own = Made();
+        own.Owner = main;
+        own.Show();
+        Assert.True(OpenButMain());
+        own.Hide();
+        Assert.True(OpenButMain());
+        own.Close();
+        Assert.False(OpenButMain());
         // Minimized to the taskbar it comes back so. What was put away with it still counts.
         main.WindowState = WindowState.Minimized;
         Assert.False(Open());

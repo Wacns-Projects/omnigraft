@@ -171,6 +171,21 @@ public sealed class TerminalLimitsTests : IDisposable
     }
 
     [Fact]
+    public async Task Asked_by_hand_a_view_looks_again_after_a_minute()
+    {
+        var (work, now, asked, waits) = (SignedIn(), Now, 0, false);
+        var watch = new LimitWatch(TimeSpan.FromMinutes(5), _ => { asked++; return waits ? Task.FromException<UsageReport>(new TooSoonException("Later.", now.AddMinutes(4), true)) : Task.FromResult(new UsageReport([new("Weekly", 40, null, Week)])); }, _ => null, () => now);
+        async Task<int> After(double minutes, bool byHand) { now = now.AddMinutes(minutes); await watch.LookAsync([work], byHand); return asked; }
+
+        Assert.Equal((1, 1, 1, 2), (await After(0, true), await After(0.5, true), await After(0.4, true), await After(0.2, true)));
+        Assert.Equal(2, await After(2, false));
+        waits = true;
+        Assert.Equal(3, await After(0, true));
+        // The service said when.
+        Assert.Equal((3, 3, 4), (await After(1.5, true), await After(1.5, true), await After(1.1, true)));
+    }
+
+    [Fact]
     public async Task A_view_asks_again_when_the_sign_in_changes()
     {
         var (work, now, asked) = (SignedIn(), Now, 0);

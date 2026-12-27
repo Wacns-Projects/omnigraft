@@ -17,7 +17,7 @@ internal static class AccountCommands
     private static string Title(Account a) => $"{Providers.Label(a.Provider)} ({a.Name})";
     private static void Refuse(bool isWrong, string usage) { if (isWrong) throw new UsageError($"Usage: {usage}"); }
 
-    public static IEnumerable<string> Tags(AccountStore store, Input input)
+    public static IEnumerable<string> Tags(AccountStore store, Input input, Account? shown = null)
     {
         var account = Find(store, input);
         var text = input.Words.ElementAtOrDefault(2);
@@ -31,18 +31,18 @@ internal static class AccountCommands
             {
                 var typed = AccountTags.In(text ?? "", own, known, int.MaxValue);
                 return input.Has("--add") ? [.. own, .. typed.Except(own, AccountTags.Same)] : input.Has("--remove") ? [.. own.Except(typed, AccountTags.Same)] : typed;
-            });
+            }, shown);
         }
         var tags = store.TagsOf(account);
         return [tags.Count == 0 ? $"{Title(account)} has no tags." : $"{Title(account)}: {string.Join(", ", tags)}"];
     }
 
-    public static IEnumerable<string> Note(AccountStore store, Input input)
+    public static IEnumerable<string> Note(AccountStore store, Input input, Account? shown = null)
     {
         var account = Find(store, input);
         var text = input.Words.ElementAtOrDefault(2);
         Refuse(input.Has("--clear") && text is not null, NoteUsage);
-        if (text is not null || input.Has("--clear")) account = store.ChangeNote(account.Provider, account.Name, text);
+        if (text is not null || input.Has("--clear")) account = store.ChangeNote(account.Provider, account.Name, text, shown);
         return [account.Note is { } note ? $"{Title(account)}: {note}" : $"{Title(account)} has no note."];
     }
 

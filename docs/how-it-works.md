@@ -659,7 +659,7 @@ Google's public status pages cover only the edition of Antigravity for enterpris
 
 ### Completing commands with Tab
 
-In PowerShell and in Git Bash, Tab can fill in the commands of `omnigraft`, their options, the apps, the names of accounts that fit the app before them, and tags. The Command Prompt can't do that.
+In PowerShell and in Git Bash, Tab can fill in the commands of `omnigraft`, their options, the apps, the names of accounts that fit the app before them, tags, and the settings with their values. The Command Prompt can't do that.
 
 It needs one line in your profile, the file the shell reads when it starts. The line ends in `# OmniGraft` and stays the same after an update.
 
@@ -721,6 +721,36 @@ The window also reads that file to say whether a status line is there already. O
 before you remove OmniGraft. `agy` hands its command to `cmd`, where quotes can get lost. So for a folder with a space or another unusual sign in its path,
 the line goes to the folder with `cd` first. That doesn't work for such a folder on the network. Codex has no documented way to run a program for its line,
 so for a ChatGPT account the window shows how to turn on Codex's own limits.
+
+### Settings and updates in a terminal
+
+- **`omnigraft settings`** lists about 60 choices of the Settings page in the same groups, `omnigraft settings theme` shows one with what it can be, and `omnigraft settings theme dark` changes it. `--json` is for other programs.
+  Only what is a choice between a few values is there. Lists and orders, levels for each account, sounds, fonts, zoom, screens, keys, dictation, a proxy of your own, starting with Windows and programs of your own are chosen in the window. What OmniGraft only remembers for itself can't be set.
+- **While OmniGraft is open, its window makes the change**, with the same checks and at once, as it would otherwise write its own settings over it. The command asks it through a pipe that only programs of your own Windows account can open, and sends nothing before it has seen that the pipe is yours.
+  This also works over SSH and in a terminal that runs as administrator. If the window doesn't answer, nothing is changed. If OmniGraft itself runs as administrator, a normal terminal can't reach it, and the command says so.
+- **While it is closed, the command changes that one line of `settings.json`** and leaves everything else as it is, also what a newer version wrote there. A window that starts at that moment waits until this is done.
+- **A damaged file, or one that another program holds, is never written to.** The command says so and changes nothing. The same goes when there is no settings file but there are backups, as the file can be lost: OmniGraft then offers to go back to one when you open it.
+- **Two choices ask first**: keeping old conversations, and installing updates by itself. A script needs `--yes` for these.
+- **`omnigraft update`** asks GitHub for the newest version. **`omnigraft update install`** has the open OmniGraft install it, because the command itself runs from the folder that is replaced. So OmniGraft has to be open, and has to come from the installer.
+  The command ends at once, and OmniGraft waits for that. It ends no other program for it: while a session runs in a terminal that `omnigraft` opened, or another program of OmniGraft is at work, it says so and installs nothing.
+  It also installs nothing while the window is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message or a backup, or while a dialog or a window such as Settings is open. If that begins only after the command has ended, the window says why there was no update.
+  A version you skipped is only installed after **Offer it again** in the window. **Stay offline** stops both commands.
+
+### The full-screen view
+
+`omnigraft screen` shows your accounts, what they have left and the settings on one screen in the terminal, for the keyboard. The keys stand in the last lines, and `?` shows all.
+
+- **Limits** are read as with `omnigraft usage --watch`: what was saved is used first, and an account is asked again after 5 minutes. **R** asks sooner, but never within a minute, and not before the time a service named.
+  `!` stands behind a limit that runs low and `!!` where little is left, by the two levels in Settings. A `*` says that the figures are old or were read with another sign-in, and the details say which.
+  A `=` stands behind entries that certainly use the same account, and the details name the others: their limits count once.
+- **The same rules as for the commands** count for everything it does, and the same warnings come first. Closing an app is asked about.
+- **Hide names and emails** counts here too: accounts are then called "Claude 2" as in the window, and emails, tags, notes and messages with a name in them are gone. **H** hides names at once. The numbers can differ from those in the window after an account was removed.
+  While the settings can't be read, names are hidden. What needs a name typed waits until names are shown.
+- **After it ends, the terminal is as before**, also with Ctrl+C or after an error. What you started is still finished, and a check that is under way can take up to a minute, because a sign-in may just be renewed. Ctrl+C again ends it at once.
+- **It needs a terminal** of at least 60 by 16 characters. In a smaller one only **Q** and Esc do anything, and both end it. The terminal has to be one that obeys the usual codes, as Windows Terminal and the console of Windows 10 and 11 do. In a file, a pipe or an older console it says which commands to use instead.
+  Colours follow the terminal, and there are none with the variable `NO_COLOR`.
+- **With a screen reader**, use `omnigraft list`, `omnigraft usage` and `omnigraft settings`: they say the same line by line, and nothing on the screen changes by itself.
+- **Not in it:** running a command as an account, signing in to a command, continuing a conversation, removing, importing and exporting accounts, short commands, project folders, sessions, tokens and the health check. These need the terminal for themselves or more words, and have commands of their own.
 
 ### Asking Claude or Codex about your usage
 
@@ -855,7 +885,7 @@ With names hidden:
 - When an update waits for a short command that is running, OmniGraft says "A short command" and not which one.
 - Tab behind `omnigraft` in a terminal offers no names and no tags.
 - **What stays readable:** what is said in a conversation, what an agent did or asks you to allow, a name inside a longer word of a title, an account called
-  "a" or "i" in a title, files you save or export, what `omnigraft` prints on the command line, what your own command for limits is told, and the
+  "a" or "i" in a title, files you save or export, what `omnigraft` prints on the command line (except in `omnigraft screen`, which hides names too), what your own command for limits is told, and the
   windows, shortcuts and taskbar buttons of the apps. A notification that Windows shows already stays as it is.
 
 If you had email addresses hidden before there were three choices, still only those are hidden. Version 0.7.4 and older know only that choice, so they show

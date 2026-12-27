@@ -159,6 +159,8 @@ internal static class Completion
                     var all = accounts(true);
                     return new(Fitting((chosen.Contains("--remove") ? all.Where(a => a.App == its && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)) : all)
                         .SelectMany(a => a.Tags).Order(StringComparer.CurrentCultureIgnoreCase).Select(t => new Offer(t, "Tag"))));
+                case "setting": return new(Fitting(SettingTable.All.Select(s => new Offer(s.Name, $"{s.Group}: {s.Title}"))));
+                case "value" when words.Count > 0 && SettingTable.Find(words[0]) is { } setting: return new(Fitting(setting.Values.Select(v => new Offer(v.Word, v.About))));
                 default: return new([]);
             }
         }

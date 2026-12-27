@@ -146,32 +146,6 @@ internal sealed partial class Settings
         return new([.. all.Select(l => l?.DeepClone())]);
     }
 
-    /// The file as it is, with old names brought up to date. A damaged one is a JsonException. Others may write it meanwhile, and one that is only half written
-    /// or being replaced is there a moment later, so nothing is called damaged or missing at once, and never while somebody still has it open to write.
-    internal static JsonObject Read(string root, bool waits)
-    {
-        const int tries = 5;
-        for (var i = 1; ; i++)
-        {
-            var isLast = i == tries;
-            string Text()
-            {
-                using var file = new FileStream(PathIn(root), FileMode.Open, FileAccess.Read, (isLast ? FileShare.Read : FileShare.ReadWrite) | FileShare.Delete);
-                using var reader = new StreamReader(file);
-                return reader.ReadToEnd();
-            }
-            try { return UpToDate(JsonNode.Parse(waits && !isLast ? Files.Retry(Text) : Text(), null, new() { AllowDuplicateProperties = false }) as JsonObject ?? throw new JsonException()); }
-            catch (JsonException) when (!isLast) { Thread.Sleep(100); }
-            catch (FileNotFoundException) when (i < 3) { Thread.Sleep(30); }
-        }
-    }
-
-    private static JsonObject UpToDate(JsonObject saved)
-    {
-        // Before 0.3.1, bars turned red at the same level as the notification.
-        if (saved[nameof(RedBelow)] is null && saved[nameof(AlertBelow)] is { } level) saved[nameof(RedBelow)] = level.DeepClone();
-        // Before 0.7.15, there was only a log of usage checks, and only when asked for.
-        if (saved[nameof(LogDetail)] is null && saved["KeepUsageLog"] is JsonValue kept && kept.TryGetValue(out bool logged) && logged) saved[nameof(LogDetail)] = nameof(LogDetail.Everything);
-        return saved;
-    }
+    /// SettingsFile says what it throws.
+    internal static JsonObject Read(string root, bool waits) => SettingsFile.Read(root, waits);
 }

@@ -6,12 +6,9 @@ namespace OmniGraft.App;
 internal static class SameAccount
 {
     /// The entry itself and all that share its allowance, in the order given. Two can be joined by a third one.
-    public static List<AccountRow> Of(AccountRow row, IReadOnlyList<AccountRow> rows)
-    {
-        List<AccountRow> same = [row];
-        for (var i = 0; i < same.Count; i++) same.AddRange(rows.Where(r => !same.Contains(r) && Share(same[i], r)).ToList());
-        return same.Count == 1 ? same : rows.Where(same.Contains).ToList();
-    }
+    public static List<AccountRow> Of(AccountRow row, IReadOnlyList<AccountRow> rows) => SharedLimits.Of(row, rows, User);
+
+    private static LimitUser User(AccountRow row) => new(row.Account, row.SignIn, row.Allowance, row.Source, row.RawLimits.Count > 0, row.ReadAs);
 
     /// One allowance counts once, however many entries use it.
     public static IEnumerable<AccountRow> Once(IEnumerable<AccountRow> some, IReadOnlyList<AccountRow> all) => some.DistinctBy(r => Of(r, all)[0]);
@@ -19,20 +16,8 @@ internal static class SameAccount
     /// False for figures from before somebody else signed in. For Claude, Login sees to that.
     public static bool OwnsFigures(AccountRow row) => row.Shares is null || row.SignIn is { } signIn && row.Who == Figures.WhoIs(row.Account, signIn);
 
-    private static bool Share(AccountRow a, AccountRow b) =>
-        a.Shares is { } whose && whose == b.Shares || Login(a) is { } one && Login(b) is { } other && one.IsSame(other);
-
-    /// The Claude sign-in whose limits the entry shows, or would show. Null when that isn't certain.
-    private static ClaudeLogin? Login(AccountRow row)
-    {
-        if (row.Account.Paused || row.SignIn?.Claude is not { } both) return null;
-        var login = both.Of(SourceOf(row, both));
-        // Its figures can be from before somebody else signed in.
-        return row.RawLimits.Count == 0 || login is not null && row.ReadAs?.IsSame(login) == true ? login : null;
-    }
-
-    private static string? SourceOf(AccountRow row, ClaudeLogins both) => row.Source ?? LimitSource.Known(row.Account.ReadFrom)
-        ?? (both.Command is null ? LimitSource.App : both.App is null ? LimitSource.Command : null);
+    private static ClaudeLogin? Login(AccountRow row) => User(row).Login();
+    private static string? SourceOf(AccountRow row, ClaudeLogins both) => User(row).SourceOf(both);
 
     /// Whether one of the others may use the same account without anything saying so. Only asked about Claude.
     public static bool MayBeAnothers(AccountRow row, IEnumerable<AccountRow> others, IReadOnlyList<AccountRow> all)

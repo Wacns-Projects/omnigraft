@@ -4,7 +4,6 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text.Json;
 using OmniGraft.Core;
 using Velopack;
 using Velopack.Exceptions;
@@ -28,7 +27,7 @@ internal sealed class NoConnectionException(string message) : GraftException(mes
 /// <param name="source">Only for tests.</param>
 internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyList<(string Word, int Process)>>? shorts = null, IUpdateSource? source = null)
 {
-    public const string Project = "https://github.com/Wacns-Projects/omnigraft";
+    public const string Project = Releases.Project;
     private readonly Lazy<UpdateManager> manager = new(() => new(source ?? new GithubSource(Project, null, prerelease: false, new UpdateDownloads()), null, locator));
     private UpdateInfo? found;
 
@@ -44,27 +43,6 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
         catch (Exception e) when (IsGone(e)) { throw new GraftException("GitHub has no list of versions at the moment. Try again later."); }
         catch (Exception e) when (IsConnection(e)) { throw new NoConnectionException("GitHub couldn't be reached to check for updates. Try again later."); }
         return found?.TargetFullRelease.Version.ToString();
-    }
-
-    private static readonly HttpClient web = new(Internet.Handler(InternetUse.Updates, redirects: true)) { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 1 << 20, DefaultRequestHeaders = { { "User-Agent", "OmniGraft" } } };
-
-    /// The newest published version, from the small file that every release has. Unlike FindAsync this doesn't count towards
-    /// the few questions GitHub answers in an hour, so it can be asked often. Null when there is no answer to go by.
-    public static async Task<string?> NewestAsync()
-    {
-        try { return Newest(await web.GetStringAsync($"{Project}/releases/latest/download/releases.win.json")); }
-        catch (Exception e) when (IsConnection(e) || e is TaskCanceledException or OfflineException) { return null; }
-    }
-
-    internal static string? Newest(string file)
-    {
-        try
-        {
-            using var read = JsonDocument.Parse(file);
-            return read.RootElement.GetProperty("Assets").EnumerateArray().Select(a => a.GetProperty("Version").GetString())
-                .Where(v => Version.TryParse(v, out _)).MaxBy(v => Version.Parse(v!));
-        }
-        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
     }
 
     /// Velopack checks the download against the checksum in the release before keeping it.
@@ -166,12 +144,13 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     internal static bool CountsByName(string name, int session, int own) => name == "OmniGraft" && session == own;
 
     /// Whether anything runs that installing would end, also what ends when asked. Only looks: nothing of it is asked to end.
-    internal bool IsInUse(string folder, ConsoleHelper? helper)
+    /// <param name="which">Those that count.</param>
+    internal bool IsInUse(string folder, ConsoleHelper? helper, Func<int, bool>? which = null)
     {
         using var rests = helper?.Rest();
         // Our own helper needs a moment to be gone.
-        for (var wait = 0; wait < 10 && WordInUse(folder) is not null; wait++) Thread.Sleep(100);
-        return WordInUse(folder) is not null;
+        for (var wait = 0; wait < 10 && WordInUse(folder, which) is not null; wait++) Thread.Sleep(100);
+        return WordInUse(folder, which) is not null;
     }
 
     /// Installing ends everything that runs from the program's folder, which would cut off a session in a terminal.

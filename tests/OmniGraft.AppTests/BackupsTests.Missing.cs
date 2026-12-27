@@ -37,6 +37,18 @@ public sealed partial class BackupsTests
         Assert.Equal(good, File.ReadAllText(Its.Made().Single(m => m.IsLastGood).File));
     }
 
+    /// A file of its own would keep the start from noticing the loss.
+    [Fact]
+    public void The_command_leaves_a_lost_settings_file_to_the_window()
+    {
+        Set(s => s.Theme = Theme.Dark);
+        Its.SaveDaily();
+        File.Delete(In("settings.json"));
+        var theme = SettingTable.Find("theme")!;
+        Assert.Contains("go back to a backup", Assert.Throws<GraftException>(() => SettingsFile.Change(store.Root, theme, theme.Find("light")!, "1.2.3")).Message);
+        Assert.Contains("settings.json", Its.Start()!.Text);
+    }
+
     [Fact]
     public void Accounts_whose_list_is_missing_are_noticed_without_a_backup()
     {
