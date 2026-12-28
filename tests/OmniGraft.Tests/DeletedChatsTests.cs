@@ -254,10 +254,13 @@ public sealed class DeletedChatsTests : IDisposable
         File.AppendAllText(record, Record(First, "More"));
         File.WriteAllText(task, "done");
         var now = File.ReadAllText(record);
-        deleted.Restore(gone, default);
+        // What was deleted of the task is nowhere else.
+        var older = Path.Combine(gone.Deleted!.Place, "older");
+        Assert.Contains($"The conversation is back. One of its files was written anew since and stayed as now. What was deleted of it is in {older}. Show > Deleted has it too, until you delete it for good.", Assert.Throws<GraftException>(() => deleted.Restore(gone, default)).Message);
+        Assert.Equal("open", File.ReadAllText(Path.Combine(older, "tasks", First, "1.json")));
         Assert.Equal((now, "done"), (File.ReadAllText(record), File.ReadAllText(task)));
         Assert.True(File.Exists(Path.Combine(account.HomeDir!, "file-history", First, "abc@v1")));
-        Assert.Empty(deleted.List([account]));
+        Assert.Equal(older, Assert.Single(deleted.List([account])).Deleted!.Older);
     }
 
     [Fact]

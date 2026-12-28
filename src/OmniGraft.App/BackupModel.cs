@@ -14,6 +14,9 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     private Damage? found;
     private DateTime looked;
 
+    /// What a restart would end, or "".
+    internal Func<string> WhyNoRestart { get; init; } = () => "";
+
     /// Whether settings are kept the same on several PCs, which ends on this one when they are put back.
     internal Func<bool> IsSynced { get; init; } = () => false;
 
@@ -154,6 +157,7 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
 
     private async Task NextAsync(Action prepare, Action<Func<string>> say)
     {
+        if (WhyNoRestart() is { Length: > 0 } why) { say(() => why); return; }
         say(Nothing);
         if (await WorkAsync(prepare, e => say(() => Problem.Describe(e, "This couldn’t be done, and nothing was changed.")))) Restart?.Invoke();
     }

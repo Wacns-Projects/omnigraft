@@ -62,7 +62,7 @@
     <Button x:Name="CloseButton" DockPanel.Dock="Bottom" Content="Close" IsCancel="True" IsDefault="True" MinWidth="96" HorizontalAlignment="Right" Margin="24,12,24,24" />
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
-        <TextBlock Style="{StaticResource Quiet}" Text="OmniGraft looks on this PC only, so it can’t say whether a newer version is out. It updates a command only when you ask for it here, and never removes one. Copies from Anthropic’s and Google’s own installers usually update themselves too." />
+        <TextBlock Style="{StaticResource Quiet}" Text="OmniGraft looks on this PC only, so it can’t say whether a newer version is out. It updates a command only when you ask for it here, and never removes one. Copies from the installers of Anthropic, Google, Moonshot AI and xAI usually update themselves too." />
         <TextBlock x:Name="Summary" Text="Looking on this PC…" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite" />
         <ItemsControl x:Name="List" Focusable="False">
           <ItemsControl.ItemTemplate>

@@ -178,9 +178,12 @@ public static class Commands
     }
 
     /// A terminal that runs the copy's update and stays open until a key is pressed. Only started after the person agreed.
-    public static ProcessStartInfo Updating(CommandCopy copy, string path)
+    public static ProcessStartInfo Updating(CommandCopy copy, string path) => Updating(copy, path, new ProgramTable());
+
+    internal static ProcessStartInfo Updating(CommandCopy copy, string path, IProgramTable programs)
     {
         var line = copy.UpdateForCmd ?? throw new GraftException("OmniGraft doesn’t know how this copy was installed.");
+        if (CommandInUse.Why(copy, programs) is { } why) throw new GraftException(why);
         // The account that is used without OmniGraft, whatever this was started from.
         var start = Launcher.StartInfo(Launcher.CliPlan(Account.Default(copy.App), Path.Combine(Environment.SystemDirectory, "cmd.exe"), []));
         start.Arguments = $"/d /s /c \"{line} & echo. & pause\"";

@@ -222,6 +222,16 @@ public sealed class SettingsCommandTests : IDisposable
     }
 
     [Fact]
+    public void The_notice_about_a_changed_percent_needs_the_history()
+    {
+        Change("history", "off");
+        Assert.Contains("needs the history of limits", Assert.Throws<GraftException>(() => Change("alert-worth", "on")).Message);
+        Change("history", "on");
+        Change("alert-worth", "on");
+        Assert.Equal("on", SettingTable.Find("alert-worth")!.In(SettingsFile.Look(root)).Word);
+    }
+
+    [Fact]
     public void A_lost_file_with_backups_is_left_to_the_window()
     {
         File.Delete(Place);

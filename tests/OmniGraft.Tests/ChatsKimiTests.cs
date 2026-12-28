@@ -164,6 +164,7 @@ public sealed class ChatsKimiTests : IDisposable
         Assert.Equal(["Prompt||Fix it", "Thinking||Let me look", "Reply||I look first.", "Command|Bash|npm test\ntimeout: 60", "Result||2 failed",
             @"Change|C:\work\shop\cart.js|" + "-a\n-b\n+c", "Result||Done", "Change|new.js|+x\n+y", "Note|Error|The limit is reached", "Note|Interrupted|", "Note|Shortened here|What was done", "Note|Cleared|"],
             steps.Select(s => $"{s.Kind}|{s.Name}|{s.Text}"));
+        Assert.Equal([@"C:\work\shop\cart.js"], MadeFilesTests.Of(steps));
         Assert.Equal(["c1", "c1", "c2", "c2", "c3"], steps.Where(s => s.Call.Length > 0).Select(s => s.Call));
         Assert.Equal([4, 8], steps.Select((s, i) => (s, i)).Where(s => s.s.Failed).Select(s => s.i));
         Assert.Equal(Noon.AddMinutes(1), steps[0].At);
@@ -184,6 +185,17 @@ public sealed class ChatsKimiTests : IDisposable
     }
 
     private static object From(string text, string source) => new { type = "text", text, meta = new { source } };
+
+    /// The path is one in a repository on the internet.
+    [Fact]
+    public void AFileThatAServerWroteIsNoneOfThisPC()
+    {
+        State(1, Known("All"));
+        Wire(1, Prompt("Fix it") + Tool("c1", "mcp__github__create_or_update_file", new { path = "src/a.js", content = "x" }) + Result("c1", "Done"));
+        var steps = Steps(Assert.Single(List().Chats));
+        Assert.Equal("Command|mcp__github__create_or_update_file|path: src/a.js\ncontent: x", $"{steps[1].Kind}|{steps[1].Name}|{steps[1].Text}");
+        Assert.Empty(MadeFilesTests.Of(steps));
+    }
 
     [Fact]
     public void OnlyWhatThePersonTypedIsAPrompt()
@@ -362,8 +374,8 @@ public sealed class ChatsKimiTests : IDisposable
         Assert.Equal(["--session", Id(1)], ChatResume.FromAnywhere(account, Id(1)));
         // Kimi refuses a session in another folder than its own.
         Assert.Equal("Kimi continues a conversation only in its own folder.", ChatResume.Of(chat, root).Refusal);
-        Assert.False(ChatResume.CanCopy(Provider.Kimi));
-        Assert.Contains("Kimi can’t continue a conversation as a copy", Assert.Throws<GraftException>(() => ChatResume.FromAnywhere(account, Id(1), copy: true)).Message);
+        Assert.True(ChatResume.CanCopy(Provider.Kimi));
+        Assert.Equal(["fork", Id(1)], ChatResume.FromAnywhere(account, Id(1), copy: true));
         Directory.Delete(here);
         Assert.False(ChatResume.Of(chat).NeedsFolder);
         Assert.NotNull(ChatResume.Of(chat).Refusal);
@@ -395,12 +407,11 @@ public sealed class ChatsKimiTests : IDisposable
     }
 
     [Fact]
-    public void NothingThatWritesIsOffered()
+    public void ItsNotesHaveItsName()
     {
         State(1, Known("Safe"));
         Wire(1, Prompt("Why?"));
         var chat = Assert.Single(List().Chats);
-        Assert.False(DeletedChats.CanDelete(chat) || KeptChats.CanKeep(chat) || ChatCopies.CanCopy(chat) || ChatPackages.CanPack(chat) || ChatCopies.CanShow(chat));
         Assert.Equal($"kimi/{Id(1)}", ChatNotes.KeyOf(chat));
     }
 

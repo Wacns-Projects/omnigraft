@@ -298,7 +298,7 @@ public sealed partial class TokensWindowTests
         await Idle(window);
         var cards = Inside<SettingCard>(page.Notifications).ToList();
         Assert.Equal(["About limits", "Which apps", "When they come", "How they look and sound", "Past notifications", "More"], cards.Select(c => c.Heading));
-        Assert.Equal([7, 3, 3, 3, 2, 2], cards.Select(c => c.Items.OfType<UIElement>().Count(l => l.Visibility == Visibility.Visible)));
+        Assert.Equal([9, 3, 3, 3, 2, 2], cards.Select(c => c.Items.OfType<UIElement>().Count(l => l.Visibility == Visibility.Visible)));
         // Each note is short, and what it says about the line stands alone in the search.
         Assert.All(cards, c => Assert.InRange(c.Note.Split(". ").Length, 1, 2));
         Assert.Equal("When they come", page.Find("quiet hours")[0].Setting.Heading);
@@ -311,6 +311,7 @@ public sealed partial class TokensWindowTests
         {
             ("Tell me when a limit is used up", () => s.AlertWhenUsedUp), ("Tell me when an account can be used again", () => s.AlertWhenBack), ("Tell me when I use a limit too fast", () => s.AlertWhenTooFast),
             ("Tell me when much is left shortly before a reset", () => s.AlertWhenMuchLeft), ("Tell me 2 days before a saved reset of ChatGPT expires", () => s.AlertBeforeExpiry),
+            ("Tell me when a limit resets before its time", () => s.AlertWhenResetEarly), ("Tell me when one percent of a limit seems to buy less or more", () => s.AlertWhenWorthChanges),
             ("Tell me about Claude", () => s.MutedApps.Contains(Provider.Claude)), ("Tell me about ChatGPT", () => s.MutedApps.Contains(Provider.ChatGpt)), ("Tell me about Antigravity", () => s.MutedApps.Contains(Provider.Antigravity)),
             ("Hold notifications back in quiet hours", () => s.QuietAtNight), ("Hold limit notifications back while I use OmniGraft", () => s.QuietInFront), ("Hide details in notifications", () => s.HideDetails),
             ("Mute every sound of OmniGraft", () => s.MuteSounds), ("Keep a list of notifications", () => s.KeepNotices),
@@ -353,9 +354,11 @@ public sealed partial class TokensWindowTests
     });
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Grok_has_a_switch_of_its_own_only_where_it_is(bool isHere) => OnWindowThread(async () =>
+    [InlineData("KimiSwitch", Provider.Kimi, true)]
+    [InlineData("KimiSwitch", Provider.Kimi, false)]
+    [InlineData("GrokSwitch", Provider.Grok, true)]
+    [InlineData("GrokSwitch", Provider.Grok, false)]
+    public void Kimi_and_Grok_have_a_switch_of_their_own_only_where_they_are(string name, Provider app, bool isHere) => OnWindowThread(async () =>
     {
         var model = new MainModel(new FakeBackend { KimiGrok = isHere }, () => AppTests.Now);
         await model.LoadAsync();
@@ -364,12 +367,31 @@ public sealed partial class TokensWindowTests
         window.Show();
         page.Choose(page.Notifications);
         await Idle(window);
-        var grok = Assert.IsType<CheckBox>(page.FindName("GrokSwitch"));
-        Assert.Equal((isHere, true), (grok.IsVisible, grok.IsChecked));
-        grok.IsChecked = false;
-        Assert.Equal([Provider.Grok], model.Settings.MutedApps);
+        var its = Assert.IsType<CheckBox>(page.FindName(name));
+        Assert.Equal((isHere, true), (its.IsVisible, its.IsChecked));
+        its.IsChecked = false;
+        Assert.Equal([app], model.Settings.MutedApps);
         window.Close();
     });
+
+    /// Such as with the extension of an editor alone. Its sessions are told of, so they can be muted.
+    [Theory]
+    [InlineData(Provider.Kimi), InlineData(Provider.Grok)]
+    public async Task An_app_without_its_command_can_be_muted_when_it_has_sessions(Provider app)
+    {
+        var model = new MainModel(new FakeBackend { Chats = { app } }, () => AppTests.Now);
+        await model.LoadAsync();
+        Assert.Equal((app == Provider.Kimi, app == Provider.Grok), (model.HasKimi, model.HasGrok));
+    }
+
+    [Fact]
+    public void Only_a_session_that_the_app_can_end_can_be_stopped_in_the_demo()
+    {
+        var demo = new DemoBackend { HasNewer = true };
+        var agents = demo.Agents(demo.Accounts(), default);
+        Assert.Contains(agents, a => a.Home.Provider == Provider.Grok);
+        Assert.All(agents, a => Assert.Equal(a.Home.Provider is Provider.Claude or Provider.Kimi, a.Process > 0));
+    }
 
     [Fact]
     public void Apps_are_muted_in_Settings_and_the_levels_say_that_they_dont_count() => OnWindowThread(async () =>

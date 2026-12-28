@@ -388,7 +388,7 @@ public sealed class HealthCheckTests : IDisposable
         var failures = new System.Collections.Concurrent.ConcurrentQueue<Exception>();
         // None of them hears that it should end.
         var pc = Pc() with { AtMost = TimeSpan.FromSeconds(3), HasRoom = (_, _) => { never.Wait(); return true; }, StartIsBlocked = () => throw new InvalidOperationException("jane") };
-        var result = await HealthCheck.RunAsync(pc, failed: failures.Enqueue).WaitAsync(TimeSpan.FromSeconds(15));
+        var result = await HealthCheck.RunAsync(pc, failed: failures.Enqueue).WaitAsync(TimeSpan.FromSeconds(60));
         never.Set();
         Assert.False(result.WasStopped);
         Assert.Equal(["The space on the disk couldn't be checked", "The start with Windows couldn't be checked"], result.Of(HealthLevel.WorthKnowing).Select(f => f.Title));

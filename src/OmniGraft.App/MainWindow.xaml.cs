@@ -290,7 +290,7 @@ internal partial class MainWindow : Window
     internal Func<string, bool> Confirm { get; init; }
 
     /// Asked in the window that the button is in.
-    private void AskToQuit(Window from) { if (Quit is { } quit && QuestionBox.Asks(from, PaletteLines.QuitQuestion, image: MessageBoxImage.Question)) quit(); }
+    private void AskToQuit(Window from) { if (Quit is { } quit && (model.AsksToEndPages || QuestionBox.Asks(from, PaletteLines.QuitQuestion, image: MessageBoxImage.Question))) quit(); }
 
     internal IReadOnlyList<MenuPlace> PlacesNow => places;
     internal SettingsPage SettingsHere => (SettingsPage)PageOf(Place.Settings);

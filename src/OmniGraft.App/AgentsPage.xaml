@@ -97,7 +97,7 @@
         </DockPanel>
       </StackPanel>
       <StackPanel x:Name="NoteHere" DockPanel.Dock="Bottom" Margin="26,8,24,16">
-        <TextBlock x:Name="NoteText" Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. Sessions of Antigravity, Kimi and Grok aren’t listed yet." Style="{StaticResource Quiet}" />
+        <TextBlock x:Name="NoteText" Text="In a terminal with several tabs, choose the tab yourself. That Codex waits for you is read from the title of its terminal, so it isn’t known in the ChatGPT app. A permission that Grok needs shows after half a minute, because until then Grok may decide by itself. Sessions of Antigravity aren’t listed yet." Style="{StaticResource Quiet}" />
       </StackPanel>
       <Grid>
         <!-- Straight in this panel, because only a list with an end makes just the rows that are on screen. -->
@@ -150,11 +150,11 @@
             </StackPanel>
           </DockPanel>
           <WrapPanel Margin="0,12,0,0">
-            <Button x:Name="GoButton" Click="Go" IsEnabled="{Binding CanGo}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session">
+            <Button x:Name="GoButton" Click="Go" IsEnabled="{Binding CanGo}" Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,8" ToolTip="Bring forward the terminal or app where it runs (Enter)" AutomationProperties.Name="Go to the window of the selected session" AutomationProperties.HelpText="{Binding NoMessages}">
               <AccessText Style="{StaticResource ButtonWord}" Text="_Go to its window" />
             </Button>
             <Button x:Name="OpenButton" Content="_Open conversation" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,0,8,8" ToolTip="Read what the selected session did (Ctrl+Enter)" AutomationProperties.Name="Open the conversation of the selected session" />
-            <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,0,8,8" ToolTip="End the selected session and the commands it runs. Not for Codex, whose program can have several sessions" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
+            <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,0,8,8" ToolTip="End the selected session and the commands it runs. Not where one program can have several sessions, as with Codex and Grok" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
           </WrapPanel>
           <TextBlock x:Name="CacheText" Text="{Binding Selected.CacheText}" Style="{StaticResource Quiet}" Visibility="{Binding Selected.CacheText, FallbackValue=Collapsed, Converter={StaticResource HasText}}" />
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
@@ -174,6 +174,7 @@
             </WrapPanel>
             <TextBlock Text="{Binding MessageNote}" Style="{StaticResource Quiet}" />
           </StackPanel>
+          <TextBlock x:Name="NoMessagesText" Text="{Binding NoMessages}" Style="{StaticResource Quiet}" Margin="0,16,0,0" Visibility="{Binding NoMessages, Converter={StaticResource HasText}}" />
           <StackPanel x:Name="LeftThere" />
           <StackPanel x:Name="AwakeThere" />
           <StackPanel x:Name="NoteThere" />

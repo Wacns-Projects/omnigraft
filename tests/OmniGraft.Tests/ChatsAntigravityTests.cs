@@ -416,6 +416,33 @@ public sealed class ChatsAntigravityTests : IDisposable
             (StepKind.Result, "", "Made 1 replacement", "6", false), (StepKind.Result, "", "Created file.", "7", false),
             (StepKind.Result, "", "Command exited with code 0.", "8", false),
         ], steps.Select(s => (s.Kind, s.Name, s.Text, s.Call, s.Failed)));
+        Assert.Equal([@"C:\work\b.ts", @"C:\work\a.ts"], MadeFilesTests.Of(steps));
+    }
+
+    [Theory]
+    [InlineData("DONE", 1, false)]
+    [InlineData(null, 1, false)]
+    [InlineData("CANCELED", 0, true)]
+    [InlineData("CANCELLED", 0, true)]
+    [InlineData("INTERRUPTED", 0, true)]
+    [InlineData("RUNNING", 0, false)]
+    [InlineData("WAITING_FOR_USER", 0, false)]
+    public void OnlyAChangeThatIsDoneMadeAFile(string? status, int made, bool failed)
+    {
+        var steps = Steps(Line(4, "PLANNER_RESPONSE", null, ("tool_calls", new[] { Call("edit_file", new { Path = @"C:\work\a.ts", Target = "a", Replacement = "b" }) })), Done(5, "The step", ("status", status)));
+        Assert.Equal((made, failed), (MadeFilesTests.Of(steps).Length, steps[^1].Failed));
+    }
+
+    /// The question before a change is a part of the step, and can wait for the person.
+    [Fact]
+    public void AFileWasWrittenWhenItsStepWasCompleted()
+    {
+        static string Edit(int number, string file) => Line(number, "PLANNER_RESPONSE", null, ("tool_calls", new[] { Call("edit_file", new { Path = file, Target = "a", Replacement = "b" }) }));
+        Save(1, Edit(1, @"C:\work\a.ts") + Line(2, "GENERIC", "Created At: 2030-05-14T10:02:00Z\nCompleted At: 2030-05-14T10:02:40Z\nMade 1 replacement")
+            + Edit(3, @"C:\work\b.ts") + Line(4, "GENERIC", "Created At: 2030-05-14T10:04:00Z\nCompleted At: 2030-99-99\nMade 1 replacement"));
+        var text = ChatFiles.Read(Assert.Single(Chats()), new Progress<double>(), default);
+        Assert.Equal(["10:04:00", "10:02:40"], text.Made.Select(f => $"{f.Written:HH:mm:ss}"));
+        Assert.Equal("10:02:00", $"{text.Steps[1].At:HH:mm:ss}");
     }
 
     [Fact]

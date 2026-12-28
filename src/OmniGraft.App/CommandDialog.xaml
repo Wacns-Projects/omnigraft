@@ -55,7 +55,7 @@
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
               <TextBlock Grid.Row="0" Text="OMNIGRAFT_EVENT" FontSize="12" FontWeight="SemiBold" Margin="0,2,16,2" />
-              <TextBlock Grid.Row="0" Grid.Column="1" Text="low, used-up, back, too-fast, much-left, reset-expires or test" Style="{StaticResource Quiet}" Margin="0,2" />
+              <TextBlock Grid.Row="0" Grid.Column="1" Text="low, used-up, back, too-fast, much-left, reset-expires, early-reset, worth-change or test" Style="{StaticResource Quiet}" Margin="0,2" />
               <TextBlock Grid.Row="1" Text="OMNIGRAFT_APP" FontSize="12" FontWeight="SemiBold" Margin="0,2,16,2" />
               <TextBlock Grid.Row="1" Grid.Column="1" Text="claude, chatgpt, antigravity, kimi or grok" Style="{StaticResource Quiet}" Margin="0,2" />
               <TextBlock Grid.Row="2" Text="OMNIGRAFT_ACCOUNT" FontSize="12" FontWeight="SemiBold" Margin="0,2,16,2" />

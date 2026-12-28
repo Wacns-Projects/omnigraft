@@ -17,9 +17,12 @@ internal sealed partial class MainModel
     public bool TellsOfClaude { get => !Mutes(Provider.Claude); set => Mute(Provider.Claude, !value); }
     public bool TellsOfChatGpt { get => !Mutes(Provider.ChatGpt); set => Mute(Provider.ChatGpt, !value); }
     public bool TellsOfAntigravity { get => !Mutes(Provider.Antigravity); set => Mute(Provider.Antigravity, !value); }
+    public bool TellsOfKimi { get => !Mutes(Provider.Kimi); set => Mute(Provider.Kimi, !value); }
     public bool TellsOfGrok { get => !Mutes(Provider.Grok); set => Mute(Provider.Grok, !value); }
-    /// Whoever doesn't have Grok isn't told of it.
-    public bool HasGrok => Groups.First(g => g.Provider == Provider.Grok).IsThere;
+    /// Whoever doesn't have one of these isn't told of it. An app without its command can still have sessions, such as those of an editor's extension, and these are told of.
+    public bool HasKimi => Has(Provider.Kimi);
+    public bool HasGrok => Has(Provider.Grok);
+    private bool Has(Provider app) => Groups.First(g => g.Provider == app).IsThere || Counted.Any(a => a.Provider == app);
     private void Mute(Provider app, bool on) { if (on != Mutes(app)) Choose(() => Settings.MutedApps = on ? [.. Settings.MutedApps, app] : [.. Settings.MutedApps.Where(a => a != app)]); }
     /// For where levels are chosen, which don't count for these apps.
     public string MutedNote => Enum.GetValues<Provider>().Where(Mutes).Select(Providers.Label).ToList() switch
@@ -152,7 +155,7 @@ internal sealed partial class MainModel
     private static PastNotice Past(HeldNotice notice, LimitEvent what, AccountRow listed, string? held) =>
         new(Guid.NewGuid(), notice.At, NoticeKind.Limit, notice.Title, notice.Text.StartsWith(what.Account + ": ", StringComparison.Ordinal) ? notice.Text[(what.Account.Length + 2)..] : notice.Text)
         {
-            Held = held, App = Providers.Key(what.App), Account = PastNotices.MarkOf(listed.Account), Limit = what.Limit.Length > 0 ? what.Limit : null,
+            Held = held, App = Providers.Key(what.App), Account = PastNotices.MarkOf(listed.Account), Limit = what.Limit.Length > 0 ? what.Limit : null, About = notice.About == Place.Usage ? NoticeAbout.Usage : null,
             Times = notice.Times is { Count: > 0 } times ? times.Select(t => new NoticeTime(t.Kind.ToString(), t.At)).ToList() : null,
         };
 

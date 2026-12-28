@@ -53,6 +53,8 @@ internal sealed partial class Settings
     public bool AlertWhenTooFast { get; set; }
     public bool AlertWhenMuchLeft { get; set; }
     public bool AlertBeforeExpiry { get; set; }
+    public bool AlertWhenResetEarly { get; set; }
+    public bool AlertWhenWorthChanges { get; set; }
     /// The sound of the other notifications: "" for that of Windows, Silent, or one of WindowsSounds.
     public string LimitSound { get; set; } = "";
     public bool MuteSounds { get; set; }

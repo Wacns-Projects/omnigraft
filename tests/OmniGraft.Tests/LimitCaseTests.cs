@@ -198,6 +198,19 @@ public sealed partial class LimitCaseTests
         Assert.Null(facts.Worth.Change);
         // Readings of before the plan was kept say nothing, so that all go into the comparison.
         foreach (var before in new[] { null, "Pro" }) Assert.Equal(2, Of(before, "Pro").Worth.Change!.Times, 0.01);
+        // Only when all name it, it was surely the same.
+        Assert.Equal((true, false), (Of("Pro", "Pro").Worth.Change!.IsSamePlan, Of(null, "Pro").Worth.Change!.IsSamePlan));
+        // The sign-in of Claude can name an old plan.
+        var its2 = Look(Case(new LimitEntry(Usual, LimitSource.App, "A", "A you", new(You, null), [.. read.Select(r => r with { Plan = "Pro", Source = LimitSource.App, Person = "A you" })]) { Count = new([.. uses.Select(u => u with { Origin = UseOrigin.App })], default) }) with { Owners = new(uses.Select(u => new ListedChat(u.Session, "you"))) });
+        Assert.Equal((true, false), its2.Worth.Change is { } claude ? (claude.IsOnePlan, claude.IsSamePlan) : default);
+        // What it goes by: one percent bought 2,500 tokens before and 5,000 since.
+        var change = Of("Pro", "Pro").Worth.Change!;
+        Assert.Equal((0.025, 0.05, 6, 7), (Math.Round(change.Was, 4), Math.Round(change.Now, 4), change.Before, change.After));
+        // One chat of an added folder since then may have used it too.
+        Assert.True(change.IsAlone);
+        var its = Case(Entry(Codex, "A", [.. read.Select(r => r with { Plan = "Pro" })], uses));
+        LimitEntry Folder(double days) => new(Codex with { Name = "old", DataDir = @"C:\old", IsPlace = true }, null, null, null, null, []) { Count = new([uses[0] with { At = Now.AddDays(-days), Session = "other", Id = 77 }], DateTimeOffset.MinValue) };
+        Assert.False(Look(its with { Beside = [Folder(17)] }).Worth.Change!.IsAlone);
         changed = Now.AddDays(-16);
         Assert.Equal((null, NoWorth.NewPlan, 3), Of("Plus", "Pro").Worth is var few ? (few.Worth, few.Why, few.Windows) : default);
     }

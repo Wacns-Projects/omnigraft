@@ -101,6 +101,8 @@ internal sealed partial class TokensModel : Observable
     {
         /// The replies these figures are made of.
         public IReadOnlyList<(Account Account, TokenUse Use)> Uses { get; init; } = [];
+        /// Why the lines add up to more than the total, or "".
+        public string Copies { get; init; } = "";
         public DateTime Made { get; init; }
         /// The chat whose replies the lines are, or "".
         public string ChatName { get; init; } = "";
@@ -316,7 +318,8 @@ internal sealed partial class TokensModel : Observable
         Changed(nameof(ManyText));
         Changed(nameof(More));
     }
-    public string More => HasMany && !allLines ? "" : view.More;
+    public string More => $"{(HasMany && !allLines ? "" : view.More)} {view.Copies}".Trim();
+    private const string HasCopies = "These add up to more than the total, because a copied conversation counts at each account that has it, and once in the total.";
 
     /// The change stands with the figure that it is about.
     public string PriceChange => ChangeOf("Price: ");
@@ -832,15 +835,17 @@ internal sealed partial class TokensModel : Observable
             onlyProjects.IntersectWith(inProjects);
             bool Fits(TokenUse u) => (onlyModels.Count == 0 || onlyModels.Contains(u.Model)) && (onlyProjects.Count == 0 || onlyProjects.Contains(u.Project));
             var shared = inProjects.CountBy(Folder, StringComparer.CurrentCultureIgnoreCase).Where(f => f.Value > 1).Select(f => f.Key).ToHashSet(StringComparer.CurrentCultureIgnoreCase);
-            var fitted = all.Where(Fits).ToList();
+            // A copied conversation is at two accounts, and was paid for once. Its project can differ between them, so what was chosen goes first.
+            var once = TokenCopies.Once(uses.SelectMany(a => a.Count.Uses.Where(Fits).Select(u => (a.Account, u))));
+            var fitted = once.Select(u => u.Use).ToList();
             var whole = uses.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole).DefaultIfEmpty().Max();
             var parts = new[] { oneAccount ? "one account" : "", onlyModels.Count > 0 ? "some models" : "", onlyProjects.Count > 0 ? "some projects" : "" }.Where(p => p.Length > 0).ToList();
-            return (Make(uses, Fits, time, first, end, days, choice.split, choice.byPrice, choice.openChat, choice.prices),
+            return (Make(uses, once, Fits, time, first, end, days, choice.split, choice.byPrice, choice.openChat, choice.prices),
                 ActivityYear.Of(fitted, whole, DateOnly.FromDateTime(time), choice.byPrice, weekStart, prices: choice.prices),
                 (fitted, whole, $"{(parts.Count > 0 ? $"Counts only {string.Join(" and ", parts)}." : "")} {(unreadable ? "Some records couldn’t be read, so tokens may be missing." : "")}".Trim()),
                 running.Join(uses, w => Key(w.Account), a => Key(a.Account), (w, a) => Since(w, a.Count, Fits, moment, choice.prices)).ToList(),
                 uses.Where(a => !a.Account.IsPlace).Select(a => Compared(a.Account, a.Count, paid.List, time, incomplete.Contains(Key(a.Account)), choice.prices)).ToList(),
-                InMonth(every, notAll, time, choice.prices),
+                Budget.Of(every, notAll, time, choice.prices),
                 Sorted(inModels.Select(m => (m, ModelOf(m), ""))), Sorted(inProjects.Select(p => (p.ToLowerInvariant(), shared.Contains(Folder(p)) ? HiddenNames.Folder(p) : Folder(p), HiddenNames.Folder(p)))));
         });
         if (turn != asked) return; // Something else was chosen meanwhile.
@@ -884,16 +889,13 @@ internal sealed partial class TokensModel : Observable
         return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices, count.IsUnknownSince(first)) is { } line ? line with { Provider = account.Provider } : null);
     }
 
-    private static BudgetState? InMonth(List<TokenCount> counts, bool notAll, DateTime time, PriceTable prices)
+    private static View Make(List<(Account Account, TokenCount Count)> accounts, List<(Account Account, TokenUse Use)> once, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat, PriceTable prices)
     {
-        var months = counts.Select(c => Budget.Month(c, time)).ToList();
-        return Budget.Of(TokenSum.Of(months.SelectMany(m => m.Uses), prices), notAll || months.Any(m => m.MayMiss), prices.Choices);
-    }
-
-    private static View Make(List<(Account Account, TokenCount Count)> accounts, Func<TokenUse, bool> fits, DateTime time, DateTime first, DateTime end, int days, SplitBy split, bool byPrice, string? openChat, PriceTable prices)
-    {
-        var every = accounts.SelectMany(a => a.Count.Uses.Where(fits).Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).ToList();
+        var every = once.Select(u => (u.Account, u.Use, At: u.Use.At.LocalDateTime)).ToList();
         var chosen = every.Where(u => u.At >= first && u.At < end).ToList();
+        // What each account and each of its chats holds, copies too.
+        var held = accounts.SelectMany(a => a.Count.Uses.Where(fits).Select(u => (a.Account, Use: u, At: u.At.LocalDateTime))).Where(u => u.At >= first && u.At < end).ToList();
+        var isHeld = split is SplitBy.Account or SplitBy.Chat;
         // Only for an app that deletes chats, and not when it keeps them for longer than it has been there.
         var whole = accounts.Where(a => a.Count.Uses.Count > 0).Select(a => a.Count.Whole.LocalDateTime).DefaultIfEmpty().Max();
         var missing = whole > first && whole > Oldest ? $"Claude chats from before {Date(DateOnly.FromDateTime(whole))} may be missing, because Claude Code deletes old chats." : "";
@@ -944,7 +946,7 @@ internal sealed partial class TokensModel : Observable
         }
         var bars = columns.Select((_, i) => Bar(i)).ToList();
 
-        var groups = chosen.GroupBy(u => split switch
+        var groups = (isHeld ? held : chosen).GroupBy(u => split switch
         {
             SplitBy.Account => Key(u.Account),
             SplitBy.Model => u.Use.Model,
@@ -975,7 +977,7 @@ internal sealed partial class TokensModel : Observable
         var note = groups.Count > MostLines ? $"The {MostLines} largest of {Numbers.Count(groups.Count)} are shown. Export has all of them." : "";
 
         var (chatName, chatNote) = ("", "");
-        if (openChat is not null && chosen.Where(u => ChatKey(u.Account, u.Use) == openChat).OrderBy(u => u.At).ToList() is { Count: > 0 } replies)
+        if (openChat is not null && held.Where(u => ChatKey(u.Account, u.Use) == openChat).OrderBy(u => u.At).ToList() is { Count: > 0 } replies)
         {
             var chatSum = TokenSum.Of(replies.Select(u => u.Use), prices);
             chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
@@ -997,7 +999,8 @@ internal sealed partial class TokensModel : Observable
             PartsOf(sum),
             bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {Total(bars.FindIndex(b => b.Height == 1))}" : "", lines, note)
             {
-                Uses = chosen.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote, Missing = missing,
+                Copies = isHeld && chatName.Length == 0 && held.Count > chosen.Count ? HasCopies : "",
+                Uses = held.Select(u => (u.Account, u.Use)).ToList(), ChatName = chatName, ChatNote = chatNote, Missing = missing,
                 Step = days == 1 ? "hour" : (last - begin).TotalDays <= MostDays ? "day" : "month",
                 Apps = several ? apps.Select(a => new AppKey(InOrder[a])).ToList() : [],
                 Middle = columns.Count >= 5 ? columns[columns.Count / 2].Name : "",

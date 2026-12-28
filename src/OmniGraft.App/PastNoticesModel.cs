@@ -127,6 +127,7 @@ internal sealed class PastNoticesModel(MainModel model) : Observable
         failed = null;
         switch (notice.Kind)
         {
+            case NoticeKind.Limit when notice.About == NoticeAbout.Usage: return (w => w.GoTo(Place.Usage), "");
             case NoticeKind.Limit:
                 if (model.AccountOf(notice).Row is not { } row)
                     return (null, model.ShowsList ? "This account isn’t in the list of accounts any more." : model.LoadError.Length > 0 ? "The list of accounts can’t be read now." : "The list of accounts is still being read. Try again in a moment.");

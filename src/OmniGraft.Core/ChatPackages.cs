@@ -22,7 +22,8 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
 
     private sealed record Manifest(int Format, IReadOnlyList<PackedChat> Chats);
 
-    public static bool CanPack(Chat chat) => DeletedChats.CanDelete(chat);
+    /// What else a session of Kimi or Grok would bring to another PC, such as rights that were given, isn't known surely enough.
+    public static bool CanPack(Chat chat) => !SessionFiles.Are(chat.Home.Provider) && DeletedChats.CanDelete(chat);
 
     /// Writes them to the file, over one that is there, and says how many it was. One that is in several accounts is taken from where it was used last.
     public static int Save(IReadOnlyList<Chat> chats, string file, CancellationToken cancel)
@@ -163,7 +164,7 @@ public sealed partial class ChatPackages(ICodexThreads? codex = null)
     /// Adds those of the account's app, and says how many it was and how many were there already.
     public (int Added, int Known) Add(string file, Account target, CancellationToken cancel)
     {
-        if (target is not { Provider: Provider.Claude or Provider.ChatGpt, IsPlace: false, LimitsOnly: false, IsExport: false }) throw new GraftException("Conversations can't be added to this account.");
+        if (target is not { IsPlace: false, LimitsOnly: false, IsExport: false } || !AppParts.HasChatFiles(target.Provider)) throw new GraftException("Conversations can't be added to this account.");
         var home = Files.Full(TokenRecords.Home(target));
         if (!Directory.Exists(home)) throw new GraftException("That account has no folder yet. Open its app once first.");
         try

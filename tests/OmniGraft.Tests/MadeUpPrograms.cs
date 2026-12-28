@@ -32,6 +32,11 @@ internal sealed class MadeUpPrograms : IProgramTable
     private static Provider? Named(string name) => name switch { "codex" => Provider.ChatGpt, "agy" => Provider.Antigravity, "kimi" => Provider.Kimi, "agent" or "gork" => Provider.Grok, _ => name.StartsWith("grok", StringComparison.Ordinal) ? Provider.Grok : null };
     public Provider? AgentOf(ProgramNow program) => MayBeAgent(program) && Facts[program.Id.Number].File.Length > 0 ? Named(program.Name) : null;
     public bool MayBeAgent(ProgramNow program) => !Others.Contains(program.Id.Number) && Named(program.Name) is not null;
+    public Dictionary<int, string[]> Words { get; } = [];
+    public string[]? WordsOf(ProgramId program) => Words.GetValueOrDefault(program.Number);
+    /// OmniGraft started them to read something.
+    public HashSet<int> Readers { get; } = [];
+    public string? FileOf(ProgramId program) => Readers.Contains(program.Number) ? null : About(program)?.File;
     public IReadOnlySet<int> WithWindow() => Windows;
     /// Those that a window or a tab shows, and those of which Windows says nothing.
     public HashSet<int> Seen { get; } = [];

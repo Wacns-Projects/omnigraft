@@ -118,7 +118,22 @@ public class FaultsTests
         Assert.Equal("", Faults.Say(Provider.Claude, [], AppTests.Now));
         Assert.Equal("OpenAI reports a fault that may be fixed by now: A (and 2 more)", Faults.Say(Provider.ChatGpt, [new("A", "minor", null, true), One, One], AppTests.Now));
         Assert.Equal("Anthropic reports a fault", Faults.Say(Provider.Claude, [new("", "minor", null, false)], AppTests.Now));
-        foreach (var app in new[] { Provider.Claude, Provider.ChatGpt }) Assert.Contains($" {new Uri(ServiceStatus.AddressOf(app)!).Host} for {Providers.Label(app)}", Faults.Note);
+        Assert.Equal("Moonshot AI reports a fault: A", Faults.Say(Provider.Kimi, [new("A", "minor", null, false)], AppTests.Now));
+        Assert.Contains(" status.claude.com for Claude, status.openai.com for ChatGPT, status.moonshot.cn for Kimi and status.x.ai for Grok, each only ", Faults.Note);
+    }
+
+    [Fact]
+    public async Task Kimi_and_Grok_have_the_line_too_and_each_shows_only_its_own()
+    {
+        var model = new MainModel(new DemoBackend { HasNewer = true, HasFaults = true }, () => AppTests.Now);
+        await model.LoadAsync();
+        await model.Faults.LookAsync();
+        AppGroup Of(Provider app) => model.Groups.First(g => g.Provider == app);
+        Assert.StartsWith("Moonshot AI reports a fault", Of(Provider.Kimi).Fault);
+        Assert.StartsWith("xAI reports a fault", Of(Provider.Grok).Fault);
+        Assert.Equal(("status.moonshot.cn", "status.x.ai", "Open the status page of xAI, status.x.ai"), (Of(Provider.Kimi).FaultPage, Of(Provider.Grok).FaultPage, Of(Provider.Grok).FaultPageSpoken));
+        Assert.Equal("", Of(Provider.Antigravity).Fault);
+        Assert.Equal(4, model.Groups.Select(g => g.Fault.Split(": ")[^1]).Where(f => f.Length > 0).Distinct().Count());
     }
 }
 

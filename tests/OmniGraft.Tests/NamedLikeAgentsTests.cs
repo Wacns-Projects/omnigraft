@@ -64,7 +64,9 @@ public sealed class NamedLikeAgentsTests : IDisposable
         // Whose programs are noted, who works in a folder, who may have a stopped session open, and as whom a command runs.
         Assert.Equal((app, app), (table.AgentOf(its), table.CommandOf(its)?.App));
         foreach (var asked in new[] { Provider.Kimi, Provider.Grok }) Assert.Equal(asked == app, StoppedWatch.RunsOf(asked).Any(r => r.Id == process.Id));
-        Assert.Equal(app is not null, RunningCommands.Now().Any(e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)));
+        // Another test can have a program of the same name open.
+        Assert.Equal(app is not null, RunningCommands.IsOne(process));
+        if (app is not null) Assert.Contains(RunningCommands.Now(), e => e.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (app is not null) Assert.Equal(temp.Root, table.CommandOf(its)!.Folder, ignoreCase: true);
     }
 }

@@ -306,6 +306,7 @@ internal partial class ChatsPage : AppPage
         static Visibility If(bool shows) => shows ? Visibility.Visible : Visibility.Collapsed;
         var isTight = ActualWidth < 580;
         (OpenButton.Visibility, RestoreButton.Visibility) = (If(!isDeleted), If(isDeleted));
+        RestoreButton.IsEnabled = its.Any(r => ChatsModel.CanRestore(r.Chat));
         SortButton.Visibility = CopyButton.Visibility = If(!isTight && !isDeleted);
         (DeleteButton.Visibility, MoreButton.Visibility) = (If(!isTight), If(isTight));
     }
@@ -425,10 +426,10 @@ internal partial class ChatsPage : AppPage
             await model.AddFromAnotherPcAsync(file, target);
     }
 
-    private async Task CopyAsync(IReadOnlyList<Chat> chats, Account target)
+    internal async Task CopyAsync(IReadOnlyList<Chat> chats, Account target)
     {
         var (it, its) = chats.Count == 1 ? ("it", "its") : ("them", "their");
-        if (Confirm(chats.Count == 1 ? "Copy conversation" : "Copy conversations", $"Copy {NameOf(chats)} to {ChatsModel.TitleOf(target)}?\n\nWhoever goes on with {it} there sends {its} text to that account. The originals stay as they are, and what is added to one isn’t added to the other.\n\nUsage and cost counts {(chats.Count == 1 ? "it" : "them")} for both accounts."))
+        if (Confirm(chats.Count == 1 ? "Copy conversation" : "Copy conversations", $"Copy {NameOf(chats)} to {ChatsModel.TitleOf(target)}?\n\nWhoever goes on with {it} there sends {its} text to that account. The originals stay as they are, and what is added to one isn’t added to the other.{(target.Provider == Provider.Kimi ? " What you allowed Kimi for the session stays behind, so the copy asks again, and so do instructions of an organization." : "")}\n\n{(chats.Count == 1 ? "Usage and cost shows what it used so far at both accounts, and counts it once in the total." : "Usage and cost shows what they used so far at both accounts, and counts them once in the total.")}"))
             await model.CopyAsync(chats, target);
     }
 
@@ -438,20 +439,29 @@ internal partial class ChatsPage : AppPage
         var one = chats.Count == 1;
         // Nobody should delete another one than they mean.
         if (one && HiddenNames.Has(chats[0].Title) && !HiddenNames.MayShowReal(Host)) return;
-        var (claude, codex) = (chats.Any(c => c.Home.Provider == Provider.Claude), chats.Any(c => c.Home.Provider == Provider.ChatGpt));
-        var place = claude && codex ? "Claude Code, Codex and the lists of their apps" : codex ? "Codex and ChatGPT’s list" : "Claude Code and the Claude app’s list";
-        var text = $"Delete {NameOf(chats, isReal: true)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {(claude && codex ? "Claude Code and Codex" : codex ? "Codex" : "Claude Code")}.";
+        bool Has(Provider app) => chats.Any(c => c.Home.Provider == app);
+        static string All(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
+        var (claude, codex) = (Has(Provider.Claude), Has(Provider.ChatGpt));
+        IReadOnlyList<string> tools = claude && codex ? ["Claude Code", "Codex"] : claude ? ["Claude Code"] : codex ? ["Codex"] : [];
+        IReadOnlyList<string> lists = claude && codex ? ["the lists of their apps"] : claude ? ["the Claude app’s list"] : codex ? ["ChatGPT’s list"] : [];
+        var others = new[] { Provider.Kimi, Provider.Grok }.Where(Has).Select(Providers.Label).ToList();
+        var place = All([.. tools, .. lists, .. others]);
+        var elsewhere = !Has(Provider.Grok) ? "" : " Grok can have saved a copy at xAI, which OmniGraft can’t delete.";
+        var text = $"Delete {NameOf(chats, isReal: true)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {All([.. tools, .. others])}.{elsewhere}";
         if (Confirm(one ? "Delete conversation" : "Delete conversations", string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
     }
 
     private IReadOnlyList<ChatAction> ForDeleted(IReadOnlyList<Chat> chats)
     {
         var many = chats.Count > 1 ? $" {Numbers.Count(chats.Count)} conversations" : "";
-        var actions = new List<ChatAction> { new(ChatAction.Open, "\uE7A7", "_Restore" + many, async () => await model.RestoreAsync(chats)) };
+        var (actions, back) = (new List<ChatAction>(), chats.Count(ChatsModel.CanRestore));
+        if (back > 0) actions.Add(new(ChatAction.Open, "\uE7A7", "_Restore" + (back > 1 ? $" {Numbers.Count(back)} conversations" : chats.Count > 1 ? " 1 conversation" : ""), async () => await model.RestoreAsync(chats)));
+        if (chats is [{ Deleted.Older.Length: > 0 } only]) actions.Add(new(ChatAction.Open, "\uE8B7", "Show _folder", async () => await model.ShowOlderAsync(only)));
         if (chats.Any(c => c.Deleted is { IsWhole: false })) actions.Add(new(ChatAction.Delete, "\uE74D", "_Finish deleting", async () => await model.FinishDeletingAsync(chats)));
         if (chats.All(c => c.Deleted is { IsWhole: true })) actions.Add(new(ChatAction.Delete, "\uE74D", many.Length > 0 ? $"_Delete{many} for good…" : "_Delete for good…", async () =>
         {
-            if (Confirm("Delete for good", $"Move {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nOmniGraft can’t restore {(many.Length > 0 ? "them" : "it")} after that.")) await model.ForgetDeletedAsync(chats);
+            if (back == 0 ? Confirm("Delete for good", $"Move the earlier versions of files of {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nThe {(many.Length > 0 ? "conversations themselves stay" : "conversation itself stays")}.")
+                : Confirm("Delete for good", $"Move {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nOmniGraft can’t restore {(many.Length > 0 ? "them" : "it")} after that.")) await model.ForgetDeletedAsync(chats);
         }));
         return actions;
     }

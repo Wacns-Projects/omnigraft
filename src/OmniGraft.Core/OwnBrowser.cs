@@ -24,7 +24,8 @@ public static class OwnBrowser
     /// Beside the account's other folders: the home folder is open to the commands of Codex, and the data folder can belong to another tool.
     public static string FolderOf(Account account) => Path.Combine(Path.GetDirectoryName(Files.Full(account.HomeDir!))!, FolderName);
 
-    private static bool CanHave(Account account) => account is { IsDefault: false, LimitsOnly: false, IsPlace: false, IsExport: false };
+    /// Beside a folder that the person made is no place of ours.
+    private static bool CanHave(Account account) => account is { IsDefault: false, LimitsOnly: false, IsPlace: false, IsExport: false, IsPersonsFolder: false };
 
     /// Whether it was opened before, so that there may be a web sign-in.
     public static bool Has(Account account) => CanHave(account) && Directory.Exists(FolderOf(account));

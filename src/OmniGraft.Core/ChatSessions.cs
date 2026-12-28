@@ -70,15 +70,25 @@ internal static class ChatSessions
 
     public static ChatStep New(StepKind kind, string name, string text, string call = "") => new(kind, null, name, text, default) { Call = call };
 
-    /// A tool that was called. Both apps give a tool that edits a file its path and the old and new text, or the whole text of a new file.
+    /// A tool that was called. Both apps give a tool that edits a file its path and the old and new text, or the whole text of a new file. Two more of Grok give its path and what each edit writes, or a patch.
     public static ChatStep Called(string name, JsonElement? input, string call)
     {
         if (input.Text() is ['{', ..] packed && JsonFields.Parse(packed) is { } inside) input = inside;
+        // The tool of a server. A path that it is given can be anywhere, such as in a repository on the internet.
+        if (name.Contains("__", StringComparison.Ordinal)) return New(StepKind.Command, name, CodexChats.Asked(input), call);
+        if (input.Field("patch").Text() is { } patch && patch.TrimStart().StartsWith("*** Begin Patch", StringComparison.Ordinal)) return New(StepKind.Change, "", patch, call);
         if ((input.Field("path") ?? input.Field("file_path")).Text() is not { } file) return New(StepKind.Command, name, CodexChats.Asked(input), call);
         var text = input.Field("old_string") is { } old && input.Field("new_string") is { } now ? string.Join("\n", new[] { Marked("-", old), Marked("+", now) }.Where(t => t.Length > 0))
-            : input.Field("content") is { ValueKind: JsonValueKind.String } whole ? Marked("+", whole) : null;
+            : input.Field("content") is { ValueKind: JsonValueKind.String } whole ? Marked("+", whole)
+            : Edits(input.Field("edits")) is { Count: > 0 } edits ? string.Join("\n", edits.Select(e => Marked("+", e)).Where(t => t.Length > 0)) : null;
         return text is null ? New(StepKind.Command, name, CodexChats.Asked(input), call) : New(StepKind.Change, FolderOf(file), text, call);
 
+        // A list, one alone, or either in a text.
+        static List<JsonElement> Edits(JsonElement? edits)
+        {
+            if (edits.Text() is { } packed) edits = JsonFields.Parse(packed);
+            return [.. (edits is { ValueKind: JsonValueKind.Object } one ? [one] : edits.Items()).Select(e => e.Field("content")).OfType<JsonElement>()];
+        }
         static string Marked(string sign, JsonElement value) => CodexChats.Whole(value).TrimEnd('\n') is { Length: > 0 } text ? sign + text.Replace("\n", "\n" + sign) : "";
     }
 

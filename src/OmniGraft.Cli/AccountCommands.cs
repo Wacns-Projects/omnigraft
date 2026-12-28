@@ -7,6 +7,19 @@ internal static class AccountCommands
         MoveUsage = "omnigraft move <app> <name> --before <name>|--after <name>|--first|--last", AliasUsage = "omnigraft alias [--json], omnigraft alias <app> <name> [<word> [--yes] | --remove], omnigraft alias <word> --remove, or omnigraft alias omnigraft [--yes | --remove]",
         ProjectUsage = "omnigraft project [--json], omnigraft project <app> <name> [<folder>], or omnigraft project <app> --remove [<folder>]";
 
+    public const string AddUsage = "omnigraft add <app> <name> [--folder <folder>]";
+
+    /// Says what is in the folder before it is added, as each line is written when it comes.
+    public static IEnumerable<string> AddFolder(AccountStore store, Input input, string folder)
+    {
+        var its = store.LookAtFolder(App(input), Path.GetFullPath(folder));
+        yield return $"This folder will be used where it is: {its.Folder}";
+        yield return $"In it: {string.Join(", ", new[] { its.Conversations == 1 ? "1 conversation" : $"{its.Conversations} conversations", its.HasSettings ? "settings" : "", its.HasSignIn ? "a sign-in" : "no sign-in" }.Where(t => t.Length > 0))}.";
+        var account = store.UseFolder(its.App, input.Words[1], its.Folder);
+        yield return $"Added {Title(account)}. OmniGraft doesn't move, copy or change anything in the folder, and never deletes it.";
+        if (!its.HasSignIn) yield return $"To sign in, run 'omnigraft login {Providers.Key(account.Provider)} {account.Name}'.";
+    }
+
     private static Provider App(Input input)
     {
         try { return Providers.Parse(input.Words[0]); }

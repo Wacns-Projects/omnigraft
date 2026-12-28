@@ -36,6 +36,8 @@ internal sealed record LimitLook(string Name)
     public string To { get; init; } = "";
     public string PastText { get; init; } = "";
     public string PastNote { get; init; } = "";
+    /// Resets that came before their time, or "".
+    public string Early { get; init; } = "";
 
     private const string NoHistory = "No history of limits is kept now. You can turn it on in Settings.";
 
@@ -97,16 +99,24 @@ internal sealed record LimitLook(string Name)
             // Less than a cent is no exact figure already.
             Cost = its.Cost is not { } cost ? "" : Cost(cost) is ['<', ..] small ? small : $"About {Cost(cost)}",
             CostRange = its.Cost is null || Cost(its.MostCost!.Value) is ['<', ..] ? "" : $"Mostly {Cost(its.LeastCost!.Value)} to {Cost(its.MostCost.Value)}",
-            Change = worth.Change is not { } change ? "" : $"Since about {Wording.At(change.Since, now)}, one percent seems to buy {Than(change.Times)}. "
-                + "The service or your plan may have changed, but steady use elsewhere would look the same.",
+            Change = worth.Change is not { } change ? "" : $"Since about {Wording.At(change.Since, now)}, one percent seems to buy {Than(change.Times)}. {Behind(change, choices)} "
+                + (change.IsSamePlan ? "The service may have changed, but steady use elsewhere would look the same." : "The service or your plan may have changed, but steady use elsewhere would look the same."),
             WorthNote = $"An estimate from {Numbers.Count(its.Windows)} windows since {Wording.At(its.From, now)}, with the models you used then. The service doesn’t say how it counts them. "
                 + (worth.Elsewhere > 0 ? $"{(worth.Elsewhere == 1 ? "1 window with use" : $"{Numbers.Count(worth.Elsewhere)} windows with use")} elsewhere {(worth.Elsewhere == 1 ? "is" : "are")} left out. " : "")
                 + "Use elsewhere that OmniGraft didn’t notice makes it too low.",
         };
     }
 
+    /// What it goes by. Less than a cent is too rough to compare.
+    private static string Behind(WorthChange change, TokenChoices choices)
+    {
+        var (was, now) = (Wording.Cost(change.Was, choices), Wording.Cost(change.Now, choices));
+        return was is ['<', ..] || now is ['<', ..] || was == now ? $"This compares the {Numbers.Count(change.After)} windows since then with the {Numbers.Count(change.Before)} before."
+            : $"By list price it was about {was} in the {Numbers.Count(change.Before)} windows before, and about {now} in the {Numbers.Count(change.After)} since then.";
+    }
+
     /// Never more exact than the figures allow.
-    private static string Than(double times) => times >= 2 ? $"about {times.ToString("0.#", Numbers.Of())} times as much as before" : $"about {Numbers.Count(Math.Round(Math.Abs(times - 1) * 20) * 5)}% {(times < 1 ? "less" : "more")} than before";
+    internal static string Than(double times) => times >= 2 ? $"about {times.ToString("0.#", Numbers.Of())} times as much as before" : $"about {Numbers.Count(Math.Round(Math.Abs(times - 1) * 20) * 5)}% {(times < 1 ? "less" : "more")} than before";
 
     private static string WhyNone(LimitWorth worth) => worth.Why switch
     {
@@ -125,9 +135,15 @@ internal sealed record LimitLook(string Name)
         _ => $"Not known yet. It takes {LimitWorth.Needed} windows in which at least {LimitWorth.LeastUsed:0}% was used here while OmniGraft ran, and there {(worth.Windows == 1 ? "is 1" : $"are {Numbers.Count(worth.Windows)}")} so far.",
     };
 
+    private static string EarlyText(IReadOnlyList<EarlyReset> all, DateTimeOffset now) => all is not [.., var last] ? ""
+        : (all.Count == 1 ? $"1 reset came before its time. It was seen {Wording.At(last.At, now)} with {Wording.Within(last.LeftBefore, false)}, and was due {Wording.Due(last.Due, now)}."
+            : $"{Numbers.Count(all.Count)} resets came before their time. The last one was seen {Wording.At(last.At, now)} with {Wording.Within(last.LeftBefore, false)}, and was due {Wording.Due(last.Due, now)}.")
+            + (last.MayBeSaved ? " Using a saved reset would look the same." : "") + (last.MayBePlan ? " A new plan would look the same." : "");
+
     private static LimitLook WithPast(LimitLook look, LimitCase its, LimitFacts facts, DateTimeOffset now)
     {
         var past = facts.Past;
+        look = look with { Early = EarlyText(facts.EarlyResets, now) };
         var early = past.Early > 0 ? $"{(past.Early == 1 ? "1 window" : $"{Numbers.Count(past.Early)} windows")} that ended early {(past.Early == 1 ? "is" : "are")} left out." : "";
         if (past.Windows.Count == 0)
             return look with { PastText = !its.IsKept ? NoHistory : "No earlier window is known yet.", PastNote = early };

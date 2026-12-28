@@ -23,6 +23,8 @@ internal partial class DemoBackend
     {
         "Claude/default" => Use(9840, 188, 8960, 690, 0, 0, 260), "Claude/work" => Use(2210, 412, 655, 184, 96, 0, 41), "Claude/studio" => Use(640, 96, 330, 0, 0, 0, 12),
         "ChatGpt/default" => Use(171, 604, 2030, 3170, 0, 0, 122), "ChatGpt/work" => Use(88, 341, 1650, 74, 0, 0, 30), "ChatGpt/research" => Use(12, 228, 0, 74, 0, 0, 9), "ChatGpt/laptop" => Use(7, 58, 0, 0, 0, 0, 3),
+        // Nothing of these is known to be a cache.
+        "Kimi/default" => Use(210, 0, 164, 12, 0, 0, 9), "Kimi/studio" => Use(0, 0, 0, 0, 0, 0, 1), "Grok/default" => Use(86, 0, 312, 24, 0, 0, 14), "Grok/work" => Use(140, 0, 6, 0, 0, 0, 11),
         _ => Use(290, 57, 48, 0, 0, 0, 18),
     };
 

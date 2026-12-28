@@ -57,6 +57,23 @@ public sealed class AgentsModelTests
         Assert.Same(model.Rows[0], model.Selected);
     }
 
+    [Theory]
+    [InlineData(Provider.Kimi, "Kimi has no official way"), InlineData(Provider.Grok, "Grok has no official way")]
+    public async Task Where_nothing_can_be_sent_a_line_says_so_in_place_of_the_box(Provider app, string says)
+    {
+        Account home = new() { Provider = app, Name = "work", DataDir = @"C:\a", HomeDir = @"C:\b" };
+        backend.Sessions = _ => [One("a", AgentState.Waiting), new(home, "k", AgentState.Working, Noon) { Terminal = 7 }];
+        await model.LookAsync();
+        Assert.Equal("", model.NoMessages);
+        model.Selected = model.Rows[1];
+        Assert.StartsWith(says, model.NoMessages);
+        Assert.Equal((false, false, false, true, ""), (model.HasMessages, model.CanSend, model.CanStop, model.CanGo, model.MessageStatus));
+        // Its window isn't one of Codex.
+        backend.ShowingSession = _ => false;
+        await model.GoAsync();
+        Assert.Equal("Its window wasn’t found. It may run without one.", model.Problem);
+    }
+
     [Fact]
     public async Task OnlyAProgramThatIsKnownIsStoppedAndOnlyAfterAsking()
     {
@@ -408,7 +425,7 @@ public sealed class AgentsModelTests
     [Fact]
     public async Task AWindowThatIsNotFoundIsTold()
     {
-        backend.Sessions = _ => [One("a", AgentState.Working), One("b", AgentState.Working) with { Process = 0, Chat = null }];
+        backend.Sessions = _ => [One("a", AgentState.Working), OfCodex("b", AgentState.Working) with { Chat = null }];
         await model.LookAsync();
         await model.GoAsync();
         Assert.Equal("Its window wasn’t found. It may run without one.", model.Problem);

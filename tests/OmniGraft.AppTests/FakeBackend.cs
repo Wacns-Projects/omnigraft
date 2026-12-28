@@ -169,7 +169,7 @@ internal sealed partial class FakeBackend : IBackend
 
     /// Before the list is read. It runs on another thread.
     public Action? Listing { get; set; }
-    public IReadOnlyList<Account> Accounts() => Listed(ListProblem) is { } e ? throw e
+    public IReadOnlyList<Account> Accounts() => Listed(ListProblem) is { } e ? throw e : OnlyThese is { } these ? these
         : new[] { Account.Default(Provider.Claude), Made("work") with { Paused = PausedWork, ReadFrom = WorkReadFrom }, Made("new") with { Imported = NewIsImported }, Account.Default(Provider.ChatGpt), Account.Default(Provider.Antigravity), Account.Default(Provider.Kimi), Account.Default(Provider.Grok) }
             .Concat(imported is null ? [] : [imported])
             .Concat(Antigravity ? [Made("agy") with { Provider = Provider.Antigravity }] : [])
@@ -236,6 +236,7 @@ internal sealed partial class FakeBackend : IBackend
     /// Of the 5-hour limit, in percent.
     public double Left { get; set; } = 6;
     public SavedResets? Saved { get; set; }
+    public int? SavedCount { get; set; }
     /// By account, in place of the two that everyone has.
     public Dictionary<string, List<Limit>> Limits { get; } = [];
     /// By account, what its next answer waits for.
@@ -245,7 +246,7 @@ internal sealed partial class FakeBackend : IBackend
         lock (Reads) Reads.Add(account.Name);
         if (Slow is { } slow) await slow.Task;
         if (Answers.Remove(account.Name, out var answer)) await answer.Task;
-        return (UsageProblem ?? UsageProblems.GetValueOrDefault(account.Name)) is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = account.Provider == Provider.Claude ? Sources.GetValueOrDefault(account.Name, Source!) : Source, Who = Source == LimitSource.App ? Organisation : null, ReadAs = Claudes.GetValueOrDefault(account.Name)?.Of(Sources.GetValueOrDefault(account.Name, Source!)), Allowance = Allowance, AsOf = NotedAt, Stopped = StoppedBy };
+        return (UsageProblem ?? UsageProblems.GetValueOrDefault(account.Name)) is { } e ? throw e : new(Limits.GetValueOrDefault(account.Name) ?? [new("5-hour", Left, AppTests.Now.AddHours(3)), new("weekly", 60, AppTests.Now.AddDays(3))], Plan, Saved) { Source = account.Provider == Provider.Claude ? Sources.GetValueOrDefault(account.Name, Source!) : Source, Who = Source == LimitSource.App ? Organisation : null, ReadAs = Claudes.GetValueOrDefault(account.Name)?.Of(Sources.GetValueOrDefault(account.Name, Source!)), Allowance = Allowance, AsOf = NotedAt, Stopped = StoppedBy, SavedCount = SavedCount };
     }
     /// Why nothing works though limits have room, as the service says it.
     public string? StoppedBy { get; set; }
@@ -453,6 +454,15 @@ internal sealed partial class FakeBackend : IBackend
     public IReadOnlyList<string> FindSignIns() => SignIns;
     public Account Watch(string folder) => !folder.Contains(".claude") ? throw new GraftException("No Claude sign-in was found there.")
         : imported = new() { Provider = Provider.Claude, Name = "side", DataDir = folder, HomeDir = folder, Imported = true, LimitsOnly = true };
+    /// Folders that were looked at, and those that were added.
+    public List<string> Folders { get; } = [];
+    public PersonsFolder LookAtFolder(Provider app, string folder) { Folders.Add("look " + folder); return folder.Contains("good") ? new(app, folder, 2, true, !folder.Contains("out")) : throw new GraftException("Nothing of it was found there."); }
+    public Account UseFolder(Provider app, string name, string folder)
+    {
+        if (name == "taken") throw new GraftException("There is already an account called 'taken'.");
+        Folders.Add($"add {app} {name} {folder}");
+        return imported = Made(name) with { Provider = app, DataDir = folder, HomeDir = folder, Imported = true };
+    }
     public Exception? LoginProblem { get; set; }
     public List<string> Brought { get; } = [];
     public void BringLogin(Account account, Offer offer) { Bringing?.Invoke(); if (LoginProblem is { } e) throw e; Brought.Add(account.Name); }
@@ -525,7 +535,9 @@ internal sealed partial class FakeBackend : IBackend
     public List<string> LastFolders { get; } = [];
     public IReadOnlyList<string> TerminalFolders() => LastFolders;
     public void ForgetTerminalFolders() => LastFolders.Clear();
-    public string? FolderProblem(string folder) => folder.Contains("gone") ? folder + " isn’t there any more." : null;
+    public Action? LookingAtFolder { get; set; }
+    public string? FolderProblem(string folder) { LookingAtFolder?.Invoke(); return FolderProblemOf(folder); }
+    private static string? FolderProblemOf(string folder) => folder.Contains("gone") ? folder + " isn’t there any more." : null;
     public Dictionary<string, AccountStart> Starts { get; } = [];
     public AccountStart StartOf(Account account) => Starts.GetValueOrDefault(account.Name) ?? new();
     public void SaveStart(Account account, AccountStart start) => Starts[account.Name] = start;

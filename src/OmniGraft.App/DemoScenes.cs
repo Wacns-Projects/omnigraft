@@ -29,7 +29,7 @@ internal static class DemoScenes
         {
             Then = model => model.ClaudeUpdates.Show(DemoBackend.Newest, [], model.Rows.Where(r => r is { Account.Provider: Provider.Claude, IsExtra: true }).Select(r => r.Account).ToList(), null),
         },
-        new("fault", "A service has a fault", "Shows problems that Claude and ChatGPT report themselves.", () => new() { HasFaults = true }),
+        new("fault", "A service has a fault", "Shows problems that the makers of the apps report themselves.", () => new() { HasNewer = true, HasFaults = true }),
         new("list-lost", "The account list can’t be read", "Shows an error in place of the accounts.", () => new() { ListFails = true }),
         new("settings-lost", "The settings can’t be read", "Shows OmniGraft with the original settings and hidden names.", () => new() { IsUnread = true }),
     ];

@@ -40,7 +40,7 @@ internal static class RunningCommands
     /// Older ones run in Node or Bun, and so does Kimi from npm. Newer ones of Grok come with an agent-host, which may stay after it. Not tried.
     private static readonly string[] Names = ["claude", "codex", "agy", "agent-host", "node", "bun"];
     /// Others have programs called kimi, grok or agent, so of those the file decides. What Windows doesn't say may be one.
-    private static bool IsOne(Process process) => Names.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)
+    internal static bool IsOne(Process process) => Names.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)
         || CommandInUse.Named(process.ProcessName) is { } app && ProcessFile.Of(process) is { } file && CommandInUse.IsOf(app, file) != false;
     /// Those that Launcher sets.
     private static readonly string[] Variables = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "KIMI_CODE_HOME", "GROK_HOME", "USERPROFILE", "HOME"];
@@ -65,7 +65,13 @@ internal static class RunningCommands
     public static string? Why(string folder, IReadOnlyList<Entry> all)
     {
         string[] names = [Files.Full(folder), Files.Real(folder)];
-        if (all.FirstOrDefault(e => e.Folders?.Any(f => names.Any(n => Files.Same(f, n) || Files.IsInside(f, n))) == true) is { } its) return $"{Called(its.Name)} runs as this account, such as in a terminal. Close it first.";
+        if (all.FirstOrDefault(e => e.Folders?.Any(f => names.Any(n => Files.Same(f, n) || Files.IsInside(f, n))) == true) is { } its) return $"{Called(its.Name)} runs as this account, {its.Name.ToLowerInvariant() switch
+        {
+            "kimi" => "such as in a terminal or as Kimi’s web page. Close it first.",
+            // Kimi’s agent can have started it, and it has no window to close.
+            "node" or "bun" => "such as in a terminal or as Kimi’s web page. It can also be left over from Kimi. Close it first, or end it in Task Manager.",
+            _ => "such as in a terminal. Close it first.",
+        }}";
         return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? $"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first." : null;
     }
 

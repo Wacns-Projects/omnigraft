@@ -89,6 +89,7 @@
                 <StackPanel>
                   <TextBlock Text="{Binding Name, Mode=OneTime}" Style="{StaticResource PaneHeading}" />
                   <ItemsControl ItemsSource="{Binding Lines, Mode=OneTime}" Style="{StaticResource Lines}" AutomationProperties.Name="{Binding Name, Mode=OneTime}" />
+                  <TextBlock Text="{Binding Opens.PageNote}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Opens.PageNote, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
                   <TextBlock Text="{Binding Opens.Opened}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"
                              Visibility="{Binding Opens.Opened, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />
                   <TextBlock Text="{Binding Moves.Placed}" Style="{StaticResource Quiet}" Margin="0,4,0,0" Visibility="{Binding Moves.Placed, Converter={StaticResource HasText}, FallbackValue=Collapsed}" />

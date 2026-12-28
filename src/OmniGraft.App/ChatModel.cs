@@ -228,7 +228,7 @@ internal sealed record VersionChoice(IReadOnlySet<StepRow>? Shows, string Text)
 }
 
 /// <summary>One conversation, read when the window opens and kept only while it is open. Used from the UI thread only.</summary>
-internal sealed class ChatModel : Observable
+internal sealed partial class ChatModel : Observable
 {
     internal const int MostPictures = 20, SmallWidth = 640, SmallHeight = 320, LargeWidth = 1600, LargeHeight = 3000, LongestShown = 200_000;
     private const string Gone = "This conversation isn’t on the PC any more. The app may have deleted it.";
@@ -346,7 +346,7 @@ internal sealed class ChatModel : Observable
             Versions = VersionChoice.Of(rows);
             version = Versions.Count == 0 ? null : Versions[latest ? 1 : 0];
             allPrompts = PromptsOf(rows);
-            (memory, startsMidway) = (text.Memory, text.StartsMidway);
+            (memory, startsMidway, Made, hasGaps) = (text.Memory, text.StartsMidway, text.Made, text.HasGaps);
             Memory = MemoryOf(memory, Chat.Home.Provider, now());
             Midway = MidwayOf(rows);
             Lost = found && !places.ContainsKey(place!.Value) ? "The step you asked for isn’t there any more." : "";
@@ -680,6 +680,16 @@ internal sealed class ChatModel : Observable
         return await Task.Run(() => all.Select(r => r.IsPicture && Load(r, SmallWidth * 2, SmallHeight * 2) is var made ? (r, made.Picture, made.Width) : (r, null, 0)).ToList());
     }
 
+    /// The work of a helper agent is no conversation of the person.
+    public bool CanHandOver => Chat.Helper is null && !IsReading && all.Count > 0;
+    /// What another app gets of it: the latest version, whatever is shown now.
+    public HandOverModel HandOver()
+    {
+        var latest = Versions.Count > 1 ? Versions[1].Shows : null;
+        var rows = latest is null ? all : [.. all.Where(latest.Contains)];
+        return new(backend, Chat, rows, all.Count - rows.Count, startsMidway, now);
+    }
+
     private string words;
     private IReadOnlyList<StepPlace> found = [];
     private int at = -1;
@@ -848,8 +858,8 @@ internal sealed class ChatModel : Observable
         CanResumeElsewhere = ChatResume.CanMove(Chat.Home.Provider) && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, "This conversation can’t be continued now.")
             : $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}{(HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "")}"
-            // Those buttons are off, and one that is off doesn’t say why.
-            + (Chat.Home.Provider is not (Provider.Kimi or Provider.Grok) ? "" : $"\nOmniGraft can’t continue conversations of {Providers.Label(Chat.Home.Provider)} as a copy or in another folder.");
+            // That button is off, and one that is off doesn’t say why.
+            + (Chat.Home.Provider is not (Provider.Kimi or Provider.Grok) ? "" : $"\nOmniGraft can’t continue conversations of {Providers.Label(Chat.Home.Provider)} in another folder.");
     }
 
     private bool resuming;
@@ -878,6 +888,9 @@ internal sealed class ChatModel : Observable
         finally { resuming = false; }
     }
 
+    /// Kimi makes a copy only of one that is closed everywhere.
+    public bool IsCopySafe => CanResumeCopy && Chat.Home.Provider != Provider.Kimi;
+
     /// The tool begins a new conversation with what was said so far. Nothing writes to this one, so there is nothing to ask.
     public async Task<string> ResumeCopyAsync()
     {
@@ -886,6 +899,8 @@ internal sealed class ChatModel : Observable
         try
         {
             await Task.Run(() => backend.Resume(Chat, copy: true));
+            // Its command first has to make the copy, and says in the terminal when it can't.
+            if (Chat.Home.Provider == Provider.Kimi) return "Kimi makes the copy in a terminal. If this conversation is open elsewhere, close it there first.";
             return "Opened a copy in a terminal. It has everything up to the last finished reply, and this conversation stays as it is.";
         }
         catch (Exception e) { return App.Problem.Describe(e, "The terminal couldn’t be opened."); }

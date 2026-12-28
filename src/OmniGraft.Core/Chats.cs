@@ -72,6 +72,9 @@ public readonly record struct StepPlace(string File, long Offset, int Part);
 /// <summary>One part of a conversation. Name is the tool of a command, the file of a change, if it is known, or the title of a note.</summary>
 public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, string Text, StepPlace Place)
 {
+    /// The title of a note that is a command the person typed. It is no prompt, as it isn't sent as it stands.
+    public const string Typed = "Command";
+    public bool IsTyped => Kind == StepKind.Note && Name == Typed;
     /// Joins a command and its result.
     public string Call { get; init; } = "";
     public bool Failed { get; init; }
@@ -86,14 +89,28 @@ public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, st
     /// How many of the last prompts, with all that followed them, the person took back here.
     public int TakesBack { get; init; }
 
+    /// For a result: it isn't the last word on what was asked, or it was done later than At says.
+    internal bool GoesOn { get; init; }
+    internal DateTimeOffset? DoneAt { get; init; }
+    /// It is known as done, a change without its result and a result without its text.
+    internal bool IsDone { get; init; }
+    /// For a change: the file has this name since, or it is gone.
+    internal string? MovedTo { get; init; }
+    internal bool Deletes { get; init; }
+
     /// The name of the note where the app shortened the chat to make room.
     internal const string Shortened = "Shortened here";
+    internal const string TooLarge = "A part that is too large to show";
     internal bool IsShortening => Kind == StepKind.Note && Name == Shortened;
 }
 
 /// <summary>A conversation to read. StartsMidway means that an earlier part is in a file that is gone.</summary>
 public sealed record ChatText(IReadOnlyList<ChatStep> Steps, bool StartsMidway)
 {
+    /// The files it wrote or changed and didn't delete again, the last one first.
+    public IReadOnlyList<MadeFile> Made { get; init; } = [];
+    /// A line was too large to read, so what it says is missing.
+    public bool HasGaps { get; init; }
     /// Null when its record names no sizes.
     public ChatMemory? Memory { get; init; }
     /// The names of its lines, by which the same ones are found in other conversations. Only for Claude.
@@ -213,8 +230,9 @@ public static class ChatFiles
     {
         var steps = new List<ChatStep>();
         var (midway, fill, reader) = (false, new ChatFill(), ChatReader.For(chat.Home));
-        EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); return true; }, progress, cancel, () => midway = true, reader, size: fill.Add);
-        return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds };
+        var made = new MadeFiles.Collector(chat);
+        EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); made.Add(step); return true; }, progress, cancel, () => midway = true, reader, size: fill.Add);
+        return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds, Made = made.Result, HasGaps = steps.Any(s => s.Name == ChatStep.TooLarge) };
     }
 
     public static IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
@@ -258,7 +276,7 @@ public static class ChatFiles
             {
                 if (offset >= part.End) return false;
                 if (raw.Length > 0 && raw.Position - told > 1 << 22) { told = raw.Position; progress?.Report((i + (double)told / raw.Length) / parts.Count); }
-                if (line.IsEmpty) return goesOn = use(new(StepKind.Note, null, "A part that is too large to show", "", new(part.File, offset, 0)));
+                if (line.IsEmpty) return goesOn = use(new(StepKind.Note, null, ChatStep.TooLarge, "", new(part.File, offset, 0)));
                 var mayHoldSize = size is not null && reader.MayHoldSize(line.Span);
                 if (!mayHoldSize && !reader.MayHoldSteps(line.Span) || mayMatch?.Invoke(line) == false || TokenRecords.Parse(line) is not { } parsed) return true;
                 using (parsed)

@@ -25,6 +25,24 @@ public sealed partial class TokensWindowTests
     }
 
     [Fact]
+    public void Copying_to_another_account_says_that_the_total_counts_it_once() => OnWindowThread(async () =>
+    {
+        var main = new MainModel(new DemoBackend());
+        await main.LoadAsync();
+        var model = main.Chats();
+        var window = Shown(model, 700, 700);
+        await Until(window, () => model.Rows.Count > 5);
+        var (page, asked) = (window.PageAs<ChatsPage>(), new List<string>());
+        page.Confirm = (_, text) => { asked.Add(text); return false; };
+        var chats = model.Rows.Take(2).Select(r => r.Chat).ToList();
+        await page.CopyAsync([chats[0]], main.Rows.First().Account);
+        await page.CopyAsync(chats, main.Rows.First().Account);
+        Assert.EndsWith("Usage and cost shows what it used so far at both accounts, and counts it once in the total.", asked[0]);
+        Assert.EndsWith("Usage and cost shows what they used so far at both accounts, and counts them once in the total.", asked[1]);
+        window.Close();
+    });
+
+    [Fact]
     public void Several_conversations_are_organised_at_once() => OnWindowThread(async () =>
     {
         var main = new MainModel(new DemoBackend());

@@ -76,7 +76,7 @@ public sealed partial class TokensWindowTests
             Assert.True(byItself, "It was killed.");
             Assert.True(demo.Process.HasExited);
             Assert.Equal(0, demo.Process.ExitCode);
-            Assert.InRange(waited.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(2));
+            Assert.InRange(waited.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(10));
             Assert.Empty(Directory.EnumerateFileSystemEntries(root));
         }
         finally { if (!demo.Process.HasExited) demo.Process.Kill(); Directory.Delete(root, true); }

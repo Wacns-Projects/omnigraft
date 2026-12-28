@@ -7,6 +7,10 @@ using OmniGraft.Core;
 internal sealed record LimitAnswer(string App, string Name, string Limit, double? UsedPercent, bool HasReset, DateTimeOffset AsOf, DateTimeOffset? Since, DateTimeOffset? Resets, IReadOnlyList<string> CountedWith,
     LimitAnswer.Use? Counted, IReadOnlyList<string> Notes, LimitAnswer.Percent? OnePercent, string? Why, LimitAnswer.Past EarlierWindows)
 {
+    /// Resets that came before their time, the oldest first.
+    public IReadOnlyList<Early> EarlyResets { get; init; } = [];
+    internal sealed record Early(DateTimeOffset Seen, DateTimeOffset Due, double PercentLeftBefore, bool MayBeSavedReset, bool MayBeNewPlan);
+
     /// Whether more windows will come.
     [JsonIgnore] public bool IsKept { get; init; } = true;
 
@@ -14,7 +18,8 @@ internal sealed record LimitAnswer(string App, string Name, string Limit, double
     internal sealed record Use(long Tokens, double CostUsd, long TokensWithoutPrice, bool IsAtLeast, string SharesOf, IReadOnlyList<Part> Projects, IReadOnlyList<Part> Conversations);
     internal sealed record Part(string Project, string? Id, DateTimeOffset First, double Share, long Tokens, double CostUsd, bool IsAtLeast);
     internal sealed record Percent(long Tokens, long TokensFrom, long TokensTo, double? CostUsd, double? CostUsdFrom, double? CostUsdTo, int Windows, DateTimeOffset Since, Step? Change);
-    internal sealed record Step(DateTimeOffset Since, double Times);
+    /// Compared by the list price of one percent in the middle window of each side. IsSamePlan is false when not every reading names the plan, and for Claude, whose sign-in can name an old one.
+    internal sealed record Step(DateTimeOffset Since, double Times, double CostUsdBefore, double CostUsdSince, int WindowsBefore, int WindowsSince, bool IsSamePlan);
     /// IsOfOnePerson is false when the sign-in doesn't say whose the readings are.
     internal sealed record Past(int UsedUp, double? HalfUsedAtLeastPercent, double? FullestPercent, int EndedEarly, bool IsOfOnePerson, IReadOnlyList<Window> Windows);
     internal sealed record Window(DateTimeOffset Reset, double UsedPercent, bool IsAtLeast);
@@ -31,9 +36,9 @@ internal sealed record LimitAnswer(string App, string Name, string Limit, double
             use is null ? null : new(use.Whole.Total, Round(use.Whole.Cost), use.Whole.Unpriced, use.Whole.IsLow || facts.Doubt.HasFlag(LimitDoubt.NoCounts), use.ByPrice ? "price" : "tokens", Parts(use.Projects, false), Parts(use.Chats, true)),
             [.. About(its, facts, use)],
             worth.Worth is not { } one ? null : new(Whole(one.Tokens), Whole(one.LeastTokens), Whole(one.MostTokens), Dollars(one.Cost), Dollars(one.LeastCost), Dollars(one.MostCost), one.Windows, one.From,
-                worth.Change is { } change ? new(change.Since, Math.Round(change.Times, 2)) : null),
+                worth.Change is { } change ? new(change.Since, Math.Round(change.Times, 2), Round(change.Was), Round(change.Now), change.Before, change.After, change.IsSamePlan) : null),
             worth.Worth is null ? Text(worth) : null,
-            new(windows.UsedUp, windows.Windows.Count == 0 ? null : windows.Half, windows.Windows.Count == 0 ? null : windows.Fullest, windows.Early, facts.AreSure, [.. windows.Windows.Select(w => new Window(w.Reset, w.Used, w.IsAtLeast))])) { IsKept = its.IsKept };
+            new(windows.UsedUp, windows.Windows.Count == 0 ? null : windows.Half, windows.Windows.Count == 0 ? null : windows.Fullest, windows.Early, facts.AreSure, [.. windows.Windows.Select(w => new Window(w.Reset, w.Used, w.IsAtLeast))])) { IsKept = its.IsKept, EarlyResets = [.. facts.EarlyResets.Select(e => new Early(e.At, e.Due, e.LeftBefore, e.MayBeSaved, e.MayBePlan))] };
     }
 
     private static IEnumerable<string> About(LimitCase its, LimitFacts facts, LimitShares? use)
@@ -107,11 +112,13 @@ internal sealed record LimitAnswer(string App, string Name, string Limit, double
             : $"about {Count(one.Tokens)} tokens, mostly {Count(one.TokensFrom)} to {Count(one.TokensTo)}"
                 + (one.CostUsd is { } cost ? $", or {Money(cost)}{(Money(one.CostUsdTo!.Value) is ['<', ..] ? "" : $", mostly {Money(one.CostUsdFrom!.Value)} to {Money(one.CostUsdTo.Value)}")}" : "") + $". An estimate from {one.Windows} windows since {At(one.Since)}.");
         if (OnePercent?.Change is { } change)
-            yield return $"  Since about {At(change.Since)} it seems to buy {change.Times.ToString("0.0#", CultureInfo.InvariantCulture)} times as much as before. The service or the plan may have changed, but steady use elsewhere would look the same.";
+            yield return $"  Since about {At(change.Since)} it seems to buy {change.Times.ToString("0.0#", CultureInfo.InvariantCulture)} times as much as before: {Money(change.CostUsdSince)} by API price in {change.WindowsSince} windows, and {Money(change.CostUsdBefore)} in the {change.WindowsBefore} before. The service {(change.IsSamePlan ? "" : "or the plan ")}may have changed, but steady use elsewhere would look the same.";
         var past = EarlierWindows;
         yield return "  Earlier windows: " + (past.Windows.Count == 0 ? Notes.Contains(HistoryUnread) ? "couldn't be read." : IsKept ? "none known yet." : Why == HistoryOff ? "none known." : $"none known. {HistoryOff}" : $"{past.UsedUp} of {past.Windows.Count} used up. In at least half of them, {Full(past.HalfUsedAtLeastPercent!.Value)} or more was used, and {Full(past.FullestPercent!.Value)} in the fullest."
             + (past.Windows.Count(w => w.IsAtLeast) is > 0 and var unsure ? $" {unsure} may have been fuller, as nothing was read shortly before the reset." : "")
             + " Windows without use aren't counted." + (past.IsOfOnePerson ? "" : " They may be of more than one person, as the sign-in doesn't say whose they are."));
+        if (EarlyResets is [.., var last])
+            yield return $"  Early resets: {EarlyResets.Count}. The last one was seen {At(last.Seen)} with {last.PercentLeftBefore:0}% left, and was due {At(last.Due)}.{(last.MayBeSavedReset ? " Using a saved reset would look the same." : "")}{(last.MayBeNewPlan ? " A new plan would look the same." : "")}";
     }
 }
 

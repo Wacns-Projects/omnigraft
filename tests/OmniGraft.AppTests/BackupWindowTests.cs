@@ -106,7 +106,7 @@ public sealed partial class TokensWindowTests
         Assert.DoesNotContain(dialog.Goes.Items.Cast<RestoreAccountLine>(), l => l.Text.Contains("only-read"));
         Assert.Contains("sign-ins and conversations in these accounts go too", dialog.Meaning.Text);
         Assert.Contains("own folder of the imported account", dialog.Stays.Text);
-        Assert.Contains("1 account that OmniGraft only reads", dialog.Stays.Text);
+        Assert.Contains("1 account that OmniGraft didn’t make", dialog.Stays.Text);
         dialog.Close();
         return Task.CompletedTask;
     });

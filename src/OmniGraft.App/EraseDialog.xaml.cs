@@ -22,7 +22,7 @@ internal partial class EraseDialog : Window
         {
             "The apps’ own default accounts, and the apps themselves.",
             shared switch { 0 => "", 1 => "The other tool’s own folder of the imported account.", var n => $"The other tools’ own folders of the {n} imported accounts." },
-            look.OnlyListed.Count switch { 0 => "", 1 => "The folder of 1 account that OmniGraft only reads. The account leaves the list.", var n => $"The folders of {n} accounts that OmniGraft only reads. The accounts leave the list." },
+            look.OnlyListed.Count switch { 0 => "", var n => Phrase.Count(n, $"The folder of 1 account that OmniGraft didn’t make. The account leaves the list.", $"The folders of {Numbers.Count(n):count} accounts that OmniGraft didn’t make. The accounts leave the list.") },
             look.Stays switch { 0 => "", 1 => "1 item in OmniGraft’s folder that isn’t from OmniGraft.", var n => $"{Numbers.Count(n)} items in OmniGraft’s folder that aren’t from OmniGraft." },
             synced is null ? "" : Phrase.Of($"The file with this PC’s settings in the folder that your PCs share: {HiddenNames.Folder(synced)}. To remove it, cancel, choose Turn off under Several PCs and then Remove."),
             "Files you saved outside OmniGraft’s folder, desktop shortcuts you made, and lines you copied into the settings of other programs.",

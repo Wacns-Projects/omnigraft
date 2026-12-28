@@ -49,6 +49,7 @@ internal static partial class SettingsBackup
         new("AlertBelow", "Notifications", "Tell me when a limit is low", Percent), new("OwnLevels", "Notifications", "Levels for each account"), new("AlertWhenUsedUp", "Notifications", "Tell me when a limit is used up"),
         new("AlertWhenBack", "Notifications", "Tell me when an account can be used again"), new("AlertWhenTooFast", "Notifications", "Tell me when I use a limit too fast"),
         new("AlertWhenMuchLeft", "Notifications", "Tell me when much is left shortly before a reset"), new("AlertBeforeExpiry", "Notifications", "Tell me before a saved reset expires"),
+        new("AlertWhenResetEarly", "Notifications", "Tell me when a limit resets before its time"), new("AlertWhenWorthChanges", "Notifications", "Tell me when one percent of a limit seems to buy less or more"),
         new("MutedApps", "Notifications", "Apps without notifications"), new("QuietAtNight", "Notifications", "Hold notifications back in quiet hours"), new("QuietFrom", "Notifications", "Quiet hours from", TimeOfDay),
         new("QuietTo", "Notifications", "Quiet hours to", TimeOfDay), new("QuietInFront", "Notifications", "Hold limit notifications back while I use OmniGraft"), new("HideDetails", "Notifications", "Hide details in notifications"),
         new("LimitSound", "Notifications", "Sound of notifications", _ => ""), new("LimitSoundFile", "Notifications", "Your own sound file", _ => "", Travels: false), new("MuteSounds", "Notifications", "Mute every sound"),

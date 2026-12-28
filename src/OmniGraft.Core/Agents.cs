@@ -40,7 +40,9 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
     public bool HasPlan { get; init; }
     /// When the last turn began, or null when that is too far back.
     internal DateTimeOffset? Began { get; init; }
-    /// What it would be if it didn't wait, when that is known: a turn can go on meanwhile, or be over already.
+    /// When its last turn ended with an error, for Grok, whose conversation doesn't say so. Null for the others, and once the next turn began.
+    internal DateTimeOffset? Failed { get; init; }
+    /// What it would be if it didn't wait, when that is known: a turn can go on meanwhile, or be over already. Also Idle for one whose turn is known to be of an earlier program.
     public AgentState? Otherwise { get; init; }
     /// With the folder, because a copy of the conversation can be open as another account.
     public string Key => $"{Home.Provider}/{Files.Full(TokenRecords.Home(Home)).ToUpperInvariant()}/{Id}";
@@ -49,10 +51,10 @@ public sealed record Agent(Account Home, string Id, AgentState State, DateTimeOf
 /// <summary>The programs that use an account of Codex, and those of them that run sessions.</summary>
 internal sealed record CodexUsers(IReadOnlyList<int> All, IReadOnlyList<int> Running);
 
-/// <summary>Looks at which sessions of Claude Code and Codex are open. It only reads what the tools write by themselves, and asks nothing of them.
+/// <summary>Looks at which sessions of Claude Code, Codex, Kimi and Grok are open. It only reads what the tools write by themselves, and asks nothing of them.
 /// Claude Code has a small file for each. Codex has none, so its sessions are told from the ends of its records. When one waits is
 /// said only by the title that Codex gives its terminal. Used by one thread at a time.</summary>
-public sealed class AgentWatch
+public sealed partial class AgentWatch
 {
     /// One of Codex that has finished stays this long, because nothing tells whether it is still open.
     internal static readonly TimeSpan Finished = TimeSpan.FromHours(1);
@@ -115,10 +117,10 @@ public sealed class AgentWatch
             if (Wsl.IsPath(account.HomeDir)) continue;
             // Two entries can use one folder.
             var key = $"{account.Provider}/{Files.Full(TokenRecords.Home(account))}";
-            if (!AppParts.HasSessions(account.Provider) || !seen.Add(key)) continue;
+            if (!AppParts.ShowsSessions(account.Provider) || !seen.Add(key)) continue;
             try
             {
-                var its = account.Provider == Provider.Claude ? OfClaude(account, accounts, cancel).ToList() : OfCodex(account, starts, cancel);
+                var its = account.Provider switch { Provider.Claude => OfClaude(account, accounts, cancel).ToList(), Provider.ChatGpt => OfCodex(account, starts, cancel), _ => OfKimiOrGrok(account, cancel) };
                 last[key] = (now(), its);
                 found.AddRange(its);
             }
@@ -126,6 +128,7 @@ public sealed class AgentWatch
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { if (last.TryGetValue(key, out var was) && now() - was.At < KeptAfterAProblem) found.AddRange(was.Agents); }
         }
         foreach (var gone in ends.Keys.Where(f => !looked.Contains(f)).ToList()) ends.Remove(gone);
+        foreach (var gone in turns.Keys.Where(f => !looked.Contains(f)).ToList()) turns.Remove(gone);
         foreach (var old in asked.Where(a => (now() - a.Value.At).Duration() >= AsksAgain).Select(a => a.Key).ToList()) asked.Remove(old);
         return found.DistinctBy(a => a.Key).OrderBy(a => a.State).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).ToList();
     }

@@ -78,6 +78,8 @@ internal interface IProgramTable
     ProgramFacts? About(ProgramId program);
     /// The file it was started from, and "" when Windows doesn't say. Null when it has ended, or when OmniGraft started it to read something.
     string? FileOf(ProgramId program) => About(program)?.File;
+    /// What it was started with, or null when Windows doesn't say.
+    string[]? WordsOf(ProgramId program) => CommandLine.Of(program.Number);
     /// The app whose command it certainly is. Claude Code isn't told here, as it has a file for each session.
     Provider? AgentOf(ProgramNow program);
     /// Whether it is the command of Kimi or Grok, also when only its name says so because Windows doesn't say its file.

@@ -529,16 +529,21 @@ public sealed class McpTests : IDisposable
         now += TimeSpan.FromMinutes(9);
         await Ask("get_service_faults", tools: tools);
         Assert.Equal([Provider.Claude, Provider.ChatGpt], asked);
+        // Kimi and Grok are asked about when they are named, or when the person has them.
+        Assert.Equal("Kimi", (await Ask("get_service_faults", """{"app":"kimi"}""", tools)).Said.GetProperty("services")[0].GetProperty("app").GetString());
+        store.Add(Provider.Grok, "work");
+        Assert.Equal(["Claude", "ChatGPT", "Grok"], (await Ask("get_service_faults", tools: tools)).Said.GetProperty("services").EnumerateArray().Select(s => s.GetProperty("app").GetString()));
+        Assert.Equal([Provider.Claude, Provider.ChatGpt, Provider.Kimi, Provider.Grok], asked);
         now += TimeSpan.FromMinutes(1);
         faults = null;
         Assert.Contains("couldn't be read", (await Ask("get_service_faults", """{"app":"chatgpt"}""", tools)).Said.GetProperty("services")[0].GetProperty("problem").GetString());
-        Assert.Equal(3, asked.Count);
+        Assert.Equal(5, asked.Count);
         foreach (var settings in new[] { """{"ShowFaults":false}""", """{"Offline":true}""", "{" })
         {
             File.WriteAllText(Path.Combine(root, "settings.json"), settings);
             Assert.True((await Ask("get_service_faults")).Failed);
         }
-        Assert.Equal(3, asked.Count);
+        Assert.Equal(5, asked.Count);
     }
 
     [Fact]

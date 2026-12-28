@@ -91,7 +91,7 @@ internal sealed partial class ClaudeChats : ChatReader
     internal static Dictionary<string, (string? Title, bool Archived)> InApp(Account account)
     {
         var found = new Dictionary<string, (string?, bool)>(StringComparer.OrdinalIgnoreCase);
-        try { foreach (var (_, id, entry) in Entries(account)) found[id] = (entry.Field("title").Text(), entry.Field("isArchived") is { ValueKind: JsonValueKind.True }); }
+        try { foreach (var (_, id, entry) in Entries(account)) found[id] = (entry.Field("title").Text() is { } title ? AppText.Asked(title) : null, entry.Field("isArchived") is { ValueKind: JsonValueKind.True }); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the records have titles too
         return found;
     }
@@ -264,8 +264,8 @@ internal sealed partial class ClaudeChats : ChatReader
             switch (line.Field("type").Text())
             {
                 case "custom-title": custom = Tidy(line.Field("customTitle").Text()); return;
-                case "ai-title": ai = Tidy(line.Field("aiTitle").Text()); return;
-                case "last-prompt" when line.Field("lastPrompt").Text() is { } prompt && !AppText.IsFromApp(prompt): lastPrompt = Tidy(prompt); return;
+                case "ai-title": ai = Tidy(AppText.Asked(line.Field("aiTitle").Text() ?? "")); return;
+                case "last-prompt" when line.Field("lastPrompt").Text() is { } last && AppText.Asked(last) is { } prompt: lastPrompt = Tidy(prompt); return;
                 case "relocated":
                     relocated = line.Field("relocatedCwd").Text() ?? relocated;
                     if (Matching.Length == 0 && IsKeptIn(relocated, directory)) Matching = relocated;
@@ -513,7 +513,7 @@ internal sealed partial class ClaudeChats : ChatReader
         StepsOf(line, true).Skip(part).Select(s => s.Image).FirstOrDefault() is { ValueKind: JsonValueKind.Object } source
             && source.Field("data") is { ValueKind: JsonValueKind.String } data && data.TryGetBytesFromBase64(out var bytes) ? bytes : null;
 
-    private const string TypedCommand = "Command";
+    private const string TypedCommand = ChatStep.Typed;
 
     /// The steps of a line in their order, and where the data of a picture is. It looks at nothing but this line, so that a step keeps its number.
     private static IEnumerable<(ChatStep Step, JsonElement? Image)> StepsOf(JsonElement line, bool helper)
@@ -553,6 +553,11 @@ internal sealed partial class ClaudeChats : ChatReader
                     if (string.IsNullOrWhiteSpace(text)) break;
                     if (summary) yield return (New(StepKind.Note, at, ChatStep.Shortened, text), null);
                     else if (AppText.Command(text) is { } command) yield return (New(StepKind.Note, at, TypedCommand, command), null);
+                    else if (byPerson && AppText.Woken(text) is { } woken)
+                    {
+                        yield return (New(StepKind.Prompt, at, "", woken.Asked), null);
+                        yield return (New(StepKind.Note, at, NameOf(text, sender), woken.Around), null);
+                    }
                     else if (byPerson && !AppText.IsFromApp(text)) yield return (New(StepKind.Prompt, at, "", text), null);
                     else yield return (New(StepKind.Note, at, NameOf(text, sender), text), null);
                     break;

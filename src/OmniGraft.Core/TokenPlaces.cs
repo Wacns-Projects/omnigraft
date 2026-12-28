@@ -19,7 +19,7 @@ public static class TokenPlaces
     internal static bool IsLocal(string path) => HasDrive(path) && new DriveInfo(path[..1]).DriveType != DriveType.Network;
 
     /// Such as on a drive that isn't connected, or in a Linux that doesn't run. What was counted of it before still holds. This can take a moment.
-    public static bool IsGone(Account account) => (account.IsPlace || account.LimitsOnly)
+    public static bool IsGone(Account account) => (account.IsPlace || account.LimitsOnly || account.IsPersonsFolder)
         && !((Wsl.Split(account.HomeDir) is var (linux, _) ? Wsl.Runs(linux) : IsLocal(account.HomeDir!)) && Directory.Exists(account.HomeDir));
 
     /// The Linux it is in, or null.
@@ -130,5 +130,5 @@ public static class TokenPlaces
     }
 
     /// Without links and short names, by which one folder can have several paths.
-    private static string Real(string path) => IsLocal(path) ? Files.Real(path) : Files.Full(path);
+    public static string Real(string path) => IsLocal(path) ? Files.Real(path) : Files.Full(path);
 }

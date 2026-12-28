@@ -7,13 +7,14 @@ namespace OmniGraft.Core;
 
 /// <summary>What was left of one limit at one time. Source and Who are as in UsageReport: they tell sign-ins, people and
 /// organisations apart without naming them. Person is a mark of the Claude account together with its organisation, as Who is only the
-/// organisation there. Plan is the one the service named, and Extra is as in Limit. Null when the sign-in didn't say, and in readings from before 0.7.0.</summary>
+/// organisation there. Plan is the one the service named, Extra is as in Limit, and Saved is how many saved resets the account had. Null when the sign-in didn't say, and in readings from before 0.7.0.</summary>
 public sealed record LimitReading(DateTimeOffset At, string Name, double Left, DateTimeOffset? Resets,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Source = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Who = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Person = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Plan = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Extra = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Extra = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Saved = null)
 {
     /// Whether the limit covers only one kind of work. Lines from before that was kept don't say, but the general limits of Claude have only these names.
     public bool IsExtra(Provider app) => Extra || app == Provider.Claude && Name is not ("5-hour" or "Weekly");
@@ -54,7 +55,7 @@ public sealed class LimitHistory(string root)
             foreach (var reading in readings.Select(Tidy))
             {
                 var key = (reading.Name, reading.Source, reading.Who, reading.Person);
-                if (known.Last.TryGetValue(key, out var last) && Same(last, reading) && (reading.Plan is null || last.Plan == reading.Plan) && (reading.At - last.At).Duration() < AtLeastEvery
+                if (known.Last.TryGetValue(key, out var last) && Same(last, reading) && (reading.Plan is null || last.Plan == reading.Plan) && last.Saved == reading.Saved && (reading.At - last.At).Duration() < AtLeastEvery
                     && reading.At.ToLocalTime().Date == last.At.ToLocalTime().Date) continue;
                 known.Last[key] = reading;
                 text.Append(JsonSerializer.Serialize(reading)).Append('\n');

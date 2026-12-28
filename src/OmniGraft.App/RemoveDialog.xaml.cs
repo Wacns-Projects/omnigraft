@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -23,6 +24,7 @@ internal partial class RemoveDialog : Window
             Explanation.Visibility = Visibility.Visible;
             Explanation.Text = row.Account.LimitsOnly
                 ? "The folder and the sign-in in it belong to another tool and stay as they are. OmniGraft forgets the limits it has kept, and the token counts unless you also added the folder under Usage and cost."
+                : row.Account.IsPersonsFolder ? Phrase.Of("You made its folder yourself, so it stays as it is, with the sign-in and the conversations in it. OmniGraft forgets the limits and token counts it has kept.")
                 : "Its files belong to Claude Graft, so they stay where they are and it keeps working there.";
         }
         if (model.HasWebSignIn(row))

@@ -98,7 +98,8 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.41 | Secrets left in conversations | Done |
 | 0.7.42 | A closer look at one limit | Done |
 | 0.7.43 | Going on where work stopped | Done |
-| 0.8 | The app itself, your accounts and closer looks | 62 |
+| 0.7.44 | Kimi and Grok catch up, and closer looks | Done |
+| 0.8 | The app itself, your accounts and closer looks | 56 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
@@ -712,6 +713,26 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Keep the buttons of open accounts apart after an update**: An update changes the accounts’ shortcuts for a moment, and Windows then put open accounts under one button. OmniGraft gives each its own button back.
 - [x] **Daily share of a limit**: Says in the details of a weekly or monthly limit, and with `omnigraft usage`, how much of it you can use today so that it lasts until the reset, counting only your working days.
 
+## 0.7.44: Kimi and Grok catch up, and closer looks
+
+- [x] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and goes to their window, by what the apps write down themselves.
+- [x] **Kimi’s own web page**: Starts, opens and stops the local page of Kimi Code for an account that you added. It is reachable only on this PC, never starts beside another open Kimi of the account, and ends with OmniGraft.
+- [x] **Delete and restore conversations of Kimi and Grok**: Removes chosen ones from the PC with their helper agents, and brings them back. One that is open, or may be, is left alone. A copy that Grok saved at xAI isn’t deleted.
+- [x] **Continue a conversation of Kimi or Grok as a copy**: Begins a new one with what was said so far, by the apps’ own commands. The old one stays as it is.
+- [x] **Copy a conversation of Kimi to another account**: The copy gets an ID of its own, as Kimi’s own command does it. Rights given in the session and instructions of an organization stay behind. A conversation that Kimi keeps in another way than usual is refused.
+- [x] **Continue a conversation in another app**: Hands the prompts and replies of a conversation to an account of another app, such as from Grok to Claude, as a new conversation. Shows first what goes along, how long it is and what is lost, and you send the first message yourself.
+- [x] **Files made in a conversation**: An open conversation lists the files that it wrote or changed, by folder, and says which changed since or aren’t there. Texts, pictures, PDF and Office files open in their own program, and all others are shown in their folder. Files that a command made or changed can be missing.
+- [x] **Use a Kimi or Grok folder you already have**: Adds a folder that you made for a second account yourself, after you choose it and see what is in it. It stays where it is, and OmniGraft never moves, cleans or deletes it.
+- [x] **Faults of Kimi and Grok**: Shows in the list of accounts, with `omnigraft status` and to a connected assistant what their makers report on their public status pages.
+- [x] **Updates of Kimi and Grok wait for open sessions**: While a session of Kimi or Grok is open, OmniGraft doesn’t start its update and says why. For Kimi it also says that a new version comes with the next start.
+- [x] **Folders of Kimi and Grok by kind**: Storage tells conversations, extensions and app files of Kimi and Grok apart. Sign-ins, settings and what isn’t known are only shown, and nothing in them is deleted.
+- [x] **Plans of Kimi and Grok**: The docs list the plans of both with the prices that the makers’ public pages give, and the date.
+- [x] **Resets given early**: Notices from its own readings when a limit went back before its time, shows it in the closer look at that limit and in `omnigraft limits`, and tells you if you turn that on. No public list of resets is asked.
+- [x] **Notice when one percent buys less or more**: Tells you, if you turn it on, when one percent of a limit seems to buy clearly less or more than before. The closer look at a limit shows the figures behind it, and it says when a new plan can be the cause.
+- [x] **Copied conversations counted once**: Counts a conversation that you copied to another account once in every sum over your accounts, and still shows at each account what it holds.
+- [x] **Titles in projects of the Claude app**: Shows what you wrote as the title of a conversation, instead of the text that the app puts around it.
+- [x] **What works with which app**: [One page](docs/what-works.md) shows each feature for all five apps, and why something isn’t possible for one. It is made from the code.
+
 ## 0.8: The app itself, your accounts and closer looks
 
 ### The app itself
@@ -729,24 +750,18 @@ Tried with made-up accounts only so far, not with real ones.
 What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, wherever these apps allow it.
 
 - [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
-- [ ] **Use a Kimi or Grok folder you already have**: Adds a folder that you made for a second account yourself, where it is, after you choose it.
 - [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
-- [ ] **More for conversations of Kimi and Grok**: Copies, deletes and restores them, takes them to another PC and continues them as a copy, once it is known how to do that without harming what these apps keep.
-- [ ] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and lets you answer where the app allows it.
-- [ ] **Care for Kimi and Grok** *(partly there)*: Shows faults of both services, where a public status page can be read, and sorts what their commands keep on the disk by kind.
-- [ ] **What works with which app**: One table shows each feature for all five apps, and why something isn’t possible for one.
+- [ ] **More for conversations of Kimi and Grok** *(partly there)*: Takes them to another PC, and copies those of Grok to another account. Grok writes the ID of a conversation into many files and can have it at xAI too, and in those of Kimi it isn’t certain which lines give rights that must not go along.
+- [ ] **Answer Kimi and Grok from here**: Answers a question or a permission and sends a message, once the apps have an official way into a session that is open. So far a second program is refused or would write to the same conversation, and a hook can only watch or would need a change in the app’s settings.
+- [ ] **Caches of Kimi and Grok**: Measures and deletes the cache that Kimi from npm keeps outside its accounts, which its maker says can go. For the rest neither maker says what is safe to delete, so it is only shown.
 
 ### Closer looks at limits and sessions
 
 Ideas from tools for Kimi and Grok. They are planned for every app that allows them.
 
 - [ ] **Warn before a costly message** *(partly there)*: Says, at the moment you continue a conversation as another account or after a long pause, that its cached text no longer helps and the next message costs more.
-- [ ] **Notice when one percent buys less** *(partly there)*: Sends a notification, if you turn it on, when one percent of a limit seems to buy clearly less than before.
-- [ ] **Resets given early** *(partly there)*: Tells you when a limit went back before its time, and on which day. So far a closer look at a limit only counts such windows.
-- [ ] **Continue a conversation in another app**: Hands a conversation from one app to another, such as from Grok to Claude, as a new one. Says first what is lost.
-- [ ] **Kimi’s own web page**: Starts, opens and stops the local page of Kimi Code for an account.
-- [ ] **Files made in a conversation**: Lists the files that a conversation produced, and opens them.
-- [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age.
+- [ ] **Kimi’s own web page for the sign-in you already have**: The same for the account `default`. Kimi’s desktop app and editors use that sign-in too, and OmniGraft can’t tell yet whether one of them is open.
+- [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age. By what other public tools describe, that is the weekly limit and only the newest part of each conversation; the rest is with xAI.
 
 ### Account care and moving to another PC
 

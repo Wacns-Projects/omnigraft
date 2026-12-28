@@ -142,7 +142,7 @@ public sealed class ChatModelTests
         await model.ReadAsync();
         while (model.ResumeText.Length == 0) await Task.Delay(5);
         var goes = $@"Goes on as {Providers.Label(app)}: Default in X:\shop";
-        Assert.Equal(says ? $"{goes}\nOmniGraft can’t continue conversations of {Providers.Label(app)} as a copy or in another folder." : goes, model.ResumeText);
+        Assert.Equal(says ? $"{goes}\nOmniGraft can’t continue conversations of {Providers.Label(app)} in another folder." : goes, model.ResumeText);
     }
 
     [Fact]
@@ -164,6 +164,17 @@ public sealed class ChatModelTests
         await agy.ReadAsync();
         while (!agy.CanResume) await Task.Delay(5);
         Assert.False(agy.CanResumeCopy);
+    }
+
+    /// Kimi refuses one that is open, so nothing says that a copy is safe or already there.
+    [Theory, InlineData(Provider.Kimi, false), InlineData(Provider.Grok, true)]
+    public async Task Only_Kimi_copies_none_that_is_open(Provider app, bool isSafe)
+    {
+        var model = new ChatModel(new FakeBackend(), Made with { Home = Account.Default(app) }) { Pause = TimeSpan.Zero };
+        await model.ReadAsync();
+        while (!model.CanResumeCopy) await Task.Delay(5);
+        Assert.Equal(isSafe, model.IsCopySafe);
+        Assert.StartsWith(isSafe ? "Opened a copy" : "Kimi makes the copy in a terminal. If this conversation is open elsewhere, close it there first.", await model.ResumeCopyAsync());
     }
 
     [Fact]

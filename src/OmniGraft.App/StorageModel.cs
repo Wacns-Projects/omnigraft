@@ -422,7 +422,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private static string About(OwnKind kind) => kind switch
     {
         OwnKind.Kept => "Copies of conversations. They can be the only ones that are left.",
-        OwnKind.Deleted => "Conversations you deleted and can still bring back.",
+        OwnKind.Deleted => "Conversations you deleted and can still bring back, and earlier versions of files of restored ones.",
         OwnKind.Exports => "What you opened from the files that claude.ai or ChatGPT sent you.",
         OwnKind.Counts => "They can’t be counted again once the apps have deleted old conversations. You can erase the tokens on the page Usage and cost, and past limits at each limit.",
         OwnKind.Lists => "Your accounts, tags, start options, subscriptions and choices, and the backups of them.",

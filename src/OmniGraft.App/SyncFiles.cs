@@ -36,11 +36,12 @@ internal interface ISettingsSync
 /// of a file are nobody's. OmniGraft sends nothing: whatever keeps that folder the same on several PCs does.</summary>
 internal sealed partial class SyncFiles(AccountStore store) : ISettingsSync
 {
-    public const string FolderName = "OmniGraft settings", OwnName = "sync.json", Format = "omnigraft-settings";
+    public const string FolderName = "OmniGraft settings", OwnName = AccountStore.SyncNote, Format = "omnigraft-settings";
     public const int Version = 1, Longest = 1 << 19, Most = 50;
 
     [GeneratedRegex(@"^pc-([0-9a-f]{32})\.json\z")] private static partial Regex Name();
     [GeneratedRegex(@"^[0-9a-f]{32}\z")] private static partial Regex Id();
+    [GeneratedRegex(@"^pc-([0-9a-f]{32})\.json\.[0-9a-f]{32}\.tmp\z")] private static partial Regex Unfinished();
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9]{0,63}\z")] private static partial Regex Word();
 
     private string OwnFile => Path.Combine(store.Root, OwnName);
@@ -84,7 +85,8 @@ internal sealed partial class SyncFiles(AccountStore store) : ISettingsSync
         if (!Path.IsPathFullyQualified(folder)) return Phrase.Of("Choose a folder on this PC.");
         if (!Directory.Exists(folder)) return Phrase.Of("This folder can’t be opened now. Choose another one, or try again later.");
         var apart = Enum.GetValues<Provider>().Select(Account.Default).Concat(store.Saved()).SelectMany(a => new[] { a.DataDir, a.HomeDir }).OfType<string>().Append(store.Root);
-        return apart.Any(a => Files.Same(folder, a) || Files.IsInside(folder, a)) ? Phrase.Of("This folder belongs to OmniGraft or to one of your accounts. Choose one that your cloud program looks after.") : null;
+        var real = Files.Real(folder);
+        return apart.Select(TokenPlaces.Real).Any(a => Files.Same(real, a) || Files.IsInside(real, a)) ? Phrase.Of("This folder belongs to OmniGraft or to one of your accounts. Choose one that your cloud program looks after.") : null;
     }
 
     public SyncRead Read(string folder, string own)
@@ -150,6 +152,20 @@ internal sealed partial class SyncFiles(AccountStore store) : ISettingsSync
         var text = new JsonObject { ["format"] = Format, ["version"] = Version, ["mark"] = file.Mark, ["settings"] = settings }.ToJsonString(new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         if (Encoding.UTF8.GetByteCount(text) > Longest) throw new GraftException(Phrase.Of("The settings are too long for the file."));
         Files.WriteAtomic(FileIn(folder, file.Id), text);
+        // A PC with a copy of OmniGraft's folder writes under the same name, maybe now.
+        RemoveUnfinished(folder, file.Id, DateTime.UtcNow.AddDays(-1));
+    }
+
+    /// What a power cut left of this PC's file while it was written.
+    private static void RemoveUnfinished(string folder, string id, DateTime before)
+    {
+        try
+        {
+            foreach (var file in new DirectoryInfo(PlaceIn(folder)).EnumerateFiles($"pc-{id}.json.*.tmp").Where(f => Unfinished().Match(f.Name) is { Success: true } its && its.Groups[1].Value == id && f.LastWriteTimeUtc < before).ToList())
+                try { file.Delete(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     public void Remove(string folder, SyncState state)
@@ -164,6 +180,7 @@ internal sealed partial class SyncFiles(AccountStore store) : ISettingsSync
             if (its is not null && its.Mark != state.Mark && its.Mark != state.Pending) throw new GraftException(Phrase.Of("Another PC uses this file too, as OmniGraft’s folder was copied there. So it stays."));
             File.Delete(file);
         }
+        RemoveUnfinished(folder, state.Id, DateTime.MaxValue);
         var place = PlaceIn(folder);
         // Whatever else is in it stays, and so does a folder that the person chose itself.
         if (!Files.Same(place, folder) && Directory.Exists(place) && !Directory.EnumerateFileSystemEntries(place).Any())

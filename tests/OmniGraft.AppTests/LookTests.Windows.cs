@@ -99,6 +99,7 @@ public sealed partial class LookTests
     [InlineData("conversation")]
     [InlineData("helpers")]
     [InlineData("secrets")]
+    [InlineData("files")]
     public void A_window_that_grows_with_the_zoom_stays_on_its_screen(string which) => TokensWindowTests.OnWindowThread(async () =>
     {
         TextSize.Scale = 1;
@@ -109,6 +110,7 @@ public sealed partial class LookTests
             "main" => new MainWindow(model),
             "conversation" => new ChatWindow(new ChatModel(new FakeBackend(), ChatModelTests.Made)),
             "secrets" => new SecretsWindow(new SecretsModel(new FakeBackend(), () => Task.FromResult(SecretsModelTests.All([])), () => AppTests.Now, default)),
+            "files" => new MadeFilesWindow(new MadeFilesModel(new FakeBackend(), "Title", [], "", false, () => AppTests.Now)),
             _ => new HelpersWindow(new HelpersModel(new FakeBackend(), "Title", [], [], () => AppTests.Now)),
         };
         (window.WindowStartupLocation, window.ShowActivated) = (WindowStartupLocation.Manual, false);
@@ -122,7 +124,7 @@ public sealed partial class LookTests
         var before = BoxOf(window);
         model.Zoom = 200;
         await Idle(window);
-        var least = which == "main" ? new Size(800, 680) : new Size(480, 480);
+        var least = which == "main" ? new Size(800, 680) : new Size(480, which == "files" ? 600 : 480);
         var area = ScreenNow.All()[0].Area;
         Assert.Equal((Math.Min(least.Width, area.Width / dpi), Math.Min(least.Height, area.Height / dpi)), (window.MinWidth, window.MinHeight));
         Assert.True(BoxOf(window).Width > before.Width && BoxOf(window).Width >= window.MinWidth * dpi - 1 && BoxOf(window).Height >= window.MinHeight * dpi - 1);

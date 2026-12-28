@@ -1,6 +1,6 @@
 namespace OmniGraft.Core;
 
-/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal, the tokens and the conversations so far, and the limits of Grok, and nothing may promise the rest or count it as zero.</summary>
+/// <summary>What OmniGraft can do with each app. Of Kimi and Grok it knows only the command in a terminal, the tokens, the conversations and the open sessions so far, and the limits of Grok, and nothing may promise the rest or count it as zero.</summary>
 public static class AppParts
 {
     private static bool IsOnlyCommand(Provider app) => app is Provider.Kimi or Provider.Grok;
@@ -14,6 +14,8 @@ public static class AppParts
     /// Records whose conversations are shown.
     public static bool HasConversations(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity or Provider.Kimi or Provider.Grok;
     /// Sessions that are shown while they run.
+    public static bool ShowsSessions(Provider app) => HasSessions(app) || IsOnlyCommand(app);
+    /// Sessions that OmniGraft can also be asked by, and records that can be added from another folder.
     public static bool HasSessions(Provider app) => app is Provider.Claude or Provider.ChatGpt;
     /// A line at the bottom of its terminal that can show the limits.
     public static bool HasStatusLine(Provider app) => !IsOnlyCommand(app);
@@ -23,6 +25,17 @@ public static class AppParts
     public static bool HasTokens(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Antigravity or Provider.Kimi or Provider.Grok;
     /// An account can be signed in by the app's command, in a terminal.
     public static bool SignsInByCommand(Provider app) => app is Provider.Claude or Provider.ChatGpt || IsOnlyCommand(app);
+
+    /// A conversation of one account can be continued with the sign-in of another.
+    public static bool CanResumeAsAnother(Provider app) => app == Provider.Claude;
+    /// Its sign-in can be done from our window, with the person's browser.
+    public static bool SignsInHere(Provider app) => app == Provider.ChatGpt;
+    /// A data folder that the person made for a second account can be used where it is. The others keep an account in two folders, one of the app and one of the command, and in an extra account those are OmniGraft's.
+    public static bool CanUseFolder(Provider app) => IsOnlyCommand(app);
+    /// Each conversation is in files of its own that OmniGraft knows enough of to keep a copy, delete and restore it, and take it to another PC. Antigravity has all in databases it goes on writing to.
+    public static bool HasChatFiles(Provider app) => app is Provider.Claude or Provider.ChatGpt;
+    public static bool CanDeleteChats(Provider app) => app != Provider.Antigravity;
+    public static bool CanCopyChats(Provider app) => app is Provider.Claude or Provider.ChatGpt or Provider.Kimi;
 
     /// The variable that leads the command to another data folder. Antigravity has none and gets a home folder instead.
     public static string? HomeVariable(Provider app) => app switch

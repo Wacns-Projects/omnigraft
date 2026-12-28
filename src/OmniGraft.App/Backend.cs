@@ -123,6 +123,10 @@ internal partial interface IBackend
     IReadOnlyList<string> FindSignIns();
     /// Lists such a folder, only to show its limits.
     Account Watch(string folder);
+    /// What is in a folder that the person made for an account of this app, or why it can't be used. Changes nothing.
+    PersonsFolder LookAtFolder(Provider app, string folder);
+    /// Uses it where it is.
+    Account UseFolder(Provider app, string name, string folder);
     Account Rename(Account account, string name);
     /// As they are saved now. Throws when they can't be read.
     IReadOnlyList<string> TagsOf(Account account);
@@ -497,6 +501,8 @@ internal sealed partial class LiveBackend : IBackend
     public void BringLogin(Account account, Offer offer) => CodexSwitcher.BringLogin(offer.Login!, account, store);
     public IReadOnlyList<string> FindSignIns() => OtherSignIns.Find(store.Saved());
     public Account Watch(string folder) => store.Watch(folder);
+    public PersonsFolder LookAtFolder(Provider app, string folder) => store.LookAtFolder(app, folder);
+    public Account UseFolder(Provider app, string name, string folder) => store.UseFolder(app, name, folder);
     public Account Rename(Account account, string name) => store.Rename(account, name);
     public IReadOnlyList<string> TagsOf(Account account) => store.TagsOf(account);
     public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null) =>
@@ -508,6 +514,8 @@ internal sealed partial class LiveBackend : IBackend
     {
         if (!account.LimitsOnly && Running.Find(account) is not null)
             throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
+        // Forgotten, nobody could stop it any more.
+        Pages.RefuseIfOn(account, "Stop it first, then remove the account.");
         store.Remove(account, deleteFiles);
         // They are a part of its history too.
         if (!deleteFiles) return;
@@ -523,7 +531,7 @@ internal sealed partial class LiveBackend : IBackend
     public void Quit(Account account) { account.RefuseIfOnlyRead(); Running.Quit(account); }
     public void CreateShortcut(Account account) => Shortcuts.Create(account, Environment.ProcessPath!);
 
-    private TerminalOpener Opener => field ??= new(store, Tool);
+    private TerminalOpener Opener => field ??= new(store, Tool) { Refuse = account => Pages.RefuseIfOn(account) };
     public void OpenTerminal(Account account, string? folder = null) => Opener.Open(account, folder);
     public IReadOnlyList<TerminalApp> FindTerminals() => Terminals.Find();
     public string Terminal { get => Opener.Key; set => Opener.Key = value; }

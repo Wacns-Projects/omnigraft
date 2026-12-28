@@ -9,21 +9,24 @@ namespace OmniGraft.Core;
 public sealed record ServiceFault(string Title, string Impact, DateTimeOffset? Since, bool MayBeFixed);
 
 /// <summary>The public status pages of the makers. A request holds nothing about the person or their accounts.</summary>
-public static class ServiceStatus
+public static partial class ServiceStatus
 {
     private const int TitleLength = 120;
 
     private static readonly HttpClient Web = new(Internet.Handler(InternetUse.Faults, decompress: DecompressionMethods.All))
-        { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1 << 20 };
+        { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1 << 22 };
 
     /// The page for people, the only address that is ever opened. Null for Antigravity: Google's public pages cover its edition for enterprises only.
-    public static string? PageOf(Provider app) => app switch { Provider.Claude => "https://status.claude.com", Provider.ChatGpt => "https://status.openai.com", _ => null };
+    public static string? PageOf(Provider app) => app switch { Provider.Claude => "https://status.claude.com", Provider.ChatGpt => "https://status.openai.com", Provider.Kimi => "https://status.moonshot.cn", Provider.Grok => "https://status.x.ai", _ => null };
 
     /// What is asked. OpenAI has no list of only the faults that aren't over.
     public static string? AddressOf(Provider app) => app switch
     {
-        Provider.Claude => PageOf(app) + "/api/v2/incidents/unresolved.json", Provider.ChatGpt => PageOf(app) + "/api/v2/incidents.json", _ => null,
+        Provider.Claude or Provider.Kimi => PageOf(app) + "/api/v2/incidents/unresolved.json", Provider.ChatGpt => PageOf(app) + "/api/v2/incidents.json", Provider.Grok => PageOf(app) + "/feed.xml", _ => null,
     };
+
+    /// Those with a page that can be read.
+    public static IReadOnlyList<Provider> Apps { get; } = [.. Enum.GetValues<Provider>().Where(a => AddressOf(a) is not null)];
 
     public static string MakerOf(Provider app) => app switch { Provider.Claude => "Anthropic", Provider.ChatGpt => "OpenAI", Provider.Antigravity => "Google", _ => Commands.Maker(app) };
 
@@ -38,7 +41,7 @@ public static class ServiceStatus
         try
         {
             using var response = await http.SendAsync(request, cancel);
-            return response.StatusCode == HttpStatusCode.OK ? Parse(await response.Content.ReadAsStringAsync(cancel)) : null;
+            return response.StatusCode == HttpStatusCode.OK ? Parse(app, await response.Content.ReadAsStringAsync(cancel)) : null;
         }
         catch (HttpRequestException e) when (throwsOffline && e.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError) { throw; }
         // InvalidDataException: a damaged compressed answer.
@@ -46,13 +49,15 @@ public static class ServiceStatus
     }
 
     /// The gravest first, and of those the newest. Null when this isn't such a list.
-    internal static IReadOnlyList<ServiceFault>? Parse(string text)
+    internal static IReadOnlyList<ServiceFault>? Parse(Provider app, string text) => (app == Provider.Grok ? ParseFeed(text) : ParseIncidents(app, text))?
+        .OrderBy(f => Array.IndexOf(Impacts, f.Impact)).ThenByDescending(f => f.Since).ToList();
+
+    private static List<ServiceFault>? ParseIncidents(Provider app, string text)
     {
         try
         {
             using var read = JsonDocument.Parse(text);
-            return read.RootElement.GetProperty("incidents").EnumerateArray().Where(IsForAccounts).Select(Fault).OfType<ServiceFault>()
-                .OrderBy(f => Array.IndexOf(Impacts, f.Impact)).ThenByDescending(f => f.Since).ToList();
+            return read.RootElement.GetProperty("incidents").EnumerateArray().Where(i => IsForAccounts(app, i)).Select(Fault).OfType<ServiceFault>().ToList();
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException) { return null; }
     }
@@ -65,18 +70,20 @@ public static class ServiceStatus
     {
         var status = Text(incident, "status");
         // Left out are what is over and planned maintenance.
-        if (status is not ("investigating" or "identified" or "monitoring") || Text(incident, "impact") is not { } impact || !Impacts.Contains(impact)) return null;
-        var since = Text(incident, "started_at") ?? Text(incident, "created_at");
-        return new(Short(Text(incident, "name") ?? ""), impact,
-            DateTimeOffset.TryParse(since, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null, status == "monitoring");
+        if (!IsOpen(status) || Text(incident, "impact") is not { } impact || !Impacts.Contains(impact)) return null;
+        return new(Short(Text(incident, "name") ?? ""), impact, Time(Text(incident, "started_at") ?? Text(incident, "created_at")), status == Watching);
     }
 
-    /// Anthropic names the parts a fault is in. One only in Claude at other companies, for governments or for programs doesn't touch the accounts here.
+    private const string Watching = "monitoring";
+    private static bool IsOpen(string? state) => state is "investigating" or "identified" or Watching;
+    private static DateTimeOffset? Time(string? text) => DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null;
+
+    /// Anthropic and Moonshot AI name the parts a fault is in. One only in Claude at other companies, for governments or for programs doesn't touch the accounts here.
     /// OpenAI names no parts, and its titles are no safe guide, so faults of its API are kept.
-    private static bool IsForAccounts(JsonElement incident)
+    private static bool IsForAccounts(Provider app, JsonElement incident)
     {
         if (!incident.TryGetProperty("components", out var parts) || parts.ValueKind != JsonValueKind.Array || parts.GetArrayLength() == 0) return true;
-        string[] others = ["on AWS", "Microsoft Foundry", "Google Cloud", "Cloud Platforms", "for Government", "Claude Console", "Claude API"];
+        string[] others = app == Provider.Kimi ? ["Open API", "Open Platform Portal"] : ["on AWS", "Microsoft Foundry", "Google Cloud", "Cloud Platforms", "for Government", "Claude Console", "Claude API"];
         return parts.EnumerateArray().Any(p => Text(p, "name") is not { } name || !others.Any(o => name.Contains(o, StringComparison.OrdinalIgnoreCase)));
     }
 

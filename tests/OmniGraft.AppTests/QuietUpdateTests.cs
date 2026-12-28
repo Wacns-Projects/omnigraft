@@ -398,8 +398,10 @@ public sealed partial class QuietUpdateTests
     [InlineData("windows that quit", "is ready, but waits while several of its windows are open. Restart now, or minimize this one and close the others for 5 minutes.", "waits until its windows are closed")]
     [InlineData("windows without the main one", "is ready, but waits while a page or dialog of it is open in a window. Restart now, or close that window for 5 minutes.", "waits until its windows are closed")]
     [InlineData("kept awake", "is ready, but waits while the PC is kept awake. Restart now, or end that.", "waits while the PC is kept awake")]
+    [InlineData("web page", "is ready, but waits while Kimi’s web page is on. Restart now, or stop that page in the menu of its account.", "waits while Kimi’s web page is on")]
     public async Task While_it_waits_it_says_what_for_and_what_ends_that(string what, string text, string hint)
     {
+        if (what == "web page") { backend.KimiGrok = true; backend.NewerOnes.Add((Provider.Kimi, "moon")); }
         var model = await Start(s => s.QuitOnClose = what.EndsWith("quits") || what.EndsWith("quit"));
         Assert.Equal(("OmniGraft 9.0.0 is ready. Restart to install it.", "OmniGraft 9.0.0 is waiting to be installed"), (model.UpdateStatus, model.UpdateHint));
         List<string?> changed = [];
@@ -408,7 +410,8 @@ public sealed partial class QuietUpdateTests
         model.ShowsWindow = () => hasWindow && !what.EndsWith("without the main one");
         model.HasDialog = () => what.StartsWith("windows");
         if (what == "kept awake") model.Awake.Choice = 2;
-        await Pass(model, 1);
+        if (what == "web page") await model.OpenPageAsync(TokensWindowTests.RowOf(model, Provider.Kimi, "moon"));
+        else await Pass(model, 1);
         Assert.Equal(("OmniGraft 9.0.0 " + text, "OmniGraft 9.0.0 " + hint), (model.UpdateStatus, model.UpdateHint));
         Assert.Contains(nameof(MainModel.UpdateStatus), changed);
         Assert.Contains(nameof(MainModel.UpdateHint), changed);
@@ -437,6 +440,22 @@ public sealed partial class QuietUpdateTests
         model.Awake.Choice = 2;
         await Pass(model, 1);
         Assert.EndsWith("minimize the window for 5 minutes. It also waits while the PC is kept awake.", model.UpdateStatus);
+    }
+
+    [Fact]
+    public async Task With_a_window_open_the_web_page_is_named_too_until_it_is_stopped()
+    {
+        backend.KimiGrok = true;
+        backend.NewerOnes.Add((Provider.Kimi, "moon"));
+        var model = await Start();
+        hasWindow = true;
+        model.ShowsWindow = () => true;
+        var row = TokensWindowTests.RowOf(model, Provider.Kimi, "moon");
+        await model.OpenPageAsync(row);
+        await Pass(model, 3);
+        Assert.EndsWith("minimize the window for 5 minutes. It also waits while Kimi’s web page is on.", model.UpdateStatus);
+        await model.StopPageAsync(row);
+        Assert.EndsWith("minimize the window for 5 minutes.", model.UpdateStatus);
     }
 
     [Fact]

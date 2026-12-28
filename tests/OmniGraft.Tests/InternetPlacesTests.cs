@@ -12,7 +12,8 @@ public sealed class InternetPlacesTests
     [Fact]
     public void Only_one_place_makes_connections_and_every_client_goes_through_it()
     {
-        Assert.All(Connections.OfItself(Core), c => Assert.StartsWith("Internet.", c));
+        // OnThisPc and OneTimeAddress know no address but that of this PC itself, for Kimi's own web page.
+        Assert.All(Connections.OfItself(Core), c => Assert.Matches(@"^(Internet|OnThisPc|OneTimeAddress)\.", c));
         var (all, stoppable) = Connections.Clients(Core);
         Assert.Equal(["HealthSources.cctor", "Releases.cctor", "ServiceStatus.cctor", "Usage.cctor"], all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")));
         Assert.Equal(all.Where(c => !c.StartsWith("Internet.") && !c.StartsWith("Way.")), stoppable);

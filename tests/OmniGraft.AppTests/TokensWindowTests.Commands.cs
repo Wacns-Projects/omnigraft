@@ -94,6 +94,25 @@ public sealed partial class TokensWindowTests
     private static readonly CommandCopy FirstClaude = new(Provider.Claude, @"C:\npm\claude.cmd", CommandSource.Npm) { IsOnPath = true, WindowsUses = true, Version = "2.1.0" };
     private static readonly CommandCopy SecondClaude = new(Provider.Claude, @"C:\own\claude.exe", CommandSource.Maker) { IsOnPath = true, Version = "2.1.5" };
 
+    [Theory]
+    [InlineData(CommandSource.Maker, "Still version 2.11.0. If Kimi Code downloaded a newer one, it is put in place the next time kimi starts.")]
+    [InlineData(CommandSource.Npm, "Still version 2.11.0. It is the newest, or the update failed.")]
+    public void An_update_of_Kimi_says_when_the_new_version_comes(CommandSource source, string expected) => OnWindowThread(async () =>
+    {
+        var copy = new CommandCopy(Provider.Kimi, @"C:\kimi\kimi.exe", source) { IsOnPath = true, WindowsUses = true, Version = "2.11.0" };
+        var backend = new FakeBackend { Commands = { [Provider.Kimi] = [copy] } };
+        backend.Updating = _ => Task.CompletedTask;
+        var asked = "";
+        var dialog = ShowCommands(new MainModel(backend, () => AppTests.Now));
+        dialog.Confirm = q => { asked = q; return true; };
+        Button? Button() => Inside<Button>(dialog).SingleOrDefault(b => b.IsVisible && AutomationProperties.GetName(b) == "Update kimi in " + copy.File);
+        await UntilIdle(dialog, () => Button() is not null);
+        Button()!.RaiseEvent(new(ButtonBase.ClickEvent));
+        await UntilIdle(dialog, () => Shows(dialog, expected));
+        Assert.EndsWith("While a session of kimi is open, it isn’t started.", asked);
+        dialog.Close();
+    });
+
     /// The texts that were read out go into the list.
     private static CommandsDialog ShowCommands(MainModel model, List<string>? announced = null)
     {

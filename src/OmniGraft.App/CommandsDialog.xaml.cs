@@ -146,7 +146,7 @@ internal partial class CommandsDialog : Window
 
     internal static string Question(CommandCopy copy) => $"Update {Apps.CliName(copy.App)}?\n\nA terminal opens and runs this:\n\n{copy.UpdateLine}\n\n"
         + $"{copy.Source switch { CommandSource.Npm => "npm", CommandSource.WinGet => "WinGet", _ => Commands.Maker(copy.App) + "’s own updater" }} then downloads and installs the newest version. "
-        + $"Close open sessions of {Apps.CliName(copy.App)} first, or the update may fail.";
+        + (copy.App is Provider.Kimi or Provider.Grok ? $"While a session of {Apps.CliName(copy.App)} is open, it isn’t started." : $"Close open sessions of {Apps.CliName(copy.App)} first, or the update may fail.");
 
     private void Update(object sender, RoutedEventArgs e)
     {
@@ -183,6 +183,8 @@ internal partial class CommandsDialog : Window
         Say(problem.Length > 0 ? problem : now is null ? "The copy that was updated isn’t there any more." : (copy.Version, now.Copy.Version) switch
         {
             ({ } old, { } its) when old != its => $"Updated from {old} to {its}.",
+            // Its own updater only downloads. Kimi changes itself at the next start.
+            ({ } old, { }) when copy is { App: Provider.Kimi, Source: CommandSource.Maker } => $"Still version {old}. If Kimi Code downloaded a newer one, it is put in place the next time kimi starts.",
             ({ } old, { }) => $"Still version {old}. It is the newest, or the update failed.",
             _ => "The terminal was closed. OmniGraft can’t tell whether the version changed.",
         });

@@ -71,28 +71,34 @@ internal sealed partial class TokensModel
         return away.Contains(key) ? its.Lost() : its;
     }
 
+    /// The same for a limit that nobody has to have chosen. Null when the account shows no such limit.
+    private async Task<(LimitCase Case, LimitFacts Facts, PriceTable Prices, DateTimeOffset At)?> FactsOfAsync(Account account, string label)
+    {
+        if (Story is null || await Story(account, label) is not { } known) return null;
+        // The folders the person added are in no list of accounts, and nothing says who was signed in there.
+        var folders = accounts.Where(a => a.IsPlace && a.Provider == account.Provider).Select(a => new LimitEntry(a, null, null, null, null, []));
+        known = known with { With = [.. known.With.Select(Counted)], Beside = [.. known.Beside.Concat(folders).Select(Counted)] };
+        var (own, at) = (prices, now());
+        return (known, await Task.Run(() => known.Look(own, at)), own, at);
+    }
+
+    /// Whether one percent of it seems to buy less or more than before, for a notification. Not when no plan or another one was named, or something else on this PC may have used it too.
+    internal async Task<WorthChange?> ChangeOfAsync(Account account, string label) => await FactsOfAsync(account, label) is { Facts.Worth.Change: { IsOnePlan: true, IsAlone: true } change } ? change : null;
+
     private async Task LookUpAsync()
     {
         var turn = ++looks;
         var (made, facts) = ((LimitLook?)null, (LimitFacts?)null);
-        if (Story is { } story && lookAt != NoLimit)
+        if (Story is not null && lookAt != NoLimit)
         {
             var name = LookChoices.FirstOrDefault(c => c.Key == lookAt).Value ?? "";
             if (accounts.FirstOrDefault(a => lookAt.StartsWith(LookKey(a, ""), StringComparison.Ordinal)) is { } account)
             {
-                LimitCase? known = null;
-                try { known = await story(account, lookAt[LookKey(account, "").Length..]); }
+                (LimitCase Case, LimitFacts Facts, PriceTable Prices, DateTimeOffset At)? known = null;
+                try { known = await FactsOfAsync(account, lookAt[LookKey(account, "").Length..]); }
                 catch (Exception e) when (IsUnreadable(e)) { made = new(name) { UsedNote = App.Problem.Describe(e, "The history couldn’t be read.") }; }
                 if (turn != looks) return;
-                if (known is not null)
-                {
-                    // The folders the person added are in no list of accounts, and nothing says who was signed in there.
-                    var folders = accounts.Where(a => a.IsPlace && a.Provider == account.Provider).Select(a => new LimitEntry(a, null, null, null, null, []));
-                    known = known with { With = [.. known.With.Select(Counted)], Beside = [.. known.Beside.Concat(folders).Select(Counted)] };
-                    var (own, at, isFiltered) = (prices, now(), IsFiltered);
-                    (made, facts) = await Task.Run(() => known.Look(own, at) is var its ? (LimitLook.Of(name, known, its, isFiltered, Title, Folder, own.Choices, at), its) : default);
-                    if (turn != looks) return;
-                }
+                if (known is var (its, found, own, at)) (made, facts) = (LimitLook.Of(name, its, found, IsFiltered, Title, Folder, own.Choices, at), found);
             }
             made ??= new(name) { UsedNote = "This limit isn’t shown now. It may be hidden in Settings, not be part of the account any more, or not have been read yet." };
         }

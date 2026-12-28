@@ -259,6 +259,9 @@ internal partial class DemoBackend : IBackend
     public Account Watch(string folder) =>
         Insert(Made(Provider.Claude, Check(Provider.Claude, System.IO.Path.GetFileName(folder).Trim('.'))) with { Imported = true, LimitsOnly = true, DataDir = folder, HomeDir = folder });
 
+    public PersonsFolder LookAtFolder(Provider app, string folder) => new(app, folder, 14, true, true);
+    public Account UseFolder(Provider app, string name, string folder) => Insert(Made(app, Check(app, name)) with { Imported = true, DataDir = folder, HomeDir = folder });
+
     public Account Rename(Account account, string name)
     {
         var renamed = account with { Name = Check(account.Provider, name) };
@@ -446,6 +449,8 @@ internal partial class DemoBackend : IBackend
     public bool HasFaults { get; init; }
     public Task<IReadOnlyList<ServiceFault>?> ReadFaults(Provider app, CancellationToken cancel) => Task.FromResult<IReadOnlyList<ServiceFault>?>(!HasFaults ? [] : app == Provider.Claude
         ? [new("Elevated errors for several models in Claude Code and on claude.ai", "major", DateTimeOffset.Now.AddMinutes(-40), false), new("Slow sign-in", "minor", DateTimeOffset.Now.AddHours(-2), false)]
+        : app == Provider.Kimi ? [new("Kimi Code K3 \u54cd\u5e94\u5ef6\u8fdf\u5347\u9ad8", "major", DateTimeOffset.Now.AddMinutes(-25), false)]
+        : app == Provider.Grok ? [new("Elevated errors for some requests", "minor", DateTimeOffset.Now.AddHours(-1), true)]
         : [new("File uploads fail for some people", "minor", DateTimeOffset.Now.AddHours(-3), true)]);
     public bool Metered => false;
     public bool HasUpdate() => false;

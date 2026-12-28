@@ -50,6 +50,11 @@ internal static class Connections
     public static (List<string> All, List<string> Stoppable) Clients(Assembly assembly) =>
         (From(assembly, to => to is { DeclaringType.Name: "HttpClient" or "HttpMessageInvoker", IsConstructor: true }), From(assembly, to => to is { DeclaringType.Name: "Internet", Name: "Handler" }));
 
-    public static List<string> Starts(Assembly assembly) => From(assembly, to => to is { DeclaringType.FullName: "System.Diagnostics.Process", Name: "Start" });
+    /// Windows itself opens a file or Explorer for those of its shell.
+    public static List<string> Starts(Assembly assembly) => From(assembly, to => to is { DeclaringType.FullName: "System.Diagnostics.Process", Name: "Start" }
+        || to.GetCustomAttribute<DllImportAttribute>() is { } its && its.Value.StartsWith("shell32", StringComparison.OrdinalIgnoreCase)
+            && opening.Any(o => (its.EntryPoint ?? to.Name).StartsWith(o, StringComparison.Ordinal)));
+    private static readonly string[] opening = ["SHOpenFolderAndSelectItems", "ShellExecute", "SHOpenWithDialog"];
+
     public static List<string> Uses(Assembly assembly, string method) => From(assembly, to => to.Name == method);
 }

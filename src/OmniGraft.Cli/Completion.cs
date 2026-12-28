@@ -170,10 +170,11 @@ internal static class Completion
         {
             ("tags" or "note", "--clear") => words.Count > 2,
             ("resume", "--copy") => App() is { } its && !ChatResume.CanCopy(its),
-            // Its value stands right behind the ID.
+            ("add", "--folder") => App() is { } added && !AppParts.CanUseFolder(added),
             ("login", "--region") => App() != Provider.Kimi,
-            ("resume", "--as") => words.Count < 3 || App() != Provider.Claude,
-            ("remove", "--delete-data") => words.Count == 2 && accounts(false).Any(a => a.App == App() && a.IsOnlyRead && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)),
+            // Its value stands right behind the ID.
+            ("resume", "--as") => words.Count < 3 || App() is not { } holder || !AppParts.CanResumeAsAnother(holder),
+            ("remove", "--delete-data") => words.Count == 2 && accounts(false).Any(a => a.App == App() && a.KeepsFolder && a.Name.Equals(words[1], StringComparison.OrdinalIgnoreCase)),
             _ => false,
         };
         Provider? App() => forms.SelectMany(f => f.Slots.Zip(words)).FirstOrDefault(p => p.First.Kind == "app").Second is { } word ? AppOf(word) : null;

@@ -94,6 +94,14 @@ internal partial class NameDialog : Window
         new ImportAccountsDialog((MainModel)owner.DataContext) { Owner = owner }.ShowDialog();
     }
 
+    private void FolderClick(object sender, RoutedEventArgs e)
+    {
+        var (owner, app, name) = (Owner, Chosen.Provider, NameBox.Text);
+        Close();
+        if (!HiddenNames.MayShowReal(owner)) return;
+        new FolderDialog((MainModel)owner.DataContext, app, name) { Owner = owner }.ShowDialog();
+    }
+
     private async Task<string?> AddAsync(string name)
     {
         var (owner, model) = (Owner, (MainModel)Owner.DataContext);
@@ -103,7 +111,7 @@ internal partial class NameDialog : Window
         return problem;
     }
 
-    private bool SignsIn => InTerminal && Chosen.Installed || Chosen.Provider == Provider.ChatGpt && model!.CanSignIn;
+    private bool SignsIn => InTerminal && Chosen.Installed || AppParts.SignsInHere(Chosen.Provider) && model!.CanSignIn;
     private bool InTerminal => !AppParts.HasDesktop(Chosen.Provider);
 
     private AppGroup Chosen => (AppGroup)((ComboBoxItem)AppChoice.SelectedItem).Tag;
@@ -115,6 +123,7 @@ internal partial class NameDialog : Window
     {
         HowToInstall.Visibility = InTerminal && !Chosen.Installed ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetName(HowToInstall, $"Show how to install {Apps.ProgramName(Chosen.Provider)}");
+        FromFolder.Visibility = AppParts.CanUseFolder(Chosen.Provider) ? Visibility.Visible : Visibility.Collapsed;
         if (SignsIn)
         {
             Accept.Content = "Add and sign in";

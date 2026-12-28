@@ -24,6 +24,8 @@ public sealed partial class AgentGuard
         /// When it was last among the open ones.
         public DateTimeOffset Open;
         public int Failures;
+        /// The last turn that failed, for an app whose conversation doesn't say so.
+        public DateTimeOffset? Failed;
         public DateTimeOffset Counted = DateTimeOffset.MinValue, CostTold = DateTimeOffset.MinValue;
         /// Windows gives two changes right after each other the same time, so the size is compared too.
         public (DateTime Time, long Size) CountedAt;
@@ -93,6 +95,11 @@ public sealed partial class AgentGuard
             }, cancel);
         }
 
+        if (agent.Failed is { } failed && failed != its.Failed)
+        {
+            its.Failed = failed;
+            if (rules.Runaway && failed > began) found("stopped with an error");
+        }
         if (rules.Runaway)
         {
             var time = now();
@@ -100,10 +107,12 @@ public sealed partial class AgentGuard
             while (time - its.Sizes.Peek().At > Hour) its.Sizes.Dequeue();
             if (about.Length - its.Sizes.Peek().Length > FastGrowth && its.Told.Add("size")) found("its record grew by more than 500 MB within an hour");
         }
-        if (rules.Cost > 0 && now() - its.Counted > CountsAgain && its.CountedAt != (about.LastWriteTimeUtc, about.Length) && now() - its.CostTold > Hour)
+        // Grok keeps its counts in a file of their own, which comes after the first turn.
+        var counts = agent.Home.Provider == Provider.Grok ? new FileInfo(Path.Combine(about.DirectoryName!, "usage.json")) : about;
+        if (rules.Cost > 0 && counts.Exists && now() - its.Counted > CountsAgain && its.CountedAt != (counts.LastWriteTimeUtc, counts.Length) && now() - its.CostTold > Hour)
         {
-            (its.Counted, its.CountedAt) = (now(), (about.LastWriteTimeUtc, about.Length));
-            if (SpentInAnHour(agent, file, rules.Prices, cancel) >= rules.Cost) { its.CostTold = now(); found($"used tokens worth more than ${rules.Cost} within an hour, at API prices"); }
+            (its.Counted, its.CountedAt) = (now(), (counts.LastWriteTimeUtc, counts.Length));
+            if (SpentInAnHour(agent, counts.FullName, rules.Prices, cancel) >= rules.Cost) { its.CostTold = now(); found($"used tokens worth more than ${rules.Cost} within an hour, at API prices"); }
         }
 
         void Check(ChatStep step)
@@ -136,7 +145,8 @@ public sealed partial class AgentGuard
     /// Whether a tool of this name is a shell or reads files. What others are given is mostly prose, such as the task of a helper agent.
     private static bool UsesFiles(string tool) => !tool.Contains('.') && !tool.StartsWith("mcp__")
         && tool is not ("Agent" or "Task" or "SendMessage" or "Workflow" or "Skill" or "AskUserQuestion" or "TodoWrite" or "ExitPlanMode" or "WebSearch" or "WebFetch" or "ToolSearch" or "StructuredOutput"
-            or "spawn_agent" or "send_input" or "send_message" or "update_plan" or "request_user_input");
+            or "spawn_agent" or "send_input" or "send_message" or "update_plan" or "request_user_input"
+            or "AgentSwarm" or "TodoList" or "NotifyUser" or "FetchURL" or "ask_user_question" or "exit_plan_mode" or "todo_write" or "web_search");
 
     /// The names of files that usually hold a password or key. Examples of such files hold none.
     public static IEnumerable<string> SecretsIn(string text) => Secret().Matches(text).Select(m => m.Groups["file"].Value).Distinct(StringComparer.OrdinalIgnoreCase);

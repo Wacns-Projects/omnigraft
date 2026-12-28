@@ -36,6 +36,11 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
             "MainModel.Look", "MainModel.Colours", "MainModel.Panel", "MainModel.Tray", "MainModel.TrayMenu", "MainModel.Edge", "MainModel.Pages", "MainModel.Keys", "AnywhereKey", "UsageKey", "ZoomKeys", "ThemeFile", "Wallpaper", "WindowPaint", "MarkKey"],
         // Settings > Backup and reset > Several PCs.
         ["SyncBox", "SyncDialog", "SyncBackDialog", "SyncGroup", "SyncModel", "SyncMerge", "SyncState", "SyncFiles", "MainModel.Sync"],
+        // Add account > Use a folder you have.
+        ["FolderDialog", "MainModel.Folder"],
+        ["MadeFilesWindow", "MadeFilesModel", "ChatModel.Files", "ChatWindow.Files", "Backend.Files"],
+        // Continuing a conversation in another app.
+        ["HandOverDialog", "HandOverModel"],
     ];
     private static readonly string[] CategoriesDone = ["Look"];
     /// Names inside the program, which nobody sees.

@@ -228,7 +228,11 @@ public static class TabCompletion
     public static readonly Provider[] Apps = Enum.GetValues<Provider>();
 
     /// An account as far as Tab needs it.
-    public sealed record Known(Provider App, string Name, bool IsOnlyRead, IReadOnlyList<string> Tags);
+    public sealed record Known(Provider App, string Name, bool IsOnlyRead, IReadOnlyList<string> Tags)
+    {
+        /// Its folder is never deleted.
+        public bool KeepsFolder { get; init; }
+    }
 
     /// The accounts as they are saved now, each app's own first. Reads each file once and waits for none, as somebody waits for the answer. What can't be read is left out.
     /// While names are hidden, or when that isn't known, only the apps' own accounts are there, and no tags.
@@ -237,13 +241,16 @@ public static class TabCompletion
         var usual = Apps.Select(p => new Known(p, Account.DefaultName, false, [])).ToList();
         if (Hides(root)) return usual;
         var saved = NewerApps.Both("accounts.json").SelectMany(f => Items(root, f)).Select(a => (App: App(a), Name: Text(a, "Name"), Its: a)).Where(a => a.App is not null && AccountStore.IsName(a.Name)).ToList();
-        bool IsOnlyRead(JsonElement account) => account.Field("LimitsOnly") is { ValueKind: JsonValueKind.True };
-        if (!withTags) return [.. usual, .. saved.Select(a => new Known(a.App!.Value, a.Name, IsOnlyRead(a.Its), []))];
+        static bool Is(JsonElement account, string name) => account.Field(name) is { ValueKind: JsonValueKind.True };
+        // As Account.IsPersonsFolder has it.
+        static bool IsPersons(JsonElement account) => Is(account, "Imported") && Text(account, "DataDir") is { Length: > 0 } data && data.Equals(Text(account, "HomeDir"), StringComparison.OrdinalIgnoreCase);
+        var known = saved.Select(a => (a.Its, Known: new Known(a.App!.Value, a.Name, Is(a.Its, "LimitsOnly"), []) { KeepsFolder = Is(a.Its, "LimitsOnly") || IsPersons(a.Its) })).ToList();
+        if (!withTags) return [.. usual, .. known.Select(k => k.Known)];
         var (defaults, more) = (NewerApps.Both("defaults.json").SelectMany(f => Items(root, f)).ToList(), Items(root, "tags.json"));
         var tags = more.Where(t => t.Field("Tags") is { ValueKind: JsonValueKind.Array }).ToLookup(t => (App: Text(t, "App"), Folder: Text(t, "Folder").ToUpperInvariant(), Created: Date(t)), t => t.GetProperty("Tags").EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!));
         IReadOnlyList<string> Of(Provider app, JsonElement account) => [.. new[] { Text(account, "Group") }.Concat(tags[(Providers.Key(app), Text(account, "DataDir").ToUpperInvariant(), Date(account))].SelectMany(t => t)).Where(IsFit).Distinct(AccountTags.Same)];
         usual = [.. usual.Select(u => u with { Tags = Of(u.App, defaults.FirstOrDefault(d => App(d) == u.App)) })];
-        return [.. usual, .. saved.Select(a => new Known(a.App!.Value, a.Name, IsOnlyRead(a.Its), Of(a.App.Value, a.Its)))];
+        return [.. usual, .. known.Select(k => k.Known with { Tags = Of(k.Known.App, k.Its) })];
     }
 
     private static Provider? App(JsonElement account)

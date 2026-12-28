@@ -80,6 +80,8 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
 {
     public Func<IReadOnlyList<TerminalApp>> Find { get; init; } = Terminals.Find;
     public Action<ProcessStartInfo> Start { get; init; } = start => Process.Start(start)?.Dispose();
+    /// Throws when nothing may start as this account now.
+    public Action<Account> Refuse { get; init; } = _ => { };
     public Func<string, string?> Ours { get; init; } = Environment.GetEnvironmentVariable;
     /// What a new tab of Windows Terminal gets.
     public Func<string, string?> SavedInWindows { get; init; } = name => Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User) ?? Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine);
@@ -132,7 +134,7 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
     {
         if (folder is not null && StartFolder.Problem(folder) is { } problem) throw new GraftException(problem + " No terminal was opened.");
         // Otherwise only the terminal would say it.
-        foreach (var account in whose) store.RefuseToOpen(account);
+        foreach (var account in whose) { store.RefuseToOpen(account); Refuse(account); }
         var terminal = Terminals.Chosen(Key, Find());
         // The command would silently use another account than the one shown here.
         if (terminal.Key == Terminals.Windows && whose.Select(a => Launcher.LostHome(a, Ours, SavedInWindows)).FirstOrDefault(n => n is not null) is { } name)

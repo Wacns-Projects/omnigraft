@@ -96,11 +96,25 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 
 - **The sign-in you already have** is the account `default`. It is used where it is, in `.kimi-code` or `.grok`, and nothing is copied: each sign-in can be renewed only once, so two copies would sign each other out. For another account, add one and sign in there.
 - **Each account you add** has a data folder of its own. Settings, connected tools and sessions in it aren't shared, as they can hold keys.
+- **A data folder you made yourself** can be used as an account where it is: **Add account**, choose Kimi or Grok, then **Use a folder you have…**, or `omnigraft add <app> <name> --folder <folder>`. OmniGraft shows what is in it first, by the names of the files, without opening the sign-in.
+  Don't use a copy of a folder that you also use elsewhere, or one that a cloud program keeps the same on several PCs: the sign-in can be renewed only once each time, so the copies would sign each other out.
+  It never moves, copies, cleans or deletes anything in the folder, also not when you remove the account, erase everything or restore a backup, and a backup or a file for another PC doesn't take it along. So conversations in it can't be deleted or copied to another account, and none can be copied into it. The app itself goes on writing there.
+  Refused are the folder the app uses by itself, one that is in the list already under any name, one inside or around another account's, and one on a network, inside Linux or on a drive that can be taken out.
+  While its drive is locked or not connected, what was counted stays, and the account isn't taken for signed out. If you later let the app's own variable lead to the folder, it shows only as the account "default", and OmniGraft says so when you use the other name.
 - **Signed in or not** is told by the file with the sign-in: `credentials\kimi-code.json` or `auth.json`. No key or token in it is shown, logged or saved elsewhere. For Grok the email address in it is shown, and hidden with **Hide names**. Kimi writes no name.
 - **Other programs of the same name** are left out. A community project is also called `grok` and also uses `.grok`. OmniGraft takes a `grok` only where the maker's installer or WinGet puts it, with the files of that installer beside it. A `kimi` from npm or pnpm is found through its package.
 - **Conversations** of both can be listed, read, searched, exported and continued, see [Conversations](#conversations).
-- **Not there yet:** the limits of Kimi, and running sessions of both. Such an account says so where you choose it, and is counted nowhere as zero.
-- **Why not the limits of Kimi:** Kimi writes them down nowhere on this PC, and its maker describes no way for other programs to ask its service. Kimi can start a server on this PC that tells them, but the sign-in can be renewed only once each time, and that server renews it by rules that can change with each of Kimi's frequent updates. Another Kimi that is open could then lose its sign-in. Starting it also marks prompts that still wait as failed and clears away unfinished worktrees, and Kimi's guidelines say that a subscription is for interactive use only. This is from Kimi's source of 27 December 2026, version 2.11.1.
+- **Not there yet:** the limits of Kimi. [What works with which app](what-works.md) lists the rest. Such an account says so where you choose it, and is counted nowhere as zero.
+- **Why not the limits of Kimi:** Kimi writes them down nowhere on this PC, and its maker describes no way for other programs to ask its service. Kimi can start a server on this PC that tells them, but the sign-in can be renewed only once each time, and that server renews it by rules that can change with each of Kimi's frequent updates. Another Kimi that is open could then lose its sign-in. Starting it also marks prompts that still wait as failed and clears away unfinished worktrees, and Kimi's guidelines say that a subscription is for interactive use only. This is from Kimi's source of 27 December 2026, version 2.11.1. The web page below is the same server. It starts only when you choose it, for an account of which no other Kimi was found open, and OmniGraft reads no limits from it.
+- **Kimi's own web page.** **Open web page of Kimi Code** in the menu and the details of an account runs `kimi web` as that account, without a window, and shows its page in your default browser. It needs Kimi Code 2.7 or newer.
+  - **Only on this PC:** it listens on `127.0.0.1`. OmniGraft asks Windows whether that is so and whether the port belongs to the program it started, and ends it otherwise. Each account has a usual port of its own, as a browser keeps what a page remembers by its port. If that one is taken, another is used.
+  - **Its token:** Kimi makes a new one for each start and hands it to OmniGraft directly. OmniGraft keeps it in memory only, never in a log, a file or a command line. The browser is given an address that works once, for a minute at most, and leads on to the page. The page then keeps the token in the browser, where it is worth nothing once Kimi has ended.
+  - **One Kimi at a time:** on Windows two Kimis of an account don't wait for each other when they renew the sign-in, and the account could then be signed out. So the page doesn't start while a command of Kimi runs as this account, and OmniGraft's window opens no terminal as this account while the page is on. A desktop shortcut, a short command or `omnigraft run` isn't held back, so stop the page before you use one.
+  - **Only for accounts you added:** Kimi's desktop app and editors also use the sign-in that was already there, and OmniGraft can't tell whether one of them is open.
+  - **Terminal options:** the folder and the variables of the account count for the page too, its other options don't. With a permission level there, such as **Only read and plan**, or with `--plan` among the options, the page doesn't start, as it wouldn't keep to that.
+  - **How long it is on:** until you choose **Stop web page...** or OmniGraft ends. Closing the tab in the browser doesn't stop it. Stopping asks Kimi to end, and ends it after 10 seconds if it hasn't, together with the programs it started. One with a window of its own, such as an editor, stays open. If Windows doesn't let OmniGraft end one of them, it says which. What Kimi is still doing there is cut off, and the conversations stay. If its account leaves the list while the page is on, the page is stopped too.
+  - **When OmniGraft ends:** quitting, or installing an update by hand, asks first. An update that installs by itself waits, and settings can be put back or reset only once the page has been stopped, as OmniGraft restarts for that. If OmniGraft crashes, or you sign out of Windows, Windows ends Kimi with it. A command that Kimi's agent was running can go on then, as can programs that you opened from the page, such as an editor.
+  - **What it sends:** OmniGraft sends nothing. Kimi asks its own service for the list of models as soon as it starts, as it does in a terminal. This is from the same source, and was tried with a stand-in, not with a real Kimi.
 - **Going back to an older version** keeps your other accounts: what belongs to Kimi and Grok is in files of its own, whose names begin with `more-`. Without accounts or notes of the two there are no such files, and backups are as before.
 - **If one of these files is lost or damaged,** the other accounts and their notes stay, and OmniGraft names the file that it is about. It is written anew with the next change of any account, as `accounts.json` is.
 
@@ -109,6 +123,9 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 **Settings > Windows and updates > Commands…** looks for `claude`, `codex`, `agy`, `kimi` and `grok` in the folders of the `PATH` and in the places their makers install them to.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
 The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
+Kimi and Grok aren't updated while a session of them is open on this PC, whichever copy it uses: OmniGraft says so beside the button and starts nothing. It goes by the file that a program was started from, so another program called `kimi` or `agent` is no reason. When Windows doesn't say the file, such as of one that runs as administrator, nothing is updated either, and you get the line to run yourself.
+Grok can leave a server running in the background after its last session. Its own update deals with that. WinGet and npm would fail at the file in use, and WinGet could leave you without the command, so there OmniGraft says how to end the server first. For the others, the question says to close open sessions first.
+What Kimi's own updater downloads is put in place only when `kimi` starts next, so until then the old version is shown. By their public source of December 2026, neither `kimi upgrade` nor `grok update` renews a sign-in. Both read who is signed in for the maker's own statistics.
 It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
 
 ## The terminal
@@ -280,10 +297,10 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
   A check by hand says that the version is out and that you skipped it.
 - **Nothing is installed by itself** unless you turn on **Settings > Windows and updates > Install updates by itself**. Otherwise that happens when you choose **Restart now**, **Install and restart**, or the button in the notification. The choice stays on this PC: a backup of your settings doesn't take it along.
 - **When it installs by itself**, it waits until no window of OmniGraft has been open for 5 minutes, also none of a page or a dialog, or its window was left behind others for an hour (see below), and until nothing is going on: a command or short command in a terminal, another program from OmniGraft's folder (such as the demo, or an OmniGraft with a folder of its own), a session or app that uses OmniGraft's small programs for messages or questions about usage, for as long as it is open, a sign-in, an account being opened, usage being read,
-  a message or file for a session, a question that waits for an answer, a dictation or its words, a backup, a restore, an erase, a search in conversations, an update of Claude, a program of an agent being stopped, or a PC that is kept awake for some hours. The mini window and the rings at the edge only count while the mouse or the keyboard is on them, and are there again afterwards. It looks again every 15 minutes.
+  a message or file for a session, a question that waits for an answer, a dictation or its words, a backup, a restore, an erase, a search in conversations, an update of Claude, a program of an agent being stopped, a web page of Kimi that is on, or a PC that is kept awake for some hours. The mini window and the rings at the edge only count while the mouse or the keyboard is on them, and are there again afterwards. It looks again every 15 minutes.
   What a notification left out while details are hidden can name a conversation, so it isn't saved, and the installation waits until you click on it or open OmniGraft, for a day at most, however much more comes. The dots of agents that have finished are kept over the restart. For that, the settings note which sessions they are, without their titles, until the next start.
   It asks GitHub first, as with every install, and without an answer it installs nothing. Then OmniGraft comes back by the clock, without a window. Its main window doesn't count as open while it is minimized. If its button was in the taskbar, it is there again afterwards, still minimized. Nothing pops up, but **Past notifications** has a line about it.
-  Until then, the text below the menu says what it waits for and what ends that: a window that is open, also behind others, a PC that is kept awake, other work that has gone on for more than a minute, or a terminal or session that was in the way at the last try. The icon by the clock says it under the mouse, and so does the notification that comes after a day. A window behind others counts as open for the first hour.
+  Until then, the text below the menu says what it waits for and what ends that: a window that is open, also behind others, a PC that is kept awake, a web page of Kimi that is on, other work that has gone on for more than a minute, or a terminal or session that was in the way at the last try. The icon by the clock says it under the mouse, and so does the notification that comes after a day. A window behind others counts as open for the first hour.
 - **A window that was left behind others** doesn't hold the update back for ever. When OmniGraft looks once a minute and finds it 60 times in a row not in use and with nothing of it to be seen, it installs as above. It has to be wholly covered by windows of other programs, or be on another virtual desktop. One that Windows calls see-through doesn't cover anything; it doesn't say so of all, such as a terminal with a clear background.
   An hour, because somebody who works beside it looks at it again within that time, and a covered window says less than a closed one. Time in which the PC sleeps doesn't count, and one look at the window begins the hour anew. So does a screen that is gone, comes or changes, as Windows moves windows about then. A window that shows even in part stays as it is, and so does one that you keep above others.
   Afterwards the window is there again behind the same windows, on its virtual desktop too, with the same place, size, page, position in the page, search, filters and chosen account or conversation. The calendar of resets keeps its period, its form and the account you chose in it. It doesn't take the keyboard and doesn't flash. A list that shows other things meanwhile, such as new conversations, keeps the row that was at the top. A page that you hadn't opened gets its part when you open it.
@@ -459,7 +476,7 @@ among the working days until then, and what is used of today's share already is 
 The same window draws the past of a limit over 24 hours, or 7, 30 or 90 days. OmniGraft adds to it
 each time it reads an account, and never reads one for it. `omnigraft usage` adds nothing. Each account
 has a file in `history` with a line for each limit: the time, the limit's name, the percentage left, when
-it resets, which sign-in was used, from 0.7.42 the name of the plan and whether it is a limit beside the general ones, and a short code of the person, and of their ChatGPT
+it resets, which sign-in was used, from 0.7.42 the name of the plan and whether it is a limit beside the general ones, from 0.7.44 also how many saved resets of ChatGPT there were, and a short code of the person, and of their ChatGPT
 workspace, or of the Claude organisation, and from 0.7.0 one of the Claude account. No email address, name
 or money is in it. A limit that didn't change gets a line about once an hour and with the first reading of each day, so a longer gap means that nothing
 was read. A reset is marked at the time the service gave, or at the first reading with clearly more left
@@ -496,7 +513,7 @@ finish, so that a sign-in it is renewing is not lost.
   Otherwise it isn't told and only stays in the past notifications. After a start it waits until OmniGraft has looked at the sign-in. **Open** follows the same rule, and the notification goes when it isn't true any more.
 - **Too fast** means that, at the pace since the window began, the limit would run out well before its reset. Nothing is said in the first tenth of a window or while more than 80% is left.
   **Much left** means at least half of a weekly or longer limit on its last day. **A saved reset of ChatGPT** is told 2 days before it expires.
-- **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity, and for Grok if it is on this PC. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
+- **Which apps** may tell you something: notifications can be turned off for Claude, ChatGPT or Antigravity, and for Kimi and Grok if they are on this PC. That mutes the app and goes before all other choices, also the levels of its accounts, which stay as they are for later.
   Nothing is shown or heard about its limits, its agents and the warnings about them, or updates that closed it, and nothing comes afterwards. While the list of past notifications is on, what you missed is in it. While it is off, that is lost.
   What was held back before the app was muted isn't told either, unless the app is on again by then. In the past notifications it keeps the reason why it was held back. The window with a question of an agent still opens, without a sound,
   dots on the taskbar and the count beside **Agents** stay, and a program of your own still runs. An account whose usage checks are paused isn't read, so nothing is told about its limits either way.
@@ -510,12 +527,14 @@ finish, so that a sign-in it is renewing is not lost.
   A damaged line is left out, and what a newer version wrote stays. Turning the list off keeps what is there until it is 30 days old or you clear it. **Clear list…** deletes all that was in the file when it asked you, also what the list leaves out because of its date, and nothing that has come since.
   The clock of a PC can be wrong. So one that seems to be from the future is left out of the list and stays in the file, and one of more than 30 days leaves the list at once and the file a week later, if the clock still says the same then. Only a clock that is wrong for a week or longer can cost something.
   The list is written in the background, and a notification never waits for it. When OmniGraft quits, it finishes that, for 3 seconds at most.
+- **When a limit resets before its time** and **when one percent of a limit seems to buy less or more** are told only if you turn that on, each once. The first goes by the readings since OmniGraft started, and waits for the next one to say the same, so a reset that came while OmniGraft was closed isn't told. Antigravity doesn't name the plan, and Claude Code's sign-in doesn't say whose it is, so nothing is told about those.
+  For the second, OmniGraft counts new chats and compares every 6 hours, only from files on this PC. It keeps silent unless every reading that is compared names the same plan, and nothing else on this PC may have used the limit in that time. Limits for some models only, such as those of Antigravity, aren't compared. Both follow the same rules as the [closer look at a limit](#tokens-and-cost), and ask no service for anything.
 - **In quiet hours** nothing makes a sound. They hold back notifications about limits, the budget, agents and new versions. Afterwards they come together, with the time each is from. They wait in `settings.json`, where the names of
   your accounts are in their text, so they come after a restart too. Those about agents can name a conversation and are never saved, so they are lost when OmniGraft quits. Answers to something you just did are shown at once, without a sound.
 - **While you use OmniGraft**, notifications about limits can wait too, if you turn that on. They come once you use another program, or after 5 minutes, and are saved in the same way. The windows of pages and the panel by the clock count as OmniGraft too.
 - **A sound file of your own** must be a `.wav` file with PCM, floating point or ADPCM sound, of at most 50 MB. OmniGraft keeps its path and no copy. At most 30 seconds of it are played. If it can't be played, you hear Windows' notification sound instead.
 - **A program of your own** is started directly, without a shell and with your rights, also in quiet hours. Several events start it one after another, but the next one waits no longer than a minute. It must be an `.exe` with its whole path. For a script, choose the program that runs it.
-  It can be chosen only in the window. It finds what happened in `OMNIGRAFT_EVENT` (`low`, `used-up`, `back`, `too-fast`, `much-left`, `reset-expires` or `test`), `OMNIGRAFT_APP`, `OMNIGRAFT_ACCOUNT`,
+  It can be chosen only in the window. It finds what happened in `OMNIGRAFT_EVENT` (`low`, `used-up`, `back`, `too-fast`, `much-left`, `reset-expires`, `early-reset`, `worth-change` or `test`), `OMNIGRAFT_APP`, `OMNIGRAFT_ACCOUNT`,
   `OMNIGRAFT_LIMIT`, `OMNIGRAFT_LEFT`, `OMNIGRAFT_RESETS` and `OMNIGRAFT_EXPIRES`. One that isn't known is missing. In names, any sign that a shell could take for a command becomes `_`.
   `back` comes once for each limit, at the moment when the account can be used again.
   It must end by itself: OmniGraft waits a minute for its exit code and never ends it, and a console program has no window to close. How it went stands beside **Program…** in Settings.
@@ -670,7 +689,7 @@ Some things work only while OmniGraft runs: alerts about limits, news from agent
 | Limits and usage of Claude | `api.anthropic.com` |
 | Limits and usage of ChatGPT and Antigravity | nowhere itself: it starts `codex` and `agy`, which ask their services |
 | The limit of Grok | nowhere: it is in a file that Grok has written |
-| Faults of the services | `status.claude.com`, `status.openai.com` |
+| Faults of the services | `status.claude.com`, `status.openai.com`, `status.moonshot.cn`, `status.x.ai` |
 | Updates of OmniGraft | `github.com`, `api.github.com` and where GitHub hands downloads on to |
 | The speech model | `huggingface.co` and where it hands the download on to |
 | The health check and the test of the connection | `status.claude.com`, `status.openai.com`, `github.com` |
@@ -728,14 +747,22 @@ You can copy the report, save it, or open a new issue on GitHub in your browser 
 
 ### Faults of the services
 
-Anthropic and OpenAI each have a public page that tells of faults. OmniGraft reads `https://status.claude.com/api/v2/incidents/unresolved.json` for Claude and
-`https://status.openai.com/api/v2/incidents.json` for ChatGPT, and shows what isn't over under the name of the app in the list of accounts.
+These makers have a public page that tells of faults. OmniGraft reads it and shows what isn't over under the name of the app in the list of accounts.
+
+| App | Maker | What is read |
+|---|---|---|
+| Claude | Anthropic | `https://status.claude.com/api/v2/incidents/unresolved.json` |
+| ChatGPT | OpenAI | `https://status.openai.com/api/v2/incidents.json` |
+| Kimi | Moonshot AI | `https://status.moonshot.cn/api/v2/incidents/unresolved.json` |
+| Grok | xAI | `https://status.x.ai/feed.xml` |
 
 - **When:** at most every 10 minutes, only while the list is on screen, and only for an app that has an account in it. Without a connection it tries again a minute later.
 - **What is sent:** a plain request with the name OmniGraft and no sign-in, cookie or anything about you or your accounts. As with any page, the maker sees your IP address.
 - **What is shown:** the gravest fault, since when, and how many more there are. Left out are planned maintenance and faults only in Claude at other companies, for governments, in the Claude Console or in the API.
   OpenAI's answer doesn't name the parts, so faults of its API are shown too. The title says what is affected.
   An answer older than 30 minutes is taken away. A page that can't be read is not mentioned.
+- **Kimi:** faults only in the open API and the site for developers are left out. Those of the Kimi chat, such as its search or file uploads, are shown too, as it isn't known which of them the command uses. The page doesn't say whether it covers kimi.ai, kimi.com or both, so a fault of one can be shown for an account of the other, or be missing. The maker writes the titles in Chinese, and OmniGraft shows them as they are.
+- **Grok:** the feed has all faults of the past months, one entry for each part. OmniGraft shows one unless its entry says that it is over or planned. Left out are faults only in the API, Grok Bot, the phone apps, images, voice, Origin, and what of Grok Build runs outside the terminal. `outage` counts as major, `disruption` as minor. When this was built, on 28 December 2026, no fault was open there, so how an open one looks wasn't seen.
 - **The link** always opens the maker's own status page in your browser, never an address from the answer.
 - **Turn it off** under **Settings > Limits > Faults of the services**. It is on at first. `omnigraft status` asks only when you run it, whatever is chosen there.
 
@@ -854,7 +881,7 @@ Each account has settings of its own, so add it where you want to ask. If you mo
 |---|---|
 | `get_limits`: what is left of each limit, when it resets, the plan | The newest reading that the app or the command saved, with its time |
 | `get_tokens`: tokens and estimated cost of today, 7 days, 30 days or everything, by account, app, model or day | The last count, with its time for each account |
-| `get_service_faults`: faults that Anthropic and OpenAI report | Their public status pages, at most every 10 minutes for each session, and not when you turned that off in **Settings** |
+| `get_service_faults`: faults that Anthropic, OpenAI, Moonshot AI and xAI report | Their public status pages, those for Kimi and Grok only if you have them or the assistant names them, at most every 10 minutes for each session, and not when you turned that off in **Settings** |
 
 - **Kimi and Grok:** it is told that the limits of Kimi can't be read yet, so that it doesn't take them for used up, and that those of Grok get newer only when Grok is used.
 - **What it gets:** names of accounts and of folders you added to the counts, plans, percentages, times, models and sums. The window and `omnigraft mcp --setup` list the names as they are sent.
@@ -1041,6 +1068,7 @@ A profile is the data folder itself, `Default` or `Profile 1` and so on. A parti
 - The account is looked up again first. If it was removed or changed since the measuring, nothing is deleted.
 - Caches are deleted for good. The next start of the app takes longer.
 - Nothing in the folders of Claude Code, Codex and `agy` is deleted: their caches are tiny, not documented, or beside things you added.
+- Nothing in those of Kimi and Grok is deleted either. Their conversations, extensions and app files are told apart by the names that the makers describe. Sign-ins, settings, memory, worktrees, which can hold work of yours, and all that isn't known count as **Other**. Grok clears old downloads of itself away. Kimi from npm keeps a cache in `%LOCALAPPDATA%\kimi-code\compile`, which all accounts share. Its maker says it can be deleted at any time, but OmniGraft doesn't measure or delete it yet.
 - Folders of other tools that are only read for their limits are measured, but never cleaned.
 
 ### Folders of removed accounts
@@ -1163,6 +1191,39 @@ can't be mistaken for what ChatGPT says about until when a plan is paid. The two
 that has ended shows only on this page. Removing an account keeps the plan in the list, without
 the account.
 
+### Plans of Kimi and Grok
+
+What the makers' public pages say, to help you fill in the list. OmniGraft doesn't use these prices anywhere, and they can have changed since.
+
+| Kimi in mainland China | Each month | Each year |
+|---|---|---|
+| Go, without Kimi Code | ¥49 | ¥468 |
+| Plus | ¥99 | ¥948 |
+| Pro | ¥199 | ¥1,908 |
+| Max | ¥699 | ¥6,708 |
+| Ultra | ¥1,399 | ¥13,428 |
+
+From [Kimi's help](https://www.kimi.com/en/help/membership/membership-pricing), which gives the prices as of 19 October 2026, for plans that renew by themselves. Read on 28 December 2026. Andante, Moderato, Allegretto and Allegro are older plans that go on for those who have them.
+
+| Kimi outside mainland China (kimi.ai) | Each month | Each year |
+|---|---|---|
+| Plus | $19 | $180 |
+| Pro | $39 | $372 |
+| Max | $99 | $948 |
+| Ultra | $199 | $1,908 |
+
+From [the help of kimi.ai](https://www.kimi.ai/help/membership/membership-pricing), which gives the prices as of 19 October 2026. Read on 28 December 2026. Moderato, Allegretto, Allegro and Vivace are its older plans.
+
+| Grok, as “The X Subscription” | Each month | Each year |
+|---|---|---|
+| Free | $0 | $0 |
+| Plus | $8 | $80 |
+| Premium | $30 | $300 |
+| Super | $100 | $1,000 |
+| Ultra | $200 | $2,000 |
+
+From [xAI's documentation](https://docs.grok.com/x-subscription/pricing), read on 28 December 2026, without tax. Teams pay the monthly price of Premium, Super or Ultra for each seat. The older plans of SuperGrok, Grok Build and X Premium go on for those who have them, and aren't sold any more.
+
 ## Usage and cost
 
 OmniGraft counts tokens from the records the tools already keep:
@@ -1196,7 +1257,7 @@ refused before anything is read. A folder inside Linux on Windows (WSL) works wh
 Looking into it would start Linux, so OmniGraft first asks Windows with `wsl --list --running`, which starts nothing, and else shows the last counts.
 Linux could still stop in the few seconds after that. At most four files in it are read at a time, and sessions open there aren't shown under **Agents**. A link is followed to the real folder first. A folder that is the same
 as, inside or around one that is counted already is refused too, and is left out later if an account begins to use it.
-Two separate copies of the same chats can't be told apart, so don't add a copy. If a folder can't be found, such as on a drive that isn't
+If the folder has the same chats as an account, each shows what it holds, and a sum over both counts each reply once. If a folder can't be found, such as on a drive that isn't
 connected, the window says so and its last counts stay. Removing it from the list deletes its counts and leaves the
 folder as it is. If a folder and an account have the same name, `omnigraft tokens` with that name counts both, each on a line of its own.
 The list is kept in `tokens.json`.
@@ -1222,6 +1283,10 @@ it is done, the window deletes the rest when you next open it, or says what is l
 `omnigraft tokens`, until you choose **Turn on counting** in the window. Then the chats that are still on this PC
 are counted again. Those that Claude Code deleted meanwhile are gone from the totals for good. The chats
 themselves are never touched, and your prices, currency, budget and list of folders stay.
+
+Each account and each chat shows what it holds. A conversation that you copied to another account, or that also lies in a folder you added, has the same replies twice. Every sum over
+several accounts counts such a reply once: the total, the columns, models and projects, the calendar, the shared picture, the budget with its warning, and the same sums of `omnigraft tokens`. Where accounts or chats then
+add up to more than the total, a line below them says so. The exported file lists every reply of every account, so a copied one is in it twice. For this, nothing is counted again: the marks of the replies are saved already.
 
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
@@ -1274,9 +1339,14 @@ and ask no service. The card has three parts:
 - It says that one percent seems to buy more or less than before only when every window since then lies on one side
   of the up to 12 before, the middle differs by about 30% or more, chance would hardly do that, and the mix of models was alike. The service or your plan can have changed, but steady
   use elsewhere would look the same, so it is never said for certain. A small or slow change isn't noticed.
+  Beside it stand the figures it goes by: what one percent cost by list price in the middle window before and since then, and how many windows were compared. Your plan is named as a possible cause unless every reading compared names the same one. For Claude it always is, as the plan is only what the sign-in on this PC says, and that can be older than a new plan.
 - **How full earlier windows were**: a column for each of the latest 30 windows in the limit history, which goes back 90 days. If the last
   reading was long before the reset, the window may have been fuller, and it says "at least". Windows that ended early or had no use are left out. While
   the limit history is turned off, nothing is added, so that after 90 days there is nothing to look back at.
+  Below the columns stands how many resets **came before their time**, with when the last one was seen, how much was left before it and when it was due. OmniGraft calls it that only when at least 10% came back, to 90% or more, at least an hour before the reset was due,
+  when a new window began, and when the reading before and the one after agree, as a service can send one odd answer. More left until the same time as before doesn't count, and neither does a spending limit, as somebody may only have raised it. All readings must be of the same person and sign-in and name the same plan, so nothing is found in readings from before 0.7.42 or of Antigravity, which don't name the plan, or in those of Claude Code's sign-in.
+  Claude's plan is only what the sign-in on this PC says, so the line adds that a new plan would look the same. When ChatGPT's number of saved resets went down, you used one or it ran out, and it doesn't count.
+  Where that number isn't known, the line says that using a saved reset would look the same. No list of resets is fetched from anywhere.
 
 Whose the tokens and readings are is settled by one rule for the window and the command. Each saved reading has a mark of who was signed in. For
 ChatGPT and the others, the time up to 3 hours after a reading was that person's, and so was the time between two readings of one person that lie at most 3 hours
@@ -1384,7 +1454,8 @@ what it really used is at least that. `--json` says the same of a sum as `isAtLe
 **Conversations** lists past conversations from the records the tools already keep:
 
 - **Claude:** `projects` in each account's `.claude` folder, and the records of the agents that the desktop app runs, in
-  the account's data folder. Titles you see in the Claude app come from its own list there.
+  the account's data folder. Titles you see in the Claude app come from its own list there. In a project of the app, it puts text of its own around what you wrote, such as `<wake …>`. Your words are the prompt and the title, and the rest is a note
+  named **Added by the app**. So is the sentence with which the app goes on after a limit has reset.
 - **ChatGPT:** `sessions` and `archived_sessions` in each account's Codex folder, compressed ones too. Titles come from Codex's
   database `state_5.sqlite` and its file `session_index.jsonl`. Codex can import Claude chats. A copy is left out of the list and counted above it
   as long as the original is still there and the copy wasn't continued in Codex.
@@ -1393,7 +1464,7 @@ what it really used is at least that. `--json` says the same of a sum as `isAtLe
 - **Grok:** `sessions` in each account's `.grok` folder, with `summary.json` and `updates.jsonl` for each session. Sessions that Grok hides itself aren't listed.
 
 What is known of the last two comes from the public source of Kimi Code 2.11.1 and Grok Build 1.0.45. Newer versions of Grok say in their documentation that they save and continue sessions, but not in which files. If they changed
-them, such a session is missing here or counted as one that couldn't be read. OmniGraft only reads these two: it doesn't copy, delete, restore or pack their conversations.
+them, such a session is missing here or counted as one that couldn't be read. OmniGraft can delete, restore and continue their conversations, and copy those of Kimi to another account. It can't take them to another PC.
 Both apps put texts of their own into what a person sent. Only what was typed stands there as a prompt, in the title, in a search and in a saved copy too. Of Kimi, the text of a skill, what a hook added and notes about files are left out. Of Grok,
 such a text is a note named **Added by the app**: the text of a skill, a reminder, a scheduled task, or news of a background task. Grok doesn't mark what another agent sent while it was working, so that still looks like a prompt.
 A session that is archived in Kimi says so in the list. Whether Kimi continues one isn't known, and it says so itself in the terminal if not.
@@ -1420,6 +1491,16 @@ also those of a workflow. Codex’s are among its other records, and are found b
 The tokens are counted while the list is open and aren’t saved. Those of a helper agent of Grok are in its own session, since version 1.0.14 of Grok, and what it took over from another session isn't in them. A helper agent can’t be continued or linked to by itself. Those of Antigravity
 are the conversations that its list names as part of another one. The list doesn’t say which step started them, so they only show under **Helper agents**.
 Kimi keeps those of a session beside it under `agents`, and Grok keeps each as a session of its own. Both note in the conversation when one was started, and that note has the button.
+
+**Files** at the top lists what the conversation **wrote or changed**, once each and by folder, with the time and what became of it: not changed since, changed since, or not there. A conversation without any has no such button.
+
+- It has what the record names as a change that was done. A change that failed, was refused or was never answered isn't in it, and neither is a file that the conversation only read or deleted again. A file that was made or changed by a command in a terminal can be missing. Those of helper agents are in their own conversations. What the tool of an MCP server wrote isn’t listed, as that can be anywhere. When an earlier part wasn’t found or a part was too large to read, the list says that files can be missing. An export from claude.ai or chatgpt.com names no files on your PC.
+- **Open** opens the file in its own program, which decides what it loads. That is only for texts, pictures, PDF and Office files without macros (`.txt`, `.md`, `.log`, `.csv`, `.tsv`, `.json`, `.yaml`, `.toml`, `.png`, `.jpg`, `.gif`, `.bmp`, `.webp`, `.tif`, `.pdf`, `.docx`, `.xlsx`, `.pptx`). Everything else, such as programs, scripts, shortcuts, web pages and program code, is only shown in its folder with **Show in folder**.
+- Paths are looked for on this PC, also for a conversation from another one. Its files are then usually not there.
+- A record can name any path. One that isn't complete or has something odd in it, such as the name of a device or hidden signs, is listed and otherwise left alone. For a file on another computer, or behind a link that leads to one, nothing is asked of that computer until you choose a button and agree, as Windows may sign in there with your name. A Linux that isn’t running isn’t started.
+- Each link on the way is read before anything goes through it. One that can’t be read, is of a kind that OmniGraft doesn’t know, or is a symbolic link on another computer or in Linux counts as not known, and the file behind it is neither looked at nor opened. Files in OneDrive aren’t links.
+- Two signs that nobody sees, the joiners of some languages and emoji, can be in the name of a file or folder and stay there. In the name of another computer they make the path unusable.
+- The files are looked at while the list is open, and nothing is saved. “Changed since” goes by the time of the file, so an older copy that was put back can count as unchanged.
 
 When Claude Code shortens a conversation it can go on in a **new file**. The reader finds the file before it by the line both have, in the same project, and shows its part first.
 If that file is gone, it says so. A search over all conversations finds such a part under its own conversation. Workflow agents of an earlier part are only listed there too. Under **Shares a part with** are other
@@ -1462,9 +1543,9 @@ writes to the conversation and uses that account's limits. **Copy command** give
   chat goes on in the project itself. If there is no folder left, or it is on another PC, the button is off and the window says why.
 - Two Claude apps can list the same conversations. Before OmniGraft opens one while the other is open, it asks each time, also from a
   shortcut. `omnigraft open` only says it. OmniGraft sees which conversations an app lists, not which one is on its screen.
-- **Resume as a copy** begins a new conversation with what was said so far, so it is safe while the conversation is open elsewhere.
-  It starts `claude --resume <path> --fork-session` or `codex fork <id>`, for which the command is
-  `omnigraft resume <app> <name> <id> --copy`. Antigravity's command can't do it, and for Kimi and Grok OmniGraft doesn't offer it. The copy is an ordinary conversation of the
+- **Resume as a copy** begins a new conversation with what was said so far, so it is safe while the conversation is open elsewhere. Kimi is the exception: it makes a copy only when the conversation is closed everywhere, and says so in the terminal.
+  It starts `claude --resume <path> --fork-session`, `codex fork <id>` or `grok --resume <id> --fork-session`, for which the command is
+  `omnigraft resume <app> <name> <id> --copy`. For Kimi, that runs `kimi fork <id>`, which makes the copy and says its ID, and then opens it with `kimi --session`. Antigravity's command can't do it. The copy is an ordinary conversation of the
   same account, with an ID of its own.
 - **Resume in another folder…** opens the terminal in a folder you choose, for Claude and ChatGPT. Antigravity's command can't do that, Kimi refuses a session of another folder, and Grok isn't known to take one. For Kimi and Grok, `omnigraft resume` says which folder the conversation belongs to when it is typed in another one, or that no folder is recorded. For Antigravity it starts in the folder you are in.
   Claude Code finds a conversation by its ID only in the folder it is kept under. For any other folder, the command is
@@ -1480,7 +1561,33 @@ writes to the conversation and uses that account's limits. **Copy command** give
   so it adds to the record where it is: the tokens still count for the account that holds it. Claude Code may keep what it needs to
   rewind files in the other account's folder, where OmniGraft doesn't look when it copies or deletes the conversation.
 
-Reading and searching save nothing from a conversation, except a file you ask for with **Save as** and copies you ask for with **Keep a copy**. `settings.json` keeps only how the list is grouped and whether **Settings > Conversations > Show conversations** is on.
+### Continue in another app
+
+**Continue in another app…** hands a conversation to an account of another app, such as from Grok to Claude, where it begins as a new one. The old one stays as it is.
+Conversations from an opened export can be handed over too, to any app. The work of a helper agent can't.
+
+- **What goes along**: your prompts and the replies, of the latest version, with their times. Commands you typed, such as `/feature …`, count as prompts. The conversation is read
+  again when you open the window, which shows the text that is written, up to its first 200,000 characters. For a long
+  conversation you can take only the last 20 or 5 prompts with what followed.
+- **What is lost**: commands with their results, file changes, pictures, thinking, notes of the app and other versions. The window counts them. Open tasks, tools, permissions and what the app
+  remembers don't go along either. The files of the project are there as they are now.
+- **How long it is**: a rough number of tokens, one for every four bytes. They count toward the limits of the other account. Over 100,000 there is a warning.
+- **Save and open a terminal** then does three things, one after the other. If one fails, OmniGraft stops, says what is done already, and you can try again.
+  1. It saves the record as `.handed-over\<app>-<date>-<random>.md` in the folder of the project. The name says nothing about the conversation. A `.gitignore` in that folder keeps
+     it out of your commits. A folder of that name that isn't from OmniGraft, or that is a link, is left alone, and nothing is written when the folder of the project leads to another PC.
+  2. It copies a first message of one line, which asks the other app to read the record, say where the work stood, and wait.
+  3. It opens a terminal of the account in that folder, as **Open terminal as this account** does. The command line has no word of the conversation in it.
+- **You send it.** Paste the message and press Enter. Until then the other app gets nothing, and no limits are used. But if a program such as OneDrive or Dropbox keeps the folder of the project the same
+  elsewhere, it copies the record there as soon as it is saved. OmniGraft can't tell, so the window says it each time.
+- A conversation can repeat what web pages and other people wrote. So the record says that it is no list of orders, and each of its lines begins with `>`, so that nothing in it can pass
+  for words of OmniGraft. Signs that nobody sees are left out, but for single ones that emojis and some languages need. If the account starts with options that can let it work without asking, the window warns you. This lowers the risk that an agent follows such words, and can't rule it out.
+- The record can hold passwords, keys and private things, so look through it first. The window says how many keys and passwords of known kinds it found in what goes along, without those
+  you marked as harmless. Finding none is no proof. The record stays in the project until you delete it, also when you remove the account. If you then choose to hand over less, or in another
+  folder, a new record is made, and the window says where the earlier one still is.
+- OmniGraft never writes into the conversations of another app, as their formats can change with any version. Whether each app reads a file that Git leaves out wasn't tried. If one doesn't,
+  open the file and paste its text.
+
+Reading and searching save nothing from a conversation, except a file you ask for with **Save as**, copies you ask for with **Keep a copy** and the record you hand to another app. `settings.json` keeps only how the list is grouped and whether **Settings > Conversations > Show conversations** is on.
 When it is off, **Conversations** and **Agents** are gone from the menu and open conversations close.
 
 ### Keys and passwords left in conversations
@@ -1545,27 +1652,34 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 - **Delete > Delete the kept copy** moves it to the Recycle Bin. Removing an account with its files deletes its copies for good. If you keep its files, its copies stay too.
 - No copy is made when less than 1 GB would be left on the disk.
 
-**Delete** removes conversations of Claude and ChatGPT from the PC, and **Show > Deleted** can restore them. OmniGraft can't do this for Antigravity yet; delete those in its app.
+**Delete** removes conversations of Claude, ChatGPT, Kimi and Grok from the PC, and **Show > Deleted** can restore them. OmniGraft can't do this for Antigravity yet; delete those in its app.
 
 - First everything is copied to `deleted` in OmniGraft's folder and compared: the record, its helper agents, long results, the earlier versions of files Claude Code saved, and the entry in the Claude app's list. Then all of it is held so that no program can change it, compared again, and removed. If one file can't be removed, the others are put back.
 - A conversation that is open in Claude Code, or listed by a Claude app that is open, is refused. So is one where that can't be told, and one with a link to another folder in it.
 - Codex has a list of its conversations in a database, so its own program (`codex app-server`) deletes them there, with their helper agents, after OmniGraft copied and compared them. It starts with the account's sign-in, as it does for the limits, and may connect to its service. To restore one, OmniGraft puts the files back and has Codex read them and take the name again. Close ChatGPT for that account first. A conversation that is open in Codex is refused, and so is one that another conversation goes on from.
 - This was tried with made-up conversations and Codex 0.163 and 0.179.
-- Restoring never writes over another file. Restored files of Claude get the present time, so that Claude Code doesn't delete them as old. When the PC stops in the middle, **Show > Deleted** says so, and you can restore the conversation or finish deleting it. One that you continued since keeps what is new, and gets back only what is missing.
-- This is no secure erase. The prompts you typed stay in Claude Code's `history.jsonl`, what it noted in a project's memory stays, and deleted conversations take up room until you choose **Delete for good**, which moves them to the Recycle Bin. When the bin can't take one, it stays.
+- Restoring never writes over another file. Restored files of Claude get the present time, so that Claude Code doesn't delete them as old. When the PC stops in the middle, **Show > Deleted** says so, and you can restore the conversation or finish deleting it. One that you continued since keeps what is new, and gets back only what is missing. When a file was written anew since, the deleted one stays in OmniGraft's folder under `deleted`, and OmniGraft says where. **Show > Deleted** lists it as well, with **Show folder** and **Delete for good**, and like everything deleted it stays until you choose that.
+- **Kimi and Grok:** what belongs to a conversation is its folder under `sessions`, and with Grok also the sessions of its helper agents, except one that another session names too, also in its record as a copy made by Grok does. All other places that name a session, such as Kimi's `session_index.jsonl` and Grok's search index, are made anew by the app from these folders, so OmniGraft leaves them alone.
+  - It has to be certain that the conversation is closed: before anything is copied, after that, and once more when no program can write to it any more. Otherwise nothing is removed. These apps note open sessions in `locks\sessions` and `active_sessions.json`, but not all of them, and a note can be left behind. So a note of a program that runs says that it is open, and only that no program runs which could have it open says that it is closed. For Kimi, those are its command, also in Node, Kimi Code Desktop, and editors such as VS Code, as Kimi's extension runs inside them. For VS Code, its Insiders version, Cursor, Windsurf and VSCodium, OmniGraft reads the names in their folder of extensions, and only one of Kimi counts. When it can't read that folder or the editor was started with another one, and for the other editors, the editor counts. For Grok, they are its command under any of its names, also in an editor, and its server, which `grok leader kill` ends. OmniGraft names the programs to close. It can't know Kimi's extension in an editor that it doesn't know, unless Kimi noted the session.
+  - Grok can have saved a conversation at xAI too. OmniGraft can't delete that copy, and Grok may list it again.
+  - Restored files of Grok get the present time, as Grok can be set to delete old ones. When a folder with the same ID is in another project by then, nothing is put back.
+- This is no secure erase. The prompts you typed stay in Claude Code's `history.jsonl` and in the lists that Codex, Kimi and Grok keep of them, what it noted in a project's memory stays, and deleted conversations take up room until you choose **Delete for good**, which moves them to the Recycle Bin. When the bin can't take one, it stays.
 - Removing an account with its files moves its deleted conversations to the Recycle Bin.
 
-**Copy and save > Copy to another account** copies conversations of Claude or ChatGPT into another account of the same app.
+**Copy and save > Copy to another account** copies conversations of Claude, ChatGPT or Kimi into another account of the same app.
 
 - The original is only read. The copy is compared with it, and nothing that is there already is written over. From then on they are two conversations.
-- Whoever goes on with the copy sends its text to that account. **Usage and cost** counts it for both accounts, and the closer look at one limit counts each reply once.
+- Whoever goes on with the copy sends its text to that account. **Usage and cost** shows what was used before the copy at both accounts, as each of them holds it. A sum over several accounts, the budget and the closer look at one limit count each reply once.
 - An open conversation is refused, and so is one of ChatGPT that begins in another conversation.
 - Newer versions of Codex can mark a conversation with the ChatGPT account that made it, and then list it only there. Such a one isn't copied to an account with another sign-in, on this PC or from a file.
 - What a Claude conversation began with, before Claude Code shortened it, is copied too.
 - Claude Code finds the copy with `claude --resume`. The Claude app doesn't list it.
 - Codex's own program puts the copy in ChatGPT's list.
+- **Kimi:** the copy gets an ID of its own, as with `kimi fork`: in the name of its folder, in `state.json` with the paths of its agents, and with a line in each record that says it is a copy. Goals and logs stay behind. So do the rights that you gave in the session, so that the copy asks again before it acts, and what the other account's organization told Kimi, which is also in the prompt that Kimi saved for each agent. Kimi asks for such instructions only when a session begins, so those of the new account's organization don't apply to the copy. If OmniGraft doesn't know a line of the record, or can't surely take the instructions out, it doesn't copy the conversation. The ID is made from that of the original, so a second copy to the same account is noticed.
+  It has to be closed, as for deleting. A session that another version of Kimi saved, that ran on another PC, or that Kimi keeps under another project than its folder is refused, as Kimi might not find the copy.
+- **Grok:** not offered. Grok writes the ID of a session into many files, and can save the session at xAI under it.
 
-**Copy and save > Save for another PC** puts conversations of Claude or ChatGPT into one file, and **Import > Add conversations from another PC** there adds them to an account you choose.
+**Copy and save > Save for another PC** puts conversations of Claude or ChatGPT, not of Kimi or Grok, into one file, and **Import > Add conversations from another PC** there adds them to an account you choose.
 
 - The file ends in `.omnigraft-chats` and is a ZIP. It has everything that was said and done, which can include passwords or keys, and it isn't encrypted.
 - What the agent was allowed to do without asking is left out when the file is made and again when it is added, and so are notes the tools keep for themselves and, for Claude, the sign-in's owner. A ChatGPT conversation made by a newer Codex keeps the IDs of the ChatGPT user and account that made it, because Codex lists it only for them. A conversation of Codex starts again with read-only access and asks before anything else, whatever it could do before. Earlier versions of files aren't in it, so Claude Code can't rewind files there.
@@ -1587,7 +1701,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 
 ## Agents
 
-**Agents** lists the sessions of Claude Code and Codex that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
+**Agents** lists the sessions of Claude Code, Codex, Kimi and Grok that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
 themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing of the sessions but [which programs they started](#what-agents-left-running) and [which stopped ones you took off the list](#sessions-that-stopped-in-the-middle). It looks again every two seconds while it is open.
 The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, when conversations are turned off, or when you hid **Agents** from the menu. Notifications about agents come all the same.
 
@@ -1605,16 +1719,25 @@ The menu shows on every page how many wait for you, also when notifications are 
   asks Windows which other programs have the account's `queue_1.sqlite` open, which are its terminals, and reads their titles. The server's own number is in the account's `app-server-daemon` folder. The project in the title, and the name of the conversation once it has one, tell which session each
   shows. When neither does, such as with two for one project and conversations without names, it shows all sessions at work there as waiting and says that it can be another one. A session stays in the list for a while after its
   terminal was closed, because the server keeps it. OmniGraft never connects to that server: Codex would from then on name OmniGraft in its own requests to OpenAI.
+- **Kimi** notes in `locks\sessions` which program has a session open, from opening until closing, and a session is listed only while that program certainly runs. The session's record says when a turn begins and ends, and what Kimi asked and hasn't been answered: a permission or a question. What a helper agent asks is in the helper's own record, which is read too.
+  A session isn't listed when that note is missing, such as with `KIMI_CODE_SESSION_LOCK` set or an older version, or when it names another PC. When Kimi notes that the next turn follows by itself, the session counts as working for 30 seconds more.
+  A turn can end while something goes on in the background. While that is a helper agent, the session counts as working and isn't told as finished. With only a command it counts like one of Claude Code: as working in the list, and as finished for notifications.
+- **Grok** lists the sessions it has on a screen in `active_sessions.json`, each with its program. `events.jsonl` beside the conversation says when a turn begins and ends. Grok notes a permission before it knows whether it has to ask you, and its automatic mode has 30 seconds to decide. So such a session counts as waiting only after 35 seconds. That goes for always-approve too, where a hook or a rule can still make Grok ask. If you gave the automatic mode longer in Grok's settings, it can show as waiting too early.
+  A question or a plan to approve counts as waiting while the tool that asks it runs. What a helper agent of Grok asks isn't known, as helpers have sessions of their own that aren't in that list.
+- For both, a turn that began before the program that has the session open now is listed as "State unknown", as that program didn't begin it. Grok can run its turns in a program behind the terminals (`--leader`), so a turn that goes on after you opened the session in a new terminal counts as working from its next step on. All this comes from the public source of Kimi Code 2.11.1 and Grok Build 1.0.45 and hasn't been tried with the apps themselves yet.
 - **Antigravity** isn't listed yet. Its list of conversations has a state, but OmniGraft hasn't been tried with one that is at work.
 
 **Keep the PC awake** asks Windows not to go to sleep by itself: for some hours, or while a session works. OmniGraft then looks every 15 seconds, also when the window
-is closed, and stays on after a restart if you chose **While agents work**. A session that waits for you doesn't keep the PC awake, unless it is one of Codex in the middle of a turn, which may go on working meanwhile (for an hour at most, if it writes nothing). Nor does one that has written nothing for
+is closed, and stays on after a restart if you chose **While agents work**. A session that waits for you doesn't keep the PC awake, unless it is one of Codex in the middle of a turn, which may go on working meanwhile, or one of Kimi of which only a helper agent asks (for an hour at most, if it writes nothing). Nor does one that has written nothing for
 three hours, because it may be stuck. The screen can still turn off, closing the lid or choosing Sleep still works, and on battery Windows may sleep anyway. No power
 setting is changed, and Windows ends the request when OmniGraft closes. `powercfg /requests`, run as administrator, lists it.
 
 **Go to its window** looks for the terminal that shows the session, or else for the nearest program above it that has a window, such as the Claude app. A tab inside
-a terminal can't be chosen from outside. For Codex it is the terminal of the program that has the session open. When that isn't known, the window is only found when all `codex` programs are in the same one.
+a terminal can't be chosen from outside. For Codex it is the terminal of the program that has the session open. When that isn't known, the window is only found when all `codex` programs are in the same one. For a session on Kimi's web page there is no window to find.
+**Stop** ends the program of a session, for Claude Code, and for Kimi in a terminal that has only that session. A program of Codex or Grok can have several sessions, so those are closed in their own window.
 `omnigraft agents` prints the same list. **Agents** is gone when **Settings > Conversations > Show conversations** is off.
+
+**Messages and answers to Kimi and Grok** can't be sent from here, and the window says so for such a session. Neither app has an official way into a session that is open: Kimi refuses a second program while one has the session, its web page needs a sign-in of its own, and its hooks can only watch a permission being asked. Grok would take a message only as a second program that writes to the same conversation, and a hook that answers would need a change in Grok's settings and be called before every tool, not when Grok asks.
 
 ### Messages to Codex
 
@@ -1676,8 +1799,8 @@ closed, and at once when the time of one of Claude Code's small files changed, w
   error; when its record grew by 500 MB within an hour or the disk has less than 2 GB left; and when its tokens within an hour are worth more than an amount, at API prices.
   A notification names the file, word or number and never the whole command. A file, a word and the size are told once in a conversation. The others can come again, the cost once an hour at most. What helper agents do isn't looked at.
 
-**Stop** under **Agents** ends a session of Claude Code and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
-OmniGraft checks that the program is still the same one. It isn't there for Codex, because one program of it can have several sessions.
+**Stop** under **Agents** ends a session of Claude Code, or of Kimi in a terminal that has only that session, and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
+OmniGraft checks that the program is still the same one. It isn't there for Codex and Grok, because one program of them can have several sessions.
 
 ### What agents left running
 
