@@ -144,6 +144,8 @@ internal sealed class PastNoticesModel(MainModel model) : Observable
                     return await model.GoToAsync(session, guesses: false) ? (_ => { }, "") : (null, "This session is open, but its window wasn’t found. The page Agents has all open sessions.");
                 }
                 catch (Exception e) when (e is not OutOfMemoryException) { failed = notice.Id; return (null, Problem.Describe(e, NoSessions)); }
+            // Of the same ones on several PCs. What was here before can be put back there.
+            case NoticeKind.Settings: return (w => { w.GoTo(Place.Settings); w.SettingsHere.Choose(w.SettingsHere.BackupAndReset); }, "");
             default: return (null, "This is from a newer version of OmniGraft, which knows what it leads to.");
         }
     }

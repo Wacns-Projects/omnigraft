@@ -73,7 +73,7 @@ internal static partial class SettingsBackup
     ];
 
     /// What OmniGraft notes for itself. It is no choice, so it is in no backup and no reset touches it.
-    internal static readonly IReadOnlyList<string> Notes = ["StartAnswered", "Held", "Alerted", "CalendarId", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "FoundWithTests", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
+    internal static readonly IReadOnlyList<string> Notes = ["MadeByCommand", "StartAnswered", "Held", "Alerted", "CalendarId", "BudgetTold", "Installing", "QuietTried", "RemindOf", "RemindSince", "Finished", "NewsSeen", "ShowsGuide", "ToldAboutTray", "UpdatesChecked", "FoundVersion", "FoundWithTests", "SkippedVersion", "WindowPlace", "MiniPlace", "LastPage", "OutPages", "PagePlaces", "Listed"];
 
     private static string Tray(object? value) => value switch { "" => "The logo", Settings.LowestLimit => "The lowest limit", Settings.SeveralAccounts => "Several accounts", _ => "One account" };
 

@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.38
+
+- **Several PCs** under **Settings > Backup and reset** keeps your settings the same on them, through a folder that OneDrive, Dropbox, Google Drive or another program of yours keeps the same. It is off at first, and OmniGraft itself sends nothing.
+- You choose what goes along and see first what would change, and whether you would be told less. Accounts, sign-ins, emails, conversations, programs and folders never do, nor do hidden names or choices about agents, the internet or updates. Quiet hours, muted apps, apps left out of the list and how often usage is read go along only if you tick them.
+- Changes made on two PCs are both kept. When the same choice was changed on both, the later change counts, OmniGraft says so, and you can put back what was here before for 30 days, also after you turn this off.
+- What OmniGraft tells you about changes from another PC stays until you dismiss it, also when an update restarts OmniGraft, and is in **Past notifications**. While a dialog is open or something you typed isn’t saved, such changes wait.
+- An update that installs by itself waits until a change of yours is noted for your other PCs, and while the page still says what came of something you did there.
+- Before `omnigraft settings install-updates on` changes anything, it now says that an update also installs when the window was left behind others for an hour, as it does since 0.7.36.
+
 ## 0.7.37
 
 - Nothing looks or works differently. This version changes how OmniGraft keeps its texts inside, so that later versions can build on it.

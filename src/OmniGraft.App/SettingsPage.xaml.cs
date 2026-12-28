@@ -82,12 +82,21 @@ internal partial class SettingsPage : AppPage
         CategoryList.ItemsSource = CategoryChoice.ItemsSource = Categories.Children.OfType<SettingCategory>().Select(c => new CategoryLine(c)).ToList();
         CategoryList.SelectedIndex = 0;
         AppList.ItemsSource = apps = new(model.Settings.AppOrder.Select(a => new AppLine(model, a)));
+        model.AppsCame += ShowApps;
+        Closed += (_, _) => model.AppsCame -= ShowApps;
     }
 
     /// The category on screen.
     internal SettingCategory Category => chosen!.Part;
 
     internal void Choose(SettingCategory category) => CategoryList.SelectedItem = CategoryList.Items.Cast<CategoryLine>().First(c => c.Part == category);
+
+    /// Another order or other hidden apps, from another PC.
+    private void ShowApps()
+    {
+        apps.Clear();
+        foreach (var app in model.Settings.AppOrder) apps.Add(new(model, app));
+    }
 
     private void CategoryChosen(object sender, SelectionChangedEventArgs e)
     {

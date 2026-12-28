@@ -8,5 +8,5 @@ internal partial class MessageStrip : UserControl
 {
     public MessageStrip() => InitializeComponent();
 
-    private void Dismiss(object sender, RoutedEventArgs e) => ((MainModel)DataContext).Say("");
+    private void Dismiss(object sender, RoutedEventArgs e) => ((MainModel)DataContext).DismissMessage();
 }

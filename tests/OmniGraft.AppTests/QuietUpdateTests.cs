@@ -114,6 +114,60 @@ public sealed partial class QuietUpdateTests
         else if (what != "no checks") Assert.Empty(told);
     }
 
+    /// It is only in memory then, and after a restart the other PCs would win over it.
+    [Fact]
+    public async Task A_change_that_could_not_be_noted_for_the_other_PCs_is_waited_for()
+    {
+        var sync = new Unnoted();
+        backend.Sync = sync;
+        var model = await Start();
+        model.Settings.Theme = Theme.Dark;
+        model.SaveSettings();
+        await Pass(model, 30);
+        Assert.Equal(0, ends);
+        sync.IsStuck = false;
+        await model.Sync.LookAsync();
+        Assert.Equal("\"Dark\"", sync.State.Entries["Theme"].Value.ToJsonString());
+        await Pass(model, 30);
+        Assert.Equal(1, ends);
+    }
+
+    /// It doesn't hold the update back, as nobody may come for days. So it has to be there afterwards.
+    [Fact]
+    public async Task What_came_from_another_PC_is_still_said_after_the_update()
+    {
+        var sync = new Unnoted("quiet") { IsStuck = false };
+        backend.Sync = sync;
+        var model = await Start();
+        sync.Others = [new(new('d', 32), "", new Dictionary<string, SyncEntry> { ["MuteSounds"] = new(true, time.ToUnixTimeMilliseconds(), new('d', 32)) })];
+        await model.Sync.LookAsync();
+        Assert.Contains("You are told less on this PC now", model.Message);
+        await Pass(model, 30);
+        Assert.Equal(1, ends);
+
+        var next = new MainModel(backend, () => time);
+        Assert.Equal((model.Message, false), (next.Message, next.MessageIsError));
+        // Said once in the list, however often it starts.
+        Assert.Single(backend.Notices, n => n.Text == model.Message);
+        // What else is said and answered meanwhile isn't an answer to this.
+        next.Say("Added “spare”.");
+        next.Say("");
+        Assert.Equal(model.Message, new MainModel(backend, () => time).Message);
+    }
+
+    private sealed class Unnoted(string group = "look") : ISettingsSync
+    {
+        public bool IsStuck { get; set; } = true;
+        public SyncState State { get; private set; } = new() { On = true, Folder = @"D:\Cloud", Id = new('a', 32), Groups = [group], Active = SyncGroups.Of([group]) };
+        public IReadOnlyList<SyncFile> Others { get; set; } = [];
+        public SyncState Load() => State;
+        public void Save(SyncState state) { if (IsStuck) throw new System.IO.IOException("The disk is full."); State = state; }
+        public string? Refuses(string folder) => null;
+        public SyncRead Read(string folder, string own) => new(Others.Count > 0, Others);
+        public void Write(string folder, SyncFile file) { }
+        public void Remove(string folder, SyncState state) { }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -12,6 +12,9 @@ internal partial class MainWindow
     /// Whether an update may come while it is left behind others. Not while it stays above them.
     internal bool CanBeLeft => !Topmost && PagesNow() is not null;
 
+    /// Also in a page that has a window of its own.
+    private bool HasTyped => TypedText.IsIn(this) || outs.Values.Any(TypedText.IsIn);
+
     /// The one rule for all that a restart could lose here: null for text that isn't saved, a message that a new start wouldn't say again, another window of ours, and for a page that says so.
     private Dictionary<string, LeftPage>? PagesNow()
     {

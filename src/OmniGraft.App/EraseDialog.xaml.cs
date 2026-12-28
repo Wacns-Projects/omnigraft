@@ -9,7 +9,8 @@ internal partial class EraseDialog : Window
 {
     internal const string Word = "erase";
 
-    public EraseDialog(EraseLook look)
+    /// <param name="synced">The file that OmniGraft put into the folder that several PCs share, or null.</param>
+    public EraseDialog(EraseLook look, string? synced = null)
     {
         InitializeComponent();
         var own = look.Accounts.Except(look.OnlyListed).ToList();
@@ -23,6 +24,7 @@ internal partial class EraseDialog : Window
             shared switch { 0 => "", 1 => "The other tool’s own folder of the imported account.", var n => $"The other tools’ own folders of the {n} imported accounts." },
             look.OnlyListed.Count switch { 0 => "", 1 => "The folder of 1 account that OmniGraft only reads. The account leaves the list.", var n => $"The folders of {n} accounts that OmniGraft only reads. The accounts leave the list." },
             look.Stays switch { 0 => "", 1 => "1 item in OmniGraft’s folder that isn’t from OmniGraft.", var n => $"{Numbers.Count(n)} items in OmniGraft’s folder that aren’t from OmniGraft." },
+            synced is null ? "" : Phrase.Of($"The file with this PC’s settings in the folder that your PCs share: {HiddenNames.Folder(synced)}. To remove it, cancel, choose Turn off under Several PCs and then Remove."),
             "Files you saved outside OmniGraft’s folder, desktop shortcuts you made, and lines you copied into the settings of other programs.",
         }.Where(t => t.Length > 0));
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);

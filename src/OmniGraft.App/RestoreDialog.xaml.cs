@@ -44,7 +44,7 @@ internal partial class RestoreDialog : Window
         Chooser.Visibility = SettingsBox.Visibility = Visibility.Collapsed;
         SettingsPart.Margin = new(0, 4, 0, 0);
         Show(changes, null);
-        Stays.Text = "Your accounts with their names, tags and notes, sign-ins, conversations, subscriptions, prices and backups. What is set for Windows, the terminal, short commands and answering agents stays too, as do start options. Names and emails that are hidden stay hidden. You can undo the reset.";
+        Stays.Text = "Your accounts with their names, tags and notes, sign-ins, conversations, subscriptions, prices and backups. What is set for Windows, the terminal, short commands and answering agents stays too, as do start options. Names and emails that are hidden stay hidden. You can undo the reset." + (model.IsSynced() ? " " + Phrase.Of("Keeping settings the same on several PCs is turned off on this PC, also after an undo. The others keep theirs.") : "");
         Fit(Cancel);
     }
 
@@ -61,7 +61,7 @@ internal partial class RestoreDialog : Window
         Show(undo.Settings, undo.Accounts);
         if (undo.Settings.Count == 0) SettingsPart.Visibility = Visibility.Collapsed;
         Stays.Text = "Changes you made since are in this list too. " + (ofReset ? "Accounts, sign-ins and conversations stay."
-            : $"{(undo.AccountsStay ? "The accounts stay as they are, as there was no good list before. " : "")}An account you removed since doesn’t come back. What OmniGraft counted and saved for an account that leaves the list stays too, and returns with it. A paused account stays paused. Folders with files in them, sign-ins and conversations stay.") + " Names and emails that are hidden stay hidden.";
+            : $"{(undo.AccountsStay ? "The accounts stay as they are, as there was no good list before. " : "")}An account you removed since doesn’t come back. What OmniGraft counted and saved for an account that leaves the list stays too, and returns with it. A paused account stays paused. Folders with files in them, sign-ins and conversations stay.") + " Names and emails that are hidden stay hidden." + Synced;
         Accept.IsEnabled = true;
         Fit(Cancel);
     }
@@ -121,9 +121,11 @@ internal partial class RestoreDialog : Window
         AccountsNote.Visibility = AccountsNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         (AccountsBox.IsEnabled, AccountsBox.IsChecked) = (canDo, canDo);
         var kept = accounts?.Kept switch { null or 0 => "Every", 1 => "1 account that isn’t in the backup, and every", var n => $"{n} accounts that aren’t in the backup, and every" };
-        Stays.Text = $"{kept} account folder, sign-in and conversation. A paused account stays paused. Names and emails that are hidden stay hidden.";
+        Stays.Text = $"{kept} account folder, sign-in and conversation. A paused account stays paused. Names and emails that are hidden stay hidden." + Synced;
         Count(this, new());
     }
+
+    private string Synced => model.IsSynced() ? " " + Phrase.Of("When settings are put back, keeping them the same on several PCs is turned off on this PC. The others keep theirs.") : "";
 
     private void ShowSettings(IReadOnlyList<SettingChange> settings, bool ticked)
     {

@@ -1,0 +1,31 @@
+<UserControl x:Class="OmniGraft.App.SyncBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingCard Heading="Several PCs"
+                     Note="Each PC has a small file of its own in that folder, which stays there when this is turned off or the settings are reset. Accounts, sign-ins, emails, conversations, folders and programs never go into it, nor do choices about hidden names, agents, the internet or updates.">
+    <local:SettingLine x:Name="SetUpLine" Text="Same settings on several PCs" Note="{Binding Note}" Words="sync synchronize synchronise cloud onedrive dropbox google drive computers laptop share settings">
+      <WrapPanel>
+        <Button x:Name="LookButton" Content="Look now" Click="LookNow" MinWidth="96" Margin="0,2,8,2" Visibility="{Binding IsOn, Converter={StaticResource Shown}}" AutomationProperties.Name="Look for settings from other PCs now" />
+        <Button x:Name="OffButton" Content="Turn off" Click="TurnOff" MinWidth="96" Margin="0,2,8,2" Visibility="{Binding IsOn, Converter={StaticResource Shown}}" AutomationProperties.Name="Stop keeping settings the same" />
+        <Button x:Name="SetUpButton" Content="{Binding SetUpText}" Click="SetUp" MinWidth="110" Margin="0,2" AutomationProperties.Name="{Binding SetUpSpoken}" />
+      </WrapPanel>
+      <local:SettingLine.Below>
+        <StackPanel>
+          <!-- Not read out by itself, as it has a new time every minute. -->
+          <TextBlock x:Name="StateText" Text="{Binding State}" local:Messages.IsMessage="{Binding StateIsNews}" local:Messages.SaysAgain="{Binding StateSaysAgain}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}" />
+          <TextBlock x:Name="EndedText" Text="{Binding Ended}" local:Messages.IsMessage="True" local:Messages.SaysAgain="{Binding EndedSaysAgain}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="{Binding Ended, Converter={StaticResource HasText}}" />
+        </StackPanel>
+      </local:SettingLine.Below>
+    </local:SettingLine>
+    <local:SettingLine x:Name="BackLine" Text="Changes from another PC" Note="{Binding BackNote}" Visibility="{Binding HasBack, Converter={StaticResource Shown}}">
+      <Button x:Name="BackButton" Content="Show…" Click="ShowBack" MinWidth="110" AutomationProperties.Name="Show the changes from another PC" />
+    </local:SettingLine>
+    <local:SettingLine x:Name="RemoveLine" Text="Remove this PC’s file" Note="{Binding RemoveNote}" Visibility="{Binding CanRemove, Converter={StaticResource Shown}}">
+      <Button x:Name="RemoveButton" Content="Remove" Click="Remove" MinWidth="110" AutomationProperties.Name="Remove this PC’s file from the folder" />
+    </local:SettingLine>
+  </local:SettingCard>
+</UserControl>

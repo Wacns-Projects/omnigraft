@@ -42,6 +42,7 @@
         <Button x:Name="UndoRestoreButton" Content="Undo…" Click="Undo" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Undo the last restore" />
       </local:SettingLine>
     </local:SettingCard>
+    <local:SyncBox x:Name="SyncPart" DataContext="{Binding Sync}" />
     <local:SettingCard Heading="Start again">
       <local:SettingLine Text="Reset settings" Note="The choices in Settings go back to their beginning. You see which ones first. Accounts, sign-ins and conversations stay." Words="default factory settings clean original start over">
         <Button x:Name="ResetButton" Content="Reset…" Click="Reset" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Reset settings" />

@@ -54,6 +54,28 @@ public sealed partial class BackupsTests : IDisposable
         Assert.Equal(mine, Look());
     }
 
+    [Theory]
+    [InlineData(nameof(NextKind.Reset))]
+    [InlineData(nameof(NextKind.Restore))]
+    [InlineData(nameof(NextKind.Undo))]
+    public void A_reset_a_restore_and_their_undo_are_for_this_PC_alone(string what)
+    {
+        var kind = Enum.Parse<NextKind>(what);
+        var sync = new SyncFiles(store);
+        SyncState its = new() { On = true, Folder = root, Groups = ["look"], Id = new('a', 32) };
+        Set(s => s.Theme = Theme.Dark);
+        var file = Saved();
+        if (kind == NextKind.Undo) { Its.Prepare(NextKind.Reset); Its.Start(); }
+        sync.Save(its);
+        Its.Start();
+        Assert.True(sync.Load().On);
+        if (kind == NextKind.Restore) Restore(file); else Its.Prepare(kind);
+        var result = Its.Start()!;
+        Assert.False(result.Failed);
+        Assert.Contains("on several PCs is off on this PC now", result.Text);
+        Assert.Equal((false, true, root), (sync.Load().On, sync.Load().FellBack, sync.Load().Folder));
+    }
+
     [Fact]
     public void A_font_that_is_not_here_comes_along_and_what_can_be_none_changes_nothing()
     {

@@ -89,6 +89,10 @@ public sealed partial class TokensWindowTests
         var text = string.Join("\n", dialog.Goes.Items.Cast<RestoreAccountLine>().Select(l => l.Name + l.Text));
         Assert.All(look.Accounts.Except(look.OnlyListed), a => Assert.Contains(a.Name, text));
         Assert.Contains("default accounts", dialog.Stays.Text);
+        Assert.DoesNotContain("your PCs share", dialog.Stays.Text);
+        dialog.Close();
+        dialog = new EraseDialog(look, @"D:\Cloud\OmniGraft settings\pc-1.json");
+        Assert.Contains(@"D:\Cloud\OmniGraft settings\pc-1.json", dialog.Stays.Text);
         dialog.Close();
         window.Close();
     });
@@ -310,6 +314,17 @@ public sealed partial class TokensWindowTests
             dialog.Close();
         }
         finally { Directory.Delete(folder, recursive: true); }
+    });
+
+    [Fact]
+    public void Before_settings_are_put_back_it_says_that_several_PCs_stop_sharing_them() => OnWindowThread(async () =>
+    {
+        var model = new MainModel(new DemoBackend());
+        RestoreOffer undo = new(new(DateTimeOffset.Now, [], []), [], null);
+        RestoreDialog[] All() => [new(model.Backup, []), new(model.Backup, undo, ofReset: true), new(model.Backup, undo, ofReset: false)];
+        Assert.All(All(), d => Assert.DoesNotContain("several PCs", d.Stays.Text));
+        await model.Sync.TurnOnAsync(DemoBackend.DemoSync.Folder, ["lists"]);
+        Assert.All(All(), d => Assert.Contains("several PCs is turned off on this PC", d.Stays.Text));
     });
 
     [Fact]

@@ -279,6 +279,8 @@ public sealed partial class TokensWindowTests
     [InlineData("a connection test")]
     [InlineData("several chosen accounts")]
     [InlineData("a folder that stayed")]
+    [InlineData("settings that are no longer kept the same")]
+    [InlineData("settings that couldn't be put back")]
     [InlineData("a search that waits for the names")]
     public void What_only_this_run_can_say_holds_the_update_back(string what) => OnWindowThread(async () =>
     {
@@ -336,6 +338,14 @@ public sealed partial class TokensWindowTests
                 await Settle(window);
                 await model.Storage.MeasureOrStopAsync();
                 model.Storage.Left[0].Say(() => "It couldn’t be put into the Recycle Bin.");
+                break;
+            case "settings that are no longer kept the same" or "settings that couldn't be put back":
+                await model.Sync.TurnOnAsync(DemoBackend.DemoSync.Folder, ["look"]);
+                await Settle(window);
+                // How it stands is found out again.
+                Assert.Contains("Last looked", model.Sync.State);
+                Assert.True(Seen(window) is not null, Offenders(window));
+                if (what.EndsWith("same")) model.Sync.TurnOff(); else Call(model.Sync, "Answer", (Func<string>)(() => "This couldn’t be saved, so nothing was put back."));
                 break;
             case "a search that waits for the names": model.Search = "wor"; model.Hiding = Hiding.Names; Assert.True(model.HasSearchAside); break;
             case "a colour that wasn't taken": model.Scheme = Scheme.Own; await Settle(window); Assert.NotNull(Seen(window)); model.OwnPage = "blue-ish"; break;

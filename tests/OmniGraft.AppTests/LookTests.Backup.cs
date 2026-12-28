@@ -157,7 +157,7 @@ public sealed partial class LookTests
         var (_, window, page) = await Settings();
         foreach (var (typed, name) in new[]
         {
-            ("export", "Save a backup to a file"), ("backup", "Save a backup to a file"), ("new pc", "Save a backup to a file"), ("automatic backup", "Back up by itself"), ("import", "Restore a backup"), ("recover", "Restore a backup"),
+            ("export", "Save a backup to a file"), ("backup", "Save a backup to a file"), ("new pc", "Save a backup to a file"), ("automatic backup", "Back up by itself"), ("sync", "Same settings on several PCs"), ("onedrive", "Same settings on several PCs"), ("import", "Restore a backup"), ("recover", "Restore a backup"),
             ("factory reset", "Reset settings"), ("default settings", "Reset settings"), ("start over", "Reset settings"), ("uninstall", "Erase everything OmniGraft has stored"), ("delete data", "Erase everything OmniGraft has stored"), ("wipe", "Erase everything OmniGraft has stored"),
         })
             Assert.True(page.Find(typed).Any(f => f.Setting.Name == name), typed);

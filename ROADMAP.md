@@ -91,6 +91,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.35 | When limits reset | Done |
 | 0.7.36 | A forgotten window | Done |
 | 0.7.37 | Groundwork for languages | Done |
+| 0.7.38 | The same settings on several PCs | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
@@ -675,6 +676,10 @@ Tried with made-up accounts only so far, not with real ones.
 
 - [x] **Groundwork for interface languages**: Texts can come from a language file, with the right form for each number, and the window can turn from right to left. The menu and Settings > Look are in Arabic as a draft. Nobody can choose a language yet.
 
+## 0.7.38: The same settings on several PCs
+
+- [x] **Sync settings through your own cloud folder**: Keeps settings the same on several PCs through a folder you choose, such as one of OneDrive, Dropbox or Google Drive. You see first what goes along, changes on both PCs are kept, and what came from another PC can be put back. OmniGraft itself sends nothing.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -756,7 +761,7 @@ Tried with made-up accounts only so far, not with real ones.
 - [ ] **Arabic, read by a native speaker**: The first language. Its words so far are a draft.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
-- [ ] **Sync settings through your own cloud**: Keeps settings the same on several computers through a cloud folder or storage service you choose.
+- [ ] **Sync settings through a storage service**: The same through a service with a sign-in of its own, such as WebDAV or S3, without a program that keeps a folder the same.
 
 ## 0.8.1: More of Kimi and Grok
 

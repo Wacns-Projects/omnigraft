@@ -2,7 +2,7 @@
 
 For everybody who wants to translate OmniGraft, and for those who write its texts.
 
-**Nobody can choose a language yet.** The way to translate is there, and one part of the app is done as a proof: the menu of places, and **Settings > Look**, in Arabic. A text that was added since can still be English there.
+**Nobody can choose a language yet.** The way to translate is there, and one part of the app is done as a proof: the menu of places, and **Settings > Look**, in Arabic. **Settings > Backup and reset > Several PCs** can be translated too, and nobody has yet. A text that was added since can still be English there.
 A half-translated app isn't released, so the choice stays hidden until enough is done.
 
 **The Arabic words haven't been read by a native speaker.** They are a draft, and `readByNative` in the file says so.
@@ -142,6 +142,7 @@ Each area is done on its own: put its texts through `Phrase`, and add its files 
 | Order | Area | Texts, about | Can be done beside |
 |---|---|---|---|
 | done | Menu of places, Settings > Look | 390 | |
+| done, English only | Settings > Backup and reset > Several PCs | 130 | |
 | 1 | Shared: `MainModel.cs`, names of settings, messages, common errors of the core, why no reset is known | 450 | nothing, as all others use it |
 | 2 | Accounts, with sign-in, adding, importing and several at once | 910 | 3 to 6 |
 | 3 | By the clock: panel, icon, mini window, rings | 90 | 2, 4 to 6 |
@@ -149,10 +150,10 @@ Each area is done on its own: put its texts through `Phrase`, and add its files 
 | 5 | Usage and cost, with the calendar of resets | 470 | 2 to 4, 6 |
 | 6 | Subscriptions, keyboard shortcuts, search with Ctrl+K | 260 | 2 to 5 |
 | 7 | Settings: updates, internet, commands | 550 | 8 to 11 |
-| 8 | Storage, backup and reset | 650 | 7, 9 to 11 |
+| 8 | Storage, the rest of backup and reset | 650 | 7, 9 to 11 |
 | 9 | Conversations | 700 | 7, 8, 10, 11 |
 | 10 | Agents, with their settings | 500 | 7 to 9, 11 |
 | 11 | Dictation, help pages, health check | 470 | 7 to 10 |
 
-After 1 to 6, all that people see every day is translated. That is the earliest point for a first language, once somebody who grew up with it has read it. A test refuses one without `readByNative`. Its code then goes into `Languages.Ready`, and the choice appears in **Settings > Look**. The setting then also belongs in `SettingTable`, for `omnigraft settings`.
+After 1 to 6, all that people see every day is translated. That is the earliest point for a first language, once somebody who grew up with it has read it. A test refuses one without `readByNative`. Its code then goes into `Languages.Ready`, and the choice appears in **Settings > Look**. The setting then also belongs in `SettingTable`, for `omnigraft settings`, and somebody decides in `SyncGroups` whether it goes along to other PCs. Until then it never does.
 Areas side by side meet only in the language files, `SettingsPage.xaml` and the list in the test.

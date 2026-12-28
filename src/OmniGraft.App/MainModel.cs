@@ -52,6 +52,7 @@ internal sealed partial class MainModel : Observable
         this.backend = backend;
         this.now = now ?? (() => DateTimeOffset.Now);
         Settings = backend.LoadSettings();
+        Sync = MadeSync();
         UsageKey = new(Settings, SaveSettings);
         ClaudeUpdates = new(backend, this.now, () => Settings.ReopenAfterUpdate, a => AllRows.FirstOrDefault(r => ClaudeUpdate.IsSame(r.Account, a)), quitting.Token) { Confirms = question => ConfirmOpen(question), IsHeldBack = () => backup?.HoldsChecks == true };
         ClaudeUpdates.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ClaudeUpdates.Text)) Changed(nameof(ShowsUpdateOnTop)); };
@@ -753,14 +754,18 @@ internal sealed partial class MainModel : Observable
         words = again;
         MessageIsError = isError;
         Message = text;
+        Changed(nameof(MessageSaysAgain));
         if (text.Length > 0) MessageShown?.Invoke();
     }
 
     public void SaveSettings()
     {
+        // First, as the time of a change is that of now. An erasing takes the note away, and it isn't made again.
+        if (backup?.IsAtWork != true) Sync.Made();
         try { backend.SaveSettings(Settings); }
         catch (Exception e) { Say(Problem.Describe(e, "Couldn’t save the settings."), true); }
         Changed(nameof(SettingsNote));
+        Sync.Soon();
     }
 
     /// Above the settings, as what they show isn't what the person has saved.
@@ -768,7 +773,7 @@ internal sealed partial class MainModel : Observable
         + (Settings.AreNotOwn ? " What you change now is added to yours as soon as the file can be read. To use yours again, quit OmniGraft and open it again." : "");
 
     /// What is still to be saved is, unless that takes long. Nothing in there waits for this thread.
-    public void Quit() { if (Settings.HasUnsaved) SaveSettings(); quitting.Cancel(); saving.Wait(SavesAtMost); }
+    public void Quit() { if (Settings.HasUnsaved) SaveSettings(); else if (backup?.IsAtWork != true) Sync.Made(); quitting.Cancel(); saving.Wait(SavesAtMost); }
     internal static readonly TimeSpan SavesAtMost = TimeSpan.FromSeconds(3);
 
     /// Reads the list of accounts again and fits the rows to it.

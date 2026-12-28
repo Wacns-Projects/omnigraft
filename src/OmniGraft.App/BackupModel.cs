@@ -14,6 +14,9 @@ internal sealed class BackupModel(IBackups backups, Func<DateTimeOffset> now, Fu
     private Damage? found;
     private DateTime looked;
 
+    /// Whether settings are kept the same on several PCs, which ends on this one when they are put back.
+    internal Func<bool> IsSynced { get; init; } = () => false;
+
     /// Ends OmniGraft and starts it again.
     public event Action? Restart;
     /// An account went into the Recycle Bin while others follow.
