@@ -26,7 +26,7 @@ body:
     attributes:
       label: Which app is it about?
       multiple: true
-      options: [Claude, ChatGPT / Codex, Antigravity, OmniGraft itself]
+      options: [Claude, ChatGPT / Codex, Antigravity, Kimi, Grok, OmniGraft itself]
     validations:
       required: true
   - type: dropdown

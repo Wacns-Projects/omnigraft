@@ -24,7 +24,7 @@ body:
     attributes:
       label: Which apps is it for?
       multiple: true
-      options: [Claude, ChatGPT / Codex, Antigravity, OmniGraft itself]
+      options: [Claude, ChatGPT / Codex, Antigravity, Kimi, Grok, OmniGraft itself]
     validations:
       required: true
   - type: checkboxes

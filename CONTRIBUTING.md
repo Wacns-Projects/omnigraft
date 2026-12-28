@@ -1,7 +1,23 @@
 # Contributing
 
-Bug reports and small, focused pull requests are welcome. For a larger change, open
-an issue first so we can agree on it.
+Everybody is welcome to help, and much of it needs no code. Please keep to the [code of conduct](CODE_OF_CONDUCT.md).
+
+## What helps most
+
+- **Say what works for you.** Kimi Code and Grok Build were only tried with stand-ins so far, not with real accounts. Windows 10,
+  several screens and screen readers need people who use them too. Tell it in the
+  [discussions](https://github.com/Wacns-Projects/omnigraft/discussions), or in a
+  [bug report](https://github.com/Wacns-Projects/omnigraft/issues/new?template=bug.yml) if something is wrong.
+- **Translate.** A language is one file of texts. [Languages](docs/languages.md) shows how. The Arabic draft needs somebody who
+  speaks Arabic to read it.
+- **Improve the documentation** where it is unclear, wrong or missing something.
+- **Fix a bug or build a feature.** Look for the label
+  [good first issue](https://github.com/Wacns-Projects/omnigraft/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or
+  [help wanted](https://github.com/Wacns-Projects/omnigraft/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22), or take
+  something from the [roadmap](ROADMAP.md).
+
+You can send a small fix right away. For anything larger, open an issue first so we can agree on it and nobody works for
+nothing. What stands under **Parked** or **Won't build** on the roadmap isn't taken without that.
 
 ## Setting up
 
@@ -11,6 +27,25 @@ You need Windows and the .NET 10 SDK or newer.
 dotnet build OmniGraft.slnx
 dotnet test OmniGraft.slnx
 ```
+
+The tests of the window open real windows for a moment. For a small change, run the ones that fit, and leave the rest to GitHub,
+which runs them all for every pull request:
+
+```powershell
+dotnet test tests/OmniGraft.Tests --filter "FullyQualifiedName~TaskbarTests"
+```
+
+## Find your way
+
+| Folder | What is in it |
+|---|---|
+| `src/OmniGraft.Core` | Accounts, limits, tokens and conversations, without a window |
+| `src/OmniGraft.App` | The window, the icon by the clock and the settings |
+| `src/OmniGraft.Cli` | The `omnigraft` command |
+| `tests` | Tests of the core and the command, and of the window |
+
+[How OmniGraft works](docs/how-it-works.md) explains the rest. Before you change something people see, read [DESIGN.md](DESIGN.md),
+which says where things go and how they look, and [PRODUCT.md](PRODUCT.md), which says who it is for.
 
 ## Keep your own accounts safe
 
@@ -46,6 +81,8 @@ app, contact a provider, or read a real sign-in.
 
 ## Before you open a pull request
 
+Fork the repository, make a branch in your fork and open the pull request against `main`.
+
 - Run the tests, and add one for a bug you fixed.
 - Give it a title such as `fix(window): keep the buttons visible`. It becomes a line in the release
   notes. [Titles of commits and pull requests](.github/COMMIT_CONVENTION.md) lists the types.
@@ -53,6 +90,16 @@ app, contact a provider, or read a real sign-in.
   requests, unless [they can't be separated](.github/COMMIT_CONVENTION.md#more-than-one-kind-of-change).
 - Say what you tested by hand, and with which app versions.
 - Check that nothing contains a token, email, account name or your user folder.
+- For something people notice, tick it in `ROADMAP.md` or add it there, and update its row in `docs/features.md`.
+- Leave the version in `Directory.Build.props` as it is. Raising it publishes a release, which the maintainer does.
+
+## After you opened it
+
+- With your first pull request, the checks start only when the maintainer has allowed them. After that they start by themselves
+  and take about 15 minutes.
+- An automatic review may leave comments. Answer them, or say why you disagree. Every comment has to be resolved before the merge.
+- The maintainer reads it, may ask for changes and merges it. Your name then stands beside it in the release notes.
+
 
 `main` is protected. A pull request can be merged when GitHub has built and tested it, checked its
 title, and looked for security problems in the code and in new packages. It then joins the merge

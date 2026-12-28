@@ -32,6 +32,8 @@ jobs:
           [[ $apps == *Claude* ]] && labels+=(-f 'labels[]=claude')
           [[ $apps == *ChatGPT* ]] && labels+=(-f 'labels[]=chatgpt')
           [[ $apps == *Antigravity* ]] && labels+=(-f 'labels[]=antigravity')
+          [[ $apps == *Kimi* ]] && labels+=(-f 'labels[]=kimi')
+          [[ $apps == *Grok* ]] && labels+=(-f 'labels[]=grok')
           case $(answer 'How much does it get in the way?') in
             'A little'*) labels+=(-f 'labels[]=impact: low') ;;
             'Quite a lot'*) labels+=(-f 'labels[]=impact: medium') ;;

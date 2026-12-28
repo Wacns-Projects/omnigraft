@@ -13,7 +13,7 @@ Types and areas are in .github/COMMIT_CONVENTION.md.
 
 ## How it was tested
 
-<!-- What you tried by hand, and with which versions of Windows, Claude, ChatGPT or Antigravity. -->
+<!-- What you tried by hand, and with which versions of Windows and the apps it is about. -->
 
 ## Type of change
 
