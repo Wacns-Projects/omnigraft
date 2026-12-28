@@ -42,7 +42,7 @@ public sealed class LimitHistory(string root)
     internal string PathOf(Account account) => Path.Combine(root, "history",
         $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(account.DataDir is { } folder ? Files.Full(folder).ToLowerInvariant() : Account.DefaultName):x16}.jsonl");
 
-    /// Adds what is new. A limit that didn't change gets a line once an hour.
+    /// Adds what is new. A limit that didn't change gets a line once an hour, and with the first reading of each day here, which shows what the day began with (DailyShare).
     public void Add(Account account, IReadOnlyList<LimitReading> readings)
     {
         if (readings.Count == 0) return;
@@ -54,7 +54,8 @@ public sealed class LimitHistory(string root)
             foreach (var reading in readings.Select(Tidy))
             {
                 var key = (reading.Name, reading.Source, reading.Who, reading.Person);
-                if (known.Last.TryGetValue(key, out var last) && Same(last, reading) && (reading.Plan is null || last.Plan == reading.Plan) && (reading.At - last.At).Duration() < AtLeastEvery) continue;
+                if (known.Last.TryGetValue(key, out var last) && Same(last, reading) && (reading.Plan is null || last.Plan == reading.Plan) && (reading.At - last.At).Duration() < AtLeastEvery
+                    && reading.At.ToLocalTime().Date == last.At.ToLocalTime().Date) continue;
                 known.Last[key] = reading;
                 text.Append(JsonSerializer.Serialize(reading)).Append('\n');
             }

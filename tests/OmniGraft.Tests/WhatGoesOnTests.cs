@@ -71,8 +71,10 @@ public sealed class WhatGoesOnTests : IDisposable
             case "claude, a goal taken away": Write(Command("/goal", "all tests pass"), Command("/goal", "clear")); break;
             case "claude, a task": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d")); break;
             case "claude, a task far from the end": Write([Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), .. Enumerable.Repeat((object)new { type = "progress", text = new string('x', 9000) }, 600)]); break;
-            case "claude, a task taken away": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), Tool("b", "CronDelete", new { id = "1a2b3c4d" })); break;
-            case "claude, another task taken away": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), Tool("b", "CronDelete", new { id = "99999999" })); break;
+            case "claude, a task taken away": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), Tool("b", "CronDelete", new { id = "1a2b3c4d" }), Answer("b", "Cancelled")); break;
+            case "claude, a task whose end was cut off": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), Tool("b", "CronDelete", new { id = "1a2b3c4d" })); break;
+            case "claude, a task that couldn't be taken away": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), Tool("b", "CronDelete", new { id = "1a2b3c4d" }), Answer("b", "No", failed: true)); break;
+            case "claude, another task taken away": Write(Task("a"), Answer("a", "Scheduled job 1a2b3c4d"), Tool("b", "CronDelete", new { id = "99999999" }), Answer("b", "Cancelled")); break;
             case "claude, a task that failed": Write(Task("a"), Answer("a", "No", failed: true)); break;
             case "claude, a task that expired": Write(Task("a", daysAgo: 31), Answer("a", "Scheduled job 1a2b3c4d")); break;
             case "claude, a task of the project": Save(Path.Combine(shop, ".claude", "scheduled_tasks.json"), new { tasks = new[] { new { id = "a" } } }); break;
@@ -126,10 +128,15 @@ public sealed class WhatGoesOnTests : IDisposable
     }
 
     [Theory]
+    [InlineData("1", "0", "1", null), InlineData("1", null, null, "1"), InlineData("true", "false", "", "true"), InlineData("0", "0", null, null), InlineData("0", null, "0", ""), InlineData(null, null, null, null)]
+    public void One_place_where_it_is_on_is_enough(string? expected, params string?[] places) => Assert.Equal(expected, GoesOnRule.AnyOf(places));
+
+    [Theory]
     [InlineData("claude, nothing", Unasked.Waits), InlineData("claude, set in Windows", Unasked.GoesOn), InlineData("claude, set in Windows for another account", Unasked.Waits)]
     [InlineData("claude, switched off in Windows", Unasked.Waits), InlineData("claude, set in its settings", Unasked.GoesOn)]
     [InlineData("claude, a goal", Unasked.Unknown), InlineData("claude, a goal asked about", Unasked.Unknown), InlineData("claude, a goal taken away", Unasked.Waits)]
     [InlineData("claude, a task", Unasked.Later), InlineData("claude, a task far from the end", Unasked.Later), InlineData("claude, a task taken away", Unasked.Waits), InlineData("claude, another task taken away", Unasked.Later)]
+    [InlineData("claude, a task whose end was cut off", Unasked.Later), InlineData("claude, a task that couldn't be taken away", Unasked.Later)]
     [InlineData("claude, a task that failed", Unasked.Waits), InlineData("claude, a task that expired", Unasked.Waits)]
     [InlineData("claude, a task of the project", Unasked.Unknown), InlineData("claude, no task of the project", Unasked.Waits), InlineData("claude, no record", Unasked.Unknown)]
     [InlineData("claude, settings that can't be read", Unasked.Unknown), InlineData("claude, settings of the project that can't be read", Unasked.Unknown), InlineData("claude, settings that say nothing of it", Unasked.Waits)]

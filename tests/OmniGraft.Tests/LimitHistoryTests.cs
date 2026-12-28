@@ -34,6 +34,20 @@ public sealed class LimitHistoryTests : IDisposable
     }
 
     [Fact]
+    public void The_first_reading_of_a_day_is_kept_also_when_nothing_changed()
+    {
+        // Midnight on the clock of this PC. It shows what was left when the day began.
+        var midnight = new DateTimeOffset(new DateTime(2026, 12, 22, 0, 0, 0, DateTimeKind.Local));
+        LimitReading At(double minutes) => new(midnight.AddMinutes(minutes), "Weekly", 60, midnight.AddDays(3), "app", "A");
+        foreach (var minutes in new[] { -20.0, -10, 0, 10, 20 }) history.Add(Claude, [At(minutes)]);
+        // Another run goes by the file.
+        new LimitHistory(root).Add(Claude, [At(30)]);
+        Assert.Equal([-20, 0], history.Load(Claude).Select(r => (r.At - midnight).TotalMinutes));
+        // One span, as nothing was given back.
+        Assert.Single(LimitHistory.Spans(history.Load(Claude)));
+    }
+
+    [Fact]
     public void A_new_plan_is_written_though_the_figure_is_the_same_and_none_is_left_out()
     {
         history.Add(Claude, [Reading(0, 50)]);

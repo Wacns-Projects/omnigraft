@@ -22,6 +22,8 @@ internal partial interface IBackend
 {
     IReadOnlyList<Account> Accounts();
     bool Installed(Provider provider);
+    /// The maker's app for Windows, of whom OmniGraft knows only the command.
+    bool HasOther(Provider provider);
     /// Null when the version can't be read. Asked again and again.
     ClaudeVersions? ClaudeVersions();
     IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts);
@@ -351,7 +353,22 @@ internal sealed partial class LiveBackend : IBackend
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { return false; } // Loading the list tells about it.
     }
 
+    /// After shortcuts were repaired: gives the windows of open accounts their own buttons back.
+    public void SortButtons()
+    {
+        try
+        {
+            var accounts = store.All().Where(a => a is { IsDefault: false, LimitsOnly: false }).ToList();
+            var processes = Running.Snapshot();
+            var apps = accounts.Select(a => a.Provider).Distinct().ToDictionary(p => p, Apps.FindDesktop);
+            foreach (var account in accounts)
+                if (Running.Find(account, processes, apps[account.Provider]) is { } id) Taskbar.Dress(account, id, Environment.ProcessPath!, AccountStore.DefaultRoot, again: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or GraftException) { }
+    }
+
     public bool Installed(Provider provider) => Apps.IsHere(provider);
+    public bool HasOther(Provider provider) => WindowsApp.Find(provider) is not null;
     public ClaudeVersions? ClaudeVersions() => ClaudeApp.Versions();
 
     public IReadOnlyList<OpenAccount> OpenAccounts(IReadOnlyList<Account> accounts)

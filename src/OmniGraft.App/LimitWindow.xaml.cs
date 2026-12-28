@@ -16,6 +16,8 @@ internal partial class LimitWindow : Window
     private string? chosen;
     private string asked = "";
     private IReadOnlyList<LimitReading> history = [];
+    /// Until then, nothing is said about today, as it would change a moment later.
+    private bool knowsPast;
     /// The reading after which the history was last looked up, and how often it was. An answer that was overtaken is dropped.
     private DateTimeOffset? lookedUp;
     private int lookups;
@@ -96,7 +98,7 @@ internal partial class LimitWindow : Window
         // The reset has a line of its own below.
         var figure = LimitRow.From(shown.Limit!, model.Settings, model.Now, row.ReadAt, shown.Label) with { Resets = "" };
         (BarKey.Content, Figure.Content) = (MarkKey.For([figure]), figure);
-        var lines = LimitDetail.Lines(row, shown.Limit!, shown.Label, model.Settings, model.Now).ToList();
+        var lines = LimitDetail.Lines(row, shown.Limit!, shown.Label, model.Settings, model.Now, knowsPast ? history : null).ToList();
         // A screen reader would lose its place in lines that are made again.
         if (Lines.ItemsSource is not List<DetailLine> old || !old.SequenceEqual(lines)) Lines.ItemsSource = lines;
         ShowHistory(shown.Limit!);
@@ -119,7 +121,7 @@ internal partial class LimitWindow : Window
         try { found = await model.HistoryAsync(row); }
         catch (Exception e) { problem = Problem.Describe(e, "The history couldn’t be read."); }
         if (turn != lookups) return;
-        (history, historyProblem) = (found, problem);
+        (history, historyProblem, knowsPast) = (found, problem, true);
         ShowLimit();
     }
 

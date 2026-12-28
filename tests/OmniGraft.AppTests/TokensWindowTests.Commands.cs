@@ -213,7 +213,7 @@ public sealed partial class TokensWindowTests
         var announced = new List<string>();
         var dialog = ShowCommands(new MainModel(backend, () => AppTests.Now), announced);
         await UntilIdle(dialog, () => announced.Count > 0);
-        Assert.Equal(["claude: 2 copies. codex: installed. agy: not installed. kimi: not installed. grok: not installed."], announced);
+        Assert.Equal(["claude: 2 copies. codex: installed. agy: not installed. kimi: command not found. grok: command not found."], announced);
         PressUpdate(dialog, FirstClaude);
         await UntilIdle(dialog, () => announced.Count > 1);
         terminal.SetResult();

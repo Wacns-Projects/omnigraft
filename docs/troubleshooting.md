@@ -58,6 +58,13 @@ command installed through npm may not be found. Install the provider's Windows v
 - `agy` doesn't come with the Antigravity app. Get Antigravity CLI from
   [Google's download page](https://antigravity.google/download). Sign in to it once if it asks.
 
+## "Kimi Code (command not found)", but Kimi is open
+
+The Kimi app for Windows and Kimi Code are two programs, each with its own sign-in. Accounts in OmniGraft are of
+Kimi Code, the command `kimi`. OmniGraft finds the app and says so, but can't open it as an account yet.
+**Settings** > **Commands** has the line that installs Kimi Code, and **Add account** has a button that leads there.
+Nothing is installed by itself. Grok is the same: its accounts are of Grok Build, the command `grok`.
+
 ## An account says "Open, hidden"
 
 ChatGPT keeps running when you close its window with the X, and other apps may too.

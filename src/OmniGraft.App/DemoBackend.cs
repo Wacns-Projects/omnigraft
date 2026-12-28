@@ -86,6 +86,8 @@ internal partial class DemoBackend : IBackend
     }
 
     public bool Installed(Provider provider) => !HasNoApps && provider switch { Provider.Antigravity => antigravity, Provider.Kimi or Provider.Grok => HasNewer, _ => true };
+    public bool HasOther(Provider provider) => HasKimiApp && provider == Provider.Kimi;
+    public bool HasKimiApp { get; init; }
     public static readonly Version Newest = new(19, 56994, 1, 0);
     /// Whether the newest Claude is installed, or was only downloaded.
     public bool IsUpdated { get; init; }

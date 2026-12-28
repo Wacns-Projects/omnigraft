@@ -92,7 +92,7 @@ linked folder is saved in the real one.
 
 ### Kimi and Grok
 
-OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not the desktop apps. An app shows as soon as its command, or an account of it, is there.
+OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not the desktop apps. An app shows as soon as its command, or an account of it, is there. Where the command is missing, that is what OmniGraft says, and not that the app isn't installed. The Kimi app for Windows is looked for only to say that it was found: in `%LOCALAPPDATA%\Programs\Kimi`, then in Windows' list of installed programs. Its data isn't read.
 
 - **The sign-in you already have** is the account `default`. It is used where it is, in `.kimi-code` or `.grok`, and nothing is copied: each sign-in can be renewed only once, so two copies would sign each other out. For another account, add one and sign in there.
 - **Each account you add** has a data folder of its own. Settings, connected tools and sessions in it aren't shared, as they can hold keys.
@@ -443,12 +443,25 @@ Antigravity. Services don't say whether use of a model with a limit of its own a
 general limits, so OmniGraft doesn't either. The pace goes by the time of the last reading, and is
 left out when the figures are from an earlier run or the last reading failed.
 
+For a limit that is longer than a day, **Today** says how much of it can still be used today so that it lasts until the reset. What was left when today began is shared
+among the working days until then, and what is used of today's share already is taken off. All figures are percent of the whole limit.
+
+- **Working days** are chosen under **Settings > Limits**. At first every day is one, as weekends differ between countries. The pace and its mark always count every day, and the line says so once there is a day off.
+- A day runs from midnight to midnight on the clock of this PC. One on which the clock changes is one day like the others. The day of the reset, and the day on which the limit began, count only with their part.
+- On a day off it says what each whole working day until the reset can use. When no other working day comes before the reset, all that is left is for today.
+- What was used earlier today comes only from the saved readings of the same person and sign-in, all entries of one account together. If something was used between the last reading of yesterday and the first of today,
+  nothing tells on which of the days, so it counts from the first reading of today and says since when. The same goes for a limit of which more is left all at once without a reset that was due, as with a larger plan. Without the history, it can only count from the last reading.
+- A limit that began today was full then, so all that is gone was used today, also without the history. From midnight to the first reading of the day, it says that nothing was read today.
+- Nothing is said about today when the figures are old, or when the service doesn't say when the limit resets. All figures are old after 65 minutes. Those that Grok wrote down itself are old after 15 minutes already, or 2 minutes after the next refresh was due if that is later.
+- `omnigraft usage` has the same in the column TODAY, by the same rule and the same working days, and `--json` has it as `today` for each limit that is longer than a day. `since` there means that what was used before that time isn't known, and `laterPercentPerDay` is for a whole working day. `omnigraft usage --watch` doesn't have the column.
+  The command looks only at the readings of the entry itself, so it can know less than the window when two entries of Claude are one account.
+
 The same window draws the past of a limit over 24 hours, or 7, 30 or 90 days. OmniGraft adds to it
 each time it reads an account, and never reads one for it. `omnigraft usage` adds nothing. Each account
 has a file in `history` with a line for each limit: the time, the limit's name, the percentage left, when
 it resets, which sign-in was used, from 0.7.42 the name of the plan and whether it is a limit beside the general ones, and a short code of the person, and of their ChatGPT
 workspace, or of the Claude organisation, and from 0.7.0 one of the Claude account. No email address, name
-or money is in it. A limit that didn't change gets a line about once an hour, so a longer gap means that nothing
+or money is in it. A limit that didn't change gets a line about once an hour and with the first reading of each day, so a longer gap means that nothing
 was read. A reset is marked at the time the service gave, or at the first reading with clearly more left
 when it came early.
 

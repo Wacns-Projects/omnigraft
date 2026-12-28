@@ -346,7 +346,8 @@ public sealed class StoppedWatch
     }
 
     /// Also as saved in Windows, which is what a new tab of Windows Terminal gets.
-    private static string? VariableOf(string name) => Environment.GetEnvironmentVariable(name) ?? Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User) ?? Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine);
+    private static string? VariableOf(string name) =>
+        GoesOnRule.AnyOf(Environment.GetEnvironmentVariable(name), Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.User), Environment.GetEnvironmentVariable(name, EnvironmentVariableTarget.Machine));
 
     /// <summary>How a record ends. Kind is null for a turn that is over, and IsKnown false when none begins or ends in what was read.</summary>
     private sealed record End(StopKind? Kind, DateTimeOffset? At, bool IsKnown, PromptCache? Cache = null);

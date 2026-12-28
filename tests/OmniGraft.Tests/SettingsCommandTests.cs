@@ -119,12 +119,22 @@ public sealed class SettingsCommandTests : IDisposable
         finally { ends.Set(); window.Join(); }
     }
 
+    /// Long enough for a full PC, where a thread of the pool can come seconds later. The window hangs up on one that says nothing for 5 seconds, and so would on a test that waits for its thread.
+    private static readonly TimeSpan Long = TimeSpan.FromMinutes(5);
+
+    /// Listens as the window does.
+    private Task Listen(Func<AppAsk, Task<AppAnswer>> answer, CancellationToken stop)
+    {
+        RunningApp.ToSend = SettingsView.ToAnswer = SettingsView.Patience = Long;
+        return RunningApp.ListenAsync(root, answer, stop);
+    }
+
     [Fact]
     public void An_open_window_changes_it_itself()
     {
         using var stop = new CancellationTokenSource();
         var asked = new List<AppAsk>();
-        _ = RunningApp.ListenAsync(root, ask =>
+        _ = Listen(ask =>
         {
             asked.Add(ask);
             if (ask.Value == "dark") return Task.FromResult(new AppAnswer(false, "Not now."));
@@ -148,7 +158,7 @@ public sealed class SettingsCommandTests : IDisposable
     {
         using var stop = new CancellationTokenSource();
         var asked = 0;
-        _ = RunningApp.ListenAsync(root, _ => { asked++; return Task.FromResult(new AppAnswer(false, "By the window.")); }, stop.Token);
+        _ = Listen(_ => { asked++; return Task.FromResult(new AppAnswer(false, "By the window.")); }, stop.Token);
         // Also not between two that ask one after the other.
         for (var i = 1; i <= 20; i++)
         {
@@ -163,8 +173,8 @@ public sealed class SettingsCommandTests : IDisposable
     {
         using var stop = new CancellationTokenSource();
         var asked = 0;
-        _ = RunningApp.ListenAsync(root, _ => { asked++; return Task.FromResult(new AppAnswer(true, "")); }, stop.Token);
-        AppAnswer? Ask(Func<SecurityIdentifier?, bool> isOurs) => RunningApp.Ask(root, new(AppAsk.Set, "theme", "light"), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5), isOurs);
+        _ = Listen(_ => { asked++; return Task.FromResult(new AppAnswer(true, "")); }, stop.Token);
+        AppAnswer? Ask(Func<SecurityIdentifier?, bool> isOurs) => RunningApp.Ask(root, new(AppAsk.Set, "theme", "light"), Long, Long, isOurs);
         SecurityIdentifier? owner = null;
         Assert.Contains("nothing was sent", Assert.Throws<GraftException>(() => Ask(its => { owner = its; return false; })).Message);
         Assert.NotNull(owner);

@@ -11,6 +11,14 @@ Versions follow [Semantic Versioning](https://semver.org).
 - **How long the cached text is kept**: for a session of Claude Code that has finished or waits for you, **Agents** says when its cached text runs out, after which the next message costs more. `omnigraft agents --json` has the time as `cachedUntil`. The records of the other apps don’t say it.
 - **Agents** no longer lists a session of Codex as working when it was cut off and another Codex still runs. The list of agents, what agents left running and the stopped sessions now go by one rule for whether a session of Codex is open.
 - Grok started as `agent` or `gork`, and Kimi and Grok as WinGet installs them, are now seen as such before a program that was left running can be stopped, a stopped session is opened or an account’s folder is moved. Other programs with these names, such as the older Kimi command, no longer count as Kimi Code or Grok Build.
+- **Daily share of a limit**: **Limits in detail** says how much of a weekly or monthly limit you can still use today so that it lasts until the reset, and how much of today’s share is used. It takes that from OmniGraft’s own readings, and says since when it knows.
+- **Working days** under **Settings > Limits** leaves out your days off. At first every day counts. The choice goes along to your other PCs with the other choices about limits.
+- `omnigraft usage` has a new last column, TODAY, and `--json` has `today` for each limit that is longer than a day.
+- Fixed: after an update of OmniGraft, open accounts could share one button in the taskbar, such as Claude and ChatGPT. Each gets its own back a moment after the update.
+- Where the command of Kimi or Grok is missing, OmniGraft names it, such as “Kimi Code (command not found)”. It no longer says that Kimi isn’t installed while the Kimi app is open.
+- When the Kimi app for Windows is found, OmniGraft says so, and that it can’t open it as an account yet. Accounts here are of Kimi Code, which has its own sign-in.
+- Add account has a button that shows how to install the command of Kimi or Grok. Nothing is installed by itself.
+- Add account keeps its buttons in view with large text on a small screen.
 
 ## 0.7.42
 

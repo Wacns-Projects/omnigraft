@@ -481,24 +481,31 @@ static async Task<int> ShowUsage(Input input, int? every)
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
     var all = Store().All();
     var readings = (await Usage.OnceEachAsync(accounts, a => Task.Run(() => ReadUsage(a, all, timeout.Token)))).Select(r => r.Answer with { Account = r.Account }).ToList();
+    var (now, (daysOff, refreshEvery), shares) = (DateTimeOffset.UtcNow, DayChoices(), new Dictionary<(Account, Limit), DailyShare?>());
+    foreach (var r in readings.Where(r => r.Usage.Limits.Count > 0))
+    {
+        var past = PastOf(r);
+        foreach (var l in r.Usage.Limits) shares[(r.Account, l)] = DailyShare.Of(l, past, r.Usage.AsOf ?? now, DailyShare.IsCurrent(r.Usage, refreshEvery, now), daysOff, now);
+    }
 
     if (input.Has("--json"))
-        WriteJson(readings.Select(r => UsageAnswer.Of(r.Account, r.Usage, r.Error, DateTimeOffset.UtcNow)));
+        WriteJson(readings.Select(r => UsageAnswer.Of(r.Account, r.Usage, r.Error, now, l => shares[(r.Account, l)])));
     else
     {
         var rows = readings.Where(r => r.Error is null).SelectMany(r => r.Usage.Limits.Count == 0
-            ? [[Providers.Label(r.Account.Provider), r.Account.Name, r.Usage.Plan ?? "-", "none reported", "-", "-"]]
+            ? [[Providers.Label(r.Account.Provider), r.Account.Name, r.Usage.Plan ?? "-", "none reported", "-", "-", "-"]]
             : r.Usage.Limits.Select(l => new[]
             {
                 // Rounded down, so a limit never looks better than it is.
                 Providers.Label(r.Account.Provider), r.Account.Name, r.Usage.Plan ?? "-", l.Name, $"{Math.Floor(l.Remaining):0}%",
-                l.Resets?.ToLocalTime().ToString("ddd d MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-",
+                l.Resets?.ToLocalTime().ToString("ddd d MMM HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "-", UsageAnswer.Today(shares[(r.Account, l)], now),
             })).ToList();
-        if (rows.Count > 0) WriteTable(["APP", "NAME", "PLAN", "LIMIT", "LEFT", "RESETS"], rows);
+        if (rows.Count > 0) WriteTable(["APP", "NAME", "PLAN", "LIMIT", "LEFT", "RESETS", "TODAY"], rows);
+        foreach (var line in UsageAnswer.AboutToday(shares.Values, daysOff)) Console.WriteLine(line);
         foreach (var r in readings)
             if (LimitSource.ToName(r.Usage.Source, r.Account.ReadFrom) is { } name) Console.WriteLine($"{Title(r.Account)}: read with {name}'s sign-in.");
         foreach (var r in readings)
-            if (LimitText.AsOf(r.Usage, DateTimeOffset.UtcNow) is { } old) Console.WriteLine($"{Title(r.Account)}: {old}");
+            if (LimitText.AsOf(r.Usage, now) is { } old) Console.WriteLine($"{Title(r.Account)}: {old}");
         foreach (var r in readings.Where(r => r.Error is null))
             if (readings.First(o => o.Usage == r.Usage) is var first && first.Account != r.Account) Console.WriteLine($"{Title(r.Account)}: the same account as '{first.Account.Name}', so it was read once.");
         foreach (var r in readings.Where(r => r.Error is not null)) Console.Error.WriteLine($"{Title(r.Account)}: {r.Error}");
@@ -506,6 +513,24 @@ static async Task<int> ShowUsage(Input input, int? every)
     // One that took too long may still be saving a sign-in.
     await Usage.FinishAsync();
     return readings.All(r => r.Error is not null) ? 1 : 0;
+}
+
+/// The history only makes today's share more exact, so a file that can't be read costs no more than that.
+static IReadOnlyList<LimitReading> PastOf(Reading its)
+{
+    try { return DailyShare.PastOf(new(AccountStore.DefaultRoot), its.Account, its.Usage, SignIn.Read(its.Account) with { Organisation = Usage.OrganisationMark(its.Account) }); }
+    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+}
+
+/// What today's share goes by in the settings of the window.
+static (IReadOnlyList<DayOfWeek> DaysOff, int RefreshEvery) DayChoices()
+{
+    try
+    {
+        var its = SettingsFile.Look(AccountStore.DefaultRoot);
+        return (DailyShare.DaysOffIn(its), DailyShare.RefreshEveryIn(its));
+    }
+    catch (GraftException) { Console.Error.WriteLine("The settings can't be read, so TODAY counts every day as a working day."); return ([], 10); }
 }
 
 static int Resets(Input input)
@@ -1010,7 +1035,8 @@ static int ShowCommands(Input input)
     foreach (var (app, copies) in all)
     {
         var several = copies.Count(c => c.Source != CommandSource.App) > 1;
-        Console.WriteLine($"{Apps.CliName(app)}: {(copies.Count == 0 ? "not installed" : several ? $"{copies.Count(c => c.Source != CommandSource.App)} copies" : "installed")}");
+        Console.WriteLine($"{Apps.CliName(app)}: {(copies.Count == 0 ? AppParts.HasDesktop(app) ? "not installed" : $"command of {Apps.ProgramName(app)} not found" : several ? $"{copies.Count(c => c.Source != CommandSource.App)} copies" : "installed")}");
+        if (copies.Count == 0 && WindowsApp.Find(app) is not null) Console.WriteLine($"  The {Providers.Label(app)} app for Windows was found, but OmniGraft can't open it as an account yet. Accounts here are of {Apps.ProgramName(app)}, which has its own sign-in.");
         if (copies.Count == 0) Console.WriteLine($"  Install:  {Commands.InstallLine(app)}\n  Page:     {Commands.Page(app)}");
         foreach (var copy in copies)
         {

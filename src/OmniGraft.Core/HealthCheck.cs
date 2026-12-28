@@ -214,13 +214,13 @@ public static class HealthCheck
     internal static HealthFinding App(HealthSources from, Provider app)
     {
         var (its, added, name, command) = (from.App(app), Added(from, app), Providers.Label(app), Apps.CliName(app));
+        if (!AppParts.HasDesktop(app)) return Command(app, its, added);
         if (its.Desktop is null && its.Command is null)
             return added == 0 ? new(HealthLevel.Fine, $"{name} isn't installed", "That is fine if you don't use it.")
                 : new(HealthLevel.NeedsYou, $"{name} isn't installed", $"{Accounts(added)} of it can't be opened until it is. What is saved for {(added == 1 ? "it" : "them")} stays.",
                     new(HealthPlace.Commands, "Show how to install…", "Run 'omnigraft commands' to see how to install it."));
         static string Version(string? version) => version is null ? "" : " " + version;
         var parts = new[] { its.Desktop is null ? null : "app" + Version(its.DesktopVersion), its.Command is null ? null : $"command {command}{Version(its.CommandVersion)}" }.OfType<string>();
-        if (!AppParts.HasDesktop(app)) return new(HealthLevel.Fine, $"{name} is installed", $"Found: {string.Join(", ", parts)}.");
         if (its.Desktop is null && added > 0)
         {
             var tell = $"Install the app from its maker's website. Until then, open {(added == 1 ? "it" : "them")} in a terminal.";
@@ -228,6 +228,18 @@ public static class HealthCheck
         }
         var missing = its.Desktop is null ? " The app isn't there, which only matters if you want to open accounts in it." : its.Command is null ? $" The command {command} isn't there, which only matters if you work in a terminal." : "";
         return new(HealthLevel.Fine, $"{name} is installed", $"Found: {string.Join(", ", parts)}.{missing}");
+    }
+
+    /// Of these OmniGraft knows only the command, so that is what it names. The app of the same maker can well be there.
+    private static HealthFinding Command(Provider app, AppCheck its, int added)
+    {
+        var (name, program, command) = (Providers.Label(app), Apps.ProgramName(app), Apps.CliName(app));
+        var other = its.HasOther ? $" The {name} app for Windows was found, but OmniGraft can't open it as an account yet. Accounts here are of {program}, which has its own sign-in." : "";
+        if (its.Command is not null) return new(HealthLevel.Fine, $"{program} is installed", $"Found: command {command}{(its.CommandVersion is { } version ? " " + version : "")}.{other}");
+        var title = $"The command of {program} wasn't found";
+        return added == 0 ? new(HealthLevel.Fine, title, "That is fine if you don't use it." + other)
+            : new(HealthLevel.NeedsYou, title, $"{Accounts(added)} of it can't be opened until it is installed. What is saved for {(added == 1 ? "it" : "them")} stays.{other}",
+                new(HealthPlace.Commands, "Show how to install…", "Run 'omnigraft commands' to see how to install it."));
     }
 
     private static readonly HealthStep ShowFolder = new(HealthPlace.OwnFolder, "Open folder", "Look at the file in the OmniGraft folder named above.");

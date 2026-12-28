@@ -416,7 +416,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
 internal sealed class AppGroup(Provider provider) : Observable
 {
     // One that few people have isn't there until it is found.
-    private bool installed = AppParts.HasDesktop(provider), isHidden, isWanted = true;
+    private bool installed = AppParts.HasDesktop(provider), hasOther, isHidden, isWanted = true;
     private string together = "", version = "", fault = "";
     private readonly ClaudeUpdates? updates;
 
@@ -426,7 +426,13 @@ internal sealed class AppGroup(Provider provider) : Observable
     public override string ToString() => Label;
     public ObservableCollection<AccountRow> Rows { get; } = [];
     public bool Installed { get => installed; set { installed = value; Changed(""); } }
-    public string Missing => installed ? "" : AppParts.HasDesktop(Provider) ? $"{Label} for Windows isn’t installed on this PC." : $"{Commands.Maker(Provider)}’s own command {Apps.CliName(Provider)} wasn’t found on this PC.";
+    /// The maker's app for Windows is here, of whom OmniGraft knows only the command.
+    public bool HasOther { get => hasOther; set { hasOther = value; Changed(""); } }
+    /// Where only a command is known, that is what is missing. Somebody can have the app of the same name open.
+    public string LabelAndState => installed ? Label : AppParts.HasDesktop(Provider) ? $"{Label} (not installed)" : $"{Apps.ProgramName(Provider)} (command not found)";
+    public string Missing => installed ? "" : AppParts.HasDesktop(Provider) ? $"{Label} for Windows isn’t installed on this PC."
+        : hasOther ? $"The {Label} app for Windows was found, but OmniGraft can’t open it as an account yet. Accounts here are of {Apps.ProgramName(Provider)} in a terminal, which has its own sign-in. Its command {Apps.CliName(Provider)} wasn’t found on this PC."
+        : $"Accounts here are of {Apps.ProgramName(Provider)} in a terminal. Its command {Apps.CliName(Provider)} wasn’t found on this PC.";
     /// An app of which only a command is known shows nowhere until the command, its sign-in or an account is there.
     public bool IsThere => AppParts.HasDesktop(Provider) || installed || Rows.Count > 0;
     public bool HasRows => Rows.Count > 0 && !IsHidden;

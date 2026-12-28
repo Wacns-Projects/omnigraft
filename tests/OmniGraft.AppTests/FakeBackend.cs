@@ -157,6 +157,8 @@ internal sealed partial class FakeBackend : IBackend
     public bool Antigravity { get; set; }
     /// Whether the commands of Kimi and Grok are here, and their extra accounts.
     public bool KimiGrok { get; set; }
+    public bool KimiApp { get; set; }
+    public bool HasOther(Provider provider) => KimiApp && provider == Provider.Kimi;
     public List<(Provider App, string Name)> NewerOnes { get; } = [];
     public string? Caution { get; set; }
     private Account? imported;

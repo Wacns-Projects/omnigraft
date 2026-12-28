@@ -460,9 +460,9 @@ public sealed partial class HiddenNamesTests
         var work = model.Several.EndAsync([model.Rows.Single(r => r.RealName == "work")], true, _ => true);
         await starts.Task;
         var update = model.UpdateAsync();
-        await Settle(window);
         const string waits = "OmniGraft is still at work on your accounts, and restarts when that is done.";
-        Assert.Equal(waits, model.UpdateStatus);
+        // It first looks in the background whether the version is still offered.
+        await TokensWindowTests.Until(window, () => model.UpdateStatus == waits);
         model.HideNames = true;
         await Settle(window);
         Assert.Equal(waits, model.UpdateStatus);

@@ -106,11 +106,13 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
     {
         // By the ID of the call, with what its answer said, which has the ID of the task.
         var (tasks, goal) = (new Dictionary<string, string>(), false);
+        // Calls that take one away, until their answer says that it is gone.
+        var taken = new Dictionary<string, string>();
         TokenRecords.EachLine(stream, (line, _) =>
         {
             if (line.IsEmpty) throw new InvalidDataException();
             var text = line.Span;
-            var isAnswer = tasks.ContainsValue("") && text.IndexOf("\"tool_result\""u8) >= 0;
+            var isAnswer = (taken.Count > 0 || tasks.ContainsValue("")) && text.IndexOf("\"tool_result\""u8) >= 0;
             if (!isAnswer && text.IndexOf("\"CronCreate\""u8) < 0 && text.IndexOf("\"CronDelete\""u8) < 0 && text.IndexOf("/goal"u8) < 0 && text.IndexOf("/clear"u8) < 0) return true;
             using (var parsed = Parsed(line))
             {
@@ -124,8 +126,12 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
                             // One that comes again and again has expired after its time.
                             if (part.Field("input").Field("recurring") is { ValueKind: JsonValueKind.False } || entry.Field("timestamp").Date() is not { } made || now() - made < TasksLast) tasks[call] = "";
                             break;
-                        case "tool_use" when part.Field("name").Text() == "CronDelete" && part.Field("input").Field("id").Text() is { Length: >= 4 } gone:
-                            foreach (var its in tasks.Where(t => t.Value.Contains(gone, StringComparison.OrdinalIgnoreCase)).ToList()) tasks.Remove(its.Key);
+                        case "tool_use" when part.Field("name").Text() == "CronDelete" && part.Field("input").Field("id").Text() is { Length: >= 4 } gone && part.Field("id").Text() is { } call:
+                            taken[call] = gone;
+                            break;
+                        case "tool_result" when part.Field("tool_use_id").Text() is { } call && taken.Remove(call, out var gone):
+                            if (part.Field("is_error") is not { ValueKind: JsonValueKind.True })
+                                foreach (var its in tasks.Where(t => t.Value.Contains(gone, StringComparison.OrdinalIgnoreCase)).ToList()) tasks.Remove(its.Key);
                             break;
                         case "tool_result" when part.Field("tool_use_id").Text() is { } call && tasks.ContainsKey(call):
                             if (part.Field("is_error") is { ValueKind: JsonValueKind.True }) tasks.Remove(call); else tasks[call] = $" {part.Field("content")}";
@@ -170,8 +176,12 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
         {
             if (value.TrimStart().StartsWith('{')) own.Add(value); else places.Add(Path.Combine(folder, value));
         }
-        static bool IsOn(string? value) => value is { Length: > 0 } and not "0" && !value.Equals("false", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsOn(string? value) => value is { Length: > 0 } and not "0" && !value.Equals("false", StringComparison.OrdinalIgnoreCase);
+
+    /// Which of the places a session gets a variable from depends on the terminal. So one where it is on counts before one where it is off.
+    internal static string? AnyOf(params string?[] places) => places.FirstOrDefault(IsOn) ?? places.FirstOrDefault(p => p is not null);
 
     // Codex
 

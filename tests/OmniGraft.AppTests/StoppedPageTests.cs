@@ -22,10 +22,12 @@ public sealed class StoppedPageTests
         var opened = new List<StoppedModel>();
         var page = new AgentsPage(model) { OpenStopped = opened.Add };
         var window = new PageWindow(page) { Left = -20_000, Top = 0, WindowStartupLocation = WindowStartupLocation.Manual, ShowInTaskbar = false, Width = width, Height = height };
-        // A window is never higher than the screen of the PC, but what is in it can be.
-        page.Height = height;
+        // A window is never larger than the screen of the PC, but what is in it can be.
+        (page.Width, page.Height) = (width, height);
         window.Show();
         await Until(window, () => page.StoppedPart.IsVisible && page.LeftPart.IsVisible && page.CacheText.Text.Length > 0);
+        // On a slow PC the window can still be on its way to this size, and a narrower page has other places for the lines.
+        await Until(window, () => page.IsBeside == width >= 760 && Math.Abs(page.ActualHeight - height) < 1);
         Assert.Equal((stoppedAbove, leftAbove), (page.StoppedPart.Parent == page.LeftHere, page.LeftPart.Parent == page.LeftHere));
         // Work that waits comes first wherever both are.
         if (stoppedAbove == leftAbove) Assert.Same(page.StoppedPart, ((Panel)page.StoppedPart.Parent).Children[0]);

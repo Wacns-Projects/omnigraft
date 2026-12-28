@@ -298,7 +298,8 @@ public sealed class TerminalLimitsTests : IDisposable
             CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             Environment = { ["OMNIGRAFT_HOME"] = root, ["CLAUDE_CONFIG_DIR"] = claude ?? Path.Combine(root, "nobody"), ["COLUMNS"] = "", ["HTTPS_PROXY"] = "http://127.0.0.1:1", ["ALL_PROXY"] = "http://127.0.0.1:1", ["NO_PROXY"] = "" },
         })!;
-        await process.StandardInput.WriteAsync(input);
+        // On this thread, as the status line waits only 4 seconds for it, and with many tests side by side a thread of the pool can come later.
+        process.StandardInput.Write(input);
         process.StandardInput.Close();
         var (said, error) = (process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
         await process.WaitForExitAsync();

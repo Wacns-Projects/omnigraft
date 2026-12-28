@@ -33,12 +33,14 @@ public sealed class NamedLikeAgentsTests : IDisposable
     private Process Start(string name, string place)
     {
         if (place == "account") foreach (var beside in new[] { "grok", "agent" }) temp.File("", "work", "home", "bin", beside + ".exe");
+        if (place == "Kimi app") temp.File("", "Programs", "Kimi", "resources.pak");
         return place switch
         {
             "account" => Copy(name, "work", "home", "bin"),
             "WinGet of Grok" => Copy(name, "Packages", "xAI.GrokBuild_Microsoft.Winget.Source_8wekyb3d8bbwe"),
             "WinGet of Kimi" => Copy(name, "Packages", "MoonshotAI.KimiCodeCLI_Microsoft.Winget.Source_8wekyb3d8bbwe"),
             "older Kimi" => Copy(name, "Packages", "MoonshotAI.KimiCLI_Microsoft.Winget.Source_8wekyb3d8bbwe"),
+            "Kimi app" => Copy(name, "Programs", "Kimi"),
             _ => Copy(name, "elsewhere"),
         };
     }
@@ -50,6 +52,7 @@ public sealed class NamedLikeAgentsTests : IDisposable
     [InlineData("grok-1.0.116-windows-x86_64", "WinGet of Grok", Provider.Grok)]
     [InlineData("kimi-code-2.11.1-windows-x64", "WinGet of Kimi", Provider.Kimi)]
     [InlineData("kimi", "older Kimi", null)]
+    [InlineData("Kimi", "Kimi app", null)]
     [InlineData("Kimi", "elsewhere", null)]
     [InlineData("grok", "elsewhere", null)]
     [InlineData("agent", "elsewhere", null)]

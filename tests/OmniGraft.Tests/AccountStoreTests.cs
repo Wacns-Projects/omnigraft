@@ -440,7 +440,7 @@ public sealed class AccountStoreTests : IDisposable
     [InlineData("accounts.json")]
     [InlineData("defaults.json")]
     [InlineData("tags.json")]
-    public async Task AFileThatIsAwayForAMomentIsWaitedFor(string name)
+    public void AFileThatIsAwayForAMomentIsWaitedFor(string name)
     {
         _store.Add(Provider.Claude, "work");
         _store.Describe(Provider.Claude, "work", "Client", null, false, null, ["Paris"]);
@@ -448,10 +448,12 @@ public sealed class AccountStoreTests : IDisposable
         var before = _store.All();
         var file = Path.Combine(_store.Root, name);
         File.Move(file, file + ".away");
-        // A thread of its own: with many tests at the same time, a shared one can come after the wait has ended.
-        var back = Task.Factory.StartNew(() => { Thread.Sleep(100); File.Move(file + ".away", file); }, TaskCreationOptions.LongRunning);
-        Assert.Equal(before, _store.All());
-        await back;
+        // Back at the third wait for it, and not after a time: another thread can come later than the half second on a full PC.
+        var waits = 0;
+        Files.Awaited.Value = path => { if (path == file && ++waits == 3) File.Move(file + ".away", file); };
+        try { Assert.Equal(before, _store.All()); }
+        finally { Files.Awaited.Value = null; }
+        Assert.Equal(3, waits);
         File.Delete(Path.Combine(_store.Root, "accounts.json"));
         Assert.Empty(_store.Saved()); // Really gone.
     }

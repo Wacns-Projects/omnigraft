@@ -178,6 +178,7 @@
                          Note="A mark on each bar for even use, and when a limit would run out">
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowPace}" />
             </local:SettingLine>
+            <local:WorkDaysBox x:Name="WorkDays" />
           </local:SettingCard>
           <local:SettingCard Heading="Which limits are shown">
             <local:SettingLine Text="Limits in the list"

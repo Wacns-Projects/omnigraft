@@ -11,7 +11,7 @@ internal static class DoctorView
         var its = apps();
         foreach (var line in Table.Lines(["APP", "DESKTOP APP", "COMMAND"], its.Select(a => new[]
         {
-            Providers.Label(a.App), Installed(a.Desktop, a.DesktopVersion) + (a.Waiting is { } waits ? $" ({waits} downloaded)" : ""), $"{Apps.CliName(a.App)}: {Installed(a.Command, a.CommandVersion)}",
+            Providers.Label(a.App), !AppParts.HasDesktop(a.App) ? a.HasOther ? "found, not used" : "-" : Installed(a.Desktop, a.DesktopVersion) + (a.Waiting is { } waits ? $" ({waits} downloaded)" : ""), $"{Apps.CliName(a.App)}: {Installed(a.Command, a.CommandVersion)}",
         }))) to.WriteLine(line);
         to.WriteLine();
         var found = Checkup.Of(store(), its, browserOf);

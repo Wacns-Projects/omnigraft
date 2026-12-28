@@ -56,21 +56,24 @@ internal sealed class CopyLine(CommandCopy copy, bool isOneOfSeveral) : Observab
 }
 
 /// <summary>One command with its copies, or how to get it.</summary>
-internal sealed class CommandPart(Provider app) : Observable
+internal sealed class CommandPart(Provider app, bool hasOther = false) : Observable
 {
     private string answer = "", note = "";
     private IReadOnlyList<CopyLine>? copies;
 
     public Provider App => app;
     public string Name => Apps.CliName(app);
-    public string Title => app switch { Provider.Claude => "Claude Code (claude)", Provider.ChatGpt => "Codex (codex)", Provider.Kimi => "Kimi Code (kimi)", Provider.Grok => "Grok Build (grok)", _ => "Antigravity CLI (agy)" };
+    public string Title => $"{Apps.ProgramName(app)} ({Name})";
     public string? Problem { get; private set; }
     public IReadOnlyList<CopyLine> Copies => copies ?? [];
     public bool IsMissing => copies is { Count: 0 } && Problem is null;
-    public string State => Problem ?? (copies is null ? "Looking…" : copies.Count == 0 ? "Not installed." : copies.Count(c => c.IsOneOfSeveral) is > 1 and var count
+    public string State => Problem ?? (copies is null ? "Looking…" : copies.Count == 0 ? NotHere : copies.Count(c => c.IsOneOfSeveral) is > 1 and var count
         ? $"{count} copies are installed. Updating one leaves the others as they are. {(copies.Any(c => c.Copy.WindowsUses) ? "Windows uses the first one, unless a terminal was set up otherwise." : "Windows finds none of them by its name.")} It is simpler to keep only one."
         : "");
-    public string Summary => $"{Name}: {(Problem is not null ? "couldn’t be looked for" : Copies.Count == 0 ? "not installed" : Copies.Count(c => c.IsOneOfSeveral) is > 1 and var count ? $"{count} copies" : "installed")}.";
+    private string NotHere => AppParts.HasDesktop(app) ? "Not installed."
+        : hasOther ? $"The command wasn’t found. The {Providers.Label(app)} app for Windows is another program, which OmniGraft can’t open as an account yet."
+        : "The command wasn’t found.";
+    public string Summary => $"{Name}: {(Problem is not null ? "couldn’t be looked for" : Copies.Count == 0 ? AppParts.HasDesktop(app) ? "not installed" : "command not found" : Copies.Count(c => c.IsOneOfSeveral) is > 1 and var count ? $"{count} copies" : "installed")}.";
     /// About an update of a copy that isn't in the list.
     public string Note { get => note; set => Set(ref note, value); }
     public string InstallText => $"This is {Commands.Maker(app)}’s own command. Paste it into PowerShell. It downloads {Name} and installs it.";
@@ -93,7 +96,7 @@ internal sealed class CommandPart(Provider app) : Observable
 internal partial class CommandsDialog : Window
 {
     private readonly MainModel model;
-    private readonly List<CommandPart> parts = [.. Enum.GetValues<Provider>().Select(p => new CommandPart(p))];
+    private readonly List<CommandPart> parts;
     private bool isClosed;
 
     /// Replaced by tests, which can't answer a dialog, and must leave the clipboard and the browser alone.
@@ -102,9 +105,11 @@ internal partial class CommandsDialog : Window
     internal Action<string> OpenPage { get; set; } = News.OpenPage;
     internal Action<UIElement> Announce { get; set; } = MainWindow.Announce;
 
-    public CommandsDialog(MainModel model)
+    /// <param name="first">The one that somebody came for.</param>
+    public CommandsDialog(MainModel model, Provider? first = null)
     {
         this.model = model;
+        parts = [.. Enum.GetValues<Provider>().OrderBy(p => p != first).Select(p => new CommandPart(p, model.Groups.Any(g => g.Provider == p && g.HasOther)))];
         if (model.Scene is not null) OpenPage = _ => throw new Core.GraftException("The demo opens no browser.");
         InitializeComponent();
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
