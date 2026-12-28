@@ -100,7 +100,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.43 | Going on where work stopped | Done |
 | 0.7.44 | Kimi and Grok catch up, and closer looks | Done |
 | 0.7.45 | Calm taskbar during an update | Done |
-| 0.8 | The app itself, your accounts and closer looks | 57 |
+| 0.8 | The app itself, your accounts and closer looks | 54 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
@@ -112,7 +112,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.17 | A gateway for other models and tools | 16 |
 | 0.18 | Phone, browser and servers | 16 |
 | 0.19 | Desktop extras | 12 |
-| – | Parked | 25 |
+| – | Parked | 28 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
 
@@ -743,9 +743,6 @@ Tried with made-up accounts only so far, not with real ones.
 
 ### The app itself
 
-- [ ] **Interface languages** *(partly there)*: Show the app in your own language or follow the system language, including right-to-left languages. The groundwork came with 0.7.37. Every text of the app can be translated now, with the names of keys and the news of each version. A new language is [one file](docs/languages.md) without a change to the code, and OmniGraft offers it by itself once nearly all of it is translated. No language is that far yet.
-- [ ] **Translate in the browser**: Anybody can translate OmniGraft on a web page, without GitHub or a file. What is approved there comes back as a pull request.
-- [ ] **Arabic, read by a native speaker**: The first language. Its words so far are a draft.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Sync settings through a storage service**: The same through a service with a sign-in of its own, such as WebDAV or S3, without a program that keeps a folder the same.
@@ -1037,7 +1034,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 
 ## Parked
 
-These were planned for 0.5 and 0.6 and won’t be built for now. They have no version. To ask for one, open an
+These were planned for 0.5, 0.6 and 0.8 and won’t be built for now. They have no version. To ask for one, open an
 [issue](https://github.com/Wacns-Projects/omnigraft/issues).
 
 ### Claude extras
@@ -1070,6 +1067,14 @@ These were planned for 0.5 and 0.6 and won’t be built for now. They have no ve
 - [ ] **More places and sizes for the edge panel**: Puts the rings at the top or bottom edge, and gives them their own size and look.
 - [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
 - [ ] **Service status of Antigravity**: Needs a public status page of Google that covers personal accounts. Today's cover only its edition for enterprises.
+
+### Languages
+
+OmniGraft stays in English until more people use it and somebody is there to translate.
+
+- [ ] **Interface languages** *(partly there)*: Show the app in your own language or follow the system language, including right-to-left languages. The groundwork came with 0.7.37. Every text of the app can be translated now, with the names of keys and the news of each version. A new language is [one file](docs/languages.md) without a change to the code, and OmniGraft offers it by itself once nearly all of it is translated. No language is that far yet.
+- [ ] **Translate in the browser**: Anybody can translate OmniGraft on a web page, without GitHub or a file. What is approved there comes back as a pull request.
+- [ ] **Arabic, read by a native speaker**: The first language. Its words so far are a draft.
 
 ## Won’t build
 

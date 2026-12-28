@@ -5,7 +5,7 @@ For everybody who wants to translate OmniGraft, and for those who write its text
 **A new language needs one file and no change to the code.** OmniGraft finds the file by itself, and offers the language under **Settings > Look** once nine tenths of it are translated. Until then, and for every text that is still missing, it shows English.
 It reaches people with the next version.
 
-**No language is ready yet.** Arabic has a first draft of about 400 texts, among them the menu, **Settings > Look**, the shortcut keys and the names of limits. Nobody who grew up with it has read them.
+**OmniGraft stays in English for now**, and no other language is ready. Arabic has a first draft of about 400 texts, among them the menu, **Settings > Look**, the shortcut keys and the names of limits. Nobody who grew up with it has read them.
 
 ## Translate
 
