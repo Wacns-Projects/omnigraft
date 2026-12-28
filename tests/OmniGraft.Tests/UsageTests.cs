@@ -126,7 +126,10 @@ public sealed class UsageTests : IDisposable
         start.Environment["OG_IDS"] = ids;
         var error = await Assert.ThrowsAsync<GraftException>(() => Usage.AskCodexAsync(start, TimeSpan.FromSeconds(seconds), default, TimeSpan.FromSeconds(1)));
         Assert.Contains(expected, error.Message);
-        foreach (var id in File.ReadAllText(ids).Split(' ').Select(int.Parse)) Assert.True(HasEnded(id));
+        // The error comes before the end, which can be late on a slow PC.
+        await Usage.FinishAsync().WaitAsync(TimeSpan.FromSeconds(50));
+        var (shell, child) = File.ReadAllText(ids).Split(' ') is [var first, var second] ? (int.Parse(first), int.Parse(second)) : default;
+        Assert.Equal("", (HasEnded(shell) ? "" : "PowerShell still runs. ") + (HasEnded(child) ? "" : "ping still runs."));
     }
 
     [Fact]

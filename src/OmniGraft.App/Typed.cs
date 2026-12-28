@@ -48,6 +48,12 @@ internal sealed class TypedExtension(string path) : MarkupExtension
             return shown;
         }
 
-        public object ConvertBack(object value, Type to, object parameter, CultureInfo culture) { isHanded = true; return value; }
+        public object ConvertBack(object value, Type to, object parameter, CultureInfo culture)
+        {
+            // Taken back and left before it could catch up: nothing was changed here, and what came meanwhile stays.
+            if (hasMissed && value as string == shown) return Binding.DoNothing;
+            isHanded = true;
+            return value;
+        }
     }
 }

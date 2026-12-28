@@ -95,12 +95,16 @@ public sealed partial class ProgramTableTests
             session.Kill();
             session.WaitForExit();
             watch.Note([]);
-            // Another test can have a program without a starter for a moment.
-            SpinWait.SpinUntil(() => watch.Look([]) is [{ WhyNot: "" }], 10_000);
-            var left = Assert.Single(watch.Look([]));
+            // It is refused while any other program on the PC has no starter, as one of another test can for a moment. So only the look that found none counts.
+            IReadOnlyList<LeftProgram> looked = [];
+            SpinWait.SpinUntil(() => (looked = watch.Look([])) is [{ WhyNot: "" }], 10_000);
+            var left = Assert.Single(looked);
             Assert.Equal((shell!.Id, "", 2), (left.Id, left.WhyNot, left.Parts.Count));
             Assert.DoesNotContain("token", left.ToString() + left.Called);
-            Assert.Equal(LeftEnd.Stopped, watch.Stop(left, []).End);
+            // It looks again itself.
+            LeftResult? result = null;
+            SpinWait.SpinUntil(() => (result = watch.Stop(left, [])).End != LeftEnd.Refused, 10_000);
+            Assert.Equal(new LeftResult(LeftEnd.Stopped), result);
             Assert.DoesNotContain(table.All(), p => p.Id == shell.Id || p.Id == ping!.Id);
             Assert.False(other.HasExited);
         }

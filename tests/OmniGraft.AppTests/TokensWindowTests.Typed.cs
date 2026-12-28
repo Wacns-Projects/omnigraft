@@ -125,6 +125,29 @@ public sealed partial class TokensWindowTests
         window.Close();
     });
 
+    /// The box is left before it had the time to catch up.
+    [Fact]
+    public void Typing_that_is_taken_back_and_left_at_once_does_not_undo_what_came_meanwhile() => OnWindowThread(async () =>
+    {
+        var (model, window, page) = await Typing();
+        page.Choose(page.Agents);
+        await Settle(window);
+        page.WordsBox.Focus();
+        page.WordsBox.Text = "deployed";
+        model.Settings.WarnOfWords = "publish";
+        await model.LoadAsync();
+        page.WordsBox.Text = "deploy";
+        page.WordsBox.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+        Assert.Equal("publish", model.WarnOfWords);
+        await Idle(window);
+        Assert.Equal(("publish", "publish", false), (page.WordsBox.Text, model.WarnOfWords, TypedText.IsIn(window)));
+        // Typing goes on as before.
+        page.WordsBox.Text = "release";
+        page.WordsBox.GetBindingExpression(TextBox.TextProperty)!.UpdateSource();
+        Assert.Equal("release", model.WarnOfWords);
+        window.Close();
+    });
+
     /// In a list, where each line has a box of its own.
     [Fact]
     public void A_name_that_is_being_typed_in_a_list_stays_too() => OnWindowThread(async () =>
