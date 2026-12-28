@@ -28,7 +28,7 @@
                 <TextBlock Text="{Binding State}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}" />
                 <WrapPanel Margin="0,8,0,0">
                   <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,8,0" />
-                  <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Width="170" MaxLength="40" Margin="0,2,8,2" AutomationProperties.Name="{Binding NameSpoken}" />
+                  <TextBox x:Name="NameBox" Text="{local:Typed Name}" Width="170" MaxLength="40" Margin="0,2,8,2" AutomationProperties.Name="{Binding NameSpoken}" />
                   <Button x:Name="RemoveButton" Content="Remove…" Click="Remove" Margin="0,2,12,2" AutomationProperties.Name="{Binding RemoveSpoken}" />
                   <TextBlock x:Name="LineAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive"
                              Visibility="{Binding Answer, Converter={StaticResource HasText}}" />

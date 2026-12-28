@@ -439,7 +439,7 @@
                          Note="One on each line">
 
               <local:SettingLine.Below>
-                <TextBox x:Name="WordsBox" Margin="0,8,0,4" Text="{Binding WarnOfWords, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" MinLines="2" MaxLines="5" MaxLength="2000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Warn when a command or file name contains, one on each line" />
+                <TextBox x:Name="WordsBox" Margin="0,8,0,4" Text="{local:Typed WarnOfWords}" AcceptsReturn="True" MinLines="2" MaxLines="5" MaxLength="2000" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Warn when a command or file name contains, one on each line" />
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
