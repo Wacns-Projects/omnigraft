@@ -76,20 +76,20 @@ public sealed partial class LeftWatch
     private string WhyNot(Noted its, Tree tree, Around around)
     {
         var parts = tree.Parts.Select(p => notes.GetValueOrDefault(p.Id)).ToList();
-        if (its.IsUnsure || parts.Any(p => p is { IsUnsure: true })) return "What started it had ended before OmniGraft saw it, so it isn’t certain that it comes from an agent.";
-        if (its.WasOpened || parts.Any(p => p is { WasOpened: true })) return "It has or had a window, so you may be using it. Close it there.";
+        if (its.IsUnsure || parts.Any(p => p is { IsUnsure: true })) return Phrase.Of("What started it had ended before OmniGraft saw it, so it isn’t certain that it comes from an agent.");
+        if (its.WasOpened || parts.Any(p => p is { WasOpened: true })) return Phrase.Of("It has or had a window, so you may be using it. Close it there.");
         if (tree.Why.Length > 0) return tree.Why;
-        if (tree.Parts.Count == 0 || parts.Any(p => p is not { BeganAtWork: true })) return "Not all of it began while the agent and what it started in between still ran, so a part can be yours.";
-        if (tree.Parts.Any(p => table.About(p.Id) is not { IsConsole: true })) return "A part of it is made to have windows, so you may be using it.";
-        if (tree.Parts.Any(p => around.Owners.Contains(p.Id.Number))) return "A part of it has a window or an icon that may be in use.";
+        if (tree.Parts.Count == 0 || parts.Any(p => p is not { BeganAtWork: true })) return Phrase.Of("Not all of it began while the agent and what it started in between still ran, so a part can be yours.");
+        if (tree.Parts.Any(p => table.About(p.Id) is not { IsConsole: true })) return Phrase.Of("A part of it is made to have windows, so you may be using it.");
+        if (tree.Parts.Any(p => around.Owners.Contains(p.Id.Number))) return Phrase.Of("A part of it has a window or an icon that may be in use.");
         if (WhyInJob(its, tree, around) is { Length: > 0 } job) return job;
         if (WhyInSession(its, around) is { Length: > 0 } again) return again;
         if (WhyInFolder(its, tree, around) is { Length: > 0 } near) return near;
         if (WhyConnected(tree, around.Net) is { Length: > 0 } used) return used;
-        if (tree.Parts.Any(p => table.MayListenThroughWindows(p.Id))) return "Windows may hold a port for it, and doesn’t say who is connected.";
+        if (tree.Parts.Any(p => table.MayListenThroughWindows(p.Id))) return Phrase.Of("Windows may hold a port for it, and doesn’t say who is connected.");
         var own = tree.Parts.Select(p => p.Id.Number).ToHashSet();
-        if (tree.Parts.Any(p => table.PipeEnds(p.Id) is not { } ends || !ends.All(own.Contains))) return "Another program may be connected to it by a pipe.";
-        return tree.Parts.All(p => around.IsUnseen(p.Id)) ? "" : "It may be shown in a window or in a tab of a terminal. Close it there.";
+        if (tree.Parts.Any(p => table.PipeEnds(p.Id) is not { } ends || !ends.All(own.Contains))) return Phrase.Of("Another program may be connected to it by a pipe.");
+        return tree.Parts.All(p => around.IsUnseen(p.Id)) ? "" : Phrase.Of("It may be shown in a window or in a tab of a terminal. Close it there.");
     }
 
     /// Those further below whose own starter has ended are no parts, but could end with it.
@@ -100,7 +100,7 @@ public sealed partial class LeftWatch
         foreach (var other in around.All)
         {
             if (other.Id.Started < its.Id.Started || parts.Contains(other.Id) || IsOfConsole(other.Name) || ParentOf(other, running) is not null) continue;
-            if (notes.TryGetValue(other.Id, out var known) && known.Itself is null ? known.Line.Any(parts.Contains) : table.MayBeInJob(other.Id)) return "A program whose starter has ended may be a part of it, and could end with it.";
+            if (notes.TryGetValue(other.Id, out var known) && known.Itself is null ? known.Line.Any(parts.Contains) : table.MayBeInJob(other.Id)) return Phrase.Of("A program whose starter has ended may be a part of it, and could end with it.");
         }
         return "";
     }
@@ -110,12 +110,12 @@ public sealed partial class LeftWatch
         foreach (var mark in its.Above)
         {
             var past = PastOf(mark.Program);
-            if (sessions.Any(s => past.Sessions.Contains(s.Id) && IsOpen(s))) return "Its conversation is open again and may use it.";
+            if (sessions.Any(s => past.Sessions.Contains(s.Id) && IsOpen(s))) return Phrase.Of("Its conversation is open again and may use it.");
             // Each open session of Claude Code has a file that names it. The list of Codex leaves out those that have been quiet for long, and the others have none.
             if (mark.App == Provider.Claude && past.Sessions.Count > 0) continue;
             if (around.Commands.Any(c => (c.App ?? mark.App) == mark.App && (around.AreSame(c.Home, mark.Home) || past.Folders.Count == 0 || !c.IsOnlyOpen && IsNear(c.Folder)))
                 || around.Sessions.Any(s => s.Home.Provider == mark.App && (around.AreSame(TokenRecords.Home(s.Home), mark.Home) || IsNear(s.Folder))))
-                return $"{(mark.App == Provider.ChatGpt ? "Codex" : Providers.Label(mark.App))} still runs, and one of its conversations may use it.";
+                return Phrase.Of($"{(mark.App == Provider.ChatGpt ? "Codex" : Providers.Label(mark.App))} still runs, and one of its conversations may use it.");
 
             bool IsNear(string folder) => past.Folders.Count == 0 || past.Folders.Any(f => around.Overlap(f, folder));
         }
@@ -130,7 +130,7 @@ public sealed partial class LeftWatch
     {
         var folders = its.Above.SelectMany(m => PastOf(m.Program).Folders).Concat(tree.Parts.Select(p => table.About(p.Id)?.Folder ?? "")).Where(f => f.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         bool IsNear(string folder) => folders.Count == 0 || folders.Any(f => around.Overlap(f, folder));
-        return around.Sessions.Any(s => IsNear(s.Folder)) || around.Others.Any(c => (folders.Count == 0 || !c.IsOnlyOpen) && IsNear(c.Folder)) ? "An agent works in the same folder, or it isn’t known where, and may use it." : "";
+        return around.Sessions.Any(s => IsNear(s.Folder)) || around.Others.Any(c => (folders.Count == 0 || !c.IsOnlyOpen) && IsNear(c.Folder)) ? Phrase.Of("An agent works in the same folder, or it isn’t known where, and may use it.") : "";
     }
 
     /// From here on Windows gives ports to those who ask, and no system does so below the other one.
@@ -138,10 +138,10 @@ public sealed partial class LeftWatch
 
     private static string WhyConnected(Tree tree, ProgramNet? net)
     {
-        if (net is null) return "Windows doesn’t say who is connected to it.";
+        if (net is null) return Phrase.Of("Windows doesn’t say who is connected to it.");
         var (own, links) = (tree.Parts.Select(p => p.Id.Number).ToHashSet(), net.Links);
         var ports = own.SelectMany(n => net.Ports.GetValueOrDefault(n) ?? []).ToHashSet();
-        return links.FirstOrDefault(IsUse) is { } link ? $"Something is connected to its port {(own.Contains(link.Owner) ? link.Port : link.OtherPort)}." : "";
+        return links.FirstOrDefault(IsUse) is { } link ? Phrase.Of($"Something is connected to its port {(own.Contains(link.Owner) ? link.Port : link.OtherPort)}.") : "";
 
         bool IsUse(ProgramLink its)
         {

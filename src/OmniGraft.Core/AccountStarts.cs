@@ -51,7 +51,7 @@ public sealed class AccountStarts(string root)
         // Without them a command could do more than the person allowed, so nothing starts as if there were none.
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{Place} can’t be read. It holds the terminal options of your accounts, so fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{Place} can’t be read. It holds the terminal options of your accounts, so fix it or move it aside."));
         }
     }
 
@@ -70,17 +70,17 @@ public sealed class AccountStarts(string root)
     {
         var all = Read();
         var before = all.FirstOrDefault(e => Is(e, account));
-        if (start.Folder.Length > 0 && start.Folder != before?.Folder && StartFolder.Problem(start.Folder) is { } wrong) throw new GraftException(wrong + " Nothing was saved.");
+        if (start.Folder.Length > 0 && start.Folder != before?.Folder && StartFolder.Problem(start.Folder) is { } wrong) throw new GraftException($"{wrong} {Phrase.Of("Nothing was saved.")}");
         var level = start.Level == before?.Level && !StartOptions.IsKnown(account.Provider, start.Level) ? "" : start.Level;
         if (StartOptions.Of(account.Provider, start.Options, level).Problem is { } problem) throw new GraftException(problem);
-        if (start.Variables.Count > StartVariables.Most) throw new GraftException($"At most {StartVariables.Most} variables fit.");
-        if (start.Variables.DistinctBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Count() < start.Variables.Count) throw new GraftException("Two variables have the same name.");
+        if (start.Variables.Count > StartVariables.Most) throw new GraftException(Phrase.Count(StartVariables.Most, $"At most 1 variable fits.", $"At most {StartVariables.Most:count} variables fit."));
+        if (start.Variables.DistinctBy(v => v.Name, StringComparer.OrdinalIgnoreCase).Count() < start.Variables.Count) throw new GraftException(Phrase.Of("Two variables have the same name."));
         var old = before?.Variables ?? [];
         var variables = start.Variables.Select(v =>
         {
             if ((StartVariables.Problem(v.Name, account.Provider) ?? (v.Value is null ? null : StartVariables.ProblemOfValue(v.Value))) is { } why) throw new GraftException(why);
             return v.Value is not null ? new(v.Name, Hide(v.Value))
-                : old.FirstOrDefault(o => o.Name.Equals(v.Name, StringComparison.OrdinalIgnoreCase)) ?? throw new GraftException($"{v.Name} has no value yet.");
+                : old.FirstOrDefault(o => o.Name.Equals(v.Name, StringComparison.OrdinalIgnoreCase)) ?? throw new GraftException(Phrase.Of($"{v.Name} has no value yet."));
         }).ToList();
         all.RemoveAll(e => Is(e, account));
         if (!start.IsEmpty) all.Add(new(Providers.Key(account.Provider), account.DataDir ?? "", account.Created, start.Folder, start.Options.Trim(), start.Level, variables));
@@ -108,7 +108,7 @@ public sealed class AccountStarts(string root)
         try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(variable.Secret), null, DataProtectionScope.CurrentUser)); }
         catch (Exception e) when (e is CryptographicException or FormatException)
         {
-            throw new GraftException($"The value of {variable.Name} can’t be read on this PC. Type it again under Terminal options of this account.");
+            throw new GraftException(Phrase.Of($"The value of {variable.Name} can’t be read on this PC. Type it again under Terminal options of this account."));
         }
     }
 
@@ -125,7 +125,7 @@ public sealed class AccountStarts(string root)
     public static IReadOnlyList<string> Together(Provider app, IReadOnlyList<string> arguments, AccountStart start)
     {
         var options = StartOptions.Of(app, start.Options, start.Level);
-        return options.Problem is { } problem ? throw new GraftException($"The terminal options of this account can’t be used. {problem}") : [.. arguments, .. options.Arguments];
+        return options.Problem is { } problem ? throw new GraftException(Phrase.Of($"The terminal options of this account can’t be used. {problem}")) : [.. arguments, .. options.Arguments];
     }
 
     /// The command as it is run, written for PowerShell. Made by what makes the real one.

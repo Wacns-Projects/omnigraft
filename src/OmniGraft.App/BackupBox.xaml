@@ -31,7 +31,7 @@
         </local:SettingLine.Below>
       </local:SettingLine>
     </local:SettingCard>
-    <local:SettingCard Heading="Restore">
+    <local:SettingCard Heading="Restore" local:Languages.About="a heading">
       <local:SettingLine Text="Restore a backup" Note="You see what would change before anything does. No account, folder or sign-in is removed." Words="import settings recover bring back transfer">
         <Button x:Name="RestoreButton" Content="Choose…" Click="Restore" MinWidth="110" IsEnabled="{Binding Backup.IsFree}" AutomationProperties.Name="Choose a backup to restore" />
         <local:SettingLine.Below>

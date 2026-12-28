@@ -20,6 +20,7 @@ internal partial class ProxyDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
@@ -39,7 +40,7 @@ internal partial class ProxyDialog : Window
 
     private void ShowPassword()
     {
-        PasswordLine.Note = isLost ? "The saved one can’t be read on this PC. Type it again, or remove it." : keeps ? "One is saved, and isn’t shown. Leave the box empty to keep it." : "Can be left empty";
+        PasswordLine.Note = Phrase.Of(isLost ? "The saved one can’t be read on this PC. Type it again, or remove it." : keeps ? "One is saved, and isn’t shown. Leave the box empty to keep it." : "Can be left empty");
         RemoveButton.Visibility = keeps || isLost ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -63,10 +64,10 @@ internal partial class ProxyDialog : Window
         if (address is null) { Fail(AddressProblem, AddressBox, wrong!); return; }
         if (OwnProxy.ProblemOfExceptions(ExceptBox.Text) is { } other) { Fail(ExceptProblem, ExceptBox, other); return; }
         var (user, password) = (UserBox.Text.Trim(), PasswordBox.Password);
-        if (user.Length == 0 && password.Length > 0) { Fail(PasswordProblem, UserBox, "Type the name that belongs to the password."); return; }
-        if (isLost && password.Length == 0 && user.Length > 0) { Fail(PasswordProblem, PasswordBox, "Type the password, or choose Remove the saved password."); return; }
+        if (user.Length == 0 && password.Length > 0) { Fail(PasswordProblem, UserBox, Phrase.Of("Type the name that belongs to the password.")); return; }
+        if (isLost && password.Length == 0 && user.Length > 0) { Fail(PasswordProblem, PasswordBox, Phrase.Of("Type the password, or choose Remove the saved password.")); return; }
         var isSame = OwnProxy.Text(address) == model.Settings.ProxyAddress && user == model.Settings.ProxyUser;
-        if (keeps && password.Length == 0 && user.Length > 0 && !isSame) { Fail(PasswordProblem, PasswordBox, "The saved password is only for the address and the name from before. Type it again, or remove it."); return; }
+        if (keeps && password.Length == 0 && user.Length > 0 && !isSame) { Fail(PasswordProblem, PasswordBox, Phrase.Of("The saved password is only for the address and the name from before. Type it again, or remove it.")); return; }
         model.SaveProxy(address, ExceptBox.Text, user, keeps && password.Length == 0 && user.Length > 0 ? null : password);
         IsSaved = true;
         Close();

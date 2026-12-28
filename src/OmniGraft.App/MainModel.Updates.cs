@@ -1,3 +1,5 @@
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 /// What the person can choose about updates of OmniGraft: how often to look, to stop a download, and to skip a version.
@@ -59,7 +61,7 @@ internal sealed partial class MainModel
     /// version only, so another one waits for them to choose it.
     private async Task<bool> IsStillOfferedAsync(string version, bool says = true, Action? changed = null)
     {
-        UpdateOffer = "Checking for updates…";
+        UpdateOffer = Phrase.Of("Checking for updates…");
         try { if (!TakeAnswer(await AskForUpdateAsync())) { changed?.Invoke(); if (says) SayNotOffered(); return false; } }
         catch (NoConnectionException) when (says && UpdateIsReady)
         {
@@ -73,12 +75,12 @@ internal sealed partial class MainModel
         // They know of it.
         told = (newVersion!, true);
         changed?.Invoke();
-        SayUpdate(System.Version.Parse(newVersion!) > System.Version.Parse(version) ? $"OmniGraft {newVersion} is out by now."
-            : $"OmniGraft {version} was withdrawn. OmniGraft {newVersion} is available.");
+        SayUpdate(System.Version.Parse(newVersion!) > System.Version.Parse(version) ? Phrase.Of($"OmniGraft {newVersion} is out by now.")
+            : Phrase.Of($"OmniGraft {version} was withdrawn. OmniGraft {newVersion} is available."));
         return false;
     }
 
-    private void SayNotOffered() => SayUpdate(newVersion is null ? $"{Version} is the newest version." : $"OmniGraft {newVersion} is out. You skipped it.");
+    private void SayNotOffered() => SayUpdate(newVersion is null ? Phrase.Of($"{Version} is the newest version.") : Phrase.Of($"OmniGraft {newVersion} is out. You skipped it."));
 
     /// It is gone or not wanted, so what was held back about it isn't told any more.
     private void Forget(string version)
@@ -106,7 +108,7 @@ internal sealed partial class MainModel
     {
         if (!CanCancelDownload) return;
         // Before it ends, which writes the offer again.
-        UpdateOffer = "Stopping the download…";
+        UpdateOffer = Phrase.Of("Stopping the download…");
         download!.Cancel();
         UpdateStateChanged();
     }
@@ -141,7 +143,7 @@ internal sealed partial class MainModel
         if (updateMessage.StartsWith(Waits(its.Version), StringComparison.Ordinal)) SayUpdate("");
     }
 
-    private static string Waits(string version) => $"The download of OmniGraft {version} waits.";
+    private static string Waits(string version) => Phrase.Of($"The download of OmniGraft {version} waits.");
 
     /// The person cancelled it. It can also have come to its end just before.
     private void DownloadStopped(string version, bool wasAsked)
@@ -170,7 +172,7 @@ internal sealed partial class MainModel
     {
         // They know of it.
         (stopped, told) = (version, (version, true));
-        SayUpdate($"Download cancelled. OmniGraft {version} is still available.");
+        SayUpdate(Phrase.Of($"Download cancelled. OmniGraft {version} is still available."));
     }
 
     private bool IsSkipped(string? version) => version is not null && version == Settings.SkippedVersion;
@@ -178,8 +180,8 @@ internal sealed partial class MainModel
     private string Skipped => System.Version.TryParse(Settings.SkippedVersion, out var skipped) && skipped > System.Version.Parse(VersionNumber)
         && !OffersUpdate && (lastChecked is null || IsSkipped(newVersion)) && backend.FromSetup ? Settings.SkippedVersion : "";
     public bool HasSkipped => Skipped.Length > 0;
-    public string SkipName => $"Skip OmniGraft {newVersion}";
-    public string OfferAgainName => $"Offer OmniGraft {Skipped} again";
+    public string SkipName => Phrase.Of($"Skip OmniGraft {newVersion}");
+    public string OfferAgainName => Phrase.Of($"Offer OmniGraft {Skipped} again");
 
     /// Not offered, downloaded or told of again. A later version is. What was downloaded goes, as nothing would ever use it.
     public void SkipUpdate()
@@ -191,7 +193,7 @@ internal sealed partial class MainModel
         backend.DropUpdate();
         Forget(version);
         UpdateOffer = "";
-        SayUpdate($"You skipped OmniGraft {version}. The next version will be offered.");
+        SayUpdate(Phrase.Of($"You skipped OmniGraft {version}. The next version will be offered."));
         UpdateStateChanged();
     }
 
@@ -206,6 +208,6 @@ internal sealed partial class MainModel
         return CheckForUpdateAsync(asked: true);
     }
 
-    private static string AvailableTitle(string version) => $"OmniGraft {version} is available";
-    private static string ReadyTitle(string version) => $"OmniGraft {version} is ready";
+    private static string AvailableTitle(string version) => Phrase.Of($"OmniGraft {version} is available");
+    private static string ReadyTitle(string version) => Phrase.Of($"OmniGraft {version} is ready");
 }

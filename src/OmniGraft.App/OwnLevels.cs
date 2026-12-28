@@ -14,10 +14,18 @@ internal static class Levels
 
     public static string Text(string key) => Of(key) switch
     {
-        [] => "Never",
-        [var one] => $"Below {one}% left",
-        [.. var first, var last] => $"Below {string.Join("%, ", first)}% and {last}%",
+        [] => Phrase.Of("Never"),
+        [var one] => Phrase.Of($"Below {one}% left"),
+        [.. var first, var last] => Phrase.Of($"Below {Percents(first)} and {last}%"),
     };
+    /// After the name of the usual choice. Another language can need other words or letters there.
+    public static string UsualText(string key) => Of(key) switch
+    {
+        [] => Phrase.Of("Usual: never"),
+        [var one] => Phrase.Of($"Usual: below {one}% left"),
+        [.. var first, var last] => Phrase.Of($"Usual: below {Percents(first)} and {last}%"),
+    };
+    private static string Percents(int[] all) => string.Join(Phrase.Comma, all.Select(p => $"{p}%"));
 
     public static int[] Of(string key) => key.Split(' ').Select(int.Parse).Where(p => p > 0).ToArray();
 

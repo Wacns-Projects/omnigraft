@@ -46,14 +46,14 @@ public static class BackupFile
     {
         var bytes = Bytes(backup);
         try { Files.WriteAtomic(Files.Full(file), bytes, isChecked: true); }
-        catch (InvalidDataException) { throw new GraftException("The backup couldn’t be read back as it was written, so none was saved. Choose another folder."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException("The backup couldn’t be saved there. Choose another folder or name."); }
+        catch (InvalidDataException) { throw new GraftException(Phrase.Of("The backup couldn’t be read back as it was written, so none was saved. Choose another folder.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException(Phrase.Of("The backup couldn’t be saved there. Choose another folder or name.")); }
     }
 
     private static byte[] Bytes(Backup backup)
     {
         var bytes = Encoding.UTF8.GetBytes(ToJson(backup).ToJsonString(Json));
-        if (bytes.Length > Longest || backup.Accounts?.Count > MostAccounts) throw new GraftException("There is too much for one backup, so none was made.");
+        if (bytes.Length > Longest || backup.Accounts?.Count > MostAccounts) throw new GraftException(Phrase.Of("There is too much for one backup, so none was made."));
         Check(() => Of(StrictJson.Parse(bytes)), backup);
         return bytes;
     }
@@ -70,14 +70,14 @@ public static class BackupFile
     {
         try { if (read().Accounts?.Count == backup.Accounts?.Count) return; }
         catch (Exception e) when (e is GraftException || StrictJson.IsDamage(e)) { }
-        throw new GraftException("The backup couldn’t be made in a way that it can be read again, so none was saved.");
+        throw new GraftException(Phrase.Of("The backup couldn’t be made in a way that it can be read again, so none was saved."));
     }
 
     public static Backup Read(string file)
     {
         try { return Of(StrictJson.Read(Files.Full(file), Longest)); }
-        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException("This isn’t a backup from OmniGraft, or it is damaged. Nothing was changed."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException("The backup couldn’t be opened. Nothing was changed."); }
+        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException(Phrase.Of("This isn’t a backup from OmniGraft, or it is damaged. Nothing was changed.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException(Phrase.Of("The backup couldn’t be opened. Nothing was changed.")); }
     }
 
     /// One that is inside another file of ours. It is checked just the same.
@@ -85,7 +85,7 @@ public static class BackupFile
     public static Backup Of(JsonObject saved, bool isOwn = false)
     {
         try { return Of(StrictJson.Parse(Encoding.UTF8.GetBytes(saved.ToJsonString())), isOwn); }
-        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException("The backup is damaged. Nothing was changed."); }
+        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException(Phrase.Of("The backup is damaged. Nothing was changed.")); }
     }
 
     /// Whether a new backup would say nothing new.
@@ -121,7 +121,7 @@ public static class BackupFile
     internal static Backup Of(JsonElement root, bool isOwn = false)
     {
         if (root.Field("format").Text() != Format || root.Field("version") is not { ValueKind: JsonValueKind.Number } number || !number.TryGetInt32(out var version) || version < 1) throw new FormatException();
-        if (version > Version) throw new GraftException("This backup was made by a newer OmniGraft. Update OmniGraft first, then restore it. Nothing was changed.");
+        if (version > Version) throw new GraftException(Phrase.Of("This backup was made by a newer OmniGraft. Update OmniGraft first, then restore it. Nothing was changed."));
         if (root.Field("settings") is not { ValueKind: JsonValueKind.Object } settings) throw new FormatException();
         List<BackupAccount>? accounts = null;
         if (root.Field("accounts") is { } list)

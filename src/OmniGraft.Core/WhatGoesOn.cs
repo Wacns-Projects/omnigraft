@@ -22,7 +22,7 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
     internal const string OfClaude = "CLAUDE_CODE_RESUME_INTERRUPTED_TURN";
     /// Of Claude Code from 2.1.330 on. Before, it was 7 days.
     private static readonly TimeSpan TasksLast = TimeSpan.FromDays(30);
-    private const string FromConversations = " Continue it from Conversations if you want that.";
+    private static string FromConversations(string text) => $"{text} {Phrase.Of("Continue it from Conversations if you want that.")}";
     /// The terminal takes a moment to open, and the app to load.
     private static readonly TimeSpan Opens = TimeSpan.FromMinutes(2);
 
@@ -34,7 +34,7 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
     {
         var app = chat.Home.Provider;
         var options = optionsOf(chat.Home);
-        if (OptionWords.MayHoldMessage(app, options)) return new(Unasked.Unknown, "The terminal options of this account may hold a message, which would be sent as soon as it opens. Look at them first.");
+        if (OptionWords.MayHoldMessage(app, options)) return new(Unasked.Unknown, Phrase.Of("The terminal options of this account may hold a message, which would be sent as soon as it opens. Look at them first."));
         try
         {
             return app switch
@@ -43,13 +43,13 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
                 Provider.ChatGpt => InCodex(chat, folder, options),
                 Provider.Kimi => InKimi(record),
                 Provider.Grok => InGrok(chat),
-                _ => new(Unasked.Unknown, $"OmniGraft can’t tell whether {Providers.Label(app)} would go on by itself, as opening it can do that."),
+                _ => new(Unasked.Unknown, Phrase.Of($"OmniGraft can’t tell whether {Providers.Label(app)} would go on by itself, as opening it can do that.")),
             };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return Untold(Providers.Label(app)); }
     }
 
-    private static WhatGoesOn Untold(string app) => new(Unasked.Unknown, $"OmniGraft can’t read everything that tells whether {app} would go on by itself with it.{FromConversations}");
+    private static WhatGoesOn Untold(string app) => new(Unasked.Unknown, FromConversations(Phrase.Of($"OmniGraft can’t read everything that tells whether {app} would go on by itself with it.")));
 
     /// False only when it certainly isn't there. File.Exists also says so for one that may not be looked at.
     private static bool MayBeThere(string file)
@@ -80,26 +80,26 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
     }
 
-    private static WhatGoesOn LaterOf(int tasks, string app, string rest) => tasks == 0 ? WhatGoesOn.Nothing
-        : new(Unasked.Later, tasks == 1 ? $"A task was scheduled in it. {app} starts it by itself, without a message from you, {rest}" : $"{tasks} tasks were scheduled in it. {app} starts them by itself, without a message from you, {rest}");
+    private static WhatGoesOn LaterOf(int tasks, string text) => tasks == 0 ? WhatGoesOn.Nothing : new(Unasked.Later, text);
 
-    private static WhatGoesOn MayBeDue(int tasks, string app) => new(Unasked.Unknown, (tasks == 1 ? $"A task was scheduled in it, and its time may have passed. {app} would then start it as soon as it opens, without a message from you."
-        : $"{tasks} tasks were scheduled in it, and the time of one may have passed. {app} would then start it as soon as it opens, without a message from you.") + FromConversations);
+    private static WhatGoesOn MayBeDue(int tasks, string app) => new(Unasked.Unknown, FromConversations(Phrase.Count(tasks, $"A task was scheduled in it, and its time may have passed. {app} would then start it as soon as it opens, without a message from you.",
+        $"{MessageNumbers.Count(tasks):count} tasks were scheduled in it, and the time of one may have passed. {app} would then start it as soon as it opens, without a message from you.")));
 
     // Claude Code
 
     private WhatGoesOn InClaude(Chat chat, FileInfo record, string folder, IReadOnlyList<string> options)
     {
         if (IsSetToGoOn(chat, folder, options) is not { } isSet) return Untold("Claude Code");
-        if (isSet) return new(Unasked.GoesOn, $"Claude Code is set to go on by itself with work that was cut off ({OfClaude}), so this wouldn’t only open it.{FromConversations}");
+        if (isSet) return new(Unasked.GoesOn, FromConversations(Phrase.Of("Claude Code is set to go on by itself with work that was cut off (CLAUDE_CODE_RESUME_INTERRUPTED_TURN), so this wouldn’t only open it.")));
         if (Scan(record, ReadClaude) is not { } its) return Untold("Claude Code");
         // It is there again after resuming. Its end is written in a way that isn't documented.
-        if (its.HasGoal) return new(Unasked.Unknown, $"A goal was set in it with /goal. Claude Code can go on with a goal by itself, and OmniGraft can’t tell whether this one has ended.{FromConversations}");
+        if (its.HasGoal) return new(Unasked.Unknown, FromConversations(Phrase.Of("A goal was set in it with /goal. Claude Code can go on with a goal by itself, and OmniGraft can’t tell whether this one has ended.")));
         // Its documentation only says of the tasks in a session that they wait for their next time. Without a list in it, or with one that isn't known, it may be anything.
         var saved = Path.Combine(folder, ".claude", "scheduled_tasks.json");
         var ofProject = MayBeThere(saved) && (JsonFields.ReadFile(saved) is not { } list || list.Field("tasks") is not { ValueKind: JsonValueKind.Array } all || all.GetArrayLength() > 0);
-        return ofProject ? new(Unasked.Unknown, $"The project has scheduled tasks, which Claude Code can start while a session is open there. OmniGraft can’t tell whether the time of one has passed.{FromConversations}")
-            : LaterOf(its.Tasks, "Claude Code", "at the next time it was set for, unless that has expired.");
+        return ofProject ? new(Unasked.Unknown, FromConversations(Phrase.Of("The project has scheduled tasks, which Claude Code can start while a session is open there. OmniGraft can’t tell whether the time of one has passed.")))
+            : LaterOf(its.Tasks, Phrase.Count(its.Tasks, $"A task was scheduled in it. Claude Code starts it by itself, without a message from you, at the next time it was set for, unless that has expired.",
+                $"{MessageNumbers.Count(its.Tasks):count} tasks were scheduled in it. Claude Code starts them by itself, without a message from you, at the next time it was set for, unless that has expired."));
     }
 
     private Scheduled ReadClaude(Stream stream)
@@ -193,7 +193,7 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
     {
         var home = TokenRecords.Home(chat.Home);
         // One on another PC, or in the cloud, has its own.
-        if (options.Any(o => o is "--remote" or "--cloud" || o.StartsWith("--remote=", StringComparison.Ordinal)) || IsElsewhere(chat.Home, home, folder, options)) return new(Unasked.Unknown, $"Codex is set to keep its goals and queues elsewhere, so OmniGraft can’t tell whether it would go on by itself.{FromConversations}");
+        if (options.Any(o => o is "--remote" or "--cloud" || o.StartsWith("--remote=", StringComparison.Ordinal)) || IsElsewhere(chat.Home, home, folder, options)) return new(Unasked.Unknown, FromConversations(Phrase.Of("Codex is set to keep its goals and queues elsewhere, so OmniGraft can’t tell whether it would go on by itself.")));
         // A newer version can have moved them.
         if (new DirectoryInfo(home).EnumerateFiles("*.sqlite").Any(f => IsNewer(f.Name, "goals_") || IsNewer(f.Name, "queue_"))) return Untold("Codex");
         var saved = Path.Combine(home, "app-server-daemon", "loaded-threads.json");
@@ -209,13 +209,14 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
                 else return Untold("Codex");
             }
         }
-        if (cut.Contains(chat.Id)) return new(Unasked.GoesOn, $"Codex’s server in the background was at work on it, and goes on with it by itself when Codex starts.{FromConversations}");
+        if (cut.Contains(chat.Id)) return new(Unasked.GoesOn, FromConversations(Phrase.Of("Codex’s server in the background was at work on it, and goes on with it by itself when Codex starts.")));
         var (goals, queued) = (GoalsIn(home), QueuedIn(home));
-        if (goals.Contains(chat.Id)) return new(Unasked.GoesOn, $"It has a goal that is still active (/goal), and Codex goes on with it as soon as it opens.{FromConversations}");
-        if (queued.Contains(chat.Id)) return new(Unasked.GoesOn, $"Messages wait in its queue, and Codex sends them as soon as it opens.{FromConversations}");
+        if (goals.Contains(chat.Id)) return new(Unasked.GoesOn, FromConversations(Phrase.Of("It has a goal that is still active (/goal), and Codex goes on with it as soon as it opens.")));
+        if (queued.Contains(chat.Id)) return new(Unasked.GoesOn, FromConversations(Phrase.Of("Messages wait in its queue, and Codex sends them as soon as it opens.")));
         var others = cut.Concat(loaded.Where(l => goals.Contains(l) || queued.Contains(l))).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         return others == 0 ? WhatGoesOn.Nothing
-            : new(Unasked.GoesOn, $"Opening it can start Codex’s server in the background, which then goes on by itself with {(others == 1 ? "another conversation" : $"{others} other conversations")} of this account.{FromConversations}");
+            : new(Unasked.GoesOn, FromConversations(Phrase.Count(others, $"Opening it can start Codex’s server in the background, which then goes on by itself with another conversation of this account.",
+                $"Opening it can start Codex’s server in the background, which then goes on by itself with {MessageNumbers.Count(others):count} other conversations of this account.")));
 
         static bool IsNewer(string file, string list) => file.StartsWith(list, StringComparison.OrdinalIgnoreCase) && !file.Equals(list + "1.sqlite", StringComparison.OrdinalIgnoreCase);
     }
@@ -273,7 +274,8 @@ internal sealed class GoesOnRule(Func<string, string?> variable, Func<Account, I
         if (state.Field("grok_build.Scheduler") is not null && list is not { ValueKind: JsonValueKind.Array }) return Untold("Grok");
         var tasks = list.Items().Where(t => !(t.Field("expiresAt").Date() <= now()) && (t.Field("recurring") is not { ValueKind: JsonValueKind.False } || t.Field("lastFiredAt") is null)).ToList();
         // One whose time has passed starts at once.
-        return tasks.All(t => t.Field("lastFiredAt").Date() is { } last && t.Field("intervalSecs").Number() is > 0 and < 1e9 and var wait && last.AddSeconds(wait) > now() + Opens) ? LaterOf(tasks.Count, "Grok", "when it is due.") : MayBeDue(tasks.Count, "Grok");
+        return tasks.All(t => t.Field("lastFiredAt").Date() is { } last && t.Field("intervalSecs").Number() is > 0 and < 1e9 and var wait && last.AddSeconds(wait) > now() + Opens) ? LaterOf(tasks.Count, Phrase.Count(tasks.Count, $"A task was scheduled in it. Grok starts it by itself, without a message from you, when it is due.",
+                $"{MessageNumbers.Count(tasks.Count):count} tasks were scheduled in it. Grok starts them by itself, without a message from you, when it is due.")) : MayBeDue(tasks.Count, "Grok");
     }
 }
 

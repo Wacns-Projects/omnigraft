@@ -31,7 +31,7 @@ public sealed class WindowsPath : IUserPath
         using var key = Registry.CurrentUser.OpenSubKey(Place);
         if (key?.GetValue(Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not { } value) return null;
         return value is string text ? (text, key.GetValueKind(Name) == RegistryValueKind.ExpandString)
-            : throw new GraftException("Your PATH in Windows isn’t saved as text, so it was left as it is.");
+            : throw new GraftException(Phrase.Of("Your PATH in Windows isn’t saved as text, so it was left as it is."));
     }
 
     public void Write((string Text, bool Expands)? value)

@@ -73,13 +73,13 @@ public static partial class Erase
         foreach (var account in accounts)
             if ((InUse(store, account, accounts, asks) ?? (FolderOf(account) is { } folder ? Trouble(folder, account) : null)) is { } why) blocks.Add(new(account, why));
         foreach (var folder in left)
-            if ((Works(folder, asks) ?? Trouble(folder, null)) is { } trouble) blocks.Add(new(null, $"The folder of a removed account can’t go into the Recycle Bin. {trouble}"));
+            if ((Works(folder, asks) ?? Trouble(folder, null)) is { } trouble) blocks.Add(new(null, $"{Phrase.Of("The folder of a removed account can’t go into the Recycle Bin.")} {trouble}"));
         List<OwnPart> own = [];
         try { if (Directory.Exists(store.Root)) own = Own(store); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { blocks.Add(new(null, $"OmniGraft’s own files can’t be listed. {e.Message}")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { blocks.Add(new(null, $"{Phrase.Of("OmniGraft’s own files can’t be listed.")} {e.Message}")); }
         var earlier = new DirectoryInfo(Path.Combine(store.Root, Aside));
-        if (earlier.Exists && IsHeld(earlier.FullName)) blocks.Add(new(null, $"A program is using “{Aside}”. Close it first."));
-        if (OwnTrouble(own, asks) is { } its) blocks.Add(new(null, $"OmniGraft’s own files can’t go into the Recycle Bin. {its}"));
+        if (earlier.Exists && IsHeld(earlier.FullName)) blocks.Add(new(null, Phrase.Of($"A program is using “{earlier.Name}”. Close it first.")));
+        if (OwnTrouble(own, asks) is { } its) blocks.Add(new(null, $"{Phrase.Of("OmniGraft’s own files can’t go into the Recycle Bin.")} {its}"));
         var (others, bytes) = (new List<HomeFiles>(), 0L);
         try
         {
@@ -90,7 +90,7 @@ public static partial class Erase
             bytes = goes.Sum(g => g.Bytes);
             if (goes.Count > 0 && new BinWatch(asks.Room).NoRoom(goes) is { } full) blocks.Add(new(null, full));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { blocks.Add(new(null, $"OmniGraft can’t tell how much there is. {e.Message}")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { blocks.Add(new(null, $"{Phrase.Of("OmniGraft can’t tell how much there is.")} {e.Message}")); }
         return new(accounts, left.Count, own.Where(o => o.Item.Name.ToLowerInvariant() is "kept" or "deleted" or "exports").SelectMany(o => o.Takes).Sum(t => Count(t.Item))
             + new[] { "kept", "deleted", "exports" }.Select(n => new DirectoryInfo(Path.Combine(earlier.FullName, n))).Where(d => d.Exists).Sum(Count), blocks)
             { OnlyListed = [.. accounts.Where(a => store.OwnFolderOf(a) is null)], Left = left, Others = others, Bytes = bytes, Stays = own.Sum(o => o.Stays.Count),
@@ -100,13 +100,13 @@ public static partial class Erase
         static IEnumerable<string> NamesIn((FileSystemInfo Item, string To) taken) => taken.Item is DirectoryInfo folder ? folder.EnumerateFiles().Select(f => Path.Combine(folder.Name, f.Name)) : [Path.Combine("speech", taken.Item.Name)];
 
         string? FolderOf(Account account) => store.OwnFolderOf(account) is { } folder && Directory.Exists(folder) ? folder : null;
-        string? Trouble(string folder, Account? without) => store.WhyNotRecycled(folder, without) ?? (IsHeld(folder) ? "A program has something in its folder open, such as a terminal. Close it first." : asks.Bin(folder));
+        string? Trouble(string folder, Account? without) => store.WhyNotRecycled(folder, without) ?? (IsHeld(folder) ? Phrase.Of("A program has something in its folder open, such as a terminal. Close it first.") : asks.Bin(folder));
     }
 
     internal static string? Works(string folder, Asks asks)
     {
         try { return asks.Works(folder); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { return "Windows doesn’t say whether a command runs in it. Try again in a moment."; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { return Phrase.Of("Windows doesn’t say whether a command runs in it. Try again in a moment."); }
     }
 
     /// Why an account can't go now, as somebody works with it.
@@ -116,11 +116,11 @@ public static partial class Erase
         var all = accounts.Prepend(Account.Default(Provider.Claude)).ToList();
         try
         {
-            if (AccountStore.IsOpen(account) || asks.Runs(account)) return "It is open. Quit it first.";
-            if (ChatResume.UserOf(account, all) is not null) return "One of its conversations is open in Claude Code. Close it first.";
-            if (ChatResume.UserOf(account, all, isUnclear: true) is not null) return "One of its conversations may be open in Claude Code. Close Claude Code first.";
+            if (AccountStore.IsOpen(account) || asks.Runs(account)) return Phrase.Of("It is open. Quit it first.");
+            if (ChatResume.UserOf(account, all) is not null) return Phrase.Of("One of its conversations is open in Claude Code. Close it first.");
+            if (ChatResume.UserOf(account, all, isUnclear: true) is not null) return Phrase.Of("One of its conversations may be open in Claude Code. Close Claude Code first.");
         }
-        catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException or InvalidOperationException) { return "Windows doesn’t say whether it is open. Try again in a moment."; }
+        catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException or InvalidOperationException) { return Phrase.Of("Windows doesn’t say whether it is open. Try again in a moment."); }
         return store.OwnFolderOf(account) is { } folder ? Works(folder, asks) : null;
     }
 
@@ -135,9 +135,9 @@ public static partial class Erase
                 {
                     var longer = to.Length + 1 + item.Name.Length - item.FullName.Length;
                     if (item is DirectoryInfo && AccountStore.LinksIn(item.FullName, Files.Real(item.FullName), longer).Count > 0) continue;
-                    if (item.FullName.Length + longer > RecycleBin.Longest) return $"The path of {item.Name} is too long for the bin.";
+                    if (item.FullName.Length + longer > RecycleBin.Longest) return Phrase.Of($"The path of {item.Name} is too long for the bin.");
                     // OmniGraft itself can hold a model for dictation, and ends before these go.
-                    if (part.Item.Name != "speech" && IsHeld(item.FullName)) return $"A program is using {part.Item.Name}. Close it first.";
+                    if (part.Item.Name != "speech" && IsHeld(item.FullName)) return Phrase.Of($"A program is using {part.Item.Name}. Close it first.");
                 }
                 if (asks.Bin(part.Item.FullName) is { } why) return $"{part.Item.Name}: {why}";
             }
@@ -177,7 +177,7 @@ public static partial class Erase
         IReadOnlyList<string> Go()
         {
             // Whoever lost the list for a moment must not lose the folders in it.
-            if (store.Saved().Count > 0) throw new GraftException("There are still accounts in the list, so nothing more was erased.");
+            if (store.Saved().Count > 0) throw new GraftException(Phrase.Of("There are still accounts in the list, so nothing more was erased."));
             Directory.CreateDirectory(aside);
             var moved = new List<(string From, string To)>();
             var stays = new List<string>();
@@ -200,7 +200,7 @@ public static partial class Erase
             {
                 foreach (var (from, to) in Enumerable.Reverse(moved))
                     PutBack(to, from);
-                throw new GraftException($"OmniGraft’s own files couldn’t be put into the Recycle Bin, so they stay. What was erased before is in there. {e.Message}");
+                throw new GraftException($"{Phrase.Of("OmniGraft’s own files couldn’t be put into the Recycle Bin, so they stay. What was erased before is in there.")} {e.Message}");
             }
             foreach (var folder in Enum.GetValues<Provider>().Select(p => Path.Combine(store.Root, "profiles", Providers.Key(p))).Append(Path.Combine(store.Root, "profiles")))
                 if (Directory.Exists(folder) && !Files.IsLink(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);

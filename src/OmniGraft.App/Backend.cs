@@ -487,9 +487,9 @@ internal sealed partial class LiveBackend : IBackend
     {
         using var dot = state is null ? null : TrayPicture.Dot(state == AgentState.Waiting);
         // Windows keeps a copy.
-        return TaskbarBadge.Set(window, dot?.Handle ?? 0, state == AgentState.Waiting ? "An agent waits for you" : "An agent has finished");
+        return TaskbarBadge.Set(window, dot?.Handle ?? 0, Phrase.Of(state == AgentState.Waiting ? "An agent waits for you" : "An agent has finished"));
     }
-    public IDisposable KeepAwake() => new PowerRequest("OmniGraft keeps the PC awake, as chosen on its Agents page");
+    public IDisposable KeepAwake() => new PowerRequest(Phrase.Of("OmniGraft keeps the PC awake, as chosen on its Agents page"));
 
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) => AccountFile.Look(store, file, password);
     public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere) => AccountFile.Add(store, offers, onlyHere);
@@ -513,9 +513,9 @@ internal sealed partial class LiveBackend : IBackend
     public void Remove(Account account, bool deleteFiles)
     {
         if (!account.LimitsOnly && Running.Find(account) is not null)
-            throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
+            throw new GraftException(Phrase.Of($"“{account.Name}” is open. Close it first, then remove it."));
         // Forgotten, nobody could stop it any more.
-        Pages.RefuseIfOn(account, "Stop it first, then remove the account.");
+        Pages.RefuseIfOn(account, Phrase.Of("Stop it first, then remove the account."));
         store.Remove(account, deleteFiles);
         // They are a part of its history too.
         if (!deleteFiles) return;
@@ -552,7 +552,7 @@ internal sealed partial class LiveBackend : IBackend
     /// Always in the Command Prompt: OmniGraft has to wait for its end, and Windows Terminal doesn't say when that is.
     public async Task UpdateCommandAsync(CommandCopy copy)
     {
-        using var terminal = Process.Start(Commands.Updating(copy, CommandPath)) ?? throw new GraftException("The terminal didn’t open.");
+        using var terminal = Process.Start(Commands.Updating(copy, CommandPath)) ?? throw new GraftException(Phrase.Of("The terminal didn’t open."));
         await terminal.WaitForExitAsync();
     }
 
@@ -560,8 +560,8 @@ internal sealed partial class LiveBackend : IBackend
     {
         account.RefuseIfOnlyRead();
         var tool = CommandTool.Find(AppContext.BaseDirectory, Environment.GetEnvironmentVariable("PATH") ?? "")
-            ?? throw new GraftException("The omnigraft command isn't installed, so a terminal can't be opened as this account. " +
-                                        "Put omnigraft.exe in a folder on your PATH and try again.");
+            ?? throw new GraftException(Phrase.Of("The omnigraft command isn't installed, so a terminal can't be opened as this account.") + " " +
+                                        Phrase.Of("Put omnigraft.exe in a folder on your PATH and try again."));
         Apps.Cli(account.Provider);
         return tool;
     }
@@ -590,13 +590,13 @@ internal sealed partial class LiveBackend : IBackend
     public void RecycleLeft(string folder) => store.RecycleLeft(folder);
     public void ShowLeftFolder(string folder)
     {
-        if (!Directory.Exists(folder)) throw new GraftException($"{folder} is missing.");
+        if (!Directory.Exists(folder)) throw new GraftException(Phrase.Of($"{folder} is missing."));
         using var process = Process.Start(new ProcessStartInfo("explorer.exe") { ArgumentList = { folder } });
     }
 
     public StatusLineSetup? StatusLineOf(Account account)
     {
-        if (!File.Exists(HookProgram)) throw new GraftException("The omnigraft command is missing from OmniGraft’s folder. Install OmniGraft again.");
+        if (!File.Exists(HookProgram)) throw new GraftException(Phrase.Of("The omnigraft command is missing from OmniGraft’s folder. Install OmniGraft again."));
         TokenChoices? choices = null;
         try { choices = TokenChoices.Load(store.Root); } catch (GraftException) { }
         return StatusLineSetup.Of(account, HookProgram, choices ?? new(), StatusLineSetup.FindGitBash(), DateTimeOffset.UtcNow);
@@ -605,7 +605,7 @@ internal sealed partial class LiveBackend : IBackend
     {
         var file = StatusLineSetup.FileOf(account)!;
         var folder = Path.GetDirectoryName(file)!;
-        if (!Directory.Exists(folder)) throw new GraftException($"The folder isn’t there yet. Start {Apps.CliName(account.Provider)} once as this account, which makes it.");
+        if (!Directory.Exists(folder)) throw new GraftException(Phrase.Of($"The folder isn’t there yet. Start {Apps.CliName(account.Provider)} once as this account, which makes it."));
         // Explorer has rules of its own for quotes.
         using var process = Process.Start(new ProcessStartInfo("explorer.exe", File.Exists(file) ? $"/select,\"{file}\"" : $"\"{folder}\""));
     }
@@ -729,7 +729,7 @@ internal static class CommandTool
     /// Only plain words, which mean the same to every terminal.
     private static string Plain(params string[] words) =>
         words.All(w => w.Length > 0 && w.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')) ? string.Join(' ', words)
-            : throw new GraftException("The name of this account can’t be used in a command.");
+            : throw new GraftException(Phrase.Of("The name of this account can’t be used in a command."));
 
     private static string Quoted(string text) => Commands.Quoted(text);
 
@@ -756,9 +756,9 @@ internal static class Problem
     private static string Words(Exception e, string fallback) => e switch
     {
         GraftException => HiddenNames.Said(e.Message, fallback),
-        UnauthorizedAccessException => fallback + " Windows denied access to a file it needs.",
-        Win32Exception windows => $"{fallback} Windows said: {Files.Reason(windows)}",
-        IOException => HiddenNames.Said(e.Message, "") is { Length: > 0 } said ? $"{fallback} Windows said: {said}" : fallback,
+        UnauthorizedAccessException => $"{fallback} {Phrase.Of("Windows denied access to a file it needs.")}",
+        Win32Exception windows => $"{fallback} {Phrase.Of($"Windows said: {Files.Reason(windows)}")}",
+        IOException => HiddenNames.Said(e.Message, "") is { Length: > 0 } said ? $"{fallback} {Phrase.Of($"Windows said: {said}")}" : fallback,
         _ => fallback,
     };
 }

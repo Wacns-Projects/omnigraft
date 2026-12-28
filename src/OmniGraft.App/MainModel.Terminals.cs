@@ -39,13 +39,13 @@ internal sealed partial class MainModel
             if (turn != choices) return;
             var offered = found.Select(t => new Choice<string>(t.Key, t.Name)).ToList();
             var isGone = found.All(t => t.Key != chosen);
-            if (isGone) offered.Add(new(chosen, Terminals.NameOf(chosen) + " (not found)"));
+            if (isGone) offered.Add(new(chosen, Phrase.Of($"{Terminals.NameOf(chosen)} (not found)")));
             if (!offered.SequenceEqual(TerminalChoices)) { TerminalChoices = offered; Changed(nameof(TerminalChoices)); }
             terminal = chosen;
             Changed(nameof(Terminal));
-            SayTerminal(() => isGone ? $"{Terminals.NameOf(chosen)} isn’t on this PC any more, so no terminal opens until you choose another one." : "");
+            SayTerminal(() => isGone ? Phrase.Of($"{Terminals.NameOf(chosen)} isn’t on this PC any more, so no terminal opens until you choose another one.") : "");
         }
-        catch (Exception e) { SayTerminal(() => Problem.Describe(e, "The terminals couldn’t be looked up.")); }
+        catch (Exception e) { SayTerminal(() => Problem.Describe(e, Phrase.Of("The terminals couldn’t be looked up."))); }
     }
 
     private async Task ChooseTerminalAsync(string key)
@@ -57,14 +57,14 @@ internal sealed partial class MainModel
         await LookForTerminalsAsync();
         if (turn != choices) return;
         // Also when what is shown is the old one again.
-        if (problem is not null) SayTerminal(() => HiddenNames.Said(problem, "The terminal couldn’t be saved."), saysAgain: false);
+        if (problem is not null) SayTerminal(() => HiddenNames.Said(problem, Phrase.Of("The terminal couldn’t be saved.")), saysAgain: false);
     }
 
     private async Task<string?> SaveTerminalAsync(Task before, string key)
     {
         await before;
         try { await Task.Run(() => backend.Terminal = key); return null; }
-        catch (Exception e) { return Problem.Describe(e, "The choice couldn’t be saved."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The choice couldn’t be saved.")); }
     }
 
     /// Returns what is wrong, or nothing. Both are said beside the account.
@@ -72,8 +72,9 @@ internal sealed partial class MainModel
     {
         string? problem = null;
         try { RefuseWhileErasing(row.Account); await Task.Run(() => backend.OpenTerminal(row.Account, folder)); }
-        catch (Exception e) { problem = Problem.Describe(e, "The terminal couldn’t be opened."); }
-        (row.Opened, row.OpenedAt) = (problem ?? "Opened a terminal.", now());
+        catch (Exception e) { problem = Problem.Describe(e, Phrase.Of("The terminal couldn’t be opened.")); }
+        if (problem is null) row.SayOpened(() => Phrase.Of("Opened a terminal.")); else row.Opened = problem;
+        row.OpenedAt = now();
         return problem;
     }
 
@@ -84,7 +85,7 @@ internal sealed partial class MainModel
     public async Task<string?> ForgetTerminalFoldersAsync()
     {
         try { await Task.Run(backend.ForgetTerminalFolders); return null; }
-        catch (Exception e) { return Problem.Describe(e, "The folders couldn’t be forgotten."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The folders couldn’t be forgotten.")); }
     }
 
     public Task<string?> FolderProblemAsync(string folder) => Task.Run(() => backend.FolderProblem(folder));
@@ -94,6 +95,6 @@ internal sealed partial class MainModel
     public async Task<string?> SaveStartAsync(AccountRow row, AccountStart start)
     {
         try { await Task.Run(() => backend.SaveStart(row.Account, start)); return null; }
-        catch (Exception e) { return Problem.Describe(e, "The options couldn’t be saved."); }
+        catch (Exception e) { return Problem.Describe(e, Phrase.Of("The options couldn’t be saved.")); }
     }
 }

@@ -9,7 +9,7 @@ internal sealed class SecretRecord(Chat chat, Chat main, SecretMarks marks, Secr
 {
     // What a find is in that isn't shown in the conversation. The place is then the nearest one that is.
     internal const string OfHelper = "helper agent", Loose = "file beside the conversations";
-    private const string Attached = "attached file", LongOutput = "long output", Damaged = "damaged part", NotShown = "saved with the conversation, but not shown";
+    internal const string Attached = "attached file", LongOutput = "long output", Damaged = "damaged part", NotShown = "saved with the conversation, but not shown";
     private const int LongestTail = 16 << 20, LongestFile = 64 << 20;
     /// The folders in which the apps keep what a command printed.
     private static readonly string[] Outputs = ["tool-results", "tasks", "terminal", "mcp", "steps"];

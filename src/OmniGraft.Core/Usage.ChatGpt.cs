@@ -25,7 +25,7 @@ public static partial class Usage
         TimeSpan? timeToFinish = null, Account? user = null) =>
         WithCommandAsync(start, timeout, "ChatGPT", async (process, stop) =>
         {
-            var ask = await GreetAsync(process, null, "The ChatGPT command stopped before it reported usage. Update it, then try again.", stop);
+            var ask = await GreetAsync(process, null, Phrase.Of("The ChatGPT command stopped before it reported usage. Update it, then try again."), stop);
             return ParseCodex(await ask("account/rateLimits/read", new { }));
         }, cancel, timeToFinish, user: user);
 
@@ -79,7 +79,7 @@ public static partial class Usage
 
         Task<T> RunAsync(string[] more) => WithCommandAsync(start(more), timeout, "Codex", async (process, stop) =>
         {
-            var ask = await GreetAsync(process, refused, "The Codex command stopped early. Update it, then try again.", stop, tries);
+            var ask = await GreetAsync(process, refused, Phrase.Of("The Codex command stopped early. Update it, then try again."), stop, tries);
             greeted = true;
             return await use(ask);
         }, default, TimeSpan.FromSeconds(15), "answer", e => errors = e, user, untilItEnds: true);
@@ -111,11 +111,22 @@ public static partial class Usage
             || message.Field("id").Number() != id) return null;
         return message.Field("result")
             // The server's own words may name the account.
-            ?? throw new GraftException(refused ?? "ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key.");
+            ?? throw new GraftException(refused ?? Phrase.Of("ChatGPT couldn't report usage. Check that this account is signed in with a ChatGPT plan, not an API key."));
     }
 
     /// The name of the limit in money that a workspace sets for a person.
     internal const string PersonalSpending = "Personal spending";
+
+    /// Why the service stopped the account. English, as it is saved and an assistant gets it too.
+    private const string NoCredits = "The workspace has no credits left.", WorkspaceSpent = "The workspace has reached its spending limit.", Spent = "The spending limit has been reached.";
+    /// The same for a person.
+    public static string Said(string stopped) => stopped switch
+    {
+        NoCredits => Phrase.Of("The workspace has no credits left."),
+        WorkspaceSpent => Phrase.Of("The workspace has reached its spending limit."),
+        Spent => Phrase.Of("The spending limit has been reached."),
+        _ => stopped,
+    };
 
     internal static UsageReport ParseCodex(JsonElement result)
     {
@@ -140,11 +151,11 @@ public static partial class Usage
             SavedCount = result.Field("rateLimitResetCredits").Field("availableCount").Number() is >= 0 and <= 1000 and var count ? (int)count : null,
             Stopped = limits.Field("rateLimitReachedType").Text() switch
             {
-                "workspace_owner_credits_depleted" or "workspace_member_credits_depleted" => "The workspace has no credits left.",
-                "workspace_owner_usage_limit_reached" or "workspace_member_usage_limit_reached" => "The workspace has reached its spending limit.",
-                _ => limits.Field("spendControlReached") is { ValueKind: JsonValueKind.True } ? "The spending limit has been reached." : null,
+                "workspace_owner_credits_depleted" or "workspace_member_credits_depleted" => NoCredits,
+                "workspace_owner_usage_limit_reached" or "workspace_member_usage_limit_reached" => WorkspaceSpent,
+                _ => limits.Field("spendControlReached") is { ValueKind: JsonValueKind.True } ? Spent : null,
             },
-        } : throw new GraftException("ChatGPT didn't report any limits for this account.");
+        } : throw new GraftException(Phrase.Of("ChatGPT didn't report any limits for this account."));
     }
 
     private static IEnumerable<Limit> CodexWindows(JsonElement? limits, string? of)

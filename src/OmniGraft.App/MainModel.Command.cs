@@ -23,8 +23,12 @@ internal sealed partial class MainModel
                 _ => new(false, "The open OmniGraft is another version and doesn't know this. Quit it, open it again and try once more."),
             };
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { return new(false, HiddenNames.Said(Problem.Describe(e, "That didn't work."), "That didn't work.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return No(InEnglish(e, "That didn't work.")); }
     }
+
+    /// What went wrong is worded in the language of the window. The command stays English, and says less then.
+    private static string InEnglish(Exception e, string fallback) =>
+        Problem.Describe(e, fallback) is var said && Phrase.Book is null ? HiddenNames.Said(said, fallback) : fallback;
 
     private AppAnswer SetForCommand(Setting its, SettingValue value)
     {
@@ -79,7 +83,8 @@ internal sealed partial class MainModel
         if (await StillBusyAsync() is { } busy) return No(busy);
         if (newVersion != version)
         {
-            TakeAnswer(await AskForUpdateAsync());
+            try { TakeAnswer(await AskForUpdateAsync()); }
+            catch (Exception e) when (Phrase.Book is not null && e is not OutOfMemoryException) { return No(InEnglish(e, "The open OmniGraft couldn't check for updates. Try again later.")); }
             UpdateStateChanged();
             if (newVersion != version) return No(newVersion is null ? $"The open OmniGraft is already {VersionNumber}, and nothing newer is out." : $"OmniGraft {newVersion} is out by now. Run it again for that one.");
         }
@@ -103,7 +108,8 @@ internal sealed partial class MainModel
         // The person agreed to this version only.
         if (newVersion != version || IsSkipped(version))
         {
-            SayUpdate($"OmniGraft {version} wasn’t installed, as was asked for in a terminal: {(newVersion is { } next && next != version ? $"{next} is out by now." : "it isn’t offered any more.")}", true);
+            SayUpdate(newVersion is { } next && next != version ? Phrase.Of($"OmniGraft {version} wasn’t installed, as was asked for in a terminal: {next} is out by now.")
+                : Phrase.Of($"OmniGraft {version} wasn’t installed, as was asked for in a terminal: it isn’t offered any more."), true);
             return;
         }
         await UpdateAsync(null, gently: true);
@@ -115,9 +121,17 @@ internal sealed partial class MainModel
     internal static TimeSpan ForWork { get; set; } = TimeSpan.FromSeconds(15);
 
     /// What a restart would take from the person, who may not see OmniGraft now. Null when there is nothing.
-    private string? WhyBusy() =>
-        IsAtWork ? "OmniGraft is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message, a backup, a web page of Kimi or keeping the PC awake. Finish that first, or install the update in its window."
-        : HasDialog() ? "A dialog or another window of OmniGraft is open, which a restart would close. Close it first, or install the update in the main window." : null;
+    private string? WhyBusy() => IsAtWork ? WorkGoesOn : HasDialog() ? DialogIsOpen : null;
+
+    // For the command, and so never in another language. SaidBusy has what the window shows.
+    private const string WorkGoesOn = "OmniGraft is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message, a backup, a web page of Kimi or keeping the PC awake. Finish that first, or install the update in its window.";
+    private const string DialogIsOpen = "A dialog or another window of OmniGraft is open, which a restart would close. Close it first, or install the update in the main window.";
+    private static string SaidBusy(string why) => why switch
+    {
+        WorkGoesOn => Phrase.Of("OmniGraft is in the middle of something that a restart would cut off, such as a sign-in, a dictation, a message, a backup, a web page of Kimi or keeping the PC awake. Finish that first, or install the update in its window."),
+        DialogIsOpen => Phrase.Of("A dialog or another window of OmniGraft is open, which a restart would close. Close it first, or install the update in the main window."),
+        _ => why,
+    };
 
     private async Task<string?> StillBusyAsync()
     {

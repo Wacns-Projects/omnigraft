@@ -8,8 +8,8 @@ namespace OmniGraft.App;
 internal sealed record FolderLine(string Folder, string? Problem, string? TiedTo = null)
 {
     public string Name => Path.GetFileName(Path.TrimEndingDirectorySeparator(Folder)) is { Length: > 0 } name ? name : Folder;
-    public string Under => Problem ?? (TiedTo is null ? Folder : $"{Folder}, tied to “{TiedTo}”");
-    public string Spoken => $"Open a terminal in {Folder}" + (Problem is null ? "" : ". " + Problem) + (TiedTo is null ? "" : $". It is tied to “{TiedTo}”");
+    public string Under => Problem ?? (TiedTo is null ? Phrase.Apart(Folder) : Phrase.Of($"{Folder}, tied to “{TiedTo}”"));
+    public string Spoken => Phrase.Of($"Open a terminal in {Folder}") + (Problem is null ? "" : ". " + Problem) + (TiedTo is null ? "" : ". " + Phrase.Of($"It is tied to “{TiedTo}”"));
 }
 
 /// <summary>Opens a terminal as an account in a folder for this time.</summary>
@@ -23,8 +23,9 @@ internal partial class TerminalFolderDialog : Window
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
-        Title = $"Open a terminal as {row.FullName}";
+        Title = Phrase.Of($"Open a terminal as {row.FullName}");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(440 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -44,7 +45,7 @@ internal partial class TerminalFolderDialog : Window
             IReadOnlyDictionary<string, string> others = new Dictionary<string, string>();
             try { (own, others) = await model.TiedFoldersAsync(row, [.. last.Select(l => l.Folder)]); }
             // The last folders can still be used without that.
-            catch (Exception e) { Fail(Problem.Describe(e, "The project folders couldn’t be read.")); }
+            catch (Exception e) { Fail(Problem.Describe(e, Phrase.Of("The project folders couldn’t be read."))); }
             TiedList.ItemsSource = own.Select(l => new FolderLine(l.Folder, l.Problem)).ToList();
             Tied.Visibility = own.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Once is enough.
@@ -53,9 +54,10 @@ internal partial class TerminalFolderDialog : Window
             Heading.Visibility = last.Count > 0 || own.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             ListCard.Visibility = ForgetButton.Visibility = last.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             None.Visibility = last.Count > 0 || own.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            Usual.Text = $"“Open terminal as this account” always uses {(usual.Length > 0 ? usual : "your own user folder")}. You can change that under Terminal options.";
+            Usual.Text = usual.Length > 0 ? Phrase.Of($"“Open terminal as this account” always uses {usual}. You can change that under Terminal options.")
+                : Phrase.Of("“Open terminal as this account” always uses your own user folder. You can change that under Terminal options.");
         }
-        catch (Exception e) { Fail(Problem.Describe(e, "The last folders couldn’t be read.")); }
+        catch (Exception e) { Fail(Problem.Describe(e, Phrase.Of("The last folders couldn’t be read."))); }
     }
 
     private async void OpenLast(object sender, RoutedEventArgs e) => await OpenAsync(((FolderLine)((FrameworkElement)sender).DataContext).Folder);
@@ -63,7 +65,7 @@ internal partial class TerminalFolderDialog : Window
     private async void Browse(object sender, RoutedEventArgs e)
     {
         if (isBusy) return;
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which the terminal starts" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose the folder in which the terminal starts") };
         // Its window must not close under it when names are hidden.
         isBusy = true;
         bool isChosen;

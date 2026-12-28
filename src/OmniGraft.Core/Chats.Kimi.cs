@@ -98,14 +98,14 @@ internal sealed partial class KimiChats : ChatReader
             case "context.apply_compaction":
                 turns.Forget();
                 var summary = line.Field("summary") ?? line.Field("contextSummary");
-                return [New(StepKind.Note, ChatStep.Shortened, summary.Text() ?? string.Join("\n", Texts(summary.Field("content"))))];
+                return [New(StepKind.Note, () => ChatStep.Shortened, summary.Text() ?? string.Join("\n", Texts(summary.Field("content"))))];
             case "context.clear":
                 turns.Forget();
-                return [New(StepKind.Note, "Cleared", "")];
+                return [New(StepKind.Note, () => Phrase.Of("Cleared", "a step"), "")];
             case "context.undo": return [turns.BackTo(line.Field("count").Number() is >= 1 and var count ? turns.Places - count : -1)];
-            case "turn.ended" when line.Field("reason").Text() == "cancelled": return [New(StepKind.Note, "Interrupted", "")];
-            case "turn.ended" when line.Field("reason").Text() == "failed": return [New(StepKind.Note, "Error", CodexChats.Whole(line.Field("error").Field("message"))) with { Failed = true }];
-            case "subagent.spawned": return [New(StepKind.Note, "Helper agent", (line.Field("description") ?? line.Field("subagentName")).Text() ?? "", line.Field("subagentId").Text() ?? "")];
+            case "turn.ended" when line.Field("reason").Text() == "cancelled": return [New(StepKind.Note, () => Phrase.Of("Interrupted", "a step"), "")];
+            case "turn.ended" when line.Field("reason").Text() == "failed": return [New(StepKind.Note, () => Phrase.Of("Error", "a step"), CodexChats.Whole(line.Field("error").Field("message"))) with { Failed = true }];
+            case "subagent.spawned": return [New(StepKind.Note, () => Phrase.Of("Helper agent"), (line.Field("description") ?? line.Field("subagentName")).Text() ?? "", line.Field("subagentId").Text() ?? "")];
             default: return [];
         }
     }
@@ -129,9 +129,9 @@ internal sealed partial class KimiChats : ChatReader
                 {
                     // A helper gets its task as from the app.
                     null or "user" or "system_trigger" when origin.Field("name").Text() is null or "subagent" => Pictures(content).Select(_ => New(StepKind.Picture, "", "") with { IsSent = true }).Concat(Typed(content, origin).Select(t => New(StepKind.Prompt, "", t))),
-                    "shell_command" => Texts(content).Select(t => origin.Field("phase").Text() == "input" ? New(StepKind.Note, ChatStep.Typed, Unwrapped(t))
+                    "shell_command" => Texts(content).Select(t => origin.Field("phase").Text() == "input" ? New(StepKind.Note, () => ChatStep.Typed, Unwrapped(t))
                         : New(StepKind.Result, "", Unwrapped(t)) with { Failed = origin.Field("isError") is { ValueKind: JsonValueKind.True } }),
-                    "task" => Texts(content).Select(t => New(StepKind.Note, "Background task", t)),
+                    "task" => Texts(content).Select(t => New(StepKind.Note, () => Phrase.Of("Background task"), t)),
                     _ => [],
                 };
             case "assistant":
@@ -141,7 +141,7 @@ internal sealed partial class KimiChats : ChatReader
         }
     }
 
-    private static string Command(JsonElement? its, string plugin, string kind) => $"/{plugin}{its.Field(kind + "Name").Text()} {its.Field(kind + "Args").Text()?.Trim()}".TrimEnd();
+    private static string Command(JsonElement? its, string plugin, string kind) => $"/{plugin}{its.Field($"{kind}Name").Text()} {its.Field($"{kind}Args").Text()?.Trim()}".TrimEnd();
 
     /// The text of the skill comes first, and then what was sent with it.
     private static string WithSkill(JsonElement? content, string command)
@@ -256,4 +256,5 @@ internal sealed partial class KimiChats : ChatReader
     }
 
     private static ChatStep New(StepKind kind, string name, string text, string call = "") => ChatSessions.New(kind, name, text, call);
+    private static ChatStep New(StepKind kind, Func<string> name, string text, string call = "") => ChatSessions.New(kind, name, text, call);
 }

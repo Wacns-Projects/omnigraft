@@ -12,7 +12,7 @@ namespace OmniGraft.Core;
 /// <summary>Reads an account's usage limits from the service that sets them.</summary>
 public static partial class Usage
 {
-    public static string NotYet(Provider app) => $"OmniGraft can't read the limits of {Providers.Label(app)} yet.";
+    public static string NotYet(Provider app) => Phrase.Of($"OmniGraft can't read the limits of {Providers.Label(app)} yet.");
 
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
     // A login being renewed is lost if the command is stopped before it saves the new one.
@@ -24,7 +24,7 @@ public static partial class Usage
 
     /// Throws GraftException with a message for the person when it can't be read, and TooSoonException when it mustn't be yet.
     /// Of all the entries, those signed in to the same ChatGPT account share its minute, and any of them can be used to read it.
-    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => EraseWork.IsUnderWay(gate.Root) ? throw new GraftException("OmniGraft is erasing its data, so no usage is read now. If it isn’t, quit OmniGraft and open it again.") : ReadOnlineAsync(account, gate, ClaudeHttp, cancel, all,
+    public static Task<UsageReport> ReadAsync(Account account, ReadGate gate, IReadOnlyList<Account> all, CancellationToken cancel = default) => EraseWork.IsUnderWay(gate.Root) ? throw new GraftException(Phrase.Of("OmniGraft is erasing its data, so no usage is read now. If it isn’t, quit OmniGraft and open it again.")) : ReadOnlineAsync(account, gate, ClaudeHttp, cancel, all,
         isOff: a => new AccountStore(gate.Root).All().Any(now => now.Paused && now.Provider == a.Provider && (a.IsDefault ? now.IsDefault : !now.IsDefault && Files.Same(now.DataDir!, a.DataDir!))));
 
     /// Also asked before the command of an app, which connects by itself.
@@ -41,12 +41,12 @@ public static partial class Usage
         if (account.LimitsOnly)
         {
             // The other apps' commands could write in the folder.
-            if (account.Provider != Provider.Claude) throw new GraftException("Only Claude sign-ins can be shown from other folders.");
-            if (TokenPlaces.IsGone(account)) throw new GraftException($"{account.HomeDir} can't be found now.");
+            if (account.Provider != Provider.Claude) throw new GraftException(Phrase.Of("Only Claude sign-ins can be shown from other folders."));
+            if (TokenPlaces.IsGone(account)) throw new GraftException(Phrase.Of($"{account.HomeDir} can't be found now."));
         }
         var saved = SignIn.Read(account);
         if (saved.SignedIn == false)
-            throw account.LimitsOnly ? new GraftException("There is no Claude sign-in in this folder now. Sign in with the tool it belongs to.") : new GraftException("Not signed in yet. Open this account and sign in once.");
+            throw account.LimitsOnly ? new GraftException(Phrase.Of("There is no Claude sign-in in this folder now. Sign in with the tool it belongs to.")) : new GraftException(Phrase.Of("Not signed in yet. Open this account and sign in once."));
         var whose = saved.Allowance;
         List<Account> same = [];
         if (whose is not null && all is not null)
@@ -57,7 +57,7 @@ public static partial class Usage
         }
         // Its checks may have been turned off since the list was read, because its login is on another PC now. After this line nobody can move it.
         using var use = LoginUse.Share(account);
-        if (!account.Paused && isOff?.Invoke(account) == true) throw new GraftException("Usage checks are off for this account.");
+        if (!account.Paused && isOff?.Invoke(account) == true) throw new GraftException(Phrase.Of("Usage checks are off for this account."));
         // Called last, so that a login or a command that can't be used doesn't cost the minute.
         string? signIn = null;
         void Take(string? hash) => gate.Take(account, whose, same, signIn = hash);
@@ -110,6 +110,15 @@ public static partial class Usage
         return Launcher.StartInfo(plan);
     }
 
+    /// What a command was to do is known to the code by these words.
+    private static string TooLong(string app, string aim) => aim switch
+    {
+        "sign in" => Phrase.Of($"{app} took too long to sign in. Try again in a moment."),
+        "answer" => Phrase.Of($"{app} took too long to answer. Try again in a moment."),
+        "take the message" => Phrase.Of($"{app} took too long to take the message. Try again in a moment."),
+        _ => Phrase.Of($"{app} took too long to report usage. Try again in a moment."),
+    };
+
     /// Starts a command with no window, hands it to the caller, and always ends it, if need be after returning.
     private static async Task<T> WithCommandAsync<T>(ProcessStartInfo start, TimeSpan timeout, string app,
         Func<Process, CancellationToken, Task<T>> use, CancellationToken cancel, TimeSpan? timeToFinish = null, string aim = "report usage", Action<Task<string>>? errors = null, Account? user = null, bool untilItEnds = false)
@@ -127,7 +136,7 @@ public static partial class Usage
         var loginUse = user is null ? null : LoginUse.Share(user);
         try
         {
-            process = Process.Start(start) ?? throw new GraftException($"The {app} command didn't start.");
+            process = Process.Start(start) ?? throw new GraftException(Phrase.Of($"The {app} command didn't start."));
             // Left unread, a full error pipe would stop the command. What it says may name the account, so it is dropped.
             if (errors is null) _ = process.StandardError.BaseStream.CopyToAsync(Stream.Null, CancellationToken.None);
             else errors(process.StandardError.ReadToEndAsync(CancellationToken.None));
@@ -137,11 +146,11 @@ public static partial class Usage
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
-            throw new GraftException($"{app} took too long to {aim}. Try again in a moment.");
+            throw new GraftException(TooLong(app, aim));
         }
         catch (Exception e) when (e is Win32Exception or IOException)
         {
-            throw new GraftException($"The {app} command couldn't be run or stopped early. Check that it works in a terminal.");
+            throw new GraftException(Phrase.Of($"The {app} command couldn't be run or stopped early. Check that it works in a terminal."));
         }
         finally
         {

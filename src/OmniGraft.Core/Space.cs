@@ -78,7 +78,7 @@ public sealed class Space
     {
         Provider.Claude => [Usage.DefaultClaudeData()],
         // Its pages are in a folder of their own inside.
-        Provider.ChatGpt => Apps.ChatGptFamilies.Select(f => Path.Combine(Apps.Local, "Packages", f, "LocalCache", "Roaming", "Codex")).Append(Path.Combine(Apps.Roaming, "Codex"))
+        Provider.ChatGpt => Apps.ChatGptFamilies.Select(f => Path.Combine(Apps.Local, $@"Packages\{f}\LocalCache\Roaming\Codex")).Append(Path.Combine(Apps.Roaming, "Codex"))
             .SelectMany(f => new[] { f, Path.Combine(f, "web", "Codex") }).ToList(),
         Provider.Antigravity => [Path.Combine(Apps.Roaming, "Antigravity")],
         _ => [],
@@ -100,7 +100,7 @@ public sealed class Space
     {
         if (!AppParts.HasDesktop(account.Provider)) return false;
         var its = processes.Where(p => Path.GetFileNameWithoutExtension(p.Exe).Equals(NameOf(account.Provider), StringComparison.OrdinalIgnoreCase)).ToList();
-        if (running > its.Count) throw new GraftException($"Windows doesn’t say which {Providers.Label(account.Provider)} is open, so its caches stay. Quit it, or try again.");
+        if (running > its.Count) throw new GraftException(Phrase.Of($"Windows doesn’t say which {Providers.Label(account.Provider)} is open, so its caches stay. Quit it, or try again."));
         // The claude command has the same name, but none of the files of an app beside it.
         return its.Any(p => (p.Exe.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) || hasResources(p.Exe)) && Running.FindEntry(account, [p], new(p.Exe, null)) is not null);
     }
@@ -116,7 +116,7 @@ public sealed class Space
             SetThreadPriority(GetCurrentThread(), 0x00010000);
             try { report = MeasureHere(accounts, progress, cancel); }
             catch (Exception e) { problem = ExceptionDispatchInfo.Capture(e); }
-        }) { IsBackground = true, Name = "Measuring" };
+        }) { IsBackground = true, Name = nameof(Measure) };
         thread.Start();
         thread.Join();
         problem?.Throw();
@@ -162,7 +162,7 @@ public sealed class Space
             at = null;
             foreach (var folder in leftFolders)
             {
-                now = "Folders of removed accounts";
+                now = Phrase.Of("Folders of removed accounts");
                 var app = Enum.GetValues<Provider>().First(p => Path.GetFileName(Path.GetDirectoryName(folder))!.Equals(Providers.Key(p), StringComparison.OrdinalIgnoreCase));
                 var tally = new Tally();
                 foreach (var place in InProfile(folder, app)) if (WhyNot(place.Folder) is null) Walk(place, tally, [.. apart, .. InProfile(folder, app).Select(p => p.Folder)], known, Seen, cancel);
@@ -206,11 +206,11 @@ public sealed class Space
     /// Null when the folder can be measured, and empty when it isn't there. Decided by the text alone where a look would start Linux or wait for another computer.
     private string? WhyNot(string folder)
     {
-        if (Wsl.IsPath(folder)) return "A folder inside Linux isn’t measured, as that would start Linux.";
-        if (!TokenPlaces.IsLocal(folder)) return "A folder on another computer isn’t measured.";
+        if (Wsl.IsPath(folder)) return Phrase.Of("A folder inside Linux isn’t measured, as that would start Linux.");
+        if (!TokenPlaces.IsLocal(folder)) return Phrase.Of("A folder on another computer isn’t measured.");
         // Someone may have moved an account to another drive and left a link.
         for (var at = folder; at is not null; at = Files.IsInside(at, store.Root) ? Path.GetDirectoryName(at) : null)
-            if (Files.IsLink(at)) return "A folder that is a link to another place isn’t measured.";
+            if (Files.IsLink(at)) return Phrase.Of("A folder that is a link to another place isn’t measured.");
         return Directory.Exists(folder) ? null : "";
     }
 
@@ -346,7 +346,7 @@ public sealed class Space
     /// Deletes what AppCaches lists in the folders of one account, for good. An app that is open keeps its caches.
     public CleanResult Clean(Account account)
     {
-        const string changed = "This account was removed or changed meanwhile, so its caches stay. Measure again.";
+        var changed = Phrase.Of("This account was removed or changed meanwhile, so its caches stay. Measure again.");
         if (account.IsPlace || account.IsExport) throw new GraftException(Account.OnlyRead);
         // What was measured can be days old, and the folder can belong to another tool by now.
         account = store.Listed(account) ?? throw new GraftException(changed);
@@ -373,7 +373,7 @@ public sealed class Space
                     if (problem is not null) break;
                     if (AppCaches.IsLeft(folder)) { Empty(folder, RealOf(folder)); continue; }
                     // Not every app holds this file, but one that does is open.
-                    if (AccountStore.IsHeld(data)) { Say(isApp ? Providers.Label(account.Provider) : "Its own browser"); break; }
+                    if (AccountStore.IsHeld(data)) { Say(isApp ? Providers.Label(account.Provider) : Phrase.Of("Its own browser")); break; }
                     var to = AccountStore.Aside(folder);
                     // Windows refuses while a file in it is open, so a cache goes whole or not at all, and while the name is still taken. An app that starts now makes a new one.
                     try { Directory.Move(folder, to); aside.Add((to, folder)); }
@@ -386,7 +386,7 @@ public sealed class Space
                     if (problem is null) Empty(folder, RealOf(folder));
                     if (problem is not null && Directory.Exists(folder))
                         try { Directory.Move(folder, from); }
-                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem += $" “{Path.GetFileName(from)}” is called “{Path.GetFileName(folder)}” now."; }
+                        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem += " " + Phrase.Of($"“{Path.GetFileName(from)}” is called “{Path.GetFileName(folder)}” now."); }
                 }
             }
         }
@@ -396,7 +396,7 @@ public sealed class Space
         return new(freed, stayed, open) { Caches = rest.Caches, Problem = problem };
 
         void Say(string what) { if (!open.Contains(what)) open.Add(what); }
-        void Stop(string folder) => problem = $"“{Path.GetFileName(folder)}” was replaced by a link or another folder meanwhile, so OmniGraft stopped there.";
+        void Stop(string folder) => problem = Phrase.Of($"“{Path.GetFileName(folder)}” was replaced by a link or another folder meanwhile, so OmniGraft stopped there.");
         void Empty(string folder, string real)
         {
             var (size, kept, replaced) = Erase(folder, real);
@@ -412,7 +412,7 @@ public sealed class Space
     /// Deletes OmniGraft's own logs or leftovers, for good. Nothing else can be asked for, and every file is looked at again.
     public CleanResult CleanOwn(IReadOnlyCollection<OwnKind> kinds)
     {
-        if (kinds.Except(OwnFiles.Deletable).Any()) throw new GraftException("OmniGraft deletes only its logs and leftovers here.");
+        if (kinds.Except(OwnFiles.Deletable).Any()) throw new GraftException(Phrase.Of("OmniGraft deletes only its logs and leftovers here."));
         var (freed, stayed, real) = (0L, 0, Files.Real(store.Root));
         if (WhyNot(store.Root) is not null) return new(0, 0, []);
         foreach (var place in OwnFiles.Places)
@@ -423,7 +423,7 @@ public sealed class Space
             try
             {
                 using var held = Files.Hold(folder, Path.Combine(real, place));
-                if (held is null) return new(freed, stayed, []) { Own = OwnNow(), Problem = $"“{Path.GetFileName(folder)}” was replaced by a link or another folder meanwhile, so OmniGraft stopped there." };
+                if (held is null) return new(freed, stayed, []) { Own = OwnNow(), Problem = Phrase.Of($"“{Path.GetFileName(folder)}” was replaced by a link or another folder meanwhile, so OmniGraft stopped there.") };
                 foreach (var file in new DirectoryInfo(folder).GetFiles("*", Everything))
                 {
                     if (file.Attributes.HasFlag(FileAttributes.ReparsePoint) || !kinds.Contains(OwnFiles.KindOf(place.Length == 0 ? [file.Name] : [place, file.Name], file.LastWriteTimeUtc, DateTime.UtcNow))) continue;

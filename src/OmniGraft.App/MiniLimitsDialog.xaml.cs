@@ -13,7 +13,7 @@ internal sealed class MiniChoice(MiniLimit limit, Provider provider, string acco
     public bool IsLater => later;
     public string Heading => first ? account : "";
     public string Name => name;
-    public string Spoken => $"Show the {name} limit of {account}";
+    public string Spoken => Phrase.Of($"Show the {name} limit of {account}");
     public bool Shown { get => shown; set { shown = value; changed(); } }
 }
 
@@ -23,6 +23,7 @@ internal partial class MiniLimitsDialog : Window
     public MiniLimitsDialog(MainModel model)
     {
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(400 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;

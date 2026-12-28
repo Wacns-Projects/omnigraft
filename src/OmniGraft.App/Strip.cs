@@ -5,7 +5,7 @@ namespace OmniGraft.App;
 /// <summary>One statement above the accounts. It stands for the account it names, so that a click can show it.</summary>
 internal sealed record StripLine(string What, string Name, string Figure, AccountRow Row)
 {
-    public string Spoken => $"{What}: {Name}, {Figure}. Show this account";
+    public string Spoken => Phrase.Of($"{What}: {Name}, {Figure}. Show this account");
 }
 
 /// <summary>Which account has the most left and which one runs out first, over all apps. It says what the rows say, and nothing where there is nothing to compare.</summary>
@@ -20,8 +20,8 @@ internal static class Strip
         // Compared as they are written, or two rows with the same figure would differ here.
         var most = all.GroupBy(r => Math.Floor(r.Usable!.Value)).MaxBy(g => g.Key)!.ToList();
         var first = all.Where(r => r.Usable > 0).SelectMany(r => r.MainChosen.Select(l => (Row: r, l.Label, End: ends(r, l.Limit)))).Where(l => l.End is not null).OrderBy(l => l.End).FirstOrDefault();
-        return (most is [{ Usable: >= 1 and var left } best] ? new("Most left", MiniLimits.NameOf(best), settings.ShowUsed ? Wording.Used(left) : Wording.Left(left), best) : null,
-            first.Row is null ? null : new("Runs out first", MiniLimits.NameOf(first.Row), $"{first.Label} limit about {Wording.When(first.End!.Value, now)}", first.Row));
+        return (most is [{ Usable: >= 1 and var left } best] ? new(Phrase.Of("Most left", "what is left of a limit"), MiniLimits.NameOf(best), settings.ShowUsed ? Wording.Used(left) : Wording.Left(left), best) : null,
+            first.Row is null ? null : new(Phrase.Of("Runs out first"), MiniLimits.NameOf(first.Row), Phrase.Of($"{Wording.LimitName(first.Label)} limit about {Wording.When(first.End!.Value, now)}"), first.Row));
     }
 }
 

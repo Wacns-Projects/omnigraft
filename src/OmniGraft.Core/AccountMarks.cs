@@ -17,7 +17,9 @@ public static class AccountMarks
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     /// Words and not numbers, so that one more in a newer version changes none of those saved.
-    public static IReadOnlyList<string> Colours { get; } = ["Ochre", "Green", "Teal", "Blue", "Violet", "Pink"];
+    public static IReadOnlyList<string> Colours { get; } = [Ochre, Green, Teal, Blue, Violet, Pink];
+    /// As they are saved. What a person reads is AccountMark's.
+    public const string Ochre = nameof(Ochre), Green = nameof(Green), Teal = nameof(Teal), Blue = nameof(Blue), Violet = nameof(Violet), Pink = nameof(Pink);
     public static string? Colour(string? name) => Colours.FirstOrDefault(c => c.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private const int MostSigns = 2;
@@ -83,7 +85,7 @@ public static class AccountMarks
         byte[]? bytes;
         var file = FileIn(root);
         try { (all, bytes) = (Read(root), File.Exists(file) ? Files.Retry(() => File.ReadAllBytes(file)) : null); }
-        catch (Exception e) when (IsUnreadable(e)) { throw new GraftException($"{file} can't be read. It holds initials and colours, so fix it or move it aside."); }
+        catch (Exception e) when (IsUnreadable(e)) { throw new GraftException(Phrase.Of($"{file} can't be read. It holds initials and colours, so fix it or move it aside.")); }
         foreach (var key in gone) all.Remove(key);
         foreach (var account in changed)
         {

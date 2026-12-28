@@ -1,0 +1,156 @@
+# Limits and what is told of them, the icon, the mini window and the rings by the clock, updates, and the start of an account.
+MainModel
+LimitLook
+Usage.Claude
+PastNoticesModel
+MainModel.Waits
+Recap
+MainModel.Alerts
+LimitWindow
+Usage.ChatGpt
+Usage.Grok
+CommandDialog
+MainModel.Resets
+MainModel.Notices
+LimitDetail
+MainModel.Window
+WindowsSounds
+HiddenNames
+MainModel.Updates
+Wording
+TrayMenuDialog
+LimitLookBox
+QuietHours
+Updates
+EdgeWindow
+MiniLimits
+PastNoticesDialog
+ServiceStatus.Grok
+ServiceStatus
+Usage
+LevelsDialog
+ComingResets
+LimitPast
+LimitsDialog
+TrayPanel
+Tray
+ReadGate
+Awake
+LowUsage
+PaceBox
+MainModel.Changes
+MainModel.Quiet
+MainModel.Tests
+MainModel.Usable
+SoundFile
+TrayMenu
+UpdateNotice
+LimitCommand
+Usage.Antigravity
+MiniWindow
+OwnLevels
+TrayAccountsDialog
+AppText
+EdgeRings
+MainModel.Sounds
+MiniLimitsDialog
+WorkDaysBox
+LimitHistory
+DailyText
+Toast
+BackNotice
+# Names of plans, products and limits, which are saved and compared. Wording.LimitName says those of limits in the language.
+no: Free
+no: Pro
+no: Max
+no: Team
+no: Enterprise
+no: Go
+no: Plus
+no: Business
+no: Edu
+no: Claude Code
+no: Claude
+no: Codex
+no: Antigravity
+no: Weekly
+no: Monthly
+no: Usage
+no: Personal spending
+no: {0} weekly
+no: The workspace has no credits left.
+no: The workspace has reached its spending limit.
+no: The spending limit has been reached.
+no: Not read yet
+no: Reset since the last reading
+no: Packages
+no: Roaming
+no: Local State
+no: Bearer
+no: past due
+no: OAuth authentication is currently not allowed for this organization
+no: Max {0}
+no: d MMM yyyy
+no: unknown configuration field
+no: Other
+no: billing: fetched credits config
+no: AuthManager::new auth.json load result
+no: process resource limits
+no: auth hot-swapped from disk
+no: auth update disk written
+no: oidc refresh attempting idp
+no: auth hot-swapped
+no: auth update
+no: oidc refresh
+no: auth update skipped disk write
+no: auth update disk write failed
+no: Windows Notify Calendar.wav
+no: Windows Notify Email.wav
+no: Windows Notify Messaging.wav
+no: Windows Ding.wav
+no: Windows Exclamation.wav
+no: {0} account 
+no: Grok API
+no: Grok Bot
+no: Origin
+no: Grok Build: Agent SDK
+no: Grok Build: Automations
+no: Grok Build: Cloud Agents
+no: Grok Build: cursor.com
+no: Grok Build: Dashboard
+no: Grok Build: Desktop
+no: Grok Build: iOS
+no: Grok Build: Review Agents
+no: Anthropic
+no: Google
+no: Open API
+no: Open Platform Portal
+no: on AWS
+no: Microsoft Foundry
+no: Google Cloud
+no: Cloud Platforms
+no: for Government
+no: Claude Console
+no: Claude API
+no: ddd d MMM HH:mm
+no: |used up
+no: |too fast
+no: |much left
+no: |saved reset
+no: |worth less
+no: |worth more
+no: <visual><binding template="ToastGeneric"><text>{0}</text><text>{1}</text></binding></visual>
+no: <audio silent="true"/>
+no: [Request interrupted
+no: The usage limit that stopped your last turn has reset.
+no: # AGENTS.md instructions
+no: yyyy-MM-dd HH:mm:ss
+no: Windows doesn't know 
+no: Turned off
+# Names of files, marks in logs and answers of services, and what is written for Windows.
+no: <toast>{Said(title, text)}<actions><action content="{install}" arguments="{Install}"/><action content="{later}" arguments="{Later}"/></actions>{Sound(sound)}</toast>
+no: <toast duration="long"><visual><binding template="ToastGeneric"><text>{{heading}}</text><text>{{note}}</text><progress value="{value}" valueStringOverride="{percent}" status="{{status}}"/></binding></visual><actions><action content="{{cancel}}" arguments="{{Cancel}}"/></actions><audio silent="true"/></toast>
+no: <toast><visual><binding template="ToastGeneric"><text>{Toast.Escape(title)}</text><text>{Toast.Escape(text)}</text></binding></visual><actions><action content="{Toast.Escape(row.PanelAction)}" arguments="{OpenIt}"/></actions>{(sound.Length == 0 ? "" : "<audio silent=\"true\"/>")}</toast>
+no: sign in
+no: report usage
+no: take the message

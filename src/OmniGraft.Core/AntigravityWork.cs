@@ -14,13 +14,13 @@ internal static class AntigravityWork
         try
         {
             if (Listed(Path.Combine(place, "conversation_summaries.db")) || Steps(Path.Combine(place, "conversations")))
-                throw new AtWorkException("Not checked now, because an Antigravity conversation is working or waiting for you and could be interrupted. "
-                    + "If none is, go on with the one that was cut short.");
+                throw new AtWorkException(Phrase.Of("Not checked now, because an Antigravity conversation is working or waiting for you and could be interrupted.")
+                    + " " + Phrase.Of("If none is, go on with the one that was cut short."));
         }
         // Not only what is at work, but also what can't be told.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new AtWorkException("Not checked now, because OmniGraft can’t tell whether Antigravity is working and could be interrupted.");
+            throw new AtWorkException(Phrase.Of("Not checked now, because OmniGraft can’t tell whether Antigravity is working and could be interrupted."));
         }
     }
 

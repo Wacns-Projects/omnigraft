@@ -156,8 +156,8 @@ public sealed partial class LookTests
         Assert.Empty(Seen(typeof(Right)));
         // A saved conversation is a file, and stays as Windows writes it. The name of a screen is only saved, and never shown.
         Assert.Equal(["ChatExport.WriteSection", "ScreenNow.get_Name"], NumberCalls.Of(typeof(MainModel).Assembly, typeof(Numbers)).Order(StringComparer.Ordinal));
-        // Numbers of steps and times inside keys, the length of a limit and how far a clock is off: whole ones, that came as a double.
-        Assert.Equal(["AgentWatch.OfClaude", "AntigravityChats.SizeOf", "AntigravityChats.StepsOf.MoveNext", "HealthCheck.Clock", "TokenRecords.ReadAntigravity", "Usage.DurationName"], NumberCalls.Of(typeof(MessageNumbers).Assembly, typeof(MessageNumbers)).Order(StringComparer.Ordinal));
+        // Numbers of steps and times inside keys, the length of a limit: whole ones, that came as a double.
+        Assert.Equal(["AgentWatch.OfClaude", "AntigravityChats.SizeOf", "AntigravityChats.StepsOf.MoveNext", "TokenRecords.ReadAntigravity", "Usage.DurationName"], NumberCalls.Of(typeof(MessageNumbers).Assembly, typeof(MessageNumbers)).Order(StringComparer.Ordinal));
         Assert.DoesNotContain(Directory.GetFiles(Source(), "*.xaml"), f => Regex.IsMatch(File.ReadAllText(f), @"StringFormat=[^""]*\{0:[NCFPncfp0#]"));
     }
 

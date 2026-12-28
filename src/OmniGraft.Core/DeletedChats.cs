@@ -38,36 +38,41 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         var notes = new List<string>();
         var ids = chats.Select(c => c.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (chats.Any(c => c.Home.Provider == Provider.Claude && new ClaudeChats { Cancel = cancel }.GoesOnIn(c).Any(id => !ids.Contains(id))))
-            notes.Add(chats.Count == 1 ? "Another conversation goes on from this one, and would lose its beginning." : "Another conversation goes on from one of these, and would lose its beginning.");
+            notes.Add(chats.Count == 1 ? Phrase.Of("Another conversation goes on from this one, and would lose its beginning.") : Phrase.Of("Another conversation goes on from one of these, and would lose its beginning."));
         return notes;
     }
 
     /// Deletes each, and how many it was. One that fails doesn't stop the others, and is told at the end.
-    public int DeleteAll(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Each(chats, chat => Delete(chat, accounts, cancel), "deleted");
-    public int RestoreAll(IReadOnlyList<Chat> chats, CancellationToken cancel) => Each(chats, chat => Restore(chat, cancel), "restored");
+    public int DeleteAll(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts, CancellationToken cancel) => Each(chats, chat => Delete(chat, accounts, cancel), OthersDeleted);
+    public int RestoreAll(IReadOnlyList<Chat> chats, CancellationToken cancel) => Each(chats, chat => Restore(chat, cancel), count => Phrase.Count(count, $"1 other was restored.", $"{MessageNumbers.Count(count):count} others were restored."));
 
-    public int CompleteAll(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts) => Each(chats, chat => Complete(chat, accounts), "deleted");
+    public int CompleteAll(IReadOnlyList<Chat> chats, IReadOnlyList<Account> accounts) => Each(chats, chat => Complete(chat, accounts), OthersDeleted);
+    private static string OthersDeleted(int count) => Phrase.Count(count, $"1 other was deleted.", $"{MessageNumbers.Count(count):count} others were deleted.");
+
+    /// For Backend, whose kept copies are only ever deleted.
+    public static int Each(IReadOnlyList<Chat> chats, Action<Chat> act, string done) => done == "deleted" ? Each(chats, act, OthersDeleted) : throw new ArgumentException(done, nameof(done));
 
     /// One that fails doesn't stop the others.
-    public static int Each(IReadOnlyList<Chat> chats, Action<Chat> act, string done)
+    /// <param name="others">Says how many it was all the same.</param>
+    public static int Each(IReadOnlyList<Chat> chats, Action<Chat> act, Func<int, string> others)
     {
         var (count, problem) = (0, (GraftException?)null);
         foreach (var chat in chats)
             try { act(chat); count++; }
             catch (GraftException e) { problem ??= new GraftException(chats.Count == 1 || chat.Title.Length == 0 ? e.Message : $"“{chat.Title}”: {e.Message}"); }
-        return problem is null ? count : throw new GraftException(count == 0 ? problem.Message : $"{problem.Message} {(count == 1 ? "1 other was" : $"{MessageNumbers.Count(count)} others were")} {done}.");
+        return problem is null ? count : throw new GraftException(count == 0 ? problem.Message : $"{problem.Message} {others(count)}");
     }
 
     public void Delete(Chat chat, IReadOnlyList<Account> accounts, CancellationToken cancel)
     {
-        if (!CanDelete(chat)) throw new GraftException("OmniGraft can't delete this conversation.");
+        if (!CanDelete(chat)) throw new GraftException(Phrase.Of("OmniGraft can't delete this conversation."));
         lock (gate)
         {
             var place = Path.Combine(All, Guid.NewGuid().ToString("N")[..12]);
             var made = place + Unfinished;
             try
             {
-                if (!File.Exists(chat.File)) throw new GraftException("This conversation isn't there any more.");
+                if (!File.Exists(chat.File)) throw new GraftException(Phrase.Of("This conversation isn't there any more."));
                 var (isCodex, isSession) = (chat.Home.Provider == Provider.ChatGpt, SessionFiles.Are(chat.Home.Provider));
                 if (isCodex) { if (IsRunning(chat.Home)) throw CodexIsOpen(chat); }
                 else if (!isSession) RefuseIfOpen(chat, accounts);
@@ -84,7 +89,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 var entries = claudes.Where(a => !others.Contains(a) && (others.Count == 0 || Files.Same(TokenRecords.Home(a), TokenRecords.Home(chat.Home)))).SelectMany(a => ClaudeChats.Entries(a).Where(e => e.Id.Equals(chat.Id, StringComparison.OrdinalIgnoreCase)).Select(e => (Account: a, e.File))).ToList();
                 RefuseIfListed(entries.Select(e => e.Account));
                 var all = files.Select(f => (File: f, IsEntry: false)).Concat(entries.Select(e => (e.File, true))).ToList();
-                if (!Files.HasRoom(root, all.Sum(f => new FileInfo(f.File).Length) + LeaveFree)) throw new GraftException("There is too little room on the disk to keep what is deleted.");
+                if (!Files.HasRoom(root, all.Sum(f => new FileInfo(f.File).Length) + LeaveFree)) throw new GraftException(Phrase.Of("There is too little room on the disk to keep what is deleted."));
                 Directory.CreateDirectory(made);
                 Files.Compress(made);
                 var items = new List<Item>();
@@ -101,7 +106,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 else
                 {
                     RefuseIfWritten(files);
-                    if (!items.All(IsSame)) throw new GraftException("This conversation changed while it was being deleted, so nothing was removed. Try again when it isn't in use.");
+                    if (!items.All(IsSame)) throw new GraftException(Phrase.Of("This conversation changed while it was being deleted, so nothing was removed. Try again when it isn't in use."));
                 }
                 Directory.Move(made, place);
                 // Written once more, so that the disk has the new name of the folder before anything is removed from another disk.
@@ -125,13 +130,13 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                throw new GraftException(Files.IsInUse(e) ? "Another program uses this conversation now, so it wasn't deleted." : $"The conversation couldn't be deleted. {e.Message}");
+                throw new GraftException(Files.IsInUse(e) ? Phrase.Of("Another program uses this conversation now, so it wasn't deleted.") : Phrase.Of($"The conversation couldn't be deleted. {e.Message}"));
             }
             finally { Drop(made); }
         }
     }
 
-    private static GraftException Interrupted(Exception e) => new($"Deleting this conversation was interrupted. Show > Deleted has it, and you can restore it or finish deleting it there. {e.Message}");
+    private static GraftException Interrupted(Exception e) => new(Phrase.Of($"Deleting this conversation was interrupted. Show > Deleted has it, and you can restore it or finish deleting it there. {e.Message}"));
 
     /// Goes on with one that was interrupted.
     public void Complete(Chat chat, IReadOnlyList<Account> accounts)
@@ -145,7 +150,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 if (journal.State != State.Deleted)
                 {
                     ClearUp(journal);
-                    if (journal.Files.Any(f => !IsSame(f) && HasGrown(f))) throw new GraftException("This conversation was continued since. Restore it instead, which keeps what is new and brings back the rest.");
+                    if (journal.Files.Any(f => !IsSame(f) && HasGrown(f))) throw new GraftException(Phrase.Of("This conversation was continued since. Restore it instead, which keeps what is new and brings back the rest."));
                     if (journal.App == Provider.Claude)
                     {
                         if (File.Exists(journal.Files[0].From)) RefuseIfOpen(chat, accounts);
@@ -162,7 +167,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 }
                 Finish(journal, place, chat);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The conversation couldn't be deleted. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The conversation couldn't be deleted. {e.Message}")); }
         }
     }
 
@@ -183,11 +188,11 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             RefuseIfBack(journal);
             try
             {
-                if (!Directory.Exists(journal.Home)) throw new GraftException("The folder of this account is gone, so the conversation can't be put back.");
+                if (!Directory.Exists(journal.Home)) throw new GraftException(Phrase.Of("The folder of this account is gone, so the conversation can't be put back."));
                 if (SessionFiles.Are(journal.App))
                 {
                     if (journal.Files.Any(f => File.Exists(f.From))) RefuseUnlessClosed(journal.App, journal.Home, journal.Folders);
-                    if (SessionFiles.AreElsewhere(chat.Home, journal.Folders)) throw new GraftException("Another folder of this account has a conversation with this ID now, so it can't be put back.");
+                    if (SessionFiles.AreElsewhere(chat.Home, journal.Folders)) throw new GraftException(Phrase.Of("Another folder of this account has a conversation with this ID now, so it can't be put back."));
                 }
                 // The app may have been removed since, and the conversation is whole without its entry.
                 var wanted = journal.Files.Where(f => !f.IsEntry || Directory.Exists(Path.GetDirectoryName(f.From)) && !File.Exists(f.From)).ToList();
@@ -200,9 +205,9 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 bool IsThere(Item f) => HasAll(f) || MayDiffer(f) && File.Exists(f.From);
                 var missing = wanted.Where(f => !IsThere(f)).ToList();
                 if (journal.App == Provider.Claude && !File.Exists(journal.Files[0].From)) ChatResume.RefuseIfRunFrom(journal.Home, journal.Id);
-                if (missing.Any(f => Path.Exists(f.From))) throw new GraftException("A conversation with this ID is there again and has other content, so OmniGraft doesn't write over it.");
-                if (journal.Folders.Concat(missing.Select(f => Path.GetDirectoryName(f.From)!)).Distinct().Any(f => HasLink(f, journal.Home) && Files.IsInside(f, journal.Home))) throw new GraftException("A folder of this conversation is a link to another place now, so it can't be put back.");
-                if (!Files.HasRoom(journal.Home, missing.Sum(f => f.Size) + LeaveFree)) throw new GraftException("There is too little room on the disk to put it back.");
+                if (missing.Any(f => Path.Exists(f.From))) throw new GraftException(Phrase.Of("A conversation with this ID is there again and has other content, so OmniGraft doesn't write over it."));
+                if (journal.Folders.Concat(missing.Select(f => Path.GetDirectoryName(f.From)!)).Distinct().Any(f => HasLink(f, journal.Home) && Files.IsInside(f, journal.Home))) throw new GraftException(Phrase.Of("A folder of this conversation is a link to another place now, so it can't be put back."));
+                if (!Files.HasRoom(journal.Home, missing.Sum(f => f.Size) + LeaveFree)) throw new GraftException(Phrase.Of("There is too little room on the disk to put it back."));
                 cancel.ThrowIfCancellationRequested();
                 Write(place, journal with { State = State.Restoring });
                 foreach (var folder in journal.Folders) Directory.CreateDirectory(folder);
@@ -217,7 +222,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 var isKept = kept.TakeBack(chat with { Deleted = null }, Path.Combine(place, KeptCopy), missing.Where(f => !f.IsEntry).Select(f => (f.From, f.Size, f.Written)));
                 // Each was compared when it was put back.
                 var changed = journal.Files.Where(f => !HasAll(f)).ToList();
-                if (changed.Any(f => wanted.Contains(f) && !(MayDiffer(f) && File.Exists(f.From)))) throw new IOException("Some of its files changed meanwhile.");
+                if (changed.Any(f => wanted.Contains(f) && !(MayDiffer(f) && File.Exists(f.From)))) throw new IOException(Phrase.Of("Some of its files changed meanwhile."));
                 // What is there now is newer, and what was deleted is nowhere else.
                 var older = changed.Where(f => File.Exists(f.From)).ToList();
                 if (isKept && older.Count == 0) Drop(place);
@@ -228,19 +233,20 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                     if (older.Count > 0) Write(place, journal with { State = State.Older, Files = older });
                     else File.Delete(Path.Combine(place, Index));
                     foreach (var item in journal.Files) File.Delete(Path.Combine(place, item.Name));
-                    throw new GraftException("The conversation is back." + (older.Count == 0 ? "" : $" {(older.Count == 1 ? "One of its files was" : $"{MessageNumbers.Count(older.Count)} of its files were")} written anew since and stayed as now. What was deleted of {(older.Count == 1 ? "it" : "them")} is in {Path.Combine(place, Older)}. Show > Deleted has it too, until you delete it for good.")
-                        + (isKept ? "" : $" An older copy that OmniGraft had kept can't go into the Recycle Bin and stays in {Path.Combine(place, KeptCopy)}.")
-                        + (isNamed ? "" : $" Codex didn't take its name “{journal.Name}”."));
+                    throw new GraftException(Phrase.Of("The conversation is back.") + (older.Count == 0 ? "" : " " + Phrase.Count(older.Count, $"One of its files was written anew since and stayed as now. What was deleted of it is in {Path.Combine(place, Older)}.",
+                            $"{MessageNumbers.Count(older.Count):count} of its files were written anew since and stayed as now. What was deleted of them is in {Path.Combine(place, Older)}.") + " " + Phrase.Of("Show > Deleted has it too, until you delete it for good."))
+                        + (isKept ? "" : " " + Phrase.Of($"An older copy that OmniGraft had kept can't go into the Recycle Bin and stays in {Path.Combine(place, KeptCopy)}."))
+                        + (isNamed ? "" : " " + Phrase.Of($"Codex didn't take its name “{journal.Name}”.")));
                 }
-                if (!isNamed) throw new GraftException($"The conversation is back, but Codex didn't take its name “{journal.Name}”.");
+                if (!isNamed) throw new GraftException(Phrase.Of($"The conversation is back, but Codex didn't take its name “{journal.Name}”."));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The conversation couldn't be put back completely. OmniGraft still has all of it. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The conversation couldn't be put back completely. OmniGraft still has all of it. {e.Message}")); }
         }
     }
 
     private static void RefuseIfBack(Journal journal)
     {
-        if (journal.State == State.Older) throw new GraftException("This conversation is back already. Only earlier versions of its files are here.");
+        if (journal.State == State.Older) throw new GraftException(Phrase.Of("This conversation is back already. Only earlier versions of its files are here."));
     }
 
     /// Under its own name, as nothing else says then what it is.
@@ -270,10 +276,10 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             return Each(chats, chat =>
             {
                 var (place, journal) = Of(chat);
-                if (journal.State is not (State.Deleted or State.Older)) throw new GraftException("This deletion was interrupted. Restore the conversation or finish deleting it first.");
+                if (journal.State is not (State.Deleted or State.Older)) throw new GraftException(Phrase.Of("This deletion was interrupted. Restore the conversation or finish deleting it first."));
                 ClearUp(journal);
                 Recycle(place);
-            }, "moved to the Recycle Bin");
+            }, count => Phrase.Count(count, $"1 other was moved to the Recycle Bin.", $"{MessageNumbers.Count(count):count} others were moved to the Recycle Bin."));
     }
 
     /// With the account they belong to.
@@ -288,7 +294,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 try { Recycle(place); }
                 catch (GraftException) { left = true; }
         if (!left && problem.Length > 0) throw new GraftException(problem.TrimEnd());
-        if (left) throw new GraftException($"{problem}The account is removed, but the Recycle Bin can't take all conversations you deleted before. They are left in {All}. Delete them there yourself.");
+        if (left) throw new GraftException(problem + Phrase.Of($"The account is removed, but the Recycle Bin can't take all conversations you deleted before. They are left in {All}. Delete them there yourself."));
     }
 
     private void Recycle(string place)
@@ -346,12 +352,12 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
 
     private (string Place, Journal Journal) Of(Chat chat)
     {
-        if (chat.Deleted?.Place is not { } place || !Files.IsInside(place, All) || Read(place) is not { } journal) throw new GraftException("This deleted conversation isn't there any more.");
+        if (chat.Deleted?.Place is not { } place || !Files.IsInside(place, All) || Read(place) is not { } journal) throw new GraftException(Phrase.Of("This deleted conversation isn't there any more."));
         // It is only text in a file, and says where to write and what to delete.
         foreach (var item in journal.Files)
             if (item.Name.Length == 0 || !item.Name.All(char.IsAsciiDigit) || !(Files.IsInside(item.From, journal.Home) || item.IsEntry && IsInTheList(item.From)))
-                throw new GraftException("OmniGraft's notes about this deletion are damaged.");
-        if (journal.Folders.Any(f => !Files.IsInside(f, journal.Home))) throw new GraftException("OmniGraft's notes about this deletion are damaged.");
+                throw new GraftException(Phrase.Of("OmniGraft's notes about this deletion are damaged."));
+        if (journal.Folders.Any(f => !Files.IsInside(f, journal.Home))) throw new GraftException(Phrase.Of("OmniGraft's notes about this deletion are damaged."));
         return (place, journal);
     }
 
@@ -390,7 +396,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
             .SelectMany(f => Belonging(chat with { Id = Path.GetFileNameWithoutExtension(f), File = f }, forCopy: true).Files)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    internal static GraftException Linked() => new("A folder of this conversation is a link to another place, so OmniGraft leaves it alone.");
+    internal static GraftException Linked() => new(Phrase.Of("A folder of this conversation is a link to another place, so OmniGraft leaves it alone."));
 
     /// Whether the folder, or one between it and the home, leads elsewhere.
     internal static bool HasLink(string folder, string home)
@@ -408,7 +414,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
     private void RefuseIfListed(IEnumerable<Account> owners)
     {
         foreach (var owner in owners.Distinct())
-            if (IsRunning(owner)) throw new GraftException($"The Claude app of “{(owner.IsDefault ? "Default" : owner.Name)}” lists this conversation and is open. Close it first.");
+            if (IsRunning(owner)) throw new GraftException(Phrase.Of($"The Claude app of “{(owner.IsDefault ? Phrase.Of("Default", "an account") : owner.Name)}” lists this conversation and is open. Close it first."));
     }
 
     private bool IsRunning(Account account)
@@ -423,18 +429,18 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
     /// Another program that has it open would write to files that are gone, or miss what was put back.
     internal static void RefuseUnlessClosed(Func<Provider, string, IReadOnlyList<string>, string?> whyNotClosed, Provider app, string home, IReadOnlyList<string> folders)
     {
-        if ((SessionFiles.IdsOf(home, folders) is { Count: > 0 } ids ? whyNotClosed(app, home, ids) : $"Close {Providers.Label(app)} everywhere first.") is { } why)
-            throw new GraftException($"OmniGraft can't be sure that this conversation is closed in {Providers.Label(app)}, so nothing was done. {why}");
+        if ((SessionFiles.IdsOf(home, folders) is { Count: > 0 } ids ? whyNotClosed(app, home, ids) : Phrase.Of($"Close {Providers.Label(app)} everywhere first.")) is { } why)
+            throw new GraftException($"{Phrase.Of($"OmniGraft can't be sure that this conversation is closed in {Providers.Label(app)}, so nothing was done.")} {why}");
     }
 
     private void RefuseIfChanged(Journal journal)
     {
         RefuseUnlessClosed(journal.App, journal.Home, journal.Folders);
         if (!journal.Folders.SelectMany(f => Directory.EnumerateFileSystemEntries(f)).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(journal.Files.Select(f => f.From).Concat(journal.Folders.Except(SessionFiles.SessionsOf(journal.Home, journal.Folders)))))
-            throw new GraftException("This conversation changed while it was being deleted, so nothing was removed. Try again when it isn't in use.");
+            throw new GraftException(Phrase.Of("This conversation changed while it was being deleted, so nothing was removed. Try again when it isn't in use."));
     }
 
-    private static GraftException CodexIsOpen(Chat chat) => new($"ChatGPT is open for “{(chat.Home.IsDefault ? "Default" : chat.Home.Name)}”. Close it first.");
+    private static GraftException CodexIsOpen(Chat chat) => new(Phrase.Of($"ChatGPT is open for “{(chat.Home.IsDefault ? Phrase.Of("Default", "an account") : chat.Home.Name)}”. Close it first."));
 
     internal static void RefuseIfInUse(Chat chat, IEnumerable<string> files, IReadOnlyList<Account>? accounts = null) { if (chat.Home.Provider == Provider.ChatGpt) RefuseIfWritten(files); else RefuseIfOpen(chat, accounts); }
 
@@ -443,13 +449,13 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
     {
         foreach (var file in files)
             try { using var alone = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete); }
-            catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException("This conversation is open in Codex. Close it there first."); }
+            catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException(Phrase.Of("This conversation is open in Codex. Close it there first.")); }
     }
 
     private static void RefuseIfOpen(Chat chat, IEnumerable<Account>? accounts = null)
     {
-        if (ChatResume.IsOpenInClaude(chat, accounts) is not { } open) throw new GraftException($"OmniGraft can't tell whether this conversation is open in Claude Code as “{ChatResume.WhereUnclear(chat, accounts)}”, so nothing was done. Try again some minutes after it was last used.");
-        if (open) throw new GraftException("This conversation is open in Claude Code. Close it there first.");
+        if (ChatResume.IsOpenInClaude(chat, accounts) is not { } open) throw new GraftException(Phrase.Of($"OmniGraft can't tell whether this conversation is open in Claude Code as “{ChatResume.WhereUnclear(chat, accounts)}”, so nothing was done. Try again some minutes after it was last used."));
+        if (open) throw new GraftException(Phrase.Of("This conversation is open in Claude Code. Close it there first."));
     }
 
     private static Item Take(string from, string to, bool isEntry)
@@ -458,7 +464,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         var (written, isReadOnly) = (info.LastWriteTimeUtc, info.IsReadOnly);
         var (size, hash) = Copy(from, to);
         // Read once more, because this may soon be the only one.
-        if (HashOf(to) != hash) throw new IOException("The copy differs from the file.");
+        if (HashOf(to) != hash) throw new IOException(Phrase.Of("The copy differs from the file."));
         return new(from, Path.GetFileName(to), size, hash, written, isReadOnly, isEntry);
     }
 
@@ -527,10 +533,10 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
                 if (goesOn && !File.Exists(item.From)) continue;
                 var stream = Files.Retry(() => new FileStream(item.From, FileMode.Open, FileAccess.Read, FileShare.Delete));
                 held.Add((item, stream));
-                if (stream.Length != item.Size || Convert.ToHexString(SHA256.HashData(stream)) != item.Hash) throw new GraftException("This conversation changed while it was being deleted, so nothing was removed. Try again when it isn't in use.");
+                if (stream.Length != item.Size || Convert.ToHexString(SHA256.HashData(stream)) != item.Hash) throw new GraftException(Phrase.Of("This conversation changed while it was being deleted, so nothing was removed. Try again when it isn't in use."));
             }
             // Before the first one goes, all of them have to be here.
-            foreach (var item in journal.Files) if (HashOf(Path.Combine(place, item.Name)) != item.Hash) throw new GraftException("OmniGraft's copy of this conversation is damaged, so nothing was removed.");
+            foreach (var item in journal.Files) if (HashOf(Path.Combine(place, item.Name)) != item.Hash) throw new GraftException(Phrase.Of("OmniGraft's copy of this conversation is damaged, so nothing was removed."));
             check?.Invoke();
             // The record goes last. Without the rest it could still be read, and the rest would be lost without it.
             foreach (var (item, stream) in held.AsEnumerable().Reverse())
@@ -557,12 +563,12 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
     /// The hash of what was copied, or null when the same file is there already. Another one there is never written over. Check comes before it gets its name, with that hash.
     internal static string? CopyWhole(string from, string to, DateTime written, Action<string>? check)
     {
-        if (Path.Exists(to)) return File.Exists(to) && new FileInfo(to).Length == new FileInfo(from).Length && HashOf(to) == HashOf(from) ? null : throw new GraftException("That account has other files of a conversation with this ID, so nothing was copied.");
+        if (Path.Exists(to)) return File.Exists(to) && new FileInfo(to).Length == new FileInfo(from).Length && HashOf(to) == HashOf(from) ? null : throw new GraftException(Phrase.Of("That account has other files of a conversation with this ID, so nothing was copied."));
         var made = Path.Combine(Path.GetDirectoryName(to)!, Begun + Guid.NewGuid().ToString("N")[..8] + Unfinished);
         try
         {
             var hash = Copy(from, made).Hash;
-            if (HashOf(made) != hash) throw new IOException("The copy differs from the file.");
+            if (HashOf(made) != hash) throw new IOException(Phrase.Of("The copy differs from the file."));
             File.SetLastWriteTimeUtc(made, written);
             check?.Invoke(hash);
             File.Move(made, to);
@@ -579,7 +585,7 @@ public sealed class DeletedChats(string root, KeptChats kept, Action<string>? re
         var made = Path.Combine(Path.GetDirectoryName(item.From)!, Begun + Guid.NewGuid().ToString("N")[..8] + Unfinished);
         try
         {
-            if (Copy(Path.Combine(place, item.Name), made).Hash != item.Hash) throw new IOException("OmniGraft's copy of a file is damaged.");
+            if (Copy(Path.Combine(place, item.Name), made).Hash != item.Hash) throw new IOException(Phrase.Of("OmniGraft's copy of a file is damaged."));
             File.SetLastWriteTimeUtc(made, written);
             if (item.IsReadOnly) File.SetAttributes(made, FileAttributes.ReadOnly);
             File.Move(made, item.From);

@@ -30,10 +30,11 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     {
         var left = Math.Clamp(limit.Remaining, 0, 100);
         var pace = settings.ShowPace ? Forecast.EvenPace(limit, read ?? now) : null;
-        return new(Wording.Capital(label ?? limit.Name), settings.ShowUsed ? 100 - left : left,
+        return new(Wording.LimitName(label ?? limit.Name), settings.ShowUsed ? 100 - left : left,
             settings.ShowUsed ? Wording.Used(left) : Wording.Left(left),
             limit.Resets is null ? Wording.NoReset(left) : settings.ShowCountdown ? Wording.ResetsIn(limit.Resets, now) : Wording.Resets(limit.Resets, now),
-            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed, IsExtra = limit.Extra, EvenUse = pace is { } even ? MarkKey.EvenUse(even, settings.ShowUsed) : "" };
+            left < settings.RedBelow, left >= settings.RedBelow && left < settings.AmberBelow, settings.ShowUsed ? 100 - pace : pace) { Remaining = left, ShowsUsed = settings.ShowUsed, IsExtra = limit.Extra, EvenUse = pace is { } even ? MarkKey.EvenUse(even, settings.ShowUsed) : "",
+            EvenWithin = pace is { } its ? Phrase.Of($"even use would be at {(settings.ShowUsed ? Wording.Used(its) : Wording.Left(its))}", "inside a sentence") : "" };
     }
 
     /// Inside a ring there is only room for the number.
@@ -47,6 +48,8 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     public bool ShowsPace => Pace is not null;
     /// Where the mark is, in words, for the mouse and for a screen reader.
     public string EvenUse { get; private init; } = "";
+    /// The same behind the limit.
+    private string EvenWithin { get; init; } = "";
     public GridLength BeforePace => new(Pace ?? 0, GridUnitType.Star);
     public GridLength AfterPace => new(100 - (Pace ?? 0), GridUnitType.Star);
 
@@ -56,7 +59,7 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
     public string Spoken => string.Join(Phrase.Comma, new[] { Phrase.Of($"{Name} limit"), LeftText, Resets }.Where(t => t.Length > 0));
     /// For a bar that has the mark.
     public string SpokenWithMark => Spoken + SpokenMark;
-    public string SpokenMark => ShowsPace ? $"{Phrase.Comma}{char.ToLowerInvariant(EvenUse[0])}{EvenUse[1..]}" : "";
+    public string SpokenMark => ShowsPace ? Phrase.Comma + EvenWithin : "";
 }
 
 internal sealed partial class AccountRow(Account account, bool installed) : Observable
@@ -111,7 +114,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public Func<string> ProblemWords { get; set; } = Nothing;
     /// It can be from before the names were hidden.
     private string ShownProblem => Shown(Problem);
-    private static string Shown(string problem) => HiddenNames.Said(problem, "Usage couldn’t be read.");
+    private static string Shown(string problem) => HiddenNames.Said(problem, Phrase.Of("Usage couldn’t be read."));
     public bool UsageFailed
     {
         get => usageFailed;
@@ -161,8 +164,11 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public string Asked { get => AskedWords(); set => SayAsked(() => value); }
     public void SayAsked(Func<string> words) { var isSame = Asked == words(); AskedWords = words; if (isSame) return; Changed(nameof(ReadNote)); Changed(nameof(LimitNote)); }
     public Func<string> AskedWords { get; private set; } = Nothing;
+    /// What Asked says from the moment it is asked for until it is there.
+    public static string Refreshing() => Phrase.Of("Refreshing…");
+    public bool IsRefreshing => Asked == Refreshing();
     /// That its web page or a terminal was opened, or why not. Apart from Asked, because it says nothing about the limits. An error can be from before the names were hidden.
-    public string Opened { get => openedWords?.Invoke() ?? HiddenNames.Said(opened, opened.StartsWith("Opened ", StringComparison.Ordinal) ? "Opened." : "The terminal couldn’t be opened."); set => SetOpened(value, null); }
+    public string Opened { get => openedWords?.Invoke() ?? HiddenNames.Said(opened, Phrase.Of("The terminal couldn’t be opened.")); set => SetOpened(value, null); }
     /// The same for a sentence of our own, asked for whenever it is read. An account can be called like a word in it, such as “work”.
     public void SayOpened(Func<string> words) => SetOpened(words(), words);
     public bool Says(Func<string> words) => openedWords == words;
@@ -275,49 +281,52 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// Under it, when the person chose one.
     public string? Colour => account.Colour;
     /// Under the name in the list. All else about the account is beside the list.
-    public string Brief => string.Join(", ", new[] { isOpen == true ? State : "", signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
-    public string AppAndState => string.Join(", ", new[] { App, State }.Where(t => t.Length > 0));
+    public string Brief => string.Join(Phrase.Comma, new[] { isOpen == true ? State : "", signIn?.SignedIn == true && PlanText.Length > 0 ? PlanText : Identity }.Where(t => t.Length > 0));
+    public string AppAndState => string.Join(Phrase.Comma, new[] { App, State }.Where(t => t.Length > 0));
     /// Shown beside the list.
     public bool IsChosen { get => isChosen; set => Set(ref isChosen, value); }
     private bool isChosen;
     /// One of several that something is to be done with. Never together with IsChosen.
     public bool IsPicked { get => isPicked; set => Set(ref isPicked, value); }
     private bool isPicked;
-    public string PickSpoken => $"Choose {FullName}";
+    public string PickSpoken => Phrase.Of($"Choose {FullName}");
     public string Name => HiddenNames.Name(account);
     public string FullName => HiddenNames.FullName(account);
     /// For what is saved or handed on, and never for the screen.
-    public string RealName => account.IsDefault ? "Default" : account.Name;
-    public string RealFullName => account.IsDefault ? FullName : $"{App} account {account.Name}";
-    public string Origin => account.IsDefault ? $"{App}’s own account" : account.LimitsOnly ? "Limits only, from another folder" : account.IsPersonsFolder ? Phrase.Of("In a folder of yours") : account.Imported ? "From Claude Graft" : "";
+    /// The same in every language, as it is saved with a notice.
+    public string RealName => account.IsDefault ? nameof(Account.Default) : account.Name;
+    public string RealNameShown => account.IsDefault ? Phrase.Of("Default", "an account") : account.Name;
+    public string RealFullName => account.IsDefault ? FullName : Phrase.Of($"{App} account {account.Name}");
+    public string Origin => account.IsDefault ? Phrase.Of($"{App}’s own account") : account.LimitsOnly ? Phrase.Of("Limits only, from another folder") : account.IsPersonsFolder ? Phrase.Of("In a folder of yours") : account.Imported ? Phrase.Of("From Claude Graft") : "";
     public string Identity => signIn switch
     {
-        null => "Checking sign-in…",
-        { SignedIn: false } => "Not signed in",
-        { Email.Length: > 0 } when hidesEmail => HiddenNames.Hides ? "Signed in" : "Signed in, email hidden",
+        null => Phrase.Of("Checking sign-in…"),
+        { SignedIn: false } => Phrase.Of("Not signed in"),
+        { Email.Length: > 0 } when hidesEmail => Phrase.Of(HiddenNames.Hides ? "Signed in" : "Signed in, email hidden"),
         { Email: { Length: > 0 } email } => email,
-        { SignedIn: true } => "Signed in",
+        { SignedIn: true } => Phrase.Of("Signed in"),
         // Antigravity may keep its sign-in where it isn't looked for. But its limits could be read.
-        _ when IsCurrent && lastSuccess is not null => "Signed in",
-        _ => "Can’t tell whether it’s signed in",
+        _ when IsCurrent && lastSuccess is not null => Phrase.Of("Signed in"),
+        _ => Phrase.Of("Can’t tell whether it’s signed in"),
     };
     /// Of its app only the command is known, which opens in a terminal. Nobody can tell whether that is still open.
     public bool IsInTerminal => !AppParts.HasDesktop(account.Provider);
-    public string State => account.LimitsOnly || IsInTerminal ? PageIsOn ? "Web page on" : "" : isOpen switch { true when isHidden => "Open, hidden", true => "Open", false => "Closed", null => "" };
+    public string State => account.LimitsOnly || IsInTerminal ? PageIsOn ? Phrase.Of("Web page on") : "" : isOpen switch { true when isHidden => Phrase.Of("Open, hidden"), true => Phrase.Of("Open", "a state"), false => Phrase.Of("Closed", "a state"), null => "" };
     public bool ShowsOpen => isOpen == true;
-    public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? plan + (UsageReport.TeamPlan(plan) ? " plan, team account" : " plan") : "";
+    public string PlanText => plan.Length > 0 && signIn?.SignedIn != false ? UsageReport.TeamPlan(plan) ? Phrase.Of($"{plan} plan, team account") : Phrase.Of($"{plan} plan") : "";
     public string PaidText => signIn?.SignedIn != false ? paid : "";
     /// Tags and notes often say who it is.
     public IReadOnlyList<string> Tags => HiddenNames.Hides ? [] : tags ??= account.Tags;
     private IReadOnlyList<string>? tags;
-    public string TagText => Tags.Count == 0 ? "" : $"{(Tags.Count == 1 ? "Tag" : "Tags")}: {string.Join(", ", Tags)}";
+    public string TagText => TextOf(Tags);
+    internal static string TextOf(IReadOnlyList<string> tags) => string.Join(Phrase.Comma, tags) is { Length: > 0 } its ? Phrase.Count(tags.Count, $"Tag: {its}", $"Tags: {its}") : "";
     public string Note => HiddenNames.Hides ? "" : account.Note ?? "";
     /// Kimi Code brings a web page of its own. OmniGraft started it, and it ends with OmniGraft.
     public bool PageIsOn { get => pageIsOn; set { if (pageIsOn != value) { pageIsOn = value; Changed(""); } } }
     private bool pageIsOn;
     public bool HasOwnPage => KimiPages.Fits(account);
-    public string PageAction => pageIsOn ? "O_pen web page again" : "O_pen web page of Kimi Code";
-    public string PageNote => !pageIsOn ? "" : "Kimi’s web page is on until you stop it or OmniGraft ends. Until then, don’t use this account in a terminal: two Kimis at once can each renew the sign-in, and the account could be signed out.";
+    public string PageAction => pageIsOn ? Phrase.Of("O_pen web page again") : Phrase.Of("O_pen web page of Kimi Code");
+    public string PageNote => !pageIsOn ? "" : Phrase.Of("Kimi’s web page is on until you stop it or OmniGraft ends. Until then, don’t use this account in a terminal: two Kimis at once can each renew the sign-in, and the account could be signed out.");
     /// The default account is the app's own, so it can't be renamed, moved or removed here.
     public bool IsExtra => !account.IsDefault;
     /// False for a folder of another tool, of which only the limits are shown.
@@ -327,8 +336,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool SignsIn => OpensApart && AppParts.SignsInByCommand(account.Provider);
     /// In a window of OmniGraft and not in a terminal.
     public bool CanSignInHere => OpensApart && AppParts.SignsInHere(account.Provider);
-    public string SignInAction => account.Provider == Provider.Claude ? "_Sign in to Claude Code…" : signIn?.SignedIn == true ? "_Sign in again…" : "_Sign in…";
-    public string BrowserAction => $"O_pen {OwnBrowser.Site(account.Provider).Name} as this account";
+    public string SignInAction => account.Provider == Provider.Claude ? Phrase.Of("_Sign in to Claude Code…") : signIn?.SignedIn == true ? Phrase.Of("_Sign in again…") : Phrase.Of("_Sign in…");
+    public string BrowserAction => Phrase.Of($"O_pen {OwnBrowser.Site(account.Provider).Name} as this account");
 
     public bool Matches(string search) => search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word =>
         new[] { FullName, Origin, Note, PlanText, hidesEmail ? "" : Identity }.Concat(Tags.Select(t => "#" + t)).Any(t => t.Contains(word, StringComparison.CurrentCultureIgnoreCase)));
@@ -337,12 +346,12 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     // With no window there is nothing to close, and the person needs a way to get the window back.
     public bool CanClose => isOpen == true && !isHidden && !account.IsDefault;
     public bool CanQuit => isOpen == true && !account.IsDefault;
-    public string Action => busy ? (Closes ? "Closing…" : "Opening…") : PanelAction;
+    public string Action => busy ? Phrase.Of(Closes ? "Closing…" : "Opening…") : PanelAction;
     /// While it is busy, whether that is to close it.
     public bool Closes { get; set; }
-    public string ActionSpoken => $"{Action} {FullName}";
-    public string MenuSpoken => $"More for {FullName}";
-    public string Spoken => string.Join(", ", new[] { FullName, Badge, string.Join(", ", Tags), Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
+    public string ActionSpoken => !busy ? PanelActionSpoken : Closes ? Phrase.Of($"Closing… {FullName}") : Phrase.Of($"Opening… {FullName}");
+    public string MenuSpoken => Phrase.Of($"More for {FullName}");
+    public string Spoken => string.Join(Phrase.Comma, new[] { FullName, Badge, string.Join(Phrase.Comma, Tags), Origin, State, Identity, PlanText, PaidText, Subscribed, Note, SharedText, ReadWith }.Where(t => t.Length > 0));
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
@@ -368,9 +377,10 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool LineSaysMost { get; set { if (field != value) { field = value; Changed(""); } } }
     private string StandingText => standing switch
     {
-        Standing.Unpaid => "Payment overdue", Standing.UsedUp => "Used up", Standing.Low => "Low", Standing.ResetsSoon => "Use soon", Standing.MostLeft => "Most left", _ => "",
+        Standing.Unpaid => Phrase.Of("Payment overdue"), Standing.UsedUp => Phrase.Of("Used up"), Standing.Low => Phrase.Of("Low", "how much is left"), Standing.ResetsSoon => Phrase.Of("Use soon"),
+        Standing.MostLeft => Phrase.Of("Most left", "an account"), _ => "",
     };
-    public string? BadgeHelp => standing == Standing.ResetsSoon && Badge.Length > 0 ? "A longer limit resets within a day, and a good part of it is still unused" : null;
+    public string? BadgeHelp => standing == Standing.ResetsSoon && Badge.Length > 0 ? Phrase.Of("A longer limit resets within a day, and a good part of it is still unused") : null;
     public bool IsUrgent => standing is Standing.Unpaid or Standing.UsedUp or Standing.Low;
 
     public Layout Layout { get => layout; set { if (layout != value) { (layout, unfolded) = (value, false); Changed(""); } } }
@@ -380,7 +390,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public void Fold() { unfolded = !unfolded; Changed(""); }
     /// By hand, which is gone with the program.
     public bool IsOpened => unfolded;
-    public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
+    public string FoldSpoken => IsFolded ? Phrase.Of($"Show the details of {FullName}") : Phrase.Of($"Hide the details of {FullName}");
     /// The limit with the least left, for the one line. A pinned one goes first, as the badge still tells that another is low.
     /// Old figures have no badge, so there it does not hide a low one.
     public LimitRow? Tightest => TightestOf(Limits);
@@ -398,7 +408,7 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool CanMove { get => canMove; set { if (canMove != value) { canMove = value; Changed(""); } } }
     public bool ShowsMove => IsExtra && canMove;
     /// In a small space, "sign in first" says it all.
-    public string PanelNote => signIn is { SignedIn: false } ? "Not signed in" : NoteAt(standsAt);
+    public string PanelNote => signIn is { SignedIn: false } ? Phrase.Of("Not signed in") : NoteAt(standsAt);
     // The panel by the clock and the main window can each list the limits at another entry.
     public LimitRow? PanelTightest => standsAt is null ? TightestOf(limits) : null;
     public IReadOnlyList<LimitRow> PanelOthers => Others(limits, PanelTightest);
@@ -414,8 +424,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     public bool ChecksUsage => !account.Paused && HasReadableLimits;
     public bool HasReadableLimits => AppParts.HasLimits(account.Provider);
     /// Never "Close": the panel is for looking and opening.
-    public string PanelAction => isOpen == true ? "Show" : "Open";
-    public string PanelActionSpoken => $"{PanelAction} {FullName}";
+    public string PanelAction => isOpen == true ? Phrase.Of("Show", "the window of an account") : Phrase.Of("Open", "an account");
+    public string PanelActionSpoken => isOpen == true ? Phrase.Of($"Show {FullName}", "the window of an account") : Phrase.Of($"Open {FullName}", "an account");
     public string TrayText => TrayTextAs(Name);
     /// After the name of its app, or with it.
     public string TrayTextWithApp => TrayTextAs(HiddenNames.WithApp(account));
@@ -439,10 +449,10 @@ internal sealed class AppGroup(Provider provider) : Observable
     /// The maker's app for Windows is here, of whom OmniGraft knows only the command.
     public bool HasOther { get => hasOther; set { hasOther = value; Changed(""); } }
     /// Where only a command is known, that is what is missing. Somebody can have the app of the same name open.
-    public string LabelAndState => installed ? Label : AppParts.HasDesktop(Provider) ? $"{Label} (not installed)" : $"{Apps.ProgramName(Provider)} (command not found)";
-    public string Missing => installed ? "" : AppParts.HasDesktop(Provider) ? $"{Label} for Windows isn’t installed on this PC."
-        : hasOther ? $"The {Label} app for Windows was found, but OmniGraft can’t open it as an account yet. Accounts here are of {Apps.ProgramName(Provider)} in a terminal, which has its own sign-in. Its command {Apps.CliName(Provider)} wasn’t found on this PC."
-        : $"Accounts here are of {Apps.ProgramName(Provider)} in a terminal. Its command {Apps.CliName(Provider)} wasn’t found on this PC.";
+    public string LabelAndState => installed ? Label : AppParts.HasDesktop(Provider) ? Phrase.Of($"{Label} (not installed)") : Phrase.Of($"{Apps.ProgramName(Provider)} (command not found)");
+    public string Missing => installed ? "" : AppParts.HasDesktop(Provider) ? Phrase.Of($"{Label} for Windows isn’t installed on this PC.")
+        : hasOther ? Phrase.Of($"The {Label} app for Windows was found, but OmniGraft can’t open it as an account yet. Accounts here are of {Apps.ProgramName(Provider)} in a terminal, which has its own sign-in. Its command {Apps.CliName(Provider)} wasn’t found on this PC.")
+        : Phrase.Of($"Accounts here are of {Apps.ProgramName(Provider)} in a terminal. Its command {Apps.CliName(Provider)} wasn’t found on this PC.");
     /// An app of which only a command is known shows nowhere until the command, its sign-in or an account is there.
     public bool IsThere => AppParts.HasDesktop(Provider) || installed || Rows.Count > 0;
     public bool HasRows => Rows.Count > 0 && !IsHidden;
@@ -457,7 +467,7 @@ internal sealed class AppGroup(Provider provider) : Observable
     /// What the maker's status page reports, or "".
     public string Fault { get => fault; set => Set(ref fault, value); }
     public string FaultPage => ServiceStatus.PageOf(Provider) is { } page ? new Uri(page).Host : "";
-    public string FaultPageSpoken => $"Open the status page of {ServiceStatus.MakerOf(Provider)}, {FaultPage}";
+    public string FaultPageSpoken => Phrase.Of($"Open the status page of {ServiceStatus.MakerOf(Provider)}, {FaultPage}");
     /// What came of an update of the app. Only Claude has it.
     public ClaudeUpdates? Updates
     {

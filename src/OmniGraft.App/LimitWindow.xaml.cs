@@ -35,20 +35,21 @@ internal partial class LimitWindow : Window
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
         KeyTip.SetKeys(this, model.Keys);
         // As in the main window.
         PreviewKeyDown += (_, e) => { if (model.Keys.Pressed(e) != KeyAction.Refresh) return; e.Handled = true; if (!e.IsRepeat) Refresh(this, e); };
-        Title = "Limits of " + row.FullName;
+        Title = Phrase.Of($"Limits of {row.FullName}");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(460 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         // What goes wrong would be said to nobody.
         Closing += (_, e) => e.Cancel |= Covered.IsHiding(this) && isWorking;
-        Confirm = text => QuestionBox.Asks(this, text, "Clear history");
+        Confirm = text => QuestionBox.Asks(this, text, Phrase.Of("Clear history"));
         ChooseFile = () =>
         {
-            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-limits-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = "Spreadsheet file (*.csv)|*.csv", DefaultExt = ".csv" };
+            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-limits-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = $"{Phrase.Of("Spreadsheet file (*.csv)")}|*.csv", DefaultExt = ".csv" };
             return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         };
         PeriodBox.ItemsSource = LimitPast.Periods;
@@ -78,7 +79,7 @@ internal partial class LimitWindow : Window
         history = history.Where(r => MainModel.IsPastOf(row, r)).ToList();
         var isListed = model.AllRows.Contains(row);
         (LimitBox.IsEnabled, RefreshButton.IsEnabled) = (isListed, isListed);
-        var choices = row.Chosen.Select(l => KeyValuePair.Create(l.Limit.Name, Wording.Capital(l.Label))).DistinctBy(l => l.Key).ToList();
+        var choices = row.Chosen.Select(l => KeyValuePair.Create(l.Limit.Name, Wording.LimitName(l.Label))).DistinctBy(l => l.Key).ToList();
         // Only when they differ, as this would close the open box.
         if (LimitBox.ItemsSource is not List<KeyValuePair<string, string>> before || !before.SequenceEqual(choices)) LimitBox.ItemsSource = choices;
         LimitBox.SelectedValue = chosen;
@@ -88,7 +89,7 @@ internal partial class LimitWindow : Window
         (Known.Visibility, Gone.Visibility) = isGone ? (Visibility.Collapsed, Visibility.Visible) : (Visibility.Visible, Visibility.Collapsed);
         if (isGone)
         {
-            var text = !isListed ? "This account is no longer in the list." : choices.Count > 0 ? "There are no figures for this limit now. Choose another one above." : "There are no figures for this account now.";
+            var text = !isListed ? Phrase.Of("This account is no longer in the list.") : choices.Count > 0 ? Phrase.Of("There are no figures for this limit now. Choose another one above.") : Phrase.Of("There are no figures for this account now.");
             if (Gone.Text == text) return;
             Gone.Text = text;
             MainWindow.Announce(Gone);
@@ -119,7 +120,7 @@ internal partial class LimitWindow : Window
         IReadOnlyList<LimitReading> found = [];
         var problem = "";
         try { found = await model.HistoryAsync(row); }
-        catch (Exception e) { problem = Problem.Describe(e, "The history couldn’t be read."); }
+        catch (Exception e) { problem = Problem.Describe(e, Phrase.Of("The history couldn’t be read.")); }
         if (turn != lookups) return;
         (history, historyProblem, knowsPast) = (found, problem, true);
         ShowLimit();
@@ -132,7 +133,7 @@ internal partial class LimitWindow : Window
         var past = LimitPast.Of(history, limit.Name, days, model.Settings, model.Now);
         Past.Visibility = past.Readings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Chart.Show(past.Readings, past.Resets, past.From, model.Now, model.Settings.ShowUsed);
-        System.Windows.Automation.AutomationProperties.SetName(Chart, "Chart of past limits. " + past.Summary);
+        System.Windows.Automation.AutomationProperties.SetName(Chart, $"{Phrase.Of("Chart of past limits.")} {past.Summary}");
         ChartStart.Text = Wording.Capital(Wording.At(past.From, model.Now));
         Summary.Text = historyProblem.Length > 0 ? historyProblem : past.Summary;
         Whose.Visibility = history.Count > 0 && row.WhosePast is null ? Visibility.Visible : Visibility.Collapsed;
@@ -158,20 +159,20 @@ internal partial class LimitWindow : Window
         {
             // Excel reads letters outside English only with the mark at the start.
             await System.IO.File.WriteAllTextAsync(file, LimitHistory.Csv(row.Account, shown), new UTF8Encoding(true));
-            SayHistory("Saved.");
+            SayHistory(Phrase.Of("Saved."));
         }
-        catch (Exception problem) when (problem is System.IO.IOException or UnauthorizedAccessException) { SayHistory(Problem.Describe(problem, "The file couldn’t be saved.")); }
+        catch (Exception problem) when (problem is System.IO.IOException or UnauthorizedAccessException) { SayHistory(Problem.Describe(problem, Phrase.Of("The file couldn’t be saved."))); }
         finally { isWorking = false; }
     }
 
     private async void Clear(object sender, RoutedEventArgs e)
     {
-        if (!HiddenNames.MayShowReal(this) || !Confirm($"Clear the history of {row.RealFullName}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone."
-            + (MainModel.PastsOf(row).Where(r => r != row).Select(r => $"“{r.Name}”").ToList() is { Count: > 0 } others ? $"\n\nWhat was read at {string.Join(" and ", others)} for the same account is kept." : ""))) return;
+        if (!HiddenNames.MayShowReal(this) || !Confirm(Phrase.Of($"Clear the history of {row.RealFullName}?\n\nThis erases the past readings of all its limits, whoever was signed in. It can’t be undone.")
+            + (MainModel.PastsOf(row).Where(r => r != row).Select(r => $"“{r.Name}”").ToList() is { Count: > 0 } others ? "\n\n" + Phrase.Of($"What was read at {Wording.And(others)} for the same account is kept.") : ""))) return;
         isWorking = true;
         var problem = await model.ClearHistoryAsync(row);
         isWorking = false;
-        SayHistory(problem ?? "History cleared.");
+        SayHistory(problem ?? Phrase.Of("History cleared."));
         LookUp();
     }
 
@@ -189,7 +190,7 @@ internal partial class LimitWindow : Window
     {
         var text = row.Asked.Length > 0 ? row.Asked : row.OwnNote;
         // Only what the person waits for is read out, and not a reason that was there before.
-        var answers = row.Asked.Length > 0 || asked == "Refreshing…";
+        var answers = row.Asked.Length > 0 || asked == MainModel.Asking;
         asked = row.Asked;
         if (Status.Text == text) return;
         Status.Text = text;

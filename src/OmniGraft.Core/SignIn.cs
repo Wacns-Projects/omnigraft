@@ -55,7 +55,7 @@ public sealed record SignIn(bool? SignedIn, string? Email)
     // Google, company and emailed-link sign-ins come back as a claude:// link, which Windows gives to one
     // registered Claude, whichever asked. See ClaudeLinks.cs in Claude Graft, (c) 2026 Aaditya Vitthal More, MIT.
     public static string? Caution(Provider provider) => provider == Provider.Claude
-        ? "Sign in with your email address and the code Claude emails you, not with Google, your company or an emailed link: those finish in the browser, which can sign in your usual Claude instead."
+        ? Phrase.Of("Sign in with your email address and the code Claude emails you, not with Google, your company or an emailed link: those finish in the browser, which can sign in your usual Claude instead.")
         : null;
 
     /// The same, for the folders given.

@@ -17,6 +17,9 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
     /// Set when it is the work of a helper agent, which is a record of its own but no conversation in the list.
     public Helper? Helper { get; init; }
 
+    /// The title for a file, which stays English. Another one than Title only where OmniGraft put words to it.
+    public string EnglishTitle { get => field ?? Title; init; }
+
     /// The folder of the project. Agents work in copies of it, which belong to it.
     public string Project => TokenRecords.ProjectOf(Folder);
 
@@ -73,8 +76,15 @@ public readonly record struct StepPlace(string File, long Offset, int Part);
 public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, string Text, StepPlace Place)
 {
     /// The title of a note that is a command the person typed. It is no prompt, as it isn't sent as it stands.
-    public const string Typed = "Command";
+    public static string Typed => Phrase.Of("Command", "a step");
     public bool IsTyped => Kind == StepKind.Note && Name == Typed;
+    /// The name for a file, which stays English. Another one than Name only for a note that OmniGraft named.
+    public string EnglishName { get => field ?? Name; init; }
+    /// The same for the text, whose first line can be of OmniGraft.
+    public string EnglishText => MovedTo is { } to && Text.IndexOf('\n') is >= 0 and var end ? Phrase.InEnglish(() => Moved(to)) + Text[end..] : Text;
+    /// It is copied and searched with the rest of the step, so it has no hidden marks.
+    internal static string Moved(string to) => Phrase.Bare(Phrase.Of($"Moved to {to}"));
+    internal ChatStep Named(Func<string> name) => Phrase.Book is null ? this with { Name = name() } : this with { Name = name(), EnglishName = Phrase.InEnglish(name) };
     /// Joins a command and its result.
     public string Call { get; init; } = "";
     public bool Failed { get; init; }
@@ -99,8 +109,8 @@ public sealed record ChatStep(StepKind Kind, DateTimeOffset? At, string Name, st
     internal bool Deletes { get; init; }
 
     /// The name of the note where the app shortened the chat to make room.
-    internal const string Shortened = "Shortened here";
-    internal const string TooLarge = "A part that is too large to show";
+    internal static string Shortened => Phrase.Of("Shortened here");
+    internal static string TooLarge => Phrase.Of("A part that is too large to show");
     internal bool IsShortening => Kind == StepKind.Note && Name == Shortened;
 }
 
@@ -131,7 +141,7 @@ internal sealed record ChatPart(string File, long Until = long.MaxValue, bool St
 /// found can be shown too.</summary>
 internal abstract partial class ChatReader
 {
-    protected const string OnlyWithItsChat = "A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.";
+    protected static string OnlyWithItsChat => Phrase.Of("A helper agent did this work, so it can’t be continued by itself. Continue the conversation that started it.");
 
     public static ChatReader For(Account home) => home.IsExport ? new ExportedChats() : For(home.Provider);
 
@@ -232,7 +242,7 @@ public static class ChatFiles
         var (midway, fill, reader) = (false, new ChatFill(), ChatReader.For(chat.Home));
         var made = new MadeFiles.Collector(chat);
         EachStep(chat, null, step => { steps.Add(Cut(step)); fill.Add(step); made.Add(step); return true; }, progress, cancel, () => midway = true, reader, size: fill.Add);
-        return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds, Made = made.Result, HasGaps = steps.Any(s => s.Name == ChatStep.TooLarge) };
+        return new(steps, midway) { Memory = fill.Result, LineIds = reader.LineIds, Made = made.Result, HasGaps = ChatStep.TooLarge is var tooLarge && steps.Any(s => s.Name == tooLarge) };
     }
 
     public static IReadOnlyList<Chat> Sharing(Chat chat, IReadOnlySet<string> lines, CancellationToken cancel)
@@ -276,7 +286,7 @@ public static class ChatFiles
             {
                 if (offset >= part.End) return false;
                 if (raw.Length > 0 && raw.Position - told > 1 << 22) { told = raw.Position; progress?.Report((i + (double)told / raw.Length) / parts.Count); }
-                if (line.IsEmpty) return goesOn = use(new(StepKind.Note, null, ChatStep.TooLarge, "", new(part.File, offset, 0)));
+                if (line.IsEmpty) return goesOn = use(new ChatStep(StepKind.Note, null, "", "", new(part.File, offset, 0)).Named(() => ChatStep.TooLarge));
                 var mayHoldSize = size is not null && reader.MayHoldSize(line.Span);
                 if (!mayHoldSize && !reader.MayHoldSteps(line.Span) || mayMatch?.Invoke(line) == false || TokenRecords.Parse(line) is not { } parsed) return true;
                 using (parsed)

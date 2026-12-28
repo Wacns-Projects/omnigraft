@@ -72,7 +72,7 @@
             <WrapPanel>
               <Label Content="_Keep the PC awake" Target="{Binding ElementName=AwakeBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
               <ComboBox x:Name="AwakeBox" MinWidth="150" SelectedValuePath="Tag" SelectedValue="{Binding Awake.Choice}" ToolTip="The screen can still turn off, and closing the lid or choosing Sleep still works" AutomationProperties.Name="Keep the PC awake" AutomationProperties.HelpText="The screen can still turn off, and closing the lid or choosing Sleep still works">
-                <ComboBoxItem Content="No"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
+                <ComboBoxItem Content="No" local:Languages.About="keeping the PC awake"><ComboBoxItem.Tag><sys:Int32>0</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="While agents work"><ComboBoxItem.Tag><sys:Int32>-1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="For 1 hour"><ComboBoxItem.Tag><sys:Int32>1</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>
                 <ComboBoxItem Content="For 2 hours"><ComboBoxItem.Tag><sys:Int32>2</sys:Int32></ComboBoxItem.Tag></ComboBoxItem>

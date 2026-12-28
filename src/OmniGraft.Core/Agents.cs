@@ -238,7 +238,7 @@ public sealed partial class AgentWatch
         foreach (var gone in waits.Keys.Where(k => k.StartsWith(mine, StringComparison.Ordinal) && !asking.Contains(k)).ToList()) waits.Remove(gone);
         foreach (var key in asking) waits.TryAdd(key, now().ToUniversalTime());
         return all.Where(a => asking.Contains(a.Key) || a.State != AgentState.Idle || now() - a.Since <= Finished)
-            .Select(a => a with { IsOnScreen = shown.Contains(a.Key), IsSure = sure.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = unsure.Contains(a.Key) ? "a permission or an answer, here or in another session" : "a permission or an answer", Otherwise = a.State }).ToList();
+            .Select(a => a with { IsOnScreen = shown.Contains(a.Key), IsSure = sure.Contains(a.Key) }).Select(a => !asking.Contains(a.Key) ? a : a with { State = AgentState.Waiting, Since = waits[a.Key], WaitingFor = unsure.Contains(a.Key) ? Phrase.Of("a permission or an answer, here or in another session") : Phrase.Of("a permission or an answer"), Otherwise = a.State }).ToList();
 
         // A terminal has one title, but after /new also the sessions from before. The one at work is on screen, or else the last one.
         static IEnumerable<Agent> InOrder(IEnumerable<Agent> its) => its.OrderBy(a => a.State == AgentState.Idle).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue);
@@ -506,7 +506,7 @@ public sealed partial class AgentWatch
     {
         StepKind.Prompt or StepKind.Reply => ClaudeChats.OneLine(step.Text),
         StepKind.Command or StepKind.Change => ClaudeChats.OneLine(step.Name.Length > 0 && step.Text.Length > 0 ? $"{step.Name}: {step.Text}" : step.Name + step.Text),
-        StepKind.Thinking => "Thinking",
+        StepKind.Thinking => Phrase.Of("Thinking", "what an agent does"),
         _ => "",
     };
 

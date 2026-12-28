@@ -12,10 +12,10 @@ namespace OmniGraft.App;
 internal sealed class AccountMark : Grid
 {
     public static readonly DependencyProperty SideProperty = DependencyProperty.Register(nameof(Side), typeof(double), typeof(AccountMark), new(32.0, Changed));
-    public static readonly DependencyProperty ProviderProperty = DependencyProperty.Register("Provider", typeof(Provider?), typeof(AccountMark), new(null, Changed));
+    public static readonly DependencyProperty ProviderProperty = DependencyProperty.Register(nameof(AccountRow.Provider), typeof(Provider?), typeof(AccountMark), new(null, Changed));
     public static readonly DependencyProperty HasAppProperty = DependencyProperty.Register(nameof(HasApp), typeof(bool), typeof(AccountMark), new(true, Changed));
-    public static readonly DependencyProperty LetterProperty = DependencyProperty.Register("Letter", typeof(string), typeof(AccountMark), new("", Changed));
-    public static readonly DependencyProperty ColourProperty = DependencyProperty.Register("Colour", typeof(string), typeof(AccountMark), new(null, Changed));
+    public static readonly DependencyProperty LetterProperty = DependencyProperty.Register(nameof(AccountRow.Letter), typeof(string), typeof(AccountMark), new("", Changed));
+    public static readonly DependencyProperty ColourProperty = DependencyProperty.Register(nameof(AccountRow.Colour), typeof(string), typeof(AccountMark), new(null, Changed));
     private static readonly DependencyProperty ShowsColoursProperty = DependencyProperty.Register("ShowsColours", typeof(bool), typeof(AccountMark), new(true, Changed));
 
     private const double Gap = 2;
@@ -28,9 +28,9 @@ internal sealed class AccountMark : Grid
         tile.Child = new Viewbox { Child = sign, StretchDirection = StretchDirection.DownOnly, Margin = new(2, 0, 2, 0) };
         Children.Add(tile);
         Children.Add(stripe);
-        SetBinding(ProviderProperty, new Binding("Provider"));
-        SetBinding(LetterProperty, new Binding("Letter"));
-        SetBinding(ColourProperty, new Binding("Colour"));
+        SetBinding(ProviderProperty, new Binding(nameof(AccountRow.Provider)));
+        SetBinding(LetterProperty, new Binding(nameof(AccountRow.Letter)));
+        SetBinding(ColourProperty, new Binding(nameof(AccountRow.Colour)));
         SetResourceReference(ShowsColoursProperty, AppColours.ShowsAccounts);
         Draw();
     }
@@ -41,6 +41,13 @@ internal sealed class AccountMark : Grid
     internal string Sign => sign.Text;
     /// The colour of the stripe, or null for none.
     internal string? Stripe => stripe.Visibility == Visibility.Visible ? (string?)GetValue(ColourProperty) : null;
+
+    /// Those to choose from, by the names that are saved.
+    internal static IEnumerable<Choice<string>> Colours => AccountMarks.Colours.Select(c => new Choice<string>(c, c switch
+    {
+        AccountMarks.Ochre => Phrase.Of("Ochre"), AccountMarks.Green => Phrase.Of("Green"), AccountMarks.Teal => Phrase.Of("Teal"), AccountMarks.Blue => Phrase.Of("Blue"),
+        AccountMarks.Violet => Phrase.Of("Violet"), AccountMarks.Pink => Phrase.Of("Pink"), _ => c,
+    }));
 
     /// Its own initials, or the first sign of its name. What is shown comes from HiddenNames.
     public static string LetterOf(Account account) => account.Initials ?? (account.IsDefault || account.Name.Length == 0 ? "D" : First(account.Name));

@@ -25,7 +25,7 @@ internal static class GrokTokens
         using var stream = new FileStream(AboutOf(usage), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var parsed = Whole(stream);
         JsonElement? about = parsed.RootElement;
-        if (about.Field("info") is not { } info) throw new IOException("It is damaged.");
+        if (about.Field("info") is not { } info) throw new IOException(Phrase.Of("It is damaged."));
         // A copy that Grok made to work in belongs to the project it was made from.
         return about.Field("session_kind").Text()?.StartsWith("subagent", StringComparison.Ordinal) == true ? null
             : about.Field("source_workspace_dir").Text() ?? info.Field("cwd").Text() ?? "";
@@ -75,8 +75,8 @@ internal static class GrokTokens
     /// Half a file is no reason to forget what was counted, so it counts as one that can't be read.
     private static JsonDocument Whole(Stream stream)
     {
-        if (stream.Length > Largest) throw new IOException("It is too large.");
+        if (stream.Length > Largest) throw new IOException(Phrase.Of("It is too large."));
         try { return JsonDocument.Parse(stream); }
-        catch (JsonException e) { throw new IOException("It is damaged.", e); }
+        catch (JsonException e) { throw new IOException(Phrase.Of("It is damaged."), e); }
     }
 }

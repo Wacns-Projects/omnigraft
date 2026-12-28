@@ -1,0 +1,122 @@
+# What stands around the pages: search with Ctrl+K, the list of keys, the start, messages, and what the core says of files, folders and the internet.
+PaletteLines
+Program
+KeyList
+Space
+Options
+Internet
+Commands
+Backend
+StartOptions
+KeyCombination
+Model
+Sqlite
+Messages
+PaletteWindow
+StartVariables
+CommandInUse
+StartFolder
+Listing
+Files
+NewsWindow
+AntigravityWork
+Strip
+Covered
+WindowScreens
+ProfilePaths
+ClockTime
+PathLinks
+Backend.HandOver
+GrowingWindow
+OutWindow
+TrayPicture
+SentNames
+Finding
+MainWindow.Account
+MessageStrip
+Numbers
+TerminalChoice
+ComesBack
+FullScreen
+Picture
+Readers
+WindowPlace
+no: hooks left behind.txt
+no: OmniGraft couldn't take its entry out of these files of Claude Code and Codex. Open each, and delete the parts about PermissionRequest and SessionStart that name omnigraft.exe.
+no: The settings and 5 accounts were restored from the backup of {0}. 1 of them needs a sign-in. 1 of them came back paused, as its sign-in may be in use on another PC by now.
+no: {"command":"git push origin main","description":"Do you want to allow the push, so that the others can see the change?"}
+no: Bash
+no: Send the monthly report
+no: ChatGPT has finished
+no: Report {0} of the month
+no: Claude usage is low
+no: {0}: 5-hour limit, 6% left. Resets in 2 hours.
+no: Berlin
+no: Please send me the notes from this morning’s meeting before lunch.
+no: D:\Work\kimi for a client
+no: {"command":"npm publish --access public","description":"Publish the package"}
+no: {"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}
+no: {"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}
+no: D:\My accounts\.omnigraft
+no: Your Name
+no: Fable weekly
+no: 80% of what you wanted to use this month is used.
+no: Your budget
+no: Root
+no: Show the pace
+no: Scroller
+no: work: 5-hour limit, 6% left.
+no: details claude
+no: Fix the checkout total
+no: Codex
+no: Antigravity
+no: Local State
+no: Partitions
+no: Claude Extensions|Extensions
+no: |ActorSafetyLists|Safe Browsing|BrowserMetrics|DeferredBrowserMetrics|BrowserMetrics-spare.pma|hyphen-data|ZxcvbnData|OptimizationHints|PKIMetadata|Subresource Filter|Crowd Deny|SafetyTips
+no: OmniGraft is set to stay offline. You can change that in its settings, under Windows and updates.
+no: OmniGraft stays offline, because its settings couldn't be read. You can change that in its settings, under Windows and updates.
+no: Your own proxy can't be used as it is set. Correct it in the settings of OmniGraft, under Windows and updates.
+no: {0}, proxy: {1}
+no: The password of your proxy can't be read on this PC. Type it again in the settings of OmniGraft, under Windows and updates.
+no: OmniGraft proxy
+no: {0} is missing in the list of places.
+no: npm install -g {0} {1}
+no: winget upgrade {0}
+no: npm install -g 
+no: npm uninstall -g {0} {1}
+no: winget uninstall 
+no: irm https://claude.ai/install.ps1 | iex
+no: powershell -ExecutionPolicy ByPass -c "irm https://chatgpt.com/codex/install.ps1 | iex"
+no: irm https://antigravity.google/cli/install.ps1 | iex
+no: irm https://code.kimi.ai/kimi-code/install.ps1 | iex
+no: irm https://x.ai/cli/install.ps1 | iex
+no: Anthropic
+no: Google
+no: Moonshot AI
+no: Claude Graft
+no: Codex Account Switcher
+no: Set-Location -LiteralPath {0} -ErrorAction Stop; & {1} {2}
+# The names of keys stay English, as docs/languages.md says.
+no: Space|Page Up|Page Down|End|Home|Left|Up|Right|Down|||||Insert
+no: Claude Code
+no: Business
+no: Enterprise
+no: Team
+no: Claude
+no: Kimi
+no: Grok
+no: SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ? COLLATE NOCASE
+no: A database can't be asked for a {0}.
+no: Announces
+no: Seen
+no: Grok Build
+no: Kimi Code
+no: Cascadia Mono, Consolas
+no: SELECT 1 FROM {0} WHERE coalesce(status, '') NOT IN ('', 'CASCADE_RUN_STATUS_IDLE', 'CASCADE_RUN_STATUS_UNSPECIFIED'){1} LIMIT 1
+no: SELECT 1 FROM steps WHERE status NOT IN (0, 3, 4, 5, 6, 7, 12) LIMIT 1
+no: h:mm tt
+no: h:mm:ss tt
+no: Segoe UI
+no: account {0}
+no: Progman

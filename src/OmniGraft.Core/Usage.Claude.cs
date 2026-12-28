@@ -63,7 +63,7 @@ public static partial class Usage
         string source;
         try { (token, source) = FindClaudeToken(dataDir, homeDir, now, account.ReadFrom, refused); }
         // The usual words tell the person to open the account, which OmniGraft doesn't do here.
-        catch (GraftException) when (account.LimitsOnly) { throw new GraftException("The Claude sign-in in this folder has expired or can't be used to read limits. " + UseItsTool); }
+        catch (GraftException) when (account.LimitsOnly) { throw new GraftException(Phrase.Of("The Claude sign-in in this folder has expired or can't be used to read limits.") + " " + UseItsTool); }
         take(token.Hash);
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/api/oauth/usage");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token.Value);
@@ -73,21 +73,22 @@ public static partial class Usage
         {
             using var response = await http.SendAsync(request, cancel);
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
-                throw new BusyException("Claude is getting too many usage checks. Wait a few minutes, then try again.", WaitAsked(response.Headers.RetryAfter, now));
+                throw new BusyException(Phrase.Of("Claude is getting too many usage checks. Wait a few minutes, then try again."), WaitAsked(response.Headers.RetryAfter, now));
             if (response.StatusCode == HttpStatusCode.Unauthorized) refused[token.Hash] = now;
             if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.PaymentRequired)
             {
                 var (code, unpaid, notAllowed) = WhyRefused(await response.Content.ReadAsStringAsync(cancel));
-                if (unpaid) throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing.", code);
+                if (unpaid) throw new UnpaidException(Phrase.Of("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing."), code);
                 if (notAllowed) throw new RefusedException(NotAllowedText, code);
-                throw new RefusedException($"Claude couldn't report usage (error {(int)response.StatusCode}{(code is null ? "" : $", {code}")}). Try again later.", code);
+                throw new RefusedException(code is null ? Phrase.Of($"Claude couldn't report usage (error {(int)response.StatusCode}). Try again later.")
+                    : Phrase.Of($"Claude couldn't report usage (error {(int)response.StatusCode}, {code}). Try again later."), code);
             }
             if (response.StatusCode != HttpStatusCode.OK)
                 throw new GraftException(response.StatusCode switch
                 {
-                    HttpStatusCode.Unauthorized when account.LimitsOnly => "Claude didn't accept the sign-in in this folder. " + UseItsTool,
-                    HttpStatusCode.Unauthorized => $"Claude didn't accept {LoginOf(source)}. {Renew(source)}",
-                    var status => $"Claude couldn't report usage (error {(int)status}). Try again later.",
+                    HttpStatusCode.Unauthorized when account.LimitsOnly => Phrase.Of("Claude didn't accept the sign-in in this folder.") + " " + UseItsTool,
+                    HttpStatusCode.Unauthorized => $"{(source == LimitSource.App ? Phrase.Of("Claude didn't accept the Claude app's saved login.") : Phrase.Of("Claude didn't accept Claude Code's saved login."))} {Renew(source)}",
+                    var status => Phrase.Of($"Claude couldn't report usage (error {(int)status}). Try again later."),
                 });
             refused.TryRemove(token.Hash, out _);
             var body = await response.Content.ReadAsStringAsync(cancel);
@@ -95,11 +96,11 @@ public static partial class Usage
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
         {
-            throw new GraftException("Claude took too long to report usage. Try again in a moment.");
+            throw new GraftException(Phrase.Of("Claude took too long to report usage. Try again in a moment."));
         }
         catch (Exception e) when (e is HttpRequestException or IOException)
         {
-            throw new GraftException("Claude couldn't be reached. Check your internet connection.");
+            throw new GraftException(Phrase.Of("Claude couldn't be reached. Check your internet connection."));
         }
     }
 
@@ -116,9 +117,9 @@ public static partial class Usage
     }
 
     /// Claude doesn't say why. Reports name a plan that ended, no seat in a team, and an admin who doesn't allow it, so these are only things to check.
-    public const string NotAllowedText = "Claude's service doesn't allow this sign-in to read limits for its organization. Check on claude.ai that the plan is still active. If it belongs to a team or company, ask its admin whether you have a seat and may use Claude Code.";
+    public static string NotAllowedText => Phrase.Of("Claude's service doesn't allow this sign-in to read limits for its organization. Check on claude.ai that the plan is still active. If it belongs to a team or company, ask its admin whether you have a seat and may use Claude Code.");
 
-    private const string UseItsTool = "Use the tool the folder belongs to once, then try again.";
+    private static string UseItsTool => Phrase.Of("Use the tool the folder belongs to once, then try again.");
 
     /// The access tokens an account has, by their hashes. Only to compare in memory: never shown or sent. Of the one in use, ReadGate saves a part.
     internal static IReadOnlySet<string> ClaudeLogins(Account account)
@@ -158,28 +159,27 @@ public static partial class Usage
         if (usable.Count > 0) return usable[0];
         // Opening that Claude again would give it the same rights.
         if (desktop.Count > 0 && !desktop.Any(t => t.ReadsUsage))
-            throw new GraftException("The Claude app's saved login can't be used to read limits. " + (from is null
-                ? "Use Claude Code once as this account, so that its sign-in can be used instead."
-                : "Choose another sign-in to read this account's limits with."));
+            throw new GraftException(Phrase.Of("The Claude app's saved login can't be used to read limits.") + " " + (from is null
+                ? Phrase.Of("Use Claude Code once as this account, so that its sign-in can be used instead.")
+                : Phrase.Of("Choose another sign-in to read this account's limits with.")));
         if (from is not null)
         {
-            var login = LoginOf(from);
+            var isApp = from == LimitSource.App;
             throw new GraftException(
-                desktop.Count > 0 || commandLine is not null ? $"{char.ToUpperInvariant(login[0])}{login[1..]} has expired. {Renew(from)}"
-                : unreadable ? $"{char.ToUpperInvariant(login[0])}{login[1..]} can't be read. {Renew(from)}"
-                : from == LimitSource.App ? "The Claude app isn't signed in as this account. Open it and sign in, or choose another sign-in to read its limits with."
-                : "Claude Code isn't signed in as this account. Sign in there, or choose another sign-in to read its limits with.");
+                desktop.Count > 0 || commandLine is not null ? $"{(isApp ? Phrase.Of("The Claude app's saved login has expired.") : Phrase.Of("Claude Code's saved login has expired."))} {Renew(from)}"
+                : unreadable ? $"{(isApp ? Phrase.Of("The Claude app's saved login can't be read.") : Phrase.Of("Claude Code's saved login can't be read."))} {Renew(from)}"
+                : from == LimitSource.App ? Phrase.Of("The Claude app isn't signed in as this account. Open it and sign in, or choose another sign-in to read its limits with.")
+                : Phrase.Of("Claude Code isn't signed in as this account. Sign in there, or choose another sign-in to read its limits with."));
         }
         throw new GraftException(
-            desktop.Count > 0 || commandLine is not null ? "This account's saved Claude login has expired. Open that Claude once to refresh it, then try again."
-            : unreadable ? "This account's saved Claude login can't be read. Open that Claude once, then try again."
-            : "This Claude account isn't signed in. Open it and sign in first.");
+            desktop.Count > 0 || commandLine is not null ? Phrase.Of("This account's saved Claude login has expired. Open that Claude once to refresh it, then try again.")
+            : unreadable ? Phrase.Of("This account's saved Claude login can't be read. Open that Claude once, then try again.")
+            : Phrase.Of("This Claude account isn't signed in. Open it and sign in first."));
     }
 
-    private static string LoginOf(string source) => source == LimitSource.App ? "the Claude app's saved login" : "Claude Code's saved login";
 
     private static string Renew(string source) => source == LimitSource.App
-        ? "Open that Claude once to refresh it, then try again." : "Use Claude Code once as this account to refresh it, then try again.";
+        ? Phrase.Of("Open that Claude once to refresh it, then try again.") : Phrase.Of("Use Claude Code once as this account to refresh it, then try again.");
 
     // Two minutes, so that it doesn't run out on the way.
     internal static ClaudeToken? Best(IEnumerable<ClaudeToken> tokens, DateTimeOffset now) =>
@@ -359,8 +359,8 @@ public static partial class Usage
                 && limit.Field("scope").Field("model").Field("display_name").Text() is { } model
                 && (limit.Field("percent").Number() ?? limit.Field("utilization").Number()) is { } used)
                 limits.Add(LimitFromUsed($"{model} weekly", used, limit.Field("resets_at").Date(), TimeSpan.FromDays(7)) with { Extra = true, Covers = model });
-        return limits.Count > 0 ? limits : throw new GraftException("Claude didn't report any limits for this account.");
+        return limits.Count > 0 ? limits : throw new GraftException(Phrase.Of("Claude didn't report any limits for this account."));
 
-        static GraftException Unreadable() => new("Claude's usage answer has changed and can't be read. Check for an OmniGraft update.");
+        static GraftException Unreadable() => new(Phrase.Of("Claude's usage answer has changed and can't be read. Check for an OmniGraft update."));
     }
 }

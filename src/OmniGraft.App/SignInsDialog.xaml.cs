@@ -14,7 +14,7 @@ internal sealed class SignInLine(string folder) : Observable
     private bool canAdd = true;
 
     public string Folder => folder;
-    public string ShowSpoken => $"Show limits of {folder}";
+    public string ShowSpoken => Phrase.Of($"Show limits of {folder}");
     public bool CanAdd { get => canAdd; set => Set(ref canAdd, value); }
     /// What came of the button, beside it.
     public string Answer { get => answer; set => Set(ref answer, value); }
@@ -34,13 +34,14 @@ internal partial class SignInsDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         Choose = () =>
         {
             // Such folders are often hidden in Explorer.
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose a folder with a Claude sign-in", ShowHiddenItems = true };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose a folder with a Claude sign-in"), ShowHiddenItems = true };
             return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
         };
         // What goes wrong would be said to nobody.
@@ -54,9 +55,9 @@ internal partial class SignInsDialog : Window
         {
             var found = await model.FindSignInsAsync();
             List.ItemsSource = found.Select(f => new SignInLine(f)).ToList();
-            Found.Text = found.Count == 0 ? "No other Claude sign-ins were found in your user folder." : "Found in your user folder:";
+            Found.Text = found.Count == 0 ? Phrase.Of("No other Claude sign-ins were found in your user folder.") : Phrase.Of("Found in your user folder:");
         }
-        catch (Exception e) { Found.Text = Problem.Describe(e, "Your user folder couldn’t be searched."); }
+        catch (Exception e) { Found.Text = Problem.Describe(e, Phrase.Of("Your user folder couldn’t be searched.")); }
         MainWindow.Announce(Found);
     }
 
@@ -82,12 +83,12 @@ internal partial class SignInsDialog : Window
     private async Task<bool> AddAsync(string folder, Action<string> say)
     {
         busy = true;
-        say("Adding…");
+        say(Phrase.Of("Adding…"));
         var (added, problem) = await model.WatchAsync(folder);
         busy = false;
         // A folder that was chosen can be one of those found.
         if (added is not null && (List.ItemsSource as IEnumerable<SignInLine>)?.FirstOrDefault(l => Files.Same(l.Folder, added.DataDir!)) is { } line) line.CanAdd = false;
-        say(added is null ? problem : $"Added as “{HiddenNames.Name(added)}”. Its limits show in the list of accounts.");
+        say(added is null ? problem : Phrase.Of($"Added as “{HiddenNames.Name(added)}”. Its limits show in the list of accounts."));
         return added is not null;
     }
 

@@ -57,7 +57,7 @@ public sealed record Account
     [JsonIgnore] public bool IsDefault => DataDir is null;
 
     /// Why nothing but a reading is done with a folder that is LimitsOnly.
-    public const string OnlyRead = "OmniGraft only shows the limits of this account. Its folder belongs to another tool, so OmniGraft doesn't open it, sign in there or change anything in it.";
+    public static string OnlyRead => Phrase.Of("OmniGraft only shows the limits of this account. Its folder belongs to another tool, so OmniGraft doesn't open it, sign in there or change anything in it.");
     public void RefuseIfOnlyRead() { if (LimitsOnly) throw new GraftException(OnlyRead); }
 
     public static Account Default(Provider provider) => new() { Provider = provider, Name = DefaultName };
@@ -77,7 +77,7 @@ public static class LimitSource
     public static string? ToName(string? source, string? chosen) => source switch
     {
         Command => "Claude Code",
-        App when Known(chosen) is not null => "the Claude app",
+        App when Known(chosen) is not null => Phrase.Of("the Claude app"),
         _ => null,
     };
 }
@@ -174,6 +174,6 @@ public static class Providers
         "antigravity" or "agy" => Provider.Antigravity,
         "kimi" => Provider.Kimi,
         "grok" => Provider.Grok,
-        _ => throw new GraftException($"Unknown app '{text}'. Use claude, chatgpt, antigravity, kimi or grok."),
+        _ => throw new GraftException(Phrase.Of($"Unknown app '{text}'. Use claude, chatgpt, antigravity, kimi or grok.")),
     };
 }

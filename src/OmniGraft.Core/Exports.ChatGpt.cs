@@ -5,6 +5,9 @@ namespace OmniGraft.Core;
 
 public sealed partial class Exports
 {
+    /// Said in the records, which keep their English. The reader of a conversation says them in the language of the window.
+    internal const string HiddenPicture = "A picture, which OmniGraft doesn’t show", Unnamed = "Something without a name", FileMark = "File: ";
+
     /// A conversation of a ChatGPT export in the shape claude.ai uses, so that one reader does for both. What it has to say is taken over as it is written there.
     /// Its messages hang in a tree by their parents, and Current is the last one of the version that was on screen.
     internal static (JsonElement Chat, string? Current) FromChatGpt(JsonElement chat)
@@ -48,7 +51,7 @@ public sealed partial class Exports
 
         var hasFiles = false;
         foreach (var file in meta.Field("attachments").Items())
-            if (file.Field("name").Text() is { Length: > 0 } name) { hasFiles = true; yield return Note($"File: {name}"); }
+            if (file.Field("name").Text() is { Length: > 0 } name) { hasFiles = true; yield return Note(FileMark + name); }
         var type = content.Field("content_type").Text() ?? "";
         switch (type)
         {
@@ -58,7 +61,7 @@ public sealed partial class Exports
                     else if (!IsEmpty(part.Field("text"))) yield return Said(part.Field("text"));
                     else if (part.Field("content_type").Text() is not { } kind) continue;
                     else if (kind != "image_asset_pointer") yield return Note(kind.Replace('_', ' '));
-                    else if (!hasFiles) yield return Note("A picture, which OmniGraft doesn’t show");
+                    else if (!hasFiles) yield return Note(HiddenPicture);
                 break;
             case "thoughts":
                 foreach (var thought in content.Field("thoughts").Items())
@@ -76,7 +79,7 @@ public sealed partial class Exports
             // Only how long it thought, and what the person wrote about themselves.
             case "reasoning_recap" or "user_editable_context" or "model_editable_context" or "code" or "execution_output" or "system_error": break;
             // The format changes, and what isn't known is at least named.
-            default: yield return Note(type.Length > 0 ? type.Replace('_', ' ') : "Something without a name", content.Field("text")); break;
+            default: yield return Note(type.Length > 0 ? type.Replace('_', ' ') : Unnamed, content.Field("text")); break;
         }
     }
 }

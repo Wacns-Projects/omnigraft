@@ -297,6 +297,18 @@ public sealed partial class HiddenNamesTests
     }
 
     [Fact]
+    public void That_a_browser_opened_is_said_also_when_an_account_is_called_like_it() => OnWindowThread(async () =>
+    {
+        var (model, _) = await OpenFrame(Planted("Edge"), before: HiddenNames.Follow);
+        var row = model.Rows.First(r => r.RealName == "Edge");
+        model.HideNames = true;
+        Assert.Null(await model.OpenBrowserAsync(row));
+        Assert.StartsWith("Opened ", row.Opened);
+        Assert.EndsWith(" in Microsoft Edge.", row.Opened);
+        model.HideNames = false;
+    });
+
+    [Fact]
     public void Why_a_terminal_did_not_open_loses_the_names_when_they_are_hidden_later() => OnWindowThread(async () =>
     {
         var backend = Planted();

@@ -40,8 +40,8 @@ public sealed partial class AccountStore(string root)
             // Strict, or a list saved in another encoding would quietly name different folders.
             return Files.ReadIfThere(file, new UTF8Encoding(false, throwOnInvalidBytes: true)) is { } text ? AccountMarks.AddTo(AccountTags.AddTo(ListIn(text, isNewer), Root), Root) : [];
         }
-        catch (Exception e) when (e is JsonException or DecoderFallbackException) { throw new DamagedException($"{file} can't be read, so nothing was changed. Fix it or move it aside.", Path.GetFileName(file)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{file} can't be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
+        catch (Exception e) when (e is JsonException or DecoderFallbackException) { throw new DamagedException(Phrase.Of($"{file} can't be read, so nothing was changed. Fix it or move it aside."), Path.GetFileName(file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"{file} can't be opened now, so nothing was changed. Another program may be using it. Try again in a moment.")); }
     }
 
     private static List<Account> ListIn(string text, bool isNewer) =>
@@ -177,7 +177,7 @@ public sealed partial class AccountStore(string root)
             try { putBack(); }
             catch (Exception again) when (again is IOException or UnauthorizedAccessException)
             {
-                throw new GraftException($"The change couldn't be saved, and the tags are only partly as they were. Look at them once this is solved: {e.Message}");
+                throw new GraftException(Phrase.Of($"The change couldn't be saved, and the tags are only partly as they were. Look at them once this is solved: {e.Message}"));
             }
             throw;
         }
@@ -200,7 +200,7 @@ public sealed partial class AccountStore(string root)
 
     public Account Find(Provider provider, string name) =>
         All().FirstOrDefault(a => a.Provider == provider && Named(a, name))
-        ?? throw UsedByItself(Saved(), provider, name) ?? new GraftException($"No {Providers.Label(provider)} account called '{name}'. Run 'omnigraft list' to see them.");
+        ?? throw UsedByItself(Saved(), provider, name) ?? new GraftException(Phrase.Of($"No {Providers.Label(provider)} account called '{name}'. Run 'omnigraft list' to see them."));
 
     /// <param name="fromEmail">See Account.NameFromEmail.</param>
     public Account Add(Provider provider, string name, string? source = null, bool fromEmail = false) => Locked(list =>
@@ -214,7 +214,7 @@ public sealed partial class AccountStore(string root)
     private Account Make(List<Account> list, Provider provider, string name, string? source)
     {
         if (source is not null && list.Any(a => a.Source == source))
-            throw new GraftException($"'{name}' was already imported.");
+            throw new GraftException(Phrase.Of($"'{name}' was already imported."));
         name = NameFor(list, provider, name);
         // A folder left from a removed account still holds its login.
         var folder = Path.Combine(Profiles, Providers.Key(provider), name);
@@ -239,7 +239,7 @@ public sealed partial class AccountStore(string root)
     /// where nothing shows it.
     internal IReadOnlyList<Account> AddAll(IReadOnlyList<AccountOffer> offers, bool onlyHere, IReadOnlyList<string> usualHomes, Func<Account, bool> isInUse, TimeSpan? wait = null)
     {
-        if (offers.Count == 0 || offers.Any(o => o.Kind == OfferKind.Known)) throw new GraftException("Choose at least one account that isn’t here yet.");
+        if (offers.Count == 0 || offers.Any(o => o.Kind == OfferKind.Known)) throw new GraftException(Phrase.Of("Choose at least one account that isn’t here yet."));
         var (made, logins, added) = (new List<Account>(), new List<(string File, byte[]? Before)>(), new List<(Account Account, AccountOffer Offer)>());
         var held = new List<IDisposable?>();
         Action? putTagsBack = null;
@@ -262,9 +262,9 @@ public sealed partial class AccountStore(string root)
                     if (offer.Kind == OfferKind.Login)
                     {
                         var index = list.FindIndex(a => a.Created == offer.Here!.Created && Files.Same(a.DataDir!, offer.Here.DataDir!));
-                        if (index < 0) throw new GraftException($"“{offer.Name}” was removed meanwhile. Choose the file again.");
+                        if (index < 0) throw new GraftException(Phrase.Of($"“{offer.Name}” was removed meanwhile. Choose the file again."));
                         account = list[index] = list[index] with { Paused = paused };
-                        if (isInUse(account)) throw new GraftException($"“{account.Name}” is open. Quit it first, then import its login.");
+                        if (isInUse(account)) throw new GraftException(Phrase.Of($"“{account.Name}” is open. Quit it first, then import its login."));
                     }
                     else
                     {
@@ -281,7 +281,7 @@ public sealed partial class AccountStore(string root)
                     if (offer.Login is not { } login) continue;
                     // Another OmniGraft can have brought it since the file was looked at.
                     if (login.UserOf(list.Where(a => a != account).Prepend(Account.Default(Provider.ChatGpt)), usualHomes) is { } user)
-                        throw new GraftException($"The login of “{offer.Name}” is used by “{user.Name}” already.");
+                        throw new GraftException(Phrase.Of($"The login of “{offer.Name}” is used by “{user.Name}” already."));
                     if (offer.Kind == OfferKind.New) held.Add(LoginUse.Alone(account, wait));
                     var file = CodexLogin.FileIn(account.HomeDir!);
                     var old = offer.Older is null ? null : File.ReadAllBytes(file);
@@ -297,7 +297,7 @@ public sealed partial class AccountStore(string root)
                 throw;
             }
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The accounts couldn’t be added. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"The accounts couldn’t be added. {e.Message}")); }
         finally { LetGo(held); }
 
         // The folder of an account can't be deleted while its file is open.
@@ -324,15 +324,15 @@ public sealed partial class AccountStore(string root)
         letGo();
         foreach (var folder in made.Select(a => Path.GetDirectoryName(a.HomeDir!)!)) Try(folder, () => Files.DeleteTree(folder));
         Try(ListFile, () => WriteList(null, before));
-        if (putTagsBack is not null) Try("the tags", putTagsBack);
-        if (left.Count > 0) throw new GraftException($"The accounts couldn’t be added, and this couldn’t be taken back: {string.Join(", ", left)}. Nothing else was changed. Restart the PC, then import the file again.");
+        if (putTagsBack is not null) Try(Phrase.Of("the tags", "in a list"), putTagsBack);
+        if (left.Count > 0) throw new GraftException(Phrase.Of($"The accounts couldn’t be added, and this couldn’t be taken back: {string.Join(Phrase.Comma, left)}. Nothing else was changed. Restart the PC, then import the file again."));
     }
 
     /// Changes nothing else, and says whether it had to.
     internal bool Pause(Account account, bool paused) => Locked(list =>
     {
         var index = list.FindIndex(a => a.Provider == account.Provider && Files.Same(a.DataDir!, account.DataDir!));
-        if (index < 0) throw new GraftException($"“{account.Name}” isn’t in the list any more.");
+        if (index < 0) throw new GraftException(Phrase.Of($"“{account.Name}” isn’t in the list any more."));
         if (list[index].Paused == paused) return false;
         list[index] = list[index] with { Paused = paused };
         return true;
@@ -342,8 +342,8 @@ public sealed partial class AccountStore(string root)
     public Account Import(Provider provider, string name, string dataDir, bool fromEmail = false) => Locked(list =>
     {
         if (list.Any(a => Files.Same(a.DataDir!, dataDir)))
-            throw new GraftException($"{dataDir} is already in the list.");
-        if (!Directory.Exists(dataDir)) throw new GraftException($"There is no folder at '{dataDir}'.");
+            throw new GraftException(Phrase.Of($"{dataDir} is already in the list."));
+        if (!Directory.Exists(dataDir)) throw new GraftException(Phrase.Of($"There is no folder at '{dataDir}'."));
         name = NameFor(list, provider, name);
         var account = new Account
         {
@@ -365,11 +365,13 @@ public sealed partial class AccountStore(string root)
         folder = OtherSignIns.Look(folder);
         var own = Files.Real(Root);
         if (Files.Same(folder, own) || Files.IsInside(folder, own) || Files.IsInside(own, folder))
-            throw new GraftException("OmniGraft keeps its own files there, so it can't be added.");
+            throw new GraftException(Phrase.Of("OmniGraft keeps its own files there, so it can't be added."));
         return Locked(list =>
         {
             if (TokenPlaces.UserOf(folder, list) is { } user)
-                throw new GraftException($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), {(user.IsDefault ? AlwaysThere(user) : "which is in the list already.")}");
+                throw new GraftException(user.IsDefault
+                    ? $"{Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), which needs no adding.")} {AlwaysThere(user)}"
+                    : Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(user.Provider)} ({user.Name}), which is in the list already."));
             var account = new Account
             {
                 Provider = Provider.Claude, Name = TokenPlaces.NameFor(folder, Provider.Claude, list), Created = DateTimeOffset.UtcNow,
@@ -378,7 +380,9 @@ public sealed partial class AccountStore(string root)
             // Read as two accounts, one sign-in would be asked about more than once a minute.
             var found = logins(account);
             if (list.Append(Account.Default(Provider.Claude)).FirstOrDefault(a => a.Provider == Provider.Claude && logins(a).Overlaps(found)) is { } same)
-                throw new GraftException($"This folder has the same sign-in as Claude ({same.Name}), {(same.IsDefault ? AlwaysThere(same) : "whose limits are shown already.")}");
+                throw new GraftException(same.IsDefault
+                    ? $"{Phrase.Of($"This folder has the same sign-in as Claude ({same.Name}), which needs no adding.")} {AlwaysThere(same)}"
+                    : Phrase.Of($"This folder has the same sign-in as Claude ({same.Name}), whose limits are shown already."));
             new LimitHistory(Root).Forget(account);
             list.Add(account);
             return account;
@@ -386,7 +390,7 @@ public sealed partial class AccountStore(string root)
     }
 
     private static string AlwaysThere(Account account) =>
-        $"which needs no adding. The window shows it only while the {Providers.Label(account.Provider)} app is installed, but 'omnigraft usage' works without it.";
+        Phrase.Of($"The window shows it only while the {Providers.Label(account.Provider)} app is installed, but 'omnigraft usage' works without it.");
 
     public Account Rename(Provider provider, string from, string to) => Rename(provider, from, to, null);
 
@@ -415,30 +419,30 @@ public sealed partial class AccountStore(string root)
         if (account.IsPersonsFolder && deleteData) throw new GraftException(Account.FolderStays);
         // Not even looked at in another tool's folder, where it could get in the way.
         if (!account.LimitsOnly && IsOpen(account))
-            throw new GraftException($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again.");
+            throw new GraftException(Phrase.Of($"{Providers.Label(provider)} is open as '{account.Name}'. Close it, then try again."));
         if (deleteData)
         {
             // Nothing else of these apps is ever open.
-            if (!AppParts.HasDesktop(provider) && RunningCommands.Why(account.HomeDir!, CommandsNow()) is { } busy) throw new GraftException($"{busy} Nothing was deleted.");
+            if (!AppParts.HasDesktop(provider) && RunningCommands.Why(account.HomeDir!, CommandsNow()) is { } busy) throw new GraftException($"{busy} {Phrase.Of("Nothing was deleted.")}");
             // Windows doesn't notice that one, because its command runs from the folder of the other account.
             var all = list.Prepend(Account.Default(Provider.Claude)).ToList();
             if (ChatResume.UserOf(account, all) is { } user)
-                throw new GraftException($"A conversation of '{account.Name}' is open in Claude Code as '{user.Name}'. Close it, then try again.");
+                throw new GraftException(Phrase.Of($"A conversation of '{account.Name}' is open in Claude Code as '{user.Name}'. Close it, then try again."));
             if (ChatResume.UserOf(account, all, isUnclear: true) is { } unclear)
-                throw new GraftException($"A conversation of '{account.Name}' may be open in Claude Code as '{unclear.Name}', so nothing was deleted. Close Claude Code there, then try again.");
+                throw new GraftException(Phrase.Of($"A conversation of '{account.Name}' may be open in Claude Code as '{unclear.Name}', so nothing was deleted. Close Claude Code there, then try again."));
             // The folder of its browser is ours for an imported account too.
             // It goes first, because it holds a live web sign-in and the rest may fail.
             string[] folders = [OwnBrowser.FolderOf(account), .. account.Imported ? Array.Empty<string>() : [account.DataDir!], account.HomeDir!];
             // All of them first, so that a refusal deletes nothing.
             foreach (var folder in folders)
                 if (!IsOwn(folder, account, list))
-                    throw new GraftException($"{folder} isn't a folder OmniGraft made for this account alone, so nothing was deleted.");
+                    throw new GraftException(Phrase.Of($"{folder} isn't a folder OmniGraft made for this account alone, so nothing was deleted."));
             SetAside(folders, account);
             try { foreach (var folder in folders) Files.DeleteTree(Aside(folder)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                throw new GraftException($"Only some files of '{account.Name}' could be deleted, so it is no longer signed in. "
-                    + "Remove it again to delete the rest.");
+                throw new GraftException(Phrase.Of($"Only some files of '{account.Name}' could be deleted, so it is no longer signed in.") + " "
+                    + Phrase.Of("Remove it again to delete the rest."));
             }
             var parent = Path.GetDirectoryName(account.HomeDir!)!;
             if (Directory.Exists(parent) && !Directory.EnumerateFileSystemEntries(parent).Any()) Directory.Delete(parent);
@@ -487,8 +491,9 @@ public sealed partial class AccountStore(string root)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             foreach (var folder in moved) Files.Retry(() => { Directory.Move(Aside(folder), folder); return true; });
-            throw new GraftException($"Some files of '{account.Name}' are in use, so nothing was deleted. "
-                + $"Close {Providers.Label(account.Provider)}{(OwnBrowser.Left(account).Count > 0 ? ", its own browser" : "")} and any command using this account, then try again.");
+            throw new GraftException(Phrase.Of($"Some files of '{account.Name}' are in use, so nothing was deleted.") + " " + (OwnBrowser.Left(account).Count > 0
+                ? Phrase.Of($"Close {Providers.Label(account.Provider)}, its own browser and any command using this account, then try again.")
+                : Phrase.Of($"Close {Providers.Label(account.Provider)} and any command using this account, then try again.")));
         }
     }
 
@@ -522,9 +527,9 @@ public sealed partial class AccountStore(string root)
     private static int IndexOf(List<Account> list, Provider provider, string name, Account? meant = null)
     {
         if (name.Equals(Account.DefaultName, StringComparison.OrdinalIgnoreCase))
-            throw new GraftException("The default account belongs to the app itself and can't be changed here.");
+            throw new GraftException(Phrase.Of("The default account belongs to the app itself and can't be changed here."));
         var index = list.FindIndex(a => a.Provider == provider && Named(a, name));
-        if (index < 0) throw new GraftException($"No {Providers.Label(provider)} account called '{name}'.");
+        if (index < 0) throw new GraftException(Phrase.Of($"No {Providers.Label(provider)} account called '{name}'."));
         if (meant is not null) RefuseIfAnother(list[index], meant);
         return index;
     }
@@ -533,10 +538,10 @@ public sealed partial class AccountStore(string root)
     {
         name = name.Trim();
         if (!IsWord(name))
-            throw new GraftException("Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'.");
-        if (IsReserved(name)) throw new GraftException($"'{name}' is reserved. Choose another name.");
+            throw new GraftException(Phrase.Of("Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'."));
+        if (IsReserved(name)) throw new GraftException(Phrase.Of($"'{name}' is reserved. Choose another name."));
         if (list.Any(a => a.Provider == provider && Named(a, name)))
-            throw new GraftException($"There is already a {Providers.Label(provider)} account called '{name}'.");
+            throw new GraftException(Phrase.Of($"There is already a {Providers.Label(provider)} account called '{name}'."));
         return name;
     }
 
@@ -602,7 +607,7 @@ public sealed partial class AccountStore(string root)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"The change to the account list couldn't be saved. {e.Message}");
+            throw new GraftException(Phrase.Of($"The change to the account list couldn't be saved. {e.Message}"));
         }
     }
 
@@ -646,7 +651,7 @@ public sealed partial class AccountStore(string root)
     }
 
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(10);
-    private static GraftException Busy() => new("Another OmniGraft is busy. Try again in a moment.");
+    private static GraftException Busy() => new(Phrase.Of("Another OmniGraft is busy. Try again in a moment."));
 
     private sealed class Turn(SemaphoreSlim turn, FileStream file) : IDisposable
     {

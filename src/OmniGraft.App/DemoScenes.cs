@@ -4,8 +4,11 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A made-up situation that the demo can show.</summary>
-internal sealed record DemoScene(string Key, string Name, string Note, Func<DemoBackend> Make)
+internal sealed record DemoScene(string Key, Func<string> Named, Func<string> Noted, Func<DemoBackend> Make)
 {
+    /// Asked for each time, as the list of them is made before the language is known.
+    public string Name => Named();
+    public string Note => Noted();
     /// What has to happen once the accounts are there.
     public Action<MainModel>? Then { get; init; }
     /// A list shows this, and a screen reader reads it.
@@ -17,25 +20,25 @@ internal static class DemoScenes
 {
     public static IReadOnlyList<DemoScene> All { get; } =
     [
-        new("everyday", "Everyday use", "Shows twelve accounts in different states.", () => new() { HasNewer = true }),
-        new("first", "The first start", "Shows the setup guide. ChatGPT still needs a sign-in. Open it, and the demo signs in after a moment.",
+        new("everyday", () => Phrase.Of("Everyday use"), () => Phrase.Of("Shows twelve accounts in different states."), () => new() { HasNewer = true }),
+        new("first", () => Phrase.Of("The first start"), () => Phrase.Of("Shows the setup guide. ChatGPT still needs a sign-in. Open it, and the demo signs in after a moment."),
             () => new DemoBackend(antigravity: false) { IsFirst = true, OffersImport = false }),
-        new("no-apps", "No app on this PC", "Shows what you see before any of the apps is installed.", () => new DemoBackend { IsFirst = true, HasNoApps = true, OffersImport = false }),
-        new("many", "Many accounts", "Shows a long list with many tags.", () => new() { HasMany = true }),
-        new("used-up", "A limit is used up", "Shows an account with nothing left of its 5-hour limit.", () => new() { HasUsedUp = true }),
-        new("unpaid", "A payment is overdue", "Shows a Claude account whose subscription wasn’t paid.", () => new() { IsUnpaid = true }),
-        new("update", "An update of OmniGraft", "Shows a new version. Restarting to install it only closes the demo.", () => new() { NewVersion = "9.0.0", Downloads = true }),
-        new("claude-closed", "Claude closed your accounts", "Shows how to open them again after an update of Claude.", () => new DemoBackend { IsUpdated = true }.CloseExtras())
+        new("no-apps", () => Phrase.Of("No app on this PC"), () => Phrase.Of("Shows what you see before any of the apps is installed."), () => new DemoBackend { IsFirst = true, HasNoApps = true, OffersImport = false }),
+        new("many", () => Phrase.Of("Many accounts"), () => Phrase.Of("Shows a long list with many tags."), () => new() { HasMany = true }),
+        new("used-up", () => Phrase.Of("A limit is used up"), () => Phrase.Of("Shows an account with nothing left of its 5-hour limit."), () => new() { HasUsedUp = true }),
+        new("unpaid", () => Phrase.Of("A payment is overdue"), () => Phrase.Of("Shows a Claude account whose subscription wasn’t paid."), () => new() { IsUnpaid = true }),
+        new("update", () => Phrase.Of("An update of OmniGraft"), () => Phrase.Of("Shows a new version. Restarting to install it only closes the demo."), () => new() { NewVersion = "9.0.0", Downloads = true }),
+        new("claude-closed", () => Phrase.Of("Claude closed your accounts"), () => Phrase.Of("Shows how to open them again after an update of Claude."), () => new DemoBackend { IsUpdated = true }.CloseExtras())
         {
             Then = model => model.ClaudeUpdates.Show(DemoBackend.Newest, [], model.Rows.Where(r => r is { Account.Provider: Provider.Claude, IsExtra: true }).Select(r => r.Account).ToList(), null),
         },
-        new("fault", "A service has a fault", "Shows problems that the makers of the apps report themselves.", () => new() { HasNewer = true, HasFaults = true }),
-        new("list-lost", "The account list can’t be read", "Shows an error in place of the accounts.", () => new() { ListFails = true }),
-        new("settings-lost", "The settings can’t be read", "Shows OmniGraft with the original settings and hidden names.", () => new() { IsUnread = true }),
+        new("fault", () => Phrase.Of("A service has a fault"), () => Phrase.Of("Shows problems that the makers of the apps report themselves."), () => new() { HasNewer = true, HasFaults = true }),
+        new("list-lost", () => Phrase.Of("The account list can’t be read"), () => Phrase.Of("Shows an error in place of the accounts."), () => new() { ListFails = true }),
+        new("settings-lost", () => Phrase.Of("The settings can’t be read"), () => Phrase.Of("Shows OmniGraft with the original settings and hidden names."), () => new() { IsUnread = true }),
     ];
 
     public static DemoScene? Of(string key) => All.FirstOrDefault(s => s.Key == key);
-    public static string Names => $"{string.Join(", ", All.SkipLast(1).Select(s => s.Key))} or {All[^1].Key}";
+    public static string Names => Phrase.Of($"{string.Join(Phrase.Comma, All.SkipLast(1).Select(s => s.Key))} or {All[^1].Key}");
 
     public static DemoBackend Backend(DemoScene scene)
     {
@@ -49,6 +52,7 @@ internal static class DemoScenes
     [
         "--demo", "--scene", scene.Key, .. theme == Theme.System ? Array.Empty<string>() : ["--theme", theme == Theme.Dark ? "dark" : "light"],
         "--text-scale", $"{(int)Math.Round(Math.Clamp(scale, 1, 2.25) * 100)}",
+        .. Phrase.Book is { } book ? ["--language", book.Code] : Array.Empty<string>(),
     ];
 }
 

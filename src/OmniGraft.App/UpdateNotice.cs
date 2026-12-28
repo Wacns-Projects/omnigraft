@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -23,9 +24,9 @@ internal sealed class UpdateNotice(MainModel model, Action show, Func<string, Ac
         Take();
         if (SeesIt()) return true;
         if (model.HideDetails) return false;
-        var its = pop($"""
-            <toast>{Said(title, text)}<actions><action content="{(model.UpdateIsReady ? "Restart and install" : "Download and install")}" arguments="{Install}"/><action content="Later" arguments="{Later}"/></actions>{Sound(sound)}</toast>
-            """, answer => onUi(() => _ = AnswerAsync(version, answer)), null);
+        var install = Toast.Escape(model.UpdateIsReady ? Phrase.Of("Restart and install") : Phrase.Of("Download and install"));
+        var later = Toast.Escape(Phrase.Of("Later", "remind me"));
+        var its = pop($"""<toast>{Said(title, text)}<actions><action content="{install}" arguments="{Install}"/><action content="{later}" arguments="{Later}"/></actions>{Sound(sound)}</toast>""", answer => onUi(() => _ = AnswerAsync(version, answer)), null);
         if (its is null) return false;
         (popped, offers) = (its, version);
         model.PropertyChanged += Look;
@@ -55,9 +56,9 @@ internal sealed class UpdateNotice(MainModel model, Action show, Func<string, Ac
 
     private void ShowProgress(string version)
     {
-        popped = pop($$"""
-            <toast duration="long"><visual><binding template="ToastGeneric"><text>Downloading OmniGraft {{Toast.Escape(version)}}</text><text>OmniGraft restarts when it is there. Your accounts stay open.</text><progress value="{value}" valueStringOverride="{percent}" status="Downloading"/></binding></visual><actions><action content="Cancel download" arguments="{{Cancel}}"/></actions><audio silent="true"/></toast>
-            """, answer => onUi(() => _ = AnswerAsync(version, answer)), Values());
+        var (heading, note) = (Toast.Escape(Phrase.Of($"Downloading OmniGraft {version}")), Toast.Escape(Phrase.Of("OmniGraft restarts when it is there. Your accounts stay open.")));
+        var (status, cancel) = (Toast.Escape(Phrase.Of("Downloading")), Toast.Escape(Phrase.Of("Cancel download")));
+        popped = pop($$"""<toast duration="long"><visual><binding template="ToastGeneric"><text>{{heading}}</text><text>{{note}}</text><progress value="{value}" valueStringOverride="{percent}" status="{{status}}"/></binding></visual><actions><action content="{{cancel}}" arguments="{{Cancel}}"/></actions><audio silent="true"/></toast>""", answer => onUi(() => _ = AnswerAsync(version, answer)), Values());
         if (popped is not null) model.PropertyChanged += Look;
     }
 

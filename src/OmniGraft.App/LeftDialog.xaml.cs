@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -14,6 +15,7 @@ internal partial class LeftDialog : Window, IWritesNames
     {
         this.left = left;
         InitializeComponent();
+        Languages.Dress(this);
         DataContext = left;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 560, 560, leastWidth: 340, leastHeight: 300);
@@ -23,7 +25,7 @@ internal partial class LeftDialog : Window, IWritesNames
             if (!QuestionBox.Asks(this, text, Title)) return false;
             // It can take some seconds, and the button is off meanwhile, which would leave the keyboard nowhere.
             CloseButton.Focus();
-            MainWindow.Tell(CloseButton, "Stopping…");
+            MainWindow.Tell(CloseButton, Phrase.Of("Stopping…"));
             return true;
         };
         model.NamesChanged += left.Rewrite;

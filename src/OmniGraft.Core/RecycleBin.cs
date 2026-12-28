@@ -31,11 +31,11 @@ internal static partial class RecycleBin
     /// Never packs it, and never deletes anything itself.
     internal static void PutWhole(string path)
     {
-        if (Problem(path, onlyAsks: false) is { } problem) throw new IOException($"The Recycle Bin can't take it. {problem.Message}", problem);
+        if (Problem(path, onlyAsks: false) is { } problem) throw new IOException($"{Phrase.Of("The Recycle Bin can't take it.")} {problem.Message}", problem);
     }
 
     /// Why Windows wouldn't put it there, or null. It is asked just as for the real thing, and stopped before anything is moved.
-    internal static string? WhyNot(string path) => Problem(path, onlyAsks: true) is { } problem ? $"The Recycle Bin can’t take it. {problem.Message}" : null;
+    internal static string? WhyNot(string path) => Problem(path, onlyAsks: true) is { } problem ? $"{Phrase.Of("The Recycle Bin can’t take it.")} {problem.Message}" : null;
 
     private static Exception? Problem(string path, bool onlyAsks)
     {
@@ -61,10 +61,10 @@ internal static partial class RecycleBin
             work.DeleteItem(item, watch);
             var result = work.PerformOperations();
             work.GetAnyOperationsAborted(out var stopped);
-            if (watch.Refused) throw new IOException("It may be turned off for this drive, or be too small.");
-            if (onlyAsks) { if (watch.WasAsked) return; Marshal.ThrowExceptionForHR(result); throw new IOException("Windows doesn’t say why."); }
+            if (watch.Refused) throw new IOException(Phrase.Of("It may be turned off for this drive, or be too small."));
+            if (onlyAsks) { if (watch.WasAsked) return; Marshal.ThrowExceptionForHR(result); throw new IOException(Phrase.Of("Windows doesn’t say why.")); }
             Marshal.ThrowExceptionForHR(result);
-            if (stopped || Path.Exists(path)) throw new IOException("Windows stopped it.");
+            if (stopped || Path.Exists(path)) throw new IOException(Phrase.Of("Windows stopped it."));
         }
         finally { Marshal.FinalReleaseComObject(work); Marshal.FinalReleaseComObject(item); }
     }

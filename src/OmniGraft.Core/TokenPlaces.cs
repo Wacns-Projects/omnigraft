@@ -10,7 +10,8 @@ public sealed record TokenPlace(Provider Provider, string Name, string Folder)
 /// <summary>Finds and checks the folders in TokenChoices.Places. Sign-ins in them are never opened.</summary>
 public static class TokenPlaces
 {
-    private const string NotHere = "Only folders on this PC can be used, not those on a network or inside Linux.", Elsewhere = "Only folders on this PC can be used, not those on a network.";
+    private static string NotHere => Phrase.Of("Only folders on this PC can be used, not those on a network or inside Linux.");
+    private static string Elsewhere => Phrase.Of("Only folders on this PC can be used, not those on a network.");
 
     // By the text alone: looking for one of the others could start Linux or wait for another computer.
     internal static bool HasDrive(string path) =>
@@ -48,23 +49,23 @@ public static class TokenPlaces
             if (HoldsClaude(folder)) return (Provider.Claude, folder);
             if (TokenRecords.Files(new TokenPlace(Provider.ChatGpt, "", folder).ToAccount()).Any(f => f.File.Name.StartsWith("rollout-"))) return (Provider.ChatGpt, folder);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{folder} couldn't be read. {e.Message}"); }
-        throw new GraftException("No chats of Claude Code or Codex were found there. Choose the .claude or .codex folder itself, and one that isn't kept online only.");
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"{folder} couldn't be read.") + " " + e.Message); }
+        throw new GraftException(Phrase.Of("No chats of Claude Code or Codex were found there. Choose the .claude or .codex folder itself, and one that isn't kept online only."));
     }
 
     /// The real path of a folder on this PC. Refuses any other before looking for it.
-    internal static string Local(string folder, string refusal = NotHere)
+    internal static string Local(string folder, string? refusal = null)
     {
-        if (!IsLocal(folder)) throw new GraftException(refusal);
+        if (!IsLocal(folder)) throw new GraftException(refusal ?? NotHere);
         folder = Real(folder);
-        return IsLocal(folder) ? folder : throw new GraftException(refusal);
+        return IsLocal(folder) ? folder : throw new GraftException(refusal ?? NotHere);
     }
 
     private static string InLinux(string name, string path)
     {
         // Linux sees the drives of Windows there, and their folders would count twice.
-        if (path.Split('\\') is ["mnt", { Length: 1 }, ..]) throw new GraftException("This folder is on a drive of Windows. Choose it there instead.");
-        if (!Wsl.Runs(name)) throw new GraftException($"Linux ({name}) isn't running. Start it, then add the folder again.");
+        if (path.Split('\\') is ["mnt", { Length: 1 }, ..]) throw new GraftException(Phrase.Of("This folder is on a drive of Windows. Choose it there instead."));
+        if (!Wsl.Runs(name)) throw new GraftException(Phrase.Of($"Linux ({name}) isn't running. Start it, then add the folder again."));
         return $@"\\wsl$\{name}\{path}";
     }
 
@@ -82,7 +83,7 @@ public static class TokenPlaces
     {
         var places = choices.Places.Select(p => p.ToAccount()).ToList();
         if (Overlapping(folder, Folders([.. accounts, .. places])) is { } other)
-            throw new GraftException($"This folder is the same as, inside or around one of {Providers.Label(other.Provider)} ({other.Name}), which is counted already.");
+            throw new GraftException(Phrase.Of($"This folder is the same as, inside or around one of {Providers.Label(other.Provider)} ({other.Name}), which is counted already."));
         return choices with { Places = [.. choices.Places, new(provider, NameFor(folder, provider, accounts.Concat(places)), folder)] };
     }
 

@@ -160,9 +160,9 @@ internal sealed partial class GrokChats : ChatReader
             case "user_message_chunk":
                 if (IsPicture(content)) return [New(StepKind.Picture, "", "") with { IsSent = isOfPerson }];
                 var isCommand = content.Field("_meta").Field("bash_command") is not null;
-                return Typed(content).SelectMany(t => Said(isOfPerson && !isCommand ? StepKind.Prompt : StepKind.Note, !isOfPerson ? "Added by the app" : isCommand ? ChatStep.Typed : "", t));
-            case "agent_message_chunk": return IsPicture(content) ? [New(StepKind.Picture, "", "")] : Said(StepKind.Reply, "", CodexChats.Whole(content.Field("text")));
-            case "agent_thought_chunk": return Said(StepKind.Thinking, "", CodexChats.Whole(content.Field("text")));
+                return Typed(content).SelectMany(t => Said(isOfPerson && !isCommand ? StepKind.Prompt : StepKind.Note, () => !isOfPerson ? Phrase.Of("Added by the app") : isCommand ? ChatStep.Typed : "", t));
+            case "agent_message_chunk": return IsPicture(content) ? [New(StepKind.Picture, "", "")] : Said(StepKind.Reply, () => "", CodexChats.Whole(content.Field("text")));
+            case "agent_thought_chunk": return Said(StepKind.Thinking, () => "", CodexChats.Whole(content.Field("text")));
             case "tool_call":
                 var input = update.Field("rawInput");
                 // What Grok's own servers do has nothing but a name for it.
@@ -171,8 +171,8 @@ internal sealed partial class GrokChats : ChatReader
             // Before that it only tells the same again, and what came in so far.
             case "tool_call_update" when IsOver(update): return [Result()];
             case "rewind_marker": return [turns.BackTo(update.Field("target_prompt_index").Number() ?? -1)];
-            case "auto_compact_completed": return [New(StepKind.Note, ChatStep.Shortened, "")];
-            case "subagent_spawned": return [New(StepKind.Note, "Helper agent", (update.Field("description") ?? update.Field("subagent_type")).Text() ?? "", update.Field("child_session_id").Text() ?? "")];
+            case "auto_compact_completed": return [New(StepKind.Note, () => ChatStep.Shortened, "")];
+            case "subagent_spawned": return [New(StepKind.Note, () => Phrase.Of("Helper agent"), (update.Field("description") ?? update.Field("subagent_type")).Text() ?? "", update.Field("child_session_id").Text() ?? "")];
             default: return [];
         }
 
@@ -184,7 +184,7 @@ internal sealed partial class GrokChats : ChatReader
     }
 
     private static bool IsOver(JsonElement update) => update.Field("status").Text() is "completed" or "failed";
-    private static IEnumerable<ChatStep> Said(StepKind kind, string name, string text) => string.IsNullOrWhiteSpace(text) ? [] : [New(kind, name, text)];
+    private static IEnumerable<ChatStep> Said(StepKind kind, Func<string> name, string text) => string.IsNullOrWhiteSpace(text) ? [] : [New(kind, name, text)];
     private static bool IsPicture(JsonElement? content) => content.Field("type").Text() == "image" && content.Field("data").Text() is not null;
 
     public override byte[]? Picture(JsonElement line, int part, string file) => KimiChats.FromText((line.Field("params") ?? line).Field("update").Field("content").Field("data").Text());
@@ -202,4 +202,5 @@ internal sealed partial class GrokChats : ChatReader
     }
 
     private static ChatStep New(StepKind kind, string name, string text, string call = "") => ChatSessions.New(kind, name, text, call);
+    private static ChatStep New(StepKind kind, Func<string> name, string text, string call = "") => ChatSessions.New(kind, name, text, call);
 }

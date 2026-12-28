@@ -29,22 +29,23 @@ internal sealed partial class MainModel
             if (where() is { } to && to.Beside != row && to.Beside.Provider == row.Provider)
             {
                 try { await Task.Run(() => backend.Move(row.Account, to.Beside.Account, to.After)); }
-                catch (Exception e) { Say(Problem.Describe(e, "The account couldn’t be moved."), true); return; }
+                catch (Exception e) { Say(Problem.Describe(e, Phrase.Of("The account couldn’t be moved.")), true); return; }
                 await LoadAsync();
             }
             var listed = Groups.First(g => g.Provider == row.Provider).Listed.Where(r => r.IsExtra).ToList();
             if (!listed.Contains(row)) return;
-            (row.Placed, row.PlacedAt) = ($"Place {listed.IndexOf(row) + 1} of {listed.Count}{(LeavesOut ? " shown" : "")}", now());
-            Moved?.Invoke(row, $"{row.Name}: {char.ToLowerInvariant(row.Placed[0])}{row.Placed[1..]}");
+            var place = listed.IndexOf(row) + 1;
+            (row.Placed, row.PlacedAt) = (LeavesOut ? Phrase.Of($"Place {place} of {listed.Count} shown") : Phrase.Of($"Place {place} of {listed.Count}"), now());
+            Moved?.Invoke(row, LeavesOut ? Phrase.Of($"{row.Name}: place {place} of {listed.Count} shown") : Phrase.Of($"{row.Name}: place {place} of {listed.Count}"));
         }
         finally { moving.Release(); }
     }
 
     /// Under the mouse on the grip of an account.
-    public string MoveHelp => "Drag to put accounts in your own order, or press Alt+Up and Alt+Down"
-        + (LeavesOut ? ". It goes right beside the account you see there. Those left out keep their order." : "");
+    public string MoveHelp => Phrase.Of(LeavesOut ? "Drag to put accounts in your own order, or press Alt+Up and Alt+Down. It goes right beside the account you see there. Those left out keep their order."
+        : "Drag to put accounts in your own order, or press Alt+Up and Alt+Down");
     /// Beside the choice, as the grips and Move up are gone then.
-    public string SortNote => Settings.Sort == SortBy.MyOrder ? "" : "To move accounts yourself, choose “My own order”.";
+    public string SortNote => Settings.Sort == SortBy.MyOrder ? "" : Phrase.Of("To move accounts yourself, choose “My own order”.");
 
     /// Something is left out of the list.
     public bool LeavesOut => filter != Filter.All || tag.Length > 0 || search.Trim().Length > 0;
@@ -86,7 +87,8 @@ internal sealed partial class MainModel
             // Or it would come back by itself with an account that gets the tag much later.
             if (tag.Length == 0 && CanReadTags()) KeepListed();
         }
-        List<Choice<string>> choices = [new("All", "Every account"), new("Open", "Open"), new("Low", "Running low"), new("Plenty", "Plenty left"), new("Attention", "Needs attention"), .. tags.Select(t => new Choice<string>("#" + t, "#" + t))];
+        List<Choice<string>> choices = [new(nameof(Filter.All), Phrase.Of("Every account")), new(nameof(Filter.Open), Phrase.Of("Open", "a state")), new(nameof(Filter.Low), Phrase.Of("Running low")),
+            new(nameof(Filter.Plenty), Phrase.Of("Plenty left")), new(nameof(Filter.Attention), Phrase.Of("Needs attention")), .. tags.Select(t => new Choice<string>("#" + t, "#" + t))];
         // Made again only for another list, or it would close under the mouse every minute.
         if (!choices.SequenceEqual(ShownChoices)) { ShownChoices = choices; Changed(nameof(ShownChoices)); }
         Changed(nameof(Shown));

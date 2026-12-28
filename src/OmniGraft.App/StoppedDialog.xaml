@@ -23,7 +23,7 @@
           <Border Style="{StaticResource CardRowLine}">
             <StackPanel>
               <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Don’t list" Click="Hide" Margin="16,0,0,0" VerticalAlignment="Top" ToolTip="Take it off this list until it stops again. The conversation stays" AutomationProperties.Name="{Binding HideSpoken}" AutomationProperties.HelpText="{Binding HideHelp}" Visibility="{Binding CanHide, Converter={StaticResource Shown}}" />
+                <Button DockPanel.Dock="Right" Content="{local:Said 'Don’t list'}" Click="Hide" Margin="16,0,0,0" VerticalAlignment="Top" ToolTip="{local:Said 'Take it off this list until it stops again. The conversation stays'}" AutomationProperties.Name="{Binding HideSpoken}" AutomationProperties.HelpText="{Binding HideHelp}" Visibility="{Binding CanHide, Converter={StaticResource Shown}}" />
                 <Grid>
                   <CheckBox IsChecked="{Binding IsChosen}" IsEnabled="{Binding CanChoose}" Content="{Binding}" ContentTemplate="{StaticResource About}" VerticalContentAlignment="Top" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Spoken}" Visibility="{Binding HasBox, Converter={StaticResource Shown}}" />
                   <!-- The reason, or that it was opened, stands where the others have their box. -->

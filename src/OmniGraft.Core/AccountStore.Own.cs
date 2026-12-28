@@ -8,6 +8,7 @@ public sealed partial class AccountStore
 {
     /// Where the app notes how settings are kept the same on several PCs.
     public const string SyncNote = "sync.json";
+    private static class Synced { public const string On = nameof(On), Folder = nameof(Folder); }
 
     /// Tests have no stick and no network.
     internal Func<string, DriveType> DriveOf { get; init; } = path => new DriveInfo(path[..1]).DriveType;
@@ -72,7 +73,7 @@ public sealed partial class AccountStore
         foreach (var other in Enum.GetValues<Provider>())
             if (Usual(other) is var usual && usual.Data.Concat(usual.Homes).Any(Overlaps)) { var its = Providers.Label(other); throw new GraftException(Phrase.Of($"This folder is inside or around the one that {its} uses by itself, so the two would mix.")); }
         // The settings that are kept the same on several PCs are written there.
-        if (JsonFields.ReadFile(Path.Combine(Root, SyncNote)) is { ValueKind: System.Text.Json.JsonValueKind.Object } sync && sync.Field("On") is { ValueKind: System.Text.Json.JsonValueKind.True } && sync.Field("Folder").Text() is { Length: > 0 } shared && Path.IsPathFullyQualified(shared) && Overlaps(shared) && !Files.IsInside(folder, TokenPlaces.Real(shared)))
+        if (JsonFields.ReadFile(Path.Combine(Root, SyncNote)) is { ValueKind: System.Text.Json.JsonValueKind.Object } sync && sync.Field(Synced.On) is { ValueKind: System.Text.Json.JsonValueKind.True } && sync.Field(Synced.Folder).Text() is { Length: > 0 } shared && Path.IsPathFullyQualified(shared) && Overlaps(shared) && !Files.IsInside(folder, TokenPlaces.Real(shared)))
             throw new GraftException(Phrase.Of("OmniGraft keeps your settings for several PCs in this folder, so it can’t be used for an account."));
     }
 

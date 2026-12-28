@@ -40,7 +40,7 @@ internal sealed record ResetSpan(DateTimeOffset From, DateTimeOffset To);
 /// <summary>A line of the list by days.</summary>
 internal sealed record ResetLine(ResetRow Whose, ResetMark What, string Time)
 {
-    public override string ToString() => $"{Time}: {Whose.Name}, {What.Title}{(What.Left.Length > 0 ? ", " + What.Left : "")}";
+    public override string ToString() => $"{Time}: {Whose.Name}{Phrase.Comma}{What.Title}{(What.Left.Length > 0 ? Phrase.Comma + What.Left : "")}";
 }
 
 internal sealed record ResetDay(string Name, IReadOnlyList<ResetLine> Lines)
@@ -51,7 +51,7 @@ internal sealed record ResetDay(string Name, IReadOnlyList<ResetLine> Lines)
 /// <summary>What the time line, the list and the calendar file have in common.</summary>
 internal static class ResetCalendar
 {
-    public static readonly IReadOnlyList<(string Name, int Days)> Periods = [("Next 24 hours", 1), ("7 days", 7), ("30 days", 30)];
+    public static IReadOnlyList<(string Name, int Days)> Periods => [(Phrase.Of("Next 24 hours"), 1), (Phrase.Of("7 days"), 7), (Phrase.Of("30 days"), 30)];
 
     /// When a day begins on the clock here, which may be on the other side of a daylight saving change.
     public static DateTimeOffset Begins(DateTime clock, DateTimeOffset now, TimeZoneInfo? zone = null) =>
@@ -69,11 +69,11 @@ internal static class ResetCalendar
         var today = DateOnly.FromDateTime(now.DateTime);
         // Those of the whole day first, as they have no time.
         return [.. rows.SelectMany(r => r.Marks.Select(m => (Row: r, Mark: m))).OrderBy(m => m.Mark.Moment).GroupBy(m => m.Mark.Day)
-            .Select(d => new ResetDay(NameOf(d.Key), [.. d.Select(m => new ResetLine(m.Row, m.Mark, m.Mark.What.At is { } at ? ClockTime.Text(Wording.Here(at, now)) : "All day"))]))];
+            .Select(d => new ResetDay(NameOf(d.Key), [.. d.Select(m => new ResetLine(m.Row, m.Mark, m.Mark.What.At is { } at ? ClockTime.Text(Wording.Here(at, now)) : Phrase.Of("All day")))]))];
 
         string NameOf(DateOnly day) => (day.DayNumber - today.DayNumber) switch
         {
-            0 => "Today", 1 => "Tomorrow", _ => $"{Wording.Capital(day.ToDateTime(default).ToString("dddd", Wording.Dates))}, {Wording.Day(day, today, Wording.Dates)}",
+            0 => Phrase.Of("Today"), 1 => Phrase.Of("Tomorrow"), _ => $"{Wording.Capital(day.ToDateTime(default).ToString("dddd", Wording.Dates))}, {Wording.Day(day, today, Wording.Dates)}",
         };
     }
 
@@ -96,16 +96,18 @@ internal static class ResetCalendar
         var its = marks.ToList();
         return [.. new (ResetKind Kind, bool IsOld, string Text, bool IsThere)[]
         {
-            (ResetKind.Short, false, "Limit of a few hours", its.Any(m => m.What.Kind == ResetKind.Short)),
-            (ResetKind.Long, false, "Weekly or other long limit", its.Any(m => m.What.Kind == ResetKind.Long)),
-            (ResetKind.Renewal, false, "Plan renews or ends", its.Any(m => !m.What.IsLimit)),
-            (ResetKind.Short, true, "Empty inside: from an older reading", its.Any(m => m.IsOld)),
+            (ResetKind.Short, false, Phrase.Of("Limit of a few hours"), its.Any(m => m.What.Kind == ResetKind.Short)),
+            (ResetKind.Long, false, Phrase.Of("Weekly or other long limit"), its.Any(m => m.What.Kind == ResetKind.Long)),
+            (ResetKind.Renewal, false, Phrase.Of("Plan renews or ends"), its.Any(m => !m.What.IsLimit)),
+            (ResetKind.Short, true, Phrase.Of("Empty inside: from an older reading"), its.Any(m => m.IsOld)),
         }.Where(k => k.IsThere).Select(k => new ResetSignKey(k.Kind, k.IsOld, k.Text))];
     }
 }
 
 internal sealed record ResetSignKey(ResetKind Kind, bool IsOld, string Text)
 {
-    private string Sign => Kind switch { ResetKind.Short => "Circle", ResetKind.Long => "Diamond", _ => "Square" };
-    public override string ToString() => IsOld ? Text : $"{Sign}: {Text}";
+    public override string ToString() => IsOld ? Text : Kind switch
+    {
+        ResetKind.Short => Phrase.Of($"Circle: {Text}"), ResetKind.Long => Phrase.Of($"Diamond: {Text}"), _ => Phrase.Of($"Square: {Text}"),
+    };
 }

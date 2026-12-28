@@ -49,7 +49,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
 
     /// Codex itself says that it works while it waits for an answer from here. In the order of the list. On any thread.
     public IReadOnlyList<Agent> WithAsked(IReadOnlyList<Agent> agents) => waiting is not { Count: > 0 } its ? agents
-        : agents.Select(a => a.State != AgentState.Waiting && its.TryGetValue(a.Key, out var since) ? a with { State = AgentState.Waiting, Since = since, WaitingFor = "a permission, in OmniGraft’s window", Otherwise = a.State == AgentState.Idle ? AgentState.Idle : AgentState.Working } : a)
+        : agents.Select(a => a.State != AgentState.Waiting && its.TryGetValue(a.Key, out var since) ? a with { State = AgentState.Waiting, Since = since, WaitingFor = Phrase.Of("a permission, in OmniGraft’s window"), Otherwise = a.State == AgentState.Idle ? AgentState.Idle : AgentState.Working } : a)
             .OrderBy(a => a.State).ThenByDescending(a => a.Since ?? DateTimeOffset.MinValue).ToList();
 
     /// Listens from now on if any account has it turned on. Reads the settings of each, so it is done on another thread.
@@ -79,7 +79,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
             .ToDictionary(a => a.Key, a => ClaudeMessage.WhyNot(a, its.BypassOf(a), agents) ?? "");
 
     /// On another thread too.
-    public Task<ClaudeMessage> SayAsync(Agent agent, string text) => says is not { } its || !IsOn(agent.Home, HookKind.Say) ? throw new GraftException("Messages to Claude Code are turned off for this account.")
+    public Task<ClaudeMessage> SayAsync(Agent agent, string text) => says is not { } its || !IsOn(agent.Home, HookKind.Say) ? throw new GraftException(Phrase.Of("Messages to Claude Code are turned off for this account."))
         : ClaudeMessage.WhyNot(agent, its.BypassOf(agent), [agent]) is { } why ? throw new GraftException(why) : ClaudeMessage.SendAsync(agent, text, now(), its.SayAsync);
 
     /// Hands back what is open, so that the commands end and an update can replace them.
@@ -135,7 +135,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         if (Find(all, request.App, request.Home) is not { } account) return HookAnswer.None;
         var isCodex = request.App == Provider.ChatGpt;
         // In the usual folder, the Claude app keeps the sessions of all its accounts together.
-        var unclear = asked.IsOfApp && account.IsDefault && all.Count(a => a is { Provider: Provider.Claude, LimitsOnly: false }) > 1 ? "of the Claude app, which doesn’t say which" : null;
+        var unclear = asked.IsOfApp && account.IsDefault && all.Count(a => a is { Provider: Provider.Claude, LimitsOnly: false }) > 1 ? Phrase.Of("of the Claude app, which doesn’t say which", "an account") : null;
         AskModel? model = null;
         var (agent, problem) = isCodex ? await OnScreenAsync(account, request, all, gone)
             : (new Agent(account, request.Session, AgentState.Waiting, now()) { Process = asked.Process, Folder = request.Folder }, "");
@@ -143,8 +143,8 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         // Whatever an agent thinks of, Claude Code can still ask by itself.
         catch (Exception e) when (e is not OutOfMemoryException) { }
         if (problem.Length > 0) { }
-        else if (model is null) problem = "It couldn’t be shown here in full.";
-        else if (IsWatched(agent!, all, gone)) problem = "You were using its window.";
+        else if (model is null) problem = Phrase.Of("It couldn’t be shown here in full.");
+        else if (IsWatched(agent!, all, gone)) problem = Phrase.Of("You were using its window.");
         if (model is null || agent is null || problem.Length > 0) { OnUi(() => Note(request, problem)); return HookAnswer.None; }
 
         var its = new Open(model, agent.Key, request, asked.Until);
@@ -167,7 +167,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         if (isClosed && answer.Do != HookDecision.None)
         {
             answer = HookAnswer.None;
-            OnUi(() => model.Tell("The terminal of this session was closed, so this answer wasn’t used."));
+            OnUi(() => model.Tell(Phrase.Of("The terminal of this session was closed, so this answer wasn’t used.")));
         }
         var isOver = gone.IsCancellationRequested || isClosed;
         OnUi(() =>
@@ -209,7 +209,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
         return true;
     }
 
-    private const string TooLate = "There was too little time left when its turn came.";
+    private static string TooLate => Phrase.Of("There was too little time left when its turn came.");
 
     /// Goes on to the first one, and lets go of those that nobody could answer in time any more.
     private void Next()
@@ -228,7 +228,7 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
     /// Only a session that a terminal shows. In the ChatGPT app or in a server without a window, nobody would know what it is about.
     private async Task<(Agent? Agent, string Problem)> OnScreenAsync(Account account, HookRequest request, IReadOnlyList<Account> all, CancellationToken gone)
     {
-        if (!readsSessions()) return (null, "“Show conversations” is turned off in Settings.");
+        if (!readsSessions()) return (null, Phrase.Of("“Show conversations” is turned off in Settings."));
         var key = new Agent(account, request.Session, default, null).Key;
         try
         {
@@ -238,11 +238,11 @@ internal sealed class Asks(IBackend backend, Func<IReadOnlyList<Account>> accoun
             {
                 var found = backend.Agents(all, gone).FirstOrDefault(a => a.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
                 if (found is { IsOnScreen: true, IsSure: true }) return (found with { Process = 0 }, "");
-                if (found is not null && ++seen > 1 || DateTime.UtcNow >= until) return (null, "It isn’t known that a terminal shows this session.");
+                if (found is not null && ++seen > 1 || DateTime.UtcNow >= until) return (null, Phrase.Of("It isn’t known that a terminal shows this session."));
             }
         }
         // No session is read while OmniGraft erases its data.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception || e is OperationCanceledException && !gone.IsCancellationRequested) { return (null, "The open sessions couldn’t be read."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception || e is OperationCanceledException && !gone.IsCancellationRequested) { return (null, Phrase.Of("The open sessions couldn’t be read.")); }
     }
 
     /// The person is there and can answer. Not when the window has several sessions, because nothing says which of them is on screen.

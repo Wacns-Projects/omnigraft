@@ -1,0 +1,25 @@
+# Help pages, health check, the log, the report about a problem, the internet.
+# Not here: ProblemReport and ProblemLog, which are shared and written in English, AppTable for docs/what-works.md, LegalText with the licences, and AppFont with names of fonts.
+HealthCheck
+HealthModel
+HealthBox
+HowTo
+HowToBox
+HelpBox
+ReportDialog
+LegalWindow
+Faults
+CodexSandbox
+MainModel.Internet
+MainModel.Log
+MainModel.Help
+DemoScenes
+DemoStrip
+DemoMark
+no: SYSTEM\CurrentControlSet\Control\Session Manager\Environment
+no: Environment
+# The English names of the settings that a help page leads to. The code finds them by these.
+no: Move accounts to another PC in a file
+no: Tell me when a limit is low
+no: Keep limits on screen
+no: Answer agents here

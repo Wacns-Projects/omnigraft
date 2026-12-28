@@ -30,8 +30,9 @@ internal partial class ChatsPage : AppPage
         asked = Asked;
         (ChoosePackage, ChooseNewPackage) = (AskForPackage, AskForNewPackage);
         (ChooseExport, Confirm) = (AskForExport, (title, text) => QuestionBox.Asks(Host, text, title));
-        (Title, Wanted, Least) = ("Conversations", new(720, 760), new(360, 380));
+        (Title, Wanted, Least) = (Phrase.Of("Conversations", "a page"), new(720, 760), new(360, 380));
         InitializeComponent();
+        Languages.Dress(this);
         TypedText.Keep(SearchBox);
         // Its picture has no letter to underline.
         AccessKeyManager.Register("R", RefreshButton);
@@ -105,7 +106,7 @@ internal partial class ChatsPage : AppPage
     }
 
     /// Which conversations the choices leave.
-    private string LeftOut => string.Join(", ", new[] { model.AccountChoices.Skip(1).FirstOrDefault(a => a.Key == model.Account).Value, model.ViewChoices.Skip(1).FirstOrDefault(v => v.Key == model.View).Value }.Where(n => n is { Length: > 0 })) is { Length: > 0 } names ? $"Only {names}." : "";
+    private string LeftOut => string.Join(Phrase.Comma, new[] { model.AccountChoices.Skip(1).FirstOrDefault(a => a.Key == model.Account).Value, model.ViewChoices.Skip(1).FirstOrDefault(v => v.Key == model.View).Value }.Where(n => n is { Length: > 0 })) is { Length: > 0 } names ? Phrase.Of($"Only {names}.") : "";
 
     public bool IsNarrow { get => (bool)GetValue(IsNarrowProperty); set => SetValue(IsNarrowProperty, value); }
 
@@ -295,8 +296,8 @@ internal partial class ChatsPage : AppPage
     {
         var its = Chosen;
         var isDeleted = its.Any(r => r.Chat.Deleted is not null);
-        ChosenText.Text = its.Count switch { 0 => "Nothing is selected", 1 => ChatModel.OneLine(HiddenNames.Own(its[0].Title), 300), var many => $"{Numbers.Count(many)} conversations selected" };
-        ChosenText.ToolTip = its.Count == 1 ? HiddenNames.Own(its[0].Title) : "Hold Ctrl or Shift to select several";
+        ChosenText.Text = its.Count switch { 0 => Phrase.Of("Nothing is selected"), 1 => ChatModel.OneLine(HiddenNames.Own(its[0].Title), 300), var many => Phrase.Count(many, $"1 conversation selected", $"{Numbers.Count(many):count} conversations selected") };
+        ChosenText.ToolTip = its.Count == 1 ? HiddenNames.Own(its[0].Title) : Phrase.Of("Hold Ctrl or Shift to select several");
         ChosenText.FontWeight = its.Count == 0 ? FontWeights.Normal : FontWeights.SemiBold;
         ChosenText.SetResourceReference(TextBlock.ForegroundProperty, its.Count == 0 ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
         // With very many chosen, making the whole menu for this would take long.
@@ -368,49 +369,52 @@ internal partial class ChatsPage : AppPage
         if (all.Any(c => c.Deleted is not null)) return ForDeleted(all.Where(c => c.Deleted is not null).ToList());
         var actions = new List<ChatAction>();
         void Add(string group, string icon, string text, Action act) => actions.Add(new(group, icon, text, act));
-        var (pin, hide, many) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1 ? $" {Numbers.Count(its.Count)} conversations" : "");
+        var (pin, hide, several) = (its.Any(r => !r.Note.Pinned), its.Any(r => !r.Note.Hidden), its.Count > 1);
 
-        if (its.Count == 1) Add(ChatAction.Open, "\uE8A7", "_Open", () => Open(its[0], null));
+        if (its.Count == 1) Add(ChatAction.Open, "\uE8A7", Phrase.Of("_Open"), () => Open(its[0], null));
 
-        Add(ChatAction.Arrange, pin ? "\uE718" : "\uE77A", (pin ? "_Pin" : "Un_pin") + many, () => model.Sort(its, n => n with { Pinned = pin }));
+        Add(ChatAction.Arrange, pin ? "\uE718" : "\uE77A", !several ? Phrase.Of(pin ? "_Pin" : "Un_pin") : pin ? Phrase.Count(its.Count, $"_Pin 1 conversation", $"_Pin {Numbers.Count(its.Count):count} conversations") : Phrase.Count(its.Count, $"Un_pin 1 conversation", $"Un_pin {Numbers.Count(its.Count):count} conversations"), () => model.Sort(its, n => n with { Pinned = pin }));
         // Of several, one name would say nothing.
-        if (its.Count == 1) Add(ChatAction.Arrange, "\uE8AC", "_Rename…", () => { if (!HiddenNames.Has(its[0].Chat.Title) || HiddenNames.MayShowReal(Host)) NameDialog.RenameChat(Host, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog(); });
-        Add(ChatAction.Arrange, "\uE8EC", $"_Tags{(many.Length > 0 ? " of" + many : "")}…", () => { if (!model.AllTags.Any(HiddenNames.Has) || HiddenNames.MayShowReal(Host)) NameDialog.TagChats(Host, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog(); });
-        Add(ChatAction.Arrange, hide ? "\uED1A" : "\uE7B3", (hide ? "_Hide" : "S_how again") + many, () => model.Sort(its, n => n with { Hidden = hide }));
+        if (its.Count == 1) Add(ChatAction.Arrange, "\uE8AC", Phrase.Of("_Rename…"), () => { if (!HiddenNames.Has(its[0].Chat.Title) || HiddenNames.MayShowReal(Host)) NameDialog.RenameChat(Host, its[0], name => { model.Sort(its, n => n with { Name = name }); return model.SortProblem; }).ShowDialog(); });
+        Add(ChatAction.Arrange, "\uE8EC", several ? Phrase.Count(its.Count, $"_Tags of 1 conversation…", $"_Tags of {Numbers.Count(its.Count):count} conversations…") : Phrase.Of("_Tags…"), () => { if (!model.AllTags.Any(HiddenNames.Has) || HiddenNames.MayShowReal(Host)) NameDialog.TagChats(Host, its, model.AllTags, (add, remove) => { model.Sort(its, n => n with { Tags = ChatNote.TagsIn(string.Join(',', n.Tags.Except(remove, StringComparer.CurrentCultureIgnoreCase).Concat(add))) }); return model.SortProblem; }).ShowDialog(); });
+        Add(ChatAction.Arrange, hide ? "\uED1A" : "\uE7B3", !several ? Phrase.Of(hide ? "_Hide" : "S_how again") : hide ? Phrase.Count(its.Count, $"_Hide 1 conversation", $"_Hide {Numbers.Count(its.Count):count} conversations") : Phrase.Count(its.Count, $"S_how again 1 conversation", $"S_how again {Numbers.Count(its.Count):count} conversations"), () => model.Sort(its, n => n with { Hidden = hide }));
 
-        if (its.Any(r => !r.Chat.HasCopy && KeptChats.CanKeep(r.Chat))) Add(ChatAction.Save, "\uE74E", its.Count > 1 ? $"_Keep copies of{many}" : "_Keep a copy", async () => await model.KeepAsync(all));
+        if (its.Any(r => !r.Chat.HasCopy && KeptChats.CanKeep(r.Chat))) Add(ChatAction.Save, "\uE74E", several ? Phrase.Count(its.Count, $"_Keep copies of 1 conversation", $"_Keep copies of {Numbers.Count(its.Count):count} conversations") : Phrase.Of("_Keep a copy"), async () => await model.KeepAsync(all));
         if (model.TargetsFor(all) is { Count: > 0 } targets)
             // An underscore in a name would be taken for a key.
-            actions.Add(new(ChatAction.Save, "\uE8C8", many.Length > 0 ? $"_Copy{many} to another account" : "_Copy to another account", () => { })
+            actions.Add(new(ChatAction.Save, "\uE8C8", several ? Phrase.Count(its.Count, $"_Copy 1 conversation to another account", $"_Copy {Numbers.Count(its.Count):count} conversations to another account") : Phrase.Of("_Copy to another account"), () => { })
                 { Choices = targets.Select(target => new ChatAction(ChatAction.Save, "", ChatsModel.TitleOf(target).Replace("_", "__") + "…", async () => await CopyAsync(all, target))).ToList() });
-        if (all.All(ChatPackages.CanPack)) Add(ChatAction.Save, "\uE792", many.Length > 0 ? $"Sa_ve{many} for another PC…" : "Sa_ve for another PC…", async () => await SaveForAnotherPcAsync(all));
-        if (all.Count(ChatCopies.CanShow) is > 0 and var lost) Add(ChatAction.Save, "\uE8BD", its.Count > 1 ? $"Show {Many(lost)} in Chat_GPT again" : "Show in Chat_GPT again", async () => await model.ShowInAppAsync(all));
+        if (all.All(ChatPackages.CanPack)) Add(ChatAction.Save, "\uE792", several ? Phrase.Count(its.Count, $"Sa_ve 1 conversation for another PC…", $"Sa_ve {Numbers.Count(its.Count):count} conversations for another PC…") : Phrase.Of("Sa_ve for another PC…"), async () => await SaveForAnotherPcAsync(all));
+        if (all.Count(ChatCopies.CanShow) is > 0 and var lost) Add(ChatAction.Save, "\uE8BD", several ? Phrase.Count(lost, $"Show 1 conversation in Chat_GPT again", $"Show {Numbers.Count(lost):count} conversations in Chat_GPT again") : Phrase.Of("Show in Chat_GPT again"), async () => await model.ShowInAppAsync(all));
 
         if (all.Where(c => c.HasCopy).ToList() is { Count: > 0 } copies)
-            Add(ChatAction.Delete, "\uE74D", copies.Count > 1 ? $"_Delete {Numbers.Count(copies.Count)} kept copies…" : "_Delete the kept copy…", async () =>
+            Add(ChatAction.Delete, "\uE74D", Phrase.Count(copies.Count, $"_Delete the kept copy…", $"_Delete {Numbers.Count(copies.Count):count} kept copies…"), async () =>
             {
                 var last = copies.Count(c => c.IsKeptCopy);
-                var text = $"Move {(copies.Count == 1 ? "the copy OmniGraft kept" : $"{Numbers.Count(copies.Count)} copies OmniGraft kept")} to the Recycle Bin?" + (last > 0 ? $"\n\nThe original of {(copies.Count == 1 ? "this conversation" : $"{Numbers.Count(last)} of them")} is gone, so nothing else is left of it." : "\n\nThe original stays where it is.");
-                if (QuestionBox.Asks(Host, text, "Delete copy")) await model.ForgetKeptAsync(copies);
+                var text = Phrase.Count(copies.Count, $"Move the copy OmniGraft kept to the Recycle Bin?", $"Move {Numbers.Count(copies.Count):count} copies OmniGraft kept to the Recycle Bin?") + "\n\n"
+                    + (last == 0 ? Phrase.Of("The original stays where it is.") : copies.Count == 1 ? Phrase.Of("The original of this conversation is gone, so nothing else is left of it.")
+                        : Phrase.Count(last, $"The original of 1 of them is gone, so nothing else is left of it.", $"The original of {Numbers.Count(last):count} of them is gone, so nothing else is left of it."));
+                if (QuestionBox.Asks(Host, text, Phrase.Of("Delete copy"))) await model.ForgetKeptAsync(copies);
             });
-        if (all.Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(ChatAction.Delete, "\uE74D", chats.Count > 1 ? $"_Delete {Numbers.Count(chats.Count)} conversations…" : its.Count > 1 ? "_Delete 1 conversation…" : "_Delete…", async () => await DeleteAsync(chats));
+        if (all.Where(DeletedChats.CanDelete).ToList() is { Count: > 0 } chats) Add(ChatAction.Delete, "\uE74D", several ? Phrase.Count(chats.Count, $"_Delete 1 conversation…", $"_Delete {Numbers.Count(chats.Count):count} conversations…") : Phrase.Of("_Delete…"), async () => await DeleteAsync(chats));
         return actions;
     }
 
-    private static string Many(int count) => count == 1 ? "1 conversation" : $"{Numbers.Count(count)} conversations";
-    private static string NameOf(IReadOnlyList<Chat> chats, bool isReal = false) => chats.Count > 1 ? Many(chats.Count) : $"“{(chats[0].Title.Length > 0 ? ChatModel.OneLine(isReal ? chats[0].Title : HiddenNames.Own(chats[0].Title), 80) : "Without a title")}”";
+    private static string NameOf(string title, bool isReal = false) => title.Length > 0 ? ChatModel.OneLine(isReal ? title : HiddenNames.Own(title), 80) : Phrase.Of("Without a title");
 
     /// Replaced by tests too.
     internal Func<string?> ChoosePackage { get; set; }
     internal Func<string?> ChooseNewPackage { get; set; }
-    private const string PackageFilter = "Conversations from OmniGraft|*" + ChatPackages.Ending;
+    private static string PackageFilter => Phrase.Of("Conversations from OmniGraft") + "|*" + ChatPackages.Ending;
 
-    private string? AskForPackage() => new Microsoft.Win32.OpenFileDialog { Title = "Choose the file from the other PC", Filter = PackageFilter } is var dialog && dialog.ShowDialog(Host) == true ? dialog.FileName : null;
-    private string? AskForNewPackage() => new Microsoft.Win32.SaveFileDialog { Title = "Save for another PC", Filter = PackageFilter, FileName = $"Conversations {DateTime.Now:yyyy-MM-dd}{ChatPackages.Ending}" } is var dialog && dialog.ShowDialog(Host) == true ? dialog.FileName : null;
+    private string? AskForPackage() => new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Choose the file from the other PC"), Filter = PackageFilter } is var dialog && dialog.ShowDialog(Host) == true ? dialog.FileName : null;
+    private string? AskForNewPackage() => new Microsoft.Win32.SaveFileDialog { Title = Phrase.Of("Save for another PC"), Filter = PackageFilter, FileName = Phrase.Bare(Phrase.Of($"Conversations {DateTime.Now:yyyy-MM-dd}")) + ChatPackages.Ending } is var dialog && dialog.ShowDialog(Host) == true ? dialog.FileName : null;
 
     private async Task SaveForAnotherPcAsync(IReadOnlyList<Chat> chats)
     {
-        if (Confirm("Save for another PC", $"Save {NameOf(chats)} in a file for another PC?\n\nThe file has everything that was said and done in {(chats.Count == 1 ? "it" : "them")}, which can include passwords or keys. It isn’t encrypted, so keep it safe and delete it when it isn’t needed any more. Uploaded pictures and earlier versions of files may be missing from it.") && ChooseNewPackage() is { } file)
+        if (Confirm(Phrase.Of("Save for another PC"), (chats.Count == 1 ? Phrase.Of($"Save “{NameOf(chats[0].Title)}” in a file for another PC?") : Phrase.Count(chats.Count, $"Save 1 conversation in a file for another PC?", $"Save {Numbers.Count(chats.Count):count} conversations in a file for another PC?")) + "\n\n"
+            + Phrase.Of(chats.Count == 1 ? "The file has everything that was said and done in it, which can include passwords or keys." : "The file has everything that was said and done in them, which can include passwords or keys.") + " "
+            + Phrase.Of("It isn’t encrypted, so keep it safe and delete it when it isn’t needed any more. Uploaded pictures and earlier versions of files may be missing from it.")) && ChooseNewPackage() is { } file)
             await model.SaveForAnotherPcAsync(chats, file);
     }
 
@@ -419,17 +423,23 @@ internal partial class ChatsPage : AppPage
         if (ChoosePackage() is not { } file || await model.LookAtAsync(file) is not { } all) return;
         var its = all.Where(c => c.App == target.Provider).ToList();
         var app = Providers.Label(target.Provider);
-        if (its.Count == 0) { model.TellOfImport($"This file has no conversations of {app}. Choose an account of {Providers.Label(all[0].App)} for it."); return; }
-        var names = string.Join("\n", its.Take(5).Select(c => "• " + (c.Title.Length > 0 ? ChatModel.OneLine(HiddenNames.Own(c.Title), 80) : "Without a title"))) + (its.Count > 5 ? $"\nand {Numbers.Count(its.Count - 5)} more" : "");
+        if (its.Count == 0) { model.TellOfImport(Phrase.Of($"This file has no conversations of {app}. Choose an account of {Providers.Label(all[0].App)} for it.")); return; }
+        var names = string.Join("\n", its.Take(5).Select(c => "• " + NameOf(c.Title))) + (its.Count > 5 ? "\n" + Phrase.Count(its.Count - 5, $"and 1 more", $"and {Numbers.Count(its.Count - 5):count} more") : "");
         var others = all.Count - its.Count;
-        if (Confirm("Add conversations", $"Add {Many(its.Count)} to {ChatsModel.TitleOf(target)}?\n\n{names}\n\nOnly add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it. What it was allowed to do without asking isn’t taken over.\n\nUsage and cost counts {(its.Count == 1 ? "it" : "them")} on this PC too." + (others > 0 ? $"\n\n{Many(others)} of another app {(others == 1 ? "isn’t" : "aren’t")} added to this account." : "")))
+        if (Confirm(Phrase.Of("Add conversations"), $"{Phrase.Count(its.Count, $"Add 1 conversation to {ChatsModel.TitleOf(target)}?", $"Add {Numbers.Count(its.Count):count} conversations to {ChatsModel.TitleOf(target)}?")}\n\n{names}\n\n"
+            + Phrase.Of("Only add files from people you trust. A conversation can have instructions in it that the AI follows when you go on with it. What it was allowed to do without asking isn’t taken over.") + "\n\n"
+            + Phrase.Of(its.Count == 1 ? "Usage and cost counts it on this PC too." : "Usage and cost counts them on this PC too.")
+            + (others > 0 ? "\n\n" + Phrase.Count(others, $"1 conversation of another app isn’t added to this account.", $"{Numbers.Count(others):count} conversations of another app aren’t added to this account.") : "")))
             await model.AddFromAnotherPcAsync(file, target);
     }
 
     internal async Task CopyAsync(IReadOnlyList<Chat> chats, Account target)
     {
-        var (it, its) = chats.Count == 1 ? ("it", "its") : ("them", "their");
-        if (Confirm(chats.Count == 1 ? "Copy conversation" : "Copy conversations", $"Copy {NameOf(chats)} to {ChatsModel.TitleOf(target)}?\n\nWhoever goes on with {it} there sends {its} text to that account. The originals stay as they are, and what is added to one isn’t added to the other.{(target.Provider == Provider.Kimi ? " What you allowed Kimi for the session stays behind, so the copy asks again, and so do instructions of an organization." : "")}\n\n{(chats.Count == 1 ? "Usage and cost shows what it used so far at both accounts, and counts it once in the total." : "Usage and cost shows what they used so far at both accounts, and counts them once in the total.")}"))
+        var (one, home) = (chats.Count == 1, ChatsModel.TitleOf(target));
+        if (Confirm(Phrase.Of(one ? "Copy conversation" : "Copy conversations"), (one ? Phrase.Of($"Copy “{NameOf(chats[0].Title)}” to {home}?") : Phrase.Count(chats.Count, $"Copy 1 conversation to {home}?", $"Copy {Numbers.Count(chats.Count):count} conversations to {home}?")) + "\n\n"
+            + Phrase.Of(one ? "Whoever goes on with it there sends its text to that account." : "Whoever goes on with them there sends their text to that account.") + " " + Phrase.Of("The originals stay as they are, and what is added to one isn’t added to the other.")
+            + (target.Provider == Provider.Kimi ? " " + Phrase.Of("What you allowed Kimi for the session stays behind, so the copy asks again, and so do instructions of an organization.") : "") + "\n\n"
+            + Phrase.Of(one ? "Usage and cost shows what it used so far at both accounts, and counts it once in the total." : "Usage and cost shows what they used so far at both accounts, and counts them once in the total.")))
             await model.CopyAsync(chats, target);
     }
 
@@ -440,28 +450,40 @@ internal partial class ChatsPage : AppPage
         // Nobody should delete another one than they mean.
         if (one && HiddenNames.Has(chats[0].Title) && !HiddenNames.MayShowReal(Host)) return;
         bool Has(Provider app) => chats.Any(c => c.Home.Provider == app);
-        static string All(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
+        static string All(IReadOnlyList<string> names) => names.Count == 1 ? names[0] : Phrase.Of($"{string.Join(Phrase.Comma, names.SkipLast(1))} and {names[^1]}");
         var (claude, codex) = (Has(Provider.Claude), Has(Provider.ChatGpt));
         IReadOnlyList<string> tools = claude && codex ? ["Claude Code", "Codex"] : claude ? ["Claude Code"] : codex ? ["Codex"] : [];
-        IReadOnlyList<string> lists = claude && codex ? ["the lists of their apps"] : claude ? ["the Claude app’s list"] : codex ? ["ChatGPT’s list"] : [];
+        IReadOnlyList<string> lists = claude && codex ? [Phrase.Of("the lists of their apps", "what a conversation is deleted from")] : claude ? [Phrase.Of("the Claude app’s list", "what a conversation is deleted from")] : codex ? [Phrase.Of("ChatGPT’s list", "what a conversation is deleted from")] : [];
         var others = new[] { Provider.Kimi, Provider.Grok }.Where(Has).Select(Providers.Label).ToList();
         var place = All([.. tools, .. lists, .. others]);
-        var elsewhere = !Has(Provider.Grok) ? "" : " Grok can have saved a copy at xAI, which OmniGraft can’t delete.";
-        var text = $"Delete {NameOf(chats, isReal: true)}?\n\n{(one ? "It goes" : "They go")} from {place}, with {(one ? "its" : "their")} helper agents{(claude ? " and the earlier versions of files that Claude Code saved" : "")}. Show > Deleted can bring {(one ? "it" : "them")} back.\n\nPrompts you typed can stay in the history of {All([.. tools, .. others])}.{elsewhere}";
-        if (Confirm(one ? "Delete conversation" : "Delete conversations", string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
+        var goes = (one, claude) switch
+        {
+            (true, true) => Phrase.Of($"It goes from {place}, with its helper agents and the earlier versions of files that Claude Code saved."),
+            (true, _) => Phrase.Of($"It goes from {place}, with its helper agents."),
+            (_, true) => Phrase.Of($"They go from {place}, with their helper agents and the earlier versions of files that Claude Code saved."),
+            _ => Phrase.Of($"They go from {place}, with their helper agents."),
+        };
+        var text = (one ? Phrase.Of($"Delete “{NameOf(chats[0].Title, isReal: true)}”?") : Phrase.Count(chats.Count, $"Delete 1 conversation?", $"Delete {Numbers.Count(chats.Count):count} conversations?"))
+            + $"\n\n{goes} {Phrase.Of(one ? "Show > Deleted can bring it back." : "Show > Deleted can bring them back.")}\n\n{Phrase.Of($"Prompts you typed can stay in the history of {All([.. tools, .. others])}.")}"
+            + (Has(Provider.Grok) ? " " + Phrase.Of("Grok can have saved a copy at xAI, which OmniGraft can’t delete.") : "");
+        if (Confirm(Phrase.Of(one ? "Delete conversation" : "Delete conversations"), string.Join("\n\n", notes.Prepend(text)))) await model.DeleteAsync(chats);
     }
 
     private IReadOnlyList<ChatAction> ForDeleted(IReadOnlyList<Chat> chats)
     {
-        var many = chats.Count > 1 ? $" {Numbers.Count(chats.Count)} conversations" : "";
+        var several = chats.Count > 1;
         var (actions, back) = (new List<ChatAction>(), chats.Count(ChatsModel.CanRestore));
-        if (back > 0) actions.Add(new(ChatAction.Open, "\uE7A7", "_Restore" + (back > 1 ? $" {Numbers.Count(back)} conversations" : chats.Count > 1 ? " 1 conversation" : ""), async () => await model.RestoreAsync(chats)));
-        if (chats is [{ Deleted.Older.Length: > 0 } only]) actions.Add(new(ChatAction.Open, "\uE8B7", "Show _folder", async () => await model.ShowOlderAsync(only)));
-        if (chats.Any(c => c.Deleted is { IsWhole: false })) actions.Add(new(ChatAction.Delete, "\uE74D", "_Finish deleting", async () => await model.FinishDeletingAsync(chats)));
-        if (chats.All(c => c.Deleted is { IsWhole: true })) actions.Add(new(ChatAction.Delete, "\uE74D", many.Length > 0 ? $"_Delete{many} for good…" : "_Delete for good…", async () =>
+        if (back > 0) actions.Add(new(ChatAction.Open, "\uE7A7", several ? Phrase.Count(back, $"_Restore 1 conversation", $"_Restore {Numbers.Count(back):count} conversations") : Phrase.Of("_Restore", "a button"), async () => await model.RestoreAsync(chats)));
+        if (chats is [{ Deleted.Older.Length: > 0 } only]) actions.Add(new(ChatAction.Open, "\uE8B7", Phrase.Of("Show _folder"), async () => await model.ShowOlderAsync(only)));
+        if (chats.Any(c => c.Deleted is { IsWhole: false })) actions.Add(new(ChatAction.Delete, "\uE74D", Phrase.Of("_Finish deleting"), async () => await model.FinishDeletingAsync(chats)));
+        if (chats.All(c => c.Deleted is { IsWhole: true })) actions.Add(new(ChatAction.Delete, "\uE74D", several ? Phrase.Count(chats.Count, $"_Delete 1 conversation for good…", $"_Delete {Numbers.Count(chats.Count):count} conversations for good…") : Phrase.Of("_Delete for good…"), async () =>
         {
-            if (back == 0 ? Confirm("Delete for good", $"Move the earlier versions of files of {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nThe {(many.Length > 0 ? "conversations themselves stay" : "conversation itself stays")}.")
-                : Confirm("Delete for good", $"Move {(many.Length > 0 ? "these" + many : "this conversation")} to the Recycle Bin?\n\nOmniGraft can’t restore {(many.Length > 0 ? "them" : "it")} after that.")) await model.ForgetDeletedAsync(chats);
+            var text = back == 0
+                ? Phrase.Count(chats.Count, $"Move the earlier versions of files of this conversation to the Recycle Bin?", $"Move the earlier versions of files of these {Numbers.Count(chats.Count):count} conversations to the Recycle Bin?")
+                    + "\n\n" + Phrase.Of(several ? "The conversations themselves stay." : "The conversation itself stays.")
+                : Phrase.Count(chats.Count, $"Move this conversation to the Recycle Bin?", $"Move these {Numbers.Count(chats.Count):count} conversations to the Recycle Bin?")
+                    + "\n\n" + Phrase.Of(several ? "OmniGraft can’t restore them after that." : "OmniGraft can’t restore it after that.");
+            if (Confirm(Phrase.Of("Delete for good"), text)) await model.ForgetDeletedAsync(chats);
         }));
         return actions;
     }
@@ -472,7 +494,7 @@ internal partial class ChatsPage : AppPage
 
     private IReadOnlyList<string> AskForExport()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Choose the ZIP or conversations.json from claude.ai or ChatGPT", Filter = "Exports|*.zip;*.json|All files|*.*", Multiselect = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Choose the ZIP or conversations.json from claude.ai or ChatGPT"), Filter = $"{Phrase.Of("Exports", "files")}|*.zip;*.json|{Phrase.Of("All files")}|*.*", Multiselect = true };
         return dialog.ShowDialog(Host) == true ? dialog.FileNames : [];
     }
 
@@ -488,10 +510,10 @@ internal partial class ChatsPage : AppPage
     internal ContextMenu ExportsMenu()
     {
         var menu = new ContextMenu { LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale) };
-        var open = new MenuItem { Header = "_Open an export of claude.ai or ChatGPT…" };
+        var open = new MenuItem { Header = Phrase.Of("_Open an export of claude.ai or ChatGPT…") };
         open.Click += async (_, _) => await OpenExportAsync();
         menu.Items.Add(open);
-        var add = new MenuItem { Header = "_Add conversations from another PC to" };
+        var add = new MenuItem { Header = Phrase.Of("_Add conversations from another PC to") };
         foreach (var target in model.Receivers)
         {
             var item = new MenuItem { Header = ChatsModel.TitleOf(target).Replace("_", "__") + "…" };
@@ -501,10 +523,10 @@ internal partial class ChatsPage : AppPage
         if (add.Items.Count > 0) menu.Items.Add(add);
         foreach (var export in model.Exports)
         {
-            var remove = new MenuItem { Header = $"Remove “{HiddenNames.Name(export).Replace("_", "__")}”…" };
+            var remove = new MenuItem { Header = Phrase.Of($"Remove “{HiddenNames.Name(export).Replace("_", "__")}”…") };
             remove.Click += async (_, _) =>
             {
-                if (HiddenNames.MayShowReal(Host) && Confirm("Remove export", $"Take “{export.Name}” off the list?\n\nOmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them.")) await model.CloseExportAsync(export);
+                if (HiddenNames.MayShowReal(Host) && Confirm(Phrase.Of("Remove export"), Phrase.Of($"Take “{export.Name}” off the list?") + "\n\n" + Phrase.Of("OmniGraft’s copy of these conversations goes to the Recycle Bin. The file you opened stays as it is. If it is gone too, nothing else on this PC has them."))) await model.CloseExportAsync(export);
             };
             menu.Items.Add(remove);
         }

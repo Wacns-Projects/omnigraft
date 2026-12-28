@@ -15,8 +15,8 @@ internal static class LoginUse
     {
         if (FileOf(account) is not { } file) return null;
         try { return Files.Retry(() => new FileStream(file, FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read)); }
-        catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException($"The login of “{account.Name}” is being changed. Try again in a moment."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft can’t write in the folder of “{account.Name}”, so it can’t use its login safely."); }
+        catch (IOException e) when (Files.IsInUse(e)) { throw new GraftException(Phrase.Of($"The login of “{account.Name}” is being changed. Try again in a moment.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"OmniGraft can’t write in the folder of “{account.Name}”, so it can’t use its login safely.")); }
     }
 
     public static IDisposable? Alone(Account account, TimeSpan? wait = null)
@@ -26,8 +26,8 @@ internal static class LoginUse
             try { return new FileStream(file, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
             catch (IOException e) when (Files.IsInUse(e))
             {
-                if (DateTime.UtcNow >= until) throw new GraftException($"A terminal or a check of the limits is using the login of “{account.Name}”. Close that terminal, or try again in a minute.");
+                if (DateTime.UtcNow >= until) throw new GraftException(Phrase.Of($"A terminal or a check of the limits is using the login of “{account.Name}”. Close that terminal, or try again in a minute."));
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"OmniGraft can’t write in the folder of “{account.Name}”, so its login can’t be changed."); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"OmniGraft can’t write in the folder of “{account.Name}”, so its login can’t be changed.")); }
     }
 }

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -13,13 +14,16 @@ internal sealed record SeveralAction(string Key, string Icon, string Label, Func
     public bool IsLast { get; init; }
     /// Changes what is chosen, which can go on while something is done with those from before.
     public bool OnlyChooses { get; init; }
+    /// Also offered for every open account while none is chosen.
+    public bool IsForAllOpen { get; init; }
 }
 
 /// <summary>The same with the accounts it fits, ready to show.</summary>
 internal sealed record SeveralLine(SeveralAction Action, IReadOnlyList<AccountRow> Rows, int Chosen, bool IsOn)
 {
-    public string Count => Action.OnlyChooses || Chosen == 0 ? $"{Rows.Count}" : Rows.Count == Chosen ? "" : $"{Rows.Count} of {Chosen}";
-    public string Spoken => $"{Action.Label.TrimEnd('…')}, {(Rows.Count == 1 ? "1 account" : $"{Rows.Count} accounts")}{(Count.Contains("of") ? $" of {Chosen}" : "")}";
+    private bool IsForSome => !Action.OnlyChooses && Chosen > 0 && Rows.Count != Chosen;
+    public string Count => IsForSome ? Phrase.Of($"{Rows.Count} of {Chosen}") : Action.OnlyChooses || Chosen == 0 ? $"{Rows.Count}" : "";
+    public string Spoken => Action.Label.TrimEnd('…') + Phrase.Comma + (IsForSome ? Phrase.Count(Rows.Count, $"1 account of {Chosen}", $"{Numbers.Count(Rows.Count):count} accounts of {Chosen}") : Phrase.Count(Rows.Count, $"1 account", $"{Numbers.Count(Rows.Count):count} accounts"));
 }
 
 internal sealed record SeveralGroup(string Name, IReadOnlyList<SeveralLine> Lines, string Answer)
@@ -33,14 +37,18 @@ internal partial class SeveralPane : UserControl
     private string shown = "";
     private SeveralAction? held;
 
-    public SeveralPane() => InitializeComponent();
+    public SeveralPane()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     public event Action? Leave;
 
     /// What the button that closes it does, which depends on the width of the page.
     public void SayLeave(string leave)
     {
-        LeaveButton.ToolTip = leave + " (Esc)";
+        LeaveButton.ToolTip = $"{leave} (Esc)";
         AutomationProperties.SetName(LeaveButton, leave);
     }
 

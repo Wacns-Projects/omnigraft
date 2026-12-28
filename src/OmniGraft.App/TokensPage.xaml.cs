@@ -8,6 +8,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -67,11 +68,12 @@ internal partial class TokensPage : AppPage
 
     public TokensPage(TokensModel model)
     {
-        Confirm = text => QuestionBox.Asks(Host, text, "Erase counts");
+        Confirm = text => QuestionBox.Asks(Host, text, Phrase.Of("Erase counts"));
         DataContext = this.model = model;
         asOpened = model.Noted();
-        (Title, Wanted, Least) = ("Usage and cost", new(720, 760), new(460, 360));
+        (Title, Wanted, Least) = (Phrase.Of("Usage and cost"), new(720, 760), new(460, 360));
         InitializeComponent();
+        Languages.Dress(this);
         // The model says when it isn't saved.
         TypedText.Keep(BudgetBox);
         // It stays the same while they move from tab to tab, or the boxes would lose their choice on the way.
@@ -265,11 +267,11 @@ internal partial class TokensPage : AppPage
         var page = (TokensPage)window.Page;
         page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" or "tokens-look-early" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
         // One limit with a past to look at, one of which not everything can be said, and one that buys less than before.
-        var limit = view switch { "tokens-look" or "tokens-look-chats" or "tokens-look-early" => "ChatGPT: Default, Weekly", "tokens-look-none" => "Claude: Default, 5-hour", "tokens-look-change" => "ChatGPT: Default, 5-hour", _ => null };
+        (Core.Provider App, string Label)? limit = view switch { "tokens-look" or "tokens-look-chats" or "tokens-look-early" => (Core.Provider.ChatGpt, "weekly"), "tokens-look-none" => (Core.Provider.Claude, "5-hour"), "tokens-look-change" => (Core.Provider.ChatGpt, "5-hour"), _ => null };
         if (view == "tokens-look-chats") page.model.LookByChat = true;
-        if (limit is not null) page.model.PropertyChanged += (_, e) =>
+        if (limit is { } its) page.model.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(TokensModel.LookChoices)) page.model.LookAt = page.model.LookChoices.FirstOrDefault(c => c.Value == limit).Key;
+            if (e.PropertyName == nameof(TokensModel.LookChoices)) page.model.LookAt = page.model.LookKeyOf(its.App, its.Label);
             // The list above it can be longer than the picture.
             if (e.PropertyName == nameof(TokensModel.Look)) page.Dispatcher.BeginInvoke(() => page.LookBox.BringIntoView(new(0, 0, 1, 5000)), System.Windows.Threading.DispatcherPriority.Background);
         };
@@ -388,9 +390,9 @@ internal partial class TokensPage : AppPage
 
     private async void CountAgain(object sender, RoutedEventArgs e)
     {
-        if (QuestionBox.Asks(Host, "Forget the counts and make them again from the chats still on this PC?\n\n"
-            + "Claude Code deletes old chats after a while. Chats that are gone can’t be counted again, so older totals may drop.",
-            "Start over")) await model.CountAsync(again: true);
+        if (QuestionBox.Asks(Host, Phrase.Of("Forget the counts and make them again from the chats still on this PC?") + "\n\n"
+            + Phrase.Of("Claude Code deletes old chats after a while. Chats that are gone can’t be counted again, so older totals may drop."),
+            Phrase.Of("Start over"))) await model.CountAsync(again: true);
     }
 
     private async void Erase(object sender, RoutedEventArgs e)
@@ -413,7 +415,7 @@ internal partial class TokensPage : AppPage
 
     private async void Export(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-tokens-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = "Spreadsheet file (*.csv)|*.csv", DefaultExt = ".csv" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = $"omnigraft-tokens-{DateTime.Now.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)}.csv", Filter = Phrase.Of("Spreadsheet file (*.csv)") + "|*.csv", DefaultExt = ".csv" };
         if (dialog.ShowDialog(Host) != true) return;
         try
         {
@@ -423,7 +425,7 @@ internal partial class TokensPage : AppPage
         }
         catch (Exception problem) when (problem is System.IO.IOException or UnauthorizedAccessException)
         {
-            QuestionBox.Tell(Host, Problem.Describe(problem, "The file couldn’t be saved."));
+            QuestionBox.Tell(Host, Problem.Describe(problem, Phrase.Of("The file couldn’t be saved.")));
         }
     }
 }

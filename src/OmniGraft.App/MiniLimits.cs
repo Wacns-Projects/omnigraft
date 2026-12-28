@@ -34,7 +34,7 @@ internal sealed record MiniAccount(Provider Provider, string Letter, string? Col
 /// <summary>What the small window shows, from the figures that are there already.</summary>
 internal static class MiniLimits
 {
-    public static string NameOf(AccountRow row) => HiddenNames.WithApp(row.Account, usual: "default");
+    public static string NameOf(AccountRow row) => HiddenNames.WithApp(row.Account, usual: Phrase.Of("default", "an account"));
 
     private static IEnumerable<AccountRow> Listed(MainModel model) => model.Rows.Where(r => r.ShowsInPanel && r.StandsAt is null);
 
@@ -75,21 +75,21 @@ internal static class MiniLimits
 
     private static (string Note, string Details) Note(AccountRow row, bool hasLimits, HashSet<string> wanted, DateTimeOffset now) =>
         !hasLimits ? (row.PanelNote.Length > 0 ? row.PanelNote
-            : row.Newest.RawLimits.Any(l => wanted.Contains(l.Name)) ? "The limits chosen for this window are hidden in Settings."
-            : row.HasLimits ? "The limits chosen for this window aren’t there now." : "", "")
-        : row.IsCurrent && row.Newest.Stopped is { } stopped ? (stopped, "")
-        : (!row.IsCurrent || row.AtWork) && row.ReadAt is { } read ? ($"As of {Wording.At(read, now)}", row.OwnNote)
+            : row.Newest.RawLimits.Any(l => wanted.Contains(l.Name)) ? Phrase.Of("The limits chosen for this window are hidden in Settings.")
+            : row.HasLimits ? Phrase.Of("The limits chosen for this window aren’t there now.") : "", "")
+        : row.IsCurrent && row.Newest.Stopped is { } stopped ? (Usage.Said(stopped), "")
+        : (!row.IsCurrent || row.AtWork) && row.ReadAt is { } read ? (Phrase.Of($"As of {Wording.At(read, now)}"), row.OwnNote)
         : (row.PanelAge, "");
 
     /// Why there is no limit at all.
     public static string WhyNone(MainModel model) =>
         model.LoadError.Length > 0 ? model.LoadError
-        : model.ShowsLoading ? "Loading…"
-        : model.HidesEverything ? "Every app is hidden. Choose in Settings which ones to show."
-        : model.Rows.Any() && !Listed(model).Any() ? "Usage checks are off for every account in the list."
-        : Listed(model).Any(r => r.Newest.RawLimits.Count > 0 && !r.HasLimits) ? "Every limit is hidden. Choose in Settings which ones to show."
-        : Listed(model).Any() && Listed(model).All(r => r.SignIn is { SignedIn: false }) ? "No account is signed in. Open one in OmniGraft and sign in there."
-        : "There are no limits to show yet. Refresh the usage in OmniGraft.";
+        : model.ShowsLoading ? Phrase.Of("Loading…")
+        : model.HidesEverything ? Phrase.Of("Every app is hidden. Choose in Settings which ones to show.")
+        : model.Rows.Any() && !Listed(model).Any() ? Phrase.Of("Usage checks are off for every account in the list.")
+        : Listed(model).Any(r => r.Newest.RawLimits.Count > 0 && !r.HasLimits) ? Phrase.Of("Every limit is hidden. Choose in Settings which ones to show.")
+        : Listed(model).Any() && Listed(model).All(r => r.SignIn is { SignedIn: false }) ? Phrase.Of("No account is signed in. Open one in OmniGraft and sign in there.")
+        : Phrase.Of("There are no limits to show yet. Refresh the usage in OmniGraft.");
 
     /// Every limit that can be chosen, with those chosen before that aren't there now.
     public static IReadOnlyList<(MiniLimit Limit, Provider App, string Account, string Name, bool Shown)> Choices(MainModel model)
@@ -100,7 +100,7 @@ internal static class MiniLimits
             .. from row in Listed(model)
                let keys = Keys(model, row)
                let own = picked.Where(l => keys.Contains(l.Account)).Select(l => l.Limit).ToHashSet()
-               from limit in row.AllLimits.Zip(row.Chosen, (shown, l) => (l.Limit.Name, Shown: shown.Name)).Concat(own.Except(row.Chosen.Select(l => l.Limit.Name)).Select(n => (Name: n, Shown: Wording.Capital(n) + (row.Newest.RawLimits.Any(l => l.Name == n) ? " (hidden in Settings)" : " (not there now)"))))
+               from limit in row.AllLimits.Zip(row.Chosen, (shown, l) => (l.Limit.Name, Shown: shown.Name)).Concat(own.Except(row.Chosen.Select(l => l.Limit.Name)).Select(n => (Name: n, Shown: row.Newest.RawLimits.Any(l => l.Name == n) ? Phrase.Of($"{Wording.LimitName(n)} (hidden in Settings)") : Phrase.Of($"{Wording.LimitName(n)} (not there now)"))))
                select (new MiniLimit(MainModel.Key(row.Account), limit.Name), row.Account.Provider, NameOf(row), limit.Shown, own.Contains(limit.Name)),
         ];
     }

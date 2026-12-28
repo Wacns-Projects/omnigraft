@@ -47,7 +47,7 @@
             <ItemsControl ItemsSource="{Binding Hits}" ItemTemplate="{StaticResource Hit}" Focusable="False" />
             <TextBlock Text="{Binding More}" Style="{StaticResource Quiet}" Margin="0,2,0,0" Visibility="{Binding More, Converter={StaticResource HasText}}" />
             <!-- The keyboard has Ctrl+Enter on the row for this. -->
-            <Button Content="{Binding HelperText}" Click="OpenHelpers" HorizontalAlignment="Left" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="Ctrl+Enter" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
+            <Button Content="{Binding HelperText}" Click="OpenHelpers" HorizontalAlignment="Left" Focusable="False" FontSize="12" Padding="8,3" Margin="0,6,0,0" ToolTip="{local:Said Ctrl+Enter}" Visibility="{Binding HelperText, Converter={StaticResource HasText}}" />
           </StackPanel>
           <TextBlock x:Name="ProjectText" Grid.Column="2" Text="{Binding Project}" ToolTip="{Binding Project}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="16,3,0,0" />
           <TextBlock x:Name="TimeText" Grid.Column="3" Text="{Binding When}" ToolTip="{Binding When}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Right" Margin="12,3,0,0" />
@@ -84,13 +84,13 @@
             <AccessText Style="{StaticResource ButtonWord}" Text="_Open" />
           </Button>
           <Button x:Name="RestoreButton" Content="R_estore" Click="Restore" Visibility="Collapsed" AutomationProperties.Name="Restore the selected conversations" />
-          <Button x:Name="SortButton" Tag="Arrange" Click="ShowSorting" Margin="8,0,0,0" Visibility="Collapsed" IsEnabled="False" ToolTip="Pin, rename, tag or hide the selected conversations. Hold Ctrl or Shift to select several" AutomationProperties.Name="Arrange the selected conversations">
+          <Button x:Name="SortButton" Tag="arrange" Click="ShowSorting" Margin="8,0,0,0" Visibility="Collapsed" IsEnabled="False" ToolTip="Pin, rename, tag or hide the selected conversations. Hold Ctrl or Shift to select several" AutomationProperties.Name="Arrange the selected conversations">
             <StackPanel Orientation="Horizontal"><AccessText Style="{StaticResource ButtonWord}" Text="Arrang_e" /><TextBlock Style="{StaticResource MenuArrow}" /></StackPanel>
           </Button>
-          <Button x:Name="CopyButton" Tag="Copy and save" Click="ShowSorting" Margin="8,0,0,0" Visibility="Collapsed" IsEnabled="False" ToolTip="Keep a copy, copy to another account or save for another PC" AutomationProperties.Name="Copy and save the selected conversations">
+          <Button x:Name="CopyButton" Tag="save" Click="ShowSorting" Margin="8,0,0,0" Visibility="Collapsed" IsEnabled="False" ToolTip="Keep a copy, copy to another account or save for another PC" AutomationProperties.Name="Copy and save the selected conversations">
             <StackPanel Orientation="Horizontal"><AccessText Style="{StaticResource ButtonWord}" Text="Cop_y and save" /><TextBlock Style="{StaticResource MenuArrow}" /></StackPanel>
           </Button>
-          <Button x:Name="DeleteButton" Content="_Delete…" Tag="Delete" Click="ShowSorting" Margin="8,0,0,0" Visibility="Collapsed" IsEnabled="False" ToolTip="Asks first" AutomationProperties.Name="Delete the selected conversations" />
+          <Button x:Name="DeleteButton" Content="_Delete…" Tag="delete" Click="ShowSorting" Margin="8,0,0,0" Visibility="Collapsed" IsEnabled="False" ToolTip="Asks first" AutomationProperties.Name="Delete the selected conversations" />
           <!-- In place of the three when there is no room for them. -->
           <Button x:Name="MoreButton" Tag="" Click="ShowSorting" Margin="8,0,0,0" IsEnabled="{Binding CanSort}" Visibility="Collapsed" ToolTip="Arrange, copy, save or delete the selected conversations" AutomationProperties.Name="More to do with the selected conversations">
             <StackPanel Orientation="Horizontal"><AccessText Style="{StaticResource ButtonWord}" Text="_More" /><TextBlock Style="{StaticResource MenuArrow}" /></StackPanel>
@@ -112,7 +112,7 @@
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="TitleText" Text="Conversations" Style="{StaticResource PageTitle}" />
+        <TextBlock x:Name="TitleText" Text="Conversations" local:Languages.About="a page" Style="{StaticResource PageTitle}" />
         <Grid x:Name="SearchPart" Grid.Column="1" MaxWidth="640" Margin="24,0,16,0" VerticalAlignment="Center">
           <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" PreviewKeyDown="SearchKey" Padding="34,6,10,6"
                    local:KeyTip.For="Find" local:KeyTip.Text="Words in the conversations, or a title, folder or ID. Put words in quotes to keep them together." AutomationProperties.Name="Search conversations" />
@@ -149,7 +149,7 @@
           <ComboBox x:Name="AccountBox" MinWidth="100" ItemsSource="{Binding AccountChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding Account}" AutomationProperties.Name="Account" />
         </DockPanel>
         <DockPanel Margin="0,0,16,8">
-          <Label Content="Sho_w" Target="{Binding ElementName=ViewBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
+          <Label Content="Sho_w" local:Languages.About="what is listed" Target="{Binding ElementName=ViewBox}" Padding="0" Margin="0,0,10,0" VerticalAlignment="Center" />
           <ComboBox x:Name="ViewBox" MinWidth="100" MaxWidth="260" ItemsSource="{Binding ViewChoices}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding View}" ToolTip="All but hidden ones and copies, or those with a tag" AutomationProperties.Name="Show" />
         </DockPanel>
         <DockPanel Margin="0,0,16,8">
@@ -178,7 +178,7 @@
     <Grid KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
       <!-- Never inside a panel that scrolls, or every row would be made at once. -->
       <ListBox x:Name="List" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" ItemTemplate="{StaticResource Chat}" ItemContainerStyle="{StaticResource Row}"
-               Background="Transparent" BorderThickness="0" Padding="0,0,0,16" KeyDown="ListKey" SelectionChanged="ShowChosen" SelectionMode="Extended" ContextMenuOpening="ShowSorting" TextSearch.TextPath="Title" AutomationProperties.Name="Conversations"
+               Background="Transparent" BorderThickness="0" Padding="0,0,0,16" KeyDown="ListKey" SelectionChanged="ShowChosen" SelectionMode="Extended" ContextMenuOpening="ShowSorting" TextSearch.TextPath="Title" AutomationProperties.Name="Conversations" local:Languages.About="a list"
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
       <StackPanel Margin="24,16" Visibility="{Binding EmptyText, Converter={StaticResource HasText}}">

@@ -17,25 +17,23 @@ internal sealed class LeftLine(LeftSpace left) : Observable
     private Func<string> answer = () => "";
     private string waits = "";
     public LeftSpace Left => left;
-    // The folder's name can be that of another account by now, as an account keeps its folder when it is renamed.
-    private string FullName => HiddenNames.RemovedFolder(left);
-    /// The label it stands in takes a single _ for a key.
-    public string Name => Wording.Capital(FullName).Replace("_", "__");
+    /// The folder's name can be that of another account by now, as an account keeps its folder when it is renamed. The label it stands in takes a single _ for a key.
+    public string Name => HiddenNames.RemovedFolder(left).Replace("_", "__");
     /// For the search of the settings.
     public override string ToString() => Name;
     public string Text => string.Join(" ", new[]
     {
-        StorageModel.Parts(left.Use) is { Length: > 0 } parts ? parts + "." : left.Use.IsEmpty ? "It is empty." : left.Use.Files > 0 ? "Its files have nothing in them." : "",
-        left.Use.LastUsed is { } last ? $"Last changed {Wording.Day(last, DateTimeOffset.Now)}." : "",
-        left.HasSignIn ? "A sign-in is still in it." : "",
-        left.Use.Links > 0 ? "It has links to other places. What is there, such as a sign-in, isn’t looked at and stays." : "",
-        left.Use.Unread > 0 ? "Windows didn’t let OmniGraft look into all of it." : "",
-        left.IsTooLong ? "Some paths in it are too long for the Recycle Bin, so it can’t be deleted here. Open the folder to delete it yourself." : "",
+        StorageModel.Parts(left.Use) is { Length: > 0 } parts ? parts + "." : left.Use.IsEmpty ? Phrase.Of("It is empty.") : left.Use.Files > 0 ? Phrase.Of("Its files have nothing in them.") : "",
+        left.Use.LastUsed is { } last ? Phrase.Of($"Last changed {Wording.Day(last, DateTimeOffset.Now)}.") : "",
+        left.HasSignIn ? Phrase.Of("A sign-in is still in it.") : "",
+        left.Use.Links > 0 ? Phrase.Of("It has links to other places. What is there, such as a sign-in, isn’t looked at and stays.") : "",
+        left.Use.Unread > 0 ? Phrase.Of("Windows didn’t let OmniGraft look into all of it.") : "",
+        left.IsTooLong ? Phrase.Of("Some paths in it are too long for the Recycle Bin, so it can’t be deleted here. Open the folder to delete it yourself.") : "",
     }.Where(t => t.Length > 0));
-    public string OpenSpoken => $"Open the {FullName}";
-    public string DeleteSpoken => $"Delete the {FullName}";
+    public string OpenSpoken => HiddenNames.OpenRemoved(left);
+    public string DeleteSpoken => HiddenNames.DeleteRemoved(left);
     /// With the real name, so that nobody deletes another one than they mean. Whoever asks it asks first while names are hidden.
-    public string Question => $"Put the folder “{left.Name}” of a removed {Providers.Label(left.App)} account into the Recycle Bin?\n\n{Text}\n\nThe space is free after you empty the Recycle Bin.";
+    public string Question => string.Join("\n\n", Phrase.Of($"Put the folder “{left.Name}” of a removed {Providers.Label(left.App)} account into the Recycle Bin?"), Text, Phrase.Of("The space is free after you empty the Recycle Bin."));
     /// Written anew when names are hidden or shown.
     public string Answer => answer();
     public void Say(Func<string> its) { answer = its; Changed(nameof(Answer)); }
@@ -62,12 +60,12 @@ internal abstract class DeleteLine(string name, long bytes, string text, bool ca
 }
 
 /// <summary>An account in the question before its caches are deleted.</summary>
-internal sealed class CacheLine(AccountSpace space, bool isOpen) : DeleteLine(StorageModel.NameOf(space.Account), space.CanFree, isOpen ? "Open now. Quit it first, then its caches can be deleted." : About(space), !isOpen)
+internal sealed class CacheLine(AccountSpace space, bool isOpen) : DeleteLine(StorageModel.NameOf(space.Account), space.CanFree, isOpen ? Phrase.Of("Open now. Quit it first, then its caches can be deleted.") : About(space), !isOpen)
 {
     public AccountSpace Space => space;
     private static string About(AccountSpace space) =>
-        string.Join(" · ", space.Use.Caches.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Select(c => StorageModel.Whole($"{Words(c.Key)} {StorageModel.Size(c.Value)}")));
-    private static string Words(CacheKind kind) => kind switch { CacheKind.Pages => "Web pages", CacheKind.Scripts => "Scripts", _ => "Graphics" };
+        string.Join(" · ", space.Use.Caches.Where(c => c.Value > 0).OrderByDescending(c => c.Value).Select(c => StorageModel.Whole(Words(c.Key, StorageModel.Size(c.Value)))));
+    private static string Words(CacheKind kind, string size) => kind switch { CacheKind.Pages => Phrase.Of($"Web pages {size}"), CacheKind.Scripts => Phrase.Of($"Scripts {size}"), _ => Phrase.Of($"Graphics {size}") };
 }
 
 /// <summary>A kind of OmniGraft's own files, in the list of them. Whoever opens the list may only want to look, so none is chosen at first.</summary>
@@ -118,18 +116,25 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public bool HasReport => report is not null;
     /// Not kept as a text, as the time gets a day with it once it is no longer today.
     public string Status => Joined(said() is { Length: > 0 } || showsOld ? Joined(said(), showsOld ? Before() : "") : report is { IsWhole: true } ? Measured(report) : "", IsMeasuring ? "" : Waits);
-    public string CleanNote => Joined("The apps make them again. Sign-ins, conversations and settings stay.", work is Work.Choosing or Work.Cleaning ? "" : Waits);
-    public string LeftNote => Joined("These accounts were removed and their files kept. A deleted folder goes into the Recycle Bin.", Waits.Length > 0 ? "Delete… " + char.ToLowerInvariant(Waits[0]) + Waits[1..] : "");
+    public string CleanNote => Joined(Phrase.Of("The apps make them again. Sign-ins, conversations and settings stay."), work is Work.Choosing or Work.Cleaning ? "" : Waits);
+    public string LeftNote => Joined(Phrase.Of("These accounts were removed and their files kept. A deleted folder goes into the Recycle Bin."), DeleteWaits);
     /// Why the buttons are off.
     private string Waits => work switch
     {
-        Work.Measuring => "Waits until the space is measured.", Work.Choosing => "Waits until the caches are chosen.", Work.Cleaning => "Waits until the caches are deleted.",
-        Work.ChoosingOwn => "Waits until OmniGraft’s files are chosen.", Work.CleaningOwn => "Waits until OmniGraft’s files are deleted.",
-        Work.Recycling => "Waits until the folder is in the Recycle Bin.", _ => "",
+        Work.Measuring => Phrase.Of("Waits until the space is measured."), Work.Choosing => Phrase.Of("Waits until the caches are chosen."), Work.Cleaning => Phrase.Of("Waits until the caches are deleted."),
+        Work.ChoosingOwn => Phrase.Of("Waits until OmniGraft’s files are chosen."), Work.CleaningOwn => Phrase.Of("Waits until OmniGraft’s files are deleted."),
+        Work.Recycling => Phrase.Of("Waits until the folder is in the Recycle Bin."), _ => "",
     };
-    public string MeasureButton => IsMeasuring ? "Stop" : "Measure again";
-    public string MeasureSpoken => IsMeasuring ? "Stop measuring" : "Measure the space again";
-    public string TotalName => report is { IsWhole: false } ? "Used by what was measured" : "Used in all";
+    /// The same of the buttons of the folders, which stand further down.
+    private string DeleteWaits => work switch
+    {
+        Work.Measuring => Phrase.Of("Delete… waits until the space is measured."), Work.Choosing => Phrase.Of("Delete… waits until the caches are chosen."), Work.Cleaning => Phrase.Of("Delete… waits until the caches are deleted."),
+        Work.ChoosingOwn => Phrase.Of("Delete… waits until OmniGraft’s files are chosen."), Work.CleaningOwn => Phrase.Of("Delete… waits until OmniGraft’s files are deleted."),
+        Work.Recycling => Phrase.Of("Delete… waits until the folder is in the Recycle Bin."), _ => "",
+    };
+    public string MeasureButton => IsMeasuring ? Phrase.Of("Stop", "measuring") : Phrase.Of("Measure again");
+    public string MeasureSpoken => Phrase.Of(IsMeasuring ? "Stop measuring" : "Measure the space again");
+    public string TotalName => Phrase.Of(report is { IsWhole: false } ? "Used by what was measured" : "Used in all");
     public string Total => report is null ? IsMeasuring ? "…" : "–" : Size(report.Total);
     public string CanFree => report is null ? IsMeasuring ? "…" : "–" : Size(report.CanFree);
     public bool CanClean => work == Work.None && report?.CanFree > 0;
@@ -137,12 +142,13 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public string CleanState => cleanState();
     private void SayClean(Func<string> its) { cleanState = its; Changed(nameof(CleanState)); }
     public bool CanShowOwn => work == Work.None && report?.Own.Total > 0;
-    public string OwnNote => Joined(report is null or { IsWhole: false, Own.Total: 0 } ? IsMeasuring ? "" : "Not measured yet." : report.Own.Total == 0 ? "None were found." : $"{Size(report.Own.Total)} in all. {(report.CanFreeOwn > 0 ? $"{Size(report.CanFreeOwn)} of it, logs and leftovers, can be deleted." : "There are no logs or leftovers to delete now.")}", work is Work.ChoosingOwn or Work.CleaningOwn ? "" : Waits);
+    public string OwnNote => Joined(report is null or { IsWhole: false, Own.Total: 0 } ? IsMeasuring ? "" : Phrase.Of("Not measured yet.") : report.Own.Total == 0 ? Phrase.Of("None were found.")
+        : Joined(Phrase.Of($"{Size(report.Own.Total)} in all."), report.CanFreeOwn > 0 ? Phrase.Of($"{Size(report.CanFreeOwn)} of it, logs and leftovers, can be deleted.") : Phrase.Of("There are no logs or leftovers to delete now.")), work is Work.ChoosingOwn or Work.CleaningOwn ? "" : Waits);
     /// For the search of the settings, as the kinds stand only in the list that the button opens.
-    public static string OwnWords { get; } = string.Join(' ', Enum.GetValues<OwnKind>().Where(k => k is not (OwnKind.Other or OwnKind.Notices)).SelectMany(k => NameOf(k).Split(' ')).Select(w => w.ToLowerInvariant()).Where(w => w is not ("and" or "of" or "from")).Concat(["clean", "up", "cleanup", "delete", "copies", "temporary", "model"]).Distinct());
+    public static string OwnWords => string.Join(' ', Enum.GetValues<OwnKind>().Where(k => k is not (OwnKind.Other or OwnKind.Notices)).SelectMany(k => NameOf(k).Split(' ')).Select(w => w.ToLowerInvariant()).Where(w => w is not ("and" or "of" or "from")).Concat(Phrase.Of("clean up cleanup delete copies temporary model").Split(' ')).Distinct());
     public string OwnState => ownState();
     private void SayOwn(Func<string> its) { ownState = its; Changed(nameof(OwnState)); }
-    public string LeftProblem => report?.LeftProblem is { } problem ? $"Folders of removed accounts can’t be told apart now. {HiddenNames.Said(problem, "")}".TrimEnd() : "";
+    public string LeftProblem => report?.LeftProblem is { } problem ? Joined(Phrase.Of("Folders of removed accounts can’t be told apart now."), HiddenNames.Said(problem, "")) : "";
     public IReadOnlyList<SpaceLine> ByAccount { get; private set; } = [];
     public IReadOnlyList<SpaceLine> ByKind { get; private set; } = [];
     public IReadOnlyList<LeftLine> Left { get; private set; } = [];
@@ -199,12 +205,12 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         stoppedByPerson = wasLeft = showsOld = false;
         // Whole figures stay until there are new ones.
         var before = report is { IsWhole: true } ? report : null;
-        said = () => "Measuring…";
+        said = () => Phrase.Of("Measuring…");
         Begin(Work.Measuring);
         var progress = new Progress<SpaceReport>(r =>
         {
             if (stop != its || its.IsCancellationRequested) return;
-            said = () => $"Measuring {(r.At is { } at ? NameOf(at) : r.Now)}. {Numbers.Count(r.Files)} files in {Seconds(r.Took)}.";
+            said = () => Joined(Phrase.Of($"Measuring {(r.At is { } at ? NameOf(at) : r.Now)}."), FilesIn(r));
             Look();
             if (before is null && (report is null || r.Accounts.Count > shownAccounts)) Show(r);
         });
@@ -214,20 +220,23 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
             var measured = await Task.Run(() => backend.MeasureSpace(all, progress, its.Token));
             if (measured.IsWhole) (measuredAt, wasLeft) = (now(), false);
             if (measured.IsWhole || before is null) { measuredOf = Marks(all); Show(measured); }
-            said = measured.IsWhole || !stoppedByPerson ? Nothing : before is null ? () => $"Stopped after {Seconds(measured.Took)}. Only what is listed here was measured." : () => "Stopped.";
+            said = measured.IsWhole || !stoppedByPerson ? Nothing : before is null ? () => Phrase.Of($"Stopped after {Seconds(measured.Took)}. Only what is listed here was measured.") : () => Phrase.Of("Stopped.");
             showsOld = !measured.IsWhole && stoppedByPerson && before is not null;
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { (said, showsOld) = (() => Told(e, "The space couldn’t be measured."), before is not null); }
+        catch (Exception e) when (e is not OutOfMemoryException) { (said, showsOld) = (() => Told(e, Phrase.Of("The space couldn’t be measured.")), before is not null); }
         finally { stop = null; }
     }
 
     /// What to say beside figures that aren't new.
-    private string Before() => $"These are the figures from {Wording.At(measuredAt, now())}{(IsOld ? ", and the accounts have changed since" : "")}.";
+    private string Before() => IsOld ? Phrase.Of($"These are the figures from {Wording.At(measuredAt, now())}, and the accounts have changed since.") : Phrase.Of($"These are the figures from {Wording.At(measuredAt, now())}.");
+    /// Nobody counts one file, and English has said “1 files” here.
+    private static string FilesIn(SpaceReport its) => Phrase.Count(its.Files, $"1 file in {Seconds(its.Took)}.", $"{Numbers.Count(its.Files):count} files in {Seconds(its.Took)}.");
 
     private string Measured(SpaceReport whole)
     {
         var (at, unread) = (Wording.At(measuredAt, now()), whole.Accounts.Sum(a => a.Use.Unread) + whole.Own.Unread + whole.Left.Sum(l => l.Use.Unread));
-        return $"Measured {(at == Wording.At(measuredAt, measuredAt) ? "at " : "")}{at}, in {Seconds(whole.Took)}.{(unread == 0 ? "" : unread == 1 ? " Windows didn’t let OmniGraft look into 1 folder." : $" Windows didn’t let OmniGraft look into {Numbers.Count(unread)} folders.")}";
+        return Joined(at == Wording.At(measuredAt, measuredAt) ? Phrase.Of($"Measured at {at}, in {Seconds(whole.Took)}.") : Phrase.Of($"Measured {at}, in {Seconds(whole.Took)}."),
+            unread == 0 ? "" : Phrase.Count(unread, $"Windows didn’t let OmniGraft look into 1 folder.", $"Windows didn’t let OmniGraft look into {Numbers.Count(unread):count} folders."));
     }
 
     private static string Joined(params string[] texts) => string.Join(" ", texts.Where(t => t.Length > 0));
@@ -263,9 +272,9 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     private void ShowBars(SpaceReport shown)
     {
         var lines = shown.Accounts.Where(a => a.Use.Total > 0 || a.Notes.Count > 0)
-            .Select(a => (Name: NameOf(a.Account), a.Use, Notes: string.Join(" ", a.Notes.Select(n => HiddenNames.Said(n, "A part of it wasn’t measured."))), App: (Provider?)a.Account.Provider)).ToList();
-        if (shown.Left.Count > 0) lines.Add(("Removed accounts", Sum(shown.Left.Select(l => l.Use)), "Listed below, folder by folder", null));
-        if (shown.Own.Total > 0) lines.Add(("OmniGraft itself", shown.Own, "", null));
+            .Select(a => (Name: NameOf(a.Account), a.Use, Notes: string.Join(" ", a.Notes.Select(n => HiddenNames.Said(n, Phrase.Of("A part of it wasn’t measured.")))), App: (Provider?)a.Account.Provider)).ToList();
+        if (shown.Left.Count > 0) lines.Add((Phrase.Of("Removed accounts"), Sum(shown.Left.Select(l => l.Use)), Phrase.Of("Listed below, folder by folder"), null));
+        if (shown.Own.Total > 0) lines.Add((Phrase.Of("OmniGraft itself"), shown.Own, "", null));
         var most = Math.Max(1, lines.Select(l => l.Use.Total).DefaultIfEmpty().Max());
         ByAccount = lines.OrderByDescending(l => l.Use.Total).Select(l => new SpaceLine(l.Name, l.Use.Total, 100.0 * l.Use.Total / most, string.Join(". ", new[] { Parts(l.Use), l.Notes }.Where(t => t.Length > 0)), l.App)).ToList();
         var kinds = Sum(lines.Select(l => l.Use)).Kinds.Where(k => k.Value > 0).OrderByDescending(k => k.Value).ToList();
@@ -282,7 +291,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         if (IsOld)
         {
             await MeasureAsync();
-            SayClean(IsOld ? () => "The accounts have changed. Measure again, then you can choose." : () => "The accounts have changed, so the space was measured again. Now you can choose.");
+            SayClean(IsOld ? () => Phrase.Of("The accounts have changed. Measure again, then you can choose.") : () => Phrase.Of("The accounts have changed, so the space was measured again. Now you can choose."));
             return;
         }
         SayClean(Nothing);
@@ -290,7 +299,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         try
         {
             if (await CachesAsync() is not { } lines || !ask(lines)) return;
-            SayClean(() => "Deleting caches…");
+            SayClean(() => Phrase.Of("Deleting caches…"));
             Begin(Work.Cleaning);
             await DeleteAsync(lines.Where(l => l.Chosen).Select(l => l.Space).ToList());
         }
@@ -310,13 +319,13 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         {
             var lines = OwnLines(report!.OwnKinds);
             if (!ask(lines) || lines.Where(l => l.Chosen && l.CanChoose).Select(l => l.Kind).ToList() is not { Count: > 0 } kinds) return;
-            SayOwn(() => "Deleting…");
+            SayOwn(() => Phrase.Of("Deleting…"));
             Begin(Work.CleaningOwn);
             var result = await Task.Run(() => backend.DeleteOwn(kinds));
             if (result.Own is { } now) ShowOwn(now);
-            SayOwn(() => Joined(result.Freed > 0 ? $"{Size(result.Freed)} deleted." : "Nothing was deleted.", result.Stayed > 0 ? "What a program is using stayed." : "", HiddenNames.Said(result.Problem ?? "", "Not all of it could be deleted.")));
+            SayOwn(() => Joined(Freed(result.Freed), result.Stayed > 0 ? Phrase.Of("What a program is using stayed.") : "", HiddenNames.Said(result.Problem ?? "", Phrase.Of("Not all of it could be deleted."))));
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { SayOwn(() => Told(e, "The files couldn’t be deleted.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayOwn(() => Told(e, Phrase.Of("The files couldn’t be deleted."))); }
         finally { End(); }
     }
 
@@ -339,7 +348,7 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
             var open = (await Task.Run(() => backend.OpenAccounts(its.Select(a => a.Account).ToList()))).Select(o => (o.Account.Provider, o.Account.Name)).ToHashSet();
             return its.Select(a => new CacheLine(a, open.Contains((a.Account.Provider, a.Account.Name)))).ToList();
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { SayClean(() => Told(e, "It can’t be told which accounts are open, so nothing was deleted.")); return null; }
+        catch (Exception e) when (e is not OutOfMemoryException) { SayClean(() => Told(e, Phrase.Of("It can’t be told which accounts are open, so nothing was deleted."))); return null; }
     }
 
     private async Task DeleteAsync(IReadOnlyList<AccountSpace> chosen)
@@ -351,20 +360,22 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
                 var result = await Task.Run(() => backend.DeleteCaches(space.Account));
                 freed += result.Freed;
                 stayed |= result.Stayed > 0;
-                open.AddRange(result.Open.Select<string, Func<string>>(o => () => o == Providers.Label(space.Account.Provider) ? NameOf(space.Account) : $"the own browser of {NameOf(space.Account)}"));
-                if (result.Problem is { } problem) problems.Add(() => $"{NameOf(space.Account)}: {HiddenNames.Said(problem, "Not all of it could be deleted.")}");
+                open.AddRange(result.Open.Select<string, Func<string>>(o => () => o == Providers.Label(space.Account.Provider) ? NameOf(space.Account) : Phrase.Of($"the own browser of {NameOf(space.Account)}")));
+                if (result.Problem is { } problem) problems.Add(() => $"{NameOf(space.Account)}: {HiddenNames.Said(problem, Phrase.Of("Not all of it could be deleted."))}");
                 var kinds = new Dictionary<SpaceKind, long>(space.Use.Kinds) { [SpaceKind.Caches] = result.Caches.Values.Sum() };
                 Show(report! with { Accounts = report.Accounts.Select(a => a == space ? a with { Use = a.Use with { Kinds = kinds, Caches = result.Caches } } : a).ToList() });
             }
-            catch (Exception e) when (e is not OutOfMemoryException) { problems.Add(() => $"{NameOf(space.Account)}: {Told(e, "The caches couldn’t be deleted.")}"); }
-        SayClean(() => Joined([freed > 0 ? $"{Size(freed)} deleted." : "Nothing was deleted.", stayed ? "What a program is using stayed." : "", open.Count > 0 ? $"Still open, so left as it was: {string.Join(", ", open.Select(o => o()))}." : "", .. problems.Select(p => p())]));
+            catch (Exception e) when (e is not OutOfMemoryException) { problems.Add(() => $"{NameOf(space.Account)}: {Told(e, Phrase.Of("The caches couldn’t be deleted."))}"); }
+        SayClean(() => Joined([Freed(freed), stayed ? Phrase.Of("What a program is using stayed.") : "", open.Count > 0 ? Phrase.Of($"Still open, so left as it was: {string.Join(Phrase.Comma, open.Select(o => o()))}.") : "", .. problems.Select(p => p())]));
     }
+
+    private static string Freed(long bytes) => bytes > 0 ? Phrase.Of($"{Size(bytes)} deleted.") : Phrase.Of("Nothing was deleted.");
 
     public void ShowFolder(LeftLine line)
     {
         line.Say(Nothing);
         try { backend.ShowLeftFolder(line.Left.Folder); }
-        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, "The folder couldn’t be opened.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, Phrase.Of("The folder couldn’t be opened."))); }
     }
 
     /// Whether it is gone now. If not, the line says why, unless the answer was no.
@@ -376,18 +387,22 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
         try
         {
             if (!confirm(line.Question)) return false;
-            line.Say(() => "Putting it into the Recycle Bin…");
+            line.Say(() => Phrase.Of("Putting it into the Recycle Bin…"));
             await Task.Run(() => backend.RecycleLeft(line.Left.Folder));
             Show(report! with { Left = report.Left.Where(l => l.Folder != line.Left.Folder).ToList() });
             return true;
         }
-        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, "The folder couldn’t be deleted.")); return false; }
+        catch (Exception e) when (e is not OutOfMemoryException) { line.Say(() => Told(e, Phrase.Of("The folder couldn’t be deleted."))); return false; }
         finally { End(); }
     }
 
     internal static string NameOf(Account account) => account.IsDefault ? Providers.Label(account.Provider) : HiddenNames.Hides ? HiddenNames.Name(account) : $"{Providers.Label(account.Provider)} ({account.Name})";
 
-    private static string Seconds(TimeSpan took) => took.TotalSeconds < 1.5 ? "1 second" : took.TotalSeconds < 90 ? $"{took.TotalSeconds:0} seconds" : $"{took.TotalMinutes:0} minutes";
+    private static string Seconds(TimeSpan took)
+    {
+        var (seconds, minutes) = (Math.Max(1, (long)Math.Round(took.TotalSeconds, MidpointRounding.AwayFromZero)), (long)Math.Round(took.TotalMinutes, MidpointRounding.AwayFromZero));
+        return took.TotalSeconds < 90 ? Phrase.Count(seconds, $"1 second", $"{Numbers.Count(seconds):count} seconds", "how long it took") : Phrase.Count(minutes, $"1 minute", $"{Numbers.Count(minutes):count} minutes", "how long it took");
+    }
 
     /// The largest first.
     internal static string Parts(SpaceUse use) => string.Join(" · ", use.Kinds.Where(k => k.Value > 0).OrderByDescending(k => k.Value).Select(k => Whole($"{NameOf(k.Key)} {Size(k.Value)}")));
@@ -396,51 +411,52 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
 
     private static string NameOf(SpaceKind kind) => kind switch
     {
-        SpaceKind.Conversations => "Conversations", SpaceKind.Caches => "Caches", SpaceKind.AppFiles => "App files", SpaceKind.Extensions => "Plugins and extensions",
-        SpaceKind.Browser => "Own browsers", SpaceKind.Copies => "OmniGraft’s files", _ => "Other",
+        SpaceKind.Conversations => Phrase.Of("Conversations"), SpaceKind.Caches => Phrase.Of("Caches"), SpaceKind.AppFiles => Phrase.Of("App files"), SpaceKind.Extensions => Phrase.Of("Plugins and extensions"),
+        SpaceKind.Browser => Phrase.Of("Own browsers"), SpaceKind.Copies => Phrase.Of("OmniGraft’s files"), _ => Phrase.Of("Other", "files"),
     };
 
     private static string About(SpaceKind kind) => kind switch
     {
-        SpaceKind.Conversations => "Chats and sessions, with the files that belong to them",
-        SpaceKind.Caches => "Parts of web pages, scripts and graphics that the apps make again by themselves",
-        SpaceKind.AppFiles => "Programs, virtual machines and logs that the apps put there",
-        SpaceKind.Extensions => "What was added to the apps",
-        SpaceKind.Browser => "Sign-ins and history of the browsers that belong to one account",
-        SpaceKind.Copies => "Kept, exported and deleted conversations, the counted tokens and settings",
-        _ => "Settings, sign-ins and everything that OmniGraft doesn’t know. It is never deleted here",
+        SpaceKind.Conversations => Phrase.Of("Chats and sessions, with the files that belong to them"),
+        SpaceKind.Caches => Phrase.Of("Parts of web pages, scripts and graphics that the apps make again by themselves"),
+        SpaceKind.AppFiles => Phrase.Of("Programs, virtual machines and logs that the apps put there"),
+        SpaceKind.Extensions => Phrase.Of("What was added to the apps"),
+        SpaceKind.Browser => Phrase.Of("Sign-ins and history of the browsers that belong to one account"),
+        SpaceKind.Copies => Phrase.Of("Kept, exported and deleted conversations, the counted tokens and settings"),
+        _ => Phrase.Of("Settings, sign-ins and everything that OmniGraft doesn’t know. It is never deleted here"),
     };
 
     internal static string NameOf(OwnKind kind) => kind switch
     {
-        OwnKind.Kept => "Kept conversations", OwnKind.Deleted => "Deleted conversations", OwnKind.Exports => "Conversations from exports", OwnKind.Counts => "Counted tokens and past limits",
-        OwnKind.Lists => "Accounts and settings", OwnKind.Backups => "Backups of app settings", OwnKind.Speech => "Speech model", OwnKind.Logs => "Logs", OwnKind.Leftovers => "Leftovers",
-        OwnKind.Unmatched => "Folders of unknown accounts", OwnKind.Notices => "Past notifications", _ => "Everything else",
+        OwnKind.Kept => Phrase.Of("Kept conversations"), OwnKind.Deleted => Phrase.Of("Deleted conversations"), OwnKind.Exports => Phrase.Of("Conversations from exports"), OwnKind.Counts => Phrase.Of("Counted tokens and past limits"),
+        OwnKind.Lists => Phrase.Of("Accounts and settings"), OwnKind.Backups => Phrase.Of("Backups of app settings"), OwnKind.Speech => Phrase.Of("Speech model"), OwnKind.Logs => Phrase.Of("Logs"), OwnKind.Leftovers => Phrase.Of("Leftovers"),
+        OwnKind.Unmatched => Phrase.Of("Folders of unknown accounts"), OwnKind.Notices => Phrase.Of("Past notifications"), _ => Phrase.Of("Everything else"),
     };
 
     /// What it is, and for what can be deleted also what is lost.
     private static string About(OwnKind kind) => kind switch
     {
-        OwnKind.Kept => "Copies of conversations. They can be the only ones that are left.",
-        OwnKind.Deleted => "Conversations you deleted and can still bring back, and earlier versions of files of restored ones.",
-        OwnKind.Exports => "What you opened from the files that claude.ai or ChatGPT sent you.",
-        OwnKind.Counts => "They can’t be counted again once the apps have deleted old conversations. You can erase the tokens on the page Usage and cost, and past limits at each limit.",
-        OwnKind.Lists => "Your accounts, tags, start options, subscriptions and choices, and the backups of them.",
-        OwnKind.Backups => "Settings of Claude Code and Codex from before OmniGraft changed them.",
-        OwnKind.Speech => "Types what you say. You can remove it in Settings, Dictation.",
-        OwnKind.Logs => "What went wrong, and what OmniGraft did. Once it is deleted, you can’t look back at that. A new log begins by itself, unless it is off in Help and about.",
-        OwnKind.Leftovers => "Half-written files from when OmniGraft or the PC stopped in the middle, at least a day old. Nothing uses them.",
-        OwnKind.Unmatched => "They couldn’t be matched to the list of accounts, and can hold sign-ins and conversations.",
-        OwnKind.Notices => "What OmniGraft told you, for about 30 days. You can clear the list in Settings, Notifications.",
-        _ => "Pictures for shortcuts, notes about the last checks, and what OmniGraft doesn’t know.",
+        OwnKind.Kept => Phrase.Of("Copies of conversations. They can be the only ones that are left."),
+        OwnKind.Deleted => Phrase.Of("Conversations you deleted and can still bring back, and earlier versions of files of restored ones."),
+        OwnKind.Exports => Phrase.Of("What you opened from the files that claude.ai or ChatGPT sent you."),
+        OwnKind.Counts => Phrase.Of("They can’t be counted again once the apps have deleted old conversations. You can erase the tokens on the page Usage and cost, and past limits at each limit."),
+        OwnKind.Lists => Phrase.Of("Your accounts, tags, start options, subscriptions and choices, and the backups of them."),
+        OwnKind.Backups => Phrase.Of("Settings of Claude Code and Codex from before OmniGraft changed them."),
+        OwnKind.Speech => Phrase.Of("Types what you say. You can remove it in Settings, Dictation."),
+        OwnKind.Logs => Phrase.Of("What went wrong, and what OmniGraft did. Once it is deleted, you can’t look back at that. A new log begins by itself, unless it is off in Help and about."),
+        OwnKind.Leftovers => Phrase.Of("Half-written files from when OmniGraft or the PC stopped in the middle, at least a day old. Nothing uses them."),
+        OwnKind.Unmatched => Phrase.Of("They couldn’t be matched to the list of accounts, and can hold sign-ins and conversations."),
+        OwnKind.Notices => Phrase.Of("What OmniGraft told you, for about 30 days. You can clear the list in Settings, Notifications."),
+        _ => Phrase.Of("Pictures for shortcuts, notes about the last checks, and what OmniGraft doesn’t know."),
     };
 
     /// As the Explorer counts, so that both say the same.
     internal static string Size(long bytes)
     {
-        if (bytes < 1024) return bytes == 0 ? "0 KB" : "1 KB";
+        if (bytes < 1024) return Phrase.Of($"{(bytes == 0 ? "0" : "1")} KB");
         var (value, unit) = (bytes / 1024.0, 0);
         while (value >= 999.5 && unit < 3) (value, unit) = (value / 1024, unit + 1);
-        return $"{value.ToString(value < 9.95 && unit > 0 ? "0.0" : "0", Numbers.Of())} {new[] { "KB", "MB", "GB", "TB" }[unit]}";
+        var number = value.ToString(value < 9.95 && unit > 0 ? "0.0" : "0", Numbers.Of());
+        return unit switch { 0 => Phrase.Of($"{number} KB"), 1 => Phrase.Of($"{number} MB"), 2 => Phrase.Of($"{number} GB"), _ => Phrase.Of($"{number} TB") };
     }
 }

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -16,6 +17,7 @@ internal partial class PaletteWindow : Window
     {
         this.lines = lines;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         (Width, Height) = (Math.Min(560 * TextSize.Scale, SystemParameters.WorkArea.Width), Math.Min(520 * TextSize.Scale, SystemParameters.WorkArea.Height));
         found = new(Box, List, Take);
@@ -63,9 +65,10 @@ internal partial class PaletteWindow : Window
         var text = Box.Text.Trim();
         var (fits, count) = lines.For(text);
         Hint.Visibility = Box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Note.Text = problem.Length > 0 ? problem : text.Length > 0 && count == 0 ? $"Nothing fits “{text}”. Try the name of a page, a setting or an account, or a word such as “refresh”." : "";
+        Note.Text = problem.Length > 0 ? problem : text.Length > 0 && count == 0 ? Phrase.Of($"Nothing fits “{text}”. Try the name of a page, a setting or an account, or a word such as “refresh”.") : "";
         Note.Visibility = Note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var said = Note.Text.Length > 0 ? Note.Text : text.Length == 0 ? "" : count == 1 ? "1 fits." : count > PaletteLines.Most ? $"{count} fit. The first {PaletteLines.Most} are listed." : $"{count} fit.";
+        var said = Note.Text.Length > 0 ? Note.Text : text.Length == 0 ? "" : Phrase.Count(count, $"1 fits.", $"{Numbers.Count(count):count} fit.")
+            + (count > PaletteLines.Most ? " " + Phrase.Count(PaletteLines.Most, $"The first one is listed.", $"The first {Numbers.Count(PaletteLines.Most):count} are listed.") : "");
         // When it opens, this comes before a screen reader has heard of the box.
         found.Show(fits, IsVisible ? said : null);
     }

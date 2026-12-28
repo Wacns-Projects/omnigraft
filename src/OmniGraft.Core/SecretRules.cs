@@ -5,8 +5,28 @@ using System.Text.Json;
 
 namespace OmniGraft.Core;
 
-/// <summary>A kind of key or password, for people. Maker is who gives out a new one, or "" when the text doesn't say.</summary>
-public sealed record SecretKind(string Key, string Name, string Maker);
+/// <summary>A kind of key or password. Company is the name of the one it belongs to, or "".</summary>
+public sealed record SecretKind(string Key, string Company = "")
+{
+    /// For people.
+    public string Name => Key switch
+    {
+        "anthropic" or "openrouter" or "openai" or "xai" or "google" or "sendgrid" => Phrase.Of($"{Company} API key"),
+        "sk" => Phrase.Of("API key that begins with sk-"),
+        "stripe" => Phrase.Of($"{Company} live key"),
+        "slack-webhook" or "discord-webhook" => Phrase.Of($"{Company} webhook address"),
+        "telegram" => Phrase.Of($"{Company} bot token"),
+        "vault" => Phrase.Of("HashiCorp Vault token"),
+        "azure" => Phrase.Of("Azure access key"),
+        "aws" => Phrase.Of($"{Company} secret access key"),
+        "jwt" => Phrase.Of("Sign-in token (JWT)"),
+        "private-key" => Phrase.Of("Private key"),
+        "url-password" => Phrase.Of("Password in an address"),
+        "password" => Phrase.Of("Password"),
+        "named-key" => Phrase.Of("Key or token named as such"),
+        _ => Phrase.Of($"{Company} token"),
+    };
+}
 
 /// <summary>Where a secret is in a text. Value is the part that has to stay secret, and Shown all that anybody may see of it. What comes next is looked at from Next.</summary>
 internal readonly record struct SecretMatch(SecretKind Kind, Range Value, string Shown, int Next);
@@ -34,56 +54,56 @@ internal static class SecretRules
         public Func<string, bool> Fits { get; init; } = body => !LooksMadeUp(body);
     }
 
-    private static Rule Token(string key, string name, string maker, string starts, SearchValues<char> of, int least, int most) => new(new(key, name, maker), starts.Split(' '), of, least, most);
+    private static Rule Token(string key, string company, string starts, SearchValues<char> of, int least, int most) => new(new(key, company), starts.Split(' '), of, least, most);
 
     /// The beginnings are from what the makers publish, whose page is above each group. Where they give no length, it is one that nothing else has.
     private static readonly Rule[] Tokens =
     [
         // platform.claude.com/docs/en/api/admin-api, platform.openai.com/docs/api-reference/admin-api-keys, openrouter.ai/docs, docs.x.ai, huggingface.co/docs/hub/security-tokens
-        Token("anthropic", "Anthropic API key", "Anthropic", "sk-ant-", Dashed, 40, 250),
-        Token("openrouter", "OpenRouter API key", "OpenRouter", "sk-or-v1-", Hex, 64, 64),
-        Token("openai", "OpenAI API key", "OpenAI", "sk-proj- sk-svcacct- sk-admin-", Dashed, 40, 250),
+        Token("anthropic", "Anthropic", "sk-ant-", Dashed, 40, 250),
+        Token("openrouter", "OpenRouter", "sk-or-v1-", Hex, 64, 64),
+        Token("openai", "OpenAI", "sk-proj- sk-svcacct- sk-admin-", Dashed, 40, 250),
         // Several AI services give out keys like this, some with their own name after it.
-        Token("sk", "API key that begins with sk-", "", "sk-", Dashed, 32, 200) with { Fits = its => !LooksMadeUp(its) && !IsWords(its) && its.Count(char.IsAsciiDigit) > 2 },
-        Token("xai", "xAI API key", "xAI", "xai-", Plain, 40, 120),
-        Token("huggingface", "Hugging Face token", "Hugging Face", "hf_oauth_ hf_", Plain, 30, 100),
+        Token("sk", "", "sk-", Dashed, 32, 200) with { Fits = its => !LooksMadeUp(its) && !IsWords(its) && its.Count(char.IsAsciiDigit) > 2 },
+        Token("xai", "xAI", "xai-", Plain, 40, 120),
+        Token("huggingface", "Hugging Face", "hf_oauth_ hf_", Plain, 30, 100),
         // docs.cloud.google.com/docs/authentication/api-keys
-        Token("google", "Google API key", "Google", "AIza", Dashed, 35, 35),
+        Token("google", "Google", "AIza", Dashed, 35, 35),
         // docs.github.com/en/authentication/keeping-your-account-and-data-secure/about-authentication-to-github
-        Token("github", "GitHub token", "GitHub", "ghp_ gho_ ghu_ ghr_", Plain, 36, 251),
-        Token("github", "GitHub token", "GitHub", "ghs_", Dotted, 36, 2000),
-        Token("github", "GitHub token", "GitHub", "github_pat_", Word, 40, 251),
+        Token("github", "GitHub", "ghp_ gho_ ghu_ ghr_", Plain, 36, 251),
+        Token("github", "GitHub", "ghs_", Dotted, 36, 2000),
+        Token("github", "GitHub", "github_pat_", Word, 40, 251),
         // docs.gitlab.com/security/tokens
-        Token("gitlab", "GitLab token", "GitLab", "glpat- gloas- gldt- glrt- glrtr- glcbt- glptt- glft- glimt- glagent- glwt- glsoat- glffct-", Dotted, 20, 300),
+        Token("gitlab", "GitLab", "glpat- gloas- gldt- glrt- glrtr- glcbt- glptt- glft- glimt- glagent- glwt- glsoat- glffct-", Dotted, 20, 300),
         // docs.npmjs.com/about-access-tokens, docs.pypi.org/api
-        Token("npm", "npm token", "npm", "npm_", Plain, 36, 36),
-        Token("pypi", "PyPI token", "PyPI", "pypi-", Dashed, 85, 1000),
+        Token("npm", "npm", "npm_", Plain, 36, 36),
+        Token("pypi", "PyPI", "pypi-", Dashed, 85, 1000),
         // docs.stripe.com/keys. Those for tests and those that may be public aren't secret.
-        Token("stripe", "Stripe live key", "Stripe", "sk_live_ rk_live_ sk_org_live_", Word, 20, 250),
+        Token("stripe", "Stripe", "sk_live_ rk_live_ sk_org_live_", Word, 20, 250),
         // docs.slack.dev/authentication/tokens, docs.slack.dev/messaging/sending-messages-using-incoming-webhooks
-        Token("slack", "Slack token", "Slack", "xoxb- xoxp- xapp- xwfp- xoxe.xapp- xoxe.xoxp-", Dashed, 24, 400),
-        Token("slack-webhook", "Slack webhook address", "Slack", "hooks.slack.com/services/", Path, 30, 100) with { Shows = 0 },
+        Token("slack", "Slack", "xoxb- xoxp- xapp- xwfp- xoxe.xapp- xoxe.xoxp-", Dashed, 24, 400),
+        Token("slack-webhook", "Slack", "hooks.slack.com/services/", Path, 30, 100) with { Shows = 0 },
         // docs.discord.com/developers/resources/webhook, core.telegram.org/bots/api. A token of Telegram by itself is found by IsBot and InBot.
-        Token("discord-webhook", "Discord webhook address", "Discord", "discord.com/api/webhooks/ discordapp.com/api/webhooks/", Path, 60, 150) with { Shows = 0, Fits = its => its.IndexOf('/') is > 10 and var cut && !LooksMadeUp(its[(cut + 1)..]) },
-        Token("telegram", "Telegram bot token", "Telegram", "api.telegram.org/bot", Telegram, 38, 70) with { Shows = 0, Fits = its => its.IndexOf(':') is >= 6 and <= 14 and var cut && !LooksMadeUp(its[(cut + 1)..]) },
+        Token("discord-webhook", "Discord", "discord.com/api/webhooks/ discordapp.com/api/webhooks/", Path, 60, 150) with { Shows = 0, Fits = its => its.IndexOf('/') is > 10 and var cut && !LooksMadeUp(its[(cut + 1)..]) },
+        Token("telegram", "Telegram", "api.telegram.org/bot", Telegram, 38, 70) with { Shows = 0, Fits = its => its.IndexOf(':') is >= 6 and <= 14 and var cut && !LooksMadeUp(its[(cut + 1)..]) },
         // developers.cloudflare.com/fundamentals/api/get-started/token-formats, vercel.com/changelog, docs.sentry.io/account/auth-tokens
-        Token("cloudflare", "Cloudflare token", "Cloudflare", "cfk_ cfut_ cfat_", Plain, 40, 64),
-        Token("vercel", "Vercel token", "Vercel", "vcp_ vci_ vca_ vcr_ vck_", Plain, 24, 100),
-        Token("sentry", "Sentry token", "Sentry", "sntryu_", Hex, 64, 64),
-        Token("sentry", "Sentry token", "Sentry", "sntrys_ sntrym_", SearchValues.Create(Letters + Digits + "+/=_-"), 60, 1000),
+        Token("cloudflare", "Cloudflare", "cfk_ cfut_ cfat_", Plain, 40, 64),
+        Token("vercel", "Vercel", "vcp_ vci_ vca_ vcr_ vck_", Plain, 24, 100),
+        Token("sentry", "Sentry", "sntryu_", Hex, 64, 64),
+        Token("sentry", "Sentry", "sntrys_ sntrym_", SearchValues.Create(Letters + Digits + "+/=_-"), 60, 1000),
         // developer.hashicorp.com/vault/docs/concepts/tokens, www.twilio.com/docs/sendgrid
-        Token("vault", "HashiCorp Vault token", "whoever runs that Vault", "hvs. hvb. hvr.", Dashed, 24, 400),
-        Token("sendgrid", "SendGrid API key", "SendGrid", "SG.", Dotted, 66, 66) with { HasParts = its => its[22] == '.' },
+        Token("vault", "", "hvs. hvb. hvr.", Dashed, 24, 400),
+        Token("sendgrid", "SendGrid", "SG.", Dotted, 66, 66) with { HasParts = its => its[22] == '.' },
         // learn.microsoft.com/azure/storage/common/storage-configure-connection-string. The well-known key of the emulator is in it.
-        Token("azure", "Azure access key", "Microsoft Azure", "AccountKey=", Base64, 88, 88) with { Shows = 0, Fits = its => its.EndsWith("==") && !its.StartsWith("Eby8vdM02xNO") && !LooksMadeUp(its) },
-        Token("azure", "Azure access key", "Microsoft Azure", "SharedAccessKey=", Base64, 44, 44) with { Shows = 0, Fits = its => its.EndsWith('=') && !LooksMadeUp(its) },
+        Token("azure", "Microsoft Azure", "AccountKey=", Base64, 88, 88) with { Shows = 0, Fits = its => its.EndsWith("==") && !its.StartsWith("Eby8vdM02xNO") && !LooksMadeUp(its) },
+        Token("azure", "Microsoft Azure", "SharedAccessKey=", Base64, 44, 44) with { Shows = 0, Fits = its => its.EndsWith('=') && !LooksMadeUp(its) },
         // www.rfc-editor.org/rfc/rfc7519
-        Token("jwt", "Sign-in token (JWT)", "", "eyJ", Dotted, 60, 8000) with { Shows = 0, HasParts = its => its.Count(c => c == '.') == 2, Fits = StillSignsIn },
+        Token("jwt", "", "eyJ", Dotted, 60, 8000) with { Shows = 0, HasParts = its => its.Count(c => c == '.') == 2, Fits = StillSignsIn },
     ];
 
     private static readonly SecretKind
-        Aws = new("aws", "AWS secret access key", "AWS"), Block = new("private-key", "Private key", ""), InAddress = new("url-password", "Password in an address", ""),
-        Password = new("password", "Password", ""), Named = new("named-key", "Key or token named as such", ""), Bot = Tokens.First(t => t.Kind.Key == "telegram").Kind;
+        Aws = new("aws", "AWS"), Block = new("private-key"), InAddress = new("url-password"),
+        Password = new("password"), Named = new("named-key"), Bot = Tokens.First(t => t.Kind.Key == "telegram").Kind;
 
     /// All kinds, for the help and the tests.
     public static IReadOnlyList<SecretKind> Kinds { get; } = [.. Tokens.Select(t => t.Kind).Append(Aws).Append(Block).Append(InAddress).Append(Password).Append(Named).DistinctBy(k => k.Key)];

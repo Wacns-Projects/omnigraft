@@ -58,7 +58,7 @@ public sealed class Subscriptions(string root)
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return []; }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or IOException or UnauthorizedAccessException)
         {
-            throw new GraftException($"{Place} can't be read, so nothing was changed. Fix it or move it aside.");
+            throw new GraftException(Phrase.Of($"{Place} can't be read, so nothing was changed. Fix it or move it aside."));
         }
     }
 
@@ -75,7 +75,7 @@ public sealed class Subscriptions(string root)
             // Never written over one that can't be read.
             Load();
             try { Files.WriteAtomic(Place, JsonSerializer.Serialize(list, Json)); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The list of subscriptions couldn't be saved. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of("The list of subscriptions couldn't be saved.") + " " + e.Message); }
         }
     }
 

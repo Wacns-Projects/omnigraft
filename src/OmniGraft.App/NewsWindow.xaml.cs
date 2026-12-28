@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -12,6 +13,7 @@ internal partial class NewsWindow : Window
     public NewsWindow(MainModel model)
     {
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 560, 560, leastWidth: 320, leastHeight: 240);
         foreach (var version in News.All()) Add(version);
@@ -27,7 +29,7 @@ internal partial class NewsWindow : Window
         var current = version.Version == MainModel.VersionNumber;
         var title = new TextBlock
         {
-            Text = current ? $"{version.Version}, this version" : version.Version,
+            Text = current ? Phrase.Of($"{version.Version}, this version") : version.Version,
             FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new(0, 24, 0, 4),
         };
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
@@ -55,7 +57,7 @@ internal partial class NewsWindow : Window
         try { await Task.Run(() => News.OpenPage(News.Releases)); }
         catch (Exception ex)
         {
-            Trouble.Text = Problem.Describe(ex, "The page couldn’t be opened.");
+            Trouble.Text = Problem.Describe(ex, Phrase.Of("The page couldn’t be opened."));
             MainWindow.Announce(Trouble);
         }
     }

@@ -11,7 +11,7 @@ internal sealed record PlanLine(string Name, string Result, string Detail)
     public double? Times { get; init; }
     /// Where the bars of all accounts end, in times the plan price.
     public double Scale { get; init; } = 1;
-    public string Spoken => $"{Name}: {Result}{(Times > Scale ? $". The bar ends at {Scale * 100:0}%" : "")}";
+    public string Spoken => Times > Scale ? Phrase.Of($"{Name}: {Result}. The bar ends at {$"{Scale * 100:0}%"}") : $"{Name}: {Result}";
     public override string ToString() => string.Join(". ", new[] { Name, Result, Detail }.Where(t => t.Length > 0));
 }
 
@@ -43,21 +43,23 @@ internal static class PlanValue
         var cost = Wording.Cost(sum.Cost, inDollars ? new() : choices);
 
         var (result, why, times) = ("", "", (double?)null);
-        if (total is null) why = "The prices are in different currencies, so they aren’t added up or compared.";
-        else if (priced.Count < plans.Count) why = $"{HiddenNames.Own(plans.First(p => p.Price is null).Name)} has no price, so nothing is compared.";
-        else if (!inDollars && total.Currency != choices.Currency) why = $"To compare them, choose {total.Currency} under More > Prices and currency.";
+        if (total is null) why = Phrase.Of("The prices are in different currencies, so they aren’t added up or compared.");
+        else if (priced.Count < plans.Count) why = Phrase.Of($"{HiddenNames.Own(plans.First(p => p.Price is null).Name)} has no price, so nothing is compared.");
+        else if (!inDollars && total.Currency != choices.Currency) why = Phrase.Of($"To compare them, choose {total.Currency} under More > Prices and currency.");
         else if (known && total.Amount > 0) (result, times) = Compare((inDollars ? sum.Cost : choices.Convert(sum.Cost)) / (double)total.Amount, atLeast);
 
-        var amounts = priced.Select(p => $"{HiddenNames.Own(p.Name)}: {Wording.Money(new(Monthly(p), p.Price!.Currency))} a month{(p.Every == Every.Year ? ", paid by the year" : "")}.");
+        var amounts = priced.Select(p => (Name: HiddenNames.Own(p.Name), Price: Wording.Money(new(Monthly(p), p.Price!.Currency)), p.Every))
+            .Select(p => p.Every == Every.Year ? Phrase.Of($"{p.Name}: {p.Price} a month, paid by the year.") : Phrase.Of($"{p.Name}: {p.Price} a month."));
         List<string> detail =
         [
-            known ? $"Estimated API price: {(atLeast ? "at least " : "")}{cost}." : unrecorded ? "It was used, but its app saved no counts of that, so nothing is compared." : "The models used have no known price.",
+            known ? atLeast ? Phrase.Of($"Estimated API price: at least {cost}.") : Phrase.Of($"Estimated API price: {cost}.")
+                : Phrase.Of(unrecorded ? "It was used, but its app saved no counts of that, so nothing is compared." : "The models used have no known price."),
             .. amounts,
-            total is not null && priced.Count > 1 ? $"Together: {Wording.Money(total)} a month." : "",
+            total is not null && priced.Count > 1 ? Phrase.Of($"Together: {Wording.Money(total)} a month.") : "",
             why,
-            known && sum.Unpriced > 0 ? "Some models have no known price." : "",
+            known && sum.Unpriced > 0 ? Phrase.Of("Some models have no known price.") : "",
             sum.IsLow ? $"{TokensModel.TooLow}." : "",
-            mayMiss ? "Some chats may be missing." : "",
+            mayMiss ? Phrase.Of("Some chats may be missing.") : "",
         ];
         return new(name, result, string.Join(" ", detail.Where(t => t.Length > 0))) { Times = times };
     }
@@ -70,8 +72,9 @@ internal static class PlanValue
     {
         // A price that fits exactly can come out a hair below.
         times = Math.Round(times, 6);
-        if (times < 0.01) return atLeast ? ("", null) : (times > 0 ? "Less than 1% of the plan price" : "0% of the plan price", times);
+        if (times < 0.01) return atLeast ? ("", null) : (Phrase.Of(times > 0 ? "Less than 1% of the plan price" : "0% of the plan price"), times);
         var percent = Math.Floor(Math.Round(times * 100, 4));
-        return ($"{(atLeast ? "At least " : "")}{Numbers.Count(percent)}% of the plan price", percent / 100);
+        var share = $"{Numbers.Count(percent)}%";
+        return (atLeast ? Phrase.Of($"At least {share} of the plan price") : Phrase.Of($"{share} of the plan price"), percent / 100);
     }
 }

@@ -5,8 +5,12 @@ namespace OmniGraft.App;
 /// <summary>What a notification says while its details are hidden. It names nobody.</summary>
 internal static class Undetailed
 {
-    public const string Title = "OmniGraft", Any = "There is news for you. Click to see it.", Account = "There is news about an account. Click to see it.",
-        Usage = "There is news about your usage. Click to see it.", Update = "There is news about OmniGraft. Click to see it.", Agent = "There is news about an agent. Click to see it.";
+    public const string Title = "OmniGraft";
+    public static string Any => Phrase.Of("There is news for you. Click to see it.");
+    public static string Account => Phrase.Of("There is news about an account. Click to see it.");
+    public static string Usage => Phrase.Of("There is news about your usage. Click to see it.");
+    public static string Update => Phrase.Of("There is news about OmniGraft. Click to see it.");
+    public static string Agent => Phrase.Of("There is news about an agent. Click to see it.");
 }
 
 /// Which apps may tell something, how much of it can be read, and the list of what was told.
@@ -28,14 +32,14 @@ internal sealed partial class MainModel
     public string MutedNote => Enum.GetValues<Provider>().Where(Mutes).Select(Providers.Label).ToList() switch
     {
         [] => "",
-        [var one] => $"{one} is muted in Settings, so you are told nothing about its accounts, whatever you choose here.",
-        [.. var first, var last] => $"{string.Join(", ", first)} and {last} are muted in Settings, so you are told nothing about their accounts, whatever you choose here.",
+        [var one] => Phrase.Of($"{one} is muted in Settings, so you are told nothing about its accounts, whatever you choose here."),
+        [.. var first, var last] => Phrase.Of($"{string.Join(Phrase.Comma, first)} and {last} are muted in Settings, so you are told nothing about their accounts, whatever you choose here."),
     };
 
     /// Under the switches of the apps.
-    public string MutingNote => "OmniGraft tells you nothing about an app that is off, and "
-        + (KeepNotices ? "what you missed is in the past notifications." : "what you miss is lost, because the list of past notifications is off.")
-        + " Questions of its agents still open, without a sound.";
+    public string MutingNote => (KeepNotices ? Phrase.Of("OmniGraft tells you nothing about an app that is off, and what you missed is in the past notifications.")
+        : Phrase.Of("OmniGraft tells you nothing about an app that is off, and what you miss is lost, because the list of past notifications is off."))
+        + " " + Phrase.Of("Questions of its agents still open, without a sound.");
     /// For a question of an agent, whose window opens in any case.
     public void PlayForQuestion(AskModel question) { if (!Mutes(question.App)) PlaySound(Heard(Settings.AgentSound)); }
 
@@ -62,7 +66,7 @@ internal sealed partial class MainModel
     {
         // The update itself is told of again anyway.
         if (OfferedIn(title) is null) newsSince ??= now();
-        withheld.Add((now(), title, words ?? Kept(text, "This names an account, and names are hidden now.")));
+        withheld.Add((now(), title, words ?? Kept(text, Phrase.Of("This names an account, and names are hidden now."))));
         if (withheld.Count > MostWithheld) { withheld.RemoveAt(0); dropped++; }
     }
     private static Func<string> Kept(string text, string instead) => () => HiddenNames.Said(text, instead);
@@ -79,12 +83,12 @@ internal sealed partial class MainModel
         var there = news[0].Text() is var newest && (newest == UpdateStatus || newest == RefreshState || ShowsList && newest == ClaudeUpdates.Text) ? newest : "";
         if (there.Length > 0) news.RemoveAll(n => n.Text() == there);
         // A problem that nobody has dismissed stays above the news.
-        var problem = !MessageIsError || Message.Length == 0 ? null : words is not null && words == lastSaid.All ? lastSaid.Problem : words ?? Kept(Message, "There was a problem.");
+        var problem = !MessageIsError || Message.Length == 0 ? null : words is not null && words == lastSaid.All ? lastSaid.Problem : words ?? Kept(Message, Phrase.Of("There was a problem."));
         var added = news.Where(n => n.Text() != problem?.Invoke()).ToList();
         MessageIsError = problem is not null;
         if (more > 0 || added.Any(n => n.Text() != Message))
         {
-            words = () => string.Join("\n", added.Select(Line).Prepend(problem?.Invoke() ?? "").Append(more == 0 ? "" : $"{more} more came before these.").Where(l => l.Length > 0));
+            words = () => string.Join("\n", added.Select(Line).Prepend(problem?.Invoke() ?? "").Append(more == 0 ? "" : Phrase.Count(more, $"1 more came before these.", $"{Wording.Plain(more):count} more came before these.")).Where(l => l.Length > 0));
             Message = words();
             lastSaid = (words, problem);
         }
@@ -100,7 +104,7 @@ internal sealed partial class MainModel
     public bool KeepNotices { get => Settings.KeepNotices; set { NoticesProblem = ""; Choose(() => Settings.KeepNotices = value); } }
     /// Why the last one isn't in the list, beside the choice.
     public string NoticesProblem { get; private set { field = value; Changed(nameof(NoticesProblem)); } } = "";
-    private const string NotAdded = "The last notification couldn’t be added to the list.";
+    private static string NotAdded => Phrase.Of("The last notification couldn’t be added to the list.");
     public event Action? NoticesChanged;
 
     public Task<(IReadOnlyList<PastNotice> Notices, bool Whole, IReadOnlyList<Guid> LeftOut)> LoadNoticesAsync() { var at = now(); return InTurn(() => backend.LoadNotices(at)); }
@@ -186,7 +190,7 @@ internal sealed partial class MainModel
     public bool MayTellOfClaudeUpdate()
     {
         var muted = Mutes(Provider.Claude);
-        Remember(new PastNotice(Guid.NewGuid(), now(), NoticeKind.ClaudeUpdate, "Claude was updated", "It was closed for the update.") { Held = muted ? HeldBy.Muted : null, App = Providers.Key(Provider.Claude) });
+        Remember(new PastNotice(Guid.NewGuid(), now(), NoticeKind.ClaudeUpdate, Phrase.Of("Claude was updated"), Phrase.Of("It was closed for the update.")) { Held = muted ? HeldBy.Muted : null, App = Providers.Key(Provider.Claude) });
         return !muted;
     }
 }

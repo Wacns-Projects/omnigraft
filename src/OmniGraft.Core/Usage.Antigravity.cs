@@ -48,12 +48,12 @@ public static partial class Usage
         && answer.Field("command").Field("name").Text() != "usage";
 
     private static GraftException CannotReport() =>
-        new("This version of the Antigravity command can't report usage. Update it, then try again.");
+        new(Phrase.Of("This version of the Antigravity command can't report usage. Update it, then try again."));
 
     internal static UsageReport ParseAntigravity(string output)
     {
         if (JsonFields.Parse(output) is not { } answer || answer.Field("status").Text() != "SUCCESS")
-            throw new GraftException("Antigravity couldn't report usage. Check that this account is signed in.");
+            throw new GraftException(Phrase.Of("Antigravity couldn't report usage. Check that this account is signed in."));
         if (AnsweredAsQuestion(output)) throw CannotReport();
 
         var (limits, unread) = (new List<Limit>(), new List<string>());
@@ -69,7 +69,7 @@ public static partial class Usage
                     }) { Covers = group.Field("name").Text() });
             else if (bucket.ValueKind == JsonValueKind.Object && bucket.Field("disabled") is not { ValueKind: JsonValueKind.True }) unread.Add(name);
         }
-        return limits.Count > 0 ? new(limits) { Unread = unread } : throw new GraftException("Antigravity didn't report any limits for this account.");
+        return limits.Count > 0 ? new(limits) { Unread = unread } : throw new GraftException(Phrase.Of("Antigravity didn't report any limits for this account."));
     }
 
     private static string AntigravityName(string? group, string? window)

@@ -3,6 +3,7 @@ using Xunit;
 
 namespace OmniGraft.Tests;
 
+[Collection("Language")]
 public sealed class ProjectFoldersTests : IDisposable
 {
     private readonly ScratchFolder temp = new();
@@ -150,6 +151,10 @@ public sealed class ProjectFoldersTests : IDisposable
         var said = Assert.Throws<GraftException>(() => projects.For(Provider.Claude, folder)).Message;
         Assert.Contains("omnigraft run claude <name>", said);
         Assert.DoesNotContain("omnigraft project", said);
+        // From right to left, the command stays in one piece. Only an ordinal look sees the hidden marks.
+        Phrase.Book = PhraseBook.Made("he", true, t => t);
+        try { Assert.Contains("omnigraft run claude work", Assert.Throws<GraftException>(() => projects.Tie(work, folder)).Message, StringComparison.Ordinal); }
+        finally { Phrase.Book = null; }
     }
 
     [Fact]

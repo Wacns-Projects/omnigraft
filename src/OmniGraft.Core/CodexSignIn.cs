@@ -18,11 +18,12 @@ public sealed class SignInStep(Uri page, string? code)
 /// (learn.chatgpt.com/docs/app-server). Codex makes the link and writes the login; OmniGraft sees neither the password nor the tokens.</summary>
 public static partial class Usage
 {
-    private const string NoCode = "ChatGPT gave no code. Codes may have to be allowed in ChatGPT’s security settings, or by your workspace’s admin. You can sign in with the browser instead.";
-    private const string LateSignIn = "The sign-in wasn’t finished in time. Try again.";
-    private const string UnknownPage = "Codex gave a link that OmniGraft doesn’t know, so it wasn’t opened. Update OmniGraft, or sign in inside the ChatGPT window.";
+    private static string NoCode => Phrase.Of("ChatGPT gave no code. Codes may have to be allowed in ChatGPT’s security settings, or by your workspace’s admin. You can sign in with the browser instead.");
+    private static string LateSignIn => Phrase.Of("The sign-in wasn’t finished in time. Try again.");
+    private static string UnknownPage => Phrase.Of("Codex gave a link that OmniGraft doesn’t know, so it wasn’t opened. Update OmniGraft, or sign in inside the ChatGPT window.");
 
-    private static string Unfinished(bool withCode) => $"ChatGPT didn’t finish the sign-in. Try again, or {(withCode ? "sign in with the browser" : "use a code")}.";
+    private static string Unfinished(bool withCode) =>
+        Phrase.Of(withCode ? "ChatGPT didn’t finish the sign-in. Try again, or sign in with the browser." : "ChatGPT didn’t finish the sign-in. Try again, or use a code.");
 
     /// Returns once Codex has saved the new login and ended. Until then the old one stays. Also when it is cancelled, Codex has ended by the time this
     /// throws, but it may have finished at that very moment, so the caller looks at the account again. Blocks for a moment, so not for a window's thread.
@@ -38,23 +39,23 @@ public static partial class Usage
     internal static async Task SignInToCodexAsync(Account account, Func<ProcessStartInfo> start, Func<bool> isOpen, bool withCode, Action<SignInStep> show,
         TimeSpan patience, CancellationToken cancel, TimeSpan? lockWait = null)
     {
-        if (account.Provider != Provider.ChatGpt) throw new GraftException("Only ChatGPT accounts can be signed in this way.");
-        if (account.IsDefault) throw new GraftException("The default account is the one you already use, and signing in again here could sign you out of it. Sign in from ChatGPT itself, or add another account.");
+        if (account.Provider != Provider.ChatGpt) throw new GraftException(Phrase.Of("Only ChatGPT accounts can be signed in this way."));
+        if (account.IsDefault) throw new GraftException(Phrase.Of("The default account is the one you already use, and signing in again here could sign you out of it. Sign in from ChatGPT itself, or add another account."));
         account.RefuseIfOnlyRead();
         var command = start();
         // The usage check that came before may still be ending.
         using var alone = LoginUse.Alone(account, lockWait ?? TimeSpan.FromSeconds(10));
         // It would go on with the login it has in memory, and write that over the new one.
-        if (isOpen()) throw new GraftException($"Close “{account.Name}” first, then sign in.");
-        if (HasServer(account)) throw new GraftException($"Codex still runs in the background for “{account.Name}”, also after its terminals were closed, and could write the old sign-in over the new one. "
-            + $"When its work is done, run “omnigraft run codex {account.Name} app-server daemon stop” or restart the PC, then sign in.");
+        if (isOpen()) throw new GraftException(Phrase.Of($"Close “{account.Name}” first, then sign in."));
+        if (HasServer(account)) throw new GraftException(Phrase.Of($"Codex still runs in the background for “{account.Name}”, also after its terminals were closed, and could write the old sign-in over the new one.") + " "
+            + Phrase.Of($"When its work is done, run “omnigraft run codex {account.Name} app-server daemon stop” or restart the PC, then sign in."));
         cancel.ThrowIfCancellationRequested();
         try
         {
             // No user, because that would share the login which is held alone here.
             await WithCommandAsync(command, patience + TimeSpan.FromMinutes(2), "Codex", async (process, stop) =>
             {
-                var id = await Within(TimeSpan.FromSeconds(60), "Codex took too long to answer. Try again in a moment.", stop, soon => BeginAsync(process, withCode, show, soon));
+                var id = await Within(TimeSpan.FromSeconds(60), Phrase.Of("Codex took too long to answer. Try again in a moment."), stop, soon => BeginAsync(process, withCode, show, soon));
                 await Within(patience, LateSignIn, stop, late => WaitForEndAsync(process, id, withCode, late));
                 await LetEndAsync(process);
                 return true;
@@ -83,7 +84,7 @@ public static partial class Usage
     /// Hands back the ID of the sign-in.
     private static async Task<string> BeginAsync(Process process, bool withCode, Action<SignInStep> show, CancellationToken stop)
     {
-        var ask = await GreetAsync(process, withCode ? NoCode : Unfinished(withCode), "The Codex command stopped early. Update it, then try again.", stop);
+        var ask = await GreetAsync(process, withCode ? NoCode : Unfinished(withCode), Phrase.Of("The Codex command stopped early. Update it, then try again."), stop);
         var answer = (JsonElement?)await ask("account/login/start", new { type = withCode ? "chatgptDeviceCode" : "chatgpt" });
         var (id, link, code) = (answer.Field("loginId").Text(), answer.Field(withCode ? "verificationUrl" : "authUrl").Text(), withCode ? answer.Field("userCode").Text() : null);
         if (id is null || link is null || withCode && !IsCode(code)) throw new GraftException(withCode ? NoCode : Unfinished(withCode));
@@ -102,7 +103,7 @@ public static partial class Usage
             // Its own words can hold the link or name the account.
             return end.Field("success") is { ValueKind: JsonValueKind.True } ? true : throw new GraftException(Unfinished(withCode));
         }
-        throw new GraftException("Codex stopped before the sign-in was finished. Try again.");
+        throw new GraftException(Phrase.Of("Codex stopped before the sign-in was finished. Try again."));
     }
 
     /// So that nothing else uses the login while Codex may still write it.

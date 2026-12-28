@@ -64,7 +64,7 @@
                           <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4" Margin="28,4,0,0" Visibility="{Binding Preview, Converter={StaticResource HasText}}">
                             <!-- A drawing falls apart when its lines wrap. -->
                             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="PassWheelOn" PreviewKeyDown="PassKeyOn"
-                                          AutomationProperties.Name="{Binding Shown, StringFormat=Sketch of {0}}">
+                                          AutomationProperties.Name="{Binding PreviewSpoken}">
                               <ScrollViewer.Style>
                                 <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
                                   <Setter Property="Focusable" Value="True" />

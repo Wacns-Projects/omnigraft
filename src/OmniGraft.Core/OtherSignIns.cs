@@ -19,8 +19,8 @@ public static class OtherSignIns
     {
         folder = TokenPlaces.Local(folder);
         return HoldsClaude(folder) ? folder : throw new GraftException(File.Exists(Path.Combine(folder, "auth.json"))
-            ? "This looks like a folder of Codex. Only Claude sign-ins can be shown from other folders."
-            : "No Claude sign-in was found there. Choose the .claude folder itself, or the folder with the Claude app's data.");
+            ? Phrase.Of("This looks like a folder of Codex. Only Claude sign-ins can be shown from other folders.")
+            : Phrase.Of("No Claude sign-in was found there. Choose the .claude folder itself, or the folder with the Claude app's data."));
     }
 
     /// Claude Code's folder, or the Claude app's.

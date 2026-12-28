@@ -23,9 +23,9 @@ public static class CodexTurn
         for (var until = DateTime.UtcNow + patience; ; await Task.Delay(Between, stop))
         {
             var seen = Look(home, request);
-            if (seen is { IsForPerson: false }) return "An automatic reviewer decides in this session.";
+            if (seen is { IsForPerson: false }) return Phrase.Of("An automatic reviewer decides in this session.");
             if (seen is { IsOpen: true }) return null;
-            if (DateTime.UtcNow >= until) return seen is null ? "OmniGraft couldn't read what Codex writes down about this session." : "OmniGraft didn't find this request in what Codex writes down about the session.";
+            if (DateTime.UtcNow >= until) return seen is null ? Phrase.Of("OmniGraft couldn't read what Codex writes down about this session.") : Phrase.Of("OmniGraft didn't find this request in what Codex writes down about the session.");
         }
     }
 

@@ -1,3 +1,5 @@
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 internal enum HeldKind { Resets, RunsOut, Expires, FirstExpires, WasDue }
@@ -11,11 +13,11 @@ internal sealed record HeldTime(HeldKind Kind, DateTimeOffset At)
         var over = At <= now && At > first;
         return Kind switch
         {
-            HeldKind.RunsOut => over ? $"At that pace, it was to run out about {Wording.At(At, now)}." : $"At this pace, it runs out about {Wording.When(At, now)}.",
-            HeldKind.Expires => over ? "It has expired since." : $"It expires {Wording.When(At, now)}.",
-            HeldKind.FirstExpires => over ? "The first has expired since." : $"The first expires {Wording.When(At, now)}.",
-            HeldKind.WasDue => $"The reset was due {Wording.Due(At, now)}.",
-            _ => over ? "It has reset since." : Wording.Resets(At, now) + ".",
+            HeldKind.RunsOut => over ? Phrase.Of($"At that pace, it was to run out about {Wording.At(At, now)}.") : Phrase.Of($"At this pace, it runs out about {Wording.When(At, now)}."),
+            HeldKind.Expires => over ? Phrase.Of("It has expired since.") : Phrase.Of($"It expires {Wording.When(At, now)}."),
+            HeldKind.FirstExpires => over ? Phrase.Of("The first has expired since.") : Phrase.Of($"The first expires {Wording.When(At, now)}."),
+            HeldKind.WasDue => Phrase.Of($"The reset was due {Wording.Due(At, now)}."),
+            _ => over ? Phrase.Of("It has reset since.") : Wording.Resets(At, now) + ".",
         };
     }
 }
@@ -111,6 +113,6 @@ internal sealed class QuietHours(Settings settings, Func<DateTimeOffset> now)
         NextBack = all.Count == 1 ? all[0].Back : null;
         NextWasAbout = taken.Select(h => h.About).Distinct().ToList() is [var one] ? one : Place.Accounts;
         foreach (var held in taken) if (!settings.Held.Remove(held)) brief.Remove(held);
-        return (all.Count == 1 ? all[0].Heading : taken.All(h => h.InFront) ? "While you used OmniGraft" : taken.Any(h => h.InFront) ? "Held back for you" : "In your quiet hours", text);
+        return (all.Count == 1 ? all[0].Heading : taken.All(h => h.InFront) ? Phrase.Of("While you used OmniGraft") : taken.Any(h => h.InFront) ? Phrase.Of("Held back for you") : Phrase.Of("In your quiet hours"), text);
     }
 }

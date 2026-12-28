@@ -51,6 +51,9 @@ public sealed partial record ProblemReport(Version? OmniGraft, bool FromSetup, V
         }
     }
 
+    /// In English, as all that is shared.
+    public string WithLog(IReadOnlyList<string> lines) => $"{Text}\n\nLast lines of the log:\n{string.Join("\n", lines)}";
+
     private static string Say(int number) => number.ToString(CultureInfo.InvariantCulture);
     private static string Say(Version? version) => version?.ToString() ?? "version not known";
     private static string Say(FoundProgram found) => !found.IsThere ? "not found" : Say(found.Version);

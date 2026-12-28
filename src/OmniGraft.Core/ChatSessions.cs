@@ -69,6 +69,8 @@ internal static class ChatSessions
     }
 
     public static ChatStep New(StepKind kind, string name, string text, string call = "") => new(kind, null, name, text, default) { Call = call };
+    /// With a name from Phrase.
+    public static ChatStep New(StepKind kind, Func<string> name, string text, string call = "") => New(kind, "", text, call).Named(name);
 
     /// A tool that was called. Both apps give a tool that edits a file its path and the old and new text, or the whole text of a new file. Two more of Grok give its path and what each edit writes, or a patch.
     public static ChatStep Called(string name, JsonElement? input, string call)
@@ -129,7 +131,7 @@ internal sealed class ChatTurns
     /// Goes back to where only so many of the places are left.
     public ChatStep BackTo(double left)
     {
-        var note = ChatSessions.New(StepKind.Note, "Taken back", "");
+        var note = ChatSessions.New(StepKind.Note, () => Phrase.Of("Taken back", "a step"), "");
         isAfterPrompt = false;
         if (left < 0 || left >= places.Count) return note;
         var turn = places[(int)left];

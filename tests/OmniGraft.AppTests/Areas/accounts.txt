@@ -1,0 +1,138 @@
+# Accounts: their page, their dialogs, several at once, how they are opened and where they are kept.
+AccountsPage
+SeveralWork
+Rows
+BrowserSignIn
+MainModel.Guide
+AccountStore
+StartDialog
+ImportAccountsDialog
+NameDialog
+AccountsPage.Several
+AccountFile
+Apps
+MainModel.Several
+DetailsDialog
+ExportAccountsDialog
+PlacesDialog
+KimiPage
+TerminalFolderDialog
+AccountStore.Left
+RemoveDialog
+MainModel.Order
+SignInsDialog
+ClaudeUpdates
+SeveralDialog
+CodexSignIn
+Launcher
+Terminals
+MainModel.KimiPage
+CodexMessage
+OwnBrowser
+SameAccount
+CodexSwitcher
+MainModel.Terminals
+StartOffers
+AccountStore.Backup
+Shortcuts
+AccountMarks
+AccountStarts
+CodexLogin
+AccountMark
+AccountPane
+BrowserDialog
+ClaudeUpdateNote
+AccountStore.Changes
+ClaudeUpdate
+CodexTurn
+Running
+GuideBox
+ClaudeGraft
+AccountTray
+StartOfferBox
+LoginUse
+RunningApp
+AccountActions
+SeveralPane
+AccountStore.Found
+CodexConfig
+CodexThreads
+OtherSignIns
+SameChats
+WindowsApp
+LeftBehind
+AccountIcon
+AccountStore.Own
+AccountTags
+ClaudeApp
+MainModel.Offer
+SignOut
+SignIn
+Wsl
+AccountDrag
+AccountRow.Panel
+Backend.KimiPage
+BrowserSignInDialog
+LeftWindow
+OwnOrder
+TagChips
+AccountFolder
+AppParts
+ClaudeLogin
+CodexLock
+CredentialManager
+NewerApps
+SharedLimits
+Taskbar
+TaskbarBadge
+
+# Names of files, folders and programs, and what other programs write or ask for.
+no: Glyph
+no: Codex Account Switcher
+no: Programs
+no: Claude Code
+no: Codex
+no: Antigravity CLI
+no: Kimi Code
+no: Grok Build
+no: Application
+no: Id
+no: Executable
+no: unknown option
+no: Desktop
+no: Documents
+no: Downloads
+no: Windows Terminal
+no: Windows PowerShell
+no: Microsoft
+no: try { {0}; $failed = $LASTEXITCODE } catch { $_; $failed = 1 }; if ($failed) { cmd.exe /d /c pause }
+no: unrecognized subcommand
+no: is archived
+no: Queued message ([0-9a-fA-F-]{36}) 
+no: SELECT 1 FROM queued_items WHERE id = ?1
+no: Microsoft Edge
+no: Google Chrome
+no: Local State
+no: {0} before erasing {1}.json
+no: --open {0} {1}
+no: OmniGraft accounts
+no: Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar
+no: Microsoft\Internet Explorer\Quick Launch\User Pinned
+no: {0} {1}.lnk
+no: *[System[EventID=603 and TimeCreated[@SystemTime>='{0}']]]
+no: Flags
+no: Script running with cell ID 
+no: Bash
+no: Antigravity
+no: SELECT ProcessId, ExecutablePath, CommandLine FROM Win32_Process 
+no: SELECT ProcessId, ParentProcessId, Name, CreationDate FROM Win32_Process
+no: Packages
+no: Roaming
+no: Claude
+no: taken back.json
+no: list was missing.txt
+no: Kimi
+no: Progman
+no: No icon.
+no: Segoe UI
+no: SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\PackageRepository\Packages

@@ -9,15 +9,15 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>One program that can ask, with the text to give it and what came of copying it.</summary>
-internal sealed class AskUsagePlace(string name, string what, string help, string text, string after) : Observable
+internal sealed class AskUsagePlace(string name, bool isLine, string help, string text, string after) : Observable
 {
     private string answer = "";
     public string Name => name;
     public string Help => help;
     public string Text => text;
     public string After => after;
-    public string Spoken => $"The {what} for {name}";
-    public string CopySpoken => $"Copy the {what} for {name}";
+    public string Spoken => isLine ? Phrase.Of($"The line for {name}") : Phrase.Of($"The text for {name}");
+    public string CopySpoken => isLine ? Phrase.Of($"Copy the line for {name}") : Phrase.Of($"Copy the text for {name}");
     public string Answer { get => answer; set => Set(ref answer, value); }
 }
 
@@ -33,30 +33,33 @@ internal partial class AskUsageDialog : Window
     public AskUsageDialog(string program, string names, IReadOnlyList<KeyValuePair<string, string>> variables)
     {
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
-        Intro.Text = "Once you have added it, you can ask, for example, which account has the most left, or what this week would cost through the API. " + McpSetup.Reads;
+        Intro.Text = Phrase.Of("Once you have added it, you can ask, for example, which account has the most left, or what this week would cost through the API.") + " " + McpSetup.Reads;
         (Sent.Text, What.Text, NamesHead.Text, Names.Text, Update.Text) = (McpSetup.Sent, McpSetup.What, McpSetup.Names, names, McpSetup.AfterUpdate);
-        const string other = "For another account, first choose “Open terminal as this account” in its menu.";
+        var help = Phrase.Of("Paste this line into PowerShell. For another account, first choose “Open terminal as this account” in its menu.");
         Places.ItemsSource = new AskUsagePlace[]
         {
-            new("Claude Code", "line", $"Paste this line into PowerShell. {other}", McpSetup.ClaudeCode(program, variables), $"To take it out: {McpSetup.WithoutClaudeCode}"),
-            new("Claude app", "text", "In the Claude app, choose Settings, Developer and Edit Config, and put this into the file. If it has “mcpServers” already, add only the part “omnigraft” there.",
-                McpSetup.ClaudeApp(program, variables), "Then quit the Claude app, also by the clock, and open it again. To take it out, delete the part “omnigraft”. Each account’s app has a file of its own."),
-            new("Codex", "line", $"Paste this line into PowerShell. {other}", McpSetup.Codex(program, variables), $"To take it out: {McpSetup.WithoutCodex}"),
+            new("Claude Code", true, help, McpSetup.ClaudeCode(program, variables), TakeOut(McpSetup.WithoutClaudeCode)),
+            new(Phrase.Of("Claude app"), false, Phrase.Of("In the Claude app, choose Settings, Developer and Edit Config, and put this into the file. If it has “mcpServers” already, add only the part “omnigraft” there."),
+                McpSetup.ClaudeApp(program, variables), Phrase.Of("Then quit the Claude app, also by the clock, and open it again. To take it out, delete the part “omnigraft”. Each account’s app has a file of its own.")),
+            new("Codex", true, help, McpSetup.Codex(program, variables), TakeOut(McpSetup.WithoutCodex)),
         };
-        Note.Text = "OmniGraft doesn’t change the settings of Claude or Codex for this. Take it out there before you remove OmniGraft.";
+        Note.Text = Phrase.Of("OmniGraft doesn’t change the settings of Claude or Codex for this. Take it out there before you remove OmniGraft.");
         Loaded += (_, _) => CloseButton.Focus();
     }
+
+    private static string TakeOut(string command) => Phrase.Of($"To take it out: {command}");
 
     private void CopyText(object sender, RoutedEventArgs e)
     {
         var place = (AskUsagePlace)((FrameworkElement)sender).DataContext;
         // The same answer as the last time wouldn't be read out again.
         foreach (var each in (IEnumerable<AskUsagePlace>)Places.ItemsSource) each.Answer = "";
-        try { Copy(place.Text); place.Answer = "Copied."; }
-        catch (ExternalException) { place.Answer = "Another program is using the clipboard. Try again."; }
+        try { Copy(place.Text); place.Answer = Phrase.Of("Copied."); }
+        catch (ExternalException) { place.Answer = Phrase.Of("Another program is using the clipboard. Try again."); }
     }
 
     private void AnswerChanged(object? sender, DataTransferEventArgs e)

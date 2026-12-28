@@ -31,7 +31,7 @@ internal static class RunningCommands
                 all ??= (now ?? Now)();
                 if (RunningCommands.Why(folder, [.. all.Where(e => !e.IsOurs)]) is { } why) return why;
                 if (RunningCommands.Why(folder, all) is null) return null;
-                if (began.Elapsed > OursEnd) return "OmniGraft still reads something for this account. Try again in a moment.";
+                if (began.Elapsed > OursEnd) return Phrase.Of("OmniGraft still reads something for this account. Try again in a moment.");
                 (wait ?? (() => Thread.Sleep(300)))();
             }
         }
@@ -65,18 +65,18 @@ internal static class RunningCommands
     public static string? Why(string folder, IReadOnlyList<Entry> all)
     {
         string[] names = [Files.Full(folder), Files.Real(folder)];
-        if (all.FirstOrDefault(e => e.Folders?.Any(f => names.Any(n => Files.Same(f, n) || Files.IsInside(f, n))) == true) is { } its) return $"{Called(its.Name)} runs as this account, {its.Name.ToLowerInvariant() switch
+        if (all.FirstOrDefault(e => e.Folders?.Any(f => names.Any(n => Files.Same(f, n) || Files.IsInside(f, n))) == true) is { } its) return its.Name.ToLowerInvariant() switch
         {
-            "kimi" => "such as in a terminal or as Kimi’s web page. Close it first.",
+            "kimi" => Phrase.Of($"{Called(its.Name)} runs as this account, such as in a terminal or as Kimi’s web page. Close it first."),
             // Kimi’s agent can have started it, and it has no window to close.
-            "node" or "bun" => "such as in a terminal or as Kimi’s web page. It can also be left over from Kimi. Close it first, or end it in Task Manager.",
-            _ => "such as in a terminal. Close it first.",
-        }}";
-        return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? $"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first." : null;
+            "node" or "bun" => Phrase.Of($"{Called(its.Name)} runs as this account, such as in a terminal or as Kimi’s web page. It can also be left over from Kimi. Close it first, or end it in Task Manager."),
+            _ => Phrase.Of($"{Called(its.Name)} runs as this account, such as in a terminal. Close it first."),
+        };
+        return all.FirstOrDefault(e => e.Folders is null) is { } unclear ? Phrase.Of($"{Called(unclear.Name)} runs as administrator, and Windows doesn’t say as which account. Close it first.") : null;
     }
 
-    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => "The command of Antigravity", "agent-host" => "Grok Build",
-        _ => CommandInUse.Named(name) switch { Provider.Kimi => "Kimi Code", Provider.Grok => "Grok Build", _ => $"The program {name}" } };
+    private static string Called(string name) => name.ToLowerInvariant() switch { "claude" => "Claude Code", "codex" => "Codex", "agy" => Phrase.Of("The command of Antigravity"), "agent-host" => "Grok Build",
+        _ => CommandInUse.Named(name) switch { Provider.Kimi => "Kimi Code", Provider.Grok => "Grok Build", _ => Phrase.Of($"The program {name}") } };
 
     internal static IReadOnlyList<string> FoldersIn(string block) => [.. block.Split('\0').Select(v => v.Split('=', 2))
         .Where(v => v.Length == 2 && Variables.Contains(v[0], StringComparer.OrdinalIgnoreCase) && Path.IsPathFullyQualified(v[1])).Select(v => Files.Full(v[1]))];

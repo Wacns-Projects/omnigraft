@@ -5,18 +5,19 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A file that turns speech into text: Whisper, made by OpenAI, in the form of whisper.cpp. One fixed version of it, known by its checksum.</summary>
-internal sealed record SpeechModel(string Id, string Name, long Bytes, string Sha256)
+internal sealed record SpeechModel(string Id, long Bytes, string Sha256)
 {
     private const string Source = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/";
     public static readonly IReadOnlyList<SpeechModel> All =
     [
-        new("base-q5_1", "Fast", 59_707_625, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"),
-        new("small-q5_1", "Accurate, slower", 190_085_487, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
+        new("base-q5_1", 59_707_625, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"),
+        new("small-q5_1", 190_085_487, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
     ];
 
+    public string Name => Id == All[0].Id ? Phrase.Of("Fast", "a speech model") : Phrase.Of("Accurate, slower", "a speech model");
     public string File => $"ggml-{Id}.bin";
     public string Address => Source + File;
-    public string Size => $"{Bytes / 1e6:0} MB";
+    public string Size => Phrase.Of($"{Bytes / 1e6:0} MB");
     public string Label => $"{Name} ({Size})";
 }
 
@@ -53,7 +54,7 @@ internal sealed class SpeechModels(string folder, HttpMessageHandler? web = null
     public async Task DownloadAsync(SpeechModel model, IProgress<int> progress, CancellationToken cancel)
     {
         const long spare = 100_000_000;
-        if (!HasRoom(folder, model.Bytes + spare)) throw new GraftException($"There isn’t enough room on the disk. {(model.Bytes + spare) / 1e6:0} MB have to be free.");
+        if (!HasRoom(folder, model.Bytes + spare)) throw new GraftException($"{Phrase.Of("There isn’t enough room on the disk.")} {Phrase.Of($"{(model.Bytes + spare) / 1e6:0} MB have to be free.")}");
         Directory.CreateDirectory(folder);
         var part = PathOf(model) + Part;
         using var quiet = CancellationTokenSource.CreateLinkedTokenSource(cancel);
@@ -86,7 +87,7 @@ internal sealed class SpeechModels(string folder, HttpMessageHandler? web = null
             File.Move(part, PathOf(model), overwrite: true);
         }
         catch (OperationCanceledException) when (!cancel.IsCancellationRequested) { throw Lost(); }
-        catch (HttpRequestException e) when (e.StatusCode is { } code) { throw new GraftException($"huggingface.co answered with error {(int)code}. Try again later."); }
+        catch (HttpRequestException e) when (e.StatusCode is { } code) { throw new GraftException(Phrase.Of($"huggingface.co answered with error {(int)code}. Try again later.")); }
         catch (Exception e) when (e is HttpRequestException or HttpIOException or IOException { InnerException: System.Net.Sockets.SocketException }) { throw Lost(); }
         finally
         {
@@ -95,7 +96,7 @@ internal sealed class SpeechModels(string folder, HttpMessageHandler? web = null
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
-        static GraftException Lost() => new("The download stopped. Check your connection, then try again.");
-        static GraftException Wrong() => new("This wasn’t the file that OmniGraft expects, so it was deleted. Try again later.");
+        static GraftException Lost() => new(Phrase.Of("The download stopped. Check your connection, then try again."));
+        static GraftException Wrong() => new(Phrase.Of("This wasn’t the file that OmniGraft expects, so it was deleted. Try again later."));
     }
 }

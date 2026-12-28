@@ -6,7 +6,8 @@ public sealed record KeyCombination(bool Ctrl, bool Alt, bool Shift, int Key)
     /// Tab, Enter, Escape and Delete are left out, as Windows uses them with these keys itself. So are the keys whose place and sign differ between keyboards.
     private static readonly Dictionary<int, string> Names = Enumerable.Range('A', 26).Concat(Enumerable.Range('0', 10)).Select(k => (k, ((char)k).ToString()))
         .Concat(Enumerable.Range(0, 24).Select(i => (0x70 + i, $"F{i + 1}")))
-        .Concat([(0x20, "Space"), (0x21, "Page Up"), (0x22, "Page Down"), (0x23, "End"), (0x24, "Home"), (0x25, "Left"), (0x26, "Up"), (0x27, "Right"), (0x28, "Down"), (0x2D, "Insert")])
+        // The numbers from Space on. Four of them have no key here.
+        .Concat("Space|Page Up|Page Down|End|Home|Left|Up|Right|Down|||||Insert".Split('|').Select((name, i) => (0x20 + i, name)).Where(k => k.name.Length > 0))
         .ToDictionary();
 
     /// Why it can't be a shortcut, or null. One key less, such as Ctrl+C, would take away what other programs need.
@@ -23,7 +24,7 @@ public sealed record KeyCombination(bool Ctrl, bool Alt, bool Shift, int Key)
         var parts = (text ?? "").Split('+');
         bool Has(string name) => parts[..^1].Contains(name, StringComparer.OrdinalIgnoreCase);
         var key = Names.FirstOrDefault(n => n.Value.Equals(parts[^1], StringComparison.OrdinalIgnoreCase)).Key;
-        var read = new KeyCombination(Has("Ctrl"), Has("Alt"), Has("Shift"), key);
+        var read = new KeyCombination(Has(nameof(Ctrl)), Has(nameof(Alt)), Has(nameof(Shift)), key);
         return key != 0 && read.ToString().Equals(text, StringComparison.OrdinalIgnoreCase) ? read : null;
     }
 

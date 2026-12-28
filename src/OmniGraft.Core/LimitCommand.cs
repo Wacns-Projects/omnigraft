@@ -25,13 +25,13 @@ public static class LimitCommand
     /// Why this program can't be used, or null. Windows hands a batch file to its command prompt, so only a real program is taken.
     public static string? Problem(string program) => Unusable(program) ?? (File.Exists(program) ? null : Missing);
 
-    public const string Missing = "This program isn’t there.";
+    public static string Missing => Phrase.Of("This program isn’t there.");
 
     /// Only from the path itself, without looking for the program.
     public static string? Unusable(string program) =>
-        program.Length == 0 ? "Choose a program first."
-        : !Path.IsPathFullyQualified(program) ? "Give the whole path of the program, such as C:\\Tools\\notify.exe."
-        : !Path.GetExtension(program).Equals(".exe", StringComparison.OrdinalIgnoreCase) ? "Choose a program that ends in .exe. For a script, choose the program that runs it, such as powershell.exe, and name the script below." : null;
+        program.Length == 0 ? Phrase.Of("Choose a program first.")
+        : !Path.IsPathFullyQualified(program) ? Phrase.Of("Give the whole path of the program, such as C:\\Tools\\notify.exe.")
+        : !Path.GetExtension(program).Equals(".exe", StringComparison.OrdinalIgnoreCase) ? Phrase.Of("Choose a program that ends in .exe. For a script, choose the program that runs it, such as powershell.exe, and name the script below.") : null;
 
     /// Arguments has one on each line, which are handed over as they are.
     public static ProcessStartInfo Start(string program, string arguments, LimitEvent what)
@@ -66,7 +66,7 @@ public static class LimitCommand
     public static async Task<int?> RunAsync(string program, string arguments, LimitEvent what, CancellationToken cancel, TimeSpan? wait = null)
     {
         if (Problem(program) is { } problem) throw new GraftException(problem);
-        using var process = Process.Start(Start(program, arguments, what)) ?? throw new GraftException("The program didn’t start.");
+        using var process = Process.Start(Start(program, arguments, what)) ?? throw new GraftException(Phrase.Of("The program didn’t start."));
         try
         {
             await process.WaitForExitAsync(cancel).WaitAsync(wait ?? WaitsFor, cancel);

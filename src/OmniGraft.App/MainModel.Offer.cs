@@ -13,7 +13,7 @@ internal sealed partial class MainModel
     {
         ForgetReminder();
         if (UpdateIsReady) Tell(NoticeKind.Update, ReadyTitle(version), ReadyText, keep: false);
-        else Tell(NoticeKind.Update, AvailableTitle(version), "Open OmniGraft to install it.", keep: false);
+        else Tell(NoticeKind.Update, AvailableTitle(version), Phrase.Of("Open OmniGraft to install it."), keep: false);
     }
 
     /// The person chose Later, or it will be installed by itself. Saved, as OmniGraft can be closed within that day.

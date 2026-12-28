@@ -21,13 +21,13 @@ internal static class WindowScreens
     /// One that isn't there stays in the list while it is chosen, or it would seem that OmniGraft forgot it.
     public static IReadOnlyList<Choice<ScreenSpot?>> Choices(IReadOnlyList<ScreenNow> screens, ScreenSpot? chosen) =>
     [
-        new(null, "Where it was last"), new(Main, "The main screen"), .. EdgePlace.Choices(screens).Skip(1),
+        new(null, Phrase.Of("Where it was last")), new(Main, Phrase.Of("The main screen")), .. EdgePlace.Choices(screens).Skip(1),
         .. chosen is not null && Apart(screens, chosen) is { } name ? [new Choice<ScreenSpot?>(chosen, name)] : Array.Empty<Choice<ScreenSpot?>>(),
     ];
 
     /// What a chosen one is called that is none of the others in the list. One that is the main screen by now is still something else than whichever is that.
     private static string? Apart(IReadOnlyList<ScreenNow> screens, ScreenSpot chosen) => chosen == Main ? null
-        : For(screens, chosen) is not { } its ? "Chosen screen, not there now" : its == screens[0] ? "Chosen screen, now main" : null;
+        : For(screens, chosen) is not { } its ? Phrase.Of("Chosen screen, not there now") : its == screens[0] ? Phrase.Of("Chosen screen, now main") : null;
 
     public static Choice<ScreenSpot?> Chosen(IReadOnlyList<ScreenNow> screens, ScreenSpot? chosen)
     {

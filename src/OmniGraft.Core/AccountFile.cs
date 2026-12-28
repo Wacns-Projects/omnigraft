@@ -63,7 +63,7 @@ public sealed record SavedAccounts(int Count, IReadOnlyList<Account> Logins)
 }
 
 /// <summary>The file has a password, and none was given.</summary>
-public sealed class PasswordNeeded() : GraftException("This file has a password.");
+public sealed class PasswordNeeded() : GraftException(Phrase.Of("This file has a password."));
 
 /// <summary>Accounts in a file, for another PC. Without a password it has only names and what the person wrote about them.
 /// Logins go in only behind a password, and then nothing in the file can be read without it.</summary>
@@ -109,8 +109,8 @@ public static partial class AccountFile
 
     /// Why a password is too easy to guess, or null. Whoever has the file can try as many as they like.
     public static string? Weakness(string password) =>
-        password.Length < ShortestPassword ? $"Use at least {ShortestPassword} characters for the password."
-        : password.Distinct().Count() < 6 || password.All(char.IsAsciiDigit) ? "This password is too easy to guess. Mix words, letters and digits."
+        password.Length < ShortestPassword ? Phrase.Count(ShortestPassword, $"Use at least 1 character for the password.", $"Use at least {ShortestPassword:count} characters for the password.")
+        : password.Distinct().Count() < 6 || password.All(char.IsAsciiDigit) ? Phrase.Of("This password is too easy to guess. Mix words, letters and digits.")
         : null;
 
     /// Takes out what would change how the rest of a line is shown, such as a code for the terminal or a turn of the direction of writing.
@@ -125,11 +125,11 @@ public static partial class AccountFile
 
     internal static SavedAccounts Save(AccountStore store, string file, IReadOnlyList<Account> accounts, string? password, bool replace, Func<Account, bool> isInUse, IReadOnlyList<string> usualHomes, TimeSpan? wait = null)
     {
-        if (accounts.Count == 0) throw new GraftException("Choose at least one account.");
-        if (accounts.Count > MostAccounts) throw new GraftException($"At most {MostAccounts} accounts fit into one file.");
-        if (accounts.FirstOrDefault(a => !CanSave(a)) is { } other) throw new GraftException($"{Providers.Label(other.Provider)} ({other.Name}) can’t be exported.");
+        if (accounts.Count == 0) throw new GraftException(Phrase.Of("Choose at least one account."));
+        if (accounts.Count > MostAccounts) throw new GraftException(Phrase.Count(MostAccounts, $"At most 1 account fits into one file.", $"At most {MostAccounts:count} accounts fit into one file."));
+        if (accounts.FirstOrDefault(a => !CanSave(a)) is { } other) throw new GraftException(Phrase.Of($"{Providers.Label(other.Provider)} ({other.Name}) can’t be exported."));
         if (password is not null && Weakness(password) is { } weak) throw new GraftException(weak);
-        if (!replace && Path.Exists(file)) throw new GraftException("There is a file with this name already. Choose another name.");
+        if (!replace && Path.Exists(file)) throw new GraftException(Phrase.Of("There is a file with this name already. Choose another name."));
         var (paused, held) = (new List<Account>(), new List<IDisposable?>());
         try
         {
@@ -139,7 +139,7 @@ public static partial class AccountFile
                 var entry = Entry(account);
                 if (password is not null && account.Provider == Provider.ChatGpt && File.Exists(CodexLogin.FileIn(account.HomeDir!)))
                 {
-                    if (isInUse(account)) throw new GraftException($"“{account.Name}” is open. Quit it first, so that its login isn’t renewed after it was saved.");
+                    if (isInUse(account)) throw new GraftException(Phrase.Of($"“{account.Name}” is open. Quit it first, so that its login isn’t renewed after it was saved."));
                     // First, so that no check begins after this. One that runs is waited for, as it could renew the login after it was read.
                     if (store.Pause(account, true)) paused.Add(account);
                     held.Add(LoginUse.Alone(account, wait));
@@ -147,7 +147,7 @@ public static partial class AccountFile
                     {
                         var login = CodexLogin.Read(CodexLogin.FileIn(account.HomeDir!));
                         if (login.UserOf(store.All().Where(a => a.IsDefault || !Files.Same(a.DataDir!, account.DataDir!)), usualHomes) is { } holder)
-                            throw new GraftException($"“{holder.Name}” has the same login and would go on using it here.");
+                            throw new GraftException(Phrase.Of($"“{holder.Name}” has the same login and would go on using it here."));
                         entry["login"] = login.ToJson();
                         logins.Add(account);
                     }
@@ -162,7 +162,7 @@ public static partial class AccountFile
             }
             // One can have been opened while another was waited for.
             if (logins.FirstOrDefault(isInUse) is { } opened)
-                throw new GraftException($"“{opened.Name}” was opened meanwhile. Quit it, then try again.");
+                throw new GraftException(Phrase.Of($"“{opened.Name}” was opened meanwhile. Quit it, then try again."));
             // OmniGraft before 0.7.32 would call a file with an app it doesn't know damaged. From this number it says what to do.
             var version = accounts.Any(a => NewerApps.Has(a.Provider)) ? NewerVersion : Version;
             var bytes = Encoding.UTF8.GetBytes(Document(new() { ["accounts"] = list }, version));
@@ -174,7 +174,7 @@ public static partial class AccountFile
         {
             foreach (var account in paused)
                 try { store.Pause(account, false); } catch (GraftException) { } // What went wrong first is what matters.
-            if (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) throw new GraftException("The file couldn’t be saved there. Choose another folder or name.");
+            if (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) throw new GraftException(Phrase.Of("The file couldn’t be saved there. Choose another folder or name."));
             throw;
         }
         finally { foreach (var one in held) one?.Dispose(); }
@@ -221,7 +221,7 @@ public static partial class AccountFile
             aes.Decrypt(nonce, data, tag, plain, About(salt, nonce, Number(root, "version")));
             return StrictJson.Parse(plain);
         }
-        catch (CryptographicException) { throw new GraftException("The password is wrong, or the file is damaged."); }
+        catch (CryptographicException) { throw new GraftException(Phrase.Of("The password is wrong, or the file is damaged.")); }
         finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(plain); }
     }
 
@@ -237,17 +237,17 @@ public static partial class AccountFile
             var real = Files.Real(Path.GetDirectoryName(file)!);
             bool IsUnder(string folder) => Files.Same(real, Files.Real(folder)) || Files.IsInside(real, Files.Real(folder));
             if (IsUnder(switcher))
-                throw new GraftException("This login belongs to Codex Account Switcher. Use Import in OmniGraft’s main window for it, or “omnigraft import codex-switcher --with-logins”.");
+                throw new GraftException(Phrase.Of("This login belongs to Codex Account Switcher. Use Import in OmniGraft’s main window for it, or “omnigraft import codex-switcher --with-logins”."));
             var root = StrictJson.Read(file, LongestFile);
             var isOwn = root.Field("format").Text() == Format;
             // Sign-ins in folders the person added are never looked at, so all that can be told is that they are used there.
             if (!isOwn && (IsUnder(store.Root) || usualHomes.Any(IsUnder) || TokenChoices.Load(store.Root).Places.Any(p => IsUnder(p.Folder))))
-                throw new GraftException("This file is in a folder that OmniGraft or Codex uses itself, so its login may be in use. Choose one you brought from somewhere else.");
+                throw new GraftException(Phrase.Of("This file is in a folder that OmniGraft or Codex uses itself, so its login may be in use. Choose one you brought from somewhere else."));
             var all = store.All();
             if (!isOwn) return [LoginOnly(root, file, all, usualHomes)];
             // 0 when it is no number.
             var version = Number(root, "version");
-            if (version > NewerVersion) throw new GraftException("This file was made by a newer OmniGraft. Update OmniGraft on this PC first.");
+            if (version > NewerVersion) throw new GraftException(Phrase.Of("This file was made by a newer OmniGraft. Update OmniGraft on this PC first."));
             if (version is not (Version or NewerVersion)) throw new FormatException();
             var isSealed = root.Field("data") is not null;
             if (isSealed)
@@ -260,8 +260,8 @@ public static partial class AccountFile
             foreach (var entry in list.EnumerateArray()) offers.Add(One(entry, isSealed, all, offers, usualHomes));
             return offers;
         }
-        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException("This isn’t a file with accounts from OmniGraft, or it is damaged."); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException("The file couldn’t be opened."); }
+        catch (Exception e) when (StrictJson.IsDamage(e)) { throw new GraftException(Phrase.Of("This isn’t a file with accounts from OmniGraft, or it is damaged.")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { throw new GraftException(Phrase.Of("The file couldn’t be opened.")); }
     }
 
     private static AccountOffer One(JsonElement entry, bool isSealed, IReadOnlyList<Account> all, List<AccountOffer> before, IReadOnlyList<string> usualHomes)
@@ -296,9 +296,11 @@ public static partial class AccountFile
             Initials = kind == OfferKind.New ? AccountMarks.Initials(entry.Field("initials").Text()) : null, Colour = kind == OfferKind.New ? AccountMarks.Colour(entry.Field("colour").Text()) : null,
             ReadFrom = app == Provider.Claude ? LimitSource.Known(entry.Field("readFrom").Text()) : null,
             NameFromEmail = entry.Field("nameFromEmail") switch { { ValueKind: JsonValueKind.True } => true, { ValueKind: JsonValueKind.False } => false, _ => null },
-            Remark = twice ? "The same login as another in this file" : kind == OfferKind.Login ? $"{(older is null ? "Puts the login back into" : isGuess ? "Replaces the login that is in" : "Replaces the older copy of this login in")} “{here!.Name}”{(isGuess ? ". Choose it only if you moved that login to the other PC, as one you signed in with here would be lost" : "")}{(shares is null ? "" : $". {shares}")}"
-                : kind == OfferKind.Known && user is null && login is not null ? $"“{here!.Name}” has a login here already, which is kept"
-                : kind == OfferKind.Known ? $"Already here as “{(here ?? user)!.Name}”" : shares ?? "",
+            Remark = twice ? Phrase.Of("The same login as another in this file") : kind == OfferKind.Login ? (older is null ? Phrase.Of($"Puts the login back into “{here!.Name}”")
+                    : isGuess ? Phrase.Of($"Replaces the login that is in “{here!.Name}”") : Phrase.Of($"Replaces the older copy of this login in “{here!.Name}”"))
+                    + (isGuess ? ". " + Phrase.Of("Choose it only if you moved that login to the other PC, as one you signed in with here would be lost") : "") + (shares is null ? "" : $". {shares}")
+                : kind == OfferKind.Known && user is null && login is not null ? Phrase.Of($"“{here!.Name}” has a login here already, which is kept")
+                : kind == OfferKind.Known ? Phrase.Of($"Already here as “{(here ?? user)!.Name}”") : shares ?? "",
             Suggested = kind != OfferKind.Known && shares is null && !isGuess,
         };
     }
@@ -306,7 +308,7 @@ public static partial class AccountFile
     private static AccountOffer LoginOnly(JsonElement root, string file, IReadOnlyList<Account> all, IReadOnlyList<string> usualHomes)
     {
         if (root.ValueKind == JsonValueKind.Array || root.ValueKind == JsonValueKind.Object && root.Field("tokens") is null && root.Field("auth_mode") is null && root.Field("OPENAI_API_KEY") is null)
-            throw new GraftException("OmniGraft reads its own files with accounts and the auth.json of Codex. If this is from another tool, export one account there as auth.json.");
+            throw new GraftException(Phrase.Of("OmniGraft reads its own files with accounts and the auth.json of Codex. If this is from another tool, export one account there as auth.json."));
         var login = CodexLogin.Parse(root);
         var user = login.UserOf(all, usualHomes);
         var shares = user is null ? Sharing(login, all, usualHomes) : null;
@@ -319,14 +321,14 @@ public static partial class AccountFile
             NameFromEmail = SentNames.TellsEmail(whole, login.Email) || SentNames.TellsEmail(word, login.Email),
             App = Provider.ChatGpt, Kind = user is null ? OfferKind.New : OfferKind.Known, Login = user is null ? login : null, HasLogin = user is null, Email = login.Email,
             Name = user?.Name ?? ClaudeGraft.AccountName(word, all.Where(a => a.Provider == Provider.ChatGpt).Select(a => a.Name)),
-            Remark = user is not null ? $"Already here as “{user.Name}”" : shares ?? "", Suggested = user is null && shares is null,
+            Remark = user is not null ? Phrase.Of($"Already here as “{user.Name}”") : shares ?? "", Suggested = user is null && shares is null,
         };
     }
 
     /// Signed in apart, both work. A copy that was renewed since looks the same when it is from an older Codex.
     private static string? Sharing(CodexLogin? login, IEnumerable<Account> all, IReadOnlyList<string> usualHomes) => login?.Allowance is { } allowance
         && all.FirstOrDefault(a => a.Provider == Provider.ChatGpt && (a.HomeDir is { } home ? [home] : usualHomes).Any(h => CodexLogin.AllowanceIn(h) == allowance)) is { } same
-        ? $"The same account as “{same.Name}”: they share one allowance, or it is an older copy of that login" : null;
+        ? Phrase.Of($"The same account as “{same.Name}”: they share one allowance, or it is an older copy of that login") : null;
 
     /// The name as it is, or with a number when it is taken.
     private static string Free(string name, Provider app, IReadOnlyList<Account> all, List<AccountOffer> before)

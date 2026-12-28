@@ -19,14 +19,14 @@ internal static class SoundFile
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             return Look(file);
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return ("It isn’t there any more.", default); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return (Problem.Describe(e, "It can’t be read."), default); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return (Phrase.Of("It isn’t there any more."), default); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return (Problem.Describe(e, Phrase.Of("It can’t be read.")), default); }
     }
 
     internal static (string Problem, TimeSpan Length) Look(Stream file)
     {
-        const string other = "It isn’t a .wav file that Windows can play. Save it as WAV with PCM in another program.";
-        if (file.Length > MostBytes) return ($"It is larger than {MostBytes / 1_000_000} MB.", default);
+        var other = Phrase.Of("It isn’t a .wav file that Windows can play. Save it as WAV with PCM in another program.");
+        if (file.Length > MostBytes) return (Phrase.Of($"It is larger than {MostBytes / 1_000_000} MB."), default);
         using var read = new BinaryReader(file);
         try
         {
@@ -51,7 +51,7 @@ internal static class SoundFile
                     if (perSecond == 0) return (other, default);
                     // The size that it claims can be more than there is.
                     var bytes = Math.Min(size, file.Length - file.Position);
-                    return bytes <= 0 ? ("There is no sound in it.", default) : ("", TimeSpan.FromSeconds((double)bytes / perSecond));
+                    return bytes <= 0 ? (Phrase.Of("There is no sound in it."), default) : ("", TimeSpan.FromSeconds((double)bytes / perSecond));
                 }
                 if (next >= file.Length) return (other, default);
                 file.Position = next;

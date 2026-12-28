@@ -9,8 +9,8 @@
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
       <StackPanel Margin="24,16,24,0">
         <StackPanel x:Name="AppPart" Margin="0,0,0,16">
-          <Label Content="A_pp" Target="{Binding ElementName=AppChoice}" Padding="0,0,0,6" />
-          <ComboBox x:Name="AppChoice" HorizontalAlignment="Stretch" SelectionChanged="AppChanged" AutomationProperties.Name="App" />
+          <Label Content="A_pp" local:Languages.About="a label" Target="{Binding ElementName=AppChoice}" Padding="0,0,0,6" />
+          <ComboBox x:Name="AppChoice" local:Languages.About="a label" HorizontalAlignment="Stretch" SelectionChanged="AppChanged" AutomationProperties.Name="App" />
         </StackPanel>
         <Label x:Name="NameLabel" Content="_Name" Target="{Binding ElementName=NameBox}" Padding="0,0,0,6" />
         <TextBox x:Name="NameBox" MaxLength="40" AutomationProperties.Name="Name"

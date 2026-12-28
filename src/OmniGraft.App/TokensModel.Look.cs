@@ -13,7 +13,7 @@ internal sealed partial class TokensModel
     /// What is known about a limit, but for the counts. Without one, there is no closer look.
     internal Func<Account, string, Task<LimitCase?>>? Story { get; init; }
 
-    public IReadOnlyList<KeyValuePair<string, string>> LookChoices { get; private set; } = [new(NoLimit, "Choose a limit")];
+    public IReadOnlyList<KeyValuePair<string, string>> LookChoices { get; private set; } = [new(NoLimit, Phrase.Of("Choose a limit"))];
     /// Also while the chosen limit has reset and no other runs, as its past is still known.
     public bool HasLooks => Story is not null && (HasReset || lookAt != NoLimit);
     public LimitLook? Look { get; private set; }
@@ -30,12 +30,15 @@ internal sealed partial class TokensModel
     private Task LookAsync() => Looking = LookUpAsync();
 
     private static string LookKey(Account account, string label) => $"{Key(account)}\n{label}";
-    private string LookName(Account account, string label) => $"{Title(account)}, {Wording.Capital(label)}";
+    /// The choice for a limit of the usual account, for the pictures. Null while there is none.
+    internal string? LookKeyOf(Provider app, string label) =>
+        accounts.Where(a => a.Provider == app && a.IsDefault).Select(a => LookKey(a, "")).SelectMany(k => LookChoices.Where(c => c.Key.StartsWith(k, StringComparison.Ordinal) && c.Key[k.Length..].Equals(label, StringComparison.OrdinalIgnoreCase))).FirstOrDefault().Key;
+    private string LookName(Account account, string label) => $"{Title(account)}, {Wording.LimitName(label)}";
 
     /// The limits that run now, as in the list above it, and the chosen one. That leaves the other list at its reset until it is read again, or with the filter, and the choice stays.
     private void ListLooks()
     {
-        List<KeyValuePair<string, string>> choices = [new(NoLimit, "Choose a limit"), .. shownWindows.Select(w => KeyValuePair.Create(LookKey(w.Account, w.Label), LookName(w.Account, w.Label)))
+        List<KeyValuePair<string, string>> choices = [new(NoLimit, Phrase.Of("Choose a limit")), .. shownWindows.Select(w => KeyValuePair.Create(LookKey(w.Account, w.Label), LookName(w.Account, w.Label)))
             .Where(c => c.Key == lookAt || SinceReset.Any(l => l.Name == c.Value)).DistinctBy(c => c.Key)];
         if (choices.All(c => c.Key != lookAt))
         {
@@ -96,11 +99,11 @@ internal sealed partial class TokensModel
             {
                 (LimitCase Case, LimitFacts Facts, PriceTable Prices, DateTimeOffset At)? known = null;
                 try { known = await FactsOfAsync(account, lookAt[LookKey(account, "").Length..]); }
-                catch (Exception e) when (IsUnreadable(e)) { made = new(name) { UsedNote = App.Problem.Describe(e, "The history couldn’t be read.") }; }
+                catch (Exception e) when (IsUnreadable(e)) { made = new(name) { UsedNote = App.Problem.Describe(e, Phrase.Of("The history couldn’t be read.")) }; }
                 if (turn != looks) return;
                 if (known is var (its, found, own, at)) (made, facts) = (LimitLook.Of(name, its, found, IsFiltered, Title, Folder, own.Choices, at), found);
             }
-            made ??= new(name) { UsedNote = "This limit isn’t shown now. It may be hidden in Settings, not be part of the account any more, or not have been read yet." };
+            made ??= new(name) { UsedNote = Phrase.Of("This limit isn’t shown now. It may be hidden in Settings, not be part of the account any more, or not have been read yet.") };
         }
         Facts = facts;
         // The same again would only take the place in it away.

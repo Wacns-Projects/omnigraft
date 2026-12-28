@@ -43,17 +43,17 @@ public static class NoReset
     public static string Why(Account account, SignIn? signIn, DateTimeOffset? read, IReadOnlyList<Limit> limits, DateTimeOffset now, bool wereOver = false, bool isAnothers = false)
     {
         var isNoted = AppParts.LimitsAreHere(account.Provider);
-        return !AppParts.HasLimits(account.Provider) ? "Limits can't be read yet"
-            : account.Paused ? "Usage checks are off"
-            : signIn?.SignedIn == false ? "Not signed in"
+        return !AppParts.HasLimits(account.Provider) ? Phrase.Of("Limits can't be read yet")
+            : account.Paused ? Phrase.Of("Usage checks are off")
+            : signIn?.SignedIn == false ? Phrase.Of("Not signed in")
             // As in Usage.Grok.
-            : isNoted && signIn is { SignedIn: true, Email: null } ? "No limit is shown for a sign-in without an email address"
-            : isAnothers ? "The last reading is of another sign-in"
-            : read is not { } at ? wereOver ? Over : NotRead
-            : limits.Any(l => l.Resets > now) ? "Limits with a known reset are hidden"
-            : wereOver || limits.Any(l => !Figures.StillHolds(l, at, now)) ? Over
-            : limits.Count == 0 ? "No limits known"
-            : "No time given, as before the first use";
+            : isNoted && signIn is { SignedIn: true, Email: null } ? Phrase.Of("No limit is shown for a sign-in without an email address")
+            : isAnothers ? Phrase.Of("The last reading is of another sign-in")
+            : read is not { } at ? wereOver ? Phrase.Of("Reset since the last reading") : Phrase.Of("Not read yet")
+            : limits.Any(l => l.Resets > now) ? Phrase.Of("Limits with a known reset are hidden")
+            : wereOver || limits.Any(l => !Figures.StillHolds(l, at, now)) ? Phrase.Of("Reset since the last reading")
+            : limits.Count == 0 ? Phrase.Of("No limits known")
+            : Phrase.Of("No time given, as before the first use");
     }
 
     /// With these two, a new reading can say more. Whether Grok was used since the last look isn't known, so nothing is said of that.

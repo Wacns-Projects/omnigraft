@@ -39,10 +39,11 @@ internal static class ChatExport
     public static string NameFor(string title)
     {
         var bad = Path.GetInvalidFileNameChars();
-        var name = ChatModel.OneLine(new string(title.Select(c => c == '.' || bad.Contains(c) ? ' ' : c).ToArray()), 60).TrimEnd('…', ' ');
+        var name = ChatModel.OneLine(new string(Phrase.Bare(title).Select(c => c == '.' || bad.Contains(c) ? ' ' : c).ToArray()), 60).TrimEnd('…', ' ');
         return name.Length > 0 ? name : "conversation";
     }
 
+    /// Called in Languages.InEnglish, as a file is English in every language.
     /// Read goes through the record once, in order, because looking up each step by itself would unpack a packed file every time. When that
     /// fails, the rest is written as far as it is known. Hands back whether everything was there.
     public static bool Write(TextWriter to, bool page, string title, IReadOnlyList<string> about, IReadOnlyList<StepRow> rows, Action<Func<ChatStep, byte[]?, bool>> read)
@@ -84,7 +85,7 @@ internal static class ChatExport
             for (; next < rows.Count && (all || missing[next] == 0); next++)
             {
                 var row = rows[next];
-                var whole = row.Texts.Select((t, i) => !t.Step.IsCut ? t.Step.Text : texts.Remove((next, i), out var text) ? text : null).ToList();
+                var whole = row.Texts.Select((t, i) => !t.Step.IsCut ? t.Step.EnglishText : texts.Remove((next, i), out var text) ? text : null).ToList();
                 if (page) WriteSection(to, row, whole, pictures.Remove(next, out var picture) ? picture : null);
                 else
                 {
@@ -97,23 +98,38 @@ internal static class ChatExport
         }
     }
 
-    private const string Gone = "The rest isn’t on the PC any more.", NoPicture = "This picture can’t be shown.";
+    /// What a file says about itself. Called in Languages.InEnglish too.
+    public static List<string> About(Account home, string folder, DateTimeOffset start, DateTimeOffset last, string midway, LeftOut without)
+    {
+        var name = $"{Providers.Label(home.Provider)}: {(home is { IsDefault: true, IsExport: false } ? "Default" : home.Name)}{(home is { IsPlace: true, IsExport: false } ? " (added folder)" : "")}";
+        var when = start.Date == last.Date ? last.ToString("D") : $"{start:D} to {last:D}";
+        var kinds = new[] { (without.Messages, "messages"), (without.Commands, "commands"), (without.Changes, "file changes"), (without.Pictures, "pictures"), (without.Thinking, "thinking"), (without.OtherVersions, "other versions") }.Where(k => k.Item1).Select(k => k.Item2).ToList();
+        return [string.Join(" · ", new[] { name, folder, when }.Where(p => p.Length > 0)),
+            .. midway.Length > 0 ? [midway] : Array.Empty<string>(), .. kinds.Count > 0 ? [$"Left out: {string.Join(", ", kinds)}."] : Array.Empty<string>()];
+    }
+    /// <summary>The kinds of steps that a file doesn't have.</summary>
+    internal readonly record struct LeftOut(bool Messages, bool Commands, bool Changes, bool Pictures, bool Thinking, bool OtherVersions);
+
+    private const string Gone = "The rest isn’t on the PC any more.";
+    /// In the window’s language in a picture of the steps, and in English in a file.
+    private static string NoPicture => Phrase.Of("This picture can’t be shown.");
+    private static string Failed => Phrase.Of("Failed", "a step");
     /// A conversation can be in any language, and OmniGraft doesn't know which.
     private const string Any = "lang=\"\" dir=\"auto\"";
 
-    /// One step as text. A part that is gone keeps its beginning.
+    /// One step as text, to copy it or for a file. A part that is gone keeps its beginning.
     public static string Text(StepRow row, IReadOnlyList<string?> whole) =>
-        string.Join("\n", whole.Select((t, i) => t ?? row.Texts[i].Step.Text + "…")
-            .Prepend(string.Join(", ", new[] { row.Who, row.Time, row.Failed ? "Failed" : "" }.Where(t => t.Length > 0)))).ReplaceLineEndings();
+        string.Join("\n", whole.Select((t, i) => t ?? (Phrase.IsInEnglish ? row.Texts[i].Step.EnglishText : row.Texts[i].Step.Text) + "…")
+            .Prepend(string.Join(", ", new[] { Phrase.Bare(row.Who), row.Time, row.Failed ? Phrase.Bare(Failed) : "" }.Where(t => t.Length > 0)))).ReplaceLineEndings();
 
     private static void WriteSection(TextWriter to, StepRow row, IReadOnlyList<string?> whole, byte[]? picture)
     {
-        to.Write($"<section{(row.IsPrompt ? " class=\"prompt\"" : "")}>\n<h2>{Html(row.Who)}{(row.Time.Length > 0 ? $" <time>{Html(row.Time)}</time>" : "")}{(row.Failed ? " Failed" : "")}</h2>\n");
+        to.Write($"<section{(row.IsPrompt ? " class=\"prompt\"" : "")}>\n<h2>{Html(row.Who)}{(row.Time.Length > 0 ? $" <time>{Html(row.Time)}</time>" : "")}{(row.Failed ? $" {Failed}" : "")}</h2>\n");
         if (row.IsPicture)
             to.Write(picture is not null && TypeOf(picture) is { } type ? $"<img alt=\"{Html(row.Who)}\" src=\"data:{type};base64,{Convert.ToBase64String(picture)}\">\n" : $"<p>{NoPicture}</p>\n");
         for (var i = 0; i < row.Texts.Count; i++)
         {
-            var (text, all) = (row.Texts[i], whole[i] ?? row.Texts[i].Step.Text + "…");
+            var (text, all) = (row.Texts[i], whole[i] ?? row.Texts[i].Step.EnglishText + "…");
             // A line break right after the tag would be left out.
             var pre = $"<pre {Any}{(text.IsCode ? " class=\"code\"" : "")}>\n{Html(all)}</pre>";
             // As in the window, a long one is closed at first.
@@ -144,7 +160,7 @@ internal static class ChatExport
         {
             var head = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = text, Margin = new(0, 12, 0, 2) };
             head.Inlines.Add(new Run(row.Who) { FontWeight = FontWeights.SemiBold });
-            head.Inlines.Add(new Run($"  {row.Time}{(row.Failed ? "  Failed" : "")}") { Foreground = quiet });
+            head.Inlines.Add(new Run($"  {row.Time}{(row.Failed ? $"  {Failed}" : "")}") { Foreground = quiet });
             card.Children.Add(head);
             foreach (var part in row.Texts)
             {

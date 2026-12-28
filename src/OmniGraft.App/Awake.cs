@@ -24,7 +24,7 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
             if (choice == value && value <= 0) return;
             choice = value;
             until = now().AddHours(Math.Max(0, value));
-            Status = value switch { No => "", WhileWorking => "Looking…", _ => UntilThen };
+            Status = value switch { No => "", WhileWorking => Phrase.Of("Looking…"), _ => UntilThen };
             Keep(value > 0);
             Changed();
             save(choice == WhileWorking);
@@ -38,7 +38,7 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
 
     /// Another clock was chosen.
     public void TimesChanged() { if (choice > 0) Status = UntilThen; }
-    private string UntilThen => $"The PC stays awake until {Wording.At(until, now())}.";
+    private string UntilThen => Phrase.Of($"The PC stays awake until {Wording.At(until, now())}.");
 
     /// Has to be called every moment while it is on.
     public async Task LookAsync()
@@ -57,7 +57,7 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
             if (choice != WhileWorking) return;
             var working = found.Count(a => (a.State == AgentState.Working || a.Otherwise == AgentState.Working) && now() - (a.Written ?? a.Since) < Silent);
             Keep(working > 0);
-            if (choice == WhileWorking) Status = working switch { 0 => "No agent is working, so the PC can go to sleep.", 1 => "The PC stays awake while 1 agent works.", _ => $"The PC stays awake while {working} agents work." };
+            if (choice == WhileWorking) Status = working == 0 ? Phrase.Of("No agent is working, so the PC can go to sleep.") : Phrase.Count(working, $"The PC stays awake while 1 agent works.", $"The PC stays awake while {Wording.Plain(working):count} agents work.");
         }
         catch (OperationCanceledException) { }
         // It stays as it is until the next look.
@@ -70,6 +70,6 @@ internal sealed class Awake(IBackend backend, Func<IReadOnlyList<Account>> accou
         if (!on) { request?.Dispose(); request = null; }
         else if (request is null)
             try { request = backend.KeepAwake(); }
-            catch (Exception e) { choice = No; Changed(nameof(Choice)); Status = App.Problem.Describe(e, "Windows didn’t allow it."); }
+            catch (Exception e) { choice = No; Changed(nameof(Choice)); Status = App.Problem.Describe(e, Phrase.Of("Windows didn’t allow it.")); }
     }
 }

@@ -1,12 +1,15 @@
 using System.Windows;
 using System.Windows.Controls;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
 /// <summary>One line that says that the limits below it are those of the demo, in the windows without its strip. In the real OmniGraft, it takes no room.</summary>
 internal sealed class DemoMark : Border
 {
-    public const string Words = "Demo: made-up accounts", Title = "OmniGraft demo", Spoken = "Demo";
+    public static string Words => Phrase.Of("Demo: made-up accounts");
+    public static string Title => Phrase.Of("OmniGraft demo");
+    public static string Spoken => Phrase.Of("Demo");
 
     public DemoMark()
     {

@@ -19,7 +19,7 @@ internal sealed class AppLine(MainModel model, Provider app) : Observable
     public bool Shown { get => model.Shows(app); set => model.Show(app, value); }
     public bool CanGoUp => model.Settings.AppOrder[0] != app;
     public bool CanGoDown => model.Settings.AppOrder[^1] != app;
-    public string ShowSpoken => Phrase.Of($"Show {Providers.Label(app)}");
+    public string ShowSpoken => Phrase.Of($"Show {Providers.Label(app)}", "what is listed");
     public string UpSpoken => Phrase.Of($"Move {Providers.Label(app)} up");
     public string DownSpoken => Phrase.Of($"Move {Providers.Label(app)} down");
     /// The search of Settings finds the line by this.

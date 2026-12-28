@@ -143,7 +143,7 @@ internal sealed partial class MainModel
         {
             backend.KeepWindow(null);
             ForgetInstalling();
-            SetUpdateMessage(Problem.Describe(e, "The update couldn’t be installed."), true);
+            SetUpdateMessage(Problem.Describe(e, Phrase.Of("The update couldn’t be installed.")), true);
             TellQuietFailed(version);
             _ = Asks.StartAgainAsync();
         }
@@ -159,11 +159,11 @@ internal sealed partial class MainModel
     }
 
     private void TellQuietFailed(string version) =>
-        Tell(NoticeKind.Update, $"OmniGraft {version} couldn’t be installed by itself", "It isn’t tried again without you. Open OmniGraft to install it.", keep: true);
+        Tell(NoticeKind.Update, Phrase.Of($"OmniGraft {version} couldn’t be installed by itself"), Phrase.Of("It isn’t tried again without you. Open OmniGraft to install it."), keep: true);
 
     /// At the start after it. Nothing pops up when it worked, but the past notifications have it.
     private void NoteQuietUpdate(string version) =>
-        Remember(new PastNotice(Guid.NewGuid(), now(), NoticeKind.Update, $"OmniGraft was updated to {version}", "It was installed by itself, as you chose in Settings."));
+        Remember(new PastNotice(Guid.NewGuid(), now(), NoticeKind.Update, Phrase.Of($"OmniGraft was updated to {version}"), Phrase.Of("It was installed by itself, as you chose in Settings.")));
 
     /// Whether the settings are on the disk now.
     private bool TrySave()

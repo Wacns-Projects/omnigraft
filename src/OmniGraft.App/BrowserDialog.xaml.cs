@@ -15,12 +15,13 @@ internal partial class BrowserDialog : Window
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
         var site = OwnBrowser.Site(row.Account.Provider).Name;
-        Title = $"Open {site} as {row.Name}";
-        Heading.Text = $"Open {site} in a browser only for “{row.Name}”?";
-        How.Text = $"Your Edge or Chrome opens with a data folder of its own for this account, apart from your usual browser. Sign in there once yourself. The {Providers.Label(row.Account.Provider)} app keeps its own sign-in.";
-        Caution.Text = "The folder then holds a live web sign-in. Whoever can use your Windows account can open the page as this account.";
+        Title = Phrase.Of($"Open {site} as {row.Name}");
+        Heading.Text = Phrase.Of($"Open {site} in a browser only for “{row.Name}”?");
+        How.Text = Phrase.Of($"Your Edge or Chrome opens with a data folder of its own for this account, apart from your usual browser. Sign in there once yourself. The {Providers.Label(row.Account.Provider)} app keeps its own sign-in.");
+        Caution.Text = Phrase.Of("The folder then holds a live web sign-in. Whoever can use your Windows account can open the page as this account.");
         // The focus starts on the button, and a screen reader reads only that.
         AutomationProperties.SetHelpText(Accept, $"{How.Text} {Caution.Text}");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);

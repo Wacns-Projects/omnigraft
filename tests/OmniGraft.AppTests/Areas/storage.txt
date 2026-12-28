@@ -1,0 +1,72 @@
+# Storage, backup and reset, erasing, keys and passwords in conversations, programs that agents left running, copies of conversations.
+StorageModel
+StorageBox
+CachesDialog
+AppCaches
+Backups
+BackupModel
+BackupBox
+BackupFile
+MainModel.Backup
+Backend.Backup
+RestoreDialog
+EraseDialog
+Erase
+Erase.Own
+EraseWork
+BinWatch
+RecycleBin
+RecycleBin.Room
+SecretsModel
+SecretsWindow
+Backend.Secrets
+SecretRules
+SecretRecord
+SecretSearch
+SecretTitles
+HarmlessSecrets
+KeptChats
+LeftModel
+LeftDialog
+LeftPrograms
+LeftPrograms.Proof
+# Names of files and folders, and of values that others wrote.
+no: Shared Dictionary
+no: Code Cache
+no: Cache
+no: Local State
+no: Partitions
+no: erased OmniGraft files
+no: erased omnigraft files
+no: hooks left behind.txt
+no: found damaged.json
+no: docker desktop
+no: mot de passe
+no: Look at {0}
+no: hvs. hvb. hvr.
+no: yyyy-MM-dd HH-mm-ss
+# Names of companies, which are the same in every language.
+no: Anthropic
+no: Hugging Face
+no: Google
+no: Stripe
+no: Slack
+no: Discord
+no: Telegram
+no: Cloudflare
+no: Vercel
+no: Sentry
+no: Microsoft Azure
+# Where a secret was found, as a name in the code. SecretHit.SaysAside has the texts of the window.
+no: helper agent
+no: file beside the conversations
+no: attached file
+no: long output
+no: damaged part
+no: saved with the conversation, but not shown
+# A name for a file, the name of a part of a window, an app, and a name that stands in examples of others.
+no: OmniGraft {0}{1}
+no: Answer
+no: Codex
+no: John Doe
+no: \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.omnigraft-backup|undo\.json|found damaged\.json|taken back\.json|erasing\.json|(more-)?list was missing\.txt|((more-)?(accounts|defaults)|tags|marks) before erasing \d{8}-\d{6}\.json

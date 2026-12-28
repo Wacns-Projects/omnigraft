@@ -132,7 +132,7 @@ public static class Shortcuts
         account.RefuseIfOnlyRead();
         // Windows gives no Desktop inside an Antigravity account, and the current folder would be used instead.
         if (folder.Length == 0)
-            throw new GraftException("Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal.");
+            throw new GraftException(Phrase.Of("Windows didn't say where your desktop is. Create the shortcut from the OmniGraft window or an ordinary terminal."));
         launcherExe = Path.GetFullPath(launcherExe);
         var label = Providers.Label(account.Provider);
         var arguments = ArgumentsFor(account);
@@ -146,14 +146,14 @@ public static class Shortcuts
             link.SetPath(launcherExe);
             link.SetArguments(arguments);
             link.SetWorkingDirectory(Path.GetDirectoryName(launcherExe)!);
-            link.SetDescription($"Opens {label} as {account.Name}");
+            link.SetDescription(Phrase.Bare(Phrase.Of($"Opens {label} as {account.Name}")));
             link.SetIconLocation(icon ?? IconFor(Apps.FindDesktop(account.Provider), launcherExe), 0);
             if (!account.IsDefault) Taskbar.Identify(link, account);
             ((IPersistFile)link).Save(path, true);
         }
         catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException)
         {
-            throw new GraftException($"The shortcut couldn't be saved in {folder}. Check that the folder exists and that you can save files there.");
+            throw new GraftException(Phrase.Of($"The shortcut couldn't be saved in {folder}. Check that the folder exists and that you can save files there."));
         }
         return path;
     }

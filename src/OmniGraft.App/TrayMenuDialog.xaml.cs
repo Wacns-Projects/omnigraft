@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -11,18 +12,18 @@ internal sealed class TrayLine(MainModel model, TrayItem item) : OrderLine
     public override string Label => TrayMenu.Label(item);
     protected override string Spoken => $"“{Label}”";
     public override bool Stays => TrayMenu.Stays(item);
-    public override string StaysText => item == TrayItem.Dictation ? "When needed" : base.StaysText;
+    public override string StaysText => item == TrayItem.Dictation ? Phrase.Of("When needed") : base.StaysText;
     public override bool Shown { get => TrayMenu.Has(model.Settings, item); set => model.ShowTrayItem(item, value); }
     public override string Note => (item, Shown) switch
     {
-        (TrayItem.Dictation, _) => "To cancel it, or to copy its words",
-        (TrayItem.Mini, true) => model.GoToRings is null ? "" : "With “Go to the rings”",
-        (TrayItem.Mini, false) => "Still in Settings, Look" + (model.TrayHasRings ? ". “Go to the rings” stays, as nothing else leads there with the keyboard" : ""),
-        (TrayItem.Names, false) => "Still in Settings, Look",
-        (TrayItem.Accounts, false) => "Still in the window. If the list can’t be read, the menu says so",
-        (TrayItem.Refresh, false) => "Still in the window, above the accounts",
-        (TrayItem.StartWithWindows, false) => "Still in Settings, Windows and updates",
-        (TrayItem.Updates, false) => "The button at the bottom of the window stays. “Restart to update” still comes here when an update is ready",
+        (TrayItem.Dictation, _) => Phrase.Of("To cancel it, or to copy its words"),
+        (TrayItem.Mini, true) => model.GoToRings is null ? "" : Phrase.Of("With “Go to the rings”"),
+        (TrayItem.Mini, false) => model.TrayHasRings ? Phrase.Of("Still in Settings, Look. “Go to the rings” stays, as nothing else leads there with the keyboard") : Phrase.Of("Still in Settings, Look"),
+        (TrayItem.Names, false) => Phrase.Of("Still in Settings, Look"),
+        (TrayItem.Accounts, false) => Phrase.Of("Still in the window. If the list can’t be read, the menu says so"),
+        (TrayItem.Refresh, false) => Phrase.Of("Still in the window, above the accounts"),
+        (TrayItem.StartWithWindows, false) => Phrase.Of("Still in Settings, Windows and updates"),
+        (TrayItem.Updates, false) => Phrase.Of("The button at the bottom of the window stays. “Restart to update” still comes here when an update is ready"),
         _ => "",
     };
     public override bool Move(bool up) => model.MoveTrayItem(item, up);
@@ -43,6 +44,7 @@ internal partial class TrayMenuDialog : Window, IWritesNames
     public TrayMenuDialog(MainModel model)
     {
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 480);
         MaxHeight = SystemParameters.WorkArea.Height;

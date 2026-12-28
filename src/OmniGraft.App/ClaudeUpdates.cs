@@ -221,7 +221,7 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
                 await Task.Run(() => backend.Open(still.Account), stop.Token);
                 begun = true;
             }
-            catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { problem = Problem.Describe(e, $"{row.FullName} couldn’t be opened."); }
+            catch (Exception e) when (e is not (OperationCanceledException or OutOfMemoryException)) { problem = Problem.Describe(e, Phrase.Of($"{row.FullName} couldn’t be opened.")); }
             finally { row.Busy = false; }
         }
         for (var until = now() + OpensWithin; begun && !(await LookAsync() && accounts.All(a => IsOpen(a) || IsHeld(a) || IsWaiting(a))) && now() < until;) await Wait(TimeSpan.FromSeconds(1), stop.Token);
@@ -247,27 +247,27 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
 
     private async Task OpenClosedAsync(IReadOnlyList<Account> accounts, bool byHand)
     {
-        Work($"Opening {Named(accounts)}…");
+        Work(Phrase.Of($"Opening {Named(accounts)}…"));
         problem = "";
         try { await OpenAsync(accounts, byHand); }
         catch (OperationCanceledException) { }
         finally { working = false; }
         var came = closed.Where(IsOpen).ToList();
-        if (accounts.Any(a => !IsOpen(a) && !IsHeld(a) && !IsWaiting(a)) && problem.Length == 0) problem = "It didn’t open. Try again, or open Claude yourself.";
+        if (accounts.Any(a => !IsOpen(a) && !IsHeld(a) && !IsWaiting(a)) && problem.Length == 0) problem = DidntOpen;
         Show(version!, [.. back, .. came], closed.Except(came).ToList(), stray);
     }
 
     public async Task CloseStrayAsync()
     {
         if (working || stray is not { } its) return;
-        Work("Closing your main Claude…");
+        Work(Phrase.Of("Closing your main Claude…"));
         Closes(its.Account);
         var ended = false;
         try { ended = await Task.Run(() => backend.AskToEnd(its.Main)); }
         catch (Exception e) when (e is not OutOfMemoryException) { }
         finally { working = false; }
         if (!ended) StaysOpen(its.Account);
-        problem = ended ? "" : "It is still open. Check its window.";
+        problem = ended ? "" : Phrase.Of("It is still open. Check its window.");
         Show(version!, back, closed, ended ? null : its);
     }
 
@@ -308,13 +308,13 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     private string Say(Version? version, IReadOnlyList<Account> back, IReadOnlyList<Account> closed, ClaudeRun? stray, string problem, IReadOnlyList<Account> kept)
     {
         if (back.Count == 0 && closed.Count == 0 && stray is null) return "";
-        static string Are(IReadOnlyList<Account> accounts) => accounts.Count == 1 ? "is" : "are";
-        var said = back.Count == 0 && closed.Count > 0 ? $"Claude updated itself and closed {Named(closed)}."
-            : $"Claude updated itself to {ClaudeVersions.Short(version!)}."
-                + (back.Count == 0 ? "" : $" {Named(back)} {Are(back)} open again.")
-                + (closed.Count == 0 ? "" : $" {Named(closed)} {Are(closed)} still closed.");
-        return said + (stray is null ? "" : " Your main Claude opened too.")
-            + (kept.Count == 0 ? "" : $" {Named(kept)} {(kept.Count == 1 ? "wasn’t" : "weren’t")} opened, because another Claude with some of the same conversations was open.")
+        var said = back.Count == 0 && closed.Count > 0 ? Phrase.Of($"Claude updated itself and closed {Named(closed)}.")
+            : Phrase.Of($"Claude updated itself to {ClaudeVersions.Short(version!)}.")
+                + (back.Count == 0 ? "" : " " + Phrase.Count(back.Count, $"{Named(back)} is open again.", $"{Named(back)} are open again."))
+                + (closed.Count == 0 ? "" : " " + Phrase.Count(closed.Count, $"{Named(closed)} is still closed.", $"{Named(closed)} are still closed."));
+        return said + (stray is null ? "" : " " + Phrase.Of("Your main Claude opened too."))
+            + (kept.Count == 0 ? "" : " " + Phrase.Count(kept.Count, $"{Named(kept)} wasn’t opened, because another Claude with some of the same conversations was open.",
+                $"{Named(kept)} weren’t opened, because another Claude with some of the same conversations was open."))
             + (problem.Length == 0 ? "" : " " + problem);
     }
 
@@ -323,10 +323,10 @@ internal sealed class ClaudeUpdates(IBackend backend, Func<DateTimeOffset> now, 
     {
         if (text.Length == 0) return;
         problem = HiddenNames.Said(problem, DidntOpen);
-        Text = working ? "One moment…" : version is null ? HiddenNames.Said(text, "") : Say();
+        Text = working ? Phrase.Of("One moment…") : version is null ? HiddenNames.Said(text, "") : Say();
     }
 
-    private const string DidntOpen = "It didn’t open. Try again, or open Claude yourself.";
+    private static string DidntOpen => Phrase.Of("It didn’t open. Try again, or open Claude yourself.");
     private string Named(IReadOnlyList<Account> accounts) => MainModel.Listed(accounts.Select(a => HiddenNames.Name(rowOf(a)?.Account ?? a)).ToList());
 
     /// One with a button stays until it is answered.

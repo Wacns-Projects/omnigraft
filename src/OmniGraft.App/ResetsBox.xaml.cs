@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -23,10 +24,11 @@ internal partial class ResetsBox : UserControl
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Lines.ItemsSource = lines;
         ChooseFile = () =>
         {
-            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "omnigraft-resets.ics", Filter = "Calendar file (*.ics)|*.ics", DefaultExt = ".ics" };
+            var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "omnigraft-resets.ics", Filter = Phrase.Of("Calendar file (*.ics)") + "|*.ics", DefaultExt = ".ics" };
             return dialog.ShowDialog(Window.GetWindow(this)) == true ? dialog.FileName : null;
         };
         foreach (var (name, _) in ResetCalendar.Periods) PeriodChoice.Items.Add(new ListBoxItem { Content = name });
@@ -72,13 +74,13 @@ internal partial class ResetsBox : UserControl
         NoDays.Visibility = If(shown.Count == 0);
 
         var later = all.Where(m => !shown.Contains(m)).OrderBy(m => m.Moment).ToList();
-        LaterText.Text = later.Count == 0 ? "" : $"{SubscriptionText.Count(later.Count, "more date")} after this time, the next on {Wording.Day(later[0].Day, model.Today, Wording.Dates)}.";
+        LaterText.Text = later.Count == 0 ? "" : Phrase.Count(later.Count, $"1 more date after this time, the next on {Wording.Day(later[0].Day, model.Today, Wording.Dates)}.", $"{Numbers.Count(later.Count):count} more dates after this time, the next on {Wording.Day(later[0].Day, model.Today, Wording.Dates)}.");
         LaterText.Visibility = If(later.Count > 0);
         ShortText.Visibility = If(all.Any(m => m.What.Kind == Core.ResetKind.Short));
         var without = model.WithoutReset();
         Put(UnknownList, without, (a, b) => a == b);
         Unknown.Visibility = If(without.Count > 0);
-        PlansProblem.Text = model.SubscriptionsProblem.Length > 0 ? $"Renewals are missing here. {model.SubscriptionsProblem}" : "";
+        PlansProblem.Text = model.SubscriptionsProblem.Length > 0 ? Phrase.Of("Renewals are missing here.") + " " + model.SubscriptionsProblem : "";
         PlansProblem.Visibility = If(PlansProblem.Text.Length > 0);
     }
 

@@ -97,7 +97,7 @@ public static partial class HandOver
         if (StartFolder.Problem(project) is { } problem) throw new GraftException(problem);
         // A link on this PC can lead to another one, where others could read it.
         if (Files.Real(project) is var real && real.StartsWith(@"\\", StringComparison.Ordinal) && StartFolder.Problem(real) is { } elsewhere) throw new GraftException(elsewhere);
-        var (folder, others) = (Path.Combine(project, Folder), new GraftException($"{Path.Combine(project, Folder)} isn’t from OmniGraft, so nothing was written there. Rename it, or choose another folder."));
+        var (folder, others) = (Path.Combine(project, Folder), new GraftException(Phrase.Of($"{Path.Combine(project, Folder)} isn’t from OmniGraft, so nothing was written there. Rename it, or choose another folder.")));
         if (File.Exists(folder)) throw others;
         var ignore = Path.Combine(folder, ".gitignore");
         // Not where a link leads, which the person doesn't see here.

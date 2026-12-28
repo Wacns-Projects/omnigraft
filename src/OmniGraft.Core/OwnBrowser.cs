@@ -17,8 +17,8 @@ public static class OwnBrowser
         Provider.Claude => ("claude.ai", "https://claude.ai/"),
         Provider.ChatGpt => ("chatgpt.com", "https://chatgpt.com/"),
         // Antigravity has no page for its accounts. They are Google Accounts.
-        Provider.Antigravity => ("the Google Account page", "https://myaccount.google.com/"),
-        _ => throw new GraftException($"OmniGraft can’t open a web page as an account of {Providers.Label(provider)} yet."),
+        Provider.Antigravity => (Phrase.Of("the Google Account page"), "https://myaccount.google.com/"),
+        _ => throw new GraftException(Phrase.Of($"OmniGraft can’t open a web page as an account of {Providers.Label(provider)} yet.")),
     };
 
     /// Beside the account's other folders: the home folder is open to the commands of Codex, and the data folder can belong to another tool.
@@ -58,10 +58,10 @@ public static class OwnBrowser
     /// The one the account was opened in before goes first, because the sign-in is there.
     internal static Browser Choose(Account account, IReadOnlyList<Browser> installed, Func<Browser, bool> hasFixedFolder)
     {
-        if (installed.Count == 0) throw new GraftException("This needs Microsoft Edge or Google Chrome, and neither was found on this PC.");
+        if (installed.Count == 0) throw new GraftException(Phrase.Of("This needs Microsoft Edge or Google Chrome, and neither was found on this PC."));
         var usable = installed.Where(b => !hasFixedFolder(b)).ToList();
         return usable.FirstOrDefault(b => Directory.Exists(Path.Combine(FolderOf(account), b.Key))) ?? usable.FirstOrDefault()
-            ?? throw new GraftException($"The policies of this PC give {string.Join(" and ", installed.Select(b => b.Name))} one data folder for everything, so an account can’t have its own.");
+            ?? throw new GraftException(Phrase.Of($"The policies of this PC give {installed.Select(b => b.Name).Aggregate((some, one) => Phrase.Of($"{some} and {one}"))} one data folder for everything, so an account can’t have its own."));
     }
 
     public static LaunchPlan Plan(Account account, Browser browser) => new(browser.Exe,
@@ -73,10 +73,10 @@ public static class OwnBrowser
     internal static string Open(AccountStore store, Account account, IReadOnlyList<Browser> installed, Func<Browser, bool> hasFixedFolder, Action<LaunchPlan> start)
     {
         account.RefuseIfOnlyRead();
-        if (!CanHave(account)) throw new GraftException("The default account has no browser of its own. Use your usual browser for it.");
+        if (!CanHave(account)) throw new GraftException(Phrase.Of("The default account has no browser of its own. Use your usual browser for it."));
         var folder = FolderOf(account);
         // The list can be edited by hand.
-        if (!Files.IsInside(folder, store.Root)) throw new GraftException($"{folder} isn’t in OmniGraft’s folder, so no browser was opened.");
+        if (!Files.IsInside(folder, store.Root)) throw new GraftException(Phrase.Of($"{folder} isn’t in OmniGraft’s folder, so no browser was opened."));
         var browser = Choose(account, installed, hasFixedFolder);
         var opened = false;
         // A removal waits, so that no web sign-in is left where nothing shows it.
@@ -97,11 +97,11 @@ public static class OwnBrowser
             {
                 // No browser has used it, and it would look as if there were a sign-in.
                 if (isNew) Files.DeleteTree(isFirst ? folder : data);
-                if (e is IOException or UnauthorizedAccessException) throw new GraftException($"The browser’s folder couldn’t be made. {e.Message}");
+                if (e is IOException or UnauthorizedAccessException) throw new GraftException(Phrase.Of($"The browser’s folder couldn’t be made. {e.Message}"));
                 throw;
             }
         });
-        return opened ? browser.Name : throw new GraftException($"“{account.Name}” isn’t in the list any more.");
+        return opened ? browser.Name : throw new GraftException(Phrase.Of($"“{account.Name}” isn’t in the list any more."));
     }
 
     /// In a new folder, both browsers try to sign in to Windows with an empty password, to see whether the person has one. Windows counts that as a

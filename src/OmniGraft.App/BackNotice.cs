@@ -30,9 +30,7 @@ internal sealed class BackNotice : IDisposable
     {
         if (model.AlertBack is not { } back || model.HideDetails || model.OpenableAt(back) is not { } row) return false;
         Take(back);
-        var its = pop(TagOf(back), $"""
-            <toast><visual><binding template="ToastGeneric"><text>{Toast.Escape(title)}</text><text>{Toast.Escape(text)}</text></binding></visual><actions><action content="{Toast.Escape(row.PanelAction)}" arguments="{OpenIt}"/></actions>{(sound.Length == 0 ? "" : "<audio silent=\"true\"/>")}</toast>
-            """, answer => onUi(() => _ = AnswerAsync(back, answer)));
+        var its = pop(TagOf(back), $"""<toast><visual><binding template="ToastGeneric"><text>{Toast.Escape(title)}</text><text>{Toast.Escape(text)}</text></binding></visual><actions><action content="{Toast.Escape(row.PanelAction)}" arguments="{OpenIt}"/></actions>{(sound.Length == 0 ? "" : "<audio silent=\"true\"/>")}</toast>""", answer => onUi(() => _ = AnswerAsync(back, answer)));
         if (its is null) return false;
         popped[(back.Whose, back.Group)] = (back, its);
         model.NoteOffer();

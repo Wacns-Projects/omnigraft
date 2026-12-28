@@ -11,7 +11,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
     /// Claude Code deletes when it starts, and the PC may be off for some days before that.
     internal static readonly TimeSpan Soon = TimeSpan.FromDays(10);
     private const long LeaveFree = 1L << 30;
-    public const string OnlyACopy = "The original of this conversation is gone, and this is the copy OmniGraft kept. A copy can be read, but not continued.";
+    public static string OnlyACopy => Phrase.Of("The original of this conversation is gone, and this is the copy OmniGraft kept. A copy can be read, but not continued.");
 
     /// <summary>What a copy is of. Titles are often kept elsewhere by the app, Size is that of the original, and File is where the record is in the copy.</summary>
     private sealed record Entry(string Id, string Title, long Size, string File);
@@ -122,7 +122,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
             try { if (Keep(chat, cancel)) kept++; }
             catch (GraftException e) { problem ??= e; }
         }
-        return problem is null ? kept : throw new GraftException(kept == 0 ? problem.Message : $"{problem.Message} {(kept == 1 ? "1 other copy was" : $"{MessageNumbers.Count(kept)} other copies were")} made.");
+        return problem is null ? kept : throw new GraftException(kept == 0 ? problem.Message : $"{problem.Message} {Phrase.Count(kept, $"1 other copy was made.", $"{MessageNumbers.Count(kept):count} other copies were made.")}");
     }
 
     /// Copies the records of a chat and of its helpers. Returns false for one that can't be kept, or that nothing is left of.
@@ -141,7 +141,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
                 var size = new FileInfo(chat.File).Length;
                 var files = Belonging(chat, cancel).Where(f => Files.IsInside(f, home)).Distinct(StringComparer.OrdinalIgnoreCase).Select(f => new FileInfo(f)).Where(f => f.Exists).ToList();
                 // The PC needs some room more than an old conversation does.
-                if (!Files.HasRoom(root, files.Sum(f => f.Length) + LeaveFree)) throw new GraftException("There is too little room on the disk to keep a copy.");
+                if (!Files.HasRoom(root, files.Sum(f => f.Length) + LeaveFree)) throw new GraftException(Phrase.Of("There is too little room on the disk to keep a copy."));
                 var place = Path.GetDirectoryName(folder)!;
                 if (!Directory.Exists(place))
                 {
@@ -163,7 +163,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
                 finally { Repair(place); }
                 return true;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { throw new GraftException($"The copy couldn't be made. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { throw new GraftException($"{Phrase.Of("The copy couldn't be made.")} {e.Message}"); }
             finally { try { Files.DeleteTree(made); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
         }
     }
@@ -204,7 +204,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
         lock (gate)
         {
             try { if (FolderOf(chat) is var folder && Directory.Exists(folder)) Recycle(folder); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { throw new GraftException($"The copy couldn't be deleted. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { throw new GraftException($"{Phrase.Of("The copy couldn't be deleted.")} {e.Message}"); }
         }
     }
 
@@ -253,7 +253,7 @@ public sealed class KeptChats(string root, Action<string>? recycle = null)
         lock (gate)
         {
             try { Files.Retry(() => { Files.DeleteTree(FolderOf(account)); return true; }); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"The account is removed, but copies of its conversations are left in {FolderOf(account)}. Delete that folder yourself. {e.Message}"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{Phrase.Of($"The account is removed, but copies of its conversations are left in {FolderOf(account)}. Delete that folder yourself.")} {e.Message}"); }
         }
     }
 

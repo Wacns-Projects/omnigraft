@@ -58,8 +58,8 @@
         <DataTemplate>
           <local:SettingLine Text="{Binding Name}" Note="{Binding Text}">
             <WrapPanel>
-              <Button Content="Open folder" Click="OpenLeft" Margin="0,2,8,2" AutomationProperties.Name="{Binding OpenSpoken}" />
-              <Button Content="Delete…" Click="DeleteLeft" Margin="0,2" IsEnabled="{Binding IsFree}" AutomationProperties.Name="{Binding DeleteSpoken}" AutomationProperties.HelpText="{Binding Waits}" />
+              <Button Content="{local:Said Open folder}" Click="OpenLeft" Margin="0,2,8,2" AutomationProperties.Name="{Binding OpenSpoken}" />
+              <Button Content="{local:Said Delete…}" Click="DeleteLeft" Margin="0,2" IsEnabled="{Binding IsFree}" AutomationProperties.Name="{Binding DeleteSpoken}" AutomationProperties.HelpText="{Binding Waits}" />
             </WrapPanel>
             <local:SettingLine.Below>
               <TextBlock x:Name="LineAnswer" Text="{Binding Answer}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Answer, Converter={StaticResource HasText}}" />

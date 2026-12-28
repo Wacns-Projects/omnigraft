@@ -12,7 +12,11 @@ internal partial class AccountPane : UserControl
     private AccountRow? row;
     private string shown = "";
 
-    public AccountPane() => InitializeComponent();
+    public AccountPane()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     public event Action? Leave;
     public event RoutedEventHandler? Opens;
@@ -38,9 +42,9 @@ internal partial class AccountPane : UserControl
         if (text == shown) return;
         shown = text;
         var held = Window.GetWindow(this) is { } host && FocusManager.GetFocusedElement(host) is Button { DataContext: ActionLine line } button && IsAncestorOf(button) ? line.Action : null;
-        LimitLines.ItemsSource = groups.FirstOrDefault(g => g.Name == "Limits")?.Lines;
-        AccountLines.ItemsSource = groups.FirstOrDefault(g => g.Name == "Account")?.Lines;
-        Others.ItemsSource = groups.Where(g => g.Name is not ("Limits" or "Account")).ToList();
+        LimitLines.ItemsSource = groups.FirstOrDefault(g => g.Key == SeveralWork.Limits)?.Lines;
+        AccountLines.ItemsSource = groups.FirstOrDefault(g => g.Key == SeveralWork.Account)?.Lines;
+        Others.ItemsSource = groups.Where(g => g.Key is not (SeveralWork.Limits or SeveralWork.Account)).ToList();
         if (held is null) return;
         // The button is made anew, or is gone, such as Quit after it was used.
         UpdateLayout();

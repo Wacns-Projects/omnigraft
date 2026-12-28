@@ -62,7 +62,7 @@
                   <TextBlock Text="{Binding When, Mode=OneTime}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0" AutomationProperties.HeadingLevel="Level3" Visibility="{Binding When, Converter={StaticResource HasText}}" />
                   <TextBox x:Name="TextBox" Text="{Binding Text, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Text, ElementName=TextHelp}" />
                   <WrapPanel Margin="0,6,0,0">
-                    <Button x:Name="CopyButton" Content="Copy" Click="CopyText" MinWidth="80" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopySpoken}" />
+                    <Button x:Name="CopyButton" Content="{local:Said Copy}" Click="CopyText" MinWidth="80" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopySpoken}" />
                     <TextBlock x:Name="CopyAnswer" Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
                   </WrapPanel>
                 </StackPanel>

@@ -15,14 +15,15 @@ internal partial class DetailsDialog : Window
     private bool isReading;
     /// As the person saw it, so that only what they changed is saved. The marks may not have been read.
     private Account shown;
-    private const string NoColour = "None";
+
 
     public DetailsDialog(Window? owner, MainModel model, AccountRow row)
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
-        Title = "Details of " + row.FullName;
+        Title = Phrase.Of($"Details of {row.FullName}");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(420 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -31,8 +32,9 @@ internal partial class DetailsDialog : Window
         Fill(saved);
         Lock(true);
         NoteBox.Text = row.Account.Note ?? "";
-        ColourChoice.ItemsSource = AccountMarks.Colours.Prepend(NoColour).ToList();
-        ColourChoice.SelectedItem = row.Account.Colour ?? NoColour;
+        ColourChoice.SelectedValuePath = nameof(Choice<string>.Key);
+        ColourChoice.ItemsSource = AccountMark.Colours.Prepend(new("", Phrase.Of("None", "a colour"))).ToList();
+        ColourChoice.SelectedValue = row.Account.Colour ?? "";
         InitialsBox.Text = row.Account.Initials ?? "";
         ShowMark();
         ChecksUsage.IsChecked = !row.Account.Paused;
@@ -49,7 +51,7 @@ internal partial class DetailsDialog : Window
     private bool HasChanges => !Accept.IsEnabled || !Typed.SequenceEqual(saved) || NoteBox.Text != (shown.Note ?? "") || InitialsBox.Text != (shown.Initials ?? "") || Colour != shown.Colour
         || ChecksUsage.IsChecked == shown.Paused || SourceChoice.SelectedValue as string != (LimitSource.Known(shown.ReadFrom) ?? "");
 
-    private string? Colour => AccountMarks.Colour(ColourChoice.SelectedItem as string);
+    private string? Colour => AccountMarks.Colour(ColourChoice.SelectedValue as string);
     private void ShowMark(object sender, RoutedEventArgs e) => ShowMark();
     private void ShowMark() => Preview.DataContext = new { row.Provider, Letter = AccountMark.LetterOf(row.Account with { Initials = AccountMarks.Initials(InitialsBox.Text) }), Colour };
 
@@ -82,7 +84,7 @@ internal partial class DetailsDialog : Window
         catch (Exception e)
         {
             Lock(true);
-            var text = OmniGraft.App.Problem.Describe(e, "Tags can’t be changed now, as they couldn’t be read. Everything else here can be saved.");
+            var text = OmniGraft.App.Problem.Describe(e, Phrase.Of("Tags can’t be changed now, as they couldn’t be read. Everything else here can be saved."));
             if (TagsProblem.IsVisible && TagsProblem.Text == text) return;
             (TagsProblem.Text, TagsProblem.Visibility) = (text, Visibility.Visible);
             // Nothing can be added, and nothing typed there.
@@ -97,14 +99,14 @@ internal partial class DetailsDialog : Window
     private void ShowKnown(object sender, RoutedEventArgs e) => ShowKnown();
     private void ShowKnown()
     {
-        Known.ItemsSource = model.TagNames.Except(Typed, AccountTags.Same).Take(12).ToList();
+        Known.ItemsSource = model.TagNames.Except(Typed, AccountTags.Same).Take(12).Select(t => new KnownTag(t)).ToList();
         Known.Visibility = Known.HasItems && TagsProblem.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void AddKnown(object sender, RoutedEventArgs e)
     {
         // Filled anew, so that each stays the tag it is, also one with a comma in it.
-        Fill([.. Typed, (string)((FrameworkElement)sender).DataContext]);
+        Fill([.. Typed, ((KnownTag)((FrameworkElement)sender).DataContext).Tag]);
         // The button is gone.
         TagsBox.Focus();
     }
@@ -125,7 +127,7 @@ internal partial class DetailsDialog : Window
             shown = shown with { Note = row.Account.Note, Paused = row.Account.Paused, ReadFrom = row.Account.ReadFrom };
             if (!same) Fill(saved = row.Account.Tags);
             // Last, as a changed note says that nothing was saved.
-            problem = await model.MarkAsync(row, AccountMarks.Initials(InitialsBox.Text) == shown.Initials ? null : InitialsBox.Text, Colour == shown.Colour ? null : Colour ?? "") is { } marks ? "Everything else here is saved. " + marks : null;
+            problem = await model.MarkAsync(row, AccountMarks.Initials(InitialsBox.Text) == shown.Initials ? null : InitialsBox.Text, Colour == shown.Colour ? null : Colour ?? "") is { } marks ? $"{Phrase.Of("Everything else here is saved.")} {marks}" : null;
         }
         Accept.IsEnabled = true;
         if (problem is null) { Close(); return; }

@@ -22,7 +22,7 @@ internal sealed partial class AccountRow
     /// Each app can have a “Default” or a “work”, so the app is named where neither a heading nor the name does.
     public string PanelApp => isCompactInPanel ? "" : AppInPanel;
     /// Under the name. When there is only room for one line, the button says whether it is open, and the app stands here too.
-    public string PanelBrief => !isCompactInPanel ? Brief : string.Join(", ", new[] { AppInPanel, signIn is { SignedIn: false } ? Identity : "" }.Where(t => t.Length > 0));
+    public string PanelBrief => !isCompactInPanel ? Brief : string.Join(Phrase.Comma, new[] { AppInPanel, signIn is { SignedIn: false } ? Identity : "" }.Where(t => t.Length > 0));
     /// Below the first one. A low one always is, also one for a single kind of work, which no badge tells of.
     public IReadOnlyList<LimitRow> PanelListed => isCompactInPanel ? [.. PanelOthers.Where(l => l.IsLow)] : PanelOthers;
     /// Under the mouse and for a screen reader, where there is only room for one limit.

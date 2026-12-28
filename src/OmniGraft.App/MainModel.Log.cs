@@ -13,9 +13,9 @@ internal sealed partial class MainModel
 {
     public HealthModel Health { get; private set; } = null!;
 
-    public static IReadOnlyList<LogChoice> LogChoices { get; } =
+    public static IReadOnlyList<LogChoice> LogChoices =>
     [
-        new(LogDetail.Off, "Nothing"), new(LogDetail.Problems, "Problems"), new(LogDetail.Actions, "Problems and actions"), new(LogDetail.Everything, "Also every usage check"),
+        new(LogDetail.Off, Phrase.Of("Nothing", "what goes into the log")), new(LogDetail.Problems, Phrase.Of("Problems")), new(LogDetail.Actions, Phrase.Of("Problems and actions")), new(LogDetail.Everything, Phrase.Of("Also every usage check")),
     ];
 
     public LogDetail LogDetail { get => Settings.LogDetail; set => Choose(() => Settings.ChooseLog(value)); }
@@ -40,7 +40,7 @@ internal sealed partial class MainModel
     public async Task<string> ShowLogFolderAsync()
     {
         try { await Task.Run(backend.ShowLogFolder); return ""; }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, "The log couldn’t be shown."); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Problem.Describe(e, Phrase.Of("The log couldn’t be shown.")); }
     }
 
     internal const int LinesToShare = 20;

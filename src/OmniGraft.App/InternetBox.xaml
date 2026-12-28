@@ -17,7 +17,7 @@
       <Button x:Name="OwnButton" Content="{Binding ProxyButton, Mode=OneWay}" Click="ChangeProxy" MinWidth="96" AutomationProperties.Name="Address, exceptions and password of your own proxy" />
     </local:SettingLine>
     <local:SettingLine x:Name="TestLine" Text="Test the connection" Note="{Binding TestNote, Mode=OneWay}" IsEnabled="{Binding CanTest, Mode=OneWay}" Words="check internet works reach">
-      <Button x:Name="TestButton" Content="Test" Click="Test" MinWidth="96" AutomationProperties.Name="Test the connection" />
+      <Button x:Name="TestButton" Content="Test" local:Languages.About="a button" Click="Test" MinWidth="96" AutomationProperties.Name="Test the connection" />
       <local:SettingLine.Below>
         <DockPanel Margin="0,8,0,4" Visibility="{Binding ConnectionState, Mode=OneWay, Converter={StaticResource HasText}}">
           <TextBlock DockPanel.Dock="Left" Text="{Binding ConnectionSign, Mode=OneWay}" Style="{StaticResource Glyph}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14"

@@ -94,10 +94,10 @@ public static class ClaudeUpdate
         XElement entry;
         try { entry = XElement.Parse(xml); }
         catch (XmlException) { return null; }
-        string? Data(string name) => entry.Descendants().FirstOrDefault(e => e.Name.LocalName == "Data" && (string?)e.Attribute("Name") == name)?.Value;
+        string? Data(string name) => entry.Descendants().FirstOrDefault(e => e.Name.LocalName == nameof(Data) && (string?)e.Attribute(nameof(e.Name)) == name)?.Value;
         const int register = 20, closesTheApp = 1;
         return entry.Descendants().FirstOrDefault(e => e.Name.LocalName == "EventID")?.Value == "603"
-            && Data("Path") is { } family && Apps.ClaudeFamilies.Contains(family, StringComparer.OrdinalIgnoreCase)
+            && Data(nameof(Path)) is { } family && Apps.ClaudeFamilies.Contains(family, StringComparer.OrdinalIgnoreCase)
             && int.TryParse(Data("DeploymentOperation"), NumberStyles.None, CultureInfo.InvariantCulture, out var operation) && operation == register
             && long.TryParse(Data("Flags"), NumberStyles.None, CultureInfo.InvariantCulture, out var flags) && (flags & closesTheApp) != 0
             && DateTimeOffset.TryParse((string?)entry.Descendants().FirstOrDefault(e => e.Name.LocalName == "TimeCreated")?.Attribute("SystemTime"),

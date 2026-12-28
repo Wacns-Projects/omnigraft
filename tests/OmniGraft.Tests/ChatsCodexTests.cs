@@ -6,6 +6,7 @@ using Xunit;
 
 namespace OmniGraft.Tests;
 
+[Collection("Language")]
 public sealed class ChatsCodexTests : IDisposable
 {
     private const string Shop = @"C:\work\shop";
@@ -567,6 +568,25 @@ public sealed class ChatsCodexTests : IDisposable
         ChatFiles.CountHelpers([helper], (_, its) => use = its, default);
         Assert.Equal(45, use!.Tokens);
         Assert.Empty(ChatFiles.Helpers(chat, [Id(1), Id(9), "x"], default));
+    }
+
+    [Fact]
+    public void WhatOmniGraftAddsIsInTheLanguageAndInEnglishForAFile()
+    {
+        Phrase.Book = PhraseBook.Made("he", true, t => "~" + t);
+        try
+        {
+            var steps = Steps(
+                Item("FileChange", ("status", "completed"), ("changes", new Dictionary<string, object> { [@"C:\a.cs"] = new { type = "update", unified_diff = "-a\n+b\n", move_path = @"C:\b.cs" } })),
+                Event("turn_aborted"));
+            // Copied and searched as it stands, so no hidden marks are in it.
+            Assert.Equal(("~Moved to C:\\b.cs\n-a\n+b\n", "Moved to C:\\b.cs\n-a\n+b\n"), (steps[0].Text, steps[0].EnglishText));
+            Assert.StartsWith("~Interrupted", steps[1].Name);
+            Assert.Equal("Interrupted", steps[1].EnglishName);
+            // Not only for the first one.
+            Assert.Equal("~Name", Phrase.Of("Name"));
+        }
+        finally { Phrase.Book = null; }
     }
 
     [Fact]

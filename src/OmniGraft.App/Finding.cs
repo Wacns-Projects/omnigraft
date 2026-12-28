@@ -3,6 +3,7 @@ using System.Text;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -19,7 +20,7 @@ internal sealed record FoundLine(string Icon, string Name, string Place, Action 
     public bool IsAnywhere { get; init; }
     /// What is about something that can be gone or changed meanwhile looks again before it is done. Says what is wrong, or nothing.
     public Func<Task<string>>? Look { get; init; }
-    public string Spoken => string.Join(", ", new[] { Name, Place.Replace(" › ", ", "), Why, Keys }.Where(t => t.Length > 0));
+    public string Spoken => string.Join(Phrase.Comma, new[] { Name, Place.Replace(" › ", Phrase.Comma), Why, Keys }.Where(t => t.Length > 0));
     public override string ToString() => Spoken;
 }
 

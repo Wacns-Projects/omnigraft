@@ -162,7 +162,7 @@ public static class Launcher
         account.RefuseIfOnlyRead();
         if (account.IsPersonsFolder && !Directory.Exists(account.HomeDir)) { var gone = account.HomeDir!; throw new GraftException(Phrase.Of($"{gone} is missing. You made this folder yourself, so OmniGraft doesn’t make it anew. Put it back, or remove the account from the list.")); }
         if (account.Imported && !Directory.Exists(account.DataDir))
-            throw new GraftException($"{account.DataDir} is missing. It belongs to the tool it was imported from.");
+            throw new GraftException(Phrase.Of($"{account.DataDir} is missing. It belongs to the tool it was imported from."));
         Directory.CreateDirectory(account.DataDir!);
         Directory.CreateDirectory(account.HomeDir!);
         if (account.Provider != Provider.Antigravity) return;
@@ -253,8 +253,8 @@ public static class Launcher
 
     internal static Process Start(ProcessStartInfo start)
     {
-        try { return Process.Start(start) ?? throw new GraftException($"{Path.GetFileName(start.FileName)} didn't start."); }
-        catch (Win32Exception e) { throw new GraftException($"{Path.GetFileName(start.FileName)} didn't start: {Files.Reason(e)}"); }
+        try { return Process.Start(start) ?? throw new GraftException(Phrase.Of($"{Path.GetFileName(start.FileName)} didn't start.")); }
+        catch (Win32Exception e) { throw new GraftException(Phrase.Of($"{Path.GetFileName(start.FileName)} didn't start: {Files.Reason(e)}")); }
     }
 
     /// Runs the vendor's command in this console and returns its exit code. With what the person chose for the account, where that is meant.
@@ -308,14 +308,17 @@ public static class Launcher
     {
         // Its own folder is set anew in any case.
         if (KimiGrok.LeftOut(account, NamesHere()).Where(n => !n.Equals(AppParts.HomeVariable(account.Provider), StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } left)
-            say($"{string.Join(", ", left)} {(left.Count == 1 ? "is" : "are")} set on this PC and {(left.Count == 1 ? "was" : "were")} left out, because {(left.Count == 1 ? "it" : "they")} can change whose account is used.");
+            {
+            var names = string.Join(Phrase.Comma, left);
+            say(Phrase.Count(left.Count, $"{names} is set on this PC and was left out, because it can change whose account is used.", $"{names} are set on this PC and were left out, because they can change whose account is used."));
+        }
         if (chosen is null || !AccountStarts.Fits(account.Provider, args)) return CliPlan(account, exe, ForTerminal(account, args));
         var start = chosen.Load(account);
         var plan = CliPlan(account, exe, ForTerminal(account, AccountStarts.Together(account.Provider, args, start)));
         var environment = new Dictionary<string, string?>(plan.Environment, StringComparer.OrdinalIgnoreCase);
         foreach (var (name, value) in start.Variables)
             if (StartVariables.Problem(name, account.Provider) is null) environment[name] = value;
-            else say($"{name} was left out, because it can change whose account is used.");
+            else say(Phrase.Of($"{name} was left out, because it can change whose account is used."));
         return plan with { Environment = environment };
     }
 

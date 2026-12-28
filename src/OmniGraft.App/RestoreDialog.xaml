@@ -43,8 +43,8 @@
           </ItemsControl>
         </StackPanel>
         <StackPanel x:Name="AccountsPart" Margin="0,24,0,0" Visibility="Collapsed">
-          <TextBlock x:Name="AccountsTitle" Text="Accounts" FontWeight="SemiBold" Visibility="Collapsed" />
-          <CheckBox x:Name="AccountsBox" Content="Accounts" FontWeight="SemiBold" Checked="AccountsTicked" Unchecked="AccountsTicked" AutomationProperties.HelpText="{Binding Text, ElementName=AccountsNote}" />
+          <TextBlock x:Name="AccountsTitle" Text="Accounts" local:Languages.About="what a restore changes" FontWeight="SemiBold" Visibility="Collapsed" />
+          <CheckBox x:Name="AccountsBox" Content="Accounts" local:Languages.About="what a restore changes" FontWeight="SemiBold" Checked="AccountsTicked" Unchecked="AccountsTicked" AutomationProperties.HelpText="{Binding Text, ElementName=AccountsNote}" />
           <TextBlock x:Name="AccountsNote" Style="{StaticResource Quiet}" />
           <ItemsControl x:Name="AccountsList" Focusable="False">
             <ItemsControl.ItemTemplate>

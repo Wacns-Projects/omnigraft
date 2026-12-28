@@ -11,14 +11,29 @@ using OmniGraft.Core;
 namespace OmniGraft.App;
 
 /// <summary>A text to copy, with what came of it.</summary>
-internal sealed class StatusLineBlock(string when, string text, string what) : Observable
+/// <param name="spoken">What it is, for a screen reader, and what the button beside it does.</param>
+internal sealed class StatusLineBlock(string when, string text, string spoken, string copySpoken) : Observable
 {
     private string answer = "";
     public string When => when;
     public string Text => text;
-    private string For => when.Length == 0 ? "" : $", {char.ToLowerInvariant(when[0])}{when[1..]}";
-    public string Spoken => what + For;
-    public string CopySpoken => $"Copy {char.ToLowerInvariant(what[0])}{what[1..]}{For}";
+    public string Spoken => spoken;
+    public string CopySpoken => copySpoken;
+
+    /// <param name="isFirst">The first of two is for what was found on this PC.</param>
+    public static StatusLineBlock Of(StatusLineText its, bool isFirst)
+    {
+        if (its.Shell == StatusLineShell.Any) return new("", its.Text, Phrase.Of("The lines for the settings"), Phrase.Of("Copy the lines for the settings"));
+        var (when, within) = (its.Shell, isFirst) switch
+        {
+            (StatusLineShell.PowerShell, true) => (Phrase.Of("Without Git for Windows (not found on this PC)"), Phrase.Of("without Git for Windows (not found on this PC)", "inside a sentence")),
+            (StatusLineShell.PowerShell, false) => (Phrase.Of("Without Git for Windows"), Phrase.Of("without Git for Windows", "inside a sentence")),
+            (_, true) => (Phrase.Of("With Git for Windows installed (found on this PC)"), Phrase.Of("with Git for Windows installed (found on this PC)", "inside a sentence")),
+            _ => (Phrase.Of("With Git for Windows installed"), Phrase.Of("with Git for Windows installed", "inside a sentence")),
+        };
+        return new(when, its.Text, Phrase.Of($"The lines for the settings, {within}"), Phrase.Of($"Copy the lines for the settings, {within}"));
+    }
+
     public string Answer { get => answer; set => Set(ref answer, value); }
 }
 
@@ -38,8 +53,9 @@ internal partial class StatusLineDialog : Window
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
-        Title = "Status line of " + row.FullName;
+        Title = Phrase.Of($"Status line of {row.FullName}");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(580 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -47,7 +63,7 @@ internal partial class StatusLineDialog : Window
         SizeChanged += (_, _) => OnScreen.Keep(this);
         Closed += (_, _) => isClosed = true;
         if (row.Account.Provider == Provider.ChatGpt) { ShowCodex(); Loaded += (_, _) => CloseButton.Focus(); return; }
-        Intro.Text = $"{App} can show your limits, how long they last and what the session would cost through the API at the bottom of its terminal.";
+        Intro.Text = Phrase.Of($"{App} can show your limits, how long they last and what the session would cost through the API at the bottom of its terminal.");
         Loaded += async (_, _) => { CloseButton.Focus(); await LookAsync(); };
         // The person comes back from the editor.
         Activated += async (_, _) => { if (hasLooked) await LookAsync(); };
@@ -75,7 +91,7 @@ internal partial class StatusLineDialog : Window
             if (isClosed) return;
             // The next look has to show everything again.
             shown = null;
-            State.Text = Problem.Describe(e, "OmniGraft couldn’t look at the settings.");
+            State.Text = Problem.Describe(e, Phrase.Of("OmniGraft couldn’t look at the settings."));
             Say(More, "");
             Announce(State);
         }
@@ -92,42 +108,42 @@ internal partial class StatusLineDialog : Window
         var isPossible = setup.Texts.Count > 0;
         Example.Text = setup.Example;
         ExamplePart.Visibility = Visibility.Visible;
-        State.Text = !isPossible && !isDone ? "Not possible while OmniGraft is in a folder of the network with a space or an unusual sign in its path. The shell that agy uses can’t go there." : setup.State switch
+        State.Text = !isPossible && !isDone ? Phrase.Of("Not possible while OmniGraft is in a folder of the network with a space or an unusual sign in its path. The shell that agy uses can’t go there.") : setup.State switch
         {
-            StatusLineState.Ours => "It is set up for this account.",
-            StatusLineState.Moved => "This account has OmniGraft’s status line, but not the one of this OmniGraft.",
-            StatusLineState.Other => "This account has another status line. There can be only one.",
-            StatusLineState.Unreadable => "OmniGraft can’t read this account’s settings, so look yourself whether “statusLine” is there already.",
-            _ => "Not set up for this account yet.",
+            StatusLineState.Ours => Phrase.Of("It is set up for this account."),
+            StatusLineState.Moved => Phrase.Of("This account has OmniGraft’s status line, but not the one of this OmniGraft."),
+            StatusLineState.Other => Phrase.Of("This account has another status line. There can be only one."),
+            StatusLineState.Unreadable => Phrase.Of("OmniGraft can’t read this account’s settings, so look yourself whether “statusLine” is there already."),
+            _ => Phrase.Of("Not set up for this account yet."),
         };
         Say(More, string.Join(" ", new[]
         {
-            setup.State == StatusLineState.Other ? "If you want to go back to it later, keep a copy of its lines." : "",
-            isDone && setup.Texts.Count > 1 ? "If the line stays empty, try the other lines below." : "", setup.Blocked ?? "",
+            setup.State == StatusLineState.Other ? Phrase.Of("If you want to go back to it later, keep a copy of its lines.") : "",
+            isDone && setup.Texts.Count > 1 ? Phrase.Of("If the line stays empty, try the other lines below.") : "", setup.Blocked ?? "",
         }.Where(t => t.Length > 0)));
 
         FilePart.Visibility = isPossible || isDone ? Visibility.Visible : Visibility.Collapsed;
-        FileHeading.Text = isDone ? "Where it is" : "1. Open the settings file";
-        Say(FileHelp, isDone ? "To take it out, delete “statusLine” with all its lines from this file. Do that before you remove OmniGraft." : setup.State == StatusLineState.NoFile
-            ? "It isn’t there yet. Make a text file with this name in this folder. It must end in .json, not in .txt." : "Notepad or any other text editor will do.");
+        FileHeading.Text = isDone ? Phrase.Of("Where it is") : Phrase.Of("1. Open the settings file");
+        Say(FileHelp, isDone ? Phrase.Of("To take it out, delete “statusLine” with all its lines from this file. Do that before you remove OmniGraft.") : setup.State == StatusLineState.NoFile
+            ? Phrase.Of("It isn’t there yet. Make a text file with this name in this folder. It must end in .json, not in .txt.") : Phrase.Of("Notepad or any other text editor will do."));
         FileBox.Text = setup.File;
 
         TextPart.Visibility = isPossible && (!isDone || setup.Texts.Count > 1) ? Visibility.Visible : Visibility.Collapsed;
-        TextHeading.Text = isDone ? "The lines" : "2. Paste these lines";
+        TextHeading.Text = isDone ? Phrase.Of("The lines") : Phrase.Of("2. Paste these lines");
         TextHelp.Text = (setup.State switch
         {
-            StatusLineState.NoFile => "They are the whole file.",
-            StatusLineState.Blank => "They replace everything in the file, which has no settings yet.",
-            StatusLineState.None => "They go right after the first { of the file. Keep the comma at the end.",
-            StatusLineState.Unreadable => "They go between the first { and the last } of the file. Put a comma between them and what is before or after. If “statusLine” is there already, replace it and everything up to the } that closes it.",
-            _ => "They replace “statusLine” and everything up to the } that closes it. Leave a comma after it as it is.",
-        }) + (setup.Texts.Count > 1 ? " Claude Code uses another shell when Git for Windows is installed, so copy only those that fit this PC." : "");
-        Texts.ItemsSource = setup.Texts.Select((t, i) => new StatusLineBlock(t.When.Length == 0 ? "" : t.When + (i == 0 ? t.When.StartsWith("Without", StringComparison.Ordinal) ? " (not found on this PC)" : " (found on this PC)" : ""), t.Text, "The lines for the settings")).ToList();
+            StatusLineState.NoFile => Phrase.Of("They are the whole file."),
+            StatusLineState.Blank => Phrase.Of("They replace everything in the file, which has no settings yet."),
+            StatusLineState.None => Phrase.Of("They go right after the first { of the file. Keep the comma at the end."),
+            StatusLineState.Unreadable => Phrase.Of("They go between the first { and the last } of the file. Put a comma between them and what is before or after. If “statusLine” is there already, replace it and everything up to the } that closes it."),
+            _ => Phrase.Of("They replace “statusLine” and everything up to the } that closes it. Leave a comma after it as it is."),
+        }) + (setup.Texts.Count > 1 ? " " + Phrase.Of("Claude Code uses another shell when Git for Windows is installed, so copy only those that fit this PC.") : "");
+        Texts.ItemsSource = setup.Texts.Select((t, i) => StatusLineBlock.Of(t, isFirst: i == 0)).ToList();
 
         LastPart.Visibility = isPossible && !isDone ? Visibility.Visible : Visibility.Collapsed;
-        LastHeading.Text = "3. Save the file";
-        LastHelp.Text = setup.App == Provider.Claude ? "Claude Code shows the line by itself, in folders that you told it to trust. The limits are there after its first answer." : "If the line doesn’t come, start agy again.";
-        Say(Note, isPossible && !isDone ? "OmniGraft only looks at this file and never changes it for this. Before you remove OmniGraft, take the lines out again." : "");
+        LastHeading.Text = Phrase.Of("3. Save the file");
+        LastHelp.Text = setup.App == Provider.Claude ? Phrase.Of("Claude Code shows the line by itself, in folders that you told it to trust. The limits are there after its first answer.") : Phrase.Of("If the line doesn’t come, start agy again.");
+        Say(Note, isPossible && !isDone ? Phrase.Of("OmniGraft only looks at this file and never changes it for this. Before you remove OmniGraft, take the lines out again.") : "");
         if (!heldInParts) return;
         UpdateLayout();
         if (FocusManager.GetFocusedElement(this) is not UIElement { IsVisible: true } now || now == this) FocusManager.SetFocusedElement(this, CloseButton);
@@ -136,22 +152,22 @@ internal partial class StatusLineDialog : Window
     /// https://learn.chatgpt.com/docs/developer-commands?surface=cli
     private void ShowCodex()
     {
-        Intro.Text = "Codex can’t show OmniGraft’s line. By OpenAI’s documentation, its status line has only parts of its own, and no way to run another program.";
-        State.Text = "It can show its own rate limits there.";
+        Intro.Text = Phrase.Of("Codex can’t show OmniGraft’s line. By OpenAI’s documentation, its status line has only parts of its own, and no way to run another program.");
+        State.Text = Phrase.Of("It can show its own rate limits there.");
         TextPart.Visibility = LastPart.Visibility = Visibility.Visible;
-        TextHeading.Text = "1. Type this in Codex";
-        TextHelp.Text = "Open a terminal as this account and start codex first.";
-        Texts.ItemsSource = new[] { new StatusLineBlock("", "/statusline", "The command for Codex") };
-        LastHeading.Text = "2. Choose the rate limits";
-        LastHelp.Text = "Turn them on in the list and confirm. Codex saves your choice itself.";
+        TextHeading.Text = Phrase.Of("1. Type this in Codex");
+        TextHelp.Text = Phrase.Of("Open a terminal as this account and start codex first.");
+        Texts.ItemsSource = new[] { new StatusLineBlock("", "/statusline", Phrase.Of("The command for Codex"), Phrase.Of("Copy the command for Codex")) };
+        LastHeading.Text = Phrase.Of("2. Choose the rate limits");
+        LastHelp.Text = Phrase.Of("Turn them on in the list and confirm. Codex saves your choice itself.");
         // The keyboard starts there, and a screen reader reads only that.
         AutomationProperties.SetHelpText(CloseButton, $"{Intro.Text} {State.Text}");
     }
 
     private string Copied(string text)
     {
-        try { Copy(text); return "Copied."; }
-        catch (ExternalException) { return "Another program is using the clipboard. Try again."; }
+        try { Copy(text); return Phrase.Of("Copied."); }
+        catch (ExternalException) { return Phrase.Of("Another program is using the clipboard. Try again."); }
     }
 
     private void CopyText(object sender, RoutedEventArgs e)
@@ -168,7 +184,7 @@ internal partial class StatusLineDialog : Window
     {
         FileAnswer.Text = "";
         try { await model.ShowStatusLineFileAsync(row.Account); }
-        catch (Exception x) { AnswerFile(Problem.Describe(x, "The folder couldn’t be opened.")); }
+        catch (Exception x) { AnswerFile(Problem.Describe(x, Phrase.Of("The folder couldn’t be opened."))); }
     }
 
     private void AnswerFile(string text)

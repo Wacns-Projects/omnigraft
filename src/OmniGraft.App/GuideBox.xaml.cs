@@ -17,6 +17,7 @@ internal partial class GuideBox : UserControl
     public GuideBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         DataContextChanged += (_, _) => Follow();
         IsVisibleChanged += (_, _) => Look();
     }

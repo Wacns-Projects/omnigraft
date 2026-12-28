@@ -7,7 +7,11 @@ namespace OmniGraft.App;
 /// <summary>Offers to start OmniGraft with Windows, below a feature that needs it to run. Put it in SettingLine.Below, with a StartOffer.</summary>
 internal partial class StartOfferBox : UserControl
 {
-    public StartOfferBox() => InitializeComponent();
+    public StartOfferBox()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     private void Accept(object sender, RoutedEventArgs e) => Answer(its => its.Accept());
     private void Refuse(object sender, RoutedEventArgs e) => Answer(its => its.Refuse());

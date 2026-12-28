@@ -44,7 +44,7 @@ internal sealed partial class LiveBackend
         finally { TabProfiles.For(store)?.Uninstall(Shorts); }
     }
     public TabLook Tab() => TabProfiles.For(store) is { } tabs ? tabs.Look() with { IsOurs = Shorts is { CanRead: true, Tab: true } } : new([], store.UserPath is not null);
-    public void SetTab(bool on) => (TabProfiles.For(store) ?? throw new GraftException("There is no profile that this OmniGraft can change.")).Set(Shorts, on);
+    public void SetTab(bool on) => (TabProfiles.For(store) ?? throw new GraftException(Phrase.Of("There is no profile that this OmniGraft can change."))).Set(Shorts, on);
 
     /// After an update, and for what still ran when it was taken away.
     public Task KeepShortsAsync() => Shorts.KeepFreshAsync(HookProgram, TimeSpan.FromMinutes(5));

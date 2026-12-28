@@ -8,6 +8,7 @@ using System.Windows.Threading;
 using System.Xml.Linq;
 using OmniGraft.App;
 using OmniGraft.Core;
+using OmniGraft.Tests;
 using Xunit;
 
 namespace OmniGraft.AppTests;
@@ -26,39 +27,26 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         (CultureInfo.CurrentCulture, CultureInfo.DefaultThreadCurrentCulture) = before;
     }
 
-    /// The areas that are done, by their files. Each new one adds its line here.
-    private static readonly string[][] Areas =
-    [
-        // The menu of places.
-        ["MainWindow", "MainWindow.Pages", "MenuPages", "OutPage", "KeyTip"],
-        // Settings > Look. Of the page itself, only what stands around the categories, and this category.
-        ["SettingsPage", "SettingsPage.Search", "SettingLine", "SettingFinder", "SettingStyles", "SchemeBox", "ColourBox", "BackgroundBox", "FontBox", "SizeAndTimeBox", "TrayIconBox", "PanelBox", "UsageKeyBox", "OrderBox", "PagesBox",
-            "MainModel.Look", "MainModel.Colours", "MainModel.Panel", "MainModel.Tray", "MainModel.TrayMenu", "MainModel.Edge", "MainModel.Pages", "MainModel.Keys", "AnywhereKey", "UsageKey", "ZoomKeys", "ThemeFile", "Wallpaper", "WindowPaint", "MarkKey"],
-        // Settings > Backup and reset > Several PCs.
-        ["SyncBox", "SyncDialog", "SyncBackDialog", "SyncGroup", "SyncModel", "SyncMerge", "SyncState", "SyncFiles", "MainModel.Sync"],
-        // Add account > Use a folder you have.
-        ["FolderDialog", "MainModel.Folder"],
-        ["MadeFilesWindow", "MadeFilesModel", "ChatModel.Files", "ChatWindow.Files", "Backend.Files"],
-        // Continuing a conversation in another app.
-        ["HandOverDialog", "HandOverModel"],
-    ];
-    private static readonly string[] CategoriesDone = ["Look"];
-    /// Names inside the program, which nobody sees.
-    private static readonly string[] NoTexts = ["Segoe Fluent Icons, Segoe MDL2 Assets", "OmniGraft shortcut", "Glyph", "Media", "Words", "Ink", "Keys", "For", "Text", "Also", "OmniGraft settings"];
+    /// What is done, in tests/OmniGraft.AppTests/Areas, one file for each area. A line is the name of a source file without its ending. "category: Look" is a part of the page of settings,
+    /// and "no: Glyph" a name inside the program, which nobody sees. Lines that begin with # are notes.
+    private static readonly string[] Lines = [.. Directory.GetFiles(Path.Combine(TextsInCode.Source(), "..", "tests", "OmniGraft.AppTests", "Areas"), "*.txt").SelectMany(File.ReadAllLines).Where(l => l.Length > 0 && l[0] != '#')];
+    private static IEnumerable<string> Marked(string mark) => Lines.Where(l => l.StartsWith(mark)).Select(l => l[mark.Length..]);
+    private static readonly HashSet<string> Areas = [.. Lines.Where(l => !l.StartsWith("no: ") && !l.StartsWith("category: "))], CategoriesDone = [.. Marked("category: ")], NoTexts = [.. Marked("no: ")];
 
     private static (List<TextsInCode.Text> Known, List<TextsInCode.Text> Loose) Texts()
     {
         var (known, loose) = (new List<TextsInCode.Text>(), new List<TextsInCode.Text>());
-        var done = Areas.SelectMany(a => a).ToHashSet();
+        var done = Areas;
         foreach (var file in Directory.GetFiles(TextsInCode.Source(), "*", SearchOption.AllDirectories).Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin)[\\/]")))
         {
             var name = Path.GetFileName(file);
             if (name.EndsWith(".xaml") && done.Contains(name[..^5]))
-                TextsInCode.ReadXaml(XDocument.Load(file).Root!, name, known, loose, p => p.Name.LocalName == "SettingCategory" && !CategoriesDone.Contains(p.Attributes().FirstOrDefault(a => a.Name.LocalName == "Name")?.Value));
+                TextsInCode.ReadXaml(XDocument.Load(file).Root!, name, known, loose, p => p.Name.LocalName == "SettingCategory" && !CategoriesDone.Contains(p.Attributes().FirstOrDefault(a => a.Name.LocalName == "Name")?.Value ?? ""));
             if (!name.EndsWith(".cs") || name == "Phrases.cs") continue;
             var others = new List<TextsInCode.Text>();
             TextsInCode.Read(File.ReadAllText(file).ReplaceLineEndings("\n"), name, known, others);
-            if (done.Contains(name.Replace(".xaml.cs", "").Replace(".cs", ""))) loose.AddRange(others);
+            // The command stays English, and has files with the same names, such as Program.cs.
+            if (done.Contains(name.Replace(".xaml.cs", "").Replace(".cs", "")) && !file.Contains("OmniGraft.Cli")) loose.AddRange(others);
             // Wrong in every file, but for the one that translates what stands in XAML.
             else if (name != "Languages.cs") loose.AddRange(others.Where(t => t.Kind == TextsInCode.Misused));
         }
@@ -72,50 +60,50 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     public void The_areas_that_are_done_have_no_text_that_nobody_can_translate() =>
         None(Texts().Loose.Where(t => !NoTexts.Contains(t.Its)).Select(t => $"{t.File}: {t.Its}"));
 
+    /// What the template has: all that goes through Phrase or Dress, and what Phrase itself puts between the things of a list.
+    internal static List<TextsInCode.Text> Translatable() => [new("Phrases.cs", ", "), .. Texts().Known];
+
     [Fact]
-    public void A_language_that_is_ready_has_every_text_of_the_areas_that_are_done_and_none_has_another()
+    public void No_language_file_has_anything_wrong_in_it()
     {
-        var known = Texts().Known.Select(t => t with { Its = t.Its.Replace("_", "") }).Append(new("", ", ")).ToList();
+        var known = Translatable().Select(t => t.Its.Replace("_", "")).ToHashSet();
         // So that a reader of code that finds nothing doesn't pass.
         Assert.True(known.Count > 350, $"{known.Count}");
         Assert.Contains("ar", Languages.Files);
         foreach (var code in Languages.Files)
         {
-            var book = Languages.Read(code);
-            Assert.Equal(code, book.Code);
-            var (wrong, missing) = Look(book, known, Languages.Ready.Contains(code));
-            foreach (var text in missing) output.WriteLine(text);
+            // Windows writes pt-BR, and it is compared with that.
+            Assert.DoesNotContain('_', code);
+            var (wrong, said) = Look(Languages.Read(code), known);
+            foreach (var text in said) output.WriteLine(text);
             None(wrong);
         }
     }
 
-    /// Whoever changes an English text needn't know the languages that nobody can choose yet. What is missing there is English, and stands in what the test says.
-    private static (IReadOnlyList<string> Wrong, IReadOnlyList<string> Missing) Look(PhraseBook book, IReadOnlyList<TextsInCode.Text> known, bool isReady)
+    /// Whoever changes an English text needn't know the other languages. What is missing there is English until it is translated in Crowdin, and what is too many goes with the next file from there. Both only stand in what the test says.
+    private static (IReadOnlyList<string> Wrong, IReadOnlyList<string> Said) Look(PhraseBook book, IReadOnlyCollection<string> known)
     {
         var code = book.Code;
-        var wrong = book.Problems.Select(p => $"{code}: {p}").Concat(book.Unread.Except(book.Texts).Select(t => $"{code} calls a text unread that it doesn't have: {t}"))
-            .Concat(book.Texts.Except(known.Select(t => t.Its)).Select(t => $"{code} has a text that isn't in OmniGraft any more: {t}")).ToList();
-        // None and the forms for parts of a number are only for languages that have them, and nothing is ever said of none here.
-        var needed = Enumerable.Range(1, 200).Select(n => PhraseBook.PluralOf(code, n)).Distinct().ToList();
-        var missing = known.Where(t => !book.Texts.Contains(t.Its)).Select(t => $"{code} doesn't know, from {t.File}: {t.Its}")
-            .Concat(known.Where(t => t.Counts && book.Texts.Contains(t.Its)).SelectMany(t => needed.Where(f => !book.Has(t.Its, f)).Select(f => $"{code} has no form “{f}” for: {t.Its}"))).Distinct().ToList();
-        if (!isReady) return (wrong, missing);
-        if (!book.IsReadByNative) wrong.Add($"{code} can be chosen, and nobody who grew up with it has read it");
-        return ([.. wrong, .. missing], []);
+        var wrong = book.Problems.Select(p => $"{code}: {p}").ToList();
+        var has = known.Count(book.Texts.Contains);
+        // A file that leaves out what isn't translated would look as if it were done.
+        if (Languages.IsDone(book) && has < known.Count * (Languages.Enough - 0.05)) wrong.Add($"{code} would be offered with {has} of {known.Count} texts. A file needs every text of the template, with nothing behind msgstr where it isn't translated");
+        return (wrong, [.. book.Texts.Except(known).Select(t => $"{code} has a text that isn't in OmniGraft any more: {t}"), $"{code} has {has} of {known.Count} texts"]);
     }
 
     [Fact]
-    public void Only_a_language_that_can_be_chosen_has_to_be_complete_and_read()
+    public void A_language_is_offered_by_itself_once_nearly_all_of_it_is_translated()
     {
-        TextsInCode.Text[] known = [new("A.cs", "One"), new("A.cs", "Two"), new("A.cs", "{count} days", true)];
-        static PhraseBook Book(bool isRead, string more = "") => PhraseBook.Read($$$"""{"language":"T","code":"de","readByNative":{{{(isRead ? "true" : "false")}}},"texts":{"One":"Eins","{count} days":"{count} Tage"{{{more}}} } }""");
-        string[] missing = ["de doesn't know, from A.cs: Two", "de has no form “One” for: {count} days"];
-        var (wrong, only) = Look(Book(false), known, isReady: false);
-        Assert.Empty(wrong);
-        Assert.Equal(missing, only);
-        Assert.Equal(missing, Look(Book(true), known, isReady: true).Wrong);
-        Assert.Equal(["de can be chosen, and nobody who grew up with it has read it", .. missing], Look(Book(false), known, isReady: true).Wrong);
-        Assert.Equal(["de has a text that isn't in OmniGraft any more: Old"], Look(Book(false, ",\"Old\":\"Alt\""), known, isReady: false).Wrong);
+        static PhraseBook Book(int done, int open) => PhraseBook.Read(Po.Of("de", [.. Enumerable.Range(0, done + open).Select(n => ($"Text {n}", (object)(n < done ? $"Wort {n}" : "")))]));
+        Assert.Equal((true, true, false, false), (Languages.IsDone(Book(10, 0)), Languages.IsDone(Book(9, 1)), Languages.IsDone(Book(8, 2)), Languages.IsDone(Book(0, 0))));
+        var known = Enumerable.Range(0, 10).Select(n => $"Text {n}").ToList();
+        Assert.Empty(Look(Book(9, 1), known).Wrong);
+        Assert.Empty(Look(Book(3, 7), known).Wrong);
+        // Only those that are translated stand in it.
+        Assert.StartsWith("de would be offered with 3 of 10 texts", Assert.Single(Look(Book(3, 0), known).Wrong));
+        Assert.Equal(["de has a text that isn't in OmniGraft any more: Text 9", "de has 9 of 9 texts"], Look(Book(10, 0), [.. known.Take(9)]).Said);
+        // Each file that is there now is offered or not by this alone.
+        Assert.Equal(Languages.Files.Where(c => Languages.IsDone(Languages.Read(c))), Languages.Ready);
     }
 
     [Fact]
@@ -179,7 +167,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     [Fact]
     public void One_English_text_in_XAML_can_have_two_meanings_and_menus_and_tips_are_translated_once() => TokensWindowTests.OnWindowThread(() =>
     {
-        Phrase.Book = PhraseBook.Read("""{"language":"T","code":"de","texts":{"Show":"Zeigen","Show [what is listed]":"Anzeige","Zeigen":"falsch","Link":"Verweis"}}""");
+        Phrase.Book = PhraseBook.Read(Po.Of("de", ("Show", "Zeigen"), ("Show [what is listed]", "Anzeige"), ("Zeigen", "falsch"), ("Link", "Verweis")));
         var (label, button) = (new TextBlock { Text = "Show" }, new Button { Content = "Show", ToolTip = new ToolTip { Content = "Link" }, ContextMenu = new() { Items = { new MenuItem { Header = "Show" } } } });
         Languages.SetAbout(label, "what is listed");
         var page = new StackPanel { Children = { label, button, new Button { ContextMenu = button.ContextMenu, ToolTip = button.ToolTip } } };
@@ -191,6 +179,17 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         Assert.Equal("Anzeige", category.Title);
         Assert.Equal(("Zeigen", "Verweis"), (((MenuItem)button.ContextMenu.Items[0]!).Header, ((ToolTip)button.ToolTip).Content));
         Assert.Equal(("Zeigen", "Anzeige"), (new SaidExtension("Show").ProvideValue(null!), new SaidExtension("Show", "what is listed").ProvideValue(null!)));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void The_letter_that_goes_with_Alt_is_that_of_the_language_on_a_button_with_a_picture_too() => TokensWindowTests.OnWindowThread(() =>
+    {
+        Phrase.Book = PhraseBook.Read(Po.Of("de", ("_Open", "Ö_ffnen")));
+        var words = new AccessText { Text = "_Open" };
+        Assert.Equal('O', words.AccessKey);
+        Languages.Dress(new StackPanel { Children = { new Button { Content = new StackPanel { Children = { words } } } } });
+        Assert.Equal(("Ö_ffnen", 'f'), (words.Text, words.AccessKey));
         return Task.CompletedTask;
     });
 
@@ -228,7 +227,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     public void What_is_known_of_a_limit_is_said_in_whole_sentences_of_the_language()
     {
         var now = new DateTimeOffset(2026, 7, 21, 12, 0, 0, TimeSpan.Zero);
-        var texts = """{"language":"T","code":"de","texts":{"in {0} h {1} min":"noch {0} Std. {1} Min.","in {0} d {1} h":"noch {0} T. {1} Std.","in {0} min":"noch {0} Min.","in under a minute":"gleich","Resets in {0} h {1} min":"Neu in {0} Std. {1} Min."}}""";
+        var texts = Po.Of("de", ("in {0} h {1} min", "noch {0} Std. {1} Min."), ("in {0} d {1} h", "noch {0} T. {1} Std."), ("in {0} min", "noch {0} Min."), ("in under a minute", "gleich"), ("Resets in {0} h {1} min", "Neu in {0} Std. {1} Min."));
         Assert.Equal("in 3 h 5 min", Wording.In(now.AddMinutes(185), now));
         Phrase.Book = PhraseBook.Read(texts);
         Assert.Equal(("noch 3 Std. 5 Min.", "noch 2 T. 1 Std.", "noch 7 Min.", "gleich"), (Wording.In(now.AddMinutes(185), now), Wording.In(now.AddHours(49), now), Wording.In(now.AddMinutes(7), now), Wording.In(now.AddSeconds(7), now)));
@@ -239,33 +238,87 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     }
 
     [Fact]
+    public void The_names_of_limits_and_of_the_usual_account_are_in_the_language_everywhere() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        Languages.Use(MadeUpLanguages.Long);
+        var english = new Regex("weekly|-hour|usage|other|default|credits", RegexOptions.IgnoreCase);
+        void Said(IEnumerable<string> texts) { var all = texts.ToList(); Assert.NotEmpty(all); None(all.Where(t => english.IsMatch(t))); }
+        Said([Wording.LimitName("Code review usage"), Wording.LimitWithin("Code review usage"), Wording.LimitName("Other weekly"), Wording.LimitWithin("Other"), .. Wording.Spending(new(Unlimited: true))]);
+        Said([HiddenNames.Name(Provider.Claude, "Default", Figures.KeyOf(Account.Default(Provider.Claude))), HiddenNames.Name(Provider.Claude, Account.DefaultName, null)]);
+        var model = new MainModel(new DemoBackend());
+        await model.LoadAsync();
+        await Task.WhenAll(model.PollAsync(), model.RefreshAsync());
+        Said(model.Rows.SelectMany(r => r.Limits).Select(l => l.Name));
+        Said(model.Groups.Select(g => Listing.Together(g.Rows, model.Settings)).Where(t => t.Length > 0));
+        Said([model.MostLeft!.Name, model.RunsOutFirst!.Figure]);
+        Said(MiniLimits.Choices(model).SelectMany(c => new[] { c.Account, c.Name }));
+        model.TrayLimit = "Opus weekly";
+        Said(model.TrayLimitChoices.Select(c => c.Value));
+        // A limit of one model that stopped a session.
+        var fake = new FakeBackend { EveryoneSignedIn = true };
+        fake.Limits["work"] = [new("5-hour", 80, AppTests.Now.AddHours(6)), new("Opus weekly", 0, AppTests.Now.AddHours(5)) { Extra = true, Covers = "Opus" }];
+        var main = new MainModel(fake, () => AppTests.Now);
+        await main.LoadAsync();
+        await main.RefreshAsync();
+        Said([main.RoomOf(StoppedModelTests.One(1, kind: StopKind.AtLimit, home: main.Rows.First(r => r.Account.Provider == Provider.Claude && r.RealName == "work").Account) with { At = AppTests.Now.AddMinutes(-20) })]);
+    });
+
+    [Fact]
+    public void The_limits_of_the_page_of_usage_are_in_the_language_and_still_found_by_it() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        Languages.Use(MadeUpLanguages.Long);
+        var (now, usual, asOf) = (new DateTimeOffset(2030, 5, 14, 12, 0, 0, TimeSpan.Zero), Account.Default(Provider.ChatGpt), "");
+        var backend = new FakeBackend();
+        backend.Tokens[usual.Name] = [new TokenUse(now.AddHours(-1), "gpt-6-sol", @"C:\work\shop", "1", 0, 0, 0, 0, 5_000)];
+        var model = new TokensModel(backend, () => [usual], () => now, default, () => [new(usual, "Weekly", now.AddDays(-2), now.AddDays(5)) { AsOf = asOf }]) { Story = (_, _) => Task.FromResult<LimitCase?>(null) };
+        await model.CountAsync();
+        await model.Showing;
+        var line = Assert.Single(model.SinceReset);
+        None(new[] { line.Name, line.Limit }.Concat(model.LookChoices.Select(c => c.Value)).Where(t => t.Contains("Weekly")));
+        Assert.Equal(2, model.LookChoices.Count);
+        // A new reading finds its line, and the choice stays.
+        asOf = "read again";
+        await model.LookAgainAsync();
+        Assert.Equal(("read again", 2), (Assert.Single(model.SinceReset).AsOf, model.LookChoices.Count));
+        // The boxes of a price say one sentence each.
+        var spoken = new PriceLine("gpt-6-sol", model, () => { }).Boxes.Select(b => b.Spoken).ToList();
+        Assert.Equal(5, spoken.Distinct().Count());
+        Assert.All(spoken, OneText);
+    });
+
+    /// Not put together from texts, each of which would have brackets of its own.
+    private static void OneText(string text) => Assert.True(text.Count(c => c == '[') == 1 && text[0] == '[', text);
+
+    [Fact]
+    public void A_removed_folder_and_a_token_of_Vault_have_sentences_of_their_own()
+    {
+        var left = new LeftLine(new(@"C:\made up\trial_1", Provider.Claude, "trial_1", new(new Dictionary<SpaceKind, long>(), new Dictionary<CacheKind, long>(), 0, 0, null), false));
+        var vault = new SecretGroup(new(new("vault"), "hvs.••••••", "", null!, "", StepKind.Prompt, default!, default, 1));
+        Assert.Equal(("Folder “trial__1” of a removed Claude account", "Open the folder “trial_1” of a removed Claude account", "Delete the folder “trial_1” of a removed Claude account"), (left.Name, left.OpenSpoken, left.DeleteSpoken));
+        Assert.StartsWith("First get a new one from whoever runs that Vault, and put it where the old one was used. Then ", vault.Advice);
+        Languages.Use(MadeUpLanguages.Long);
+        Assert.All(new[] { left.Name, left.OpenSpoken, left.DeleteSpoken }, OneText);
+        // Two whole sentences, one after the other.
+        Assert.Equal(2, vault.Advice.Count(c => c == '['));
+    }
+
+    [Fact]
     public void No_text_is_cut_or_looked_for_by_its_English_words()
     {
         var wrong = new Regex("""\.(?:StartsWith|EndsWith|Contains|IndexOf|Replace|Split|TrimStart|TrimEnd)\("(?:[A-Z][a-z]+[^"]*|[a-z]+ [^"]*| [a-z]+ ?)"|\["[^"]+"\.Length|[!=]= "[A-Z][a-z]+[^"]*["]|"[A-Z]" \+ \w+\[\d|Wording\.(?:Left|Used)\(.*\)\.ToLower|Levels\.Text\(.*\)\.ToLower|char\.ToLowerInvariant\(\w+\[0\]\) ?\+|\{char\.ToLowerInvariant\(\w+\[0\]\)\}""");
         foreach (var its in new[] { "said.StartsWith(\"Ready\"", "text[\"Resets \".Length..]", "if (a == \"Saved.\")", "\"A\" + old[2..]", "Wording.Left(l.Remaining).ToLowerInvariant()", "{char.ToLowerInvariant(used[0])}{used[1..]}" }) Assert.Matches(wrong, its);
         // Names inside the program, and what others wrote: names of tools, files and plans.
-        string[] fine = ["Name == \"", "Names == \"", "Tool == \"Bash\"", "Tool != \"Bash\"", "version != \"Version\"", "StartsWith(\"Copyright\"", "[\"https://\".Length", "name == \"OmniGraft\"", "Plan == \"Free\"", "\"Weekly\"", "bytes."];
+        string[] fine = ["Name == \"", "(of == \"", "Names == \"", "Tool == \"Bash\"", "Tool != \"Bash\"", "version != \"Version\"", "StartsWith(\"Copyright\"", "[\"https://\".Length", "name == \"OmniGraft\"", "Plan == \"Free\"", "\"Weekly\"", "bytes."];
         var found = Directory.GetFiles(Path.Combine(TextsInCode.Source(), "OmniGraft.App"), "*.cs", SearchOption.AllDirectories).Where(f => !Regex.IsMatch(f, @"[\\/](obj|bin)[\\/]"))
             .SelectMany(f => File.ReadAllLines(f).Where(l => wrong.Matches(l).Any(m => !fine.Any(x => l[Math.Max(0, m.Index - 12)..(m.Index + m.Length)].Contains(x)))).Select(l => $"{Path.GetFileName(f)}: {l.Trim()}")).ToList();
-        None(found.Where(f => !CutLater.Any(f.StartsWith)));
-        // One that is mended leaves the list.
-        None(CutLater.Where(c => !found.Any(f => f.StartsWith(c))));
+        None(found);
     }
-    /// Texts that aren't translated yet and will break when they are. Whoever translates the area gives the code something else to go by, such as a state.
-    private static readonly string[] CutLater =
-    [
-        "ChatsModel.cs: internal static string LowerTimeOf", "Dictation.cs: public string StateSign", "LimitWindow.xaml.cs: var answers =", "MainModel.cs: if (row.Asked == \"Refreshing…\")", "MainModel.cs: row.Soon =", "MainModel.cs: if (row.Asked != \"Refreshing…\")",
-        "MainModel.Several.cs: if (row.Asked == \"Refreshing…\")", "Messages.cs: MainWindow.Tell(text, said == \"Copied\"", "PlacesDialog.xaml.cs: if (Answer == \"Saved.\")", "PlacesDialog.xaml.cs: e.Cancel |= line.Answer", "Rows.cs: public string Opened", "StatusLineDialog.xaml.cs: Texts.ItemsSource =",
-        // The first letter is made small, or all of them.
-        "HowTo.cs: private static string ForClaude", "LevelsDialog.xaml.cs: new(Levels.Usual", "LimitDetail.cs: yield return new(\"Left and used\"", "LimitPast.cs: string Small", "Rows.cs: public string SpokenMark",
-        "StatusLineDialog.xaml.cs: private string For", "StatusLineDialog.xaml.cs: public string CopySpoken", "StorageModel.cs: public string LeftNote", "SubscriptionText.cs: return $\"In your own list", "TokensModel.cs: public MarkKey? PlansMark",
-    ];
 
     [Fact]
     public void A_text_that_stands_for_two_kinds_of_things_has_been_decided_on()
     {
         // “Restore” over a card and on a button are two words in many languages. Those here are the same thing in both places.
-        string[] same = [];
+        string[] same = ["Agents", "Keyboard shortcuts", "Projects", "Usage"];
         static List<IGrouping<string, TextsInCode.Text>> InTwo(IEnumerable<TextsInCode.Text> known) => known.Where(t => t.Kind.Length > 0 && !t.Its.EndsWith(']')).GroupBy(t => t.Its.Replace("_", "")).Where(g => g.Select(t => t.Kind).Distinct().Count() > 1 && g.Key.Count(c => c == ' ') < 2).ToList();
         var its = new List<TextsInCode.Text>();
         TextsInCode.ReadXaml(XElement.Parse("<X><SettingCard Heading='Restore' /><Button Content='_Restore' /><TextBlock Text='Show' /><Button Content='Show' xmlns:l='app' l:Languages.About='a button' /></X>"), "", its, [], _ => false);
@@ -296,8 +349,7 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     [Fact]
     public void Nothing_is_offered_or_used_until_a_language_is_ready() => TokensWindowTests.OnWindowThread(async () =>
     {
-        // Remove this test's first line with the first language that is released.
-        Assert.Empty(Languages.Ready);
+        Languages.Ready = [];
         Languages.Start("", new("ar-SA"));
         Languages.Start("ar", new("ar-SA"));
         Assert.Null(Phrase.Book);
@@ -411,7 +463,8 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     [Fact]
     public void Settings_are_found_by_the_words_of_the_language_and_by_the_English_ones() => TokensWindowTests.OnWindowThread(async () =>
     {
-        Languages.Use(Languages.Read("ar"));
+        // Not the file itself, which Crowdin writes and which has only what somebody approved.
+        Languages.Use(PhraseBook.Read(Po.Of("ar", ("Settings", "الإعدادات"), ("Zoom", "التكبير"))));
         var (_, window, page) = await Settings();
         Assert.Equal((FlowDirection.RightToLeft, "الإعدادات"), (window.FlowDirection, page.Title));
         foreach (var word in new[] { "التكبير", "zoom", "magnifier" }) Assert.Contains(page.Find(word), f => f.Setting.Key == "Zoom" && f.Setting.Name == "التكبير");
@@ -486,6 +539,68 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
     });
 
     [Fact]
+    public void A_saved_conversation_is_English_and_copied_steps_are_as_in_the_window() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        const char mark = '¤';
+        Languages.Use(PhraseBook.Made("de", false, t => mark + t));
+        List<ChatStep> steps =
+        [
+            ChatModelTests.Step(0, StepKind.Prompt, "Why?"), ChatModelTests.Step(1, StepKind.Thinking, "Hm."), ChatModelTests.Step(2, StepKind.Command, "npm test", "Bash", "a"),
+            ChatModelTests.Step(3, StepKind.Result, string.Join("\n", Enumerable.Repeat("line", 30)), "", "a", failed: true), ChatModelTests.Step(4, StepKind.Picture, "", "cart.png"),
+            ChatModelTests.Step(5, StepKind.Note, "Hidden").Named(() => Phrase.Of("Added by the app")),
+        ];
+        var backend = new FakeBackend { Reading = _ => new(steps, true), ChatPicture = "none"u8.ToArray() };
+        var model = new ChatModel(backend, ChatModelTests.Made with { Title = "" }, now: () => AppTests.Now) { Pause = TimeSpan.Zero, ShowsThinking = true };
+        await model.ReadAsync();
+        Assert.All(model.Rows.Select(r => r.Who).Append(model.Title).Append(model.Midway), t => Assert.Contains(mark, t));
+        var folder = Directory.CreateTempSubdirectory("og-export-").FullName;
+        try
+        {
+            foreach (var name in new[] { "a.html", "a.txt" })
+            {
+                var file = Path.Combine(folder, name);
+                Assert.Contains(mark, await model.SaveAsync(file, new Progress<double>()));
+                var its = File.ReadAllText(file);
+                Assert.DoesNotContain(mark, its);
+                foreach (var text in new[] { "You", "Claude, thinking", "Command: Bash", "Failed", "Picture: cart.png", "Added by the app", "Conversation without a title", "An earlier part of this conversation wasn’t found on this PC.", AppTests.Now.ToString("dddd", CultureInfo.InvariantCulture) }) Assert.Contains(text, its);
+            }
+            Assert.Contains("<summary>Result, ", File.ReadAllText(Path.Combine(folder, "a.html")));
+        }
+        finally { Directory.Delete(folder, true); }
+        // The window goes on in its language.
+        Assert.All(model.Rows, r => Assert.Contains(mark, r.Who));
+        var copied = await model.CopyAsync(model.Rows);
+        Assert.Contains(mark + "Failed", copied);
+        Assert.Contains(mark + "Command", copied);
+        Languages.Use(MadeUpLanguages.Right);
+        var title = "Fix the total";
+        title = Phrase.Of($"Before it was taken back: {title}");
+        Assert.Contains('\u200E', title);
+        Assert.EndsWith(" Fix the total", ChatExport.NameFor(title));
+        Assert.DoesNotContain('\u200E', ChatExport.NameFor(title));
+    });
+
+    [Fact]
+    public void A_colour_keeps_its_stripe_beside_its_translated_name() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        Languages.Use(MadeUpLanguages.Long);
+        var model = new MainModel(new FakeBackend());
+        await model.LoadAsync();
+        var rows = model.Rows.Where(r => r.IsExtra).Take(2).ToList();
+        foreach (var (dialog, first) in new (Window, int)[] { (new DetailsDialog(null, model, rows[0]), 1), (new SeveralDialog(null, model, rows), 2) })
+        {
+            (dialog.Left, dialog.WindowStartupLocation) = (-20_000, WindowStartupLocation.Manual);
+            dialog.Show();
+            var choice = (ComboBox)dialog.FindName("ColourChoice");
+            choice.SelectedIndex = first;
+            await Idle(dialog);
+            Assert.Equal(AccountMarks.Colours[0], Assert.Single(TokensWindowTests.Inside<ColourStripe>(choice)).Colour);
+            Assert.Contains(TokensWindowTests.Inside<TextBlock>(choice), t => t.Text.StartsWith("[Óchré"));
+            dialog.Close();
+        }
+    });
+
+    [Fact]
     public void A_language_can_be_tried_with_the_demo_only()
     {
         Assert.Equal("ar", Options.Parse(["--demo", "--language", "ar"]).Language);
@@ -497,10 +612,10 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         try { Assert.Equal(1, Program.Main(["--demo", "--language", "nowhere", "--screenshot", "never.png"])); }
         finally { Console.SetError(before); }
         Assert.Contains("no language “nowhere”", said.ToString());
-        Assert.Throws<GraftException>(() => Languages.Try(Path.Combine(Path.GetTempPath(), "omnigraft-no-such-file.json")));
+        Assert.Throws<GraftException>(() => Languages.Try(Path.Combine(Path.GetTempPath(), "omnigraft-no-such-file.po")));
         // A file wins over what is ready, as somebody looks at their own work.
-        var file = Path.Combine(Directory.CreateTempSubdirectory("omnigraft-test-").FullName, "de.json");
-        File.WriteAllText(file, """{ "language": "Deutsch", "code": "de", "texts": { "Settings": "Einstellungen" } }""");
+        var file = Path.Combine(Directory.CreateTempSubdirectory("omnigraft-test-").FullName, "de.po");
+        File.WriteAllText(file, Po.Of("de", ("Settings", "Einstellungen")));
         Languages.Try(file);
         Assert.Equal("Einstellungen", Phrase.Of("Settings"));
         Directory.Delete(Path.GetDirectoryName(file)!, true);

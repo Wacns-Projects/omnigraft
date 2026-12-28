@@ -7,7 +7,7 @@ namespace OmniGraft.Core;
 public static partial class KimiGrok
 {
     /// Why there is nothing to import. Said where somebody would look for it.
-    public const string NoCopies = "The sign-ins of Kimi and Grok that are on this PC are used where they are. OmniGraft doesn’t copy them: each can be renewed only once, so two copies would sign each other out.";
+    public static string NoCopies => Phrase.Of("The sign-ins of Kimi and Grok that are on this PC are used where they are. OmniGraft doesn’t copy them: each can be renewed only once, so two copies would sign each other out.");
 
     internal static string FolderOf(Provider app, string home) => Path.Combine(home, app == Provider.Kimi ? ".kimi-code" : ".grok");
 
@@ -61,7 +61,7 @@ public static partial class KimiGrok
         var npm = exe.IndexOf(@"\node_modules\", StringComparison.OrdinalIgnoreCase);
         var node = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(f => f.Trim('"', ' ')).Prepend(npm < 0 ? "" : exe[..npm])
             .Where(Path.IsPathFullyQualified).Select(f => Path.Combine(f, "node.exe")).FirstOrDefault(File.Exists);
-        return node is null ? throw new GraftException("Node.js wasn't found, which the 'kimi' command from npm needs. Install Node.js, or install Kimi Code with its maker's own installer.") : (node, [exe, .. args]);
+        return node is null ? throw new GraftException(Phrase.Of("Node.js wasn't found, which the 'kimi' command from npm needs. Install Node.js, or install Kimi Code with its maker's own installer.")) : (node, [exe, .. args]);
     }
 
     /// Kimi has two sites, and an account belongs to one of them. The first is the usual one here.

@@ -15,7 +15,7 @@ public static class CodexSandbox
 
     /// What to know before the first ChatGPT setup on this PC, or null when there is one to share.
     internal static string? Warning(string home, string defaultHome) => Latest(home, defaultHome) is not null ? null
-        : "ChatGPT may ask for administrator permission to run codex-windows-sandbox-setup.exe, from OpenAI. It sets up the restricted space Codex runs commands in.";
+        : Phrase.Of("ChatGPT may ask for administrator permission to run codex-windows-sandbox-setup.exe, from OpenAI. It sets up the restricted space Codex runs commands in.");
 
     /// Never throws: without this the app still opens, and asks for its own setup.
     internal static void Prepare(string home, string defaultHome, string root)

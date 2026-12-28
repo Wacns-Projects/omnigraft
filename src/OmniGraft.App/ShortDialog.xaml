@@ -17,7 +17,7 @@
                 <DockPanel>
                   <Button x:Name="RemoveButton" DockPanel.Dock="Right" Content="_Remove" Click="RemoveWord" Margin="8,0,0,0" AutomationProperties.Name="Remove the short command" Visibility="Collapsed" />
                   <Button x:Name="SaveButton" DockPanel.Dock="Right" Content="_Save" Click="SaveWord" MinWidth="80" Margin="8,0,0,0" AutomationProperties.Name="Save the short command" />
-                  <TextBox x:Name="WordBox" MaxLength="60" FontFamily="Consolas" VerticalContentAlignment="Center" KeyDown="SaveWithEnter" TextChanged="Typed" AutomationProperties.Name="Word to type" />
+                  <TextBox x:Name="WordBox" FlowDirection="LeftToRight" MaxLength="60" FontFamily="Consolas" VerticalContentAlignment="Center" KeyDown="SaveWithEnter" TextChanged="Typed" AutomationProperties.Name="Word to type" />
                 </DockPanel>
                 <TextBlock x:Name="WordText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite" />
               </StackPanel>
@@ -28,7 +28,7 @@
                              Note="OmniGraft can add this folder at the end of your PATH, the list of folders that terminals search. Everything else in it stays as it is. Removing the last short command takes it out again.">
             <local:SettingLine.Below>
               <StackPanel Margin="0,8,0,4">
-                <TextBox x:Name="FolderText" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalContentAlignment="Center" AutomationProperties.Name="Folder that would be added" />
+                <TextBox x:Name="FolderText" FlowDirection="LeftToRight" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalContentAlignment="Center" AutomationProperties.Name="Folder that would be added" />
                 <Button x:Name="PathButton" Content="Add this folder to my _PATH" Click="AddToPath" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.Name="Add this folder to my PATH" />
                 <TextBlock x:Name="PathProblem" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
               </StackPanel>
@@ -43,10 +43,10 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <DockPanel Margin="0,4">
-                        <Button DockPanel.Dock="Right" Content="Untie" Click="Untie" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Folder, StringFormat=Untie {0}}" />
+                        <Button DockPanel.Dock="Right" Content="{local:Said Untie}" Click="Untie" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{Binding Folder, Converter={x:Static local:ShortDialog.UntieName}}" />
                         <StackPanel VerticalAlignment="Center">
                           <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                          <TextBlock Text="{Binding Folder}" Style="{StaticResource Quiet}" />
+                          <TextBlock Text="{Binding Folder}" FlowDirection="LeftToRight" Style="{StaticResource Quiet}" />
                           <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontWeight="SemiBold">
                             <TextBlock.Style>
                               <Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Problem}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style>
@@ -66,7 +66,7 @@
           <local:SettingLine x:Name="ItselfLine" Text="Let terminals find omnigraft" Visibility="Collapsed" Control="{Binding ElementName=ItselfButton}">
             <local:SettingLine.Below>
               <StackPanel Margin="0,8,0,4">
-                <TextBox x:Name="ItselfFolder" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalContentAlignment="Center" Margin="0,0,0,8" AutomationProperties.Name="Folder that would be added" />
+                <TextBox x:Name="ItselfFolder" FlowDirection="LeftToRight" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalContentAlignment="Center" Margin="0,0,0,8" AutomationProperties.Name="Folder that would be added" />
                 <Button x:Name="ItselfButton" Click="SetItself" HorizontalAlignment="Left" />
                 <!-- Gets the focus after the button above did its work, as that one does something else then. -->
                 <TextBlock x:Name="ItselfText" Focusable="True" KeyboardNavigation.IsTabStop="False" FocusVisualStyle="{x:Null}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />

@@ -21,12 +21,12 @@ public static class StartFolder
     {
         var slashes = folder.Replace('/', '\\');
         if (slashes.StartsWith(@"\\wsl$\", StringComparison.OrdinalIgnoreCase) || slashes.StartsWith(@"\\wsl.localhost\", StringComparison.OrdinalIgnoreCase))
-            return $"{folder} is inside Linux. A terminal here can only start in a folder on a drive of this PC.";
+            return Phrase.Of($"{folder} is inside Linux. A terminal here can only start in a folder on a drive of this PC.");
         if (slashes.StartsWith(@"\\", StringComparison.Ordinal) || HasDrive(folder) && IsElsewhere(folder))
-            return $"{folder} is on the network. A terminal here can only start in a folder on a drive of this PC.";
-        if (!HasDrive(folder) || folder.Any(char.IsControl)) return "Write the whole path of the folder, such as C:\\Projects.";
-        if (!Directory.Exists(folder[..3])) return $"Drive {char.ToUpperInvariant(folder[0])}: isn’t there now.";
-        if (File.Exists(folder)) return $"{folder} is a file and not a folder.";
-        return Directory.Exists(folder) ? null : $"{folder} isn’t there any more.";
+            return Phrase.Of($"{folder} is on the network. A terminal here can only start in a folder on a drive of this PC.");
+        if (!HasDrive(folder) || folder.Any(char.IsControl)) return Phrase.Of("Write the whole path of the folder, such as C:\\Projects.");
+        if (!Directory.Exists(folder[..3])) return Phrase.Of($"Drive {char.ToUpperInvariant(folder[0])}: isn’t there now.");
+        if (File.Exists(folder)) return Phrase.Of($"{folder} is a file and not a folder.");
+        return Directory.Exists(folder) ? null : Phrase.Of($"{folder} isn’t there any more.");
     }
 }

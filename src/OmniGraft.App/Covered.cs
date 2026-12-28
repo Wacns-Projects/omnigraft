@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -14,10 +15,10 @@ internal interface IWritesNames { bool StaysOpen => true; }
 /// that in its Closing (IsHiding), and is covered instead. It comes back as it was when names are shown, or when the person wants it anyway.</summary>
 internal static class Covered
 {
-    internal const string Text = "Names are hidden now, so this window is covered. What you typed is still there, and what it does goes on. It comes back when names are shown again.";
-    internal const string Stays = "It is still at work, or something in it isn’t saved. Show it to see what.";
+    internal static string Text => Phrase.Of("Names are hidden now, so this window is covered. What you typed is still there, and what it does goes on. It comes back when names are shown again.");
+    internal static string Stays => Phrase.Of("It is still at work, or something in it isn’t saved. Show it to see what.");
     private sealed record Under(string Title, object Content, IInputElement? Focus, CancelEventHandler Closing);
-    private static readonly DependencyProperty UnderProperty = DependencyProperty.RegisterAttached("Under", typeof(object), typeof(Covered));
+    private static readonly DependencyProperty UnderProperty = DependencyProperty.RegisterAttached(nameof(Under), typeof(object), typeof(Covered));
     private static readonly DependencyProperty IsHidingProperty = DependencyProperty.RegisterAttached("IsHiding", typeof(bool), typeof(Covered));
 
     public static bool Is(Window window) => window.GetValue(UnderProperty) is not null;
@@ -70,7 +71,7 @@ internal static class Covered
         window.SetValue(UnderProperty, new Under(window.Title, window.Content, FocusManager.GetFocusedElement(window), Refused));
         window.Closing += Refused;
         window.Title = "OmniGraft";
-        var (show, close) = (new Button { Content = "_Show it anyway", Margin = new(0, 0, 8, 0) }, new Button { Content = "_Close", IsCancel = true, MinWidth = 96 });
+        var (show, close) = (new Button { Content = Phrase.Of("_Show it anyway"), Margin = new(0, 0, 8, 0) }, new Button { Content = Phrase.Of("_Close"), IsCancel = true, MinWidth = 96 });
         show.Click += (_, _) => Show(window);
         close.Click += (_, _) => window.Close();
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0, 16, 0, 0), Children = { show, close } };

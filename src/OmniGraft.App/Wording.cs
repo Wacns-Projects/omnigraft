@@ -1,10 +1,11 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
 /// <summary>Text shown to the person that depends on numbers or times.</summary>
-internal static class Wording
+internal static partial class Wording
 {
     public static string Left(double remaining) => remaining <= 0 ? Phrase.Of("None left") : Phrase.Of($"{Figure(remaining, false)} left");
     public static string Used(double remaining) => remaining <= 0 ? Phrase.Of("All used") : Phrase.Of($"{Figure(remaining, true)} used");
@@ -49,15 +50,64 @@ internal static class Wording
     }
 
     public static string Version(ClaudeVersions? claude) => claude is null ? ""
-        : $"Version {ClaudeVersions.Short(claude.Installed)}" + (claude.Waiting is { } waits ? $". Claude has downloaded {ClaudeVersions.Short(waits)} and installs it when it restarts." : "");
+        : claude.Waiting is { } waits ? Phrase.Of($"Version {ClaudeVersions.Short(claude.Installed)}. Claude has downloaded {ClaudeVersions.Short(waits)} and installs it when it restarts.") : Phrase.Of($"Version {ClaudeVersions.Short(claude.Installed)}");
 
     /// How long a limit runs, in the largest unit that fits. Empty when that isn't known.
     public static string Length(TimeSpan? length)
     {
         if (length is not { TotalMinutes: >= 1 } time) return "";
-        var (count, unit) = time.Ticks % TimeSpan.TicksPerDay == 0 ? (time.TotalDays, "day") : time.Ticks % TimeSpan.TicksPerHour == 0 ? (time.TotalHours, "hour") : (Math.Round(time.TotalMinutes), "minute");
-        return $"{count:0} {unit}{(count == 1 ? "" : "s")}";
+        if (time.Ticks % TimeSpan.TicksPerDay == 0) return Phrase.Count(time.Days, $"1 day", $"{Plain(time.Days):count} days", "how long a limit runs");
+        if (time.Ticks % TimeSpan.TicksPerHour == 0) return Phrase.Count((long)time.TotalHours, $"1 hour", $"{Plain((long)time.TotalHours):count} hours", "how long a limit runs");
+        var minutes = (long)Math.Round(time.TotalMinutes);
+        return Phrase.Count(minutes, $"1 minute", $"{Plain(minutes):count} minutes", "how long a limit runs");
     }
+
+    /// A number in a sentence without marks between thousands.
+    public static string Plain(long number) => $"{number}";
+
+    /// The name of a limit as it is shown. Those that a service or OmniGraft gives stay English in the code, as choices, notifications and files go by them. One that the person gave stays as it is.
+    public static string LimitName(string name) => Phrase.Book is null ? Capital(name) : name switch
+    {
+        "Weekly" => Phrase.Of("Weekly", "a limit"),
+        "Monthly" => Phrase.Of("Monthly", "a limit"),
+        "Usage" => Phrase.Of("Usage", "a limit"),
+        "Personal spending" => Phrase.Of("Personal spending", "a limit"),
+        "Other" => Phrase.Of("Other", "a limit"),
+        _ => Lasting(name) ?? Capital(name),
+    };
+
+    /// The same inside a sentence.
+    public static string LimitWithin(string name) => name switch
+    {
+        "Weekly" => Phrase.Of("weekly", "a limit"),
+        _ when Phrase.Book is null => name,
+        "Monthly" => Phrase.Of("Monthly", "a limit inside a sentence"),
+        "Usage" => Phrase.Of("Usage", "a limit inside a sentence"),
+        "Personal spending" => Phrase.Of("Personal spending", "a limit inside a sentence"),
+        "Other" => Phrase.Of("Other", "a limit inside a sentence"),
+        _ => Lasting(name) ?? name,
+    };
+
+    /// “5-hour”, “Opus weekly”, “Code review 5-hour” or “Code review usage”, as Usage makes them.
+    private static string? Lasting(string name)
+    {
+        if (LimitLength().Match(name) is not { Success: true } its) return null;
+        var (of, length) = (its.Groups["of"].Value, its.Groups["length"].Value);
+        if (of == "Other") of = Phrase.Of("Other", "a limit");
+        if (its.Groups["use"].Success) return Phrase.Of($"{of} usage", "a limit");
+        var said = its.Groups["unit"].Value switch
+        {
+            "day" => Phrase.Of($"{length}-day", "a limit"),
+            "hour" => Phrase.Of($"{length}-hour", "a limit"),
+            "minute" => Phrase.Of($"{length}-minute", "a limit"),
+            _ => null,
+        };
+        return said is null ? Phrase.Of($"{of} weekly", "a limit") : of.Length == 0 ? said : Phrase.Of($"{of} {said}", "a limit of one kind of work");
+    }
+    [GeneratedRegex(@"^(?:(?<of>.+) )?(?<length>\d+)-(?<unit>day|hour|minute)$|^(?<of>.+) (?:weekly|(?<use>usage))$")] private static partial Regex LimitLength();
+
+    /// Two names or more, in one text.
+    public static string And(IEnumerable<string> names) => names.DefaultIfEmpty("").Aggregate((all, next) => Phrase.Of($"{all} and {next}"));
 
     /// Dates as the date boxes show and read them: in the Gregorian calendar, also where Windows uses another one. Times with them have the chosen clock.
     public static DateTimeFormatInfo Dates => ClockTime.Chosen(Gregorian);
@@ -121,15 +171,15 @@ internal static class Wording
     {
         // Nobody pays ten years ahead, so that date isn't one.
         if (paid is not { Until: var until } || until > now.AddYears(10)) return "";
-        var (over, text) = (until <= now, "Paid until " + Day(until, now, culture));
-        if (paid.Checked is not { } seen) text += ", but this may be old";
-        else if (over || now - seen > TimeSpan.FromDays(7)) text += $", as ChatGPT said on {Day(seen, now, culture)}";
-        return over ? text + ". It may have renewed since." : text;
+        var (over, day) = (until <= now, Day(until, now, culture));
+        var text = paid.Checked is not { } seen ? Phrase.Of($"Paid until {day}, but this may be old")
+            : over || now - seen > TimeSpan.FromDays(7) ? Phrase.Of($"Paid until {day}, as ChatGPT said on {Day(seen, now, culture)}") : Phrase.Of($"Paid until {day}");
+        return over ? $"{text}. {Phrase.Of("It may have renewed since.")}" : text;
     }
 
     /// Which of a Claude account's two sign-ins its limits come from, or nothing when that is the usual one.
     public static string ReadWith(string? source, string? chosen) =>
-        LimitSource.ToName(source, chosen) is { } name ? $"Read with {name}’s sign-in." : "";
+        LimitSource.ToName(source, chosen) is null ? "" : source == LimitSource.App ? Phrase.Of("Read with the Claude app’s sign-in.") : Phrase.Of("Read with Claude Code’s sign-in.");
 
     /// When something was read: the time, with the day when that wasn't today.
     public static string At(DateTimeOffset time, DateTimeOffset now, CultureInfo? culture = null)
@@ -180,10 +230,10 @@ internal static class Wording
     public static IEnumerable<string> Spending(Spending? spending, CultureInfo? culture = null)
     {
         if (spending is null) yield break;
-        if (spending.Unlimited) yield return "Credits: unlimited.";
+        if (spending.Unlimited) yield return Phrase.Of("Credits: unlimited.");
         if (spending.Spent is { } spent)
-            yield return $"Extra usage this month: {Money(spent, culture)}{(spending.Allowed is { } allowed ? $" of {Money(allowed, culture)}" : "")} spent.";
-        if (spending.Balance is { } balance) yield return $"Credits left: {Money(balance, culture)}.";
+            yield return spending.Allowed is { } allowed ? Phrase.Of($"Extra usage this month: {Money(spent, culture)} of {Money(allowed, culture)} spent.") : Phrase.Of($"Extra usage this month: {Money(spent, culture)} spent.");
+        if (spending.Balance is { } balance) yield return Phrase.Of($"Credits left: {Money(balance, culture)}.");
     }
 
     public static string Capital(string text) => text.Length == 0 ? text : char.ToUpper(text[0], CultureInfo.CurrentCulture) + text[1..];

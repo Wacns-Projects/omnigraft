@@ -70,7 +70,7 @@ public sealed partial class AgentWatch
             var asked = own.Concat(helpers.SelectMany(h => TurnsOf(app, h)?.Waits ?? []).Where(Waits)).OrderBy(w => w.At).ToList();
             return asked is not [var first, ..] ? agent : agent with
             {
-                State = AgentState.Waiting, IsBackground = false, Since = first.At, WaitingFor = asked.Select(w => w.IsPermission).Distinct().Count() > 1 ? "a permission and an answer" : first.IsPermission ? "a permission" : "an answer",
+                State = AgentState.Waiting, IsBackground = false, Since = first.At, WaitingFor = asked.Select(w => w.IsPermission).Distinct().Count() > 1 ? Phrase.Of("a permission and an answer") : first.IsPermission ? Phrase.Of("a permission") : Phrase.Of("an answer"),
                 // Its own turn goes on, or is over, while a helper asks. Mostly it only waits for that helper, so after an hour without a word it doesn't count as work.
                 Otherwise = own.Count > 0 ? null : state == AgentState.Working && now() - written > Doubtful ? AgentState.Unknown : state,
             };

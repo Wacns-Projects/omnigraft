@@ -122,7 +122,7 @@ public sealed partial class TokensWindowTests
     private static object? HeldIn(Window window) => FocusManager.GetFocusedElement(window);
     private static bool IsIn(Visual whole, object? part) => part is Visual its && whole.IsAncestorOf(its);
     private static List<Place> PlacesOf(MainWindow window) => window.Menu.Items.Cast<MenuPlace>().Select(p => p.Place).ToList();
-    private static Button DetailsOf(MainWindow window, AccountRow row) => Inside<Button>(window.Accounts).Single(b => b.DataContext == row && Equals(b.Tag, "Details"));
+    private static Button DetailsOf(MainWindow window, AccountRow row) => Inside<Button>(window.Accounts).Single(b => b.DataContext == row && Equals(b.Tag, "details"));
     private static List<Button> LinesIn(DependencyObject whole) => Inside<Button>(whole).Where(b => b.DataContext is ActionLine && b.IsVisible).ToList();
 
     /// Until the page itself is as wide as this.
@@ -330,7 +330,7 @@ public sealed partial class TokensWindowTests
         await model.WatchAsync(@"C:\Users\x\.claude");
         await model.PollAsync();
         var page = window.Accounts;
-        Assert.Equal(["Open", "Limits", "Account", "Arrange", "Remove"], page.Actions.Select(a => a.Group).Distinct());
+        Assert.Equal(["Open", "Limits", "Account", "Arrange", "Remove"], page.Actions.Select(a => ActionGroup.NameOf(a.Group)).Distinct());
         Assert.Contains(model.Rows, r => r.Account.LimitsOnly);
         Assert.Contains(model.Rows, r => r.CanClose);
         foreach (var row in model.Rows.ToList())

@@ -5,7 +5,7 @@ namespace OmniGraft.Core;
 /// <summary>What the list and the steps of conversations leave out, for the search for secrets: the records of helper agents, those of a conversation from before it was taken back, and files beside a record.</summary>
 internal abstract partial class ChatReader
 {
-    protected const string OnlyUnlisted = "Its app doesn’t list this conversation, so it can only be read here.";
+    protected static string OnlyUnlisted => Phrase.Of("Its app doesn’t list this conversation, so it can only be read here.");
 
     /// Each with the conversation it belongs to, or null when that one is gone. One that can't be looked at is left out: the search comes upon its file by itself, and says so if that fails too.
     public virtual IReadOnlyList<(Chat Record, Chat? Of)> Unlisted(Account home, IReadOnlyList<Chat> listed, CancellationToken cancel)

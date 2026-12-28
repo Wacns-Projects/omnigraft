@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -15,6 +16,7 @@ internal partial class CommandDialog : Window
         this.model = model;
         DataContext = model;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
@@ -25,7 +27,7 @@ internal partial class CommandDialog : Window
 
     private void Browse(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Program (*.exe)|*.exe" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = $"{Phrase.Of("Program (*.exe)")}|*.exe" };
         if (dialog.ShowDialog(this) != true) return;
         ProgramBox.Text = dialog.FileName;
         Save();

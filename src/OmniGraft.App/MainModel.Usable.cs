@@ -74,11 +74,11 @@ internal sealed partial class MainModel
     /// All of one group that came back at once, in one notification.
     private HeldNotice UsableAgain(AccountRow row, AccountRow listed, IReadOnlyList<(Limit Limit, string Label)> back)
     {
-        var its = string.Concat(back.Select(l => $" {Wording.Capital(l.Label)} limit, {Wording.Within(l.Limit.Remaining, false)}."));
-        var without = string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up."));
+        var its = string.Concat(back.Select(l => " " + LeftOf(l.Limit, l.Label)));
+        var without = string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => " " + StillUsedUp(l.Label)));
         // With another group of models, the account could be used all along.
-        var what = back[0].Limit.Covers is null ? "account can be used again" : "limit is back";
-        return new(now(), $"{Providers.Label(row.Account.Provider)} {what}", $"{listed.RealName}:{its}{without}", [], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account))
+        var app = Providers.Label(row.Account.Provider);
+        return new(now(), back[0].Limit.Covers is null ? Phrase.Of($"{app} account can be used again") : Phrase.Of($"{app} limit is back"), $"{listed.RealName}:{its}{without}", [], App: row.Account.Provider, Name: listed.RealName, Key: Key(listed.Account))
             { Back = BackOf(listed, back.Select(l => l.Limit)) };
     }
 }

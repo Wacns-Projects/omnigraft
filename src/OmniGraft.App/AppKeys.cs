@@ -37,19 +37,19 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
 
     public static string Does(KeyAction action) => action switch
     {
-        KeyAction.Help => "Open the help about this page",
-        KeyAction.Palette => "Go somewhere or do something by typing it",
-        KeyAction.Names => "Hide names and emails, or show them again",
-        KeyAction.Find => "Search, on a page that has a search",
-        KeyAction.Refresh => "Refresh, on a page that can be refreshed",
-        KeyAction.CopyMessage => "Copy the newest message, and pressed again the next one",
-        KeyAction.AddAccount => "Add an account",
-        KeyAction.Usage => "Open Usage and cost",
-        KeyAction.NextPlace => "Go to the next place with the words",
-        KeyAction.PreviousPlace => "Go to the previous place with the words",
-        KeyAction.PreviousMessage => "Go to the previous message of yours",
-        KeyAction.NextMessage => "Go to the next message of yours",
-        _ => $"Open {action}",
+        KeyAction.Help => Phrase.Of("Open the help about this page"),
+        KeyAction.Palette => Phrase.Of("Go somewhere or do something by typing it"),
+        KeyAction.Names => Phrase.Of("Hide names and emails, or show them again"),
+        KeyAction.Find => Phrase.Of("Search, on a page that has a search"),
+        KeyAction.Refresh => Phrase.Of("Refresh, on a page that can be refreshed"),
+        KeyAction.CopyMessage => Phrase.Of("Copy the newest message, and pressed again the next one"),
+        KeyAction.AddAccount => Phrase.Of("Add an account"),
+        KeyAction.Usage => Phrase.Of("Open Usage and cost"),
+        KeyAction.NextPlace => Phrase.Of("Go to the next place with the words"),
+        KeyAction.PreviousPlace => Phrase.Of("Go to the previous place with the words"),
+        KeyAction.PreviousMessage => Phrase.Of("Go to the previous message of yours"),
+        KeyAction.NextMessage => Phrase.Of("Go to the next message of yours"),
+        _ => Phrase.Of($"Open {MenuPages.Label(Enum.Parse<Place>(action.ToString()))}"),
     };
 
     /// Those that do something now, in the order of the list.
@@ -90,7 +90,7 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
     /// In words, or "" for none.
     public string Text(KeyAction action) => Now(action)?.ToString() ?? "";
     public KeyAction? Holder(KeyCombination key) => InUse().Where(k => k.Value == key).Select(k => (KeyAction?)k.Key).FirstOrDefault();
-    private static string Holds(KeyCombination key, KeyAction holder) => $"{key} already does this in OmniGraft: {Does(holder)}.";
+    private static string Holds(KeyCombination key, KeyAction holder) => Phrase.Of($"{key} already does this in OmniGraft: {Does(holder)}.");
     /// What has it here, as a sentence, or null.
     public string? WhoHas(KeyCombination key) => Holder(key) is { } holder ? Holds(key, holder) : null;
 
@@ -109,12 +109,12 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
     {
         const int f1 = 0x70, f4 = 0x73, f10 = 0x79, f24 = 0x87;
         var (isF, isLetter) = (key.Key is >= f1 and <= f24, key.Key is >= 'A' and <= 'Z');
-        if (ZoomKeys.IsFixed(key)) return "Ctrl with plus, minus or 0 is for the zoom.";
-        if (key.Alt) return "Alt presses buttons, and together with Ctrl it types signs on many keyboards. Use Ctrl, with or without Shift.";
-        if (!isF && !isLetter && key.Key is not (>= '0' and <= '9')) return "This key always moves, writes or presses something. Use a letter, a digit or an F key.";
-        if (!isF && !key.Ctrl) return "Hold Ctrl with it, as this key types something by itself.";
-        if (key.Key is f1 or f4 or f10) return $"{key} keeps the use it has in every program.";
-        return isLetter && "ACVXYZ".Contains((char)key.Key) ? $"{key} is for editing text." : null;
+        if (ZoomKeys.IsFixed(key)) return Phrase.Of("Ctrl with plus, minus or 0 is for the zoom.");
+        if (key.Alt) return Phrase.Of("Alt presses buttons, and together with Ctrl it types signs on many keyboards. Use Ctrl, with or without Shift.");
+        if (!isF && !isLetter && key.Key is not (>= '0' and <= '9')) return Phrase.Of("This key always moves, writes or presses something. Use a letter, a digit or an F key.");
+        if (!isF && !key.Ctrl) return Phrase.Of("Hold Ctrl with it, as this key types something by itself.");
+        if (key.Key is f1 or f4 or f10) return Phrase.Of($"{key} keeps the use it has in every program.");
+        return isLetter && "ACVXYZ".Contains((char)key.Key) ? Phrase.Of($"{key} is for editing text.") : null;
     }
 
     /// Says what is wrong, and changes nothing then.
@@ -139,9 +139,9 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
 
     /// What becomes of what has a key when it is given up, as a sentence.
     public string AfterGivingUp(KeyCombination key) => Holder(key) is not { } holder ? ""
-        : Original(holder) is not { } original ? "That page then has no key, as it is hidden from the menu."
-        : original != key && (Elsewhere(original) ?? WhoHas(original)) is not null ? $"That then has no key, as something else has {original}."
-        : "That then goes back to its original key.";
+        : Original(holder) is not { } original ? Phrase.Of("That page then has no key, as it is hidden from the menu.")
+        : original != key && (Elsewhere(original) ?? WhoHas(original)) is not null ? Phrase.Of($"That then has no key, as something else has {original}.")
+        : Phrase.Of("That then goes back to its original key.");
 
     /// Something else gets the key. What had it goes back to its original one, or has none if that is taken.
     public void GiveUp(KeyCombination key) { if (Holder(key) is { } action && GoBack(action) is not null) TakeAway(action); }

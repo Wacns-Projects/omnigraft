@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -25,6 +26,7 @@ internal partial class PastNoticesDialog : Window, IWritesNames
     {
         (this.model, past) = (model, new(model));
         InitializeComponent();
+        Languages.Dress(this);
         DataContext = past;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 600, 640, leastWidth: 340, leastHeight: 300);
@@ -56,7 +58,7 @@ internal partial class PastNoticesDialog : Window, IWritesNames
         Trouble.Text = HiddenNames.Said(Trouble.Text, NotCleared);
         Write(past.NamesChanged);
     }
-    private const string NotCleared = "The list couldn’t be cleared.";
+    private static string NotCleared => Phrase.Of("The list couldn’t be cleared.");
 
     private void Write(Action rows)
     {
@@ -71,7 +73,7 @@ internal partial class PastNoticesDialog : Window, IWritesNames
     }
 
     /// Null while the row is out of sight.
-    private TextBlock? AnswerOf(PastNoticeRow row) => List.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item ? TextIn(item, "Answer") : null;
+    private TextBlock? AnswerOf(PastNoticeRow row) => List.ItemContainerGenerator.ContainerFromItem(row) is ListBoxItem item ? TextIn(item, nameof(PastNoticeRow.Answer)) : null;
     private static TextBlock? TextIn(DependencyObject part, string name)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(part); i++)
@@ -164,7 +166,7 @@ internal partial class PastNoticesDialog : Window, IWritesNames
     {
         // Others can come while the question is open, and nobody was asked about those.
         var asked = past.Rows.Select(r => r.Notice.Id).Concat(past.LeftOut).ToHashSet();
-        if (!Confirm($"{past.ClearQuestion}\n\nThis can’t be undone. Notifications that are still held back come all the same.")) return;
+        if (!Confirm($"{past.ClearQuestion}\n\n{Phrase.Of("This can’t be undone. Notifications that are still held back come all the same.")}")) return;
         Trouble.Text = "";
         try { await model.RemoveNoticesAsync(asked); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -177,6 +179,6 @@ internal partial class PastNoticesDialog : Window, IWritesNames
         if (!IsVisible) return;
         // The button is off now, unless others came.
         TakeKeyboard();
-        MainWindow.Tell(CloseButton, past.HasRows ? $"Deleted. {(past.Rows.Count == 1 ? "1 notification has" : $"{past.Rows.Count} notifications have")} come since." : "The list is empty.");
+        MainWindow.Tell(CloseButton, past.HasRows ? Phrase.Count(past.Rows.Count, $"Deleted. 1 notification has come since.", $"Deleted. {Wording.Plain(past.Rows.Count):count} notifications have come since.") : Phrase.Of("The list is empty."));
     }
 }

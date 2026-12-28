@@ -18,22 +18,22 @@ internal sealed class Sqlite : IDisposable
     public static Sqlite Open(string path)
     {
         var name = Path.GetFileName(path);
-        if (!File.Exists(path)) throw new FileNotFoundException($"The database {name} isn't there.");
+        if (!File.Exists(path)) throw new FileNotFoundException(Phrase.Of($"The database {name} isn't there."));
         try
         {
-            if (IsHalfWritten(path + "-journal", name)) throw new IOException($"The database {name} is being changed.");
+            if (IsHalfWritten(path + "-journal", name)) throw new IOException(Phrase.Of($"The database {name} is being changed."));
             // Held until SQLite has it open too. Were the app to close and remove it in between, SQLite would make a new one.
             using var log = OpenIfThere(path + "-wal", name);
             // The shared file is neither made nor changed. An empty log needs it too, as the app can write again at any moment.
             if (log is not null && File.Exists(path + "-shm")) return new(path, name, "readonly_shm=1");
             // "immutable" would miss what is only in the log, without a word.
-            if (log?.Length > 0) throw new IOException($"The database {name} can't be read without changing it.");
+            if (log?.Length > 0) throw new IOException(Phrase.Of($"The database {name} can't be read without changing it."));
             // Nobody has it open, and only "immutable" keeps SQLite from making the files to share.
-            var alone = OpenIfThere(path, name) ?? throw new FileNotFoundException($"The database {name} isn't there.");
+            var alone = OpenIfThere(path, name) ?? throw new FileNotFoundException(Phrase.Of($"The database {name} isn't there."));
             try { return new(path, name, "immutable=1", alone); }
             catch { alone.Dispose(); throw; }
         }
-        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { throw new IOException("This Windows has no SQLite that OmniGraft can use.", e); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { throw new IOException(Phrase.Of("This Windows has no SQLite that OmniGraft can use."), e); }
     }
 
     private Sqlite(string path, string name, string how, FileStream? alone = null)
@@ -68,7 +68,7 @@ internal sealed class Sqlite : IDisposable
     {
         if (alone is null) return;
         using var log = OpenIfThere(path + "-wal", name);
-        if (log?.Length > 0 || IsHalfWritten(path + "-journal", name) || Now(alone) != asOpened) throw new IOException($"The database {name} is being changed.");
+        if (log?.Length > 0 || IsHalfWritten(path + "-journal", name) || Now(alone) != asOpened) throw new IOException(Phrase.Of($"The database {name} is being changed."));
     }
 
     public bool HasTable(string table) =>
@@ -114,7 +114,7 @@ internal sealed class Sqlite : IDisposable
 
     private void Check(int code)
     {
-        if (code != 0) throw new IOException($"The database {name} can't be read: {Marshal.PtrToStringUTF8(sqlite3_errmsg(connection))} ({code}).");
+        if (code != 0) throw new IOException(Phrase.Of($"The database {name} can't be read: {Marshal.PtrToStringUTF8(sqlite3_errmsg(connection))} ({code})."));
     }
 
     /// Changes that were not finished, or not yet. A journal that is kept for later begins with a zero.
@@ -129,7 +129,7 @@ internal sealed class Sqlite : IDisposable
         try { return new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1); }
         catch (FileNotFoundException) { return null; }
         // Windows' own words have the whole path in them.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException($"The database {name} is in use or can't be opened."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new IOException(Phrase.Of($"The database {name} is in use or can't be opened.")); }
     }
 
     private static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text + '\0');

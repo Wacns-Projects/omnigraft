@@ -183,7 +183,7 @@
                   ToolTip="Export (Alt+E): saves every reply of the period, account and filter chosen in Overview as a file for a spreadsheet">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xEDE1;" Style="{StaticResource Glyph}" VerticalAlignment="Center" />
-              <TextBlock Text="Export…" Margin="8,0,0,0">
+              <TextBlock Text="Export…" local:Languages.About="a button" Margin="8,0,0,0">
                 <TextBlock.Style>
                   <Style TargetType="TextBlock">
                     <Style.Triggers>
@@ -351,7 +351,7 @@
                     <TextBlock Text="Used of this month’s budget" Style="{StaticResource Quiet}" />
                     <TextBlock Text="{Binding Month.Spent}" Style="{StaticResource Figure}" />
                     <ProgressBar Style="{StaticResource BudgetBar}" Value="{Binding Month.Share, Mode=OneWay, FallbackValue=0}" Margin="0,4,0,5" AutomationProperties.Name="{Binding MonthText}" />
-                    <TextBlock Text="{Binding Month.Note, StringFormat='{}{0}, all accounts together'}" Style="{StaticResource Quiet}" />
+                    <TextBlock Text="{Binding Month.NoteForAll}" Style="{StaticResource Quiet}" />
                   </StackPanel>
                 </UniformGrid>
                 <TextBlock Text="{Binding Parts}" Style="{StaticResource Quiet}" Margin="0,0,0,16" />
@@ -421,10 +421,10 @@
                       <TextBlock Text="Where it went" Style="{StaticResource GroupHeading}" VerticalAlignment="Center" Margin="0,4,20,4" />
                       <ListBox x:Name="SplitChoice" Style="{StaticResource Switch}" Margin="0,4,0,4" SelectedValuePath="Tag" SelectedValue="{Binding Split}" GotKeyboardFocus="GoToSplit" SelectionChanged="SplitChosen"
                                ToolTip="Split by (Alt+S)" AutomationProperties.Name="Split by">
-                        <ListBoxItem Content="Accounts" Tag="{x:Static local:SplitBy.Account}" />
-                        <ListBoxItem Content="Models" Tag="{x:Static local:SplitBy.Model}" />
-                        <ListBoxItem Content="Projects" Tag="{x:Static local:SplitBy.Project}" />
-                        <ListBoxItem Content="Chats" Tag="{x:Static local:SplitBy.Chat}" />
+                        <ListBoxItem Content="Accounts" local:Languages.About="what usage is split by" Tag="{x:Static local:SplitBy.Account}" />
+                        <ListBoxItem Content="Models" local:Languages.About="what usage is split by" Tag="{x:Static local:SplitBy.Model}" />
+                        <ListBoxItem Content="Projects" local:Languages.About="what usage is split by" Tag="{x:Static local:SplitBy.Project}" />
+                        <ListBoxItem Content="Chats" local:Languages.About="what usage is split by" Tag="{x:Static local:SplitBy.Chat}" />
                       </ListBox>
                     </WrapPanel>
                     <StackPanel Margin="0,0,0,6" Visibility="{Binding InChat, Converter={StaticResource Shown}}">

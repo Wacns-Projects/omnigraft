@@ -39,8 +39,8 @@ internal sealed partial class MainModel
     {
         get
         {
-            var there = TrayRows.SelectMany(r => r.Chosen).DistinctBy(l => l.Limit.Name).Select(l => new Choice<string>(l.Limit.Name, Wording.Capital(l.Label))).ToList();
-            if (Settings.TrayLimit.Length > 0 && there.All(l => l.Key != Settings.TrayLimit)) there.Add(new(Settings.TrayLimit, Phrase.Of($"{Wording.Capital(Settings.TrayLimit)} (not there now)")));
+            var there = TrayRows.SelectMany(r => r.Chosen).DistinctBy(l => l.Limit.Name).Select(l => new Choice<string>(l.Limit.Name, Wording.LimitName(l.Label))).ToList();
+            if (Settings.TrayLimit.Length > 0 && there.All(l => l.Key != Settings.TrayLimit)) there.Add(new(Settings.TrayLimit, Phrase.Of($"{Wording.LimitName(Settings.TrayLimit)} (not there now)")));
             return [new("", Phrase.Of("The one with the least left")), .. there];
         }
     }

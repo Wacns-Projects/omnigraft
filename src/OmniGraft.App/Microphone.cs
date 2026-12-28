@@ -37,9 +37,9 @@ internal sealed class Microphone(IWaveCalls calls) : IMicrophone
 
     private static GraftException Problem(int error) => new(error switch
     {
-        2 or 6 => "No microphone was found. Connect one, or choose one in Windows’ sound settings.", // MMSYSERR_BADDEVICEID, MMSYSERR_NODRIVER
-        4 => "Another program is using the microphone.", // MMSYSERR_ALLOCATED
-        _ => $"Windows didn’t let OmniGraft use the microphone (error {error}). In Windows’ settings, look under Privacy & security, Microphone, whether desktop apps may use it.",
+        2 or 6 => Phrase.Of("No microphone was found. Connect one, or choose one in Windows’ sound settings."), // MMSYSERR_BADDEVICEID, MMSYSERR_NODRIVER
+        4 => Phrase.Of("Another program is using the microphone."), // MMSYSERR_ALLOCATED
+        _ => Phrase.Of($"Windows didn’t let OmniGraft use the microphone (error {error}). In Windows’ settings, look under Privacy & security, Microphone, whether desktop apps may use it."),
     });
 
     private sealed class Recording(IWaveCalls calls, nint device, int bytes) : IRecording

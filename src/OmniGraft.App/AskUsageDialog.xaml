@@ -48,7 +48,7 @@
                 <TextBlock x:Name="Help" Text="{Binding Help, Mode=OneTime}" TextWrapping="Wrap" />
                 <TextBox Text="{Binding Text, Mode=OneTime}" Style="{StaticResource Line}" AutomationProperties.Name="{Binding Spoken}" AutomationProperties.HelpText="{Binding Text, ElementName=Help}" />
                 <WrapPanel Margin="0,6,0,0">
-                  <Button Content="Copy" Click="CopyText" MinWidth="80" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopySpoken}" />
+                  <Button Content="{local:Said Copy}" Click="CopyText" MinWidth="80" Margin="0,2,12,2" AutomationProperties.Name="{Binding CopySpoken}" />
                   <TextBlock Text="{Binding Answer, NotifyOnTargetUpdated=True}" TargetUpdated="AnswerChanged" Style="{StaticResource Answer}" />
                 </WrapPanel>
                 <TextBlock Text="{Binding After, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,6,0,0" />

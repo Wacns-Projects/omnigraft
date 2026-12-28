@@ -13,7 +13,7 @@ internal sealed class OutWindow : Window
     public OutWindow(Place place, AppPage page, MainModel model, Func<IReadOnlyList<ScreenNow>> screens)
     {
         (Place, Page) = (place, page);
-        Title = page.Title + (model.Scene is null ? " - OmniGraft" : " - OmniGraft demo");
+        Title = $"{page.Title} - {(model.Scene is null ? "OmniGraft" : Phrase.Of("OmniGraft demo"))}";
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/OmniGraft;component/Assets/OmniGraft.ico"));
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         (Width, Height) = (Math.Min(page.Wanted.Width * TextSize.Scale, SystemParameters.WorkArea.Width), Math.Min(page.Wanted.Height * TextSize.Scale, SystemParameters.WorkArea.Height));

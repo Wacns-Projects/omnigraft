@@ -821,7 +821,7 @@ public sealed class DictationTests : IDisposable
     }
 
     private static readonly byte[] content = [.. Enumerable.Range(0, 300_000).Select(i => (byte)i)];
-    private static readonly SpeechModel small = new("test", "Test", content.Length, Convert.ToHexString(SHA256.HashData(content)));
+    private static readonly SpeechModel small = new("test", content.Length, Convert.ToHexString(SHA256.HashData(content)));
 
     private async Task<(string Problem, int Percent)> Download(HttpMessageHandler web, CancellationToken cancel = default, TimeSpan? silence = null, bool room = true)
     {

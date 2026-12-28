@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -20,17 +21,18 @@ internal partial class StartDialog : Window
     {
         (this.model, this.row) = (model, row);
         InitializeComponent();
+        Languages.Dress(this);
         Owner = owner;
         var command = Apps.CliName(App);
-        Title = "Terminal options of " + row.FullName;
-        Scope.Text = $"For {command} as this account, when OmniGraft opens a terminal, and for “omnigraft run {Providers.Key(App)} {row.Account.Name}” without arguments. Also when a conversation is continued, here or with that command. With other arguments, only yours count. Signing in and the desktop app aren’t changed.";
-        OptionsLine.Note = App == Provider.Antigravity ? "Added behind the command" : "Added behind the command, such as --model and a name";
+        Title = Phrase.Of($"Terminal options of {row.FullName}");
+        Scope.Text = Phrase.Of($"For {command} as this account, when OmniGraft opens a terminal, and for “omnigraft run {Providers.Key(App)} {row.Account.Name}” without arguments. Also when a conversation is continued, here or with that command. With other arguments, only yours count. Signing in and the desktop app aren’t changed.");
+        OptionsLine.Note = App == Provider.Antigravity ? Phrase.Of("Added behind the command") : Phrase.Of("Added behind the command, such as --model and a name");
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         Width = Math.Min(540 * TextSize.Scale, SystemParameters.WorkArea.Width);
         MaxHeight = SystemParameters.WorkArea.Height;
         SizeChanged += (_, _) => OnScreen.Keep(this);
         VariableList.ItemsSource = variables;
-        LevelChoice.ItemsSource = StartOptions.LevelsOf(App).Select(l => new Choice<string>(l.Key, l.Name)).Prepend(new("", "As set in " + App switch { Provider.Claude => "Claude Code", Provider.ChatGpt => "Codex", _ => command })).ToList();
+        LevelChoice.ItemsSource = StartOptions.LevelsOf(App).Select(l => new Choice<string>(l.Key, l.Name)).Prepend(new("", Phrase.Of($"As set in {(App is Provider.Claude or Provider.ChatGpt ? Apps.ProgramName(App) : command)}", "the permission level"))).ToList();
         LevelChoice.SelectedIndex = 0;
         if (LevelChoice.Items.Count == 1) LevelLine.Visibility = Visibility.Collapsed;
         DataObject.AddPastingHandler(ValueBox, Pasted);
@@ -42,7 +44,7 @@ internal partial class StartDialog : Window
     private async Task ReadAsync()
     {
         try { Fill(await model.StartOfAsync(row)); }
-        catch (Exception e) { Fail(SaveProblem, Problem.Describe(e, "The options couldn’t be read, so they can’t be changed now.")); return; }
+        catch (Exception e) { Fail(SaveProblem, Problem.Describe(e, Phrase.Of("The options couldn’t be read, so they can’t be changed now."))); return; }
         Parts.IsEnabled = Accept.IsEnabled = true;
         FolderBox.Focus();
         FolderBox.CaretIndex = FolderBox.Text.Length;
@@ -59,7 +61,7 @@ internal partial class StartDialog : Window
         folder = start.Folder;
         if (!StartOptions.IsKnown(App, start.Level))
         {
-            LevelChoice.ItemsSource = LevelChoice.Items.Cast<Choice<string>>().Append(new(start.Level, "Set by a newer version")).ToList();
+            LevelChoice.ItemsSource = LevelChoice.Items.Cast<Choice<string>>().Append(new(start.Level, Phrase.Of("Set by a newer version"))).ToList();
             LevelLine.Visibility = Visibility.Visible;
         }
         LevelChoice.SelectedValue = start.Level;
@@ -86,7 +88,7 @@ internal partial class StartDialog : Window
         var chosen = Chosen;
         // One of a newer version is kept, and what is typed is judged without it.
         var isKnown = StartOptions.IsKnown(App, chosen.Level);
-        LevelLine.Note = isKnown ? "Only levels that ask you first or only read are offered" : "This version doesn’t know the level, so the command won’t start. Choose another one, or update OmniGraft.";
+        LevelLine.Note = isKnown ? Phrase.Of("Only levels that ask you first or only read are offered") : Phrase.Of("This version doesn’t know the level, so the command won’t start. Choose another one, or update OmniGraft.");
         var options = StartOptions.Of(App, chosen.Options, isKnown ? chosen.Level : "");
         var news = options.Problem ?? options.Warning ?? "";
         CautionSign.Visibility = options.Problem is null ? Visibility.Visible : Visibility.Collapsed;
@@ -96,15 +98,15 @@ internal partial class StartDialog : Window
             OptionsText.Text = news;
             if (news.Length > 0) MainWindow.Announce(OptionsText);
         }
-        CommandText.Text = !isKnown ? "The permission level above can’t be used by this version." : options.Problem is null ? AccountStarts.Preview(row.Account, chosen) : "The options above can’t be used yet.";
-        RunText.Text = $"In {(chosen.Folder.Length > 0 ? chosen.Folder : "your own user folder")}."
-            + (variables.Count == 0 ? "" : $" With {string.Join(", ", variables.Select(v => v.Name))}, values hidden.")
-            + " A conversation that goes on has its ID before these options.";
+        CommandText.Text = !isKnown ? Phrase.Of("The permission level above can’t be used by this version.") : options.Problem is null ? AccountStarts.Preview(row.Account, chosen) : Phrase.Of("The options above can’t be used yet.");
+        RunText.Text = (chosen.Folder.Length > 0 ? Phrase.Of($"In {chosen.Folder}.") : Phrase.Of("In your own user folder."))
+            + (variables.Count == 0 ? "" : " " + Phrase.Of($"With {string.Join(Phrase.Comma, variables.Select(v => v.Name))}, values hidden."))
+            + " " + Phrase.Of("A conversation that goes on has its ID before these options.");
     }
 
     private void Browse(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder in which the terminal starts" };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Phrase.Of("Choose the folder in which the terminal starts") };
         if (dialog.ShowDialog(this) == true) FolderBox.Text = dialog.FolderName;
     }
 
@@ -124,14 +126,17 @@ internal partial class StartDialog : Window
         Fail(VariableProblem, StartVariables.ProblemOfValue(text)!);
     }
 
+    private void NameRemove(object sender, RoutedEventArgs e) =>
+        AutomationProperties.SetName((DependencyObject)sender, Phrase.Of($"Remove the variable {((StartVariable)((FrameworkElement)sender).DataContext).Name}"));
+
     private void AddVariable(object sender, RoutedEventArgs e) => TryAdd();
 
     internal bool TryAdd()
     {
         var name = NameBox.Text.Trim();
         var problem = StartVariables.Problem(name) ?? StartVariables.ProblemOfValue(ValueBox.Password)
-            ?? (variables.Any(v => v.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? $"{name} is in the list already. Remove it first to give it another value."
-                : variables.Count >= StartVariables.Most ? $"At most {StartVariables.Most} variables fit." : null);
+            ?? (variables.Any(v => v.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ? Phrase.Of($"{name} is in the list already. Remove it first to give it another value.")
+                : variables.Count >= StartVariables.Most ? Phrase.Count(StartVariables.Most, $"At most 1 variable fits.", $"At most {Numbers.Count(StartVariables.Most):count} variables fit.") : null);
         if (problem is not null) { Fail(VariableProblem, problem); return false; }
         variables.Add(new(name, ValueBox.Password));
         NameBox.Clear();
@@ -158,7 +163,7 @@ internal partial class StartDialog : Window
         // Typed and not added yet, which would be lost.
         if (NameBox.Text.Length + ValueBox.Password.Length > 0 && !TryAdd()) return;
         var chosen = Chosen;
-        if (chosen.Folder.Length > 0 && chosen.Folder != folder && await model.FolderProblemAsync(chosen.Folder) is { } wrong) { Fail(FolderProblem, wrong + " Nothing was saved."); FolderBox.Focus(); return; }
+        if (chosen.Folder.Length > 0 && chosen.Folder != folder && await model.FolderProblemAsync(chosen.Folder) is { } wrong) { Fail(FolderProblem, $"{wrong} {Phrase.Of("Nothing was saved.")}"); FolderBox.Focus(); return; }
         if (StartOptions.Of(App, chosen.Options, StartOptions.IsKnown(App, chosen.Level) ? chosen.Level : "").Problem is not null) { OptionsBox.Focus(); OptionsText.BringIntoView(); MainWindow.Announce(OptionsText); return; }
         Accept.IsEnabled = false;
         var problem = await model.SaveStartAsync(row, chosen);

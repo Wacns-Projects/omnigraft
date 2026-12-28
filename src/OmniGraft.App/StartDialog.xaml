@@ -55,10 +55,10 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
                       <DockPanel Margin="0,4">
-                        <Button DockPanel.Dock="Right" Content="Remove" Click="RemoveVariable" Margin="8,0,0,0" AutomationProperties.Name="{Binding Name, StringFormat=Remove the variable {0}}" />
+                        <Button DockPanel.Dock="Right" Content="{local:Said Remove, 'a button'}" Click="RemoveVariable" Margin="8,0,0,0" Loaded="NameRemove" />
                         <StackPanel VerticalAlignment="Center">
                           <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
-                          <TextBlock Text="Value hidden" Style="{StaticResource Quiet}" />
+                          <TextBlock Text="{local:Said 'Value hidden'}" Style="{StaticResource Quiet}" />
                         </StackPanel>
                       </DockPanel>
                     </DataTemplate>

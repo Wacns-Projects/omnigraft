@@ -5,7 +5,7 @@ using Microsoft.Win32;
 namespace OmniGraft.Core;
 
 /// <param name="HasLine">Our line is in its profile.</param>
-/// <param name="Problem">Why nothing is added there, or null.</param>
+/// <param name="Problem">Why nothing is added there, or null. It has a small first letter, as it stands behind the name of the shell.</param>
 public sealed record TabShell(string Name, bool HasLine, string? Problem);
 
 /// <param name="CanSet">Not for an OmniGraft with a folder of its own, such as one on trial.</param>
@@ -24,7 +24,6 @@ public sealed record TabLook(IReadOnlyList<TabShell> Shells, bool CanSet)
 public sealed class TabProfiles(string documents, string? newer, Func<bool, string, string, object?> registry)
 {
     private const string Seven = "PowerShell 7", Five = "Windows PowerShell 5.1";
-    private const string NoScripts = "it isn’t allowed to run scripts";
 
     /// Null for an OmniGraft that has a folder of its own.
     public static TabProfiles? For(AccountStore store) => store.UserPath is null || Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) is not { Length: > 0 } documents ? null
@@ -51,7 +50,7 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
     public void Add()
     {
         var shells = Look().Shells;
-        if (shells.All(s => s.Problem is not null && !s.HasLine)) throw new GraftException("The line can’t be added on this PC. " + string.Join(" ", shells.Select(s => $"{s.Name}: {s.Problem}.")));
+        if (shells.All(s => s.Problem is not null && !s.HasLine)) throw new GraftException(Phrase.Of("The line can’t be added on this PC.") + " " + string.Join(" ", shells.Select(s => Phrase.Of($"{s.Name}: {s.Problem}."))));
         ForAll(shells.Where(s => !s.HasLine && s.Problem is null).Select(s => FilesOf(s.Name)[0]), Add);
     }
 
@@ -65,7 +64,7 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
             try { change(file); }
             catch (Exception e) when (e is GraftException or IOException or UnauthorizedAccessException) { first ??= e; }
         if (first is GraftException) throw first;
-        if (first is not null) throw new GraftException($"The profile of PowerShell couldn’t be changed: {first.Message}");
+        if (first is not null) throw new GraftException(Phrase.Of($"The profile of PowerShell couldn’t be changed: {first.Message}"));
     }
 
     /// Null when it can't be read now.
@@ -77,8 +76,8 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
 
     private static string? WhyNotIn(string file)
     {
-        try { return Profile.Read(file) is not { } profile ? null : profile.IsSigned ? "its profile is signed" : new FileInfo(new FileInfo(file).ResolveLinkTarget(true)?.FullName ?? file).IsReadOnly ? "its profile is read-only" : null; }
-        catch (GraftException) { return "its profile is written in a way that OmniGraft doesn’t know"; }
+        try { return Profile.Read(file) is not { } profile ? null : profile.IsSigned ? Phrase.Of("its profile is signed", "PowerShell") : new FileInfo(new FileInfo(file).ResolveLinkTarget(true)?.FullName ?? file).IsReadOnly ? Phrase.Of("its profile is read-only", "PowerShell") : null; }
+        catch (GraftException) { return Phrase.Of("its profile is written in a way that OmniGraft doesn’t know", "PowerShell"); }
         // For a moment, most likely.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -96,7 +95,7 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
         stream.ReadExactly(old);
         var profile = Profile.Of(old, file);
         if (change(profile) is not { } text) return;
-        if (profile.IsSigned) throw new GraftException($"The profile is signed, so nothing was changed: {file}");
+        if (profile.IsSigned) throw new GraftException(Phrase.Of($"The profile is signed, so nothing was changed: {file}"));
         byte[] left = [.. profile.Mark, .. profile.Letters.GetBytes(text)];
         var same = old.AsSpan().CommonPrefixLength(left);
         // What comes after the line moves up. Should the PC go off in the middle of that, the profile as it was is beside it.
@@ -147,9 +146,9 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
     private string? WhyNot(string shell)
     {
         var policy = shell == Seven ? PolicyOfSeven() : PolicyOfFive();
-        if (policy is not ("RemoteSigned" or "Unrestricted" or "Bypass")) return NoScripts;
+        if (policy is not ("RemoteSigned" or "Unrestricted" or "Bypass")) return Phrase.Of("it isn’t allowed to run scripts", "PowerShell");
         // A file on another PC counts as downloaded.
-        return policy == "Bypass" || !IsElsewhere() ? null : "your Documents folder is on another PC";
+        return policy == "Bypass" || !IsElsewhere() ? null : Phrase.Of("your Documents folder is on another PC", "PowerShell");
     }
 
     private bool IsElsewhere()
@@ -270,7 +269,7 @@ public sealed class TabProfiles(string documents, string? newer, Func<bool, stri
                 _ => (Encoding.Latin1, 0),
             };
             var text = letters?.GetString(bytes, mark, bytes.Length - mark);
-            if (letters is null || text is null || text.Contains('\0') || !letters.GetBytes(text).AsSpan().SequenceEqual(bytes.AsSpan(mark))) throw new GraftException($"The profile can’t be read, so nothing was changed: {file}");
+            if (letters is null || text is null || text.Contains('\0') || !letters.GetBytes(text).AsSpan().SequenceEqual(bytes.AsSpan(mark))) throw new GraftException(Phrase.Of($"The profile can’t be read, so nothing was changed: {file}"));
             return new(text, letters, bytes[..mark]);
         }
 

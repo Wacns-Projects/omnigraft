@@ -22,6 +22,6 @@ public abstract record AgentMessage(Agent Agent, string Text, string Id)
     protected static string Tidy(string text)
     {
         text = text.Trim().ReplaceLineEndings("\n");
-        return text.Length is 0 or > Longest || text.Contains('\0') ? throw new GraftException($"A message can have 1 to {Longest} letters.") : text;
+        return text.Length is 0 or > Longest || text.Contains('\0') ? throw new GraftException(Phrase.Of($"A message can have 1 to {Longest} letters.")) : text;
     }
 }

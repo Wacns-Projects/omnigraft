@@ -18,6 +18,7 @@ internal partial class KeysDialog : Window
     {
         this.model = model;
         InitializeComponent();
+        Languages.Dress(this);
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 560, mostHeight: 760);
         foreach (var (name, lines) in KeyList.Of(model))
@@ -85,7 +86,7 @@ internal partial class KeysDialog : Window
 
     private void GoBackForAll(object sender, RoutedEventArgs e)
     {
-        if (!QuestionBox.Asks(this, "Go back to the original keys?\n\nThe keys that you chose in this list are forgotten. Those for every program stay.", "Keyboard shortcuts", MessageBoxImage.Question)) return;
+        if (!QuestionBox.Asks(this, Phrase.Of("Go back to the original keys?") + "\n\n" + Phrase.Of("The keys that you chose in this list are forgotten. Those for every program stay."), Phrase.Of("Keyboard shortcuts"), MessageBoxImage.Question)) return;
         GoBackForAll();
     }
 
@@ -96,7 +97,7 @@ internal partial class KeysDialog : Window
         model.Keys.GoBackForAll();
         // The lines say why.
         var without = model.Keys.There.Where(a => model.Keys.WhyNone(a).Length > 0).Select(AppKeys.Does).ToList();
-        AllText.Text = without.Count == 0 ? "All keys are the original ones again." : $"The original keys are back. Not free, so without a key: {string.Join("; ", without)}.";
+        AllText.Text = without.Count == 0 ? Phrase.Of("All keys are the original ones again.") : Phrase.Of($"The original keys are back. Not free, so without a key: {string.Join("; ", without)}.");
         AllText.Visibility = Visibility.Visible;
         MainWindow.Tell(CloseButton, AllText.Text);
     }
@@ -115,9 +116,9 @@ internal sealed class ChangingKey
         (this.keys, Action, this.opened) = (keys, action, opened);
         System.Windows.Automation.AutomationProperties.SetLiveSetting(said, System.Windows.Automation.AutomationLiveSetting.Polite);
         var does = AppKeys.Does(action);
-        None = Made("No key", $"No key for: {does}", () => { keys.TakeAway(action); return null; });
-        Back = Made("Original", $"Original key for: {does}", () => keys.GoBack(action));
-        Cancel = Made("Cancel", "Cancel choosing a key", () => null);
+        None = Made(Phrase.Of("No key"), Phrase.Of($"No key for: {does}"), () => { keys.TakeAway(action); return null; });
+        Back = Made(Phrase.Of("Original", "a key"), Phrase.Of($"Original key for: {does}"), () => keys.GoBack(action));
+        Cancel = Made(Phrase.Of("Cancel"), Phrase.Of("Cancel choosing a key"), () => null);
         var buttons = new WrapPanel { Children = { None, Back, Cancel } };
         below.Children.Add(said);
         below.Children.Add(buttons);
@@ -154,20 +155,22 @@ internal sealed class ChangingKey
         return button;
     }
 
-    private string Now => keys.Text(Action) is { Length: > 0 } key ? key : KeyList.None;
-    private string Stays => Now == KeyList.None ? "There is still no key here." : $"{Now} stays.";
+    /// Null when it has none.
+    private string? Now => keys.Text(Action) is { Length: > 0 } key ? key : null;
+    private string Stays => Now is null ? Phrase.Of("There is still no key here.") : Phrase.Of($"{Now} stays.");
 
     public void Show()
     {
         var (original, isHidden) = (keys.Original(Action)?.ToString(), keys.IsHiddenPage(Action));
-        Button.Content = IsWaiting ? "Press a key…" : Now;
-        System.Windows.Automation.AutomationProperties.SetName(Button, $"{AppKeys.Does(Action)}, {(Now == KeyList.None ? "no key" : Now)}{(IsWaiting ? ", press a key" : "")}");
+        Button.Content = IsWaiting ? Phrase.Of("Press a key…") : Now ?? Phrase.Of("None", "a key");
+        System.Windows.Automation.AutomationProperties.SetName(Button, string.Join(Phrase.Comma, [AppKeys.Does(Action), Now ?? Phrase.Of("no key"), .. IsWaiting ? [Phrase.Of("press a key")] : Array.Empty<string>()]));
         Line.NoteIsMessage = keys.WhyNone(Action).Length > 0;
-        Line.Note = keys.WhyNone(Action) is { Length: > 0 } why ? why : isHidden ? "Hidden from the menu, so it has no number. " + (Now != KeyList.None ? "Your key still opens it" : keys.IsChanged(Action) ? "You chose no key, so it gets none in the menu either" : "You can choose a key for it")
-            : !keys.IsChanged(Action) ? "" : $"Originally {original}" + (AppKeys.IsPage(Action) ? ", its place in the menu. " + (Now == KeyList.None ? "No key stays when you move it" : "Your key stays when you move it") : "");
-        Back.Content = $"Original: {original ?? "its number in the menu"}";
+        Line.Note = keys.WhyNone(Action) is { Length: > 0 } why ? why : isHidden ? Phrase.Of("Hidden from the menu, so it has no number.") + " " + Phrase.Of(Now is not null ? "Your key still opens it" : keys.IsChanged(Action) ? "You chose no key, so it gets none in the menu either" : "You can choose a key for it")
+            : !keys.IsChanged(Action) ? "" : !AppKeys.IsPage(Action) ? Phrase.Of($"Originally {original}")
+            : $"{Phrase.Of($"Originally {original}, its place in the menu.")} {Phrase.Of(Now is null ? "No key stays when you move it" : "Your key stays when you move it")}";
+        Back.Content = original is null ? Phrase.Of("Original: its number in the menu") : Phrase.Of($"Original: {original}");
         Back.Visibility = keys.IsChanged(Action) ? Visibility.Visible : Visibility.Collapsed;
-        None.Visibility = Now != KeyList.None ? Visibility.Visible : Visibility.Collapsed;
+        None.Visibility = Now is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     public void Open()
@@ -179,7 +182,7 @@ internal sealed class ChangingKey
         keys.Choosing = problem => Say($"{problem} {Stays}");
         Show();
         AppPage.GiveKeyboard(Button);
-        Say($"Press Ctrl with a letter or digit, or an F key. {(Now == KeyList.None ? "Esc leaves it without one." : $"Esc keeps {Now}.")}", isProblem: false);
+        Say($"{Phrase.Of("Press Ctrl with a letter or digit, or an F key.")} {(Now is null ? Phrase.Of("Esc leaves it without one.") : Phrase.Of($"Esc keeps {Now}."))}", isProblem: false);
         Line.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => Line.BringIntoView());
     }
 
@@ -216,7 +219,7 @@ internal sealed class ChangingKey
         if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.Tab or Key.Enter or Key.Escape
             || key == Key.F4 && held == ModifierKeys.Alt) return false;
         if (repeats) return true;
-        var problem = held.HasFlag(ModifierKeys.Windows) ? "Windows keeps the keys together with its own." : keys.Choose(Action, AppKeys.Of(key, held));
+        var problem = held.HasFlag(ModifierKeys.Windows) ? Phrase.Of("Windows keeps the keys together with its own.") : keys.Choose(Action, AppKeys.Of(key, held));
         if (problem is null) Done(); else Refuse(problem);
         return true;
     }
@@ -224,14 +227,14 @@ internal sealed class ChangingKey
     private void Refuse(string problem)
     {
         AppPage.GiveKeyboard(Button);
-        Say($"{problem} {Stays} Press another one.");
+        Say($"{problem} {Stays} {Phrase.Of("Press another one.")}");
     }
 
     private void Done()
     {
         var was = IsOpen;
         Leave(keepsKeyboard: true);
-        if (was) MainWindow.Tell(Button, $"{AppKeys.Does(Action)}: {(Now == KeyList.None ? "no key" : Now)}");
+        if (was) MainWindow.Tell(Button, Phrase.Of($"{AppKeys.Does(Action)}: {Now ?? Phrase.Of("no key")}"));
     }
 
     private void Say(string text, bool isProblem = true)

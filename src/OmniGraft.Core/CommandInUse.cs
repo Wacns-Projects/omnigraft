@@ -40,7 +40,7 @@ internal static partial class CommandInUse
         var app = copy.App;
         if (app is not (Provider.Kimi or Provider.Grok)) return null;
         var (all, title) = (programs.All(), app == Provider.Kimi ? "Kimi Code" : "Grok Build");
-        if (all.Count == 0) return $"Windows doesn’t say which programs run, so OmniGraft can’t tell whether {title} is open. Nothing was updated. If you know that it isn’t open, run this in PowerShell: {copy.UpdateLine}";
+        if (all.Count == 0) return Phrase.Of($"Windows doesn’t say which programs run, so OmniGraft can’t tell whether {title} is open. Nothing was updated. If you know that it isn’t open, run this in PowerShell: {copy.UpdateLine}");
         var (unclear, hasLeader) = ((string?)null, false);
         foreach (var program in all)
         {
@@ -50,13 +50,14 @@ internal static partial class CommandInUse
             else if (Named(program.Name) == app && programs.FileOf(program.Id) is { } file) isIt = file.Length == 0 ? null : IsOf(app, file, home, chosenHome);
             if (isIt is null) unclear ??= program.Name;
             else if (isIt == true && app == Provider.Grok && IsLeader(programs.WordsOf(program.Id))) hasLeader = true;
-            else if (isIt == true) return $"{title} is open, such as in a terminal{(app == Provider.Kimi ? " or as Kimi’s web page" : "")}. Close it first, then update it.";
+            else if (isIt == true) return Phrase.Of(app == Provider.Kimi ? "Kimi Code is open, such as in a terminal or as Kimi’s web page. Close it first, then update it."
+                : "Grok Build is open, such as in a terminal. Close it first, then update it.");
         }
         if (unclear is not null)
-            return $"A program called {unclear} runs as administrator or for somebody else, and Windows doesn’t say whether it is {title}. Nothing was updated. Close it first, or, if it is something else, run this in PowerShell: {copy.UpdateLine}";
+            return Phrase.Of($"A program called {unclear} runs as administrator or for somebody else, and Windows doesn’t say whether it is {title}. Nothing was updated. Close it first, or, if it is something else, run this in PowerShell: {copy.UpdateLine}");
         // Its own update tells the server to start anew. WinGet takes the old file away first, fails at one in use and leaves no command behind.
         return hasLeader && copy.Source != CommandSource.Maker
-            ? "Grok Build still runs in the background. Run this in a terminal first: grok leader kill. For an account that you added, use a terminal of that account. Then update it." : null;
+            ? Phrase.Of("Grok Build still runs in the background. Run this in a terminal first: grok leader kill. For an account that you added, use a terminal of that account. Then update it.") : null;
     }
 
     /// Grok's server for several sessions, which can stay without one. Each session has a program of its own beside it.

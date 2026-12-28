@@ -13,7 +13,7 @@ internal static class Terminals
 {
     public const string Usual = "", Windows = "wt", Newer = "pwsh", Older = "powershell";
 
-    public static string NameOf(string key) => key switch { Usual => "Command Prompt", Windows => "Windows Terminal", Newer => "PowerShell 7", Older => "Windows PowerShell", _ => "The chosen terminal" };
+    public static string NameOf(string key) => key switch { Usual => Phrase.Of("Command Prompt"), Windows => "Windows Terminal", Newer => "PowerShell 7", Older => "Windows PowerShell", _ => Phrase.Of("The chosen terminal") };
 
     public static IReadOnlyList<TerminalApp> Find() => Find(Environment.SystemDirectory, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetEnvironmentVariable("PATH") ?? "");
@@ -35,7 +35,7 @@ internal static class Terminals
 
     /// Never another one instead: its window would come as a surprise, and the setting would say something else.
     public static TerminalApp Chosen(string key, IReadOnlyList<TerminalApp> found) => found.FirstOrDefault(t => t.Key == key)
-        ?? throw new GraftException($"{NameOf(key)} isn’t on this PC any more. Choose another terminal under Settings > Windows and updates.");
+        ?? throw new GraftException(Phrase.Of($"{NameOf(key)} isn’t on this PC any more. Choose another terminal under Settings > Windows and updates."));
 
     public static ProcessStartInfo Line(TerminalApp terminal, string tool, string run, string folder) => terminal.Key switch
     {
@@ -48,7 +48,7 @@ internal static class Terminals
     private static ProcessStartInfo ForCmd(string exe, string tool, string run, string folder)
     {
         // It would put in the value, also between quotes, and there is no sign against it.
-        if (Environment.ExpandEnvironmentVariables(tool) != tool) throw new GraftException("The Command Prompt can’t start a program from a folder with the name of a variable in it. Choose another terminal under Settings > Windows and updates.");
+        if (Environment.ExpandEnvironmentVariables(tool) != tool) throw new GraftException(Phrase.Of("The Command Prompt can’t start a program from a folder with the name of a variable in it. Choose another terminal under Settings > Windows and updates."));
         return new(exe, $"/d /c \"\"{tool}\" {run} || pause\"") { UseShellExecute = true, WorkingDirectory = folder };
     }
 
@@ -64,8 +64,8 @@ internal static class Terminals
     private static ProcessStartInfo ForWindowsTerminal(string exe, string tool, string run, string folder)
     {
         if (Environment.GetEnvironmentVariable("OMNIGRAFT_HOME") is { Length: > 0 })
-            throw new GraftException("This OmniGraft uses a folder of its own, which Windows Terminal wouldn’t pass on. Choose another terminal under Settings > Windows and updates.");
-        if (Regex.IsMatch(tool, "%.+%")) throw new GraftException("Windows Terminal can’t start a program from a folder with % in its name. Choose another terminal under Settings > Windows and updates.");
+            throw new GraftException(Phrase.Of("This OmniGraft uses a folder of its own, which Windows Terminal wouldn’t pass on. Choose another terminal under Settings > Windows and updates."));
+        if (Regex.IsMatch(tool, "%.+%")) throw new GraftException(Phrase.Of("Windows Terminal can’t start a program from a folder with % in its name. Choose another terminal under Settings > Windows and updates."));
         var start = new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = folder };
         foreach (var part in new[] { "new-tab", "--startingDirectory", folder, tool }.Concat(run.Split(' '))) start.ArgumentList.Add(Unsplit(part));
         return start;
@@ -94,7 +94,7 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
     public AccountStart StartOf(Account account) => Starts.Look(account);
     public void SaveStart(Account account, AccountStart start)
     {
-        if (!store.WhileListed(account, () => Starts.Save(account, start))) throw new GraftException("This account was removed meanwhile, so nothing was saved.");
+        if (!store.WhileListed(account, () => Starts.Save(account, start))) throw new GraftException(Phrase.Of("This account was removed meanwhile, so nothing was saved."));
     }
 
     /// In the folder of the account, or in another one just this time, which is then offered again.
@@ -132,13 +132,13 @@ internal sealed class TerminalOpener(AccountStore store, Func<Account, string> t
     /// Without a folder in the person's own one, which isn't judged: Windows says where it is, and nobody chose it here.
     private void Open(string program, string run, string? folder, params Account[] whose)
     {
-        if (folder is not null && StartFolder.Problem(folder) is { } problem) throw new GraftException(problem + " No terminal was opened.");
+        if (folder is not null && StartFolder.Problem(folder) is { } problem) throw new GraftException($"{problem} {Phrase.Of("No terminal was opened.")}");
         // Otherwise only the terminal would say it.
         foreach (var account in whose) { store.RefuseToOpen(account); Refuse(account); }
         var terminal = Terminals.Chosen(Key, Find());
         // The command would silently use another account than the one shown here.
         if (terminal.Key == Terminals.Windows && whose.Select(a => Launcher.LostHome(a, Ours, SavedInWindows)).FirstOrDefault(n => n is not null) is { } name)
-            throw new GraftException($"This OmniGraft was started with another {name} than the one saved in Windows, which Windows Terminal wouldn’t pass on. Choose another terminal under Settings > Windows and updates.");
+            throw new GraftException(Phrase.Of($"This OmniGraft was started with another {name} than the one saved in Windows, which Windows Terminal wouldn’t pass on. Choose another terminal under Settings > Windows and updates."));
         Start(Terminals.Line(terminal, program, run, folder ?? Home));
     }
 }

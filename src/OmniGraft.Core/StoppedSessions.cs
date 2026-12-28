@@ -95,16 +95,16 @@ public sealed class StoppedWatch
         var opened = new List<Chat>();
         return [.. fresh.Zip(chosen, (its, asked) =>
         {
-            if (its is null) return "It wasn’t opened: it went on, was opened or was archived meanwhile, or OmniGraft can’t tell.";
+            if (its is null) return Phrase.Of("It wasn’t opened: it went on, was opened or was archived meanwhile, or OmniGraft can’t tell.");
             if (its.WhyNot.Length > 0) return its.WhyNot;
             // The person agreed to what was said beside it.
-            if (its.Later != asked.Later) return $"It wasn’t opened, as something changed: {(its.Later.Length > 0 ? its.Later : "Nothing starts by itself in it any more.")} Choose it again if you want it.";
-            if (its.Folder != asked.Folder) return $"It wasn’t opened, as it would open in {its.Folder} now. Choose it again if you want it.";
-            if (opened.Any(o => o.Home.Provider == its.Chat.Home.Provider && IsSame(o.Home.Provider, o.Id, its.Chat.Id))) return "It was opened already.";
+            if (its.Later != asked.Later) return its.Later.Length > 0 ? Phrase.Of($"It wasn’t opened, as something changed: {its.Later} Choose it again if you want it.") : Phrase.Of("It wasn’t opened, as something changed: Nothing starts by itself in it any more. Choose it again if you want it.");
+            if (its.Folder != asked.Folder) return Phrase.Of($"It wasn’t opened, as it would open in {its.Folder} now. Choose it again if you want it.");
+            if (opened.Any(o => o.Home.Provider == its.Chat.Home.Provider && IsSame(o.Home.Provider, o.Id, its.Chat.Id))) return Phrase.Of("It was opened already.");
             opened.Add(its.Chat);
             try { open(its.Chat); return ""; }
             catch (GraftException e) { return e.Message; }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { return "The terminal couldn’t be opened."; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { return Phrase.Of("The terminal couldn’t be opened."); }
         })];
     }
 

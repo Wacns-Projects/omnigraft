@@ -16,12 +16,12 @@ internal static partial class RecycleBin
     internal static BinState StateFor(string path)
     {
         var place = new char[32768];
-        if (!GetVolumePathName(Files.Real(path), place, place.Length)) throw new IOException("Windows doesn’t say on which drive it is.");
+        if (!GetVolumePathName(Files.Real(path), place, place.Length)) throw new IOException(Phrase.Of("Windows doesn’t say on which drive it is."));
         var drive = Text(place);
         var name = new char[64];
-        if (!GetVolumeNameForVolumeMountPoint(drive, name, name.Length) || Text(name) is not { Length: > 12 } volume) throw new IOException($"Windows doesn’t say which drive {Short(drive)} is.");
+        if (!GetVolumeNameForVolumeMountPoint(drive, name, name.Length) || Text(name) is not { Length: > 12 } volume) throw new IOException(Phrase.Of($"Windows doesn’t say which drive {Short(drive)} is."));
         var info = new Info { Size = Marshal.SizeOf<Info>() };
-        if (SHQueryRecycleBin(drive, ref info) != 0) throw new IOException($"Windows doesn’t say what is in the Recycle Bin of {Short(drive)}.");
+        if (SHQueryRecycleBin(drive, ref info) != 0) throw new IOException(Phrase.Of($"Windows doesn’t say what is in the Recycle Bin of {Short(drive)}."));
         return new(Short(drive), MostOf(volume[(volume.IndexOf('{'))..volume.IndexOf('}')] + "}", drive), info.Bytes, ItemsOn(drive));
     }
 
@@ -29,7 +29,7 @@ internal static partial class RecycleBin
     {
         using var key = Registry.CurrentUser.OpenSubKey($@"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{volume}");
         if (key?.GetValue("MaxCapacity") is not int megabytes)
-            throw new IOException($"Windows doesn’t say how much the Recycle Bin of {Short(drive)} may hold. Right-click it on the desktop, choose Properties, set a size for this drive and press OK. Then try again.");
+            throw new IOException(Phrase.Of($"Windows doesn’t say how much the Recycle Bin of {Short(drive)} may hold. Right-click it on the desktop, choose Properties, set a size for this drive and press OK. Then try again."));
         var most = (long)(uint)megabytes << 20;
         // Whoever looks after the PC can set a share of the drive, which goes before it.
         foreach (var from in new[] { Registry.CurrentUser, Registry.LocalMachine })

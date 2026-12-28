@@ -31,20 +31,22 @@ internal partial class AccountsPage
     /// Something is open that Escape closes.
     internal bool HasMore => chosen is not null || IsPicking;
 
+    private const string Choosing = "choose";
+
     private void StartSeveral()
     {
         severalActions =
         [
-            new("Choose", "\uE762", "All in the list", _ => true, rows => PickAll(rows)) { OnlyChooses = true },
-            new("Choose", "\uE9D5", "Only the open ones", r => r.IsOpen == true, rows => PickAll(rows)) { OnlyChooses = true },
-            new(SeveralWork.Open, "\uE8A7", "Open", r => r.CanOpen && r.Installed && (r.IsOpen == false || r.IsInTerminal), rows => _ = model.Several.OpenAsync(rows)),
-            new(SeveralWork.Open, "\uE777", "Restart…", r => r.CanQuit, rows => End(rows, restarts: true)),
-            new(SeveralWork.Open, "\uE711", "Close…", r => r.CanQuit, rows => End(rows, restarts: false)),
-            new(SeveralWork.Limits, "\uE72C", "Refresh usage", r => r.ChecksUsage, rows => _ = model.Several.RefreshAsync(rows)),
-            new(SeveralWork.Limits, "\uE73E", "Turn usage checks on", r => r.Account.Paused && r.HasReadableLimits, rows => _ = model.Several.CheckAsync(rows, checks: true)),
-            new(SeveralWork.Limits, "\uE769", "Turn usage checks off", r => r.ChecksUsage, rows => _ = model.Several.CheckAsync(rows, checks: false)),
-            new(SeveralWork.Account, "\uE8EC", "Colour and tags…", _ => true, rows => { if (HiddenNames.MayShowReal(Host)) new SeveralDialog(Host, model, rows).ShowDialog(); }),
-            new(SeveralWork.Remove, "\uE74D", "Remove…", r => r.IsExtra && r.IsOpen != true, Remove) { IsLast = true },
+            new(Choosing, "\uE762", Phrase.Of("All in the list"), _ => true, rows => PickAll(rows)) { OnlyChooses = true },
+            new(Choosing, "\uE9D5", Phrase.Of("Only the open ones"), r => r.IsOpen == true, rows => PickAll(rows)) { OnlyChooses = true },
+            new(SeveralWork.Open, "\uE8A7", Phrase.Of("Open", "an account"), r => r.CanOpen && r.Installed && (r.IsOpen == false || r.IsInTerminal), rows => _ = model.Several.OpenAsync(rows)),
+            new(SeveralWork.Open, "\uE777", Phrase.Of("Restart…"), r => r.CanQuit, rows => End(rows, restarts: true)) { IsForAllOpen = true },
+            new(SeveralWork.Open, "\uE711", Phrase.Of("Close…"), r => r.CanQuit, rows => End(rows, restarts: false)) { IsForAllOpen = true },
+            new(SeveralWork.Limits, "\uE72C", Phrase.Of("Refresh usage"), r => r.ChecksUsage, rows => _ = model.Several.RefreshAsync(rows)),
+            new(SeveralWork.Limits, "\uE73E", Phrase.Of("Turn usage checks on"), r => r.Account.Paused && r.HasReadableLimits, rows => _ = model.Several.CheckAsync(rows, checks: true)),
+            new(SeveralWork.Limits, "\uE769", Phrase.Of("Turn usage checks off"), r => r.ChecksUsage, rows => _ = model.Several.CheckAsync(rows, checks: false)),
+            new(SeveralWork.Account, "\uE8EC", Phrase.Of("Colour and tags…"), _ => true, rows => { if (HiddenNames.MayShowReal(Host)) new SeveralDialog(Host, model, rows).ShowDialog(); }),
+            new(SeveralWork.Remove, "\uE74D", Phrase.Of("Remove…"), r => r.IsExtra && r.IsOpen != true, Remove) { IsLast = true },
         ];
         SeveralPane.Leave += Leave;
         SeveralButton.Click += (_, _) => { if (SeveralButton.IsChecked == true) StartPicking(); else StopPicking(); };
@@ -151,7 +153,7 @@ internal partial class AccountsPage
         if (!CanPick) StopPicking();
     }
 
-    private static string Count(int count) => count switch { 0 => "No account chosen", 1 => "1 account chosen", _ => $"{count} accounts chosen" };
+    private static string Count(int count) => count == 0 ? Phrase.Of("No account chosen") : Phrase.Count(count, $"1 account chosen", $"{Numbers.Count(count):count} accounts chosen");
 
     private void PickedChanged(object? sender, PropertyChangedEventArgs e) => ShowSeveral();
 
@@ -173,17 +175,18 @@ internal partial class AccountsPage
             if (lines.Count > 0 || answer.Length > 0) groups.Add(new(name, lines, answer));
         }
         // Only what would change the choice.
-        Add("Choose", "Choose", severalActions.Where(a => a.OnlyChooses && !listed.Where(a.Fits).SequenceEqual(rows)).Select(a => (a, (IReadOnlyList<AccountRow>)listed)), rows.Count);
-        if (rows.Count == 0) Add("All open accounts", SeveralWork.Open, severalActions.Where(a => a.Label is "Restart…" or "Close…").Select(a => (a, (IReadOnlyList<AccountRow>)[.. model.AllRows])), model.AllRows.Count(r => r.IsOpen == true));
+        Add(Phrase.Of("Choose", "a heading"), Choosing, severalActions.Where(a => a.OnlyChooses && !listed.Where(a.Fits).SequenceEqual(rows)).Select(a => (a, (IReadOnlyList<AccountRow>)listed)), rows.Count);
+        if (rows.Count == 0) Add(Phrase.Of("All open accounts"), SeveralWork.Open, severalActions.Where(a => a.IsForAllOpen).Select(a => (a, (IReadOnlyList<AccountRow>)[.. model.AllRows])), model.AllRows.Count(r => r.IsOpen == true));
         foreach (var key in new[] { SeveralWork.Open, SeveralWork.Limits, SeveralWork.Account, SeveralWork.Remove }.Skip(rows.Count == 0 ? 1 : 0))
-            Add(key, key, severalActions.Where(a => a.Key == key && rows.Count > 0).Select(a => (a, rows)), rows.Count);
-        var names = rows.Count == 0 ? "Tick accounts in the list. Ctrl or Shift with a click does the same."
-            : string.Join(", ", rows.Take(rows.Count > 5 ? 4 : 5).Select(r => HiddenNames.WithApp(r.Account, usual: "default"))) + (rows.Count > 5 ? $" and {rows.Count - 4} more" : "");
+            Add(ActionGroup.NameOf(key), key, severalActions.Where(a => a.Key == key && rows.Count > 0).Select(a => (a, rows)), rows.Count);
+        var names = rows.Count == 0 ? Phrase.Of("Tick accounts in the list. Ctrl or Shift with a click does the same.")
+            : string.Join(Phrase.Comma, rows.Take(rows.Count > 5 ? 4 : 5).Select(r => HiddenNames.WithApp(r.Account, usual: Phrase.Of("default", "an account"))));
+        if (rows.Count - 4 is > 1 and var more) names = Phrase.Count(more, $"{names} and 1 more", $"{names} and {Numbers.Count(more):count} more");
         var (before, age) = (PickAnswer.Text, AnswerAge);
         SeveralPane.Show(Count(rows.Count), names, groups);
         PickCount.Text = Count(rows.Count);
         // The reasons would take the room of the list.
-        PickAnswer.Text = work.Newest.Split('\n') is { Length: > 1 } lines ? lines[0] + " See Actions." : work.Newest;
+        PickAnswer.Text = work.Newest.Split('\n') is { Length: > 1 } lines ? $"{lines[0]} {Phrase.Of("See Actions.")}" : work.Newest;
         Messages.SetCopies(PickAnswer, work.Newest);
         PickAnswer.Visibility = work.Newest.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (Messages.IsRewriting || PickAnswer.Text == before) KeepAge(age);
@@ -222,8 +225,8 @@ internal partial class AccountsPage
         {
             // It says how that goes already.
             if (one == model.Several.One) return;
-            var which = model.Several.IsAbout(one) ? "this and other" : "other";
-            one.SayOpened(() => $"OmniGraft is still at work on {which} accounts. Try again when it is done.");
+            var isToo = model.Several.IsAbout(one);
+            one.SayOpened(() => Phrase.Of(isToo ? "OmniGraft is still at work on this and other accounts. Try again when it is done." : "OmniGraft is still at work on other accounts. Try again when it is done."));
             one.OpenedAt = model.Now;
             return;
         }
@@ -251,9 +254,9 @@ internal partial class AccountsPage
     }
 
     internal static string RemoveQuestion(IReadOnlyList<AccountRow> rows, IReadOnlyList<AccountRow> open) =>
-        $"Remove {(rows.Count == 1 ? "1 account" : $"{rows.Count} accounts")} from OmniGraft?\n\n{SeveralWork.ByApp(rows, r => r.RealName, counts: false)}\n\n"
-        + "Their files stay where they are, with the sign-ins in them. To delete the files too, remove accounts one by one."
-        + (open.Count == 0 ? "" : $"\n\nStill open, so not removed:\n{SeveralWork.ByApp(open, r => r.RealName, counts: false)}");
+        Phrase.Count(rows.Count, $"Remove 1 account from OmniGraft?", $"Remove {Numbers.Count(rows.Count):count} accounts from OmniGraft?") + $"\n\n{SeveralWork.ByApp(rows, r => r.RealNameShown, counts: false)}\n\n"
+        + Phrase.Of("Their files stay where they are, with the sign-ins in them. To delete the files too, remove accounts one by one.")
+        + (open.Count == 0 ? "" : $"\n\n{Phrase.Of("Still open, so not removed:")}\n{SeveralWork.ByApp(open, r => r.RealNameShown, counts: false)}");
 
     private void TickRow(object sender, RoutedEventArgs e)
     {

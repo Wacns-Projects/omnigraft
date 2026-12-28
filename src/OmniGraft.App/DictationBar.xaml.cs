@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -18,6 +19,7 @@ internal partial class DictationBar : Window
     {
         DataContext = this.dictation = dictation;
         InitializeComponent();
+        Languages.Dress(this);
         WindowFamily.KeepOnTop(this, OnTop.Dictation);
         TextSize.Follow(this, Root, _ => Place());
         SizeChanged += (_, _) => Place();
@@ -53,7 +55,7 @@ internal partial class DictationBar : Window
     {
         StageText.Text = dictation.Stage switch
         {
-            DictationStage.Starting => "Starting the microphone…", DictationStage.Listening => "Listening", _ => dictation.Message,
+            DictationStage.Starting => Phrase.Of("Starting the microphone…"), DictationStage.Listening => Phrase.Of("Listening", "a state"), _ => dictation.Message,
         };
         // The bar can't have the keyboard, so a screen reader is told all of it at once.
         AutomationProperties.SetName(StageText, dictation.HasWords ? dictation.Spoken : StageText.Text);

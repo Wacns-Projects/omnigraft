@@ -13,10 +13,10 @@ using Velopack.Sources;
 namespace OmniGraft.App;
 
 /// <summary>An update waits for a command. The word of an account's own command says whose it is, also when it hasn't the name in it.</summary>
-internal sealed class StillRunsException(string word) : GraftException(Text($"The {word} command"))
+internal sealed class StillRunsException(string word) : GraftException(Text(Phrase.Of($"The {word} command is still running in a terminal.")))
 {
-    private static string Text(string what) => $"{what} is still running in a terminal. Finish there and close it, then install the update.";
-    public string Shown => HiddenNames.Hides && word != ShortCommands.Itself ? Text("A short command") : Message;
+    private static string Text(string what) => $"{what} {Phrase.Of("Finish there and close it, then install the update.")}";
+    public string Shown => HiddenNames.Hides && word != ShortCommands.Itself ? Text(Phrase.Of("A short command is still running in a terminal.")) : Message;
 }
 
 /// <summary>GitHub gave no answer, so nothing is known about what is out now.</summary>
@@ -46,30 +46,30 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     public async Task<string?> FindAsync(bool withTests = false)
     {
         tests = withTests;
-        if (!IsInstalled)
-            throw new GraftException($"This copy wasn't installed, so it can't update itself. New versions are at {Project}/releases.");
-        if (Internet.Choice().Refusal is { } why) throw new NoConnectionException(why);
+        var page = Project + "/releases";
+        if (!IsInstalled) throw new GraftException(Phrase.Of($"This copy wasn't installed, so it can't update itself. New versions are at {page}."));
+        if (Internet.Choice().Refusal is { } why) throw new NoConnectionException(InternetChoice.Said(why));
         try { found = await manager.Value.CheckForUpdatesAsync().WaitAsync(TimeSpan.FromMinutes(1)); }
-        catch (Exception e) when (IsGone(e)) { throw new GraftException("GitHub has no list of versions at the moment. Try again later."); }
-        catch (Exception e) when (IsConnection(e)) { throw new NoConnectionException("GitHub couldn't be reached to check for updates. Try again later."); }
+        catch (Exception e) when (IsGone(e)) { throw new GraftException(Phrase.Of("GitHub has no list of versions at the moment. Try again later.")); }
+        catch (Exception e) when (IsConnection(e)) { throw new NoConnectionException(Phrase.Of("GitHub couldn't be reached to check for updates. Try again later.")); }
         return found?.TargetFullRelease.Version.ToString();
     }
 
     /// Velopack checks the download against the checksum in the release before keeping it.
     public async Task DownloadAsync(Action<int> progress, CancellationToken cancel)
     {
-        var update = found ?? throw new GraftException("Check for updates first.");
+        var update = found ?? throw new GraftException(Phrase.Of("Check for updates first."));
         // Velopack takes a file with this name for the whole package, whatever is in it.
-        if (!HasDownload() && File.Exists(FileOf(update))) throw new GraftException("An older download of this version couldn't be deleted. Restart the PC, then try again.");
+        if (!HasDownload() && File.Exists(FileOf(update))) throw new GraftException(Phrase.Of("An older download of this version couldn't be deleted. Restart the PC, then try again."));
         try { await manager.Value.DownloadUpdatesAsync(update, progress, cancel); }
         catch (Exception) when (cancel.IsCancellationRequested) { throw new OperationCanceledException(cancel); }
-        catch (Exception e) when (IsGone(e)) { throw new GraftException($"OmniGraft {update.TargetFullRelease.Version} can't be downloaded any more. Try again to see what is out now."); }
+        catch (Exception e) when (IsGone(e)) { throw new GraftException(Phrase.Of($"OmniGraft {update.TargetFullRelease.Version} can't be downloaded any more. Try again to see what is out now.")); }
         catch (ChecksumFailedException)
         {
             Drop();
-            throw new GraftException($"The download of OmniGraft {update.TargetFullRelease.Version} isn't what was published. It was deleted. Try again to see what is out now.");
+            throw new GraftException(Phrase.Of($"The download of OmniGraft {update.TargetFullRelease.Version} isn't what was published. It was deleted. Try again to see what is out now."));
         }
-        catch (Exception e) when (IsConnection(e)) { throw new GraftException("The update couldn't be downloaded. Check your connection, then try again."); }
+        catch (Exception e) when (IsConnection(e)) { throw new GraftException(Phrase.Of("The update couldn't be downloaded. Check your connection, then try again.")); }
     }
 
     private IVelopackLocator Place => locator ?? VelopackLocator.Current;
@@ -123,7 +123,7 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
         if (!byItself) StopIfInUse(command, ConsoleHelper.Shared);
         // Begun since the first look. Those that end when asked aren't asked, as their session doesn't start them again.
         else if (IsInUse(command, ConsoleHelper.Shared) || OthersRun(Folder)) throw new StillRunsException("OmniGraft");
-        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true, Options.AfterUpdate(withWindow, minimized, behind));
+        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException(Phrase.Of("Check for updates first.")), silent: true, restart: true, Options.AfterUpdate(withWindow, minimized, behind));
     }
 
     /// Where the program is. Only tests have another one.

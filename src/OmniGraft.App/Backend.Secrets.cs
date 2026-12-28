@@ -22,7 +22,7 @@ internal sealed partial class LiveBackend
     public SecretMarks MarkSecret(SecretMarks from, string mark, bool harmless) => Harmless.Change(from, mark, harmless);
     public void ShowSecretFile(string file)
     {
-        if (!System.IO.File.Exists(file)) throw new GraftException("The file isn’t there any more.");
+        if (!System.IO.File.Exists(file)) throw new GraftException(Phrase.Of("The file isn’t there any more."));
         using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{file}\""));
     }
     public SecretGaps FindSecrets(IReadOnlyList<Account> homes, IReadOnlyList<Chat> chats, SecretMarks marks, Action<IReadOnlyList<SecretHit>> found, IProgress<double> progress, CancellationToken cancel) =>
@@ -35,7 +35,7 @@ internal partial class DemoBackend
     /// What the search comes to, for pictures: secrets-looking, secrets-none, secrets-failed, or what the made-up conversations have.
     public string SecretsView { get; init; } = "";
     public SecretMarks SecretMarks() => demoMarks;
-    public void ShowSecretFile(string file) => throw new GraftException("The demo has no folders to show.");
+    public void ShowSecretFile(string file) => throw new GraftException(Phrase.Of("The demo has no folders to show."));
     public SecretMarks MarkSecret(SecretMarks from, string mark, bool harmless) => demoMarks = demoMarks.With(mark, harmless);
     public SecretGaps FindSecrets(IReadOnlyList<Account> homes, IReadOnlyList<Chat> chats, SecretMarks marks, Action<IReadOnlyList<SecretHit>> found, IProgress<double> progress, CancellationToken cancel) =>
         DemoChats.FindSecrets(chats, marks, found, progress, cancel, SecretsView);

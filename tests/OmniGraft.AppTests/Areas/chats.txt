@@ -1,0 +1,89 @@
+# Conversations: the list, one of them, what is done with them, and the dialog of keyboard shortcuts.
+# ChatExport and HandOver aren't here. What they write into a file or send to an app stays English.
+ChatsModel
+ChatModel
+ChatsPage
+ChatWindow
+KeysDialog
+AppKeys
+TalkRow
+DeletedChats
+ChatResume
+ChatPackages
+ChatCopies
+Chats
+Chats.Codex
+Chats.Kimi
+Chats.Antigravity
+Chats.Claude
+Chats.Grok
+Chats.Unlisted
+KimiRecord
+KimiCopy
+KimiFork
+KimiGrok
+ProjectFolders
+ChatSessions
+MadeFiles
+ChatCleaner
+ChatNotes
+# Of a record that is skipped or counted as unreadable. Nobody sees the words.
+no: Not a record of Codex.
+no: The record is missing.
+no: Too large to be about a session.
+no: Not about a session.
+# What the apps write in their records.
+no: Plan
+no: Reasoning
+no: Extension
+no: Edit
+no: Write
+no: Path
+no: Content
+no: Replacement
+no: Target
+no: Move to
+no: Delete File
+no: *** Begin Patch
+no: New Session
+# Patterns, database queries and lists of names.
+no: SELECT {0} FROM threads
+no: SELECT parent_thread_id, child_thread_id FROM thread_spawn_edges
+no: \A(?:(?:Chunk ID|Wall time|Total output lines|Original token count)[^\n]*\n)*(?:Exit code:|Process exited with code) (-?\d+)\r?$
+no: skill activation
+no: user prompt submit hook
+no: <system>Image compressed to fit model limits:.*?</system>
+no: \A(?:<resource uri=
+no: >.*</resource>|<resource_link uri=
+no: SELECT conversation_id, {0} FROM {1}
+no: Created At: \d{4}-[^\n]*(?:\n|\z)(?:Completed At: \d{4}-[^\n]*(?:\n|\z))?
+no: The tool's output was truncated[^\n]*\n\n[^\n]*\n
+no: ^Completed At: ([^\n]*)
+no: \A(?:{0})?Command exited with code (?!0\.)
+no: \A[0-9][^\n]* monitor events from [^\n]* \(use 
+no: metadata auto_review.ancestry_recorded auto_review.decision changeNotifier.snapshot config.update context.append_loop_event context.append_message context.apply_compaction context.clear context.undo 
+no: cron.add cron.cursor cron.delete environment.set_binding file_history.checkpoint file_history.tracked forked full_compaction.begin full_compaction.cancel full_compaction.complete goal.account_usage goal.clear goal.continuation goal.create goal.update 
+no: interaction.request interaction.resolved interruptionReminder.recorded interruptionReminder.requested llm.request llm.tools_snapshot mcp.server_failed mcp.server_failure_resolved mcp.tools_discovered permission.record_approval_result permission.set_mode 
+no: plan_mode.cancel plan_mode.enter plan_mode.exit plan.revision plugin.session_start profile.bind prompt.aborted prompt.completed prompt.steered subagent.cancelled subagent.completed subagent.failed subagent.spawned subagent.started swarm_mode.enter swarm_mode.exit 
+no: task.started task.terminated tool_select.initialized tool_select.tools_changed tools.register_user_tool tools.reset_active_tools tools.set_active_tools tools.settled tools.unregister_user_tool tools.update_store tower_mode.enter tower_mode.exit 
+no: turn.cancel turn.ended turn.prompt turn.steer usage.record
+no: # Organization Instructions\n\nCRITICAL: [^<]*<organizationInstructions>\n[^<]*\n</organizationInstructions>(\n\n)?
+no: omnigraft copy of 
+no: ^Forked to (session_[0-9A-Fa-f-]{36})(?![0-9A-Za-z_-])
+no: ^\*\*\* (Add File|Update File|Delete File|Move to): ([^\r\n]+)
+# Only the command says these: omnigraft run.
+no: No {0} account is tied to this folder or to one above it. Name an account, as in 'omnigraft run {1} <name>'
+no: , or tie one with 'omnigraft project {0} <name>'.
+no: {0} is tied to the {1} account '{2}' and led to {3}, but it can't be found now or leads elsewhere. Nothing was started. Name an account, as in 'omnigraft run {4} <name>', or go to {5} and tie it again with 'omnigraft project {6} <name>'.
+no: {0} is tied to the {1} account '{2}', which isn't in the list any more. Nothing was started. Go to that folder and tie it to another with 'omnigraft project {3} <name>', or run 'omnigraft project {4} --remove'.
+# Names of products, and what is typed into one.
+no: Claude Code
+no: Codex
+no: Antigravity
+no: /cd {0}
+no: omnigraft run {0} {1}
+# Names in the code and in records.
+no: Hit
+no: Workflow
+no: # Organization Instructions
+no: Cascadia Mono, Consolas

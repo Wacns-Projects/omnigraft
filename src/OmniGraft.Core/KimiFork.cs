@@ -15,7 +15,7 @@ public static partial class KimiFork
     {
         (code, var said) = run(account, ChatResume.FromAnywhere(account, id, copy: true));
         if (code != 0) return null;
-        return IdIn(said) is { } made && !made.Equals(id, StringComparison.OrdinalIgnoreCase) ? made : throw new GraftException("Kimi didn't say which conversation the copy is. Look for it in the list of conversations.");
+        return IdIn(said) is { } made && !made.Equals(id, StringComparison.OrdinalIgnoreCase) ? made : throw new GraftException(Phrase.Of("Kimi didn't say which conversation the copy is. Look for it in the list of conversations."));
     }
 
     internal static string? IdIn(string said) => Told().Match(said) is { Success: true } found && ChatResume.IsIdOf(Provider.Kimi, found.Groups[1].Value) ? found.Groups[1].Value : null;

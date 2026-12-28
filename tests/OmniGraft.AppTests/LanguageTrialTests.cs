@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using OmniGraft.App;
 using OmniGraft.Core;
+using OmniGraft.Tests;
 using Xunit;
 
 namespace OmniGraft.AppTests;
@@ -16,44 +17,277 @@ public sealed class LanguageTrialTests : IDisposable
     public void Dispose() => Languages.Use(null);
 
     private const string Arabic = """
-        {"language":"T","code":"ar","rightToLeft":true,"texts":{
-        ", ":"، ","{0} and {1}":"{0} و{1}","{0} usage is low":"بقي القليل من {0}","{0}: {1} limit, {2}.":"{0}: حد «{1}»، {2}.","{0} left [inside a sentence]":"بقي {0}",
-        "The {0} limit is still used up.":"لا يزال حد «{0}» مستنفدًا.",
-        "{count} saved resets to use in ChatGPT.":{"one":"تجديد محفوظ واحد لاستخدامه في ChatGPT.","two":"تجديدان محفوظان لاستخدامهما في ChatGPT.","few":"{count} تجديدات محفوظة لاستخدامها في ChatGPT.","many":"{count} تجديدًا محفوظًا لاستخدامه في ChatGPT.","other":"{count} تجديد محفوظ لاستخدامه في ChatGPT."},
-        "Have a look at {count} agents":{"one":"ألقِ نظرة على وكيل واحد","two":"ألقِ نظرة على وكيلين","few":"ألقِ نظرة على {count} وكلاء","many":"ألقِ نظرة على {count} وكيلًا","other":"ألقِ نظرة على {count} وكيل"},
-        "{0} are open again.":{"one":"{0} مفتوح من جديد.","two":"{0} مفتوحان من جديد.","other":"{0} مفتوحة من جديد."},
-        "Refreshed {0} of {count} accounts.":{"one":"حُدّث {0} من حساب واحد.","two":"حُدّث {0} من حسابين.","few":"حُدّث {0} من {count} حسابات.","many":"حُدّث {0} من {count} حسابًا.","other":"حُدّث {0} من {count} حساب."},
-        "This deletes {0} in {1}.":"سيحذف هذا {0} في {1}.",
-        "{count} conversations [what is deleted]":{"one":"محادثة واحدة","two":"محادثتين","few":"{count} محادثات","many":"{count} محادثة","other":"{count} محادثة"},
-        "{count} folders [where]":{"one":"مجلد واحد","two":"مجلدين","few":"{count} مجلدات","many":"{count} مجلدًا","other":"{count} مجلد"},
-        "Shortened {count} times, last on {0} at {1}.":{"one":"اختُصرت مرة واحدة، في {0} الساعة {1}.","two":"اختُصرت مرتين، آخرهما في {0} الساعة {1}.","few":"اختُصرت {count} مرات، آخرها في {0} الساعة {1}.","many":"اختُصرت {count} مرة، آخرها في {0} الساعة {1}.","other":"اختُصرت {count} مرة، آخرها في {0} الساعة {1}."},
-        "Working memory: about {0} of {1} tokens ({2}).":"ذاكرة العمل: نحو {0} من {1} من الرموز ({2}).",
-        "Resets {0}":"يتجدد {0}","tomorrow {0}":"غدًا {0}","_Make a picture…":"إنشاء _صورة…",
-        "_Keep copies of {count} that are deleted soon":{"one":"ا_حتفظ بنسخة من واحدة ستُحذف قريبًا","two":"ا_حتفظ بنسخ من اثنتين ستُحذفان قريبًا","other":"ا_حتفظ بنسخ من {count} ستُحذف قريبًا"},
-        "Zoom in{key}: larger text":"تكبير{key}: نص أكبر","{0} or {1}":"{0} أو {1}","Saved in {0}, {1} in all.":"حُفظ في {0}، {1} إجمالًا.",
-        "In {count} days: {0}":{"one":"بعد يوم: {0}","two":"بعد يومين: {0}","few":"بعد {count} أيام: {0}","many":"بعد {count} يومًا: {0}","other":"بعد {count} يوم: {0}"},
-        "{count} plans renew":{"one":"خطة واحدة تتجدد","two":"خطتان تتجددان","few":"{count} خطط تتجدد","other":"{count} خطة تتجدد"},"{count} plans end":{"one":"خطة واحدة تنتهي","two":"خطتان تنتهيان","few":"{count} خطط تنتهي","other":"{count} خطة تنتهي"},
-        "Claude updated itself to {0} and closed {1}.":"حدّث Claude نفسه إلى {0} وأغلق {1}."}}
+        msgid ""
+        msgstr ""
+        "Language: ar\n"
+        "MIME-Version: 1.0\n"
+        "Content-Type: text/plain; charset=UTF-8\n"
+        "Content-Transfer-Encoding: 8bit\n"
+        "Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+        msgid ", "
+        msgstr "، "
+
+        msgid "{0} and {1}"
+        msgstr "{0} و{1}"
+
+        msgid "{0} usage is low"
+        msgstr "بقي القليل من {0}"
+
+        msgid "{0}: {1} limit, {2}."
+        msgstr "{0}: حد «{1}»، {2}."
+
+        msgctxt "inside a sentence"
+        msgid "{0} left"
+        msgstr "بقي {0}"
+
+        msgid "The {0} limit is still used up."
+        msgstr "لا يزال حد «{0}» مستنفدًا."
+
+        msgid "1 saved reset to use in ChatGPT."
+        msgid_plural "{count} saved resets to use in ChatGPT."
+        msgstr[0] "{count} تجديد محفوظ لاستخدامه في ChatGPT."
+        msgstr[1] "تجديد محفوظ واحد لاستخدامه في ChatGPT."
+        msgstr[2] "تجديدان محفوظان لاستخدامهما في ChatGPT."
+        msgstr[3] "{count} تجديدات محفوظة لاستخدامها في ChatGPT."
+        msgstr[4] "{count} تجديدًا محفوظًا لاستخدامه في ChatGPT."
+        msgstr[5] "{count} تجديد محفوظ لاستخدامه في ChatGPT."
+
+        msgid "Have a look at 1 agent"
+        msgid_plural "Have a look at {count} agents"
+        msgstr[0] "ألقِ نظرة على {count} وكيل"
+        msgstr[1] "ألقِ نظرة على وكيل واحد"
+        msgstr[2] "ألقِ نظرة على وكيلين"
+        msgstr[3] "ألقِ نظرة على {count} وكلاء"
+        msgstr[4] "ألقِ نظرة على {count} وكيلًا"
+        msgstr[5] "ألقِ نظرة على {count} وكيل"
+
+        msgid "{0} is open again."
+        msgid_plural "{0} are open again."
+        msgstr[0] "{0} مفتوحة من جديد."
+        msgstr[1] "{0} مفتوح من جديد."
+        msgstr[2] "{0} مفتوحان من جديد."
+        msgstr[3] "{0} مفتوحة من جديد."
+        msgstr[4] "{0} مفتوحة من جديد."
+        msgstr[5] "{0} مفتوحة من جديد."
+
+        msgid "Refreshed {0} of 1 account."
+        msgid_plural "Refreshed {0} of {count} accounts."
+        msgstr[0] "حُدّث {0} من {count} حساب."
+        msgstr[1] "حُدّث {0} من حساب واحد."
+        msgstr[2] "حُدّث {0} من حسابين."
+        msgstr[3] "حُدّث {0} من {count} حسابات."
+        msgstr[4] "حُدّث {0} من {count} حسابًا."
+        msgstr[5] "حُدّث {0} من {count} حساب."
+
+        msgid "This deletes {0} in {1}."
+        msgstr "سيحذف هذا {0} في {1}."
+
+        msgctxt "what is deleted"
+        msgid "1 conversation"
+        msgid_plural "{count} conversations"
+        msgstr[0] "{count} محادثة"
+        msgstr[1] "محادثة واحدة"
+        msgstr[2] "محادثتين"
+        msgstr[3] "{count} محادثات"
+        msgstr[4] "{count} محادثة"
+        msgstr[5] "{count} محادثة"
+
+        msgctxt "where"
+        msgid "1 folder"
+        msgid_plural "{count} folders"
+        msgstr[0] "{count} مجلد"
+        msgstr[1] "مجلد واحد"
+        msgstr[2] "مجلدين"
+        msgstr[3] "{count} مجلدات"
+        msgstr[4] "{count} مجلدًا"
+        msgstr[5] "{count} مجلد"
+
+        msgid "Shortened once, on {0} at {1}."
+        msgid_plural "Shortened {count} times, last on {0} at {1}."
+        msgstr[0] "اختُصرت {count} مرة، آخرها في {0} الساعة {1}."
+        msgstr[1] "اختُصرت مرة واحدة، في {0} الساعة {1}."
+        msgstr[2] "اختُصرت مرتين، آخرهما في {0} الساعة {1}."
+        msgstr[3] "اختُصرت {count} مرات، آخرها في {0} الساعة {1}."
+        msgstr[4] "اختُصرت {count} مرة، آخرها في {0} الساعة {1}."
+        msgstr[5] "اختُصرت {count} مرة، آخرها في {0} الساعة {1}."
+
+        msgid "Working memory: about {0} of {1} tokens ({2})."
+        msgstr "ذاكرة العمل: نحو {0} من {1} من الرموز ({2})."
+
+        msgid "Resets {0}"
+        msgstr "يتجدد {0}"
+
+        msgid "tomorrow {0}"
+        msgstr "غدًا {0}"
+
+        msgid "_Make a picture…"
+        msgstr "إنشاء _صورة…"
+
+        msgid "Keep a copy of 1 that is deleted soon"
+        msgid_plural "_Keep copies of {count} that are deleted soon"
+        msgstr[0] "ا_حتفظ بنسخ من {count} ستُحذف قريبًا"
+        msgstr[1] "ا_حتفظ بنسخة من واحدة ستُحذف قريبًا"
+        msgstr[2] "ا_حتفظ بنسخ من اثنتين ستُحذفان قريبًا"
+        msgstr[3] "ا_حتفظ بنسخ من {count} ستُحذف قريبًا"
+        msgstr[4] "ا_حتفظ بنسخ من {count} ستُحذف قريبًا"
+        msgstr[5] "ا_حتفظ بنسخ من {count} ستُحذف قريبًا"
+
+        msgid "Zoom in{key}: larger text"
+        msgstr "تكبير{key}: نص أكبر"
+
+        msgid "{0} or {1}"
+        msgstr "{0} أو {1}"
+
+        msgid "Saved in {0}, {1} in all."
+        msgstr "حُفظ في {0}، {1} إجمالًا."
+
+        msgid "Tomorrow: {0}"
+        msgid_plural "In {count} days: {0}"
+        msgstr[0] "بعد {count} يوم: {0}"
+        msgstr[1] "بعد يوم: {0}"
+        msgstr[2] "بعد يومين: {0}"
+        msgstr[3] "بعد {count} أيام: {0}"
+        msgstr[4] "بعد {count} يومًا: {0}"
+        msgstr[5] "بعد {count} يوم: {0}"
+
+        msgid "1 plan renews"
+        msgid_plural "{count} plans renew"
+        msgstr[0] "{count} خطة تتجدد"
+        msgstr[1] "خطة واحدة تتجدد"
+        msgstr[2] "خطتان تتجددان"
+        msgstr[3] "{count} خطط تتجدد"
+        msgstr[4] "{count} خطة تتجدد"
+        msgstr[5] "{count} خطة تتجدد"
+
+        msgid "1 plan ends"
+        msgid_plural "{count} plans end"
+        msgstr[0] "{count} خطة تنتهي"
+        msgstr[1] "خطة واحدة تنتهي"
+        msgstr[2] "خطتان تنتهيان"
+        msgstr[3] "{count} خطط تنتهي"
+        msgstr[4] "{count} خطة تنتهي"
+        msgstr[5] "{count} خطة تنتهي"
+
+        msgid "Claude updated itself to {0} and closed {1}."
+        msgstr "حدّث Claude نفسه إلى {0} وأغلق {1}."
         """;
     private const string Russian = """
-        {"language":"T","code":"ru","texts":{
-        "{0} and {1}":"{0} и {1}","{0} usage is low":"{0}: лимит почти исчерпан","{0}: {1} limit, {2}.":"{0}: лимит «{1}», {2}.","{0} left [inside a sentence]":"осталось {0}",
-        "The {0} limit is still used up.":"Лимит «{0}» всё ещё исчерпан.",
-        "{count} saved resets to use in ChatGPT.":{"one":"{count} сохранённый сброс для ChatGPT.","few":"{count} сохранённых сброса для ChatGPT.","many":"{count} сохранённых сбросов для ChatGPT.","other":"{count} сохранённого сброса для ChatGPT."},
-        "Have a look at {count} agents":{"one":"Посмотрите {count} агента","other":"Посмотрите {count} агентов"},
-        "{0} are open again.":"Снова открыто: {0}.",
-        "Refreshed {0} of {count} accounts.":{"one":"Обновлено {0} из {count} аккаунта.","other":"Обновлено {0} из {count} аккаунтов."},
-        "This deletes {0} in {1}.":"Будет удалено: {0} в {1}.",
-        "{count} conversations [what is deleted]":{"one":"{count} беседа","few":"{count} беседы","many":"{count} бесед","other":"{count} беседы"},
-        "{count} folders [where]":{"one":"{count} папке","other":"{count} папках"},
-        "Shortened {count} times, last on {0} at {1}.":{"few":"Сокращено {count} раза, последний раз {0} в {1}.","other":"Сокращено {count} раз, последний раз {0} в {1}."},
-        "Working memory: about {0} of {1} tokens ({2}).":"Рабочая память: токенов около {0} из {1} ({2}).",
-        "Resets {0}":"Сброс {0}","tomorrow {0}":"завтра в {0}","_Make a picture…":"Создать _картинку…",
-        "_Keep copies of {count} that are deleted soon":{"one":"С_охранить копию {count}, которая скоро удалится","other":"С_охранить копии {count}, которые скоро удалятся"},
-        "Zoom in{key}: larger text":"Крупнее{key}: текст больше","{0} or {1}":"{0} или {1}","Saved in {0}, {1} in all.":"Сохранено в {0}, всего {1}.",
-        "In {count} days: {0}":{"one":"Через {count} день: {0}","few":"Через {count} дня: {0}","other":"Через {count} дней: {0}"},
-        "{count} plans renew":{"one":"{count} план продлевается","few":"{count} плана продлеваются","other":"{count} планов продлеваются"},"{count} plans end":{"one":"{count} план заканчивается","few":"{count} плана заканчиваются","other":"{count} планов заканчиваются"},
-        "Claude updated itself to {0} and closed {1}.":"Claude обновился до {0} и закрыл: {1}."}}
+        msgid ""
+        msgstr ""
+        "Language: ru\n"
+        "MIME-Version: 1.0\n"
+        "Content-Type: text/plain; charset=UTF-8\n"
+        "Content-Transfer-Encoding: 8bit\n"
+        "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+        msgid "{0} and {1}"
+        msgstr "{0} и {1}"
+
+        msgid "{0} usage is low"
+        msgstr "{0}: лимит почти исчерпан"
+
+        msgid "{0}: {1} limit, {2}."
+        msgstr "{0}: лимит «{1}», {2}."
+
+        msgctxt "inside a sentence"
+        msgid "{0} left"
+        msgstr "осталось {0}"
+
+        msgid "The {0} limit is still used up."
+        msgstr "Лимит «{0}» всё ещё исчерпан."
+
+        msgid "1 saved reset to use in ChatGPT."
+        msgid_plural "{count} saved resets to use in ChatGPT."
+        msgstr[0] "{count} сохранённый сброс для ChatGPT."
+        msgstr[1] "{count} сохранённых сброса для ChatGPT."
+        msgstr[2] "{count} сохранённых сбросов для ChatGPT."
+
+        msgid "Have a look at 1 agent"
+        msgid_plural "Have a look at {count} agents"
+        msgstr[0] "Посмотрите {count} агента"
+        msgstr[1] "Посмотрите {count} агентов"
+        msgstr[2] "Посмотрите {count} агентов"
+
+        msgid "{0} are open again."
+        msgstr "Снова открыто: {0}."
+
+        msgid "Refreshed {0} of 1 account."
+        msgid_plural "Refreshed {0} of {count} accounts."
+        msgstr[0] "Обновлено {0} из {count} аккаунта."
+        msgstr[1] "Обновлено {0} из {count} аккаунтов."
+        msgstr[2] "Обновлено {0} из {count} аккаунтов."
+
+        msgid "This deletes {0} in {1}."
+        msgstr "Будет удалено: {0} в {1}."
+
+        msgctxt "what is deleted"
+        msgid "1 conversation"
+        msgid_plural "{count} conversations"
+        msgstr[0] "{count} беседа"
+        msgstr[1] "{count} беседы"
+        msgstr[2] "{count} бесед"
+
+        msgctxt "where"
+        msgid "1 folder"
+        msgid_plural "{count} folders"
+        msgstr[0] "{count} папке"
+        msgstr[1] "{count} папках"
+        msgstr[2] "{count} папках"
+
+        msgid "Shortened once, on {0} at {1}."
+        msgid_plural "Shortened {count} times, last on {0} at {1}."
+        msgstr[0] "Сокращено {count} раз, последний раз {0} в {1}."
+        msgstr[1] "Сокращено {count} раза, последний раз {0} в {1}."
+        msgstr[2] "Сокращено {count} раз, последний раз {0} в {1}."
+
+        msgid "Working memory: about {0} of {1} tokens ({2})."
+        msgstr "Рабочая память: токенов около {0} из {1} ({2})."
+
+        msgid "Resets {0}"
+        msgstr "Сброс {0}"
+
+        msgid "tomorrow {0}"
+        msgstr "завтра в {0}"
+
+        msgid "_Make a picture…"
+        msgstr "Создать _картинку…"
+
+        msgid "Keep a copy of 1 that is deleted soon"
+        msgid_plural "_Keep copies of {count} that are deleted soon"
+        msgstr[0] "С_охранить копию {count}, которая скоро удалится"
+        msgstr[1] "С_охранить копии {count}, которые скоро удалятся"
+        msgstr[2] "С_охранить копии {count}, которые скоро удалятся"
+
+        msgid "Zoom in{key}: larger text"
+        msgstr "Крупнее{key}: текст больше"
+
+        msgid "{0} or {1}"
+        msgstr "{0} или {1}"
+
+        msgid "Saved in {0}, {1} in all."
+        msgstr "Сохранено в {0}, всего {1}."
+
+        msgid "Tomorrow: {0}"
+        msgid_plural "In {count} days: {0}"
+        msgstr[0] "Через {count} день: {0}"
+        msgstr[1] "Через {count} дня: {0}"
+        msgstr[2] "Через {count} дней: {0}"
+
+        msgid "1 plan renews"
+        msgid_plural "{count} plans renew"
+        msgstr[0] "{count} план продлевается"
+        msgstr[1] "{count} плана продлеваются"
+        msgstr[2] "{count} планов продлеваются"
+
+        msgid "1 plan ends"
+        msgid_plural "{count} plans end"
+        msgstr[0] "{count} план заканчивается"
+        msgstr[1] "{count} плана заканчиваются"
+        msgstr[2] "{count} планов заканчиваются"
+
+        msgid "Claude updated itself to {0} and closed {1}."
+        msgstr "Claude обновился до {0} и закрыл: {1}."
         """;
 
     /// Each as the code of its area would say it, with numbers that are hard: 1, 2, 5, 11, 21, 102.
@@ -145,7 +379,7 @@ public sealed class LanguageTrialTests : IDisposable
     [Fact]
     public void No_name_or_figure_changes_how_the_rest_of_a_sentence_reads() => TokensWindowTests.OnWindowThread(() =>
     {
-        Phrase.Book = PhraseBook.Read("""{"language":"T","code":"ar","rightToLeft":true,"texts":{"{0}, {1} left":"قبل {0}, {1} بعد","{0} is off":"OmniGraft {0}"}}""");
+        Phrase.Book = PhraseBook.Read(Po.Of("ar", ("{0}, {1} left", "قبل {0}, {1} بعد"), ("{0} is off", "OmniGraft {0}")));
         static string Both(string one, string two) => Seen(Phrase.Of($"{one}, {two} left"));
         // From the right: a word, the first part, a comma, the second part, a word. Each part reads as it does alone.
         string Whole(string one, string two) => $"{Turned("بعد")} {two} ,{one} {Turned("قبل")}";
@@ -165,7 +399,7 @@ public sealed class LanguageTrialTests : IDisposable
         // A sentence in a sentence, twice.
         static string Off(string its) => Phrase.Of($"{its} is off");
         Assert.Equal("72% OmniGraft OmniGraft OmniGraft", Seen(Off(Off(Off(full)))));
-        Phrase.Book = PhraseBook.Read("""{"language":"T","code":"de","texts":{"{0}, {1} left":"noch {0}, {1} da"}}""");
+        Phrase.Book = PhraseBook.Read(Po.Of("de", ("{0}, {1} left", "noch {0}, {1} da")));
         static string Left(string one) => Seen(Phrase.Of($"{one}, {7} left"), FlowDirection.LeftToRight);
         Assert.Equal(("noch abc, 7 da", "noch abc, 7 da", $"noch {Turned("عمل")}, 7 da"), (Left("abc\u200F"), Left("abc\u061C"), Left("عمل")));
         Assert.Equal($"noch C:\\{Turned("عمل")}\\{Turned("ملف")}, 7 da", Left("C:\\عمل\\ملف"));

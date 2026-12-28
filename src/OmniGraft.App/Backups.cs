@@ -142,7 +142,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     private Backup Now()
     {
         var settings = SettingsNow(out var isDamaged);
-        if (isDamaged) throw new DamagedException($"{SettingsName} is damaged.", SettingsName);
+        if (isDamaged) throw new DamagedException(Phrase.Of($"{Named(SettingsName)} is damaged."), SettingsName);
         return new(now(), SettingsBackup.Of(settings, store.All()), store.ForBackup());
     }
 
@@ -153,7 +153,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         try { return Settings.From(Settings.Read(store.Root, waits)); }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return new() { NewsSeen = MainModel.VersionNumber }; }
         catch (JsonException) { isDamaged = true; var its = new Settings(); its.LeaveOffline(); return its; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"{SettingsName} can’t be opened now, so nothing was changed. Another program may be using it. Try again in a moment."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of($"{Named(SettingsName)} can’t be opened now, so nothing was changed. Another program may be using it. Try again in a moment.")); }
     }
 
     /// For what is saved over them next.
@@ -167,12 +167,12 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     public void SaveDaily()
     {
         var (made, today) = (Made(), now());
-        if (Found() is { } found && found.At.LocalDateTime.Date == today.LocalDateTime.Date) throw new GraftException($"{Names(found.Files)} found damaged or missing today, so none is made until tomorrow.");
+        if (Found() is { } found && found.At.LocalDateTime.Date == today.LocalDateTime.Date) throw new GraftException(Phrase.Count(found.Files.Count, $"{Names(found.Files)} was found damaged or missing today, so none is made until tomorrow.", $"{Names(found.Files)} were found damaged or missing today, so none is made until tomorrow."));
         Backup backup;
         IReadOnlyList<string> missing = [];
         try
         {
-            if ((missing = LookForMissing()).Count > 0) throw new DamagedException($"{Names(missing)} missing.", missing);
+            if ((missing = LookForMissing()).Count > 0) throw new DamagedException(Phrase.Count(missing.Count, $"{Names(missing)} was missing.", $"{Names(missing)} were missing."), missing);
             store.ForgetLostList();
             if (made.Any(m => m.Made.LocalDateTime.Date == today.LocalDateTime.Date && Good(m.File) is not null)) return;
             backup = Now();
@@ -266,8 +266,8 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         catch (GraftException) { return false; }
     }
 
-    /// The app would save the choices of the beginning over damaged ones, and they would soon be in a backup. Hands back what the person has to know.
-    private string? LookForDamage()
+    /// The app would save the choices of the beginning over damaged ones, and they would soon be in a backup. Hands back what the person has to know, which is written when it is read: a restore can bring another language.
+    private Func<string>? LookForDamage()
     {
         IReadOnlyList<string> files = [];
         try { files = store.Damaged(); } catch (GraftException) { }
@@ -287,29 +287,41 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         List<string> missing = [.. lost.Union(unsaid).Except(files).Except(again)];
         if (isAsBefore) again = [];
         if (files.Count + missing.Count + again.Count == 0) return null;
-        var said = new List<string>();
+        var said = new List<Func<string>>();
         if (isDamaged)
         {
             // Only a copy, as Settings.Load has to see it too: it hides names and looks for no updates then.
             AccountStore.SetAsideDamaged(Settings.PathIn(store.Root), stays: true);
-            said.Add($"{SettingsName} was damaged, so your choices are as at the beginning. It is kept with “damaged” in its name.");
+            said.Add(() => Phrase.Of($"{Named(SettingsName)} was damaged, so your choices are as at the beginning. It is kept with “damaged” in its name."));
         }
-        if (missing.Contains(SettingsName)) said.Add($"{SettingsName} is missing, so your choices are as at the beginning.");
-        if (missing.Contains(ListName)) said.Add(!File.Exists(Path.Combine(store.Root, ListName)) ? $"{ListName} is missing, so the accounts you added aren’t in the list.{(store.IsListLost(false) ? " Their folders are still here." : "")}"
-            : $"{ListName} was missing when the list was last changed, so the accounts from before aren’t in it.");
-        if (missing.Contains(NewerList)) said.Add(!File.Exists(Path.Combine(store.Root, NewerList)) ? $"{NewerList} is missing, so the accounts of Kimi and Grok you added aren’t in the list.{(store.IsListLost(true) ? " Their folders are still here." : "")}"
-            : $"{NewerList} was missing when the list was last changed, so the accounts of Kimi and Grok from before aren’t in it.");
-        if (missing.Contains(TagsName)) said.Add($"{TagsName} is missing, so accounts with several tags have only their first one.");
-        if (missing.Contains(MarksName)) said.Add($"{MarksName} is missing, so the initials and colours you chose are gone.");
-        if (missing.Contains(DefaultsName)) said.Add($"{DefaultsName} is missing, so the tags, notes and pauses of the apps’ own accounts are gone.");
-        if (missing.Contains(NewerDefaults)) said.Add($"{NewerDefaults} is missing, so the tags, notes and pauses of the usual accounts of Kimi and Grok are gone.");
-        if (again.Count > 0) said.Add($"{Names(again)} missing for a while. Look whether everything is as it was.");
+        if (missing.Contains(SettingsName)) said.Add(() => Phrase.Of($"{Named(SettingsName)} is missing, so your choices are as at the beginning."));
+        if (missing.Contains(ListName)) Say(ListName, false, () => Phrase.Of($"{Named(ListName)} is missing, so the accounts you added aren’t in the list."),
+            () => Phrase.Of($"{Named(ListName)} was missing when the list was last changed, so the accounts from before aren’t in it."));
+        if (missing.Contains(NewerList)) Say(NewerList, true, () => Phrase.Of($"{Named(NewerList)} is missing, so the accounts of Kimi and Grok you added aren’t in the list."),
+            () => Phrase.Of($"{Named(NewerList)} was missing when the list was last changed, so the accounts of Kimi and Grok from before aren’t in it."));
+        if (missing.Contains(TagsName)) said.Add(() => Phrase.Of($"{Named(TagsName)} is missing, so accounts with several tags have only their first one."));
+        if (missing.Contains(MarksName)) said.Add(() => Phrase.Of($"{Named(MarksName)} is missing, so the initials and colours you chose are gone."));
+        if (missing.Contains(DefaultsName)) said.Add(() => Phrase.Of($"{Named(DefaultsName)} is missing, so the tags, notes and pauses of the apps’ own accounts are gone."));
+        if (missing.Contains(NewerDefaults)) said.Add(() => Phrase.Of($"{Named(NewerDefaults)} is missing, so the tags, notes and pauses of the usual accounts of Kimi and Grok are gone."));
+        if (again.Count > 0) said.Add(() => Phrase.Count(again.Count, $"{Names(again)} was missing for a while. Look whether everything is as it was.", $"{Names(again)} were missing for a while. Look whether everything is as it was."));
         // The page with the accounts says it of a damaged list.
         if (said.Count == 0) return null;
-        return string.Join(" ", said) + (Found()?.LastGood is null ? "" : " You can restore the last backup from before.");
+        if (Found()?.LastGood is not null) said.Add(() => Phrase.Of("You can restore the last backup from before."));
+        return () => Joined(said.Select(s => s()));
+
+        void Say(string name, bool isNewer, Func<string> isMissing, Func<string> wasMissing)
+        {
+            if (File.Exists(Path.Combine(store.Root, name))) { said.Add(wasMissing); return; }
+            said.Add(isMissing);
+            if (store.IsListLost(isNewer)) said.Add(() => Phrase.Of("Their folders are still here."));
+        }
     }
 
-    internal static string Names(IReadOnlyList<string> files) => files.Count == 1 ? $"{files[0]} was" : $"{string.Join(", ", files.SkipLast(1))} and {files[^1]} were";
+    /// Within a sentence.
+    internal static string Names(IReadOnlyList<string> files) => files.Count == 1 ? files[0] : Phrase.Of($"{string.Join(Phrase.Comma, files.SkipLast(1))} and {files[^1]}");
+    /// C# would make one plain text of a sentence whose only part is a constant.
+    private static string Named(string file) => file;
+    private static string Joined(params IEnumerable<string> texts) => string.Join(" ", texts.Where(t => t.Length > 0));
 
     public RestoreOffer Read(string file)
     {
@@ -333,7 +345,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
 
     public RestoreOffer LookAtUndo()
     {
-        if (ReadOwn<Before>(UndoFile) is not { IsDone: true } before) throw new GraftException("There is nothing to undo any more.");
+        if (ReadOwn<Before>(UndoFile) is not { IsDone: true } before) throw new GraftException(Phrase.Of("There is nothing to undo any more."));
         var settings = Hidden(SettingsNow(out var isDamaged));
         var accounts = before.Accounts is { } saved ? BackupFile.Of(saved, isOwn: true).Accounts : null;
         // Throws when the list isn't good enough to change.
@@ -370,7 +382,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             var now = Task.Run(() => { SendReadersAway(); return LookAtErase(); }).WaitAsync(stop).GetAwaiter().GetResult();
             if (now.Blocks is [var first, ..]) throw new GraftException(first.Account is null ? first.Why : $"{HiddenNames.FullName(first.Account)}: {first.Why}");
             if (now.Accounts.Any(n => !accounts.Any(a => a.Provider == n.Provider && a.Created == n.Created && a.DataDir == n.DataDir)) || now.Left.Except(look.Left, StringComparer.OrdinalIgnoreCase).Any())
-                throw new GraftException("An account was added or removed meanwhile. Try again.");
+                throw new GraftException(Phrase.Of("An account was added or removed meanwhile. Try again."));
             work = Begin(store, accounts.Count, look.Left.Count);
             for (var i = 0; i < accounts.Count; i++)
             {
@@ -381,7 +393,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
                 catch (GraftException e) { throw new GraftException($"{HiddenNames.FullName(accounts[i])}: {e.Message}"); }
             }
             begins(accounts.Count);
-            if (store.Saved().Count > 0) throw new GraftException("An account was added meanwhile. Try again.");
+            if (store.Saved().Count > 0) throw new GraftException(Phrase.Of("An account was added meanwhile. Try again."));
             foreach (var folder in look.Left) { stop.ThrowIfCancellationRequested(); work.Left(folder); }
             stop.ThrowIfCancellationRequested();
             // Only now, as an account that stays would go on without them.
@@ -391,17 +403,17 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             work.Over();
         }
         // Its note stays, and the next start says what went.
-        catch (OperationCanceledException) { LetReadersBack(); throw new GraftException($"It was stopped, as OmniGraft is closing. {Tail()}"); }
+        catch (OperationCanceledException) { LetReadersBack(); throw new GraftException(Joined(Phrase.Of("It was stopped, as OmniGraft is closing."), Tail())); }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             work?.Over();
             LetReadersBack();
-            throw new GraftException($"{Problem.Describe(e, "Not everything could be erased.")} {Tail()}");
+            throw new GraftException(Joined(Problem.Describe(e, Phrase.Of("Not everything could be erased.")), Tail()));
         }
 
-        string Tail() => work is null || work.GoneAccounts + work.GoneFolders == 0 && !isOutside ? "Nothing was erased."
-            : work.GoneAccounts < accounts.Count ? $"{work.GoneAccounts} of {accounts.Count} accounts went before that, into the Recycle Bin. The others and OmniGraft’s own files stay."
-            : $"The folders of accounts that went before that are in the Recycle Bin. OmniGraft’s own files stay{(isOutside ? ", but its entries in Claude Code, Codex and Windows are gone" : "")}.";
+        string Tail() => work is null || work.GoneAccounts + work.GoneFolders == 0 && !isOutside ? Phrase.Of("Nothing was erased.")
+            : work.GoneAccounts < accounts.Count ? Phrase.Count(accounts.Count, $"{work.GoneAccounts} of 1 account went before that, into the Recycle Bin. The others and OmniGraft’s own files stay.", $"{work.GoneAccounts} of {Numbers.Count(accounts.Count):count} accounts went before that, into the Recycle Bin. The others and OmniGraft’s own files stay.")
+            : Joined(Phrase.Of("The folders of accounts that went before that are in the Recycle Bin."), Phrase.Of(isOutside ? "OmniGraft’s own files stay, but its entries in Claude Code, Codex and Windows are gone." : "OmniGraft’s own files stay."));
     }
 
     /// The first thing a start does, before any setting is read. Null when there was nothing to do.
@@ -411,11 +423,11 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         var result = DoNext() ?? cut;
         // Nothing is left to look at.
         if (result is { Kind: NextKind.Erase, Failed: false }) return result;
-        string? found;
+        Func<string>? found;
         try { found = LookForDamage(); }
         // It would stop every start.
         catch (Exception e) when (e is not OutOfMemoryException) { return result; }
-        return found is null ? result : result is null ? new(NextKind.Restore, true, found) : result with { Says = () => $"{result.Text} {found}" };
+        return found is null ? result : result is null ? new(NextKind.Restore, true, found) : result with { Says = () => $"{result.Text} {found()}" };
     }
 
     /// Erasing that ended half way because OmniGraft did. The accounts that are left stay: nothing goes without a new question.
@@ -427,14 +439,30 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         {
             if (EraseWork.Mend(store) is not { } cut) return null;
             // Written anew each time, as it has a name in it.
-            Func<string> renamed = cut.Renamed is { } its ? () => $" There is a new account of the same name by now, so it is called {HiddenNames.FullName(its)}." : () => "";
-            if (cut.WasOver) return new(NextKind.Erase, cut.Problem is not null, () => (cut.Problem ?? "What couldn’t be erased last time is back in its place.") + renamed());
-            var folders = cut.Folders == 0 ? "" : $"{(cut.Accounts > 0 ? " and " : "")}{cut.GoneFolders} of {(cut.Folders == 1 ? "1 folder" : $"{cut.Folders} folders")} of removed accounts";
-            var went = cut.GoneAccounts + cut.GoneFolders == 0 ? "Nothing was erased." : $"{(cut.Accounts > 0 ? $"{cut.GoneAccounts} of {Accounts(cut.Accounts)}" : "")}{folders} went into the Recycle Bin. The rest and OmniGraft’s own files stay.";
-            return new(NextKind.Erase, true, () => $"OmniGraft was closed while it erased. {(cut is { Accounts: 0, Folders: 0, Problem: not null } ? "" : went + " ")}{(cut.Problem is { } why ? why + " " : "")}{(cut.Renamed is null ? "" : $"The account in hand is back.{renamed()} ")}To go on, choose Erase again.");
+            Func<string> renamed = cut.Renamed is { } its ? () => Phrase.Of($"There is a new account of the same name by now, so it is called {HiddenNames.FullName(its)}.") : () => "";
+            if (cut.WasOver) return new(NextKind.Erase, cut.Problem is not null, () => Joined(cut.Problem ?? Phrase.Of("What couldn’t be erased last time is back in its place."), renamed()));
+            return new(NextKind.Erase, true, () => Joined(Phrase.Of("OmniGraft was closed while it erased."), cut is { Accounts: 0, Folders: 0, Problem: not null } ? "" : Went(cut), cut.Problem ?? "",
+                cut.Renamed is null ? "" : Phrase.Of("The account in hand is back."), renamed(), Phrase.Of("To go on, choose Erase again.")));
         }
         // It would stop every start.
-        catch (Exception e) when (e is not OutOfMemoryException) { return new(NextKind.Erase, true, Problem.Describe(e, "OmniGraft was closed while it erased, and can’t tell what went.")); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return new(NextKind.Erase, true, Worded(e, () => Phrase.Of("OmniGraft was closed while it erased, and can’t tell what went."))); }
+    }
+
+    private static string Went(EraseCut cut)
+    {
+        if (cut.GoneAccounts + cut.GoneFolders == 0) return Phrase.Of("Nothing was erased.");
+        var went = cut.Folders == 0 ? Phrase.Count(cut.Accounts, $"{cut.GoneAccounts} of 1 account went into the Recycle Bin.", $"{cut.GoneAccounts} of {Numbers.Count(cut.Accounts):count} accounts went into the Recycle Bin.")
+            : cut.Accounts == 0 ? Phrase.Count(cut.Folders, $"{cut.GoneFolders} of 1 folder of removed accounts went into the Recycle Bin.", $"{cut.GoneFolders} of {Numbers.Count(cut.Folders):count} folders of removed accounts went into the Recycle Bin.")
+            : Phrase.Of($"{cut.GoneAccounts} of {Phrase.Count(cut.Accounts, $"1 account", $"{Numbers.Count(cut.Accounts):count} accounts", "of which some went")} and {cut.GoneFolders} of {Phrase.Count(cut.Folders, $"1 folder", $"{Numbers.Count(cut.Folders):count} folders", "of which some went")} of removed accounts went into the Recycle Bin.");
+        return Joined(went, Phrase.Of("The rest and OmniGraft’s own files stay."));
+    }
+
+    /// What went wrong is told now, for the log. Our own words stand in it when it is read, as a restore can bring another language.
+    private static Func<string> Worded(Exception e, Func<string> ours)
+    {
+        const string place = "\u0001";
+        var told = Problem.Describe(e, place);
+        return () => told.Replace(place, ours());
     }
 
     private StartResult? DoNext()
@@ -446,9 +474,9 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             next = ReadOwn<Next>(NextFile);
             Func<string> says = next switch
             {
-                null or { Kind: NextKind.Restore, Backup: null } => throw new GraftException("What was to be done at this start can’t be read, so nothing was changed."),
-                { Kind: NextKind.Erase } => Always(Erased(next.Seen)),
-                { Kind: NextKind.Undo } => Always(Undone(next)),
+                null or { Kind: NextKind.Restore, Backup: null } => throw new GraftException(Phrase.Of("What was to be done at this start can’t be read, so nothing was changed.")),
+                { Kind: NextKind.Erase } => Erased(next.Seen),
+                { Kind: NextKind.Undo } => Undone(next),
                 _ => Applied(next),
             };
             File.Delete(NextFile);
@@ -463,11 +491,12 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             if (Quietly<Before>(UndoFile) is { IsDone: false } part && (next is null || part.Id == next.Id)) try { WriteOwn(UndoFile, part with { IsDone = true }); } catch (GraftException) { }
             // Never again at each start.
             try { File.Delete(NextFile); } catch (Exception again) when (again is IOException or UnauthorizedAccessException) { }
-            return new(next?.Kind ?? NextKind.Restore, true, Problem.Describe(e, "This couldn’t be done.")) { IsOfReset = next?.IsOfReset == true };
+            return new(next?.Kind ?? NextKind.Restore, true, Worded(e, () => Phrase.Of("This couldn’t be done."))) { IsOfReset = next?.IsOfReset == true };
         }
     }
 
-    private static Func<string> Always(string text) => () => text;
+    /// As SyncFiles.Stop says it, but written when it is read, as a restore can bring another language.
+    private static string NoLongerSame => Phrase.Of("Keeping settings the same on several PCs is off on this PC now, and the others keep theirs.");
 
     private Func<string> Applied(Next next)
     {
@@ -493,27 +522,40 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             };
             WriteOwn(UndoFile, before);
         }
-        var synced = "";
+        var wasSynced = false;
         IReadOnlyList<RestoreLine> lines = next.Accounts ? store.Restore(backup!.Accounts!) : [];
         if (next.Settings)
         {
             var old = Hidden(SettingsToChange(), (next.HidesNames, next.HidesEmails));
-            synced = new SyncFiles(store).Stop();
+            wasSynced = new SyncFiles(store).Stop().Length > 0;
             (next.Kind == NextKind.Reset ? SettingsBackup.Reset(old) : SettingsBackup.Restored(old, backup!.Settings, store.All(), IdsIn(backup))).Save(store.Root);
         }
         WriteOwn(UndoFile, before with { IsDone = true, At = now() });
         // A reset repairs nothing.
         if (next.Kind == NextKind.Restore) Mended(next);
-        var damaged = before.Damaged is { Count: > 0 } files ? $" {Names(files)} damaged. {(files.Count == 1 ? "It is" : "They are")} kept with “damaged” in the name." : "";
-        if (next.Kind == NextKind.Reset) return Always("The settings are as they were at the beginning." + damaged + synced);
+        string Damaged() => before.Damaged is { Count: > 0 } files ? Phrase.Count(files.Count, $"{Names(files)} was damaged. It is kept with “damaged” in the name.", $"{Names(files)} were damaged. They are kept with “damaged” in the name.") : "";
+        string Synced() => wasSynced ? NoLongerSame : "";
+        if (next.Kind == NextKind.Reset) return () => Joined(Phrase.Of("The settings are as they were at the beginning."), Damaged(), Synced());
         var (all, own) = (lines.Count(l => !l.IsDefault && l.Kind != RestoreKind.LeftOut), lines.Count(l => l is { IsDefault: true, Kind: RestoreKind.Changed }));
-        var who = all > 0 ? Accounts(all) : own == 1 ? "the app’s own account" : own > 1 ? "the apps’ own accounts" : "the accounts";
-        var what = (next.Settings, next.Accounts) switch { (true, true) => $"The settings and {who} were", (true, _) => "The settings were", _ => $"{Wording.Capital(who)} {(all == 1 || all == 0 && own == 1 ? "was" : "were")}" };
-        var found = before.Found == 0 ? "" : $" {Accounts(before.Found)} here {(before.Found == 1 ? "isn’t" : "aren’t")} in the backup, and {(before.Found == 1 ? "is listed under the name of its folder" : "are listed under the names of their folders")}, paused.";
-        var stays = next.Accounts && before.Accounts is null ? $" {(next.Settings && before.Settings is not null ? "The accounts" : "The restore")} can’t be undone, as there was no good list before." : "";
-        return () => $"{what} restored from the backup of {Wording.At(backup!.Made, now())}.{(before.Added > 0 ? $" {before.Added} of them {(before.Added == 1 ? "needs" : "need")} a sign-in." : "")}"
-            + (before.Paused > 0 ? $" {before.Paused} of them came back paused, as {(before.Paused == 1 ? "its sign-in" : "their sign-ins")} may be in use on another PC by now." : "") + found + damaged + stays + synced;
+        return () => Joined(Restored(Wording.At(backup!.Made, now()), next.Settings, next.Accounts, all, own),
+            before.Added > 0 ? Phrase.Count(before.Added, $"1 of them needs a sign-in.", $"{Numbers.Count(before.Added):count} of them need a sign-in.") : "",
+            before.Paused > 0 ? Phrase.Count(before.Paused, $"1 of them came back paused, as its sign-in may be in use on another PC by now.", $"{Numbers.Count(before.Paused):count} of them came back paused, as their sign-ins may be in use on another PC by now.") : "",
+            before.Found > 0 ? Phrase.Count(before.Found, $"1 account here isn’t in the backup, and is listed under the name of its folder, paused.", $"{Numbers.Count(before.Found):count} accounts here aren’t in the backup, and are listed under the names of their folders, paused.") : "",
+            Damaged(),
+            next.Accounts && before.Accounts is null ? Phrase.Of(next.Settings && before.Settings is not null ? "The accounts can’t be undone, as there was no good list before." : "The restore can’t be undone, as there was no good list before.") : "", Synced());
     }
+
+    /// <param name="all">How many accounts that were added, and own how many of the apps themselves.</param>
+    private static string Restored(string made, bool settings, bool accounts, int all, int own) => (settings, accounts) switch
+    {
+        (true, true) => all > 0 ? Phrase.Count(all, $"The settings and 1 account were restored from the backup of {made}.", $"The settings and {Numbers.Count(all):count} accounts were restored from the backup of {made}.")
+            : own == 1 ? Phrase.Of($"The settings and the app’s own account were restored from the backup of {made}.") : own > 1 ? Phrase.Of($"The settings and the apps’ own accounts were restored from the backup of {made}.")
+            : Phrase.Of($"The settings and the accounts were restored from the backup of {made}."),
+        (true, _) => Phrase.Of($"The settings were restored from the backup of {made}."),
+        _ => all > 0 ? Phrase.Count(all, $"1 account was restored from the backup of {made}.", $"{Numbers.Count(all):count} accounts were restored from the backup of {made}.")
+            : own == 1 ? Phrase.Of($"The app’s own account was restored from the backup of {made}.") : own > 1 ? Phrase.Of($"The apps’ own accounts were restored from the backup of {made}.")
+            : Phrase.Of($"The accounts were restored from the backup of {made}."),
+    };
 
     /// What was found damaged was restored, so the backup from before it is one like any other again.
     private void Mended(Next next)
@@ -524,13 +566,11 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         if (left.Count > 0) WriteOwn(FoundFile, found with { Files = left, Unsaid = found.Unsaid?.Intersect(left).ToList() }); else File.Delete(FoundFile);
     }
 
-    private static string Accounts(int count) => count == 1 ? "1 account" : $"{count} accounts";
-
-    private string Undone(Next next)
+    private Func<string> Undone(Next next)
     {
         // Cut off after its last step.
-        if (ReadOwn<Before>(UndoFile) is not { } before) return "It is as it was before.";
-        var (open, synced) = (0, "");
+        if (ReadOwn<Before>(UndoFile) is not { } before) return () => Phrase.Of("It is as it was before.");
+        var (open, wasSynced) = (0, false);
         // Before anything is changed.
         SettingsNow(out _);
         if (before.Accounts is { } saved && BackupFile.Of(saved, isOwn: true).Accounts is { } accounts)
@@ -541,25 +581,27 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
         }
         if (before.Settings is { } settings)
         {
-            synced = new SyncFiles(store).Stop();
+            wasSynced = new SyncFiles(store).Stop().Length > 0;
             SettingsBackup.PutBack(settings, Hidden(SettingsToChange(), (next.HidesNames, next.HidesEmails))).Save(store.Root);
         }
         File.Delete(UndoFile);
-        return (before.Kind == NextKind.Reset ? "Your settings are back." : "The restore is undone.") + (before is { Accounts: null, Ids.Count: > 0 } ? " The accounts stay, as there was no good list before." : "") + (open > 0 ? $" {Wording.Capital(Accounts(open))} stayed in the list, as {(open == 1 ? "it is" : "they are")} open." : "") + synced;
+        return () => Joined(Phrase.Of(before.Kind == NextKind.Reset ? "Your settings are back." : "The restore is undone."), before is { Accounts: null, Ids.Count: > 0 } ? Phrase.Of("The accounts stay, as there was no good list before.") : "",
+            open > 0 ? Phrase.Count(open, $"1 account stayed in the list, as it is open.", $"{Numbers.Count(open):count} accounts stayed in the list, as they are open.") : "", wasSynced ? NoLongerSame : "");
     }
 
-    private string Erased(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
+    private Func<string> Erased(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)
     {
-        var stays = EraseRest(store, seen);
-        return "Everything OmniGraft had stored is in the Recycle Bin. The folder of an account has a number behind its name there, such as work.1. Empty the bin to delete all of it for good." + (stays.Count > 0 ? $" {(stays.Count == 1 ? "1 item" : $"{stays.Count} items")} in its folder {(stays.Count == 1 ? "isn’t" : "aren’t")} from OmniGraft and {(stays.Count == 1 ? "stays" : "stay")}." : "");
+        var stays = EraseRest(store, seen).Count;
+        return () => Joined(Phrase.Of("Everything OmniGraft had stored is in the Recycle Bin. The folder of an account has a number behind its name there, such as work.1. Empty the bin to delete all of it for good."),
+            stays > 0 ? Phrase.Count(stays, $"1 item in its folder isn’t from OmniGraft and stays.", $"{Numbers.Count(stays):count} items in its folder aren’t from OmniGraft and stay.") : "");
     }
 
     /// Null only when it isn't there.
     private static T? ReadOwn<T>(string file) where T : class
     {
         try { return File.Exists(file) && Files.ReadIfThere(file) is { } text ? JsonSerializer.Deserialize<T>(text) ?? throw new JsonException() : null; }
-        catch (Exception e) when (e is JsonException or ArgumentException) { throw new DamagedException("OmniGraft’s own note about this is damaged, so nothing was changed.", Path.GetFileName(file)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("OmniGraft’s own note about this can’t be opened now. Another program may be using it."); }
+        catch (Exception e) when (e is JsonException or ArgumentException) { throw new DamagedException(Phrase.Of("OmniGraft’s own note about this is damaged, so nothing was changed."), Path.GetFileName(file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of("OmniGraft’s own note about this can’t be opened now. Another program may be using it.")); }
     }
 
     /// Where nothing depends on it.
@@ -568,6 +610,6 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     private static void WriteOwn<T>(string file, T its)
     {
         try { Files.WriteAtomic(file, JsonSerializer.Serialize(its)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException($"This couldn’t be noted down for the next start, so nothing was changed. {e.Message}"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Joined(Phrase.Of("This couldn’t be noted down for the next start, so nothing was changed."), e.Message)); }
     }
 }

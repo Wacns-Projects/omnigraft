@@ -51,7 +51,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
     /// Cancelled when the counts are erased, or the person would wait for a count that is of no use any more.
     private CancellationTokenSource erased = new();
 
-    public const string IsOff = "Counting is off, and no counts are kept. Turn it on in OmniGraft, under Usage and cost.";
+    public static string IsOff => Phrase.Of("Counting is off, and no counts are kept. Turn it on in OmniGraft, under Usage and cost.");
 
     private string PathOf(Account account) => Path.Combine(root, "tokens",
         $"{Providers.Key(account.Provider)}-{TokenRecords.Hash(Files.Full(TokenRecords.Home(account)).ToLowerInvariant()):x16}.bin");
@@ -239,7 +239,7 @@ public sealed class TokenLog(string root, Func<DateTimeOffset>? now = null, Acco
                 try { Delete(path); return false; }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; }
             }) : 0;
-            if (left > 0) throw new GraftException($"Counting is off, but {(left == 1 ? "1 file" : $"{left} files")} couldn't be erased. Try again.");
+            if (left > 0) throw new GraftException(Phrase.Count(left, $"Counting is off, but 1 file couldn't be erased. Try again.", $"Counting is off, but {MessageNumbers.Count(left):count} files couldn't be erased. Try again."));
         }
         finally { turn.Release(); }
     }

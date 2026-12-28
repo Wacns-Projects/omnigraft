@@ -21,7 +21,7 @@ internal static partial class KimiRecord
     private static readonly JsonSerializerOptions Plain = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, MaxDepth = 512 };
 
     /// Kimi escapes the text of the organization, so none of these signs is in it.
-    [GeneratedRegex("# Organization Instructions\n\nCRITICAL: [^<]*<organizationInstructions>\n[^<]*\n</organizationInstructions>(\n\n)?", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"# Organization Instructions\n\nCRITICAL: [^<]*<organizationInstructions>\n[^<]*\n</organizationInstructions>(\n\n)?", RegexOptions.CultureInvariant)]
     private static partial Regex Section();
 
     /// What an organization told Kimi, or null. The session has it beside its records too.
@@ -90,6 +90,6 @@ internal static partial class KimiRecord
 
     private static string Escaped(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
 
-    public static GraftException Unknown() => new("Another version of Kimi saved this conversation, so OmniGraft can't copy it.");
-    public static GraftException Bound() => new("An organization gave Kimi instructions for this conversation, and OmniGraft can't be sure to leave them out. So it wasn't copied.");
+    public static GraftException Unknown() => new(Phrase.Of("Another version of Kimi saved this conversation, so OmniGraft can't copy it."));
+    public static GraftException Bound() => new(Phrase.Of("An organization gave Kimi instructions for this conversation, and OmniGraft can't be sure to leave them out. So it wasn't copied."));
 }

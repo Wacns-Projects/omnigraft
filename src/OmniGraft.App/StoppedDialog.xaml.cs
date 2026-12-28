@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -14,6 +15,7 @@ internal partial class StoppedDialog : Window, IWritesNames
     {
         this.stopped = stopped;
         InitializeComponent();
+        Languages.Dress(this);
         DataContext = stopped;
         Root.LayoutTransform = new ScaleTransform(TextSize.Scale, TextSize.Scale);
         OpenDialogs.Fit(this, 580, 560, leastWidth: 340, leastHeight: 300);
@@ -32,7 +34,7 @@ internal partial class StoppedDialog : Window, IWritesNames
     {
         // The button is off meanwhile, which would leave the keyboard nowhere.
         CloseButton.Focus();
-        SaidText.Text = "Opening…";
+        SaidText.Text = Phrase.Of("Opening…");
         SaidText.Text = await stopped.ContinueAsync();
         if (!IsVisible) return;
         await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);
