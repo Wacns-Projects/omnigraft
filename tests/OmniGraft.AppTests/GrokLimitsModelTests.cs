@@ -163,6 +163,34 @@ public sealed class GrokLimitsModelTests
         Assert.Equal(Provider.Grok, Assert.Single(model.Plans).Provider);
     }
 
+    /// Grok before 1.0.14 saves no counts, and none of a turn that was stopped.
+    [Theory]
+    [InlineData(-1, true)]
+    [InlineData(-6, false)]
+    public async Task Use_that_wasnt_recorded_is_not_zero(int day, bool isUnknown)
+    {
+        var (backend, main, clock, row) = await Made(TimeSpan.FromHours(3));
+        // The week began four days ago, and the only counts are from before.
+        backend.Tokens["side"] = [Used(clock.Now.AddDays(-40), 7000)];
+        backend.LastUse = clock.Now.AddDays(day);
+        backend.Subscriptions = [new(Guid.NewGuid(), "Grok SuperGrok", new(10, "USD"), Every.Month, DateOnly.FromDateTime(clock.Now.LocalDateTime).AddDays(9)) { Account = MainModel.LinkTo(row) }];
+        await main.LoadSubscriptionsAsync();
+        var model = main.Tokens();
+        await model.CountAsync();
+        var line = Assert.Single(model.SinceReset, l => l.Provider == Provider.Grok);
+        Assert.Equal(isUnknown ? ("", "") : ("0", "$0.00"), (line.Tokens, line.Price));
+        Assert.EndsWith(isUnknown ? ", tokens not recorded" : ", 0 tokens, $0.00", line.ToString());
+        // Both are in the thirty days that are compared with the plan.
+        var plan = Assert.Single(model.Plans);
+        Assert.Equal(("", null), (plan.Result, plan.Times));
+        Assert.Contains("saved no counts", plan.Detail);
+        Assert.DoesNotContain("$0.00", plan.Detail);
+        // Really unused.
+        backend.LastUse = clock.Now.AddDays(-41);
+        await model.CountAsync();
+        Assert.Equal("0% of the plan price", Assert.Single(model.Plans).Result);
+    }
+
     [Fact]
     public async Task A_sign_in_that_names_nobody_has_tokens_and_a_plan_but_no_line_of_a_limit()
     {

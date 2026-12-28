@@ -27,6 +27,7 @@ internal sealed partial class FakeBackend : IBackend
     public List<string> Forgotten { get; } = [];
     public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);
     public DateTimeOffset Whole { get; set; }
+    public DateTimeOffset? LastUse { get; set; }
     /// The accounts whose tokens were counted.
     public List<string> Counts { get; } = [];
     public Action<Account>? Counting { get; set; }
@@ -34,7 +35,7 @@ internal sealed partial class FakeBackend : IBackend
     {
         Counts.Add(account.Name);
         Counting?.Invoke(account);
-        return TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name)?.ToList() ?? [], Whole);
+        return TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name)?.ToList() ?? [], Whole) { LastUse = LastUse };
     }
     public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
     public Exception? EraseProblem { get; set; }

@@ -94,7 +94,8 @@ internal static class Help
               --model <model>                Only this model. Can be used more than once
               --project <folder>             Only this folder, by its name or full path. Can be used more than once
               --by-model, --by-project, --by-day
-              --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply
+              --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply,
+                                             and is_at_least says yes where the app marked a count as too low
               --csv --out <file>             Save that list as a file for a spreadsheet.
                                              PowerShell's own > can lose letters of other alphabets
           commands [--json]                  Show every copy of claude, codex, agy, kimi and grok, which one is used, and the

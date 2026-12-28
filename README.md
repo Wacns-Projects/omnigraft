@@ -124,13 +124,13 @@ omnigraft run chatgpt work -- exec "explain this project"
 omnigraft usage
 ```
 
-The apps are called `claude`, `chatgpt` and `antigravity`. A name can have up to 40
+The apps are called `claude`, `chatgpt`, `antigravity`, `kimi` and `grok`. A name can have up to 40
 letters, digits, `-` and `_`.
 
 | Command | What it does |
 |---|---|
 | `omnigraft list` | Shows every account, and which are open and signed in |
-| `omnigraft login claude work` | Signs the `claude` or `codex` command in to an account |
+| `omnigraft login claude work` | Signs the `claude`, `codex`, `kimi` or `grok` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft usage --watch` | Keeps the limits open in the terminal and up to date until Ctrl+C |
 | `omnigraft screen` | Accounts, limits and settings on one full screen in the terminal, for the keyboard |
@@ -152,7 +152,7 @@ letters, digits, `-` and `_`.
 | `omnigraft import codex-switcher` | Adds the accounts in Codex Account Switcher by name. `--with-logins` brings their logins too; stop using the Switcher for those accounts afterwards |
 | `omnigraft export my-accounts` | Saves your accounts in a file for another PC. `--with-logins` takes ChatGPT logins along behind a password; stop using those accounts here afterwards |
 | `omnigraft import my-accounts.omnigraft-accounts` | Shows what is in such a file, or in the `auth.json` of Codex, and adds it after asking |
-| `omnigraft commands` | Lists every copy of `claude`, `codex` and `agy`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
+| `omnigraft commands` | Lists every copy of `claude`, `codex`, `agy`, `kimi` and `grok`, and how to update or remove it. Changes nothing. Add `--json` for other programs |
 | `omnigraft status` | Shows whether Anthropic or OpenAI reports a fault. Add `--json` for other programs |
 | `omnigraft doctor [--names]` | Checks what is installed, looks for problems and says what to do about them. Names of accounts and your user folder show only with `--names` |
 | `omnigraft completion powershell` | Prints the line for your profile that lets Tab complete commands, options and accounts |
@@ -162,7 +162,7 @@ letters, digits, `-` and `_`.
 
 **Accounts**
 - Open the desktop apps as any of your accounts, with several open at once.
-- Run the `claude`, `codex` and `agy` commands as an account you choose.
+- Run the `claude`, `codex`, `agy`, `kimi` and `grok` commands as an account you choose.
 - Give each extra account its own taskbar button, icon, Start menu entry and desktop shortcut.
 - Give accounts tags and notes, drag them into your own order and search.
 - Choose several accounts to open, close, restart, refresh, tag or remove them together.
@@ -193,7 +193,7 @@ letters, digits, `-` and `_`.
 </picture>
 
 **Usage and cost**
-- Count the tokens Claude Code, Codex, Kimi Code and Grok Build used on this PC, by day, account, model, project or chat,
+- Count the tokens Claude Code, Codex, Antigravity, Kimi Code and Grok Build used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
 - See the tokens used since each limit last reset.
@@ -219,7 +219,7 @@ letters, digits, `-` and `_`.
 - Have your accounts opened again when Claude updated itself and closed them.
 
 **The commands**
-- Find every copy of `claude`, `codex` and `agy` on the PC, see which one Windows uses, and update it in a terminal.
+- Find every copy of `claude`, `codex`, `agy`, `kimi` and `grok` on the PC, see which one Windows uses, and update it in a terminal.
 
 **The web**
 - Open claude.ai or chatgpt.com as one of your added accounts, in your Edge or Chrome with a profile only for it.
@@ -311,7 +311,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   made, unless you typed your own, and is not what your plan charges. It knows no prices for Gemini, and Antigravity often doesn't record which model answered.
 - **Only conversations on this PC.** Chats on claude.ai and chatgpt.com aren't stored here, so they aren't listed.
   They can be read from the file those sites send when you ask for your data (**Conversations > Import**).
-  Helper agents of Claude and ChatGPT open from the conversation that started them. The list leaves them out, and a button searches those of Claude too.
+  Helper agents open from the conversation that started them. The list leaves them out, and a button searches those of Claude too.
 - **App updates can break this.** OmniGraft depends on how each app stores its data.
 - **Windows only.** There is no macOS or Linux version.
 

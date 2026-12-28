@@ -15,11 +15,14 @@ internal static class GrokTokens
     /// Named without the folder, so that a session that is moved stays the same one.
     internal static string? KeyOf(string[] parts) => parts.Length == 3 ? string.Join('/', parts[1..]) : null;
 
+    /// The description of the session, which names its folder.
+    internal static string AboutOf(FileInfo usage) => Path.Combine(usage.DirectoryName!, "summary.json");
+
     /// The project of a session, or null for a helper, whose tokens are in the turns of the session that started it.
     /// Without this description nobody can tell, so the session is then left as it was counted before, and tried again.
     internal static string? FolderOf(FileInfo usage)
     {
-        using var stream = new FileStream(Path.Combine(usage.DirectoryName!, "summary.json"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var stream = new FileStream(AboutOf(usage), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var parsed = Whole(stream);
         JsonElement? about = parsed.RootElement;
         if (about.Field("info") is not { } info) throw new IOException("It is damaged.");

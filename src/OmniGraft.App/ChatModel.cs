@@ -849,7 +849,7 @@ internal sealed class ChatModel : Observable
         ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, "This conversation can’t be continued now.")
             : $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}{(HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "")}"
             // Those buttons are off, and one that is off doesn’t say why.
-            + (CanResumeCopy || CanResumeElsewhere ? "" : $"\nOmniGraft can’t continue conversations of {Providers.Label(Chat.Home.Provider)} as a copy or in another folder.");
+            + (Chat.Home.Provider is not (Provider.Kimi or Provider.Grok) ? "" : $"\nOmniGraft can’t continue conversations of {Providers.Label(Chat.Home.Provider)} as a copy or in another folder.");
     }
 
     private bool resuming;

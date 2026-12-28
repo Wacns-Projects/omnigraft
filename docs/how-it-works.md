@@ -102,7 +102,7 @@ OmniGraft knows the commands of Kimi Code (`kimi`) and Grok Build (`grok`), not 
 
 ## The commands
 
-**Settings > Windows and updates > Commands…** looks for `claude`, `codex` and `agy` in the folders of the `PATH` and in the places their makers install them to.
+**Settings > Windows and updates > Commands…** looks for `claude`, `codex`, `agy`, `kimi` and `grok` in the folders of the `PATH` and in the places their makers install them to.
 It tells from a copy's place and files how it was installed, and offers only the update that belongs to that: the command's own, npm's or WinGet's.
 The update runs in a terminal that you can read, after a question. OmniGraft removes no copy and doesn't run an install; it shows the line for that, to copy.
 It doesn't ask any server whether a newer version is out. Copies inside WSL, an editor or the apps aren't listed.
@@ -120,7 +120,7 @@ is gone, OmniGraft says so and opens no other. An update of a command always ope
   command yourself, like `omnigraft run claude <name> -- --resume <id>`. With any other arguments, only yours count. Signing in, reading limits and the desktop app never get them.
   The apps' own accounts have no terminal options. A permission level that a newer version set is kept, and the command doesn't start from here until you choose another one or update.
 - **What you type goes through no shell.** The terminal's line has only the path of the `omnigraft` command and plain words. That command reads the options from `starts.json` and hands
-  each one to `claude`, `codex` or `agy` as it is.
+  each one to `claude`, `codex`, `agy`, `kimi` or `grok` as it is.
 - **Permission levels:** OmniGraft offers only ones that ask first or only read, for Claude Code and Codex. If you type an option that can end the questions or the sandbox, a warning
   stands beside the box. It knows the options the makers describe and can miss a new one.
 - **Variables:** a value is encrypted for your Windows account (DPAPI) and isn't shown again, and nothing of this is exported. The command and all it starts can read it. Names that could change
@@ -132,7 +132,7 @@ is gone, OmniGraft says so and opens no other. An update of a command always ope
 
 ## Short commands and project folders
 
-Both are under **…**, **Short command and project folders…** of an account, and in the command as `omnigraft alias` and `omnigraft project`. Neither changes what plain `claude`, `codex` or `agy` do.
+Both are under **…**, **Short command and project folders…** of an account, and in the command as `omnigraft alias` and `omnigraft project`. Neither changes what plain `claude`, `codex`, `agy`, `kimi` or `grok` do.
 
 - **A short command** such as `claude-work` starts the account's command from any terminal and hands on everything behind it, `--help` included, as `omnigraft run <app> <name>` does.
   The exit code comes back. OmniGraft never makes one by itself. What you saved under **Terminal options…** is added in the same cases as with `omnigraft run`: without arguments, and when a conversation is continued by its ID.
@@ -1116,7 +1116,8 @@ OmniGraft counts tokens from the records the tools already keep:
 - **Grok:** the files `usage.json` under `sessions`, in `.grok` or the account's folder. Grok Build saves them since version 1.0.14, for each turn and model, so older
   sessions aren't in the counts. Nor is what shortening a conversation used, as Grok doesn't write that down. What helpers used is in the turns of the session that started them, so their own
   files are passed over. Grok writes the file only when a turn ends. If you stop a turn, its tokens come with the next turn that ends before you close Grok, and otherwise they are missing. The same goes
-  for a helper that ends after the last turn. Where Grok itself marks a turn as too low, the sums with it end in `+`, and the budget and the comparison with your plans say "at least". A turn can have many requests, and the price of one depends on its size: OmniGraft gives each an equal share of the turn.
+  for a helper that ends after the last turn. Where Grok itself marks a turn as too low, the sums with it end in `+`, and the budget and the comparison with your plans say "at least". Where Grok or Kimi was used and saved no counts at all,
+  the line of a limit says that its tokens aren't recorded, and nothing is compared with a plan. A turn can have many requests, and the price of one depends on its size: OmniGraft gives each an equal share of the turn.
 
 A session of Kimi or Grok that continues a copy of another begins with that one's counts, and they count once. Both formats were read in the makers' public source, Kimi Code 2.11.1 and Grok Build 1.0.45,
 and tried only with made-up files.
@@ -1155,8 +1156,8 @@ chosen period begins earlier than that, the window says from which day chats may
 accounts you removed. A count that is running stops. If a file can't be deleted, or OmniGraft is closed before
 it is done, the window deletes the rest when you next open it, or says what is left. Nothing is counted after that, by the window, in the background or by
 `omnigraft tokens`, until you choose **Turn on counting** in the window. Then the chats that are still on this PC
-are counted again. Those that Claude Code deleted meanwhile are gone from the totals for good. The chats of
-Claude Code and Codex are never touched, and your prices, currency, budget and list of folders stay.
+are counted again. Those that Claude Code deleted meanwhile are gone from the totals for good. The chats
+themselves are never touched, and your prices, currency, budget and list of folders stay.
 
 Your own dates include both the first and the last day, and are compared with as many days
 before them. Days still to come don't count.
@@ -1242,6 +1243,9 @@ what 1 US dollar is in it, and OmniGraft never looks up a rate. The same rate is
 days, also for past ones. Everything is still worked out in US dollars, and prices are typed in
 them. The exported file, `--csv` and `--json` stay in US dollars too, as `cost_usd` and `costUsd` say.
 
+The exported file and `--csv` have a line for each reply. The last column, `is_at_least`, says `yes` where the app itself marked the count as too low, so that
+what it really used is at least that. `--json` says the same of a sum as `isAtLeast`.
+
 ## Conversations
 
 **Conversations** lists past conversations from the records the tools already keep:
@@ -1277,7 +1281,7 @@ keeps no index. All words must be in the same step, in any order. Words in quote
 Each conversation opens in a window of its own. All of its text is shown as plain text: nothing in it can become a link, load
 anything or run. Pictures are shown only if they are saved in the conversation. **Copy steps** puts the chosen steps on the Windows clipboard.
 
-Claude Code and Codex can start **helper agents**, and keep a record of each one’s work. The step that started one has a button to read it, and
+All five tools can start **helper agents**, and keep a record of each one’s work. The step that started one has a button to read it, and
 **Helper agents** at the top lists all of a conversation, with the model and tokens of each. Claude’s are in the folder `subagents` beside the conversation,
 also those of a workflow. Codex’s are among its other records, and are found by the step that started them. Codex saves the task it gave a helper agent encrypted, so only its work can be shown.
 The tokens are counted while the list is open and aren’t saved. Those of a helper agent of Grok are in its own session, since version 1.0.14 of Grok, and what it took over from another session isn't in them. A helper agent can’t be continued or linked to by itself. Those of Antigravity

@@ -11,9 +11,20 @@ internal static class KimiTokens
     /// Named without the workspace, so that a session that is moved stays the same one.
     internal static string? KeyOf(string[] parts) => parts.Length == 5 && parts[2] == "agents" ? string.Join('/', parts[1..]) : null;
 
-    /// The project of a session, or null when its description is missing, in use or older. The title and the last message beside it are passed over.
-    internal static string? FolderOf(FileInfo wire) =>
-        wire.Directory?.Parent?.Parent is { } session ? JsonFields.ReadFile(Path.Combine(session.FullName, "state.json")).Field("cwd").Text() : null;
+    /// The description of the session, which names its folder.
+    internal static string AboutOf(FileInfo wire) => Path.Combine(wire.Directory!.Parent!.Parent!.FullName, "state.json");
+
+    /// The project of a session, or null when its description is missing, damaged or older. The title and the last message beside it are passed over.
+    /// One that is in use fails, so that whoever asks can try again.
+    internal static string? FolderOf(FileInfo wire)
+    {
+        try
+        {
+            using var file = new FileStream(AboutOf(wire), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return ((JsonElement?)JsonSerializer.Deserialize<JsonElement>(file)).Field("cwd").Text();
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException) { return null; }
+    }
 
     /// Kimi only adds to a file, one line for each request. None of them is a running total, whatever its scope is called.
     internal static TokenRecords.Reading Read(string key, Stream stream, long from, string project, CancellationToken cancel)

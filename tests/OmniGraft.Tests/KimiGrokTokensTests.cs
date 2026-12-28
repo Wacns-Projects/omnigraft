@@ -137,6 +137,71 @@ public sealed class KimiGrokTokensTests : IDisposable
         Assert.All(log.Update(kimi).Uses, u => Assert.Equal(@"C:\work\shop", u.Project));
     }
 
+    [Fact]
+    public void The_folder_is_looked_up_again_while_it_is_unknown_and_nothing_is_counted_again_for_it()
+    {
+        var wire = Wire("s1", Usage(1, 100, 5), cwd: null);
+        var usage = Session("g1", [Turn(1, ("grok-4.6", Counts(1000, 50)))], cwd: "");
+        string Project(Account account) => Assert.Single(log.Update(account).Uses).Project;
+        Assert.Equal(("", ""), (Project(kimi), Project(grok)));
+        // A description without a folder is looked at once, and nothing is written for it after that.
+        var state = temp.File("{}", "Kimi-home", "sessions", "ws1", "s1", "state.json");
+        Assert.Equal("", Project(kimi));
+        var counts = Directory.GetFiles(temp.At("store", "tokens")).ToDictionary(f => f, File.GetLastWriteTimeUtc);
+        Assert.Equal(("", ""), (Project(kimi), Project(grok)));
+        Assert.All(counts, c => Assert.Equal(c.Value, File.GetLastWriteTimeUtc(c.Key)));
+
+        File.WriteAllText(state, JsonSerializer.Serialize(new { cwd = @"C:\work\shop" }));
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(usage)!, "summary.json"), JsonSerializer.Serialize(new { info = new { id = "g1", cwd = @"C:\work\site" } }));
+        foreach (var file in new[] { state, Path.Combine(Path.GetDirectoryName(usage)!, "summary.json") }) File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+        // The records themselves can't be opened now.
+        using (new FileStream(wire, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(usage, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal((@"C:\work\shop", @"C:\work\site"), (Project(kimi), Project(grok)));
+        Assert.Equal(@"C:\work\shop", Assert.Single(log.Saved(kimi).Uses).Project);
+    }
+
+    [Fact]
+    public void A_description_that_was_in_use_is_read_at_the_next_look()
+    {
+        Wire("s1", Usage(1, 100, 5));
+        using (new FileStream(temp.At("Kimi-home", "sessions", "ws1", "s1", "state.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.Equal("", Assert.Single(log.Update(kimi).Uses).Project);
+        Assert.Equal(@"C:\work\shop", Assert.Single(log.Update(kimi).Uses).Project);
+    }
+
+    /// Before 0.7.34 a count of the two was written down without looking for anything.
+    [Fact]
+    public void An_empty_count_of_an_older_OmniGraft_is_none_for_Kimi_and_Grok_and_stays_one_for_the_others()
+    {
+        var claude = new Account { Provider = Provider.Claude, Name = "work", DataDir = temp.At("Claude-data"), HomeDir = temp.Folder("Claude-home") };
+        Wire("s1", Usage(1, 100, 5));
+        Session("g1", [Turn(1, ("grok-4.6", Counts(1000, 50)))]);
+        foreach (var account in new[] { claude, kimi, grok }) log.Update(account);
+        var files = Directory.GetFiles(temp.At("store", "tokens"));
+        Assert.Equal(3, files.Length);
+        // The form of version 1: the mark, the version, two times, no words and no files.
+        foreach (var file in files) File.WriteAllBytes(file, [.. "OGTK"u8, .. BitConverter.GetBytes(1), .. BitConverter.GetBytes(0L), .. BitConverter.GetBytes(DateTime.UtcNow.Ticks), .. BitConverter.GetBytes(0), .. BitConverter.GetBytes(0)]);
+        Assert.NotNull(log.Look(claude)!.Counted);
+        Assert.All([kimi, grok], a => Assert.Null(log.Look(a)!.Counted));
+        Assert.Equal((105L, 1050L), (log.Update(kimi).Uses.Sum(u => u.Total), log.Update(grok).Uses.Sum(u => u.Total)));
+        // It wasn't damaged.
+        Assert.Equal(files, Directory.GetFiles(temp.At("store", "tokens")));
+        Assert.All([kimi, grok], a => Assert.NotNull(log.Look(a)!.Counted));
+    }
+
+    [Fact]
+    public void Use_without_counts_is_known_to_be_there()
+    {
+        Assert.Null(log.Update(grok).LastUse);
+        var at = new DateTime(2030, 5, 14, 12, 0, 0, DateTimeKind.Utc);
+        // Grok before 1.0.14, or one whose only turn was stopped.
+        File.SetLastWriteTimeUtc(temp.File("{}", "Grok-home", "sessions", "w", "g1", "updates.jsonl"), at);
+        File.SetLastWriteTimeUtc(Wire("s1", "{}\n"), at);
+        Assert.Equal((at, at), (log.Update(grok).LastUse?.UtcDateTime, log.Update(kimi).LastUse?.UtcDateTime));
+        Assert.Equal((at, at), (log.Look(grok)!.LastUse?.UtcDateTime, log.Look(kimi)!.LastUse?.UtcDateTime));
+    }
+
     // Grok.
 
     [Fact]

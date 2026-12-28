@@ -359,6 +359,10 @@ public sealed class KimiGrokTests : IDisposable
         Assert.Equal("Not counted yet.", await Problem("get_tokens", "counted"));
         new TokenLog(store.Root, store: store).Update(store.Saved().Single(a => a.Name == "work"));
         Assert.Null(await Problem("get_tokens", "counted"));
+        // It was used just now, and saved no counts.
+        temp.File("{}\n", Path.GetRelativePath(temp.Root, store.Saved().Single(a => a.Name == "work").HomeDir!), "sessions", "w", "s", app == Provider.Grok ? "updates.jsonl" : "agents/main/wire.jsonl");
+        new TokenLog(store.Root, store: store).Update(store.Saved().Single(a => a.Name == "work"));
+        Assert.Contains("isn't known", await Problem("get_tokens", "counted"));
         Assert.DoesNotContain("counted yet", tools.Single(t => t.Name == "get_tokens").About);
     }
 
@@ -392,6 +396,26 @@ public sealed class KimiGrokTests : IDisposable
         Assert.Equal((true, true, null), ((bool?)total["tokensAreAtLeast"], (bool?)total["costIsAtLeast"], total["tokensWithoutPrice"]));
         Assert.Contains("'tokensAreAtLeast'", its.About);
     }
+
+    /// Whoever reads such a line looks for the own app in it.
+    [Theory]
+    [InlineData("The apps are called `", "`claude`", "`chatgpt`", "`antigravity`", "`kimi`", "`grok`")]
+    [InlineData("- Run the `claude`", "`codex`", "`agy`", "`kimi`", "`grok`")]
+    [InlineData("- Find every copy of `claude`", "`codex`", "`agy`", "`kimi`", "`grok`")]
+    [InlineData("| `omnigraft commands`", "`claude`", "`codex`", "`agy`", "`kimi`", "`grok`")]
+    [InlineData("| `omnigraft login claude work`", "`claude`", "`codex`", "`kimi`", "`grok`")]
+    [InlineData("- Count the tokens ", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("- List the past conversations", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("- To count tokens, it reads", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("- **Conversations** reads", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("  Helper agents open", "that started them")]
+    public void The_readme_names_every_app_that_has_it(string begin, params string[] names)
+    {
+        var line = Assert.Single(File.ReadLines(Readme()), l => l.StartsWith(begin, StringComparison.Ordinal));
+        Assert.All(names, n => Assert.Contains(n, line));
+    }
+
+    private static string Readme([System.Runtime.CompilerServices.CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "README.md");
 
     /// The real command, for made-up accounts. Never without a name, or it would count this PC's own.
     [Theory, MemberData(nameof(Both))]

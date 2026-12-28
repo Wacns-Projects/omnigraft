@@ -99,7 +99,7 @@
           <!-- When it began belongs to the numbers beside it, which count from then on. -->
           <TextBlock x:Name="Since" Grid.Row="2" Text="{Binding Detail}" Style="{StaticResource Quiet}" Margin="0,0,16,0" />
           <!-- Beside a limit, a number alone could be the part that is used. -->
-          <TextBlock x:Name="Count" Grid.Row="2" Grid.Column="1" Text="{Binding Tokens, StringFormat={}{0} tokens}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextAlignment="Right" />
+          <TextBlock x:Name="Count" Grid.Row="2" Grid.Column="1" Text="{Binding TokensText}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextAlignment="Right" />
           <TextBlock x:Name="Cost" Grid.Row="2" Grid.Column="2" Text="{Binding PriceText}" TextAlignment="Right" Margin="20,0,0,0" MinWidth="56" />
         </Grid>
         <DataTemplate.Triggers>

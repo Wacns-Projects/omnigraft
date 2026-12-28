@@ -49,7 +49,9 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
     public bool Opens => Chat.Length > 0;
     public string OpenText => $"Show the replies of {Name}, {Detail}";
     public string PriceText => Price.Length > 0 ? Price : "-";
-    public override string ToString() => $"{Name}, {Tokens} tokens, {(Price.Length > 0 ? Price : "no known price")}";
+    /// Without a number, the app saved none, and that isn't zero.
+    public string TokensText => Tokens.Length > 0 ? $"{Tokens} tokens" : "tokens not recorded";
+    public override string ToString() => Tokens.Length == 0 ? $"{Name}, {TokensText}" : $"{Name}, {TokensText}, {(Price.Length > 0 ? Price : "no known price")}";
 }
 
 /// <summary>The window of a limit that is running now: from its last reset to the next. Used is whether any of the limit is gone.</summary>
@@ -852,9 +854,10 @@ internal sealed class TokensModel : Observable
     private static TokenLine Since(WindowStart window, TokenCount count, Func<TokenUse, bool> fits, DateTimeOffset now, PriceTable prices)
     {
         var sum = TokenSum.Of(count.Uses.Where(u => u.At >= window.Start && fits(u)), prices);
+        var isUnknown = count.IsUnknownSince(window.Start.LocalDateTime);
         return new($"{Title(window.Account)}, {Wording.Capital(window.Label)}",
             $"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}{(count.Whole > window.Start ? ". Some chats may be missing" : "")}",
-            TokensOf(sum), sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0)
+            isUnknown ? "" : TokensOf(sum), isUnknown ? "" : sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0)
             { Compares = false, Provider = window.Account.Provider, Owner = Title(window.Account), Limit = Wording.Capital(window.Label), Read = window.Read, AsOf = window.AsOf };
     }
 
@@ -865,7 +868,7 @@ internal sealed class TokensModel : Observable
         var first = end.AddDays(-30);
         var sum = TokenSum.Of(count.Uses.Where(u => u.At.LocalDateTime is var at && at >= first && at < end), prices);
         var own = plans.Where(p => p.Account == MainModel.LinkTo(account) && !p.HasEnded(DateOnly.FromDateTime(time))).ToList();
-        return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices) is { } line ? line with { Provider = account.Provider } : null);
+        return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices, count.IsUnknownSince(first)) is { } line ? line with { Provider = account.Provider } : null);
     }
 
     private static BudgetState? InMonth(List<TokenCount> counts, bool notAll, DateTime time, PriceTable prices)

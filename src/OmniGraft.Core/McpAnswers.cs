@@ -151,6 +151,7 @@ internal sealed partial class McpAnswers(string root, Func<DateTimeOffset> now, 
             else if (count.Counted is null) its["problem"] = count.Uses.Count > 0 ? "Its first count hasn't ended, so only a part of its tokens is here." : "Not counted yet.";
             // Nothing is older than that, and the time before is where nothing was deleted.
             else if (count.Uses.Count > 0 && count.Whole.Year >= 2020 && count.Whole.LocalDateTime > first) its["mayMissBefore"] = Time(count.Whole);
+            if (count?.Counted is not null && count.IsUnknownSince(first)) its["problem"] = "It was used in this period, but the app saved no counts of that, so how much isn't known.";
             until.Add(its);
             if (count is not null) uses.AddRange(count.Uses.Where(u => u.At.LocalDateTime >= first).Select(u => (account, name, u)));
         }
