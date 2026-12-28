@@ -35,9 +35,12 @@ public static class Shortcuts
     {
         var repaired = false;
         if (!Directory.Exists(folder)) return repaired;
-        try
+        string[] files;
+        try { files = Directory.GetFiles(folder, "*.lnk"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return repaired; }
+        foreach (var file in files)
         {
-            foreach (var file in Directory.GetFiles(folder, "*.lnk"))
+            try
             {
                 if (!OpensAny(file, launcherExe)
                     || accounts.FirstOrDefault(a => a is { IsDefault: false, LimitsOnly: false } && Opens(file, launcherExe, ArgumentsFor(a))) is not { } account
@@ -50,9 +53,9 @@ public static class Shortcuts
                 repaired = true;
                 SHChangeNotify(0x2000, 0x1005, file, 0); // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH: the taskbar remembers the old ID.
             }
+            // The shortcut still works, with a plainer icon. The others get theirs.
+            catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException) { }
         }
-        // The shortcut still works, with a plainer icon.
-        catch (Exception e) when (e is COMException or IOException or UnauthorizedAccessException or ArgumentException) { }
         return repaired;
     }
 

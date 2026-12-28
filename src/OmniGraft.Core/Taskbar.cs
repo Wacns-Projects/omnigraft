@@ -20,26 +20,28 @@ public static class Taskbar
         + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Files.Full(account.DataDir!).ToUpperInvariant())))[..12];
 
     /// True when the account has a window and it was seen to. The default account is left alone.
-    public static bool Dress(Account account, int process, string launcherExe, string root)
+    /// <param name="again">Also when nothing changed. While an update has the accounts' shortcuts under one ID, Windows puts their windows under one button,
+    /// and it sorts them anew only when a window is given its ID once more.</param>
+    public static bool Dress(Account account, int process, string launcherExe, string root, bool again = false)
     {
         if (account.IsDefault) return false;
         var windows = WindowsOf(process);
         foreach (var window in windows)
         {
-            try { Dress(window, account, launcherExe, root); }
+            try { Dress(window, account, launcherExe, root, again); }
             // It closed in between, or runs as administrator.
             catch (Exception e) when (e is COMException or InvalidCastException or UnauthorizedAccessException) { }
         }
         return windows.Count > 0;
     }
 
-    internal static void Dress(nint window, Account account, string launcherExe, string root)
+    internal static void Dress(nint window, Account account, string launcherExe, string root, bool again = false)
     {
         var id = Read(window, AppId);
         // Another tool, such as Claude Graft, has already given it one.
         if (id is not null && !id.StartsWith(Ours, StringComparison.Ordinal)) return;
         var command = $"\"{launcherExe}\" {Shortcuts.ArgumentsFor(account)}";
-        if (id == IdOf(account) && Read(window, RelaunchCommand) == command) return;
+        if (!again && id == IdOf(account) && Read(window, RelaunchCommand) == command) return;
         var icon = AccountIcon.For(account, root) ?? launcherExe;
         // The ID comes last: the button is redrawn when it changes.
         Write(window, (RelaunchCommand, command), (RelaunchName, Shortcuts.TitleFor(account)), (RelaunchIcon, icon + ",0"), (AppId, IdOf(account)));
@@ -70,7 +72,7 @@ public static class Taskbar
         finally { Marshal.ReleaseComObject(store); }
     }
 
-    private static void Write(nint window, params (uint Key, string Text)[] values)
+    internal static void Write(nint window, params (uint Key, string Text)[] values)
     {
         var store = Open(window);
         try { Write(store, values); }

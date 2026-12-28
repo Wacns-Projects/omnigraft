@@ -22,8 +22,8 @@ internal sealed partial class ProgramTable
         var name = program.Name.ToLowerInvariant();
         Provider? app = name switch
         {
-            "claude" => Provider.Claude, "codex" or "chatgpt" => Provider.ChatGpt, "agy" or "antigravity" => Provider.Antigravity, "kimi" => Provider.Kimi, "grok" or "agent-host" => Provider.Grok,
-            _ => name.StartsWith("language_server", StringComparison.Ordinal) ? Provider.Antigravity : null,
+            "claude" => Provider.Claude, "codex" or "chatgpt" => Provider.ChatGpt, "agy" or "antigravity" => Provider.Antigravity, "agent-host" => Provider.Grok,
+            _ => name.StartsWith("language_server", StringComparison.Ordinal) ? Provider.Antigravity : CommandInUse.Named(name),
         };
         if (app is null && name is not ("node" or "bun")) return null;
         try
@@ -34,6 +34,8 @@ internal sealed partial class ProgramTable
             if (process.SessionId != own.SessionId) return null;
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; } // It has ended.
+        // Others have programs of these names. One whose file Windows doesn't say may be it.
+        if (CommandInUse.Named(name) is not null && !MayBeAgent(program)) return null;
         var words = CommandLine.Of(program.Id.Number);
         // The windows and helpers of an app made with Electron.
         if (words?.Any(w => w.StartsWith("--type=", StringComparison.Ordinal)) == true) return null;

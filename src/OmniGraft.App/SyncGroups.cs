@@ -17,7 +17,7 @@ internal static class SyncGroups
         new("lists", true,
             ["Layout", "Sort", "AppOrder", "PageOrder", "HiddenPages", "TrayStyle", "PanelGrouping", "PanelSize", "TrayMenuOrder", "HiddenTrayItems"]),
         new("limits", true,
-            ["ShowUsed", "ShowCountdown", "Rings", "ShowPace", "Limits", "TightestFirst", "ListOnce", "AmberBelow", "RedBelow"]),
+            ["ShowUsed", "ShowCountdown", "Rings", "ShowPace", "DaysOff", "Limits", "TightestFirst", "ListOnce", "AmberBelow", "RedBelow"]),
         new("notices", true,
             ["AlertBelow", "AlertWhenUsedUp", "AlertWhenBack", "AlertWhenTooFast", "AlertWhenMuchLeft", "AlertBeforeExpiry", "QuietInFront", "LimitSound"]),
         // These also hold back the warnings about agents, so each person ticks them.

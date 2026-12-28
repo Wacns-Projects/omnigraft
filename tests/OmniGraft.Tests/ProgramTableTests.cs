@@ -40,6 +40,22 @@ public sealed partial class ProgramTableTests
     }
 
     [Fact]
+    public void The_file_of_a_program_is_told_but_not_of_one_that_OmniGraft_reads_with()
+    {
+        var start = new ProcessStartInfo("ping") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, ArgumentList = { "-n", "60", "127.0.0.1" } };
+        start.Environment[RunningCommands.Mark] = "1";
+        using Process ping = Start("ping", "-n", "60", "127.0.0.1"), reader = Process.Start(start)!;
+        try
+        {
+            Assert.EndsWith(@"\ping.exe", table.FileOf(IdOf(ping)), StringComparison.OrdinalIgnoreCase);
+            Assert.Null(table.FileOf(IdOf(reader)));
+        }
+        finally { ping.Kill(); reader.Kill(); }
+        ping.WaitForExit();
+        Assert.Null(new ProgramTable().FileOf(IdOf(ping)));
+    }
+
+    [Fact]
     public void The_folder_is_the_one_a_program_works_in_now()
     {
         using var shell = Start("cmd", "/d", "/q");

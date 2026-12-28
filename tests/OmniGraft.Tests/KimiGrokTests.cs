@@ -455,7 +455,7 @@ public sealed class KimiGrokTests : IDisposable
         Provider[] others = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];
         Assert.Equal([Provider.Claude, .. others], UsageAnswer.Listed(store.All(), null).Select(a => a.Provider).Order());
         Assert.Empty(UsageAnswer.Listed(store.All(), Provider.Grok));
-        Assert.Equal("Grok isn't on this PC.", UsageAnswer.WhyNone(store.All(), Provider.Grok));
+        Assert.Equal("The command of Grok Build, 'grok', wasn't found on this PC, and there is no account of it.", UsageAnswer.WhyNone(store.All(), Provider.Grok));
         // As in 0.7.32, also where Claude itself isn't installed.
         foreach (Provider? app in others.Select(p => (Provider?)p).Prepend(null)) Assert.StartsWith("Usage checks are off", UsageAnswer.WhyNone(store.All(), app));
         // With all others off there is nothing to look at, and nothing that could fail.
@@ -598,11 +598,11 @@ public sealed class KimiGrokTests : IDisposable
     [Theory, MemberData(nameof(Both))]
     public void The_health_check_expects_no_desktop_app(Provider app)
     {
-        var name = Providers.Label(app);
+        var name = app == Provider.Kimi ? "Kimi Code" : "Grok Build";
         var its = HealthCheck.App(Pc(p => new(p, null, null, null, @"C:\made up\tool.exe", "1.2.3")) with { Added = () => [store.Add(app, "work")] }, app);
         Assert.Equal((HealthLevel.Fine, $"{name} is installed", $"Found: command {Apps.CliName(app)} 1.2.3."), (its.Level, its.Title, its.Meaning));
         its = HealthCheck.App(Pc(p => new(p, null, null, null, null, null)), app);
-        Assert.Equal((HealthLevel.Fine, $"{name} isn't installed"), (its.Level, its.Title));
+        Assert.Equal((HealthLevel.Fine, $"The command of {name} wasn't found"), (its.Level, its.Title));
     }
 
     [Theory]

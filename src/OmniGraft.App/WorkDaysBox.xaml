@@ -1,0 +1,14 @@
+<UserControl x:Class="OmniGraft.App.WorkDaysBox" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:OmniGraft.App" Focusable="False">
+  <UserControl.Resources>
+    <ResourceDictionary Source="SettingStyles.xaml" />
+  </UserControl.Resources>
+  <local:SettingLine Text="Working days" Words="weekend days off workday week daily share today"
+                     Note="“Limits in detail” says how much of a weekly or monthly limit you can use today. What is left is shared among these days, and at least one has to stay.">
+    <local:SettingLine.Below>
+      <local:EvenPanel x:Name="Days" Margin="0,4,0,0" />
+    </local:SettingLine.Below>
+  </local:SettingLine>
+</UserControl>

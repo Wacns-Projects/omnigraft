@@ -8,6 +8,8 @@ internal static class SettingsView
     public const string Rest = "Everything else is chosen in OmniGraft's window, under Settings: lists and orders, levels for each account, sounds, fonts, zoom, screens, keys, dictation, your own proxy, starting with Windows and programs of your own.";
     /// Long enough for a window that is just starting or ending.
     internal static TimeSpan Patience { get; set; } = TimeSpan.FromSeconds(12);
+    /// How long the window has for an answer once it was asked.
+    internal static TimeSpan ToAnswer { get; set; } = TimeSpan.FromSeconds(20);
 
     private static Setting Find(string name) => SettingTable.Find(name) ?? throw new UsageError($"There is no setting called '{name}'. Run 'omnigraft settings' to see them. " + Rest);
     private static string Said(SettingValue value) => value.About.Length > 0 ? $"{value.Word} ({value.About})" : value.Word;
@@ -59,7 +61,7 @@ internal static class SettingsView
             isHere = true;
             SettingsFile.Change(root, its, value, version);
             return new(true, "");
-        }, Patience, TimeSpan.FromSeconds(20)) ?? throw new GraftException("The open OmniGraft didn't answer, so nothing was changed. If it was just updated, quit it and open it again. You can also change this in its window.");
+        }, Patience, ToAnswer) ?? throw new GraftException("The open OmniGraft didn't answer, so nothing was changed. If it was just updated, quit it and open it again. You can also change this in its window.");
         if (!answer.Done) throw new GraftException(answer.Say);
         if (its.In(SettingsFile.Look(root)) != value) throw new GraftException("The open OmniGraft took it, but it isn't in the settings file. Look in its window whether it was changed.");
         return [(was == value ? $"{its.Title}: {value.Word}, as before." : $"{its.Title}: {was.Word} -> {value.Word}.") + (isHere ? "" : " The open OmniGraft uses it at once.")];

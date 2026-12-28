@@ -48,6 +48,16 @@ public static class Apps
         _ => "grok",
     };
 
+    /// The program that CliName starts.
+    public static string ProgramName(Provider provider) => provider switch
+    {
+        Provider.Claude => "Claude Code",
+        Provider.ChatGpt => "Codex",
+        Provider.Antigravity => "Antigravity CLI",
+        Provider.Kimi => "Kimi Code",
+        _ => "Grok Build",
+    };
+
     /// Where the maker's own installer puts the command.
     internal static string OwnPlace(Provider provider) => provider switch
     {
@@ -119,7 +129,8 @@ public static class Apps
     public static string Cli(Provider provider) => FindCli(provider) ?? throw Missing(provider);
 
     internal static GraftException Missing(Provider provider) =>
-        new GraftException($"The '{CliName(provider)}' command isn't installed. " + provider switch
+        new GraftException((AppParts.HasDesktop(provider) ? $"The '{CliName(provider)}' command isn't installed. "
+            : $"The command of {ProgramName(provider)}, '{CliName(provider)}', wasn't found. {(WindowsApp.Find(provider) is null ? "" : $"The {Providers.Label(provider)} app for Windows is another program. ")}") + provider switch
         {
             Provider.Claude => "Get Claude Code at claude.com/claude-code.",
             Provider.ChatGpt => "It comes with the ChatGPT app. Install or update the app.",

@@ -13,6 +13,8 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
     /// What doesn't change while a program runs, but for its folder.
     private readonly Dictionary<ProgramId, ProgramFacts> facts = [];
     private readonly Dictionary<ProgramId, Provider?> agents = [];
+    /// Whether one that is named like Kimi or Grok is it. Many programs are called agent, and each is asked once.
+    private readonly Dictionary<ProgramId, bool?> named = [];
 
     // All of them at once, with the time each began. Asking for each would need rights and far more time.
 
@@ -44,6 +46,7 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
         var running = found.Select(p => p.Id).ToHashSet();
         foreach (var gone in facts.Keys.Where(k => !running.Contains(k)).ToList()) facts.Remove(gone);
         foreach (var gone in agents.Keys.Where(k => !running.Contains(k)).ToList()) agents.Remove(gone);
+        foreach (var gone in named.Keys.Where(k => !running.Contains(k)).ToList()) named.Remove(gone);
         foreach (var gone in commands.Keys.Where(k => !running.Contains(k)).ToList()) commands.Remove(gone);
         silent.RemoveWhere(p => !running.Contains(p));
         return found;
@@ -51,7 +54,7 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
 
     public Provider? AgentOf(ProgramNow program)
     {
-        if (program.Name.ToLowerInvariant() is not ("codex" or "agy" or "kimi" or "grok" or "node" or "bun")) return null;
+        if (program.Name.ToLowerInvariant() is not ("codex" or "agy" or "node" or "bun")) return CommandInUse.Named(program.Name) is { } its && IsNamed(its, program) == true ? its : null;
         if (agents.TryGetValue(program.Id, out var known)) return known;
         return agents[program.Id] = Of();
 
@@ -60,10 +63,19 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
             var name = program.Name.ToLowerInvariant();
             if (name == "codex") return Provider.ChatGpt;
             if (name is "node" or "bun") return CommandLine.Of(program.Id.Number)?.Skip(1).Take(4).Any(a => a.EndsWith(@"\@moonshot-ai\kimi-code\dist\main.mjs", StringComparison.OrdinalIgnoreCase)) == true ? Provider.Kimi : null;
-            Provider app = name switch { "agy" => Provider.Antigravity, "kimi" => Provider.Kimi, _ => Provider.Grok };
-            try { using var its = Process.GetProcessById(program.Id.Number); return ProcessFile.Of(its) is { Length: > 0 } file && Apps.IsOfficial(app, file) ? app : null; }
+            try { using var its = Process.GetProcessById(program.Id.Number); return ProcessFile.Of(its) is { Length: > 0 } ? Provider.Antigravity : null; }
             catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception or IOException or UnauthorizedAccessException) { return null; }
         }
+    }
+
+    public bool MayBeAgent(ProgramNow program) => CommandInUse.Named(program.Name) is { } app && IsNamed(app, program) != false;
+
+    /// Null when Windows doesn't say its file.
+    private bool? IsNamed(Provider app, ProgramNow program)
+    {
+        if (named.TryGetValue(program.Id, out var known)) return known;
+        // One that ended, or that OmniGraft reads with, is soon gone.
+        return FileOf(program.Id) is { } file ? named[program.Id] = CommandInUse.IsOf(app, file) : false;
     }
 
     public ProgramFacts? About(ProgramId program)
@@ -88,6 +100,13 @@ internal sealed partial class ProgramTable(ConsoleHelper? consoles = null) : IPr
             return facts[program] = new(file, ScriptOf(name, started), RunningCommands.FolderOf(program.Number), file.Length == 0 ? NotOurs : why, IsTyped(name, started), started?.Any(a => a.StartsWith("--headless", StringComparison.OrdinalIgnoreCase)) == true, IsForConsole(file));
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return null; } // It has ended.
+    }
+
+    public string? FileOf(ProgramId program)
+    {
+        if (About(program) is not { } about) return null;
+        var (hasEnded, text) = RunningCommands.VariablesOf(program.Number);
+        return hasEnded || text?.Split('\0').Contains($"{RunningCommands.Mark}=1") == true ? null : about.File;
     }
 
     private const string NotOurs = "It runs as administrator or for somebody else.";

@@ -22,7 +22,8 @@ public sealed record AppAnswer(bool Done, string Say);
 public static class RunningApp
 {
     private const int Version = 1;
-    private static readonly TimeSpan ToSend = TimeSpan.FromSeconds(5);
+    /// How long a caller has to say what it wants, and then to hang up.
+    internal static TimeSpan ToSend { get; set; } = TimeSpan.FromSeconds(5);
     private static string OutOfReach => Environment.IsPrivilegedProcess ? "OmniGraft's window can't be reached from here, so nothing was changed. Change this in its window." : "OmniGraft runs as administrator, so a normal terminal can't reach it. Quit it and open it again, or change this in its window.";
 
     /// A copy with an OMNIGRAFT_HOME of its own must not hand over to the installed one, which shows the real accounts.

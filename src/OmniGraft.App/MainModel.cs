@@ -88,8 +88,8 @@ internal sealed partial class MainModel : Observable
         Group = Settings.GroupChats,
         Grouped = by => { Settings.GroupChats = by; SaveSettings(); },
     }, its => its.IsAtWork);
-    /// Its dialog can be closed while a program that was left running is being stopped.
-    public AgentsModel Agents() => Watched(new AgentsModel(backend, () => Counted, now, quitting.Token) { Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) }, its => its.Left.IsBusy);
+    /// Its dialog can be closed while a program that was left running is being stopped, or sessions are being opened.
+    public AgentsModel Agents() => Watched(new AgentsModel(backend, () => Counted, now, quitting.Token) { Stopped = Stopped(), Awake = Awake, WarningOf = key => AgentAlerts.WarningOf(key), Messages = messages, WithAsked = Asks.WithAsked, WhyNotSay = backend is DemoBackend demo ? demo.WhyNotSay : Asks.WhyNotSay, Say = async (agent, text) => backend is DemoBackend ? await backend.SendMessageAsync(agent, text) : await Asks.SayAsync(agent, text) }, its => its.Left.IsBusy || its.Stopped.IsBusy);
     private readonly AgentMessages messages = new();
     public Awake Awake { get; }
     public Asks Asks { get; }
@@ -786,21 +786,22 @@ internal sealed partial class MainModel : Observable
         {
             IReadOnlyList<Account> accounts;
             Dictionary<Provider, bool> installed;
+            IReadOnlyList<Provider> others;
             IReadOnlyList<Account> rowless;
             int before, load;
             // Read again when something was changed meanwhile, or the old list would undo it on screen.
             do
             {
                 (before, load) = (edits, ++loads);
-                (accounts, installed, rowless) = await Task.Run(() =>
+                (accounts, installed, others, rowless) = await Task.Run(() =>
                 {
                     var (all, apps) = (backend.Accounts(), Enum.GetValues<Provider>().ToDictionary(p => p, backend.Installed));
-                    return (all, apps, all.Where(a => a.IsDefault && !apps[a.Provider] && backend.HasChats(a)).ToList());
+                    return (all, apps, Enum.GetValues<Provider>().Where(backend.HasOther).ToList(), all.Where(a => a.IsDefault && !apps[a.Provider] && backend.HasChats(a)).ToList());
                 });
             }
             while (before != edits);
             // A load that started later has already shown a newer list.
-            if (load > merged) { withoutRow = rowless; Merge(accounts, installed); merged = load; }
+            if (load > merged) { withoutRow = rowless; Merge(accounts, installed); foreach (var group in Groups) group.HasOther = others.Contains(group.Provider); merged = load; }
             loadError = "";
             Loaded = true;
             ListAsBefore();
@@ -1499,7 +1500,7 @@ internal sealed partial class MainModel : Observable
     private string AsOf(AccountRow row) => OldSince(row) is { } read ? $" as of {Wording.At(read, now())}" : "";
     private DateTimeOffset? OldSince(AccountRow row) => row.ReadAt is { } read && (!row.IsCurrent || IsOld(now() - read)) ? read : null;
 
-    private bool IsOld(TimeSpan age) => age >= GetsOld && age >= TimeSpan.FromMinutes(Settings.RefreshEvery + 2);
+    private bool IsOld(TimeSpan age) => DailyShare.IsOld(age, Settings.RefreshEvery);
 
     /// The limits of its own last reading that the person wants to see.
     private IReadOnlyList<(Limit Limit, string Label, bool Pinned)> OwnChosen(AccountRow row) => Listing.Choose(row.RawLimits, row.Account.Provider, Settings);

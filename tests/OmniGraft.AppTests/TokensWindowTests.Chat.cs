@@ -359,24 +359,24 @@ public sealed partial class TokensWindowTests
         window.ThemeMode = ThemeMode.Dark;
         await SettleReader(window);
         var (box, scroller) = ((ComboBox)window.FindName("GoToBox"), Inside<ScrollViewer>(Steps(window)).First());
-        scroller.ScrollToVerticalOffset(9000);
-        await SettleReader(window);
-        Assert.InRange(scroller.VerticalOffset, 5000, 10_000);
-        box.IsDropDownOpen = true;
-        await SettleReader(window);
+        async Task ScrollAwayAndOpen()
+        {
+            await Until(window, () => scroller.ScrollableHeight > 10_000);
+            scroller.ScrollToVerticalOffset(9000);
+            await Until(window, () => scroller.VerticalOffset >= 5000 && scroller.VerticalOffset <= 10_000);
+            box.IsDropDownOpen = true;
+            await Until(window, () => box.ItemContainerGenerator.ContainerFromIndex(0) is not null);
+        }
+        await ScrollAwayAndOpen();
         Assert.InRange(Enumerable.Range(0, box.Items.Count).Count(i => box.ItemContainerGenerator.ContainerFromIndex(i) is not null), 1, 99);
         var first = (ComboBoxItem)box.ItemContainerGenerator.ContainerFromIndex(0);
         first.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseUpEvent });
-        await SettleReader(window);
-        Assert.InRange(scroller.VerticalOffset, 0, 20);
+        await Until(window, () => scroller.VerticalOffset <= 20);
         // And with the keyboard.
-        scroller.ScrollToVerticalOffset(9000);
-        box.IsDropDownOpen = true;
-        await SettleReader(window);
+        await ScrollAwayAndOpen();
         first = (ComboBoxItem)box.ItemContainerGenerator.ContainerFromIndex(0);
         first.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(window)!, 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
-        await SettleReader(window);
-        Assert.InRange(scroller.VerticalOffset, 0, 20);
+        await Until(window, () => scroller.VerticalOffset <= 20);
         window.Close();
     });
 

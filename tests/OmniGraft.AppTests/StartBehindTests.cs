@@ -41,11 +41,25 @@ public sealed class StartBehindTests
             // The rule finds it there again, and only as long as nothing of it can be seen.
             ScreenBox[] screens = [.. MainModel.Screens().Select(s => s.Area)];
             var left = LeftBehind.Look(its.Window, screens);
-            Assert.Equal((long)WindowFamily.Handle(cover), left?.Above[0].Window);
+            Assert.NotNull(left);
+            order = Order();
+            Assert.Contains(left.Above, a => a.Window == WindowFamily.Handle(cover));
+            // A program that opens a window without being in use gets its place under the one in front. Such a one is above ours too, and belongs in the note.
+            foreach (var other in left.Above.TakeWhile(a => a.Window != WindowFamily.Handle(cover)))
+                Assert.True(order.IndexOf((nint)other.Window) is var at && at > order.IndexOf(WindowFamily.Handle(cover)) && at < order.IndexOf(its.Window), $"Not between the two, but noted there: {About((nint)other.Window)}.");
             cover.WindowState = WindowState.Normal;
             SetWindowPos(WindowFamily.Handle(cover), 0, area.Left + 90, area.Top + 40, 900, 600, 0x14);
             await Task.Delay(500);
-            Assert.Null(LeftBehind.Look(its.Window, screens));
+            var covered = LeftBehind.Look(its.Window, screens);
+            // Windows on GitHub's PCs with an ARM processor asks every 90 seconds in a terminal of its own whether to update WSL, which covers it as well.
+            for (var i = 0; i < 20 && covered is not null; i++, covered = LeftBehind.Look(its.Window, screens))
+            {
+                foreach (var other in covered.Above.Where(a => a.Window != WindowFamily.Handle(cover) && a.Window != FindWindow("Shell_TrayWnd", null))) ShowWindowAsync((nint)other.Window, 7); // Minimized, and not in use.
+                await Task.Delay(200);
+            }
+            Assert.True(covered is null, $"Covered by {string.Join(", ", covered?.Above.Select(a => About((nint)a.Window)) ?? [])}.");
+            // Another program can have come to the front, and then Windows lets this one bring nothing there.
+            await ToFront(cover, new(area.Left + 70, area.Top + 30, area.Width, area.Height));
             // From now on it is a window like any other.
             Assert.True(SetForegroundWindow(its.Window));
             for (var i = 0; i < 40 && WindowFamily.InFront() != its.Window; i++) await Task.Delay(50);
@@ -273,6 +287,17 @@ public sealed class StartBehindTests
 
     private static int ProcessOf(nint window) { GetWindowThreadProcessId(window, out var process); return process; }
 
+    /// For the message of a test that fails.
+    private static string About(nint window)
+    {
+        var kind = new char[64];
+        var length = GetClassName(window, kind, kind.Length);
+        string program;
+        try { using var its = Process.GetProcessById(ProcessOf(window)); program = its.ProcessName; }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { program = "a program that ended"; }
+        return $"{new string(kind, 0, length)} of {program}";
+    }
+
     private static void Keys(params byte[] keys)
     {
         foreach (var key in keys) keybd_event(key, 0, 0, 0);
@@ -288,6 +313,8 @@ public sealed class StartBehindTests
     [DllImport("user32.dll")] private static extern int GetWindowTextLength(nint window);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint how);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint window);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int how);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")] private static extern int GetClassName(nint window, [Out] char[] name, int length);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindow(string kind, string? title);
     [DllImport("user32.dll")] private static extern bool RegisterShellHookWindow(nint window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string name);

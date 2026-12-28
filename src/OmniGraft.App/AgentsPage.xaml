@@ -85,8 +85,12 @@
         </StackPanel>
         <TextBlock x:Name="TitleText" Text="Agents" Style="{StaticResource PageTitle}" VerticalAlignment="Top" />
       </DockPanel>
-      <!-- Only while something is left. It is about no session of the list, so it stands above it, and below the chosen one where the list has little room. -->
+      <!-- Only while something is there. Neither is about a session of the list, so they stand above it, and below the chosen one where the list has little room. -->
       <StackPanel x:Name="LeftHere" DockPanel.Dock="Top">
+        <DockPanel x:Name="StoppedPart" DataContext="{Binding Stopped}" Visibility="{Binding HasStopped, Converter={StaticResource Shown}}">
+          <Button x:Name="StoppedButton" DockPanel.Dock="Right" Click="ShowStopped" VerticalAlignment="Center" />
+          <TextBlock x:Name="StoppedText" Text="{Binding Line}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,16,0" />
+        </DockPanel>
         <DockPanel x:Name="LeftPart" DataContext="{Binding Left}" Visibility="{Binding HasLeft, Converter={StaticResource Shown}}">
           <Button x:Name="LeftButton" DockPanel.Dock="Right" Click="ShowLeft" VerticalAlignment="Center" />
           <TextBlock x:Name="LeftText" Text="{Binding Line}" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,16,0" />
@@ -152,6 +156,7 @@
             <Button x:Name="OpenButton" Content="_Open conversation" Click="Open" IsEnabled="{Binding CanOpen}" Margin="0,0,8,8" ToolTip="Read what the selected session did (Ctrl+Enter)" AutomationProperties.Name="Open the conversation of the selected session" />
             <Button x:Name="StopButton" Content="_Stop…" Click="Stop" IsEnabled="{Binding CanStop}" Margin="0,0,8,8" ToolTip="End the selected session and the commands it runs. Not for Codex, whose program can have several sessions" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Stop the selected session" />
           </WrapPanel>
+          <TextBlock x:Name="CacheText" Text="{Binding Selected.CacheText}" Style="{StaticResource Quiet}" Visibility="{Binding Selected.CacheText, FallbackValue=Collapsed, Converter={StaticResource HasText}}" />
           <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
           <StackPanel x:Name="StepsPart">
             <TextBlock Text="Last steps" Style="{StaticResource PaneHeading}" Margin="0,12,0,2" />

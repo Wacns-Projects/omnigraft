@@ -41,6 +41,7 @@ internal static partial class SettingsBackup
         new("Layout", "Look", "Show accounts as"), new("Sort", "Look", "Order of the accounts"), new("HideNames", "Look", "Hide names"), new("HideEmails", "Look", "Hide emails"),
         new("HiddenApps", "Look", "Apps left out of the list"), new("AppOrder", "Look", "Order of the apps"), new("PageOrder", "Look", "Order of the pages in the menu"), new("HiddenPages", "Look", "Pages hidden from the menu"),
         new("ShowUsed", "Limits", "Show how much is used"), new("ShowCountdown", "Limits", "Show the time until a reset"), new("Rings", "Limits", "Draw limits as rings"), new("ShowPace", "Limits", "Show the pace"),
+        new("DaysOff", "Limits", "Working days", v => v is List<DayOfWeek> { Count: > 0 } off ? DailyText.Names(Enum.GetValues<DayOfWeek>().Except(off)) : "Every day"),
         new("Limits", "Limits", "Limits in the list"), new("TightestFirst", "Limits", "Show the limit with the least left first"), new("ListOnce", "Limits", "List a shared account once"),
         new("AmberBelow", "Limits", "Limits turn amber", Percent), new("RedBelow", "Limits", "Limits turn red", Percent), new("RefreshEvery", "Limits", "Refresh usage", Every),
         new("OpenOnesMoreOften", "Limits", "Refresh open accounts every 3 minutes"), new("KeepHistory", "Limits", "Keep a history of limits"),
@@ -108,6 +109,8 @@ internal static partial class SettingsBackup
         bool IsWrong(string name) => from[name] is JsonValue value && value.TryGetValue(out string? colour) && colour.Length > 0 && Shade.Read(colour) is null;
         if (IsWrong(nameof(Settings.OwnPage))) source.OwnPage = result.OwnPage;
         if (IsWrong(nameof(Settings.OwnAccent))) source.OwnAccent = result.OwnAccent;
+        // Every day counts where the list is empty, not where nothing in it is right.
+        if (source.DaysOff.Count == 0 && from[nameof(Settings.DaysOff)] is JsonArray { Count: > 0 }) source.DaysOff = result.DaysOff;
         if (!AppFont.IsName(source.Font)) source.Font = result.Font;
         foreach (var known in All.Where(k => k.Travels && k.Property != nameof(Settings.Dictation) && IsFit(from[k.Property], k.Its.PropertyType, k.Its.GetValue(source)))) known.Its.SetValue(result, known.Its.GetValue(source));
         Dictate(result.Dictation, from[nameof(Settings.Dictation)]);

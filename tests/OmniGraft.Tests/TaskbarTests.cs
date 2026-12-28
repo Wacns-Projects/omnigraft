@@ -37,6 +37,29 @@ public sealed class TaskbarTests : IDisposable
     }
 
     [Fact]
+    public void A_window_is_given_its_id_once_more_only_when_asked()
+    {
+        var window = CreateWindowEx(0, "STATIC", "test", 0, 0, 0, 10, 10, 0, 0, 0, 0);
+        try
+        {
+            var account = Made("work");
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root);
+            var (id, icon) = (Taskbar.Read(window, 5), Taskbar.Read(window, 3));
+            // What tells whether it was written again.
+            Taskbar.Write(window, (3, "marked"));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root);
+            Assert.Equal("marked", Taskbar.Read(window, 3));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, again: true);
+            Assert.Equal((id, icon), (Taskbar.Read(window, 5), Taskbar.Read(window, 3)));
+            // One that another tool named stays as it is.
+            Taskbar.Write(window, (5, "Somebody.Else"), (3, "marked"));
+            Taskbar.Dress(window, account, @"C:\og\OmniGraft.exe", _root, again: true);
+            Assert.Equal(("Somebody.Else", "marked"), (Taskbar.Read(window, 5), Taskbar.Read(window, 3)));
+        }
+        finally { DestroyWindow(window); }
+    }
+
+    [Fact]
     public void AnIconHasEverySizeAndEachNameItsOwnFile()
     {
         var file = AccountIcon.Make(Made("work"), Exe, Path.Combine(_root, "icons"))!;
@@ -59,6 +82,20 @@ public sealed class TaskbarTests : IDisposable
         Assert.True(Shortcuts.Repair([account], Exe, _root, _ => @"C:\og\one.ico"));
         Assert.False(Shortcuts.Sync([account], Exe, _root, _ => @"C:\og\one.ico"));
         Assert.Equal(("--open chatgpt one", @"C:\og\one.ico"), (Shortcuts.Read(file).Arguments, Shortcuts.Read(file).Icon));
+    }
+
+    [Fact]
+    public void A_shortcut_that_can_not_be_changed_does_not_keep_the_others_from_it()
+    {
+        var (one, two) = (Made("one"), Made("two", "b"));
+        var (first, second) = (Shortcuts.Create(one, Exe, _root, Exe), Shortcuts.Create(two, Exe, _root, Exe));
+        File.SetAttributes(first, FileAttributes.ReadOnly);
+        try
+        {
+            Assert.True(Shortcuts.Repair([one, two], Exe, _root, _ => @"C:\og\own.ico"));
+            Assert.Equal((Exe.ToLowerInvariant(), @"C:\og\own.ico"), (Shortcuts.Read(first).Icon.ToLowerInvariant(), Shortcuts.Read(second).Icon));
+        }
+        finally { File.SetAttributes(first, FileAttributes.Normal); }
     }
 
     [Fact]

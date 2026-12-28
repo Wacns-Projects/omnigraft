@@ -173,6 +173,8 @@ internal sealed partial class Settings
     /// Shows how long until a reset instead of its time.
     public bool ShowCountdown { get; set; }
     public bool ShowPace { get; set; } = true;
+    /// The days on which the person doesn't work, for today's share of a limit. None at first: weekends differ between countries, and the pace counts every day too.
+    public List<DayOfWeek> DaysOff { get; set; } = [];
     public bool HideEmails { get => field || IsOnlyForNow(); set { field = value; Choose(); } }
     /// The names of the accounts too, with their tags and notes. Apart from the other, which is what to go back to, and which an older version knows.
     public bool HideNames { get => field || IsOnlyForNow(); set { field = value; Choose(); } }
@@ -299,6 +301,8 @@ internal sealed partial class Settings
         settings.Held = (settings.Held ?? []).Where(h => h is { Title: not null, Text: not null } && Enum.IsDefined(h.About) && h.Back is null or { Whose: not null, Limits: not null, Of: not null } && h.Times?.Contains(null!) != true)
             .Select(h => h.App is { } app && !Enum.IsDefined(app) ? h with { App = null } : h).Select(h => h.Back is { Whose: null } or { Limits: null } ? h with { Back = null } : h).ToList();
         settings.MutedApps = (settings.MutedApps ?? []).Where(Enum.IsDefined).Distinct().ToList();
+        // One wrong day costs only itself. The command reads them in the same way.
+        settings.DaysOff = [.. DailyShare.DaysOffIn(saved)];
         settings.CommandProgram ??= "";
         settings.CommandArguments ??= "";
         settings.WarnOfCost = Math.Clamp(settings.WarnOfCost, 0, 1000);

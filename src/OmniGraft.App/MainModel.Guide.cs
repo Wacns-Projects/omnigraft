@@ -53,7 +53,8 @@ internal sealed partial class MainModel
         var steps = new List<GuideStep>
         {
             there.Count == 0
-                ? new(LookAgainKey, "Install an app", "OmniGraft found none. Install Claude, ChatGPT or Antigravity, or the command of Kimi or Grok, as usual, then choose Look again.", GuideState.Missing, "Look again") { Answer = foundNone }
+                ? new(LookAgainKey, "Install an app", "OmniGraft found none. Install Claude, ChatGPT or Antigravity, or the command of Kimi or Grok, as usual, then choose Look again."
+                    + (Groups.Any(g => g.Provider == Provider.Kimi && g.HasOther) ? " The Kimi app for Windows was found, but OmniGraft can’t open it as an account yet." : ""), GuideState.Missing, "Look again") { Answer = foundNone }
                 : new(LookAgainKey, "Find your apps", $"{names} {(there.Count == 1 ? "is" : "are")} on this PC.{(away.Length > 0 ? $" You can use OmniGraft without {away}." : "")}", GuideState.Done),
         };
         foreach (var group in there.Where(g => !g.IsHidden))

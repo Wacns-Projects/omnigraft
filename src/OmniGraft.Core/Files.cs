@@ -125,6 +125,9 @@ public static class Files
 
     private static readonly ConcurrentDictionary<string, bool> Seen = new(StringComparer.OrdinalIgnoreCase);
 
+    /// Told before each wait for a file that is away, for the tests of one place only.
+    internal static readonly AsyncLocal<Action<string>?> Awaited = new();
+
     /// The text of a file that WriteAtomic replaces, or null without one. For a moment Windows can say that a file isn't there while it is
     /// replaced, so one that was there before counts as gone only when it stays away for half a second.
     public static string? ReadIfThere(string path, Encoding? encoding = null) => ReadIfThere(path, encoding, FileShare.Read);
@@ -143,7 +146,7 @@ public static class Files
                 Seen[path] = true;
                 return text;
             }
-            catch (FileNotFoundException) when (attempt < 25 && Seen.ContainsKey(path)) { Thread.Sleep(20); }
+            catch (FileNotFoundException) when (attempt < 25 && Seen.ContainsKey(path)) { Awaited.Value?.Invoke(path); Thread.Sleep(20); }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
                 Seen.TryRemove(path, out _);

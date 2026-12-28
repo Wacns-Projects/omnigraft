@@ -6,6 +6,7 @@ the [changelog](CHANGELOG.md) has the details of each version.
 The items come from comparing OmniGraft with Claude Graft, Codex Account Switcher and 31 similar apps in December 2026, and from what 627 tools with some support for Kimi or Grok say about themselves.
 [The full comparison](docs/features.md) shows which app each feature comes from. Features that are nearly the same share one line here.
 
+Each version to come is one release that brings all of its section. Smaller ones in between only fix what is broken.
 The order can change, and there are no dates. To ask for something or vote for it, open an
 [issue](https://github.com/Wacns-Projects/omnigraft/issues).
 
@@ -93,14 +94,11 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.37 | Groundwork for languages | Done |
 | 0.7.38 | The same settings on several PCs | Done |
 | 0.7.39 | What agents left running | Done |
+| 0.7.40 | Nothing typed is lost | Done |
 | 0.7.41 | Secrets left in conversations | Done |
 | 0.7.42 | A closer look at one limit | Done |
-| 0.5 | Claude extras | 19 |
-| 0.6 | Widgets and smarter alerts | 6 |
-| 0.7 | Account care and moving to another PC | 41 |
-| 0.8 | The app itself | 5 |
-| 0.8.1 | More of Kimi and Grok | 7 |
-| 0.8.2 | Closer looks at limits and sessions | 9 |
+| 0.7.43 | Going on where work stopped | Done |
+| 0.8 | The app itself, your accounts and closer looks | 62 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
@@ -112,6 +110,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.17 | A gateway for other models and tools | 16 |
 | 0.18 | Phone, browser and servers | 16 |
 | 0.19 | Desktop extras | 12 |
+| – | Parked | 25 |
 
 Every feature that touches a login or private data reads as little as it can, keeps it on this PC and says so.
 
@@ -370,7 +369,7 @@ Built before this roadmap was written.
 
 - [x] **Codex starts in long folders too**: Starts Codex without its background server when the path of the account's folder is too long for it. Codex closed by itself there.
 
-## 0.4.15: Codex's background server
+## 0.4.15: Codex’s background server
 
 Codex often runs its sessions in a server in the background, also when it is started in a terminal.
 
@@ -434,6 +433,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Settings in categories**: Seven subjects, with a short explanation where one helps.
 - [x] **Smaller windows in groups**: Those for limits, prices, folders, import, export and answers have headings and cards. The long explanations for answering agents are folded.
 - [x] **A tidier panel near the clock**: Accounts stand under their app, with the tightest or pinned limit first.
+- [x] **Results beside the button**: What an action did, or why it failed, stands beside its button. A message above the page says it only when that place is out of sight.
 
 ## 0.5.6: Smarter alerts
 
@@ -457,6 +457,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Dictate into any app**: Hold a key and speak, and the words are typed where the cursor is. Off at first, and new: tried only with English computer voices so far.
 - [x] **Offline speech**: Recognises speech on the PC, with a model of 60 or 190 MB that is downloaded only when you ask for it.
 - [x] **Copy dictated words to the clipboard**: Leaves the words on the clipboard as well as typing them. Off until you turn it on.
+- [x] **Keep words that couldn’t be typed**: They stay in a small bar until you copy or close it.
 
 ## 0.6.0: Clearer bars, icons, sounds and the status line
 
@@ -572,6 +573,7 @@ Codex often runs its sessions in a server in the background, also when it is sta
 - [x] **Open the window on a chosen screen**: Choose the main screen or another one. Where it was last stays the default.
 - [x] **Downloads and stars on the project's page**: The README shows both. The downloads are counted daily without our own tests, robots and updates, and the app sends nothing for it.
 - [x] **Fixes reach you sooner**: Several PCs share the tests, and content that has passed all of them isn’t tested again before it is published.
+- [x] **Updates no longer stop for OmniGraft’s own look at sessions**: An update isn’t held back when only OmniGraft itself was looking at your open sessions.
 
 ## 0.7.19: Backup and a fresh start
 
@@ -650,6 +652,7 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Use the sign-ins you already have**: A Kimi or Grok sign-in on this PC is in the list by itself and used where it is, so you don't sign in again. Nothing is copied, as two copies would sign each other out.
 - [x] **Kimi and Grok in the terminal**: The `omnigraft` command with its full screen, short commands, start options and Tab work with both.
 - [x] **Health check and backup for Kimi and Grok**: The health check tells when a variable on this PC changes which account their commands use, and the backup holds their accounts and the choices about them.
+- [x] **Commands, storage and subscriptions of Kimi and Grok**: Finds and updates both commands, counts the space their accounts take, and lets you add a subscription for them.
 
 ## 0.7.33: The limit of Grok
 
@@ -687,6 +690,10 @@ Tried with made-up accounts only so far, not with real ones.
 
 - [x] **Programs and ports that agents left running**: Lists under Agents, and with `omnigraft programs`, what OmniGraft saw an agent start and what still runs after its session has ended, with its memory and ports, and stops the console programs you choose when it finds no use of them.
 
+## 0.7.40: Nothing typed is lost
+
+- [x] **What you type in Settings stays**: Text you are still typing is no longer lost when OmniGraft refreshes the usage at that moment.
+
 ## 0.7.41: Secrets left in conversations
 
 - [x] **Find secrets left in conversations**: Looks on this PC, when asked, for keys and passwords in the saved conversations of all five apps, with their helper agents and what is saved beside them, and shows them masked. Also as `omnigraft secrets`. Finds known kinds only.
@@ -697,126 +704,105 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **What one percent of a limit is worth**: Estimates how many tokens one percent of a limit buys and what they cost by list price, with the range and how many windows it rests on, and says when that seems to have changed.
 - [x] **How full past windows were**: Shows how much of each earlier window of a limit was used and how many were used up. Figures only, without advice about plans.
 
-## 0.5: Claude extras
+## 0.7.43: Going on where work stopped
 
-- [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
-- [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
-- [ ] **Both sign-ins of one Claude entry**: Shows the limits of the Claude app's and Claude Code's account when they differ, and recognises whose account Claude Code uses. Needs a second request for each entry, or a file OmniGraft doesn't read today.
-- [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked, or uses an emailed code to avoid the problem.
-- [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
-- [ ] **Install a newer Claude with one button**: Installs a version that Claude has downloaded, or gets a new one. All accounts have to close for it, so it needs a trial on a separate PC first.
-- [ ] **Restart open accounts on the new version**: After an update, says which open accounts still run the old version and restarts them after asking.
-- [ ] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task.
-- [ ] **Reopen accounts after an update of the `.exe` version**: The same for the older install of Claude, which updates in another way.
-- [ ] **Install a missing command with a button**: Runs the maker's own installer instead of showing the line to copy, and says when a newer version of a command is out.
-- [ ] **Sign in to claude.ai for each account**: Keeps a separate claude.ai sign-in per account, shows its state and lets you choose the organisation.
-- [ ] **All accounts' artifacts in one list**: Lists and searches the artifacts of every account, and opens them or copies their link.
-- [ ] **Share artifacts with people or groups**: Changes who can open an artifact and invites a saved group of people with chosen roles.
-- [ ] **Rename, copy, delete or export artifacts**: Manages your own artifacts and saves them as Word, PDF, Markdown or web files.
-- [ ] **All accounts' projects in one list**: Lists and filters the claude.ai projects of every account, including the new beta ones.
-- [ ] **Search and list claude.ai chats of all accounts**: Shows recent chats and searches the online chats of every account at once, with filters.
-- [ ] **Own words and clean-up in dictation**: Corrects names, adds spoken shortcuts and can tidy or translate the text.
-- [ ] **Dictation through a Claude account**: Hold a key and speak; the words are typed in any app, with hands-free mode, live words and an optional history.
-- [ ] **Dictation history**: Keeps past dictations to copy again, with simple statistics.
+- [x] **Continue stopped sessions**: Lists the sessions that were cut off by a crash, a restart or a closed terminal, or stopped at a limit, says whether there is room again, and opens those you choose, each in a terminal. For Claude Code, Codex, Kimi and Grok, with limits only for the first two. OmniGraft sends nothing, doesn’t open one that would go on by itself, such as with an active goal, and says when tasks scheduled in it start later. Also as `omnigraft stopped`.
+- [x] **Prompt cache countdown**: Shows under Agents how long the cached text of a Claude Code session is still kept, and that the next message costs more once it has run out. The records of the other apps don’t say it.
+- [x] **Say which program of Kimi and Grok is missing**: Names Kimi Code or Grok Build where its command isn’t found, instead of saying that Kimi or Grok isn’t installed. When the Kimi app for Windows is there, says that it was found and can’t be opened as an account yet. A button in Add account shows the line that installs the command.
+- [x] **Keep the buttons of open accounts apart after an update**: An update changes the accounts’ shortcuts for a moment, and Windows then put open accounts under one button. OmniGraft gives each its own button back.
+- [x] **Daily share of a limit**: Says in the details of a weekly or monthly limit, and with `omnigraft usage`, how much of it you can use today so that it lasts until the reset, counting only your working days.
 
-## 0.6: Widgets and smarter alerts
+## 0.8: The app itself, your accounts and closer looks
 
-- [ ] **Alert before a sign-in expires**: Warns ahead of an account's sign-in running out. The apps renew short ones themselves, so only for a real end.
-- [ ] **Alerts by message service**: Sends limit alerts through a messaging service.
-- [ ] **Usage of the app in front on the taskbar**: Shows the account you are using, its limits and its chat title beside the clock, or in the tray icon.
-- [ ] **More places and sizes for the edge panel**: Puts the rings at the top or bottom edge, and gives them their own size and look.
-- [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
-- [ ] **Service status of Antigravity**: Needs a public status page of Google that covers personal accounts. Today's cover only its edition for enterprises.
-
-## 0.7: Account care and moving to another PC
-
-- [ ] **Limits of ChatGPT sign-ins in other folders**: Shows the limits of Codex sign-ins kept in other folders. First it must be clear that asking `codex` there can't change the folder or sign another copy out.
-- [ ] **Use a profile folder you already have** *(partly there)*: Turn an existing profile folder, with its login, into an account instead of starting empty.
-- [ ] **Choose or move where accounts are stored** *(partly there)*: Keep one account, or all of them, in another folder or on another drive.
-- [ ] **Rename an account everywhere** *(partly there)*: Give an account another name, and have its shortcuts and pinned buttons follow.
-- [ ] **Recycle bin for deleted accounts**: Bring back an account you deleted by mistake.
-- [ ] **Notice the same account added twice** *(partly there)*: Says so for Claude too. ChatGPT entries already say when they share one allowance, and a ChatGPT login isn't imported a second time.
-- [ ] **Tell workspaces of one login apart** *(partly there)*: Keeps personal and team workspaces under one email as separate, clearly marked accounts and warns if the login lands in the wrong one.
-- [ ] **Settings of its own for each account** *(partly there)*: Gives each account its own refresh interval and other choices. Turning off its usage checks, choosing its Claude sign-in and its own alert levels are already there.
-- [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
-- [ ] **A picture for an account, and its mark on shortcuts and taskbar buttons**: So far they keep the letter of the name.
-- [ ] **Add an account with an API key or setup token**: Adds an account that uses a paid key or a long-lived token instead of a normal sign-in.
-- [ ] **Google Cloud and team accounts for Antigravity**: Signs in to Antigravity with a business account and chooses its Google Cloud project.
-- [ ] **Risk warning before signing in** *(partly there)*: Explains what could go wrong and asks you to confirm before a risky sign-in.
-- [ ] **Login state and expiry** *(partly there)*: Shows whether each account is signed in, in the app and in the command separately, and warns before the login runs out.
-- [ ] **Keep unused logins from expiring**: Renews saved logins in the background so you do not have to sign in again.
-- [ ] **Blocked account help and re-check**: Marks accounts the provider has blocked or wants verified, opens its help page, and tests the account again.
-- [ ] **Protect saved logins on the PC** *(partly there)*: Encrypts saved logins, or lets only your Windows user read them.
-- [ ] **Lock the manager with a password or fingerprint**: Asks for a password or fingerprint before the account list opens.
-- [ ] **View and edit the login file**: Shows the ChatGPT login file and lets you change it by hand.
-- [ ] **Warn about an account used twice or with the wrong login**: Says when an open account is used in two places at once, or is signed in as somebody else than before.
-- [ ] **Account name and icon on the app's own window**: Adds the account name to the window title, so copies differ when you switch with Alt+Tab.
-- [ ] **Show which account is in front**: The taskbar area names the account whose window you are using now.
-- [ ] **Choose which installed program is used**: Point to a program yourself, or pick between several copies or between Antigravity's app, editor and command.
-- [ ] **Choose the settings folder of your usual account** *(partly there)*: Tells the manager that your usual Claude or Codex settings are in another folder.
-- [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
-- [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
-- [ ] **Remove saved keys that override an account**: Lists the keys and settings in Windows that could be used instead of an account, and offers to remove them or refuses to start.
-- [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
-- [ ] **Default account** *(partly there)*: Shows the login each app uses by itself, and lets you choose which account opens when you name none.
-- [ ] **Show which saved account the usual app uses** *(partly there)*: Marks the account your normal app or command is signed in to and notices when it changes.
-- [ ] **Add logins already on this PC**: Finds or saves the accounts already signed in to the apps, so you need not sign in again.
-- [ ] **Bring accounts from more account managers**: Adds accounts saved in tools other than Claude Graft and Codex Account Switcher.
-- [ ] **Back up accounts and move to another PC**: Makes regular copies of the account list and logins, and restores them here or on a new computer.
-- [ ] **Back up accounts to the cloud**: Uploads account backups to online storage.
-- [ ] **Connection and proxy checks**: Shows your public address, country, trust score and connection speed, and tests a proxy.
-- [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
-- [ ] **Suggest the best account to use next** *(partly there)*: Names one account by what is left and when it resets, and opens it with one click. Labels already mark the one with most left and those that reset soon.
-- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
-- [ ] **Split a shared chat**: Makes two conversations of one that both accounts continued.
-- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
-- [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
-
-## 0.8: The app itself
+### The app itself
 
 - [ ] **Interface languages** *(partly there)*: Show the app in your own language or follow the system language, including right-to-left languages. The groundwork came with 0.7.37. The choice appears once enough is translated. [What is left](docs/languages.md#areas), area by area.
 - [ ] **Arabic, read by a native speaker**: The first language. Its words so far are a draft.
 - [ ] **Install from a package manager**: Install and update the app with one command, on Windows with winget.
 - [ ] **Donate button and reminder**: A link to support the maker, sometimes shown once after an update.
 - [ ] **Sync settings through a storage service**: The same through a service with a sign-in of its own, such as WebDAV or S3, without a program that keeps a folder the same.
+- [ ] **Update while the command is in use** *(partly there)*: Installs an update while an `omnigraft` command runs in a terminal, without cutting off its session.
+- [ ] **Signed installer**: Windows then knows who made OmniGraft and warns less. So far the installer isn’t signed.
 
-## 0.8.1: More of Kimi and Grok
+### More of Kimi and Grok
 
 What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, wherever these apps allow it.
 
-- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts.
+- [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts. The code of the Kimi app shows that a data folder of its own also gives a copy its own sign-in, but that all copies share helper programs, two fixed ports, some folders and the links that open Kimi, and that one copy can stop the helper of another. A trial with two accounts has to show that both stay signed in through a restart and an update, that a sign-in by link reaches the right copy, and whose account the shared helpers use.
 - [ ] **Use a Kimi or Grok folder you already have**: Adds a folder that you made for a second account yourself, where it is, after you choose it.
 - [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
 - [ ] **More for conversations of Kimi and Grok**: Copies, deletes and restores them, takes them to another PC and continues them as a copy, once it is known how to do that without harming what these apps keep.
 - [ ] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and lets you answer where the app allows it.
-- [ ] **Care for Kimi and Grok**: Updates of their commands, storage, subscriptions and faults of the services cover both.
+- [ ] **Care for Kimi and Grok** *(partly there)*: Shows faults of both services, where a public status page can be read, and sorts what their commands keep on the disk by kind.
 - [ ] **What works with which app**: One table shows each feature for all five apps, and why something isn’t possible for one.
 
-## 0.8.2: Closer looks at limits and sessions
+### Closer looks at limits and sessions
 
 Ideas from tools for Kimi and Grok. They are planned for every app that allows them.
 
-- [ ] **Prompt cache countdown**: Shows how long a conversation’s cached text is still kept, and warns before a pause or another account makes the next message costly.
-- [ ] **Daily share of a limit**: Says how much of a weekly or monthly limit you can use today so that it lasts until the reset, counting only your working days.
-- [ ] **Notice when one percent buys less**: Tells you, if you turn it on, when one percent of a limit seems to buy clearly less than before.
-- [ ] **Resets given early**: Notices from its own readings when a limit went back before its time.
-- [ ] **Continue stopped sessions after the reset**: Lists the sessions that stopped at a limit and continues them with one click once there is room.
+- [ ] **Warn before a costly message** *(partly there)*: Says, at the moment you continue a conversation as another account or after a long pause, that its cached text no longer helps and the next message costs more.
+- [ ] **Notice when one percent buys less** *(partly there)*: Sends a notification, if you turn it on, when one percent of a limit seems to buy clearly less than before.
+- [ ] **Resets given early** *(partly there)*: Tells you when a limit went back before its time, and on which day. So far a closer look at a limit only counts such windows.
 - [ ] **Continue a conversation in another app**: Hands a conversation from one app to another, such as from Grok to Claude, as a new one. Says first what is lost.
 - [ ] **Kimi’s own web page**: Starts, opens and stops the local page of Kimi Code for an account.
 - [ ] **Files made in a conversation**: Lists the files that a conversation produced, and opens them.
 - [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age.
 
+### Account care and moving to another PC
+
+- [ ] **Limits of ChatGPT sign-ins in other folders**: Shows the limits of Codex sign-ins kept in other folders. First it must be clear that asking `codex` there can't change the folder or sign another copy out.
+- [ ] **Use a profile folder you already have** *(partly there)*: Turns any profile folder of Claude, ChatGPT or Antigravity that you choose, with its login, into an account that can be opened. So far only folders of Claude Graft.
+- [ ] **Choose or move where accounts are stored** *(partly there)*: Moves one account, or all of them, to another folder or drive from the window. So far only a Windows variable sets the place for all, and nothing is moved.
+- [ ] **Rename an account everywhere** *(partly there)*: Has desktop shortcuts and pinned taskbar buttons follow a new name. The Start menu already does.
+- [ ] **Recycle Bin for deleted accounts** *(partly there)*: Puts the files of an account into the Recycle Bin when you remove it together with them, instead of deleting them for good, and brings the account back from there.
+- [ ] **Notice the same account added twice** *(partly there)*: Says so also for Claude Code signed in separately, and for Antigravity, Kimi and Grok.
+- [ ] **Tell workspaces of one login apart** *(partly there)*: Shows the name of the workspace each account is signed in to, and warns when a login made inside the app lands in another one.
+- [ ] **Refresh interval of its own for each account** *(partly there)*: Reads the limits of a chosen account more or less often than the others. So far there is one interval for all, and open accounts can be read more often.
+- [ ] **Share setup between accounts**: Let accounts use the same skills, extensions, instructions, theme and settings, or keep them separate.
+- [ ] **A picture for an account, and its mark on shortcuts and taskbar buttons**: So far they keep the letter of the name.
+- [ ] **Add an account with an API key or setup token**: Adds an account that uses a paid key or a long-lived token instead of a normal sign-in.
+- [ ] **Google Cloud and team accounts for Antigravity**: Signs in to Antigravity with a business account and chooses its Google Cloud project.
+- [ ] **Risk warning before signing in** *(partly there)*: Asks you to confirm before a risky sign-in, for every app that has one. So far a text warns, for Claude only.
+- [ ] **Login state of app and command** *(partly there)*: Always shows in an account's details whether the app and the command are each signed in. So far they are named only when both are.
+- [ ] **Keep unused logins from expiring**: Renews saved logins in the background so you do not have to sign in again.
+- [ ] **Blocked account help** *(partly there)*: Marks accounts that the provider has blocked or wants verified, with a button to its help page. Overdue payments and refused organisations are already explained.
+- [ ] **Protect saved logins on the PC** *(partly there)*: Lets only your Windows user read the saved logins of all accounts, wherever their folder is. So far only ChatGPT's sandbox is kept away from them.
+- [ ] **Lock the manager with a password or fingerprint**: Asks for a password or fingerprint before the account list opens.
+- [ ] **View and edit the login file**: Shows the ChatGPT login file and lets you change it by hand.
+- [ ] **Warn about an account used twice or with the wrong login** *(partly there)*: Says when the same account is open in two places at once, or when somebody else signed in to an entry from inside the app or a terminal.
+- [ ] **Account name and icon on the app's own window**: Adds the account name to the window title, so copies differ when you switch with Alt+Tab.
+- [ ] **Choose which installed program is used**: Point to a program yourself, or pick between several copies or between Antigravity's app, editor and command.
+- [ ] **Choose the settings folder of your usual account** *(partly there)*: A setting that says where your usual Claude or Codex settings are. So far OmniGraft only follows the variables that Windows has for it.
+- [ ] **Starting settings for Antigravity**: Sets the language, layout and permission choices Antigravity starts with.
+- [ ] **Repair ChatGPT's Windows sandbox**: Fixes the protected area Codex uses to run commands on Windows.
+- [ ] **Remove saved keys that override an account** *(partly there)*: Removes a key that the health check found, after asking and with a way back. So far it lists them and opens the place in Windows.
+- [ ] **Use an account in Linux on Windows**: Copies the chosen login into WSL.
+- [ ] **Preferred account** *(partly there)*: Choose the account of each app that opens when you name none, in any folder. So far only a tied project folder decides that.
+- [ ] **Notice when the usual app changes its account** *(partly there)*: Says when your normal app or command is signed in to another account than before, and marks the matching account in the list for Antigravity too.
+- [ ] **Keep the login an app uses now as an account** *(partly there)*: Saves the login that an app or command uses by itself as an added account, so that it stays when somebody else signs in there. The apps' own logins are already in the list.
+- [ ] **Bring accounts from more account managers**: Adds accounts saved in tools other than Claude Graft and Codex Account Switcher.
+- [ ] **Logins in backups** *(partly there)*: Puts logins, encrypted, into the regular backups, and takes those of other apps than ChatGPT to a new computer. The account list is already backed up daily, and ChatGPT logins can go along in a file with a password.
+- [ ] **Back up accounts to the cloud**: Uploads account backups to online storage.
+- [ ] **Public address and speed of the connection** *(partly there)*: Shows your public address, its country and trust score, and the connection speed, after asking. The connection and your own proxy can already be tested.
+- [ ] **Limits through a website sign-in**: Reads usage through claude.ai or chatgpt.com with a web session, for figures not available elsewhere.
+- [ ] **Suggest the best account to use next** *(partly there)*: Also weighs when a limit resets, and opens the account it names with one click. So far a line names the one with most left and shows it in the list.
+- [ ] **Share chats between accounts**: Two or more accounts show the same local coding conversations, and an account can go back to its own.
+- [ ] **Split a shared chat**: Makes two conversations of one that both accounts continued.
+- [ ] **Sync pins and project order**: Accounts that share chats keep the same pinned chats and the same order of projects.
+- [ ] **Bring back conversations in the Claude app**: Shows a conversation of Claude Code in the Claude app's list, when it is missing there.
+- [ ] **Open the same accounts again after a restart**: Remembers which accounts were open and, if you turn it on, opens them again after Windows restarts.
+
 ## 0.9: Tools, providers and remote access
 
-- [ ] **Let other programs control accounts** *(partly there)*: Other programs or AI agents on the PC can ask for the account list and change accounts through a local connection, not only by running the command.
+- [ ] **Let other programs control accounts** *(partly there)*: Other programs on the PC can ask for the account list and change accounts through a local connection, not only by running the command.
 - [ ] **Use a saved reset by hand**: Spends one saved reset after a clear confirmation.
 - [ ] **Start agents from other programs** *(partly there)*: Lets scripts and other programs start an agent and read its result.
-- [ ] **Permission presets and rules**: Chooses how much an agent may do without asking, and which tools are allowed or blocked.
-- [ ] **Project list**: Keeps your project folders in one list, with names, colours, groups and repair of missing ones.
-- [ ] **Open a project in Explorer, editor or terminal**: Opens a project folder in the program you prefer.
+- [ ] **Permission presets and rules** *(partly there)*: Chooses which tools an agent may use without asking and which are blocked. Careful levels for a whole account came with 0.7.1.
+- [ ] **Project list** *(partly there)*: Shows your project folders in one list in the window, with names, colours, groups and repair of missing ones. `omnigraft project` already lists those tied to an account.
+- [ ] **Open a project in Explorer or an editor** *(partly there)*: Opens a project folder in File Explorer or in the editor you prefer. A terminal can already be opened in it.
 - [ ] **Manage connected tools (MCP servers)**: Adds, tests and switches on the extra tools an assistant can use, in one list for all apps and accounts.
 - [ ] **Copy missing MCP servers to another account**: Copies the connected tools one account has and another lacks, without changing those already there.
-- [ ] **Let an assistant use the tool itself**: Lets Claude or another assistant ask the tool about accounts or sessions, or control it.
+- [ ] **Let an assistant use the tool itself** *(partly there)*: Lets Claude or another assistant ask about your sessions, or control OmniGraft. Limits, tokens, costs and faults it can look up since 0.6.1.
 - [ ] **Manage skills**: Finds, installs, updates and removes skills, and chooses which app or account uses each.
 - [ ] **View installed plugins, hooks and skills**: Shows which add-ons and automatic commands each app has, and can update its official plugins.
 - [ ] **Prompt and command library**: Saves prompts and slash commands to reuse, combine and place in each app.
@@ -853,7 +839,7 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 These features may break a provider’s terms, or put an account at risk of being limited or closed. They combine or rotate
 accounts, send messages by themselves to manage limits, use a subscription outside its own app, or replace the login of
 the usual account. Every one will be off by default, say what it risks before you turn it on, and be easy to undo.
-Dictation through a Claude account, in 0.5, follows the same rules.
+Dictation through a Claude account, which is parked, would follow the same rules.
 
 ## 0.10: Usage windows and resets
 
@@ -872,9 +858,9 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Restart the app after a switch**: Closes and reopens the app, its background service or another chosen program so the new login is used.
 - [ ] **Switch without restarting the app**: Open sessions move to the new account while they keep running. In the Codex app this uses a separate build of the open-source Codex tool.
 - [ ] **Offer to switch to the best account**: Offers to move the usual login to the account with the most left, or the one that resets soonest.
-- [ ] **Switch automatically when a limit is near**: Moves to another account by itself at a chosen level, with rules, order, exceptions, notices and a history.
+- [ ] **Switch automatically when a limit is near**: Moves to another account by itself at a level you choose.
 - [ ] **Rules, trial run and history for automatic switching**: Sets levels, waiting times and accounts for switching, tries it without changes, and records or announces each switch.
-- [ ] **Import accounts in bulk**: Loads many accounts or ready-made login packs at once.
+- [ ] **Import accounts in bulk** *(partly there)*: Loads ready-made login packs that other tools made. A file that OmniGraft saved can already bring many accounts at once.
 - [ ] **Copy a login to a remote computer**: Sends the chosen account's login to servers you connect to.
 
 ## 0.12: Sharing usage between accounts
@@ -897,7 +883,7 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Conversations list in the tray**: A second tray icon lists recent conversations and the account answering each.
 - [ ] **See which account answers each conversation**: Lists the last day's conversations with the account answering each, filtered by where they run.
 - [ ] **Choose the account for the next conversation**: Picks once which account will answer the next new conversation in an open app.
-- [ ] **Continue a conversation on another account**: Hands a running or old conversation to a different account, by hand or when a limit is reached.
+- [ ] **Continue a conversation on another account** *(partly there)*: Hands a running conversation to a different account, by hand or when a limit is reached. An old one of Claude or ChatGPT can already go on in another account.
 
 ## 0.13: Subscriptions in other tools
 
@@ -907,7 +893,7 @@ Dictation through a Claude account, in 0.5, follows the same rules.
 - [ ] **Turn subscriptions into an API**: Runs a local service that lets other programs use your signed-in accounts, often many together.
 - [ ] **Install or connect to a separate gateway program**: Downloads, updates or links to a proxy such as CLIProxyAPI, here or on another computer, and moves login files to it.
 - [ ] **Scheduled prompts across several accounts**: Runs the same or different prompts automatically on many accounts.
-- [ ] **Own network route for each account**: Sends each account, or the apps you start, through a proxy you choose.
+- [ ] **Own network route for each account**: Sends each account, in its desktop app and in the terminal, through a proxy you choose for it.
 - [ ] **Alternate route to ChatGPT**: Sends requests through a different, experimental ChatGPT path.
 - [ ] **Raise a built-in limit in Claude Desktop**: Changes a fixed length limit inside the Claude app, with a copy of the original to go back to.
 
@@ -921,21 +907,21 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 
 - [ ] **The services' own usage breakdowns**: Shows figures the service keeps, such as the weekly share per Claude product or lifetime Codex tokens.
 - [ ] **Reply speed**: Shows how fast replies came.
-- [ ] **Limits from the apps' own records or running app**: Uses figures the apps saved on the PC, or asks the running Antigravity app, when the normal reading fails.
+- [ ] **Limits from the apps' own records or running app** *(partly there)*: Uses figures that Claude, ChatGPT or Antigravity saved on the PC, or asks the running Antigravity app, when the normal reading fails. Grok's limit is already read from its own records.
 - [ ] **Whether a plan renews**: Reads from the service whether a subscription renews and when.
 - [ ] **Accounts for other AI services**: Keep accounts for Copilot, Cursor, Kiro, Qoder, GitLab and similar services, including their sign-ins and regions.
 - [ ] **Limits of other AI apps**: Shows limits or use of Copilot, Cursor, Gemini, local models and many others.
 - [ ] **Figures from your own scripts**: Shows numbers that a script of yours returns beside the limits.
-- [ ] **Company, team and API spending**: Shows company spend against its cap, API costs read with an administrator key, and past lists of team members.
+- [ ] **Company, team and API spending**: Shows company spend against its cap, and API costs read with an administrator key.
 - [ ] **Team seat history**: Keeps a record of who holds the seats in a ChatGPT Team.
 - [ ] **Guessed limits and predicted resets**: Uses a limit the person guesses, or another website's guess about when Codex limits will be reset early.
 - [ ] **Daily check-ins and rewards**: Claims daily rewards from other AI services.
-- [ ] **Cost by helper agent, branch, task or tool**: Splits cost by sub-agent, Git branch, pull request, kind of work or tool.
+- [ ] **Cost by helper agent, branch, task or tool** *(partly there)*: Splits cost by sub-agent, Git branch, pull request, kind of work or tool. The tokens of each helper agent are already shown in its conversation.
 - [ ] **Saving tips and model comparison**: Compares how well models work, lists waste and changes settings to save.
-- [ ] **Limits inside the official apps, an editor or a chat**: Shows limits inside the Codex or Antigravity window, in a code editor, or beside and within a chat.
+- [ ] **Limits inside the official apps or an editor** *(partly there)*: Shows limits inside the Codex or Antigravity window, or in a code editor. The status line in the terminal and asking an assistant are already there.
 - [ ] **Search past work as a memory**: Builds a searchable memory of all past conversations, with topics and a map, and offers it to other assistants.
 - [ ] **Memory and processor use per session**: Shows how much of the PC each agent or account uses.
-- [ ] **Own limits on use**: Reminds you when your own hours, daily share or budget are used up.
+- [ ] **Own limit on hours** *(partly there)*: Reminds you when the hours you set for yourself are used up. A monthly budget is already there.
 - [ ] **Balance checked against counted cost**: Compares how far a prepaid balance fell with the cost counted on this PC, and estimates the days left.
 - [ ] **Figures for monitoring systems**: Writes limits and tokens in the form that Prometheus and similar programs read.
 - [ ] **Images and videos of Grok**: Shows how much is left for images and videos.
@@ -945,7 +931,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 ## 0.15: Chatting and working with agents
 
 - [ ] **Chat with agents inside the app**: Runs Claude Code, Codex and other agents, or models by key, in the tool's own chat window.
-- [ ] **Better message box**: Queues, edits, quotes and branches messages, and adds files, screenshots, commands and past prompts.
+- [ ] **Better message box** *(partly there)*: Queues several messages, edits, quotes and branches them, and adds screenshots, commands and past prompts. Adding files, and taking back a message that waits for Codex, are already there.
 - [ ] **Choose model and thinking level per chat**: Picks which model answers a conversation and how long it thinks.
 - [ ] **Create and run your own agents**: Makes reusable agents with their own instructions and model, runs them and keeps a history.
 - [ ] **Let one agent hand work to another**: One agent gives part of its work to another, for example from Claude to Codex.
@@ -953,7 +939,7 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Task board for agents**: Turns work into cards that agents carry out, with scheduling, review and separate copies of the code.
 - [ ] **Agents that start after an event**: Runs prompts or ready-made agents when something happens.
 - [ ] **Built-in terminal**: Shows terminals inside the tool, side by side, with saved commands.
-- [ ] **Tabs, split views and quick commands**: Shows several conversations or pages at once, restores them later and offers a keyboard command box.
+- [ ] **Tabs and split views for conversations** *(partly there)*: Shows several conversations as tabs or side by side in one window, and opens them again at the next start. Windows of their own for pages and conversations, and the Ctrl+K command box, are already there.
 - [ ] **OpenClaw and Hermes files and memory**: Edits the workspace, memory and settings of the OpenClaw and Hermes assistants.
 - [ ] **AI assistant that installs and repairs tools**: An AI runs commands to install or fix tools on this PC or on a server.
 - [ ] **Answer Antigravity from outside the app**: Shows permissions and questions of sessions that OmniGraft started itself. Antigravity offers no way to do it for the others.
@@ -995,9 +981,9 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 
 ## 0.18: Phone, browser and servers
 
-- [ ] **Phone companion**: See usage or running work on a phone, answer questions and approve actions, after pairing with a code.
+- [ ] **Phone companion**: Follow running work on a phone, answer questions and approve actions. It builds on seeing usage on the phone and pairing devices from 0.9.
 - [ ] **View the app in a web browser**: Shows the dashboard as a local web page instead of a window.
-- [ ] **Use the app from a browser or from away**: Open the interface in a browser on another device, at home or through a relay or private network.
+- [ ] **Use the app from a browser on another device**: Opens the interface in a browser on a phone or another computer in your home network.
 - [ ] **Reach your PC away from home**: Connects your phone or browser through a relay server or a private network such as Tailscale.
 - [ ] **Public internet address for the gateway**: Makes the local gateway reachable from anywhere through a Cloudflare tunnel.
 - [ ] **Conversations on other computers**: Shows sessions that run on a server or another computer over a secure connection.
@@ -1024,8 +1010,44 @@ by default and say so first. OmniGraft stays without a server or statistics unle
 - [ ] **Password and two-step code vault**: Stores passwords, two-step codes and recovery details beside each account.
 - [ ] **Small games and translator**: Built-in games and a tool that translates or explains selected text.
 - [ ] **News and announcements**: Shows messages from the maker, AI news, model comparisons, model retirement dates or links to other apps' changes.
-- [ ] **Change the look, language or defaults of the official apps**: Alters the Codex or Antigravity app itself, such as its interface language, skin or permission defaults.
+- [ ] **Change the look or language of the official apps**: Alters the Codex or Antigravity app itself, such as its skin, or a language that it doesn't offer. Their own settings are planned in 0.7 and 0.9.
 - [ ] **Usage statistics sent to the maker, with a switch**: Sends anonymous statistics only if you turn it on. Off by default.
+
+## Parked
+
+These were planned for 0.5 and 0.6 and won’t be built for now. They have no version. To ask for one, open an
+[issue](https://github.com/Wacns-Projects/omnigraft/issues).
+
+### Claude extras
+
+- [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
+- [ ] **Working agents of Antigravity**: Lists the open sessions of its command, with whether each works, waits for you or is done. Needs a trial first in a terminal where someone is signed in to it.
+- [ ] **Both sign-ins of one Claude entry** *(partly there)*: Shows the limits of the Claude app's and Claude Code's account side by side when they differ, and says whose account Claude Code uses. Needs a second request for each entry, or a file OmniGraft doesn't read today.
+- [ ] **Send a browser sign-in to the right Claude window** *(partly there)*: Makes Google, company and link sign-ins return to the extra account that asked. So far OmniGraft only advises the emailed code.
+- [ ] **Sign in inside a window of our own**: Opens the provider's sign-in page in the account manager's own window.
+- [ ] **Install a newer Claude with one button**: Installs a version that Claude has downloaded, or gets a new one. All accounts have to close for it, so it needs a trial on a separate PC first.
+- [ ] **Say which open accounts still run an old version** *(partly there)*: After an update of an app, marks the open accounts that still run the old version and offers to restart just those.
+- [ ] **Update Claude only when I ask**: Stops Claude from updating itself in the middle of a task.
+- [ ] **Reopen accounts after an update of the `.exe` version**: The same for the older install of Claude, which updates in another way.
+- [ ] **Install a missing command with a button**: Runs the maker's own installer instead of showing the line to copy, and says when a newer version of a command is out.
+- [ ] **State of the claude.ai sign-in** *(partly there)*: Shows for each account whether its own browser is signed in to claude.ai, and lets you choose the organisation.
+- [ ] **All accounts' artifacts in one list**: Lists and searches the artifacts of every account, and opens them or copies their link.
+- [ ] **Share artifacts with people or groups**: Changes who can open an artifact and invites a saved group of people with chosen roles.
+- [ ] **Rename, copy, delete or export artifacts**: Manages your own artifacts and saves them as Word, PDF, Markdown or web files.
+- [ ] **All accounts' projects in one list**: Lists and filters the claude.ai projects of every account, including the new beta ones.
+- [ ] **Search and list claude.ai chats of all accounts**: Shows recent chats and searches the online chats of every account at once, with filters.
+- [ ] **Own words and clean-up in dictation**: Corrects names, adds spoken shortcuts and can tidy or translate the text.
+- [ ] **Dictation through a Claude account** *(partly there)*: Recognises speech through a Claude account instead of on the PC, shows the words while you speak, and has a hands-free mode.
+- [ ] **Dictation history**: Keeps past dictations to copy again, with simple statistics.
+
+### Widgets and smarter alerts
+
+- [ ] **Alert before a sign-in expires**: Warns ahead of an account's sign-in running out. The apps renew short ones themselves, so only for a real end.
+- [ ] **Alerts by message service**: Sends limit alerts through a messaging service.
+- [ ] **The account in front at the icon by the clock** *(partly there)*: Names the account whose window you are using now and shows its limits, at the icon or beside the clock. So far only the title of the conversation in front shows there.
+- [ ] **More places and sizes for the edge panel**: Puts the rings at the top or bottom edge, and gives them their own size and look.
+- [ ] **Desktop widgets**: Adds system widgets for limits, accounts, history or a single figure.
+- [ ] **Service status of Antigravity**: Needs a public status page of Google that covers personal accounts. Today's cover only its edition for enterprises.
 
 ## Won’t build
 

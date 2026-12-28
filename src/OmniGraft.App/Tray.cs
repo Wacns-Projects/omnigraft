@@ -292,7 +292,7 @@ internal sealed class Tray : IDisposable
     {
         foreach (var group in model.Groups.Where(g => g.HasRows))
         {
-            items.Add(new Forms.ToolStripMenuItem(group.Installed ? group.Label : $"{group.Label} (not installed)") { Enabled = false });
+            items.Add(new Forms.ToolStripMenuItem(group.LabelAndState) { Enabled = false });
             foreach (var row in group.Rows)
                 items.Add(new Forms.ToolStripMenuItem("    " + row.TrayText, null, async (_, _) => await model.OpenAsync(row))
                 {

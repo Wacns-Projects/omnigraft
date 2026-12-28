@@ -9,10 +9,11 @@ internal sealed record DetailLine(string Name, string Value)
     public override string ToString() => $"{Name}: {Value}";
 }
 
-/// <summary>Everything to say about one limit of an account. What isn't known is left out.</summary>
+/// <summary>Everything to say about one limit of an account. What isn't known is left out, but for today's share, which says why.</summary>
 internal static class LimitDetail
 {
-    public static IEnumerable<DetailLine> Lines(AccountRow row, Limit limit, string label, Settings settings, DateTimeOffset now)
+    /// <param name="past">The saved readings that belong to the row. Null while they are looked up, and until then nothing is said about today.</param>
+    public static IEnumerable<DetailLine> Lines(AccountRow row, Limit limit, string label, Settings settings, DateTimeOffset now, IReadOnlyList<LimitReading>? past = null)
     {
         if (!label.Equals(limit.Name, StringComparison.CurrentCultureIgnoreCase)) yield return new("Renamed from", Wording.Capital(limit.Name));
         var used = Wording.Used(limit.Remaining);
@@ -25,6 +26,7 @@ internal static class LimitDetail
         else if (!limit.Extra && row.IsCurrent) yield return new("Covers", "The service names no single model");
         if (row.ReadAt is not { } read) yield break;
         if (settings.ShowPace && row.IsCurrent && !(limit.Resets <= now) && Pace(limit, settings, read, now) is { } pace) yield return new("Pace", pace);
+        if (past is not null && DailyShare.Of(limit, past, read, row.IsCurrent, settings.DaysOff, now) is { } share) yield return new(Phrase.Of("Today"), DailyText.Of(share, limit, settings, now));
         yield return new("Read", Wording.Capital(Wording.At(read, now)));
         if (LimitSource.ToName(row.Newest.Source, row.Newest.Account.ReadFrom) is { } name) yield return new("Read with", $"{Wording.Capital(name)}’s sign-in");
     }
@@ -34,7 +36,9 @@ internal static class LimitDetail
     {
         if (Forecast.EvenPace(limit, read) is not { } even) return null;
         var text = MarkKey.EvenUse(even, settings.ShowUsed) + ".";
-        return Forecast.RunsOut(limit, read) is { } end ? end > now ? $"{text} At this pace it runs out about {Wording.When(end, now)}." : text
+        text = Forecast.RunsOut(limit, read) is { } end ? end > now ? $"{text} At this pace it runs out about {Wording.When(end, now)}." : text
             : Forecast.Lasts(limit, read) ? $"{text} At this pace it lasts until the reset." : text;
+        // Today's share doesn't, so the two can differ.
+        return settings.DaysOff.Count > 0 && limit.Window > TimeSpan.FromDays(1) ? $"{text} {Phrase.Of("This counts days off too.")}" : text;
     }
 }

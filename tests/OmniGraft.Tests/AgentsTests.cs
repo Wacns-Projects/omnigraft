@@ -78,6 +78,19 @@ public sealed class AgentsTests : IDisposable
     }
 
     [Fact]
+    public void TheCachedTextIsToldOnlyWhileASessionOfClaudeWaits()
+    {
+        var (claude, codex) = (Of(Provider.Claude), Of(Provider.ChatGpt, "codex"));
+        object Answer() => new { type = "assistant", uuid = Guid.NewGuid().ToString(), timestamp = now, cwd = @"C:\work\shop", isSidechain = false,
+            message = new { role = "assistant", content = "Done", usage = new { cache_read_input_tokens = 900, cache_creation_input_tokens = 100, cache_creation = new { ephemeral_1h_input_tokens = 100, ephemeral_5m_input_tokens = 0 } } } };
+        foreach (var (id, status) in new[] { (1, "idle"), (2, "busy"), (3, "waiting") }) { Session(claude, id, status); Chat(claude, id, Said("user", "Fix it"), Answer()); }
+        this.codex.Add(now.AddMinutes(-10));
+        Codex(codex, 4, Turn("task_started"), Codexed("Done"), Turn("task_complete"));
+        var agents = watch.Look([claude, codex], default).ToDictionary(a => a.Id);
+        Assert.Equal([now.AddHours(1), null, now.AddHours(1), null], new[] { 1, 2, 3, 4 }.Select(i => agents[Id(i)].Cache?.Until));
+    }
+
+    [Fact]
     public void AFileThatOutlivedItsSessionIsLeftOut()
     {
         var account = Of(Provider.Claude);

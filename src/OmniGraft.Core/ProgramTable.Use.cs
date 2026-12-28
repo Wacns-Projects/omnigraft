@@ -71,6 +71,8 @@ internal sealed partial class ProgramTable
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or Win32Exception) { return true; }
     }
 
+    public IReadOnlyList<int>? HoldersOf(string file) => FileHolder.All([file]);
+
     public IReadOnlyList<int>? PipeEnds(ProgramId program)
     {
         if (silent.Contains(program)) return null;

@@ -36,7 +36,7 @@ public sealed partial class ProgramTableTests
     public void A_command_of_an_agent_tells_its_home_and_folder_and_ours_is_none()
     {
         var folder = Directory.CreateTempSubdirectory("omnigraft-agent").FullName;
-        var file = Path.Combine(folder, "kimi.exe");
+        var file = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "MoonshotAI.KimiCodeCLI_made.up")).FullName, "kimi.exe");
         File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), file);
         try
         {
