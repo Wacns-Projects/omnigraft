@@ -75,7 +75,7 @@ internal partial class MainWindow
             var glyph = new TextBlock { Text = icon };
             if (points) Languages.TurnPicture(glyph);
             glyph.SetResourceReference(StyleProperty, "Glyph");
-            var item = new MenuItem { Header = label, Icon = glyph, InputGestureText = keys, IsEnabled = can, ToolTip = tip };
+            var item = new MenuItem { Header = label, Icon = glyph, InputGestureText = KeyCombination.InWords(keys), IsEnabled = can, ToolTip = tip };
             System.Windows.Automation.AutomationProperties.SetHelpText(item, tip ?? "");
             item.Click += (_, _) => does();
             menu.Items.Add(item);

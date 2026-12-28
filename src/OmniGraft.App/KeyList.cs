@@ -84,7 +84,7 @@ internal static class KeyList
         List<KeyLine> everywhere = [];
         if (model.OpenKey.Works) everywhere.Add(new(model.OpenKey.Text, Phrase.Of("Show OmniGraft, or hide it. You choose it in Settings, Windows and updates")));
         if (model.UsageKey.Works) everywhere.Add(new(model.UsageKey.Text, Phrase.Of("Show your usage. You choose it in Settings, Look")));
-        if (model.Dictation.Works) everywhere.Add(new(Phrase.Of($"Hold {model.Dictation.Key}"), Phrase.Of("Type what you say. You choose it in Settings, Dictation")));
+        if (model.Dictation.Works) everywhere.Add(new(Phrase.Of($"Hold {model.Dictation.KeyShown}"), Phrase.Of("Type what you say. You choose it in Settings, Dictation")));
         if (everywhere.Count > 0) all.Add((Phrase.Of("In every program"), everywhere));
         return [.. all.Where(g => g.Lines.Count > 0)];
     }

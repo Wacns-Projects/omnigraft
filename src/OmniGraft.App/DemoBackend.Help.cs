@@ -7,9 +7,9 @@ internal partial class DemoBackend
 {
     /// For pictures.
     public bool StartIsBlocked { get; init; }
-    public void ShowStartupApps() => throw new GraftException("The demo doesn’t open the settings of Windows.");
+    public void ShowStartupApps() => throw new GraftException(Phrase.Of("The demo doesn’t open the settings of Windows."));
     public bool FromSetup => true;
-    public void OpenPage(string page) => throw new GraftException("The demo opens no browser.");
+    public void OpenPage(string page) => throw new GraftException(Phrase.Of("The demo opens no browser."));
 
     public Checkup CheckUp() => new(
     [
@@ -44,11 +44,11 @@ internal partial class DemoBackend
         }, done, cancel, failed);
     }
 
-    public void ShowHealthPlace(HealthPlace place, string? file) => throw new GraftException("The demo opens nothing in Windows.");
+    public void ShowHealthPlace(HealthPlace place, string? file) => throw new GraftException(Phrase.Of("The demo opens nothing in Windows."));
     public void Log(LogEntry entry) { }
     public int LogRound => 0;
     public void EndLog() { }
-    public void ShowLogFolder() => throw new GraftException("The demo writes no log.");
+    public void ShowLogFolder() => throw new GraftException(Phrase.Of("The demo writes no log."));
     public IReadOnlyList<string> LastOfLog(int lines) =>
     [
         "2026-12-25 09:02:11  app  started", "2026-12-25 09:14:40  app  usage check failed, ChatGPT account 4be21c: HttpRequestException 503 in Usage.ReadChatGptAsync < LiveBackend.ReadUsage",

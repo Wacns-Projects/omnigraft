@@ -37,7 +37,11 @@ msgstr[1] "{count} Einstellungen"
 - A `_` marks the letter that goes with Alt. The English texts in the file have none. Put one before a letter of your own, or leave it out. A name that a screen reader says uses the same text without it.
 - Some texts are only words that people may type to find a setting, such as `mode colour color night`. A line with `#.` says so. Write the words that people use in your language. The English ones are found too.
 - An entry marked `#, fuzzy` is a guess. It is shown in English until somebody has looked at it and taken the mark away.
-- Names stay: Claude, ChatGPT, OmniGraft, Windows, the keys such as Ctrl, and what is typed, such as `omnigraft`.
+- Names stay: Claude, ChatGPT, OmniGraft, Windows, and what is typed, such as `omnigraft`.
+
+- The names of keys, marked “a key”, are what is printed on the keyboards of your language, such as `Strg` for `Ctrl` in German. Leave them empty if they are the same. Settings are saved with the English ones.
+
+**What’s new** is a file of its own, `src/OmniGraft.App/Languages/News/<code>.md`: a copy of `CHANGELOG.md` with your words. The numbers of the versions and the order and number of the lines stay. It needn't be complete: a version that is missing, or has another number of lines than the English one, is shown in English. It doesn't count for how much of a language is done.
 
 Try a file with made-up accounts, without touching your own. No build is needed:
 
@@ -64,8 +68,8 @@ Then add the file to the same change. Nobody has to touch the languages for it: 
 - The `omnigraft` command with its help, as scripts read it, and the log.
 - Files that are exported, and the names in settings files. The calendar file is the exception, as a person reads it in their calendar.
 - What the services, their apps and Windows say. It is shown as it comes.
-- The names of keys, such as Ctrl and Page Up. Settings are saved with them.
-- The legal texts and the changelog.
+- The legal texts.
+- The made-up conversations of the demo, as OmniGraft never translates a conversation.
 
 ## How it works
 
@@ -129,7 +133,7 @@ In a language from left to right, an Arabic name is kept apart in the same way. 
 
 Two languages are made up, for tests and pictures only. `--view usage-settings+languagelong` makes every text longer and puts accents on it, and `languageright` writes it in Hebrew letters from right to left. What is still plain English in them isn't translated yet. `+languages` shows the choice of language, which is hidden otherwise.
 
-Known, and to be solved with their areas: a price, a percentage or “5-hour” that stands alone or in a text that isn't translated yet is turned round, as long as it doesn't go through `Phrase.Apart`; the time of a reset can be cut off in the list of accounts when texts are two fifths longer, a box with a coloured square cuts a long choice without dots, and pictures with a direction, such as that of **Export…**, don't turn yet.
+Known, and to be solved with their areas: a price, a percentage or “5-hour” that stands alone or in a text that isn't translated yet is turned round, as long as it doesn't go through `Phrase.Apart`; a box with a coloured square cuts a long choice without dots, and pictures with a direction, such as that of **Export…**, don't turn yet.
 
 ## Every text can be translated
 

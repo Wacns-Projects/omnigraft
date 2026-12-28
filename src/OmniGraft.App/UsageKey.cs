@@ -41,10 +41,10 @@ internal sealed class HotKey : IDisposable
     {
         if (key is not null)
         {
-            if (Typed(key) is { } sign) return Phrase.Of($"On your keyboard, {key} types “{sign}”.");
+            if (Typed(key) is { } sign) return Phrase.Of($"On your keyboard, {key.Shown} types “{sign}”.");
             const uint alt = 1, ctrl = 2, shift = 4, once = 0x4000;
             if (!RegisterHotKey(window.Handle, id + 1, (key.Alt ? alt : 0) | (key.Ctrl ? ctrl : 0) | (key.Shift ? shift : 0) | once, (uint)key.Key))
-                return Marshal.GetLastWin32Error() is var error && error == InUse ? Phrase.Of($"Another program already uses {key}.") : Phrase.Of($"Windows didn’t accept {key}: {new Win32Exception(error).Message}");
+                return Marshal.GetLastWin32Error() is var error && error == InUse ? Phrase.Of($"Another program already uses {key.Shown}.") : Phrase.Of($"Windows didn’t accept {key.Shown}: {new Win32Exception(error).Message}");
         }
         if (held) UnregisterHotKey(window.Handle, id);
         if (held = key is not null) id++;

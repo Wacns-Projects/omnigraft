@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 /// <summary>A piece of text in a change, as the changelog marks it.</summary>
@@ -19,10 +21,20 @@ internal static partial class News
 
     public static IReadOnlyList<NewsVersion> All()
     {
-        using var stream = typeof(News).Assembly.GetManifestResourceStream("CHANGELOG.md")!;
-        using var reader = new StreamReader(stream);
-        return Parse(reader.ReadToEnd());
+        var english = Parse(Read("CHANGELOG.md")!);
+        return Phrase.Book is { } book && Read($"News/{book.Code}.md") is { } said ? In(Parse(said), english) : english;
     }
+
+    private static string? Read(string name)
+    {
+        if (typeof(News).Assembly.GetManifestResourceStream(name) is not { } stream) return null;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// A version that isn't translated is shown in English, and so is one with a line more or less than the English one, as something is missing there or no longer true.
+    internal static IReadOnlyList<NewsVersion> In(IReadOnlyList<NewsVersion> said, IReadOnlyList<NewsVersion> english) =>
+        [.. english.Select(e => said.FirstOrDefault(s => s.Version == e.Version && s.Lines.Select(l => l.Bullet).SequenceEqual(e.Lines.Select(l => l.Bullet))) ?? e)];
 
     /// Newest first, as written. What stands above the first version is about the file itself.
     internal static IReadOnlyList<NewsVersion> Parse(string markdown)

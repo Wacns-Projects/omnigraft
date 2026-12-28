@@ -161,7 +161,7 @@ internal sealed class ChangingKey
 
     public void Show()
     {
-        var (original, isHidden) = (keys.Original(Action)?.ToString(), keys.IsHiddenPage(Action));
+        var (original, isHidden) = (keys.Original(Action)?.Shown, keys.IsHiddenPage(Action));
         Button.Content = IsWaiting ? Phrase.Of("Press a key…") : Now ?? Phrase.Of("None", "a key");
         System.Windows.Automation.AutomationProperties.SetName(Button, string.Join(Phrase.Comma, [AppKeys.Does(Action), Now ?? Phrase.Of("no key"), .. IsWaiting ? [Phrase.Of("press a key")] : Array.Empty<string>()]));
         Line.NoteIsMessage = keys.WhyNone(Action).Length > 0;

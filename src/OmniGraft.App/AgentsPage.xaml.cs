@@ -116,8 +116,9 @@ internal partial class AgentsPage : AppPage
         StatusText.MaxWidth = isInLine ? width - 130 : double.PositiveInfinity;
         StatusText.TextWrapping = isShort ? TextWrapping.NoWrap : TextWrapping.Wrap;
         // Under the title when it doesn't fit beside it.
-        DockPanel.SetDock(AwakeHere, width < 560 ? Dock.Bottom : Dock.Right);
-        AwakeHere.Margin = new(0, width < 560 && !shows ? 8 : 0, 0, 0);
+        var isUnder = Phrase.Book is null ? width < 560 : width - (IsBeside ? Pane.Width : 0) < 760;
+        DockPanel.SetDock(AwakeHere, isUnder ? Dock.Bottom : Dock.Right);
+        AwakeHere.Margin = new(0, isUnder && awake == AwakeHere ? 8 : 0, 0, 0);
         AwakeBox.MinWidth = Math.Clamp(width - 48, 0, 150);
         Move(NoteText, model.EmptyText.Length > 0 ? NoteEmpty : !IsBeside && shows ? NoteThere : NoteHere, 12);
         NoteHere.Visibility = NoteHere.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

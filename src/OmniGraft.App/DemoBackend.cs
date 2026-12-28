@@ -1,3 +1,4 @@
+using System.IO;
 using OmniGraft.Core;
 
 namespace OmniGraft.App;
@@ -22,8 +23,8 @@ internal partial class DemoBackend : IBackend
         this.antigravity = antigravity;
         accounts =
         [
-            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client", MoreTags = "Berlin" }, Made(Provider.Claude, "studio") with { Imported = true, Note = "Shared by the design team", ReadFrom = LimitSource.Command },
-            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = "Billed to the client" }, Made(Provider.ChatGpt, "research"), Made(Provider.ChatGpt, "laptop"),
+            Account.Default(Provider.Claude), Made(Provider.Claude, "work") with { Group = "Client", MoreTags = "Berlin" }, Made(Provider.Claude, "studio") with { Imported = true, Note = Phrase.Of("Shared by the design team"), ReadFrom = LimitSource.Command },
+            Account.Default(Provider.ChatGpt), Made(Provider.ChatGpt, "work") with { Group = "Client", Note = Phrase.Of("Billed to the client") }, Made(Provider.ChatGpt, "research"), Made(Provider.ChatGpt, "laptop"),
             Account.Default(Provider.Antigravity),
         ];
     }
@@ -50,7 +51,7 @@ internal partial class DemoBackend : IBackend
             string[] names = ["northwind-billing", "nightly", "studio-2", "translations-and-reviews-of-the-team", "ops", "archive", "tests", "personal"];
             string?[] tags = ["Client\nBerlin\nUrgent", null, "Design", "Agency for translations and subtitles\nLong running work of the third quarter\nBerlin", "Berlin\nOn call\nClient\nInternal\nNight shift", null, "Internal\nClient", "Mine"];
             foreach (var (name, i) in names.Select((n, i) => (n, i)))
-                accounts.Add(Made(i % 3 == 2 ? Provider.ChatGpt : Provider.Claude, name) with { Group = tags[i]?.Split('\n')[0], MoreTags = tags[i] is { } all && all.Contains('\n') ? all[(all.IndexOf('\n') + 1)..] : null, Note = i == 4 ? "Only for the weekly checks" : null });
+                accounts.Add(Made(i % 3 == 2 ? Provider.ChatGpt : Provider.Claude, name) with { Group = tags[i]?.Split('\n')[0], MoreTags = tags[i] is { } all && all.Contains('\n') ? all[(all.IndexOf('\n') + 1)..] : null, Note = i == 4 ? Phrase.Of("Only for the weekly checks") : null });
         }
     }
 
@@ -81,7 +82,7 @@ internal partial class DemoBackend : IBackend
 
     public IReadOnlyList<Account> Accounts()
     {
-        if (ListFails) throw new GraftException("accounts.json can’t be read, so nothing was changed. Another program may be using it.");
+        if (ListFails) throw new GraftException(Phrase.Of("accounts.json can’t be read, so nothing was changed. Another program may be using it."));
         lock (gate) return accounts.OrderBy(a => a.Provider).ThenBy(a => !a.IsDefault).ToList();
     }
 
@@ -126,7 +127,7 @@ internal partial class DemoBackend : IBackend
             { Source = a.Provider == Provider.Claude ? a.ReadFrom ?? LimitSource.App : null, Who = a.Provider == Provider.Claude && a.ReadFrom != LimitSource.Command ? "DEMO" : null, ReadAs = ReadSignIn(a).Claude?.Of(a.ReadFrom ?? LimitSource.App) };
         return Id(a) switch
         {
-            "Claude/default" when IsUnpaid => throw new UnpaidException("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing."),
+            "Claude/default" when IsUnpaid => throw new UnpaidException(Phrase.Of("The payment for this Claude subscription is overdue, so Claude doesn't report its limits. Pay the open invoice on claude.ai, in Settings under Billing.")),
             "Claude/default" when IsNotAllowed => throw new RefusedException(Usage.NotAllowedText),
             "ChatGpt/default" or "ChatGpt/laptop" when HasCut => Both(93, 2.4, 71, 3.2, "Plus"),
             "Claude/default" when HasUsedUp => Both(0, 1.6, 58, 3.2, "Max 5x"),
@@ -135,7 +136,7 @@ internal partial class DemoBackend : IBackend
             "Claude/work" => Both(6.4, 0.8, 41, 5.1, "Pro"),
             "Claude/studio" => Both(100, 5, 83, 1, "Team"),
             "ChatGpt/default" or "ChatGpt/laptop" => Both(35, 3.3, 64, 2.2, "Plus", new(2, now.AddDays(12))),
-            "ChatGpt/work" => throw new GraftException("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself."),
+            "ChatGpt/work" => throw new GraftException(Phrase.Of("ChatGPT didn't answer. Check your connection; OmniGraft tries again by itself.")),
             "Grok/work" => new([new("Weekly", 62, now.AddDays(2.6), TimeSpan.FromDays(7))], "SuperGrok") { AsOf = now.AddHours(-3) },
             "Grok/default" => throw new NotNotedException(Usage.GrokUnused),
             _ when HasMany && a.Provider != Provider.Antigravity => Both(20 + Id(a).Length * 3 % 80, 2 + Id(a).Length % 3, 15 + Id(a).Length * 7 % 80, 1 + Id(a).Length % 6, "Pro"),
@@ -239,8 +240,8 @@ internal partial class DemoBackend : IBackend
     public IReadOnlyList<AccountOffer> LookAtAccounts(string file, string? password) =>
     [
         new() { App = Provider.ChatGpt, Name = "office", HasLogin = true, Email = "you@office.example", Group = "Client" },
-        new() { App = Provider.Claude, Name = "travel", Note = "For the train" },
-        new() { App = Provider.ChatGpt, Name = "work", Kind = OfferKind.Known, Remark = "Already here as “work”", Suggested = false },
+        new() { App = Provider.Claude, Name = "travel", Note = Phrase.Of("For the train") },
+        new() { App = Provider.ChatGpt, Name = "work", Kind = OfferKind.Known, Remark = Phrase.Of($"Already here as “{Made(Provider.ChatGpt, "work").Name}”"), Suggested = false },
     ];
     public IReadOnlyList<Account> ImportAccounts(IReadOnlyList<AccountOffer> offers, bool onlyHere) => offers.Select(o => Add(o.App, o.Name)).ToList();
     public Account Add(Provider provider, string name) => Insert(Made(provider, Check(provider, name)));
@@ -275,7 +276,7 @@ internal partial class DemoBackend : IBackend
 
     /// For the picture of what the details say then.
     public bool HasBrokenTags { get; init; }
-    public IReadOnlyList<string> TagsOf(Account account) => HasBrokenTags ? throw new GraftException(@"Tags can’t be changed now, as C:\Users\you\.omnigraft\tags.json can’t be read. Fix it or move it aside. Everything else here can be saved.") : account.Tags;
+    public IReadOnlyList<string> TagsOf(Account account) => HasBrokenTags ? throw new GraftException(Phrase.Of($"Tags can’t be changed now, as {Path.Combine(@"C:\Users\you\.omnigraft", "tags.json")} can’t be read. Fix it or move it aside. Everything else here can be saved.")) : account.Tags;
     public Account Describe(Account account, string? group, string note, bool paused, string? readFrom, IReadOnlyList<string>? more = null)
     {
         var changed = account with { Group = group is null ? account.Group : group.Trim() is { Length: > 0 } g ? g : null, MoreTags = more is null ? account.MoreTags : AccountTags.Join(group, more), Note = note.Trim() is { Length: > 0 } n ? n : null, Paused = paused, ReadFrom = readFrom };
@@ -303,7 +304,7 @@ internal partial class DemoBackend : IBackend
     {
         lock (gate)
         {
-            if (open.Contains(Id(account))) throw new GraftException($"“{account.Name}” is open. Close it first, then remove it.");
+            if (open.Contains(Id(account))) throw new GraftException(Phrase.Of($"“{account.Name}” is open. Close it first, then remove it."));
             accounts.Remove(account);
         }
     }
@@ -317,7 +318,7 @@ internal partial class DemoBackend : IBackend
     public void OpenTerminal(Account account, string? folder = null) 
     {
         _ = Terminals.Chosen(Terminal, FindTerminals());
-        throw new GraftException("The demo doesn't open a terminal.");
+        throw new GraftException(Phrase.Of("The demo doesn’t open a terminal."));
     }
     public bool IsTerminalGone { get; init; }
     public IReadOnlyList<TerminalApp> FindTerminals() => [.. new[] { Terminals.Usual, Terminals.Windows, Terminals.Newer, Terminals.Older }.Where(k => !IsTerminalGone || k != Terminal).Select(k => new TerminalApp(k, Terminals.NameOf(k), ""))];
@@ -325,7 +326,7 @@ internal partial class DemoBackend : IBackend
     private bool hasFolders = true;
     public IReadOnlyList<string> TerminalFolders() => hasFolders ? [@"C:\Projects\website", @"C:\Projects\shop & stock", @"D:\Old\notes"] : [];
     public void ForgetTerminalFolders() => hasFolders = false;
-    public string? FolderProblem(string folder) => folder.StartsWith("D:") ? "Drive D: isn’t there now." : null;
+    public string? FolderProblem(string folder) => folder.StartsWith("D:") ? Phrase.Of($"Drive {folder[0]}: isn’t there now.") : null;
     public string StartLevel { get; init; } = "";
     private readonly Dictionary<string, AccountStart> starts = [];
     public AccountStart StartOf(Account account) => starts.GetValueOrDefault(Id(account)) ?? new() { Folder = @"C:\Projects\website", Level = StartLevel, Options = "--model sonnet --add-dir \"C:\\Projects\\shop & stock\"", Variables = [new("HTTPS_PROXY", null), new("NODE_EXTRA_CA_CERTS", null)] };
@@ -351,13 +352,13 @@ internal partial class DemoBackend : IBackend
         Provider.Grok when HasNewer => [new(app, @"C:\Users\you\.grok\bin\grok.exe", CommandSource.Maker) { IsOnPath = true, WindowsUses = true, OmniGraftUses = true, Version = "1.4.2" }],
         _ => [],
     };
-    public Task UpdateCommandAsync(CommandCopy copy) => throw new GraftException("The demo updates nothing.");
+    public Task UpdateCommandAsync(CommandCopy copy) => throw new GraftException(Phrase.Of("The demo updates nothing."));
     public ChatResume ResumeOf(Chat chat, string? folder = null) => chat.OnlyRead is { } why ? new(why) : chat.Folder.Length > 0 ? new(null, chat.Folder) { Note = ChatResume.NoteOf(chat) } : ChatResume.Of(chat);
     public string? ResumeCaution(Chat chat) => null;
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null) => OpenTerminal(signer ?? chat.Home);
-    public string ResumeCommand(Chat chat) => throw new GraftException("The demo has no conversation to continue.");
+    public string ResumeCommand(Chat chat) => throw new GraftException(Phrase.Of("The demo has no conversation to continue."));
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => _ => null;
-    public void ShowFolder(Account account) => throw new GraftException("The demo has no folders to show.");
+    public void ShowFolder(Account account) => throw new GraftException(Phrase.Of("The demo has no folders to show."));
     /// A folder with a space in its name shows how that is written.
     public bool IsInSpacedFolder { get; init; }
     public StatusLineSetup? StatusLineOf(Account account) => StatusLineSetup.FileOf(account) is not { } file ? null
@@ -367,7 +368,7 @@ internal partial class DemoBackend : IBackend
     public void ShowStatusLineFile(Account account) => ShowFolder(account);
     public bool HasBrowser(Account account) => account.Name == "studio";
     public bool HasWebSignIn(Account account) => HasBrowser(account);
-    public string OpenBrowser(Account account) => throw new GraftException("The demo doesn't open a browser.");
+    public string OpenBrowser(Account account) => throw new GraftException(Phrase.Of("The demo doesn’t open a browser."));
     public IReadOnlyDictionary<string, Figures> LoadFigures() => new Dictionary<string, Figures>();
     public void SaveFigures(IReadOnlyDictionary<string, Figures> figures) { }
     private readonly Dictionary<string, List<LimitReading>> history = [];
@@ -407,13 +408,13 @@ internal partial class DemoBackend : IBackend
     public IReadOnlyList<Chat> DeletedChats(IReadOnlyList<Account> accounts) => deleted.ToList();
     public int RestoreChats(IReadOnlyList<Chat> chats, CancellationToken cancel) => deleted.RemoveAll(chats.Contains);
     public void FinishDeleting(IReadOnlyList<Chat> chats) { }
-    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => throw new GraftException("The demo saves nothing.");
-    public IReadOnlyList<PackedChat> LookAtChats(string file) => throw new GraftException("The demo opens no files.");
-    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
-    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => throw new GraftException("The demo copies nothing.");
-    public int ShowChats(IReadOnlyList<Chat> chats) => throw new GraftException("The demo shows nothing in ChatGPT.");
+    public int SaveChats(IReadOnlyList<Chat> chats, string file, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo saves nothing."));
+    public IReadOnlyList<PackedChat> LookAtChats(string file) => throw new GraftException(Phrase.Of("The demo opens no files."));
+    public (int Added, int Known) AddChats(string file, Account target, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo opens no files."));
+    public int CopyChats(IReadOnlyList<Chat> chats, Account target, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo copies nothing."));
+    public int ShowChats(IReadOnlyList<Chat> chats) => throw new GraftException(Phrase.Of("The demo shows nothing in ChatGPT."));
     public void ForgetDeleted(IReadOnlyList<Chat> chats) => deleted.RemoveAll(chats.Contains);
-    public (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => throw new GraftException("The demo opens no files.");
+    public (Account Export, int Count, int Unread) OpenExport(IReadOnlyList<string> files, CancellationToken cancel) => throw new GraftException(Phrase.Of("The demo opens no files."));
     public void CloseExport(Account export) { }
     private readonly Dictionary<string, ChatNote> notes = [];
     public IReadOnlyDictionary<string, ChatNote> LoadChatNotes() => new Dictionary<string, ChatNote>(notes);
@@ -430,8 +431,8 @@ internal partial class DemoBackend : IBackend
         new(Guid.NewGuid(), "Claude Max 5x", new(100, "USD"), Every.Month, today.AddDays(9)) { Account = For(Account.Default(Provider.Claude)) },
         // The day its sign-in names too.
         new(Guid.NewGuid(), "ChatGPT Plus", new(20, "USD"), Every.Month, today.AddDays(24)) { Account = For(Account.Default(Provider.ChatGpt)) },
-        new(Guid.NewGuid(), "Claude Pro", new(20, "USD"), Every.Month, today.AddDays(40), Renews: false) { Account = For(Made(Provider.Claude, "work")), Note = "Until the project ends" },
-        new(Guid.NewGuid(), "Design tool", new(120, "EUR"), Every.Year, today.AddDays(75)),
+        new(Guid.NewGuid(), "Claude Pro", new(20, "USD"), Every.Month, today.AddDays(40), Renews: false) { Account = For(Made(Provider.Claude, "work")), Note = Phrase.Of("Until the project ends") },
+        new(Guid.NewGuid(), Phrase.Of("Design tool"), new(120, "EUR"), Every.Year, today.AddDays(75)),
     ];
     private static AccountLink For(Account account) => new(MainModel.Key(account), account.Created);
 
@@ -466,9 +467,9 @@ internal partial class DemoBackend : IBackend
         name = name.Trim();
         lock (gate)
         {
-            if (name.Length == 0) throw new GraftException("Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'.");
+            if (name.Length == 0) throw new GraftException(Phrase.Of("Use 1 to 40 letters, digits, '-' or '_' for a name, not starting with '-'."));
             if (accounts.Any(a => a.Provider == provider && a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-                throw new GraftException($"There is already a {Providers.Label(provider)} account called '{name}'.");
+                throw new GraftException(Phrase.Of($"There is already a {Providers.Label(provider)} account called '{name}'."));
         }
         return name;
     }

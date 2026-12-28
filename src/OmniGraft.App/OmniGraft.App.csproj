@@ -23,6 +23,7 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
     <!-- One file for each language. docs/languages.md tells how to write one. -->
     <EmbeddedResource Include="Languages\*.po" LogicalName="Languages/%(Filename).po" />
+    <EmbeddedResource Include="Languages\News\*.md" LogicalName="News/%(Filename).md" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="THIRD-PARTY-NOTICES.md" />
     <InternalsVisibleTo Include="OmniGraft.AppTests" />
     <PackageReference Include="Velopack" Version="1.2.161" />

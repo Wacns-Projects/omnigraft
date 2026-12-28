@@ -88,9 +88,9 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
 
     public KeyCombination? Now(KeyAction action) => InUse().GetValueOrDefault(action);
     /// In words, or "" for none.
-    public string Text(KeyAction action) => Now(action)?.ToString() ?? "";
+    public string Text(KeyAction action) => Now(action)?.Shown ?? "";
     public KeyAction? Holder(KeyCombination key) => InUse().Where(k => k.Value == key).Select(k => (KeyAction?)k.Key).FirstOrDefault();
-    private static string Holds(KeyCombination key, KeyAction holder) => Phrase.Of($"{key} already does this in OmniGraft: {Does(holder)}.");
+    private static string Holds(KeyCombination key, KeyAction holder) => Phrase.Of($"{key.Shown} already does this in OmniGraft: {Does(holder)}.");
     /// What has it here, as a sentence, or null.
     public string? WhoHas(KeyCombination key) => Holder(key) is { } holder ? Holds(key, holder) : null;
 
@@ -113,8 +113,8 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
         if (key.Alt) return Phrase.Of("Alt presses buttons, and together with Ctrl it types signs on many keyboards. Use Ctrl, with or without Shift.");
         if (!isF && !isLetter && key.Key is not (>= '0' and <= '9')) return Phrase.Of("This key always moves, writes or presses something. Use a letter, a digit or an F key.");
         if (!isF && !key.Ctrl) return Phrase.Of("Hold Ctrl with it, as this key types something by itself.");
-        if (key.Key is f1 or f4 or f10) return Phrase.Of($"{key} keeps the use it has in every program.");
-        return isLetter && "ACVXYZ".Contains((char)key.Key) ? Phrase.Of($"{key} is for editing text.") : null;
+        if (key.Key is f1 or f4 or f10) return Phrase.Of($"{key.Shown} keeps the use it has in every program.");
+        return isLetter && "ACVXYZ".Contains((char)key.Key) ? Phrase.Of($"{key.Shown} is for editing text.") : null;
     }
 
     /// Says what is wrong, and changes nothing then.
@@ -140,7 +140,7 @@ internal sealed class AppKeys(Settings settings, Action save) : Observable
     /// What becomes of what has a key when it is given up, as a sentence.
     public string AfterGivingUp(KeyCombination key) => Holder(key) is not { } holder ? ""
         : Original(holder) is not { } original ? Phrase.Of("That page then has no key, as it is hidden from the menu.")
-        : original != key && (Elsewhere(original) ?? WhoHas(original)) is not null ? Phrase.Of($"That then has no key, as something else has {original}.")
+        : original != key && (Elsewhere(original) ?? WhoHas(original)) is not null ? Phrase.Of($"That then has no key, as something else has {original.Shown}.")
         : Phrase.Of("That then goes back to its original key.");
 
     /// Something else gets the key. What had it goes back to its original one, or has none if that is taken.

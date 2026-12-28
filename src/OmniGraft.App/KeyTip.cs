@@ -40,7 +40,7 @@ internal static class KeyTip
     private static void Show(DependencyObject on, DependencyPropertyChangedEventArgs e)
     {
         if (on is not FrameworkElement part || GetFor(on) is not { } action) return;
-        var (text, also) = (GetText(on), GetAlso(on));
+        var (text, also) = (GetText(on), KeyCombination.InWords(GetAlso(on)));
         if (part is TextBlock) { part.SetBinding(TextBlock.TextProperty, Now(k => In(text, k.Text(action), also))); return; }
         part.SetBinding(FrameworkElement.ToolTipProperty, Now(k => In(text, k.Text(action), also) is { Length: > 0 } tip ? tip : null));
         part.SetBinding(AutomationProperties.AcceleratorKeyProperty, Now(k => k.Text(action)));

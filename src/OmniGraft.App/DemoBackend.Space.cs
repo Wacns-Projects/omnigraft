@@ -61,7 +61,7 @@ internal partial class DemoBackend
         lock (gate) return open.Contains(Id(account)) ? new(0, 0, [Providers.Label(account.Provider)]) { Caches = UseOf(account).Caches } : new(cleaned.Add(Id(account)) ? UseOf(account).Of(SpaceKind.Caches) : 0, 0, []);
     }
 
-    public void ShowLeftFolder(string folder) => throw new GraftException("The demo has no folders to show.");
+    public void ShowLeftFolder(string folder) => throw new GraftException(Phrase.Of("The demo has no folders to show."));
     public void RecycleLeft(string folder) { lock (gate) recycled.Add(folder); }
 
     /// For the picture of the question.
