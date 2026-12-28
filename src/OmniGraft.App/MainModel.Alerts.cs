@@ -108,7 +108,7 @@ internal sealed partial class MainModel
     {
         var app = Providers.Label(row.Account.Provider);
         var name = $"{listed.RealName}: {Wording.Capital(label)} limit";
-        var left = $"{name}, {Wording.Left(limit.Remaining).ToLowerInvariant()}.";
+        var left = $"{name}, {Wording.Within(limit.Remaining, false)}.";
         var (at, read) = (now(), row.LastSuccess ?? now());
         List<HeldTime> times = limit.Resets is { } end && alert != UsageAlert.Back ? [new(HeldKind.Resets, end)] : [];
         if (alert == UsageAlert.TooFast) times.Insert(0, new(HeldKind.RunsOut, Forecast.RunsOut(limit, read) ?? at));

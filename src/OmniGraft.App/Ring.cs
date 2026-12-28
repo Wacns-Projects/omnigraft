@@ -7,6 +7,9 @@ namespace OmniGraft.App;
 /// <summary>A circle that is filled as far as Value says, from 0 to 100, starting at the top.</summary>
 internal sealed class Ring : FrameworkElement
 {
+    /// It fills as a clock goes round in every language.
+    public Ring() => FlowDirection = FlowDirection.LeftToRight;
+
     public static readonly DependencyProperty ValueProperty = Part<double>(nameof(Value));
     public static readonly DependencyProperty FillProperty = Part<Brush?>(nameof(Fill));
     public static readonly DependencyProperty TrackProperty = Part<Brush?>(nameof(Track));

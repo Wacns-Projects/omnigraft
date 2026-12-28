@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -13,7 +14,8 @@ internal sealed record FontLine(string Name, string Text, string Group)
 /// <summary>The font of the windows and the room of its lines, with an example.</summary>
 internal partial class FontBox : UserControl
 {
-    private const string Suggested = "Suggested", Others = "Others on this PC";
+    private static string Suggested => Phrase.Of("Suggested");
+    private static string Others => Phrase.Of("Others on this PC");
     /// Replaced by tests.
     internal static Func<IReadOnlyList<string>> Find = AppFont.Installed;
     internal static Task<IReadOnlyList<string>>? looking;
@@ -22,6 +24,7 @@ internal partial class FontBox : UserControl
     public FontBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         Show();
         DataContextChanged += (_, _) => Show();
         // Not before somebody comes here, and once is enough.
@@ -42,7 +45,7 @@ internal partial class FontBox : UserControl
 
     private void Show()
     {
-        List<FontLine> lines = [new("", $"{AppFont.Usual.Source}, the original", Suggested), .. AppFont.Suggested.Where(AppFont.IsHere).Select(f => new FontLine(f, f, Suggested))];
+        List<FontLine> lines = [new("", Phrase.Of($"{AppFont.Usual.Source}, the original"), Suggested), .. AppFont.Suggested.Where(AppFont.IsHere).Select(f => new FontLine(f, f, Suggested))];
         // The one that was chosen is there before the others are.
         var chosen = (DataContext as MainModel)?.Font ?? "";
         lines.AddRange(installed.Append(chosen).Where(f => f != AppFont.Usual.Source && lines.All(l => l.Name != f)).Distinct().Select(f => new FontLine(f, f, Others)));

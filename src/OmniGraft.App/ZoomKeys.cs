@@ -38,13 +38,12 @@ internal static class ZoomKeys
         Find(sign) is { } its && new KeyCombination(true, false, its.WithShift, KeyInterop.VirtualKeyFromKey(its.Key)) is var key && (keys.Holder(key) is not null || keys.Elsewhere(key) is not null) ? key : null;
 
     /// For the list of keys, with only what works in the main window.
-    public static string Spelled(AppKeys keys) => $"Ctrl+Plus{OnPad('+', keys)}, Ctrl+Minus{OnPad('-', keys)}, Ctrl+0";
-    private static string OnPad(char sign, AppKeys keys) => Taken(sign, keys) is null ? "" : " of the number pad";
+    public static string Spelled(AppKeys keys) => string.Join(Phrase.Comma, Taken('+', keys) is null ? "Ctrl+Plus" : Phrase.Of("Ctrl+Plus of the number pad"), Taken('-', keys) is null ? "Ctrl+Minus" : Phrase.Of("Ctrl+Minus of the number pad"), "Ctrl+0");
 
     /// For the setting.
-    public static string Note(AppKeys keys) => "Also with Ctrl+Plus, Ctrl+Minus and Ctrl+0." + Except('+', "plus", keys) + Except('-', "minus", keys);
-    private static string Except(char sign, string name, AppKeys keys) => Taken(sign, keys) is not { } key ? ""
-        : $" On your keyboard, the {name} beside the letters is {key}, which already does something else, so use that of the number pad.";
+    public static string Note(AppKeys keys) => Phrase.Of("Also with Ctrl+Plus, Ctrl+Minus and Ctrl+0.")
+        + (Taken('+', keys) is { } plus ? " " + Phrase.Of($"On your keyboard, the plus beside the letters is {plus}, which already does something else, so use that of the number pad.") : "")
+        + (Taken('-', keys) is { } minus ? " " + Phrase.Of($"On your keyboard, the minus beside the letters is {minus}, which already does something else, so use that of the number pad.") : "");
 
     private static SignKey? OfWindows(char sign)
     {

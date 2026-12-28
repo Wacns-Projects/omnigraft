@@ -327,12 +327,12 @@ internal sealed partial class MainModel : Observable
     public string? TrayShows { get => Settings.TrayShows; set { if (value is not null) Choose(() => Settings.TrayShows = value); } }
     public IReadOnlyList<Choice<string>> TrayChoices =>
     [
-        new("", "The OmniGraft logo"), new(Settings.LowestLimit, "The account with the least left"),
+        new("", Phrase.Of("The OmniGraft logo")), new(Settings.LowestLimit, Phrase.Of("The account with the least left")),
         .. Rows.Where(r => r.HasReadableLimits || Key(r.Account) == Settings.TrayShows).Select(r => new Choice<string>(Key(r.Account), r.FullName)),
-        new(Settings.SeveralAccounts, "Several accounts, an icon each"),
+        new(Settings.SeveralAccounts, Phrase.Of("Several accounts, an icon each")),
         // Removed, or its app isn't installed just now. Without an entry the box would be blank.
         .. Settings.TrayShows is not ("" or Settings.LowestLimit or Settings.SeveralAccounts) and var key && Rows.All(r => Key(r.Account) != key)
-            ? [new Choice<string>(key, "An account that isn’t listed")] : Array.Empty<Choice<string>>(),
+            ? [new Choice<string>(key, Phrase.Of("An account that isn’t listed"))] : Array.Empty<Choice<string>>(),
     ];
 
     public bool ShowMini { get => Settings.ShowMini; set => Choose(() => Settings.ShowMini = value); }
@@ -1489,11 +1489,12 @@ internal sealed partial class MainModel : Observable
     {
         // The note says it then.
         if (row.UsageFailed && !row.IsCurrent || row.AtWork || row.Chosen.Count == 0) return "";
-        return AsOf(row) is { Length: > 0 } old ? "A" + old[2..] : "";
+        return OldSince(row) is { } read ? $"As of {Wording.At(read, now())}" : "";
     }
 
     /// Goes after an old figure. Whatever isn't IsCurrent is never told as if it were of now: no warning, no pace, no advice, no icon.
-    private string AsOf(AccountRow row) => row.ReadAt is { } read && (!row.IsCurrent || IsOld(now() - read)) ? $" as of {Wording.At(read, now())}" : "";
+    private string AsOf(AccountRow row) => OldSince(row) is { } read ? $" as of {Wording.At(read, now())}" : "";
+    private DateTimeOffset? OldSince(AccountRow row) => row.ReadAt is { } read && (!row.IsCurrent || IsOld(now() - read)) ? read : null;
 
     private bool IsOld(TimeSpan age) => age >= GetsOld && age >= TimeSpan.FromMinutes(Settings.RefreshEvery + 2);
 

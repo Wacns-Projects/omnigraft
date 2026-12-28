@@ -8,6 +8,7 @@ internal partial class SizeAndTimeBox : UserControl
     public SizeAndTimeBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         // The line moves away from under the mouse as everything grows.
         ZoomChoice.SelectionChanged += (_, _) => { if (ZoomChoice.IsKeyboardFocusWithin) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => ZoomChoice.BringIntoView()); };
         // Later, as it can come from this very box.

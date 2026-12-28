@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -21,6 +22,7 @@ internal partial class TrayIconBox : UserControl
     public TrayIconBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         // A page that isn't on screen isn't kept alive for this.
         IsVisibleChanged += (_, _) => Follow(IsVisible ? DataContext as MainModel : null);
     }
@@ -38,13 +40,13 @@ internal partial class TrayIconBox : UserControl
     {
         if (followed is not { } model) return;
         Offer(model);
-        AccountsLine.Note = model.TrayAccounts.Count == 0 ? $"The first in the list, at most {MainModel.MostTrayIcons}, unless you choose others" : $"At most {MainModel.MostTrayIcons}";
-        PreviewLine.Note = !model.HasSeveralIcons ? "" : "Windows puts new icons behind the arrow beside the clock. Drag them from there onto the taskbar to keep them in sight.";
+        AccountsLine.Note = model.TrayAccounts.Count == 0 ? Phrase.Of($"The first in the list, at most {MainModel.MostTrayIcons}, unless you choose others") : Phrase.Of($"At most {MainModel.MostTrayIcons}");
+        PreviewLine.Note = !model.HasSeveralIcons ? "" : Phrase.Of("Windows puts new icons behind the arrow beside the clock. Drag them from there onto the taskbar to keep them in sight.");
         var ink = TrayInk.Now;
         var back = new SolidColorBrush(Color.FromRgb(ink.Back.R, ink.Back.G, ink.Back.B));
         // As many pixels as it gets here, so that it isn't blurred.
         var side = (int)Math.Round(16 * VisualTreeHelper.GetDpi(this).DpiScaleX * TextSize.Scale);
-        Preview.ItemsSource = model.TrayIcons.Select(i => new TrayPreview(Picture(i, ink, side), back, (i.IsLogo ? ("The OmniGraft logo. " + i.Words).Trim() : i.Words) + (i.HasDot ? $"\nThe dot: {model.UpdateHint}" : ""))).ToList();
+        Preview.ItemsSource = model.TrayIcons.Select(i => new TrayPreview(Picture(i, ink, side), back, (i.IsLogo ? (Phrase.Of("The OmniGraft logo.") + " " + i.Words).Trim() : i.Words) + (i.HasDot ? "\n" + Phrase.Of($"The dot: {model.UpdateHint}") : ""))).ToList();
     }
 
     /// Also for the search of Settings, which looks at them while this isn't on screen.

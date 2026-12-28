@@ -9,12 +9,17 @@ namespace OmniGraft.App;
 /// <summary>Takes the combination that is pressed in it. Its data is an AnywhereKey, the one for usage unless its names say otherwise.</summary>
 internal partial class UsageKeyBox : UserControl
 {
-    public UsageKeyBox() => InitializeComponent();
+    public UsageKeyBox()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
-    /// Set in the page itself, as the search of Settings reads them there.
-    public string Label { get => Line.Text; set => Line.Text = value; }
-    public string Words { get => Line.Words; set => Line.Words = value; }
-    public string OffName { get => System.Windows.Automation.AutomationProperties.GetName(OffButton); set => System.Windows.Automation.AutomationProperties.SetName(OffButton, value); }
+    private string label = "", words = "";
+    /// Set in the page itself, in English and after Dress, as the search of Settings reads them there.
+    public string Label { get => Line.Text; set => Languages.Rename(Line, label = value, words); }
+    public string Words { get => Line.Words; set { words = value; if (label.Length > 0) Languages.Rename(Line, label, words); else Line.Words = value; } }
+    public string OffName { get => System.Windows.Automation.AutomationProperties.GetName(OffButton); set => System.Windows.Automation.AutomationProperties.SetName(OffButton, Languages.FromPage(value)); }
 
     private void Entered(object sender, KeyboardFocusChangedEventArgs e) => ((AnywhereKey)DataContext).Choosing = Announce;
     private void Left(object sender, KeyboardFocusChangedEventArgs e) => ((AnywhereKey)DataContext).Choosing = null;

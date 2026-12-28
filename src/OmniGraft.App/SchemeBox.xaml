@@ -48,14 +48,14 @@
     <local:SettingLine x:Name="PageLine" local:Messages.SaysAgain="{Binding PageSaysAgain, Mode=OneWay}" Style="{StaticResource OnlyOwn}" Text="Your own back_ground" Control="{Binding ElementName=PageBox}" Words="color colour hex custom page" Note="{Binding OwnPageNote, Mode=OneWay}" NoteIsMessage="True">
       <WrapPanel MaxWidth="{Binding Room, ElementName=PageLine}">
         <Border Style="{StaticResource Square}" Background="{Binding OwnPageFill, Mode=OneWay}" />
-        <TextBox x:Name="PageBox" MinWidth="96" MaxLength="20" Margin="0,2,8,2" Text="{Binding OwnPage, UpdateSourceTrigger=LostFocus}" KeyDown="Typed" AutomationProperties.Name="Your own background, as a colour code" AutomationProperties.HelpText="{Binding OwnPageNote, Mode=OneWay}" />
+        <TextBox x:Name="PageBox" FlowDirection="LeftToRight" MinWidth="96" MaxLength="20" Margin="0,2,8,2" Text="{Binding OwnPage, UpdateSourceTrigger=LostFocus}" KeyDown="Typed" AutomationProperties.Name="Your own background, as a colour code" AutomationProperties.HelpText="{Binding OwnPageNote, Mode=OneWay}" />
         <Button x:Name="PageButton" Content="Choose…" Margin="0,2" Click="ChoosePage" AutomationProperties.Name="Choose your own background" />
       </WrapPanel>
     </local:SettingLine>
     <local:SettingLine x:Name="AccentLine" local:Messages.SaysAgain="{Binding AccentSaysAgain, Mode=OneWay}" Style="{StaticResource OnlyOwn}" Text="Your own acc_ent colour" Control="{Binding ElementName=AccentBox}" Words="color hex custom button link highlight" Note="{Binding OwnAccentNote, Mode=OneWay}" NoteIsMessage="True">
       <WrapPanel MaxWidth="{Binding Room, ElementName=AccentLine}">
         <Border Style="{StaticResource Square}" Background="{Binding OwnAccentFill, Mode=OneWay}" />
-        <TextBox x:Name="AccentBox" MinWidth="96" MaxLength="20" Margin="0,2,8,2" Text="{Binding OwnAccent, UpdateSourceTrigger=LostFocus}" KeyDown="Typed" AutomationProperties.Name="Your own accent colour, as a colour code" AutomationProperties.HelpText="{Binding OwnAccentNote, Mode=OneWay}" />
+        <TextBox x:Name="AccentBox" FlowDirection="LeftToRight" MinWidth="96" MaxLength="20" Margin="0,2,8,2" Text="{Binding OwnAccent, UpdateSourceTrigger=LostFocus}" KeyDown="Typed" AutomationProperties.Name="Your own accent colour, as a colour code" AutomationProperties.HelpText="{Binding OwnAccentNote, Mode=OneWay}" />
         <Button x:Name="AccentButton" Content="Choose…" Margin="0,2" Click="ChooseAccent" AutomationProperties.Name="Choose your own accent colour" />
       </WrapPanel>
     </local:SettingLine>

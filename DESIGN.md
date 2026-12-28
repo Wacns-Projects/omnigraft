@@ -179,6 +179,16 @@ A page takes one of these files. Some names, such as `Card`, `AppDot`, `Switch` 
 - A button that stands in the same place in every row does the same kind of thing in each. What stops or removes something is under **…**.
 - A colour never stands alone: a name, a word or a picture says the same.
 
+## Languages
+
+`docs/languages.md` has the whole of it. For every visible change:
+
+- A text in C# goes through `Phrase`, as a whole sentence. One in XAML needs nothing, except in a style or a template (`{local:Said …}`), or where one English word has two meanings (`local:Languages.About`). A new window or part calls `Languages.Dress(this)`.
+- Leave room: a text can be two fifths longer in another language. Let it wrap, and give no width in letters.
+- From right to left the window turns round as a whole, also the bars. Charts of time, rings, codes, paths and keys stay from left to right (`FlowDirection` in the part itself). A picture that points somewhere calls `Languages.TurnPicture`.
+- The choice of language is the first card in Settings > Look, and hidden while no language is ready. It is the only choice there that waits for the next start, and its note says so once something was chosen.
+- Look at an area that is translated in `languagelong` and `languageright` too.
+
 ## Charts
 
 - First the question, then the form. One number is a number, not a chart.

@@ -18,7 +18,7 @@ internal static class LimitDetail
         var used = Wording.Used(limit.Remaining);
         yield return new("Left and used", $"{Wording.Left(limit.Remaining)}, {char.ToLowerInvariant(used[0])}{used[1..]}");
         yield return new("Resets", limit.Resets is not { } resets ? Wording.NoReset(limit.Remaining)
-            : resets <= now ? "Now" : $"{Wording.Capital(Wording.When(resets, now))}, {Wording.ResetsIn(resets, now)["Resets ".Length..]}");
+            : resets <= now ? "Now" : $"{Wording.Capital(Wording.When(resets, now))}, {Wording.In(resets, now)}");
         if (Wording.Length(limit.Window) is { Length: > 0 } length) yield return new("Length", $"{length} from one reset to the next");
         if (limit.Covers is { Length: > 0 } covers) yield return new("Covers", limit.Extra ? $"Only {covers}" : covers);
         // Figures saved by an older version have no name, whatever the service said.

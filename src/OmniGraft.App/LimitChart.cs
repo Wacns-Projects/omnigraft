@@ -11,6 +11,9 @@ namespace OmniGraft.App;
 /// while there is a gap. The window says the same in words.</summary>
 internal sealed class LimitChart : FrameworkElement
 {
+    /// Time goes from left to right in every language.
+    public LimitChart() => FlowDirection = FlowDirection.LeftToRight;
+
     /// A limit that doesn't change is saved once an hour, at the next reading after that.
     public static readonly TimeSpan Gap = TimeSpan.FromHours(3);
     /// Resets closer together than this would become a grey area.

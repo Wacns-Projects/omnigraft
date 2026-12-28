@@ -20,15 +20,15 @@ internal static class Wallpaper
     {
         byte[] bytes;
         try { bytes = Read(file, LargestFile); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("The file can’t be opened. It may have been moved, or another program may be using it."); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException(Phrase.Of("The file can’t be opened. It may have been moved, or another program may be using it.")); }
         // Only these three, whatever the name says, as Windows can have readers of others that nobody has checked.
-        if (!IsKnown(bytes)) throw new GraftException("It is no PNG, JPEG or BMP picture. Save it as one of these first, for example with Paint.");
+        if (!IsKnown(bytes)) throw new GraftException(Phrase.Of("It is no PNG, JPEG or BMP picture. Save it as one of these first, for example with Paint."));
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
             // Its size is known before anything is unpacked, as a small file can hold a huge picture.
             var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None).Frames[0];
-            if ((long)frame.PixelWidth * frame.PixelHeight > MostPoints) throw new GraftException("The picture is too large. It can have up to 64 megapixels.");
+            if ((long)frame.PixelWidth * frame.PixelHeight > MostPoints) throw new GraftException(Phrase.Of("The picture is too large. It can have up to 64 megapixels."));
             var scale = Math.Min(1, Math.Max((double)Wide / frame.PixelWidth, (double)High / frame.PixelHeight));
             // A very long or high one is only as large as needed on its longer side.
             scale = Math.Min(scale, 4.0 * Wide / Math.Max(frame.PixelWidth, frame.PixelHeight));
@@ -55,8 +55,8 @@ internal static class Wallpaper
             new JpegBitmapEncoder { QualityLevel = 88, Frames = { BitmapFrame.Create(small) } }.Save(made);
             return made.ToArray();
         }
-        catch (Exception e) when (e is OutOfMemoryException or InsufficientMemoryException) { throw new GraftException("There isn’t enough memory for a picture this large. Make it smaller first."); }
-        catch (Exception e) when (IsOfPicture(e)) { throw new GraftException("The picture is damaged or of a kind that can’t be read."); }
+        catch (Exception e) when (e is OutOfMemoryException or InsufficientMemoryException) { throw new GraftException(Phrase.Of("There isn’t enough memory for a picture this large. Make it smaller first.")); }
+        catch (Exception e) when (IsOfPicture(e)) { throw new GraftException(Phrase.Of("The picture is damaged or of a kind that can’t be read.")); }
     }
 
     private static int Turn(BitmapFrame frame)
@@ -76,7 +76,7 @@ internal static class Wallpaper
         for (int count; (count = stream.Read(part)) > 0;)
         {
             read.Write(part, 0, count);
-            if (read.Length > longest) throw new GraftException("The file is too large. It can have up to 50 MB.");
+            if (read.Length > longest) throw new GraftException(Phrase.Of("The file is too large. It can have up to 50 MB."));
         }
         return read.ToArray();
     }

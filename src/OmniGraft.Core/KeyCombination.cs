@@ -11,8 +11,8 @@ public sealed record KeyCombination(bool Ctrl, bool Alt, bool Shift, int Key)
 
     /// Why it can't be a shortcut, or null. One key less, such as Ctrl+C, would take away what other programs need.
     public string? Problem =>
-        !Names.ContainsKey(Key) ? "This key can’t be used. Use a letter, a digit, an F key, an arrow, Space, Home, End, Insert, Page Up or Page Down."
-        : (Ctrl ? 1 : 0) + (Alt ? 1 : 0) + (Shift ? 1 : 0) < 2 ? "Hold two of Ctrl, Alt and Shift with the key." : null;
+        !Names.ContainsKey(Key) ? Phrase.Of("This key can’t be used. Use a letter, a digit, an F key, an arrow, Space, Home, End, Insert, Page Up or Page Down.")
+        : (Ctrl ? 1 : 0) + (Alt ? 1 : 0) + (Shift ? 1 : 0) < 2 ? Phrase.Of("Hold two of Ctrl, Alt and Shift with the key.") : null;
 
     /// What ToString wrote, or null.
     public static KeyCombination? Parse(string? text) => Read(text) is { Problem: null } read ? read : null;

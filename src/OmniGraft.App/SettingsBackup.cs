@@ -29,7 +29,7 @@ internal static partial class SettingsBackup
     /// In the order of the settings page, with its words.
     internal static readonly IReadOnlyList<Known> All =
     [
-        new("Theme", "Look", "Theme", LikeWindows), new("Scheme", "Look", "Colour scheme", v => MainModel.Schemes.First(s => s.Key.Equals(v)).Value),
+        new("Language", "Look", "Language", v => Languages.Choices.FirstOrDefault(l => l.Key.Equals(v))?.Value ?? $"{v}"), new("Theme", "Look", "Theme", LikeWindows), new("Scheme", "Look", "Colour scheme", v => MainModel.Schemes.First(s => s.Key.Equals(v)).Value),
         new("OwnPage", "Look", "Your own background", OwnColour), new("OwnAccent", "Look", "Your own accent colour", OwnColour), new("Accent", "Look", "Accent colour", LikeWindows), new("ClearColours", "Look", "Colours that are easier to tell apart"),
         new("WindowBack", "Look", "Window background", v => MainModel.WindowBacks.First(b => b.Key.Equals(v)).Value),
         new("Font", "Look", "Font", FontOf), new("LineSpace", "Look", "Line spacing"),

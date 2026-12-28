@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -66,6 +67,9 @@ internal sealed class SettingLine : ContentControl
     /// The control that the name belongs to. Only needed when the content is more than that control.
     public FrameworkElement? Control { get => (FrameworkElement?)GetValue(ControlProperty); set => SetValue(ControlProperty, value); }
 
+    /// Its name in English, by which the code finds it whatever the language is. Null while that is the one on screen.
+    internal string? English { get; set; }
+
     internal FrameworkElement? Named => Control ?? Content as System.Windows.Controls.Control;
 
     public override void OnApplyTemplate()
@@ -74,7 +78,7 @@ internal sealed class SettingLine : ContentControl
         words = GetTemplateChild("Words") as FrameworkElement;
         if (Info.Length > 0 && GetTemplateChild("InfoButton") is ToggleButton info)
         {
-            AutomationProperties.SetName(info, $"What does “{Text.Replace("_", "")}” mean?");
+            AutomationProperties.SetName(info, Phrase.Of($"What does “{Text.Replace("_", "")}” mean?"));
             info.Checked += (_, _) => MainWindow.Tell(info, Info);
         }
         Join();
@@ -150,7 +154,7 @@ internal sealed class CautionText : DockPanel
         var sign = new TextBlock { Text = "\uE7BA", FontFamily = new("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Margin = new(0, 2, 12, 0), VerticalAlignment = VerticalAlignment.Top };
         sign.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCautionBrush");
         AppFont.SetBeside(sign, 14);
-        AutomationProperties.SetName(sign, "Caution");
+        AutomationProperties.SetName(sign, Phrase.Of("Caution"));
         Children.Add(sign);
         Children.Add(words);
     }

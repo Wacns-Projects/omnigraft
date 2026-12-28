@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -6,7 +7,11 @@ namespace OmniGraft.App;
 /// A page can be hidden, which only takes it out of the menu, or turned off with its feature, and then it is nowhere.</summary>
 internal static class MenuPages
 {
-    public static string Label(Place page) => page == Place.Usage ? "Usage and cost" : page.ToString();
+    public static string Label(Place page) => page switch
+    {
+        Place.Accounts => Phrase.Of("Accounts"), Place.Usage => Phrase.Of("Usage and cost"), Place.Conversations => Phrase.Of("Conversations"),
+        Place.Agents => Phrase.Of("Agents"), Place.Subscriptions => Phrase.Of("Subscriptions"), _ => Phrase.Of("Settings"),
+    };
     public static string Icon(Place page) => page switch
     {
         Place.Accounts => "\uE716", Place.Usage => "\uE9D9", Place.Conversations => "\uE8BD", Place.Agents => "\uE99A", Place.Subscriptions => "\uE8C7", _ => "\uE713",

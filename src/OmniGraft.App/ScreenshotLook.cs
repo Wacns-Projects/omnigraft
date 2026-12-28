@@ -12,6 +12,10 @@ internal static class ScreenshotLook
     {
         foreach (var word in more)
             if (word == "clear") model.ClearColours = true;
+            // The choice of language, as it will be once some are ready.
+            else if (word == "languages") Languages.Ready = [.. Languages.Files];
+            // For the pictures of right to left, and of texts that are longer: "languageright", "languagelong", or that of a file, as in "languagear".
+            else if (word.StartsWith("language")) Languages.Use(word[8..] switch { "long" => MadeUpLanguages.Long, "right" => MadeUpLanguages.Right, var code => Languages.Read(code) });
             else if (word == "circles") model.Rings = true;
             else if (word is "12h" or "24h") model.Clock = word == "12h" ? ClockFormat.Hours12 : ClockFormat.Hours24;
             else if (word.StartsWith("numbers") && Enum.TryParse<NumberForm>(word[7..], true, out var form)) model.NumberForm = form;

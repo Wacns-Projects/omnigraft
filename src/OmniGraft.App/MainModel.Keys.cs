@@ -12,16 +12,21 @@ internal sealed partial class MainModel
     public bool WindowOnTop { get => Settings.WindowOnTop; set => Choose(() => Settings.WindowOnTop = value); }
     public bool OutOfTaskbar { get => Settings.OutOfTaskbar; set => Choose(() => Settings.OutOfTaskbar = value); }
 
-    public string PaletteNote => Keys.Text(KeyAction.Palette) is { Length: > 0 } key ? $"See every key and choose others. {key} finds every page, setting, account and action by typing." : "See every key and choose others";
+    public string PaletteNote => Keys.Text(KeyAction.Palette) is { Length: > 0 } key ? Phrase.Of($"See every key and choose others. {key} finds every page, setting, account and action by typing.") : Phrase.Of("See every key and choose others");
     public string NamesNote => NamesNoteWith(ShowsTrayIcon && TrayMenu.Has(Settings, TrayItem.Names));
-    private string NamesNoteWith(bool inMenu) => "For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out. "
-        + (Keys.Text(KeyAction.Names) is { Length: > 0 } key ? $"{key} in this window{(inMenu ? ", or the menu of the icon by the clock," : "")} hides names and goes back to what you had. "
-            : inMenu ? "The menu of the icon by the clock hides names and goes back to what you had. " : "")
-        + "What a conversation says and what an agent asks stay readable. So do files you save, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.";
+    private string NamesNoteWith(bool inMenu) => Phrase.Of("For sharing your screen: with names hidden, accounts have names such as “Claude 2”, and tags and notes are left out.") + " "
+        + ((Keys.Text(KeyAction.Names), inMenu) switch
+        {
+            ({ Length: > 0 } key, true) => Phrase.Of($"{key} in this window, or the menu of the icon by the clock, hides names and goes back to what you had.") + " ",
+            ({ Length: > 0 } key, _) => Phrase.Of($"{key} in this window hides names and goes back to what you had.") + " ",
+            (_, true) => Phrase.Of("The menu of the icon by the clock hides names and goes back to what you had.") + " ",
+            _ => "",
+        })
+        + Phrase.Of("What a conversation says and what an agent asks stay readable. So do files you save, omnigraft on the command line, and the apps’ own windows, shortcuts and taskbar buttons.");
 
     /// The key isn't torn apart at the end of a line.
-    public string CopyNote => "Messages and errors can be copied. Right-click one"
-        + (Keys.Text(KeyAction.CopyMessage) is { Length: > 0 } key ? $", or press {key.Replace("+", "\u2060+\u2060")} for the newest one and again for the next." : ".");
+    public string CopyNote => Keys.Text(KeyAction.CopyMessage) is { Length: > 0 } key
+        ? Phrase.Of($"Messages and errors can be copied. Right-click one, or press {key.Replace("+", "\u2060+\u2060")} for the newest one and again for the next.") : Phrase.Of("Messages and errors can be copied. Right-click one.");
 
     private void StartKeys()
     {
@@ -47,8 +52,8 @@ internal sealed partial class MainModel
     private string? Whose(KeyCombination key, AnywhereKey? but)
     {
         var name = key.ToString();
-        return new AnywhereKey[] { UsageKey, OpenKey }.FirstOrDefault(k => k != but && k.IsOn && k.Text == name) is { } its ? $"{key} is {its.Name}."
-            : Dictation.Works && Dictation.Key == name ? $"{key} is your key for dictation." : null;
+        return new AnywhereKey[] { UsageKey, OpenKey }.FirstOrDefault(k => k != but && k.IsOn && k.Text == name) is { } its ? Phrase.Of($"{key} is {its.Name}.")
+            : Dictation.Works && Dictation.Key == name ? Phrase.Of($"{key} is your key for dictation.") : null;
     }
 
     /// A key is being pressed in a box now, so it does nothing else.
@@ -59,7 +64,7 @@ internal sealed partial class MainModel
     {
         // Pressed in its own box, it is being tried.
         if (its.Choosing is null && KeyCombination.Parse(its.Text) is { } key && (UsageKey.Take(key) || OpenKey.Take(key))) return;
-        if (Keys.Choosing is { } tell) tell($"{its.Text} is {its.Name}.");
+        if (Keys.Choosing is { } tell) tell(Phrase.Of($"{its.Text} is {its.Name}."));
         else act();
     }
 
@@ -67,7 +72,7 @@ internal sealed partial class MainModel
     {
         if (UsageKey.IsDictationKey(name) || OpenKey.IsDictationKey(name)) return true;
         if (Keys.Choosing is not { } tell) return false;
-        tell($"{name} is your key for dictation.");
+        tell(Phrase.Of($"{name} is your key for dictation."));
         return true;
     }
 }

@@ -1,10 +1,12 @@
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 /// <summary>The person's choice of pages in the menu.</summary>
 internal sealed partial class MainModel
 {
-    public string PagesNote => "The menu has them in this order. You can also drag them there"
-        + (Keys.Text(KeyAction.Palette) is { Length: > 0 } key ? $". {key} still opens a hidden page." : ", or use Alt+Up and Alt+Down.");
+    public string PagesNote => Keys.Text(KeyAction.Palette) is { Length: > 0 } key ? Phrase.Of($"The menu has them in this order. You can also drag them there. {key} still opens a hidden page.")
+        : Phrase.Of("The menu has them in this order. You can also drag them there, or use Alt+Up and Alt+Down.");
 
     /// Which key opens a page while it is hidden: its own, when the person chose one, or that of the palette. "" for none.
     public string OpensHidden(Place page)

@@ -338,7 +338,7 @@ internal sealed partial class TokensModel : Observable
     public IReadOnlyList<PlanLine> Plans { get; private set; } = [];
     public string PlansScale => Plans.All(p => p.Times is null) ? "" : "The plan price, 100%. A bar going past it means the same use would cost more through the API than your plan."
         + (Plans.Any(p => p.Times > p.Scale) ? $" A bar with an arrow goes on past {PlanValue.Most * 100:0}%." : "");
-    public MarkKey? PlansMark => PlansScale.Length > 0 ? new(PlansScale) : null;
+    public MarkKey? PlansMark => PlansScale is { Length: > 0 } its ? new(its, char.ToLowerInvariant(its[0]) + its[1..]) : null;
     /// Which accounts were used without a price to compare with, or why the list of subscriptions can't be read.
     public string PlansNote { get; private set; } = "";
     public bool HasPlans => IsOn && (Plans.Count > 0 || PlansNote.Length > 0);

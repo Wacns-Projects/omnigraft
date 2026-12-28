@@ -104,7 +104,7 @@ internal static class Listing
         if (current.Count < 2) return "";
         var parts = current.SelectMany(r => r.Chosen).GroupBy(l => l.Label).Where(g => g.Count() > 1).Take(3)
             .Select(g => (g.Key, Left: g.Average(l => Math.Clamp(l.Limit.Remaining, 0, 100))))
-            .Select(g => $"{Wording.Capital(g.Key)} {(settings.ShowUsed ? Wording.Used(g.Left) : Wording.Left(g.Left)).ToLowerInvariant()}").ToList();
+            .Select(g => $"{Wording.Capital(g.Key)} {Wording.Within(g.Left, settings.ShowUsed)}").ToList();
         if (parts.Count == 0) return "";
         var low = current.Count(r => r.Standing is Standing.Low or Standing.UsedUp);
         var unsure = current.Any(r => SameAccount.MayBeAnothers(r, current, rows));

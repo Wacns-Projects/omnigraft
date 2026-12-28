@@ -623,6 +623,12 @@ All of this is under **Settings > Look**, counts at once in every window, and is
 - **Font** offers the original, a few that suit most people, and the others on this PC that have all letters and numbers. Symbols, very wide fonts and damaged ones are left out. A font with wider letters is made a little smaller, so that what fitted still fits. If the font is removed from the PC, or a backup brings one that isn't there, the original is used until it is. The line of the setting says so. Code, icons and the picture of your usage to share keep their own font, and so does the menu of the icon by the clock, which Windows draws.
 - **Line spacing** is normal, wide (20% more) or extra wide (40% more). Lines are equally high in every font. **Put both back** returns font and spacing to the original.
 
+### Languages
+
+OmniGraft is in English. It can already show texts in another language and from right to left, but offers none until enough is translated.
+A language is a file of texts inside the app that can't run anything, and a text that is missing in it is shown in English. The choice will stand first under **Settings > Look** and is kept as `Language` in `settings.json`.
+[languages.md](languages.md) has how to translate, how to try a file with the demo, and what is left to do.
+
 ### Copying a message
 
 Messages and errors in a window, such as why something failed, can be copied: right-click one, or press **Ctrl+Shift+C**, or the key you chose instead, for the newest one and again for the next. The newest is the last answer to something you did or the last new error, as long as it still stands there. What OmniGraft looks up by itself without a problem doesn't count. After two minutes, or when there is a new message, the key begins at the newest again. A right click on the line of an account or a conversation opens its own menu instead, so use the key there. In the list of past notifications, a title and what stands under it are copied together.

@@ -155,6 +155,8 @@ internal sealed partial class Settings
     public WindowBack WindowBack { get; set; }
     /// Colours of limits and charts that more people can tell apart.
     public bool ClearColours { get; set; }
+    /// The language of the windows, such as "ar". "" is that of Windows, and "en" English. It holds from the next start.
+    public string Language { get; set; } = "";
     public ClockFormat Clock { get; set; }
     /// MainModel.NumberForm reads it, as a later version can have more of them.
     public NumberForm NumberForm { get; set; }

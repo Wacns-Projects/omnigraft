@@ -29,6 +29,8 @@ internal sealed record Options
     /// What to draw instead of the main window.
     public string? View { get; init; }
     public double? TextScale { get; init; }
+    /// For somebody who translates: "ar", or a file with a language.
+    public string? Language { get; init; }
     /// How large the window is in a picture.
     public System.Windows.Size? Size { get; init; }
     public (Provider Provider, string Name)? Open { get; init; }
@@ -70,6 +72,7 @@ internal sealed record Options
                 "--scene" => options with { Scene = DemoScenes.Of(Next(DemoScenes.Names)) ?? throw new GraftException($"--scene needs {DemoScenes.Names}.") },
                 "--view" => options with { View = Next(ViewNames) },
                 "--text-scale" => options with { TextScale = Percent(Next("a percentage from 100 to 225")) },
+                "--language" => options with { Language = Next("a language such as ar, or a file ending in .json") },
                 "--size" => options with { Size = SizeIn(Next("a width and a height, such as 860x700")) },
                 "--open" => options with { Open = (Providers.Parse(Next("an app and an account name")), Next("an account name")) },
                 "--link" => options with { Link = ChatLink.Parse(Next("a link")) ?? throw new GraftException("This isn’t a link to a conversation that OmniGraft knows.") },
@@ -79,8 +82,8 @@ internal sealed record Options
         if (options.Theme is not (null or "light" or "dark")) throw new GraftException("--theme needs light or dark.");
         if (options.View is not null && !Views.Contains(options.View.Split('+')[0]) || options.View is not null && options.Screenshot is null)
             throw new GraftException($"--view needs {ViewNames}, and --screenshot.");
-        if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && (options.TextScale is not null || options.Size is not null))
-            throw new GraftException("--screenshot, --theme, --text-scale and --size only work together with --demo.");
+        if (!options.Demo && (options.Screenshot ?? options.Theme) is not null || !options.Demo && (options.TextScale is not null || options.Size is not null || options.Language is not null))
+            throw new GraftException("--screenshot, --theme, --text-scale, --size and --language only work together with --demo.");
         if (options.Scene is not null && (!options.Demo || options.View is not null)) throw new GraftException("--scene only works together with --demo, and not with --view.");
         if (options.Open is not null && (options.Demo || options.Background))
             throw new GraftException("--open can't be combined with other options.");

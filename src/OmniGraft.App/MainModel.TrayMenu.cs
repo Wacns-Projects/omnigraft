@@ -1,3 +1,5 @@
+using OmniGraft.Core;
+
 namespace OmniGraft.App;
 
 /// <summary>The person's choice of what the menu of the icon by the clock has.</summary>
@@ -22,5 +24,5 @@ internal sealed partial class MainModel
     /// Without a key for the palette, nothing else would bring the keyboard to the rings.
     public bool TrayHasRings => ShowsTrayIcon && GoToRings is not null && (TrayMenu.Has(Settings, TrayItem.Mini) || Keys.Text(KeyAction.Palette).Length == 0);
 
-    public string MiniNote => ShowsTrayIcon && TrayMenu.Has(Settings, TrayItem.Mini) ? "Also in the menu of the icon by the clock" : "";
+    public string MiniNote => ShowsTrayIcon && TrayMenu.Has(Settings, TrayItem.Mini) ? Phrase.Of("Also in the menu of the icon by the clock") : "";
 }

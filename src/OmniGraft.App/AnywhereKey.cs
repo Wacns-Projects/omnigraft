@@ -19,7 +19,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
     /// Reads State out. Set while the box for the combination has the keyboard.
     public Action? Choosing { get; set; }
 
-    public string Text => IsOn ? Saved : "None";
+    public string Text => IsOn ? Saved : Phrase.Of("None");
     public bool IsOn => Saved.Length > 0;
     /// Windows has it, and no other program does.
     public bool Works => IsOn && works;
@@ -40,7 +40,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
         if (works || KeyCombination.Parse(Saved) is not { } key) return;
         var problem = take(key);
         works = problem is null;
-        var state = works ? On : $"{key} doesn’t work now. {problem} OmniGraft keeps trying.";
+        var state = works ? On : Phrase.Of($"{key} doesn’t work now. {problem} OmniGraft keeps trying.");
         if (state != State) State = state;
     }
 
@@ -49,7 +49,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
         if (works && key.ToString() == Saved) { State = On; return; }
         if ((key.Problem ?? IsUsed(key) ?? take(key)) is { } problem)
         {
-            Refuse(problem + (key.Problem is null ? " Press another combination." : "") + (works ? $" {Saved} still works." : ""));
+            Refuse(problem + (key.Problem is null ? " " + Phrase.Of("Press another combination.") : "") + (works ? " " + Phrase.Of($"{Saved} still works.") : ""));
             return;
         }
         (Saved, works) = (key.ToString(), true);
@@ -70,7 +70,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
     public bool IsDictationKey(string name)
     {
         if (Choosing is not { } tell) return false;
-        Refuse($"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key." + (works ? $" {Saved} still works." : ""));
+        Refuse(Phrase.Of($"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key.") + (works ? " " + Phrase.Of($"{Saved} still works.") : ""));
         tell();
         return true;
     }
@@ -87,7 +87,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
 /// <summary>The one that shows OmniGraft's window, and hides it when it is in front.</summary>
 internal sealed class OpenKey(Settings settings, Action save) : AnywhereKey(() => settings.OpenKey, key => settings.OpenKey = key, save)
 {
-    public override string Name => "your shortcut key to show OmniGraft";
-    protected override string Off => "Off. Click the box and press a key with two of Ctrl, Alt and Shift. From any program, it then shows this window, and hides it when it is in front.";
-    protected override string On => $"{Text} shows this window from any program, and hides it when it is in front. A program that uses it only in its own window doesn’t get it any more.";
+    public override string Name => Phrase.Of("your shortcut key to show OmniGraft");
+    protected override string Off => Phrase.Of("Off. Click the box and press a key with two of Ctrl, Alt and Shift. From any program, it then shows this window, and hides it when it is in front.");
+    protected override string On => Phrase.Of($"{Text} shows this window from any program, and hides it when it is in front. A program that uses it only in its own window doesn’t get it any more.");
 }

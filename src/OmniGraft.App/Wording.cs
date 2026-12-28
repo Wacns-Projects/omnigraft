@@ -6,8 +6,12 @@ namespace OmniGraft.App;
 /// <summary>Text shown to the person that depends on numbers or times.</summary>
 internal static class Wording
 {
-    public static string Left(double remaining) => remaining <= 0 ? "None left" : $"{Figure(remaining, false)} left";
-    public static string Used(double remaining) => remaining <= 0 ? "All used" : $"{Figure(remaining, true)} used";
+    public static string Left(double remaining) => remaining <= 0 ? Phrase.Of("None left") : Phrase.Of($"{Figure(remaining, false)} left");
+    public static string Used(double remaining) => remaining <= 0 ? Phrase.Of("All used") : Phrase.Of($"{Figure(remaining, true)} used");
+
+    /// The same as a part of a sentence. Another language can need other words or letters there.
+    public static string Within(double remaining, bool used) => remaining <= 0 ? (used ? Phrase.Of("all used", "inside a sentence") : Phrase.Of("none left", "inside a sentence"))
+        : used ? Phrase.Of($"{Figure(remaining, true)} used", "inside a sentence") : Phrase.Of($"{Figure(remaining, false)} left", "inside a sentence");
 
     /// What is left is rounded down and what is used up, so that a limit never looks better than it is, and "none" is only said when it is so.
     public static string Figure(double remaining, bool used) => remaining switch
@@ -18,20 +22,30 @@ internal static class Wording
     };
 
     public static string Resets(DateTimeOffset? resets, DateTimeOffset now, CultureInfo? culture = null) =>
-        resets is not { } at ? "" : at <= now ? "Resets now" : "Resets " + When(at, now, culture);
+        resets is not { } at ? "" : at <= now ? Phrase.Of("Resets now") : Phrase.Of($"Resets {When(at, now, culture)}");
 
     /// Nothing or a zero would look like an answer. A window that nobody has used yet hasn't started.
-    public static string NoReset(double remaining) => remaining >= 100 ? "Starts when used" : "Reset time unknown";
+    public static string NoReset(double remaining) => remaining >= 100 ? Phrase.Of("Starts when used") : Phrase.Of("Reset time unknown");
 
     public static string ResetsIn(DateTimeOffset? resets, DateTimeOffset now)
     {
         if (resets is not { } at) return "";
         var left = at - now;
-        return left <= TimeSpan.Zero ? "Resets now"
-            : left < TimeSpan.FromMinutes(1) ? "Resets in under a minute"
-            : left < TimeSpan.FromHours(1) ? $"Resets in {left.Minutes} min"
-            : left < TimeSpan.FromDays(1) ? $"Resets in {left.Hours} h {left.Minutes} min"
-            : $"Resets in {left.Days} d {left.Hours} h";
+        return left <= TimeSpan.Zero ? Phrase.Of("Resets now")
+            : left < TimeSpan.FromMinutes(1) ? Phrase.Of("Resets in under a minute")
+            : left < TimeSpan.FromHours(1) ? Phrase.Of($"Resets in {left.Minutes} min")
+            : left < TimeSpan.FromDays(1) ? Phrase.Of($"Resets in {left.Hours} h {left.Minutes} min")
+            : Phrase.Of($"Resets in {left.Days} d {left.Hours} h");
+    }
+
+    /// How long it still is until then, for a sentence or a list.
+    public static string In(DateTimeOffset at, DateTimeOffset now)
+    {
+        var left = at - now;
+        return left < TimeSpan.FromMinutes(1) ? Phrase.Of("in under a minute")
+            : left < TimeSpan.FromHours(1) ? Phrase.Of($"in {left.Minutes} min")
+            : left < TimeSpan.FromDays(1) ? Phrase.Of($"in {left.Hours} h {left.Minutes} min")
+            : Phrase.Of($"in {left.Days} d {left.Hours} h");
     }
 
     public static string Version(ClaudeVersions? claude) => claude is null ? ""
@@ -77,7 +91,7 @@ internal static class Wording
         return (at.Date - now.Date).Days switch
         {
             0 => time,
-            1 => $"tomorrow {time}",
+            1 => Phrase.Of($"tomorrow {time}"),
             // A weekday a full week away would read as today.
             < 7 => $"{at.ToString("ddd", culture)} {time}",
             _ => at.ToString("M", culture),
@@ -123,7 +137,7 @@ internal static class Wording
         return (now.Date - time.Date).Days switch
         {
             0 => clock,
-            1 => $"yesterday {clock}",
+            1 => Phrase.Of($"yesterday {clock}"),
             _ => $"{time.ToString("M", culture)} {clock}",
         };
     }

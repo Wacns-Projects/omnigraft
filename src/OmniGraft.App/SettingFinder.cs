@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -8,6 +9,8 @@ namespace OmniGraft.App;
 internal sealed record FoundSetting(SettingCategory Category, string Heading, SettingLine Line, object? Item)
 {
     public string Name { get; } = System.Text.RegularExpressions.Regex.Replace(Line.Text, "_(.)", "$1");
+    /// For the code, which knows it by its English name.
+    public string Key => Line.English ?? Name;
     public string Place => Heading.Length > 0 ? $"{Category.Title} › {Heading}" : Category.Title;
 }
 
@@ -43,17 +46,17 @@ internal static class SettingFinder
         foreach (var word in typed)
         {
             if (TypedWords.With(word, [setting.Name, setting.Place]) is not null) continue;
-            if (TypedWords.With(word, choices) is { } choice) return $"With the choice “{choice}”";
+            if (TypedWords.With(word, choices) is { } choice) return Phrase.Of($"With the choice “{choice}”");
             // A note can be long, and only one of its sentences is the reason.
             if (TypedWords.With(word, new[] { line.Note, line.Info, cardNote }.SelectMany(n => System.Text.RegularExpressions.Regex.Split(n, @"(?<=[.!?])\s+"))) is { } sentence) return sentence;
-            if (TypedWords.With(word, buttons) is { } button) return $"With the button “{button}”";
+            if (TypedWords.With(word, buttons) is { } button) return Phrase.Of($"With the button “{button}”");
             if (TypedWords.With(word, line.Words.Split(' ')) is { } other) return Other(other);
         }
         return "";
     }
 
     /// For a word that stands nowhere on screen.
-    public static string Other(string word) => $"Has to do with “{word}”";
+    public static string Other(string word) => Phrase.Of($"Has to do with “{word}”");
 
     private static IEnumerable<(SettingCard? Card, SettingLine Line, object? Item)> Lines(DependencyObject part, SettingCard? card)
     {

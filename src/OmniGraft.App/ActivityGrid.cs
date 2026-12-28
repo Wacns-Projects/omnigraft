@@ -52,7 +52,8 @@ internal sealed class ActivityGrid : FrameworkElement
     private static DependencyProperty Part<T>(string name) => DependencyProperty.Register(name, typeof(T), typeof(ActivityGrid),
         new FrameworkPropertyMetadata(default(T), FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public ActivityGrid() => Focusable = true;
+    /// Time goes from left to right in every language.
+    public ActivityGrid() => (Focusable, FlowDirection) = (true, FlowDirection.LeftToRight);
 
     public IReadOnlyList<ActivityDay>? Days { get => (IReadOnlyList<ActivityDay>?)GetValue(DaysProperty); set => SetValue(DaysProperty, value); }
     public ActivityDay? Chosen { get => (ActivityDay?)GetValue(ChosenProperty); private set => SetValue(ChosenProperty, value); }

@@ -38,7 +38,7 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
 
     /// Inside a ring there is only room for the number.
     public string Short => Wording.Figure(Remaining, ShowsUsed);
-    public string Caption => $"{Name} {(ShowsUsed ? "used" : "left")}";
+    public string Caption => ShowsUsed ? Phrase.Of($"{Name} used", "a limit") : Phrase.Of($"{Name} left", "a limit");
     public bool ShowsUsed { get; private init; }
     public bool IsExtra { get; private init; }
     /// The person keeps it at the top.
@@ -52,11 +52,11 @@ internal sealed record LimitRow(string Name, double Bar, string Left, string Res
 
     /// What a screen reader calls the item in the list.
     public override string ToString() => Spoken;
-    public string LeftText => IsLow ? "Low: " + Left : Left;
-    public string Spoken => string.Join(", ", new[] { Name + " limit", LeftText, Resets }.Where(t => t.Length > 0));
+    public string LeftText => IsLow ? Phrase.Of($"Low: {Left}") : Left;
+    public string Spoken => string.Join(Phrase.Comma, new[] { Phrase.Of($"{Name} limit"), LeftText, Resets }.Where(t => t.Length > 0));
     /// For a bar that has the mark.
     public string SpokenWithMark => Spoken + SpokenMark;
-    public string SpokenMark => ShowsPace ? $", {char.ToLowerInvariant(EvenUse[0])}{EvenUse[1..]}" : "";
+    public string SpokenMark => ShowsPace ? $"{Phrase.Comma}{char.ToLowerInvariant(EvenUse[0])}{EvenUse[1..]}" : "";
 }
 
 internal sealed partial class AccountRow(Account account, bool installed) : Observable

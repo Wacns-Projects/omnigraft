@@ -6,7 +6,11 @@ namespace OmniGraft.App;
 /// <summary>How the panel by the clock is grouped, how large it is, and what the menu of the icon has.</summary>
 internal partial class PanelBox : UserControl
 {
-    public PanelBox() => InitializeComponent();
+    public PanelBox()
+    {
+        InitializeComponent();
+        Languages.Dress(this);
+    }
 
     /// What the choice leads to stands in the note, which a screen reader would only read at the next visit.
     private void GroupingChosen(object sender, SelectionChangedEventArgs e)

@@ -290,7 +290,7 @@ internal static class Messages
     private static void CopyOne(TextBlock text)
     {
         // It may be pasted where others read it. On screen it stays whole, as the person needs to know which file it is.
-        var (words, said) = (HiddenNames.Copied(ProfilePaths.Hide((GetCopies(text) is { Length: > 0 } whole ? whole : Words(text)).Trim(), Profile)), "");
+        var (words, said) = (HiddenNames.Copied(ProfilePaths.Hide(Phrase.Bare(GetCopies(text) is { Length: > 0 } whole ? whole : Words(text)).Trim(), Profile)), "");
         try { Copy(words); said = "Copied"; }
         catch (ExternalException) { said = "Another program is using the clipboard. Try again."; }
         if (answer is not null) answer.IsOpen = false;

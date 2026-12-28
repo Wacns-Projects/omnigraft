@@ -74,7 +74,7 @@ internal sealed partial class MainModel
     /// All of one group that came back at once, in one notification.
     private HeldNotice UsableAgain(AccountRow row, AccountRow listed, IReadOnlyList<(Limit Limit, string Label)> back)
     {
-        var its = string.Concat(back.Select(l => $" {Wording.Capital(l.Label)} limit, {Wording.Left(l.Limit.Remaining).ToLowerInvariant()}."));
+        var its = string.Concat(back.Select(l => $" {Wording.Capital(l.Label)} limit, {Wording.Within(l.Limit.Remaining, false)}."));
         var without = string.Concat(OwnChosen(row).Where(l => l.Limit.Remaining <= 0).Select(l => $" The {Inside(l.Label)} limit is still used up."));
         // With another group of models, the account could be used all along.
         var what = back[0].Limit.Covers is null ? "account can be used again" : "limit is back";

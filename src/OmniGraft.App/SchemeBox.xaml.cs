@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -28,14 +29,15 @@ internal partial class SchemeBox : UserControl
     public SchemeBox()
     {
         InitializeComponent();
+        Languages.Dress(this);
         var owner = () => Window.GetWindow(this);
         AskColour = now =>
         {
             using var dialog = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(now.R, now.G, now.B) };
             return dialog.ShowDialog(new Above(new WindowInteropHelper(owner()).Handle)) == System.Windows.Forms.DialogResult.OK ? Color.FromRgb(dialog.Color.R, dialog.Color.G, dialog.Color.B) : null;
         };
-        AskWhere = () => new Microsoft.Win32.SaveFileDialog { Title = "Save a theme file", Filter = ThemeFile.Filter, DefaultExt = ThemeFile.Ending, FileName = "My colours" } is var dialog && dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
-        AskForFile = () => new Microsoft.Win32.OpenFileDialog { Title = "Open a theme file", Filter = ThemeFile.Filter } is var dialog && dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
+        AskWhere = () => new Microsoft.Win32.SaveFileDialog { Title = Phrase.Of("Save a theme file"), Filter = ThemeFile.Filter, DefaultExt = ThemeFile.Ending, FileName = Phrase.Of("My colours") } is var dialog && dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
+        AskForFile = () => new Microsoft.Win32.OpenFileDialog { Title = Phrase.Of("Open a theme file"), Filter = ThemeFile.Filter } is var dialog && dialog.ShowDialog(owner()) == true ? dialog.FileName : null;
         SetResourceReference(InkProperty, "TextFillColorPrimaryBrush");
         ModelFollower.Follow(this, model => model.PropertyChanged += Changed, model => model.PropertyChanged -= Changed, ShowSchemes);
     }

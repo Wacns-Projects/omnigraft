@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Microsoft.Win32;
+using OmniGraft.Core;
 
 namespace OmniGraft.App;
 
@@ -110,8 +111,8 @@ internal static class WindowPaint
     public static string WhyNot() => WhyNot(IsAllowed(), GetSystemPowerStatus(out var now) && now.Saver == 1, GetSystemMetrics(RemoteSession) != 0, Environment.OSVersion.Version.Build);
     internal static string WhyNot(bool isAllowed, bool isSaving, bool isRemote, int build) =>
         // From then on, Windows has what WPF asks it for. Before, black would be behind the window.
-        build < 22621 ? "This version of Windows lets nothing shine through, so windows have one colour." : !isAllowed ? "Transparency effects are off in Windows, under Settings > Personalisation > Colours, so windows have one colour." : isSaving ? "The battery saver is on, so windows have one colour until it is off."
-        : isRemote ? "Over Remote Desktop, windows have one colour." : "";
+        build < 22621 ? Phrase.Of("This version of Windows lets nothing shine through, so windows have one colour.") : !isAllowed ? Phrase.Of("Transparency effects are off in Windows, under Settings > Personalisation > Colours, so windows have one colour.") : isSaving ? Phrase.Of("The battery saver is on, so windows have one colour until it is off.")
+        : isRemote ? Phrase.Of("Over Remote Desktop, windows have one colour.") : "";
 
     private static bool IsAllowed()
     {

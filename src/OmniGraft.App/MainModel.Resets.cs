@@ -84,7 +84,7 @@ internal sealed partial class MainModel
         return [.. ResetRows().SelectMany(row => row.All.SelectMany(mark => mark.What.Plan is not { } id ? [Entry(row, mark)]
             : ComingResets.Of(plans[id], Today, Today.AddYears(1)).DefaultIfEmpty(mark.What).Select(r => Entry(row, PlanMark(plans[id], r)))))];
 
-        CalendarEntry Entry(ResetRow row, ResetMark mark) => new(CalendarFile.IdOf(Settings.CalendarId, [.. mark.Id]), row.HasApp ? $"{row.Name}: {mark.Title}" : mark.Title, About(row, mark), mark.Day, mark.What.At);
+        CalendarEntry Entry(ResetRow row, ResetMark mark) => new(CalendarFile.IdOf(Settings.CalendarId, [.. mark.Id]), Phrase.Bare(row.HasApp ? $"{row.Name}: {mark.Title}" : mark.Title), Phrase.Bare(About(row, mark)), mark.Day, mark.What.At);
         // Whoever reads it does so on another day, so it says nothing like “tomorrow”.
         string About(ResetRow row, ResetMark mark)
         {

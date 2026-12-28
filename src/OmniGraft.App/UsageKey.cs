@@ -8,10 +8,9 @@ namespace OmniGraft.App;
 /// <summary>The key combination that shows usage from any program.</summary>
 internal sealed class UsageKey(Settings settings, Action save) : AnywhereKey(() => settings.UsageKey, key => settings.UsageKey = key, save)
 {
-    public override string Name => "your shortcut key for usage";
-    protected override string Off => "Off. Click the box and press a combination. From any program, it then shows the limits by the clock, and puts them away again. "
-        + "Two of Ctrl, Alt and Shift are needed, so that ordinary keys such as Ctrl+C stay free. A combination that a program uses only in its own window, such as Ctrl+Shift+T, no longer works there.";
-    protected override string On => $"{Text} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more.";
+    public override string Name => Phrase.Of("your shortcut key for usage");
+    protected override string Off => Phrase.Of("Off. Click the box and press a combination. From any program, it then shows the limits by the clock, and puts them away again. Two of Ctrl, Alt and Shift are needed, so that ordinary keys such as Ctrl+C stay free. A combination that a program uses only in its own window, such as Ctrl+Shift+T, no longer works there.");
+    protected override string On => Phrase.Of($"{Text} shows the limits by the clock from any program, and puts them away again. A program that uses it only in its own window doesn’t get it any more.");
 }
 
 /// <summary>Has Windows tell when the combination is pressed. No other key is seen.</summary>
@@ -42,10 +41,10 @@ internal sealed class HotKey : IDisposable
     {
         if (key is not null)
         {
-            if (Typed(key) is { } sign) return $"On your keyboard, {key} types “{sign}”.";
+            if (Typed(key) is { } sign) return Phrase.Of($"On your keyboard, {key} types “{sign}”.");
             const uint alt = 1, ctrl = 2, shift = 4, once = 0x4000;
             if (!RegisterHotKey(window.Handle, id + 1, (key.Alt ? alt : 0) | (key.Ctrl ? ctrl : 0) | (key.Shift ? shift : 0) | once, (uint)key.Key))
-                return Marshal.GetLastWin32Error() is var error && error == InUse ? $"Another program already uses {key}." : $"Windows didn’t accept {key}: {new Win32Exception(error).Message}";
+                return Marshal.GetLastWin32Error() is var error && error == InUse ? Phrase.Of($"Another program already uses {key}.") : Phrase.Of($"Windows didn’t accept {key}: {new Win32Exception(error).Message}");
         }
         if (held) UnregisterHotKey(window.Handle, id);
         if (held = key is not null) id++;

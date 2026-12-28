@@ -90,11 +90,11 @@ internal static class EdgePlace
     public static IReadOnlyList<Choice<ScreenSpot?>> Choices(IReadOnlyList<ScreenNow> screens)
     {
         var others = screens.Skip(1).OrderBy(s => s.Whole.Left).ThenBy(s => s.Whole.Top).ToList();
-        return [new(null, "The main screen"), .. others.Select((s, i) => new Choice<ScreenSpot?>(SpotOf(s), $"{(others.Count == 1 ? "Other screen" : $"Screen {i + 2}")}, {Side(s.Whole, screens[0].Whole)}, {s.Whole.Width} × {s.Whole.Height}"))];
+        return [new(null, Phrase.Of("The main screen")), .. others.Select((s, i) => new Choice<ScreenSpot?>(SpotOf(s), string.Join(Phrase.Comma, others.Count == 1 ? Phrase.Of("Other screen") : Phrase.Of($"Screen {i + 2}"), Side(s.Whole, screens[0].Whole), Phrase.Of($"{s.Whole.Width} × {s.Whole.Height}"))))];
     }
 
     /// Seen from the main screen, as two of the same size can't be told apart otherwise.
-    private static string Side(ScreenBox its, ScreenBox main) => its.Left >= main.Right ? "right" : its.Right <= main.Left ? "left" : its.Top >= main.Bottom ? "below" : "above";
+    private static string Side(ScreenBox its, ScreenBox main) => its.Left >= main.Right ? Phrase.Of("right", "a screen") : its.Right <= main.Left ? Phrase.Of("left", "a screen") : its.Top >= main.Bottom ? Phrase.Of("below", "a screen") : Phrase.Of("above", "a screen");
 
     public static ScreenSpot SpotOf(ScreenNow screen) => new(screen.Whole.Left + screen.Whole.Width / 2, screen.Whole.Top + screen.Whole.Height / 2) { Id = screen.Id.Length > 0 ? screen.Id : null };
 }

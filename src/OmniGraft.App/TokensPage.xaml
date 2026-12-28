@@ -386,14 +386,15 @@
                     </DockPanel>
                     <!-- It is the value of the line below it. -->
                     <TextBlock x:Name="HighestText" Text="{Binding Highest}" Style="{StaticResource Quiet}" Margin="0,0,0,3" />
-                    <Border BorderThickness="0,1,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+                    <!-- Time goes from left to right in every language. -->
+                    <Border FlowDirection="LeftToRight" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
                       <ItemsControl x:Name="Chart" ItemsSource="{Binding Bars}" Height="150" Focusable="False" AutomationProperties.Name="{Binding ChartName}">
                         <ItemsControl.ItemsPanel>
                           <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                       </ItemsControl>
                     </Border>
-                    <Grid Margin="0,6,0,0">
+                    <Grid FlowDirection="LeftToRight" Margin="0,6,0,0">
                       <TextBlock Text="{Binding From}" Style="{StaticResource Quiet}" HorizontalAlignment="Left" />
                       <Grid>
                         <Grid.Style>

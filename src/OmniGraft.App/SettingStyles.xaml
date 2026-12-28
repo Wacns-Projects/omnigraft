@@ -18,7 +18,7 @@
                     Background="{DynamicResource ControlAltFillColorSecondaryBrush}" BorderBrush="{DynamicResource ControlStrongStrokeColorDefaultBrush}">
               <Ellipse x:Name="Knob" Width="12" Height="12" Margin="3,0" HorizontalAlignment="Left" Fill="{DynamicResource TextFillColorSecondaryBrush}" />
             </Border>
-            <TextBlock x:Name="State" DockPanel.Dock="Right" Text="Off" MinWidth="24" Margin="8,0,10,0" TextAlignment="Right" VerticalAlignment="Center" />
+            <TextBlock x:Name="State" DockPanel.Dock="Right" Text="{local:Said Off}" MinWidth="24" Margin="8,0,10,0" TextAlignment="Right" VerticalAlignment="Center" />
             <ContentPresenter RecognizesAccessKey="True" VerticalAlignment="Center" />
           </DockPanel>
           <ControlTemplate.Triggers>
@@ -26,7 +26,7 @@
               <Setter TargetName="Track" Property="Background" Value="{DynamicResource ControlAltFillColorTertiaryBrush}" />
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
-              <Setter TargetName="State" Property="Text" Value="On" />
+              <Setter TargetName="State" Property="Text" Value="{local:Said On}" />
               <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
               <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
               <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
@@ -155,7 +155,7 @@
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Label x:Name="NameLabel" Content="{TemplateBinding Text}" ContentTemplate="{StaticResource LineName}" Padding="0" VerticalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
-                    <ToggleButton x:Name="InfoButton" Grid.Column="1" Style="{StaticResource InfoButton}" Margin="4,-6,0,-6" VerticalAlignment="Center" ToolTip="What does this mean?"
+                    <ToggleButton x:Name="InfoButton" Grid.Column="1" Style="{StaticResource InfoButton}" Margin="4,-6,0,-6" VerticalAlignment="Center" ToolTip="{local:Said 'What does this mean?'}"
                                   Visibility="{Binding Info, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource HasText}}" />
                   </Grid>
                   <ContentPresenter x:Name="NotePart" Content="{TemplateBinding Note}" ContentTemplate="{StaticResource QuietNote}" Margin="0,2,0,0"

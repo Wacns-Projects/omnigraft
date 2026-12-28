@@ -29,8 +29,8 @@ internal sealed partial class MainModel
     }
     public IReadOnlyList<Choice<TrayStyle>> TrayStyles =>
     [
-        .. HasSeveralIcons ? Array.Empty<Choice<TrayStyle>>() : [new(App.TrayStyle.Number, "The percentage")],
-        new(App.TrayStyle.Bar, "A letter and a bar"), new(App.TrayStyle.Ring, "A letter and a ring"),
+        .. HasSeveralIcons ? Array.Empty<Choice<TrayStyle>>() : [new(App.TrayStyle.Number, Phrase.Of("The percentage"))],
+        new(App.TrayStyle.Bar, Phrase.Of("A letter and a bar")), new(App.TrayStyle.Ring, Phrase.Of("A letter and a ring")),
     ];
 
     /// A list without the saved choice hands back null.
@@ -40,8 +40,8 @@ internal sealed partial class MainModel
         get
         {
             var there = TrayRows.SelectMany(r => r.Chosen).DistinctBy(l => l.Limit.Name).Select(l => new Choice<string>(l.Limit.Name, Wording.Capital(l.Label))).ToList();
-            if (Settings.TrayLimit.Length > 0 && there.All(l => l.Key != Settings.TrayLimit)) there.Add(new(Settings.TrayLimit, $"{Wording.Capital(Settings.TrayLimit)} (not there now)"));
-            return [new("", "The one with the least left"), .. there];
+            if (Settings.TrayLimit.Length > 0 && there.All(l => l.Key != Settings.TrayLimit)) there.Add(new(Settings.TrayLimit, Phrase.Of($"{Wording.Capital(Settings.TrayLimit)} (not there now)")));
+            return [new("", Phrase.Of("The one with the least left")), .. there];
         }
     }
 
@@ -82,20 +82,20 @@ internal sealed partial class MainModel
             var icons = rows.Select((r, i) => IconOf(r, marks[i])).ToList();
             // Alone and without a figure, the logo says more than a letter.
             if (icons.Count > 0 && (HasSeveralIcons || icons[0].Shown is not null)) return icons;
-            return [new(App.TrayStyle.Number, "", null, false, Settings.TrayShows.Length == 0 ? "" : icons.Count > 0 ? icons[0].Words : "There are no figures of now to show.", null)];
+            return [new(App.TrayStyle.Number, "", null, false, Settings.TrayShows.Length == 0 ? "" : icons.Count > 0 ? icons[0].Words : Phrase.Of("There are no figures of now to show."), null)];
         }
     }
 
     private TrayIcon IconOf(AccountRow row, string mark)
     {
-        var label = Settings.TrayLimit.Length == 0 ? "" : ", " + Inside(row.Chosen.Where(l => l.Limit.Name == Settings.TrayLimit).Select(l => l.Label).FirstOrDefault(Settings.TrayLimit));
-        var name = $"{HiddenNames.WithApp(row.Account)}{label}: ";
-        if (TrayLeftOf(row) is not { } left) return new(TrayStyle!.Value, mark, null, false, name + "no figures of now", row);
+        var its = HiddenNames.WithApp(row.Account);
+        if (Settings.TrayLimit.Length > 0) its += Phrase.Comma + Inside(row.Chosen.Where(l => l.Limit.Name == Settings.TrayLimit).Select(l => l.Label).FirstOrDefault(Settings.TrayLimit));
+        if (TrayLeftOf(row) is not { } left) return new(TrayStyle!.Value, mark, null, false, Phrase.Of($"{its}: no figures of now"), row);
         var low = left < Settings.RedBelow;
         // Rounded the same way as in the window. A bar or a ring still shows the last bit, as only nothing looks empty.
         var amount = left is > 0 and < 1 && TrayStyle != App.TrayStyle.Number ? left : Math.Floor(left);
-        return new(TrayStyle!.Value, mark, Math.Clamp(Settings.ShowUsed ? 100 - amount : amount, 0, 100), low,
-            name + (Settings.ShowUsed ? Wording.Used(left) : Wording.Left(left)).ToLowerInvariant() + (low && left > 0 ? ", low" : ""), row);
+        var words = Wording.Within(left, Settings.ShowUsed);
+        return new(TrayStyle!.Value, mark, Math.Clamp(Settings.ShowUsed ? 100 - amount : amount, 0, 100), low, low && left > 0 ? Phrase.Of($"{its}: {words}, low") : Phrase.Of($"{its}: {words}"), row);
     }
 
     /// The first of the person's own initials when that is a letter, else the first letter of the name, or that of the app for its own account. When another icon has it already, the next one that is free.

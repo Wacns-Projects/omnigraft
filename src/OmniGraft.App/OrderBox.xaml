@@ -9,7 +9,7 @@
     <ItemsControl x:Name="List" Focusable="False">
       <ItemsControl.ItemTemplate>
         <DataTemplate DataType="{x:Type local:OrderLine}">
-          <local:SettingLine Text="{Binding Label}" Note="{Binding Note}" Words="hide show reorder order move sidebar navigation pages" Control="{Binding ElementName=ShownChoice}">
+          <local:SettingLine Text="{Binding Label}" Note="{Binding Note}" Words="{local:Said 'hide show reorder order move sidebar navigation pages'}" Control="{Binding ElementName=ShownChoice}">
             <WrapPanel>
               <Button x:Name="UpButton" Width="34" MinHeight="32" Padding="0" VerticalAlignment="Stretch" Click="Up" IsEnabled="{Binding CanGoUp}" AutomationProperties.Name="{Binding UpSpoken}" ToolTip="{Binding UpSpoken}">
                 <TextBlock Text="&#xE74A;" Style="{StaticResource Glyph}" />

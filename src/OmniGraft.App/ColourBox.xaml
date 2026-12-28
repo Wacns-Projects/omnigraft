@@ -59,7 +59,7 @@
             </ItemsControl.Style>
           </ItemsControl>
           <StackPanel MaxWidth="{Binding ActualWidth, ElementName=Room}" Margin="0,0,40,0">
-            <ItemsControl x:Name="Columns" Height="72" Width="176" Margin="-8,0,0,0" MaxWidth="{Binding ActualWidth, ElementName=Room}" HorizontalAlignment="Left" Focusable="False" AutomationProperties.Name="Example of a chart">
+            <ItemsControl x:Name="Columns" FlowDirection="LeftToRight" Height="72" Width="176" Margin="-8,0,0,0" MaxWidth="{Binding ActualWidth, ElementName=Room}" HorizontalAlignment="Left" Focusable="False" AutomationProperties.Name="Example of a chart">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
