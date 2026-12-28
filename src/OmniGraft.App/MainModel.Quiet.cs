@@ -113,6 +113,8 @@ internal sealed partial class MainModel
                 if (newVersion is { } next && !UpdateIsReady && !IsSkipped(next) && stopped != next && !await Task.Run(() => backend.Metered) && newVersion == next) { triedQuietly = null; await FetchAsync(next, wasAsked: false); }
                 return;
             }
+            // What was told just now is still being added to the past notifications, and would be missing there.
+            while (!saving.IsCompleted) await saving;
             // Everything can have changed meanwhile. From here on nothing else gets a turn until OmniGraft ends.
             // One that was closed just now is waited for like any other.
             if (!MayRestart(version) || HasWindow() != isLeft) return;

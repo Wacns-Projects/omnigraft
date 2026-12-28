@@ -155,6 +155,24 @@ public sealed partial class QuietUpdateTests
         Assert.Equal(model.Message, new MainModel(backend, () => time).Message);
     }
 
+    /// Another program can hold that file for seconds.
+    [Fact]
+    public async Task What_is_being_added_to_the_past_notifications_is_there_before_it_installs()
+    {
+        var model = await Start();
+        await Pass(model, 4);
+        using var free = new ManualResetEventSlim();
+        backend.SavingNotices = () => free.Wait(TimeSpan.FromSeconds(20));
+        Assert.True(model.MayTellOfClaudeUpdate());
+        time = time.AddMinutes(10);
+        var installing = model.InstallQuietlyAsync();
+        await Task.Delay(500);
+        Assert.Equal((0, 0), (ends, backend.Notices.Count));
+        free.Set();
+        await installing;
+        Assert.Equal((1, 1), (ends, backend.Notices.Count));
+    }
+
     private sealed class Unnoted(string group = "look") : ISettingsSync
     {
         public bool IsStuck { get; set; } = true;
