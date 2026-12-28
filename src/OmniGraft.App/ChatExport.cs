@@ -119,7 +119,7 @@ internal static class ChatExport
 
     /// One step as text, to copy it or for a file. A part that is gone keeps its beginning.
     public static string Text(StepRow row, IReadOnlyList<string?> whole) =>
-        string.Join("\n", whole.Select((t, i) => t ?? row.Texts[i].Step.Text + "…")
+        string.Join("\n", whole.Select((t, i) => t ?? (Phrase.IsInEnglish ? row.Texts[i].Step.EnglishText : row.Texts[i].Step.Text) + "…")
             .Prepend(string.Join(", ", new[] { Phrase.Bare(row.Who), row.Time, row.Failed ? Phrase.Bare(Failed) : "" }.Where(t => t.Length > 0)))).ReplaceLineEndings();
 
     private static void WriteSection(TextWriter to, StepRow row, IReadOnlyList<string?> whole, byte[]? picture)

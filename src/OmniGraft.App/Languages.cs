@@ -50,10 +50,15 @@ internal static class Languages
     public static void StartFrom(string root) => Start(Chosen(root));
 
     /// The only choice that is needed before the settings are. "" when nobody can say it now: a damaged file is dealt with by whoever reads all of it.
+    /// One look without waiting, as every start does this, also one that only shows the window that is open. Whoever reads all of the settings has the patience for a file that is held.
     internal static string Chosen(string root)
     {
-        try { return SettingsFile.Read(root, waits: true)[nameof(Settings.Language)] is JsonValue its && its.TryGetValue(out string? code) ? code : ""; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { return ""; }
+        try
+        {
+            using var file = new StreamReader(new FileStream(SettingsFile.PathIn(root), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+            return JsonNode.Parse(file.ReadToEnd()) is JsonObject all && all[nameof(Settings.Language)] is JsonValue its && its.TryGetValue(out string? code) ? code : "";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or ArgumentException) { return ""; }
     }
 
     /// The language that was chosen, or that of Windows for "". English when there is none that is ready. A second time only at the start itself, when a restore brought another one.

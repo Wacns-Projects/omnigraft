@@ -647,6 +647,13 @@ internal sealed partial class ChatModel : Observable
 
     private bool saving;
 
+    /// Reports as if from where it was made. What is reported from inside InEnglish would be English in the window too.
+    private sealed class Outside(IProgress<double> to) : IProgress<double>
+    {
+        private readonly ExecutionContext? there = ExecutionContext.Capture();
+        public void Report(double value) { if (there is null) to.Report(value); else ExecutionContext.Run(there, _ => to.Report(value), null); }
+    }
+
     /// Saves all that is shown, as a web page or as text, and hands back what to say about it. An older file stays as it is until the new one is complete.
     public async Task<string> SaveAsync(string path, IProgress<double> progress)
     {
@@ -661,8 +668,10 @@ internal sealed partial class ChatModel : Observable
                 try
                 {
                     bool all;
+                    // How far it is gets said in the window, in its language.
+                    var window = new Outside(progress);
                     using (var file = new StreamWriter(unfinished))
-                        all = Languages.InEnglish(() => ChatExport.Write(file, ChatExport.IsPage(path), RealTitle(Chat.EnglishTitle), about, rows, use => backend.ReadWhole(Chat, use, progress, closed.Token)));
+                        all = Languages.InEnglish(() => ChatExport.Write(file, ChatExport.IsPage(path), RealTitle(Chat.EnglishTitle), about, rows, use => backend.ReadWhole(Chat, use, window, closed.Token)));
                     File.Move(unfinished, path, true);
                     return all;
                 }
