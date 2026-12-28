@@ -33,7 +33,7 @@ public static partial class Erase
     internal static readonly IReadOnlySet<string> Items = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "accounts.json", "settings.json", "defaults.json", "tags.json", "marks.json", "terminal.json", "starts.json", "short-commands.json", "projects.json", "subscriptions.json",
-        "conversations.json", "limits.json", "tokens.json", "notices.jsonl", "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
+        "conversations.json", "limits.json", "tokens.json", "sync.json", "notices.jsonl", "usage-log.txt", "usage-log.old.txt", ProblemLog.FileName, ProblemLog.OldName, "hooks left behind.txt", "wallpaper.jpg",
         NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects, "history", "tokens", "hooks", "checks", "speech", "icons", "kept", "deleted", "exports", "short-commands", "short-commands-old",
     };
     internal const string Aside = "erased OmniGraft files", Backups = "backups";

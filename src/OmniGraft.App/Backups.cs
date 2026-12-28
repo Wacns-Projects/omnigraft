@@ -493,24 +493,26 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             };
             WriteOwn(UndoFile, before);
         }
+        var synced = "";
         IReadOnlyList<RestoreLine> lines = next.Accounts ? store.Restore(backup!.Accounts!) : [];
         if (next.Settings)
         {
             var old = Hidden(SettingsToChange(), (next.HidesNames, next.HidesEmails));
+            synced = new SyncFiles(store).Stop();
             (next.Kind == NextKind.Reset ? SettingsBackup.Reset(old) : SettingsBackup.Restored(old, backup!.Settings, store.All(), IdsIn(backup))).Save(store.Root);
         }
         WriteOwn(UndoFile, before with { IsDone = true, At = now() });
         // A reset repairs nothing.
         if (next.Kind == NextKind.Restore) Mended(next);
         var damaged = before.Damaged is { Count: > 0 } files ? $" {Names(files)} damaged. {(files.Count == 1 ? "It is" : "They are")} kept with “damaged” in the name." : "";
-        if (next.Kind == NextKind.Reset) return Always("The settings are as they were at the beginning." + damaged);
+        if (next.Kind == NextKind.Reset) return Always("The settings are as they were at the beginning." + damaged + synced);
         var (all, own) = (lines.Count(l => !l.IsDefault && l.Kind != RestoreKind.LeftOut), lines.Count(l => l is { IsDefault: true, Kind: RestoreKind.Changed }));
         var who = all > 0 ? Accounts(all) : own == 1 ? "the app’s own account" : own > 1 ? "the apps’ own accounts" : "the accounts";
         var what = (next.Settings, next.Accounts) switch { (true, true) => $"The settings and {who} were", (true, _) => "The settings were", _ => $"{Wording.Capital(who)} {(all == 1 || all == 0 && own == 1 ? "was" : "were")}" };
         var found = before.Found == 0 ? "" : $" {Accounts(before.Found)} here {(before.Found == 1 ? "isn’t" : "aren’t")} in the backup, and {(before.Found == 1 ? "is listed under the name of its folder" : "are listed under the names of their folders")}, paused.";
         var stays = next.Accounts && before.Accounts is null ? $" {(next.Settings && before.Settings is not null ? "The accounts" : "The restore")} can’t be undone, as there was no good list before." : "";
         return () => $"{what} restored from the backup of {Wording.At(backup!.Made, now())}.{(before.Added > 0 ? $" {before.Added} of them {(before.Added == 1 ? "needs" : "need")} a sign-in." : "")}"
-            + (before.Paused > 0 ? $" {before.Paused} of them came back paused, as {(before.Paused == 1 ? "its sign-in" : "their sign-ins")} may be in use on another PC by now." : "") + found + damaged + stays;
+            + (before.Paused > 0 ? $" {before.Paused} of them came back paused, as {(before.Paused == 1 ? "its sign-in" : "their sign-ins")} may be in use on another PC by now." : "") + found + damaged + stays + synced;
     }
 
     /// What was found damaged was restored, so the backup from before it is one like any other again.
@@ -528,7 +530,7 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
     {
         // Cut off after its last step.
         if (ReadOwn<Before>(UndoFile) is not { } before) return "It is as it was before.";
-        var open = 0;
+        var (open, synced) = (0, "");
         // Before anything is changed.
         SettingsNow(out _);
         if (before.Accounts is { } saved && BackupFile.Of(saved, isOwn: true).Accounts is { } accounts)
@@ -537,9 +539,13 @@ internal sealed partial class Backups(AccountStore store, Func<DateTimeOffset>? 
             open = store.TakeBack(CameWith(before, accounts));
             store.Restore(accounts, isUndo: true, before.Damaged);
         }
-        if (before.Settings is { } settings) SettingsBackup.PutBack(settings, Hidden(SettingsToChange(), (next.HidesNames, next.HidesEmails))).Save(store.Root);
+        if (before.Settings is { } settings)
+        {
+            synced = new SyncFiles(store).Stop();
+            SettingsBackup.PutBack(settings, Hidden(SettingsToChange(), (next.HidesNames, next.HidesEmails))).Save(store.Root);
+        }
         File.Delete(UndoFile);
-        return (before.Kind == NextKind.Reset ? "Your settings are back." : "The restore is undone.") + (before is { Accounts: null, Ids.Count: > 0 } ? " The accounts stay, as there was no good list before." : "") + (open > 0 ? $" {Wording.Capital(Accounts(open))} stayed in the list, as {(open == 1 ? "it is" : "they are")} open." : "");
+        return (before.Kind == NextKind.Reset ? "Your settings are back." : "The restore is undone.") + (before is { Accounts: null, Ids.Count: > 0 } ? " The accounts stay, as there was no good list before." : "") + (open > 0 ? $" {Wording.Capital(Accounts(open))} stayed in the list, as {(open == 1 ? "it is" : "they are")} open." : "") + synced;
     }
 
     private string Erased(IReadOnlyDictionary<string, IReadOnlyList<string>>? seen)

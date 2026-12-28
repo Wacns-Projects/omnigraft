@@ -8,7 +8,7 @@ namespace OmniGraft.Core;
 /// <summary>What a notification was about. A newer version can have others.</summary>
 public static class NoticeKind
 {
-    public const string Limit = "limit", Budget = "budget", Update = "update", ClaudeUpdate = "claude-update", Agent = "agent";
+    public const string Limit = "limit", Budget = "budget", Update = "update", ClaudeUpdate = "claude-update", Agent = "agent", Settings = "settings";
 }
 
 /// <summary>Why a notification wasn't shown when it came. A newer version can have others.</summary>

@@ -75,18 +75,25 @@ public sealed partial class TokensWindowTests
                     }
         }
         Assert.True(fromLists > 60);
-        foreach (var (category, name) in shown)
+        // A slow PC can take longer to get there than the frame stays.
+        var before = SettingsPage.FrameStays;
+        SettingsPage.FrameStays = TimeSpan.FromMinutes(1);
+        try
         {
-            var found = page.Find(name).FirstOrDefault(f => f.Setting.Category == category && f.Setting.Name == name).Setting;
-            Assert.True(found is not null, $"{category.Title}: {name}");
-            page.Go(found);
-            await Idle(window);
-            Assert.Same(category, page.Category);
-            var line = Assert.Single(Inside<SettingLine>(page.Categories), l => l.IsFound);
-            Assert.Equal((true, name), (line.IsVisible, line.Text.Replace("_", "")));
-            var top = line.TranslatePoint(default, page.Scroller).Y;
-            Assert.InRange(top, -0.5, page.Scroller.ViewportHeight - Math.Min(line.ActualHeight, page.Scroller.ViewportHeight) + 0.5);
+            foreach (var (category, name) in shown)
+            {
+                var found = page.Find(name).FirstOrDefault(f => f.Setting.Category == category && f.Setting.Name == name).Setting;
+                Assert.True(found is not null, $"{category.Title}: {name}");
+                page.Go(found);
+                await Idle(window);
+                Assert.Same(category, page.Category);
+                var line = Assert.Single(Inside<SettingLine>(page.Categories), l => l.IsFound);
+                Assert.Equal((true, name), (line.IsVisible, line.Text.Replace("_", "")));
+                var top = line.TranslatePoint(default, page.Scroller).Y;
+                Assert.InRange(top, -0.5, page.Scroller.ViewportHeight - Math.Min(line.ActualHeight, page.Scroller.ViewportHeight) + 0.5);
+            }
         }
+        finally { SettingsPage.FrameStays = before; }
         window.Close();
     }, minutes: 4);
 

@@ -77,6 +77,7 @@ internal partial class MainWindow : Window
         model.MessageShown += SayMessage;
         Activated += (_, _) => TakeKeyboardLater();
         model.UpdateAnswered += () => Announce(UpdateText);
+        model.HasTyped = () => HasTyped;
         FollowUpdates();
         FollowGuide();
         model.WithheldShown += SayWithheld;

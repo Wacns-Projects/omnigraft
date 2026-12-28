@@ -89,7 +89,7 @@ internal partial class BackupBox : UserControl
         if (await Model!.LookAtEraseAsync() is { } look)
         {
             var goes = false;
-            try { goes = HiddenNames.MayShowReal(Window.GetWindow(this)) && AskToErase(new(look)); }
+            try { goes = HiddenNames.MayShowReal(Window.GetWindow(this)) && AskToErase(new(look, (DataContext as MainModel)?.Sync.OwnFile)); }
             finally { if (!goes) Model.LetChecks(); }
             if (goes) await Model.EraseAsync(look);
         }

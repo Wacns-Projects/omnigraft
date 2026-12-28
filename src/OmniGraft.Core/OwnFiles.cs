@@ -14,7 +14,7 @@ internal static partial class OwnFiles
     public static readonly IReadOnlyList<string> Places = ["", "tokens", "history", "checks", "backups"];
 
     /// What the person made or chose. The health check looks whether each can be read.
-    internal static readonly string[] Lists = ["accounts.json", "settings.json", "starts.json", "subscriptions.json", "conversations.json", "marks.json", "projects.json", "tags.json", "tokens.json", "defaults.json", "terminal.json", "short-commands.json", NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects];
+    internal static readonly string[] Lists = ["accounts.json", "settings.json", "starts.json", "subscriptions.json", "conversations.json", "marks.json", "projects.json", "tags.json", "tokens.json", "sync.json", "defaults.json", "terminal.json", "short-commands.json", NewerApps.Accounts, NewerApps.Defaults, NewerApps.Projects];
 
     /// Of a file with these names below OmniGraft's folder. What isn't known is Other, and stays.
     public static OwnKind KindOf(string[] names, DateTime writtenUtc, DateTime nowUtc)

@@ -48,6 +48,16 @@ public static class SettingsFile
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("Another program holds the settings file, or it may not be read. Try again in a moment."); }
     }
 
+    /// When the choices are kept the same on several PCs, the time of a change counts, and the window can't tell it any more when it starts. In this file, so that both are saved or neither.
+    private static void Note(string root, JsonObject before, JsonObject own)
+    {
+        if (!File.Exists(Path.Combine(root, "sync.json"))) return;
+        var made = own[MadeByCommand] as JsonObject ?? [];
+        foreach (var name in own.Where(o => o.Key != MadeByCommand && !JsonNode.DeepEquals(o.Value, before[o.Key])).Select(o => o.Key).ToList()) made[name] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (made.Count > 0 && made.Parent is null) own[MadeByCommand] = made;
+    }
+    private const string MadeByCommand = "MadeByCommand";
+
     /// Changes one choice in the file and nothing else in it. Only for whoever has the turn of the app, as RunningApp gives it, so that no window saves at the same time.
     /// <param name="version">Of this program. Somebody without any settings yet is new, and hears of no changes in it.</param>
     public static void Change(string root, Setting setting, SettingValue value, string version)
@@ -59,8 +69,10 @@ public static class SettingsFile
         if (!File.Exists(PathIn(root)) && Erase.HasBackups(root)) throw new GraftException("There are backups, but no settings file, so nothing was changed. Open OmniGraft first: if the file was lost, it says so, and you can go back to a backup.");
         // As the app has it at its first start, which it couldn't tell any more once there is a file.
         if (!File.Exists(PathIn(root))) (own["NewsSeen"], own["ShowsGuide"]) = (version, Erase.IsUnused(root));
+        var before = own.DeepClone().AsObject();
         setting.Along?.Invoke(own, value);
         own[setting.Property] = value.Node;
+        Note(root, before, own);
         try { Files.WriteAtomic(PathIn(root), own.ToJsonString(Json)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new GraftException("The settings couldn't be saved, so nothing was changed. Another program may hold the file. Try again in a moment."); }
     }

@@ -41,6 +41,8 @@ internal sealed partial class Settings
     public List<LimitChoice> Limits { get; set; } = [];
     public bool TightestFirst { get; set; }
     public static readonly int[] RedChoices = [5, 10, 20], AmberChoices = [0, 20, 30, 50];
+    /// What was changed while no window ran, or while this file couldn't be read, and when, for SyncModel.
+    public Dictionary<string, long> MadeByCommand { get; set; } = [];
     /// Bars turn red, and then amber, below these percentages. 0 means never.
     public int RedBelow { get; set; } = 10;
     public int AmberBelow { get; set; } = 30;
@@ -270,6 +272,7 @@ internal sealed partial class Settings
         settings.Dictation = DictationSettings.Checked(settings.Dictation);
         LowUsage.MoveMarks(settings);
         settings.BudgetTold ??= "";
+        settings.MadeByCommand ??= [];
         settings.TrayLimit ??= "";
         settings.TrayAccounts = (settings.TrayAccounts ?? []).Where(a => a is { Length: > 0 }).Distinct().ToList();
         if (!Enum.IsDefined(settings.TrayStyle)) settings.TrayStyle = TrayStyle.Number;

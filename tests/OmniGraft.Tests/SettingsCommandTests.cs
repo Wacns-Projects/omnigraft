@@ -28,6 +28,21 @@ public sealed class SettingsCommandTests : IDisposable
         Assert.Equal("Theme: light, as before.", Change("theme", "light"));
     }
 
+    [Fact]
+    public void When_it_was_changed_is_noted_only_where_several_PCs_have_the_same_settings()
+    {
+        Change("theme", "light");
+        Assert.Null(Saved["MadeByCommand"]);
+        File.WriteAllText(Path.Combine(root, "sync.json"), "{}");
+        var before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        Change("theme", "dark");
+        Change("theme", "dark");
+        Change("rings", "on");
+        var made = Saved["MadeByCommand"]!.AsObject();
+        Assert.Equal(["Theme", "Rings"], made.Select(m => m.Key));
+        Assert.InRange(made["Theme"]!.GetValue<long>(), before, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    }
+
     [Theory]
     [InlineData("theme", "pink", "'pink' isn't a choice for theme. Choices:  system (same as Windows), light, dark")]
     [InlineData("refresh", "7", "'7' isn't a choice for refresh.")]
@@ -57,6 +72,8 @@ public sealed class SettingsCommandTests : IDisposable
         var asked = "";
         Assert.Equal("Nothing was changed.", Change("install-updates", "on", about => { asked = about; return false; }));
         Assert.Contains("without asking", asked);
+        // Also with its window open, which the person has to know before saying yes.
+        Assert.Contains("closed or minimized for 5 minutes, or left out of sight behind other windows for an hour", asked);
         Assert.Equal(Own, File.ReadAllText(Place));
         Change("install-updates", "on", _ => true);
         Assert.True((bool)Saved["InstallUpdates"]!);

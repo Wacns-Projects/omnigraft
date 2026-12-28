@@ -42,7 +42,7 @@ public sealed record Setting(string Name, string Property, string Group, string 
 }
 
 /// <summary>The choices that can be made in a terminal, in the groups and the order of the Settings page. What isn't here can only be chosen in the window: lists and orders, levels for
-/// each account, sounds, colours and a picture of the person's own, fonts, screens, keys, dictation, the address of a proxy, starting with Windows, and above all a program of the person's own.</summary>
+/// each account, sounds, colours and a picture of the person's own, fonts, screens, keys, dictation, the address of a proxy, starting with Windows, the same settings on several PCs, as that needs a folder and a look at what would change, and above all a program of the person's own.</summary>
 public static class SettingTable
 {
     private static readonly SettingValue[] Switch = [new("on", "true"), new("off", "false")];
@@ -149,7 +149,7 @@ public static class SettingTable
         One("download-updates", "DownloadUpdates", Windows, "Download updates by itself", Switch, "on"),
         One("install-updates", "InstallUpdates", Windows, "Install updates by itself", Switch, "off",
             own => Is(own, "CheckForUpdates") && Is(own, "DownloadUpdates") ? null : "This needs check-updates and download-updates. Turn both on first.")
-            with { Warning = ("on", "OmniGraft then installs new versions without asking, when no window of it has been open for 5 minutes and nothing is running that this would cut off. It restarts for that.") },
+            with { Warning = ("on", "OmniGraft then installs new versions without asking, when it has been closed or minimized for 5 minutes, or left out of sight behind other windows for an hour, and nothing is running that this would cut off. It restarts for that.") },
         One("test-versions", "TestVersions", Windows, "Get test versions", Switch, "off")
             with
             {

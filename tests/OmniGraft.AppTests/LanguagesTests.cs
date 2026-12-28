@@ -34,10 +34,12 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         // Settings > Look. Of the page itself, only what stands around the categories, and this category.
         ["SettingsPage", "SettingsPage.Search", "SettingLine", "SettingFinder", "SettingStyles", "SchemeBox", "ColourBox", "BackgroundBox", "FontBox", "SizeAndTimeBox", "TrayIconBox", "PanelBox", "UsageKeyBox", "OrderBox", "PagesBox",
             "MainModel.Look", "MainModel.Colours", "MainModel.Panel", "MainModel.Tray", "MainModel.TrayMenu", "MainModel.Edge", "MainModel.Pages", "MainModel.Keys", "AnywhereKey", "UsageKey", "ZoomKeys", "ThemeFile", "Wallpaper", "WindowPaint", "MarkKey"],
+        // Settings > Backup and reset > Several PCs.
+        ["SyncBox", "SyncDialog", "SyncBackDialog", "SyncGroup", "SyncModel", "SyncMerge", "SyncState", "SyncFiles", "MainModel.Sync"],
     ];
     private static readonly string[] CategoriesDone = ["Look"];
     /// Names inside the program, which nobody sees.
-    private static readonly string[] NoTexts = ["Segoe Fluent Icons, Segoe MDL2 Assets", "OmniGraft shortcut", "Glyph", "Media", "Words", "Ink", "Keys", "For", "Text", "Also"];
+    private static readonly string[] NoTexts = ["Segoe Fluent Icons, Segoe MDL2 Assets", "OmniGraft shortcut", "Glyph", "Media", "Words", "Ink", "Keys", "For", "Text", "Also", "OmniGraft settings"];
 
     private static (List<TextsInCode.Text> Known, List<TextsInCode.Text> Loose) Texts()
     {
@@ -356,6 +358,34 @@ public sealed class LanguagesTests(Xunit.Abstractions.ITestOutputHelper output) 
         Assert.All(page.CategoryList.Items.Cast<CategoryLine>(), c => Assert.StartsWith("[", c.Title));
         window.Close();
     }, minutes: 2);
+
+    [Fact]
+    public void Several_PCs_has_no_English_left() => TokensWindowTests.OnWindowThread(async () =>
+    {
+        Languages.Use(MadeUpLanguages.Long);
+        var (model, window, page) = await Settings();
+        page.Choose(page.BackupAndReset);
+        await Idle(window);
+        var box = page.BackupPart.SyncPart;
+        None(English(box).ToList());
+        var dialog = new SyncDialog(model.Sync) { Left = -20_000, WindowStartupLocation = WindowStartupLocation.Manual };
+        dialog.Show();
+        dialog.Take(DemoBackend.DemoSync.Folder);
+        await dialog.Read;
+        await Idle(dialog);
+        // The names of settings and their values belong to another area.
+        string[] names = [dialog.FolderText.Text, dialog.FewerNote.Text, dialog.SentNote.Text, .. dialog.ChangesList.Items.Cast<SettingChange>().SelectMany(c => new[] { c.Name, c.Text })];
+        None(English(dialog).Where(t => !names.Any(n => t.EndsWith(": " + n))).ToList());
+        Assert.StartsWith("[", dialog.FewerNote.Text);
+        dialog.Close();
+        await model.Sync.TurnOnAsync(DemoBackend.DemoSync.Folder, ["look", "limits"]);
+        await Idle(window);
+        Assert.All(new[] { model.Sync.State, model.Sync.BackNote, model.Sync.Note, $"{box.SetUpButton.Content}" }, t => Assert.StartsWith("[", t));
+        var back = new SyncBackDialog(model.Sync.Back());
+        Assert.StartsWith("[", back.Title);
+        back.Close();
+        window.Close();
+    });
 
     /// What the made-up language puts accents on, and stands there without: it doesn't come from Phrase.
     private static IEnumerable<string> English(DependencyObject root)

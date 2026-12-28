@@ -334,6 +334,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 - Once a day, when something changed, OmniGraft saves a backup in `.omnigraft\backups` and keeps the last seven. This is on at first. A backup is a
   readable file with your choices in Settings and the names, tags and notes of your accounts, which can hold emails. It never has sign-ins, passwords or
   conversations, and is sent nowhere. Turn it off under **Settings > Backup and reset > Back up by itself**, and delete the files there if you don't want them.
+- **Settings > Backup and reset > Several PCs** is off at first. If you turn it on, OmniGraft puts a readable file with some of your choices into the folder you choose,
+  and your own cloud program sends it on. Accounts, sign-ins, emails and conversations are never in it. OmniGraft shows first what goes into it.
 - A file you export has the names, tags and notes of your accounts, and anyone who has it can read them. ChatGPT
   logins go into it only if you ask, and then the whole file is encrypted with your password. OmniGraft sends the file
   nowhere and doesn't keep the password.

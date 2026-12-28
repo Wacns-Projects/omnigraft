@@ -129,6 +129,9 @@ internal sealed partial class Settings
         return now?.DeepClone();
     }
 
+    /// A choice as it is somewhere else, with what the person changed here. When both were the same before, it is just what is here now.
+    internal static JsonNode Changed(JsonNode there, JsonNode? was, JsonNode now, string name) => was is null || JsonNode.DeepEquals(there, was) ? now : Merge(there, was, now, name)!;
+
     private static JsonArray Merge(JsonArray file, JsonArray was, JsonArray now, string name)
     {
         // What a line is about, as another choice for the same takes its place.
