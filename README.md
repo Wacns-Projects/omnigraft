@@ -492,7 +492,8 @@ it does not touch your real accounts.
 - **Something isn't working?** Start with [Troubleshooting](docs/troubleshooting.md), then
   open an [issue](https://github.com/Wacns-Projects/omnigraft/issues).
 - **Found a security problem?** Follow [SECURITY.md](SECURITY.md) and don't open a public issue.
-- **Want to help?** Read [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Have a question?** Ask in the [discussions](https://github.com/Wacns-Projects/omnigraft/discussions).
+- **Want to help?** [CONTRIBUTING.md](CONTRIBUTING.md) shows what helps most and how to begin. It doesn't have to be code.
 
 ## Credits
 

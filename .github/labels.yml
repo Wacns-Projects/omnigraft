@@ -21,9 +21,14 @@
 - { name: claude, color: d97757, description: About Claude }
 - { name: chatgpt, color: 10a37f, description: About ChatGPT or Codex }
 - { name: antigravity, color: 4285f4, description: About Antigravity }
+- { name: kimi, color: 5b5bd6, description: About Kimi }
+- { name: grok, color: '555555', description: About Grok }
 - { name: 'impact: low', color: e4e669, description: 'Annoying, but it can be worked around' }
 - { name: 'impact: medium', color: f9a03f, description: Something doesn't work }
 - { name: 'impact: high', color: b60205, description: 'OmniGraft can''t be used, or a sign-in or files were lost' }
+# For people who want to help.
+- { name: good first issue, color: 7057ff, description: Good for newcomers }
+- { name: help wanted, color: '008672', description: Extra attention is needed }
 # State.
 - { name: waiting for reply, color: fef2c0, description: Closes by itself if no answer comes }
 - { name: stale, color: ededed, description: No answer for 30 days }

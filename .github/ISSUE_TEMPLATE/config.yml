@@ -3,6 +3,9 @@ contact_links:
   - name: Troubleshooting
     url: https://github.com/Wacns-Projects/omnigraft/blob/main/docs/troubleshooting.md
     about: Common problems and how to fix them.
+  - name: Ask a question
+    url: https://github.com/Wacns-Projects/omnigraft/discussions
+    about: Questions, and talk about ideas that aren't clear yet.
   - name: Report a security problem
     url: https://github.com/Wacns-Projects/omnigraft/security
     about: Please report these privately.
