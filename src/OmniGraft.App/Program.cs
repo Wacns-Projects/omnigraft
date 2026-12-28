@@ -123,7 +123,7 @@ internal static class Program
             {
                 Thread.Sleep(1000);
                 // The windows of open accounts can have come under one button meanwhile. Once more later, as a busy PC notices the shortcuts late.
-                _ = Task.Run(async () => { backend.SortButtons(); await Task.Delay(5000); backend.SortButtons(); });
+                _ = Task.Run(async () => { backend.SortButtons(); await Task.Delay(5000); backend.SortButtons(); ButtonsSorted?.Invoke(); });
             }
             return Run(options, backend, shown, PipeName, answered, began);
         }
@@ -134,6 +134,9 @@ internal static class Program
             if (StartsAgain && next is not { HasExited: false }) StartAgain();
         }
     }
+
+    /// The buttons of open accounts were made anew, without the dots that they had.
+    internal static event Action? ButtonsSorted;
 
     /// Set before it quits, to come back as a new one.
     internal static bool StartsAgain { get; set; }
@@ -307,6 +310,7 @@ internal sealed class Session
             if (message == again) model.AgentAlerts.MarkAgain();
             return 0;
         });
+        Program.ButtonsSorted += () => app.Dispatcher.BeginInvoke(model.AgentAlerts.MarkAgain);
         panel = new TrayPanel(model, Show);
         tray = new Tray(model, Show, panel, QuitIfAgreed);
         // The demo's accounts aren't real, so nothing by the clock should stand for them.

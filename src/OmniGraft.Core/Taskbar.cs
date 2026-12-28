@@ -21,7 +21,8 @@ public static class Taskbar
 
     /// True when the account has a window and it was seen to. The default account is left alone.
     /// <param name="again">Also when nothing changed. While an update has the accounts' shortcuts under one ID, Windows puts their windows under one button,
-    /// and it sorts them anew only when a window is given its ID once more.</param>
+    /// and it sorts them anew only when a window is given its ID once more. It then goes on showing the icon that the shortcut had meanwhile,
+    /// so the window gets another ID for a moment, which makes the button anew.</param>
     public static bool Dress(Account account, int process, string launcherExe, string root, bool again = false)
     {
         if (account.IsDefault) return false;
@@ -35,7 +36,7 @@ public static class Taskbar
         return windows.Count > 0;
     }
 
-    internal static void Dress(nint window, Account account, string launcherExe, string root, bool again = false)
+    internal static void Dress(nint window, Account account, string launcherExe, string root, bool again = false, Action? pause = null)
     {
         var id = Read(window, AppId);
         // Another tool, such as Claude Graft, has already given it one.
@@ -43,6 +44,12 @@ public static class Taskbar
         var command = $"\"{launcherExe}\" {Shortcuts.ArgumentsFor(account)}";
         if (!again && id == IdOf(account) && Read(window, RelaunchCommand) == command) return;
         var icon = AccountIcon.For(account, root) ?? launcherExe;
+        if (again && id is not null)
+        {
+            Write(window, (AppId, IdOf(account) + ".Moment"));
+            // Windows needs a moment to notice. Should OmniGraft end here, the next look at the windows gives the right one.
+            (pause ?? (() => Thread.Sleep(700)))();
+        }
         // The ID comes last: the button is redrawn when it changes.
         Write(window, (RelaunchCommand, command), (RelaunchName, Shortcuts.TitleFor(account)), (RelaunchIcon, icon + ",0"), (AppId, IdOf(account)));
     }

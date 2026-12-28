@@ -732,6 +732,7 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Copied conversations counted once**: Counts a conversation that you copied to another account once in every sum over your accounts, and still shows at each account what it holds.
 - [x] **Titles in projects of the Claude app**: Shows what you wrote as the title of a conversation, instead of the text that the app puts around it.
 - [x] **What works with which app**: [One page](docs/what-works.md) shows each feature for all five apps, and why something isn’t possible for one. It is made from the code.
+- [x] **Own icon after an update**: The taskbar button of an open account keeps the icon of that account when OmniGraft updates itself.
 
 ## 0.8: The app itself, your accounts and closer looks
 

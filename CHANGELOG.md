@@ -33,6 +33,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - **Settings > Storage** tells conversations, extensions and app files of Kimi and Grok apart. Before, all of it was **Other**. **Storage** deletes nothing in these folders.
 - The docs list the plans of Kimi and Grok, with prices and dates from the makers’ public pages.
 - In a project of the Claude app, the title of a conversation is what you wrote, and no longer the text that the app puts around it or begins with.
+- Fixed: after an update of OmniGraft, the taskbar button of an open account could show OmniGraft’s icon instead of its own.
 
 ## 0.7.43
 
