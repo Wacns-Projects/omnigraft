@@ -94,6 +94,23 @@ internal static class RunningCommands
         finally { CloseHandle(handle); }
     }
 
+    /// The folder a program works in now, or "" when Windows doesn't say.
+    internal static string FolderOf(int process)
+    {
+        var handle = OpenProcess(0x0410, false, process);
+        if (handle == 0) return "";
+        try
+        {
+            var (basic, length) = (new nint[6], new byte[2]);
+            if (NtQueryInformationProcess(handle, 0, basic, basic.Length * nint.Size, out _) != 0 || Pointer(handle, basic[1] + 0x20) is not { } parameters
+                || !ReadProcessMemory(handle, parameters + 0x38, length, length.Length, out _) || Pointer(handle, parameters + 0x40) is not { } letters) return "";
+            var text = new byte[BitConverter.ToUInt16(length)];
+            if (text.Length == 0 || !ReadProcessMemory(handle, letters, text, text.Length, out var read) || read != text.Length) return "";
+            return Encoding.Unicode.GetString(text) is var folder && Path.IsPathFullyQualified(folder) ? Path.TrimEndingDirectorySeparator(folder) : "";
+        }
+        finally { CloseHandle(handle); }
+    }
+
     private static nint? Pointer(nint process, nint at)
     {
         var bytes = new byte[nint.Size];

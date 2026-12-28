@@ -67,7 +67,7 @@ internal sealed class AgentRow(Agent agent) : TalkRow
     }
 }
 
-/// <summary>The sessions that are open now. It looks again every moment while its window is open, and saves nothing. Used from the UI thread only.</summary>
+/// <summary>The sessions that are open now. It looks again every moment while its window is open, and keeps no list of them. Used from the UI thread only.</summary>
 internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>> accounts, Func<DateTimeOffset> now, CancellationToken quit) : Observable
 {
     private readonly CancellationTokenSource closed = CancellationTokenSource.CreateLinkedTokenSource(quit);
@@ -79,6 +79,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     public Func<IReadOnlyList<Agent>, IReadOnlyList<Agent>> WithAsked { get; init; } = agents => agents;
     /// Belongs to the app, because it goes on when this window is closed.
     public Awake? Awake { get; init; }
+    /// What still runs of sessions that have ended.
+    public LeftModel Left { get; } = new(backend, accounts, now);
     public ObservableCollection<AgentRow> Rows { get; } = [];
     public AgentRow? Selected { get; set { Set(ref field, value); ShowChosen(); } }
     public bool CanGo => Selected is { IsGone: false };
@@ -120,6 +122,9 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
             if (closed.IsCancellationRequested) return;
             reach = why;
             Show(found);
+            var left = await Task.Run(() => Left.Read(all), closed.Token);
+            if (closed.IsCancellationRequested) return;
+            Left.Show(left);
             await FollowAsync();
         }
         catch (OperationCanceledException) { }
@@ -130,13 +135,14 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     private IReadOnlyList<Agent> last = [];
 
     /// Another clock was chosen.
-    public void TimesChanged() { if (looked) Show(last); }
+    public void TimesChanged() { if (looked) Show(last); Left.Rewrite(); }
 
     /// The names were hidden, or can be seen again.
     public void NamesChanged()
     {
         Problem = HiddenNames.Said(Problem, "");
         if (looked) Show(last);
+        Left.Rewrite();
     }
 
     private void Show(IReadOnlyList<Agent> open)

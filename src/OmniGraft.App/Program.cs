@@ -634,6 +634,7 @@ internal static class Screenshot
         if (view == "claude-closed") foreach (var account in backend.Accounts().Where(a => a is { Provider: Provider.Claude, IsDefault: false })) backend.Quit(account);
         if (view == "claude-hidden") return Backend("claude-closed");
         backend.HasNotices = view is not ("past-empty" or "past-off");
+        backend.HasNothingLeft = view == "left-empty";
         backend.HasOnlyOldNotices = view == "past-left";
         if (more.Contains("off")) backend.EraseTokens();
         return backend;
@@ -665,6 +666,16 @@ internal static class Screenshot
         await check;
         if (more.Contains("update-skipped")) model.SkipUpdate();
         if (more.Contains("update-skipped-later")) { model.SkipUpdate(); model.SayUpdate(""); }
+    }
+
+    private static async Task<Window> LeftOf(MainModel model, string view)
+    {
+        var left = model.Agents().Left;
+        await left.LookAsync();
+        var window = new LeftDialog(model, left);
+        left.Confirm = _ => true;
+        if (view == "left-stopped") await left.StopAsync(left.Sure[0]);
+        return window;
     }
 
     public static async Task Take(MainModel model, string path, string? view, System.Windows.Size? size = null)
@@ -714,6 +725,7 @@ internal static class Screenshot
             "tokens" or "tokens-plans" or "tokens-limits" or "tokens-resets" or "tokens-activity" => TokensPage.At(view, Shown(new(model), Place.Usage)), "prices" => new PricesDialog(await Counted(model.Tokens())), "folders" => new PlacesDialog(await Counted(model.Tokens())), "signins" => new SignInsDialog(model), "browser-signin" or "code-signin" or "claude-signin" or "kimi-signin" or "grok-signin" => await Asked(model, view), "export-accounts" => new ExportAccountsDialog(model) { WithLogins = { IsChecked = true } }, "import-accounts" => await Looked(new ImportAccountsDialog(model)), "picture" => new SharePictureDialog(await Counted(model.Tokens())), "news" => new NewsWindow(model), "limits" => new LimitsDialog(model), "subscriptions" => Shown(new(model), Place.Subscriptions), "commands" => new CommandsDialog(model), "chats" => Shown(new(model), Place.Conversations), "chat" => new ChatWindow(DemoChat(more.Contains("newer"))), "helpers" => new HelpersWindow(DemoHelpers()), "agents" => Shown(new(model), Place.Agents), "answers" => new AnswersDialog(model), "ask" => new AskWindow(DemoAsk("Bash", """{"command":"npm publish --access public","description":"Publish the package"}"""), 1), "ask-codex" => new AskWindow(DemoAskOfCodex(), 0), "ask-question" => new AskWindow(DemoAsk("AskUserQuestion", """{"questions":[{"question":"Which database should the app use?","options":[{"label":"SQLite","preview":"+------------+      +----------------------+      +---------------------+\n| shop.exe   | ---> | shop.db (one file)   | ---> | backup every night  |\n+------------+      +----------------------+      +---------------------+","description":"One file, nothing to install"},{"label":"PostgreSQL","description":"For many people at once"}]},{"question":"What should be tested?","multiSelect":true,"options":[{"label":"Sign-in"},{"label":"Search"},{"label":"Export"}]}]}"""), 0), "ask-plan" => new AskWindow(DemoAsk("ExitPlanMode", """{"plan":"# Faster search\n\n1. Add an index for the names\n2. Read the list in parts of 100\n3. Measure again"}"""), 0),
             "status-line" or "status-line-space" or "status-line-end" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, IsDefault: true })), "status-line-other" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account is { Provider: Provider.Claude, Name: "work" })),
             "status-line-ours" => new StatusLineDialog(null, model, model.Rows.First(r => r.Name == "studio")), "status-line-agy" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.Antigravity)), "status-line-codex" => new StatusLineDialog(null, model, model.Rows.First(r => r.Account.Provider == Provider.ChatGpt)),
+            "left" or "left-stopped" or "left-empty" => await LeftOf(model, view),
             "past" or "past-empty" or "past-off" or "past-kept" or "past-gone" or "past-left" => new PastNoticesDialog(Muted(model, view)), "muted-settings" or "muted-kept" or "past-settings" => ShownAt(new(Muted(model, view)), p => p.Notifications), "muted-levels" => new LevelsDialog(Muted(model, view)),
             "ask-usage" => new AskUsageDialog(model.OmniGraftProgram, model.NamesSent, []), "ask-usage-space" => new AskUsageDialog(model.OmniGraftProgram.Replace("you", "Your Name"), model.NamesSent, [new("OMNIGRAFT_HOME", @"D:\My accounts\.omnigraft")]),
             // One that names what it covers.

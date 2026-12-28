@@ -143,6 +143,7 @@ letters, digits, `-` and `_`.
 | `omnigraft tokens --week --by-model` | Counts tokens and their estimated cost. Add `--json` or `--csv` for other programs, or `--csv --out tokens.csv` for a spreadsheet file. Use `--out` instead of `>` in PowerShell, which can lose letters of other alphabets |
 | `omnigraft tokens --from 2026-12-01 --to 2026-12-15 --project web-shop` | Counts only those days, both included, and that folder. `--model` counts one model. Repeat `--model` or `--project` for more than one |
 | `omnigraft resume <app> <name> <id>` | Continues a conversation in the folder you are in, as the account that holds it. Kimi and Grok do it only in the folder it belongs to. With `--copy`, as a new one, and for Claude with `--as <name>` as another account |
+| `omnigraft programs` | Shows the programs that agents started and that still run although the session has ended. `omnigraft programs stop <number>` stops one after you agree. Add `--json` to the list for other programs |
 | `omnigraft agents` | Shows which sessions are working, have finished or wait for you. Add `--json` for other programs |
 | `omnigraft hooks` | Shows for which accounts Claude Code or Codex can be answered in OmniGraft, or Claude Code sent messages. `omnigraft hooks remove` takes the entries for that out of their settings everywhere |
 | `omnigraft web claude work` | Opens claude.ai in a browser only for that account |
@@ -379,6 +380,8 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   where you choose, or copied to the clipboard, and OmniGraft sends it nowhere.
 - If you connect Claude or Codex to OmniGraft, they send the figures they look up to their makers. It is off until you
   add it there.
+- While agents work, OmniGraft notes which programs they started, in `.omnigraft\programs.json`: the program's name, number and
+  start, those of the programs between it and the agent, and of the agent the app, number and start, the folder of its account, which has the account's name in it, and the folders and numbers of its sessions. What a program was started with isn't kept, and a program that has ended is taken out.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
   the next start. Past limits are kept for 90 days in `.omnigraft\history`, to draw them, and older ones are
   removed once a day while OmniGraft runs. A line holds the time,

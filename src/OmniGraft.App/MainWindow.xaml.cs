@@ -323,7 +323,7 @@ internal partial class MainWindow : Window
         {
             Place.Usage => new TokensPage(model.Tokens()) { Resets = new(model), OpenSubscriptions = () => { if (IsOut(Place.Usage) && !IsOut(Place.Subscriptions)) ComeForward(); GoTo(Place.Subscriptions); } },
             Place.Conversations => new ChatsPage(model.Chats()) { OpenChat = OpenChat },
-            Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage },
+            Place.Agents => new AgentsPage(model.Agents()) { OpenChat = OpenChat, Waiting = model.AgentAlerts.SeenOnPage, OpenLeft = left => new LeftDialog(model, left) { Owner = GetWindow(pages[Place.Agents]) ?? this }.ShowDialog() },
             Place.Subscriptions => new SubscriptionsPage(model),
             Place.Settings => new SettingsPage(model) { Quit = AskToQuit },
             _ => new AccountsPage(model),

@@ -438,7 +438,7 @@ internal sealed partial class LiveBackend : IBackend
     public IReadOnlyList<StepPlace> FindInChat(Chat chat, string words, CancellationToken cancel) => Reading.In(cancel, cancel => ChatSearch.FindIn(chat, words, cancel), isAsked: true);
 
     private readonly AgentWatch agents = new();
-    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => { lock (agents) return agents.Look(accounts, cancel); });
+    public IReadOnlyList<Agent> Agents(IReadOnlyList<Account> accounts, CancellationToken cancel) => Reading.In(cancel, cancel => { lock (agents) return Noted(agents.Look(accounts, cancel)); });
     public bool ShowSession(Agent agent, bool guesses) => SessionWindow.Show(agent, guesses);
     private readonly Lock guarding = new();
     private AgentGuard? guard;

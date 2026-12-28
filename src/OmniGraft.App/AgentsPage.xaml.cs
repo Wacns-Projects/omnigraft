@@ -50,6 +50,7 @@ internal partial class AgentsPage : AppPage
             if (its == choices && AwakeText.IsVisible && awake.Status.Length > 0) MainWindow.Announce(AwakeText);
         };
         model.Told += () => { if (IsActive) MainWindow.Announce(StatusText); };
+        model.Left.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(LeftModel.ShortLine)) Fit(); };
         // A row that moves gets a new container, and the keyboard goes to the list instead.
         var (inList, inMessage, later) = (false, false, false);
         AgentRow? chosen = null;
@@ -99,6 +100,7 @@ internal partial class AgentsPage : AppPage
         (Bar.MaxHeight, PaneBody.Margin) = IsBeside ? (double.PositiveInfinity, new Thickness(20, 18, 20, 20)) : isShort ? (height * 0.42, new Thickness(24, 8, 24, 8)) : (height / 2, new Thickness(24, 12, 24, 12));
         // Its row says it too.
         PlaceText.Visibility = isShort && !IsBeside ? Visibility.Collapsed : Visibility.Visible;
+        FitLeft(isShort, !IsBeside && shows);
         // Before the part around it can go. One who is choosing there isn't interrupted, as long as it stays where it is seen.
         var awake = width < 560 && shows ? AwakeThere : AwakeHere;
         if (awake == AwakeHere || !AwakeBox.IsDropDownOpen) Move(AwakePart, awake, 16);
@@ -118,6 +120,34 @@ internal partial class AgentsPage : AppPage
         Move(NoteText, model.EmptyText.Length > 0 ? NoteEmpty : !IsBeside && shows ? NoteThere : NoteHere, 12);
         NoteHere.Visibility = NoteHere.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// Where there is little room, the button says it alone, and the list keeps the room above the chosen session.
+    private void FitLeft(bool isShort, bool isUnder)
+    {
+        var to = isShort && isUnder ? LeftThere : LeftHere;
+        if (LeftPart.Parent != to)
+        {
+            var hadKeyboard = LeftPart.IsKeyboardFocusWithin;
+            ((Panel)LeftPart.Parent).Children.Remove(LeftPart);
+            to.Children.Add(LeftPart);
+            if (hadKeyboard) { UpdateLayout(); LeftButton.Focus(); }
+        }
+        LeftText.Visibility = isShort ? Visibility.Collapsed : Visibility.Visible;
+        LeftPart.Margin = to == LeftThere ? new(0, 16, 0, 0) : isShort ? new(24, 8, 24, 0) : new(24, 12, 24, 4);
+        LeftPart.LastChildFill = !isShort;
+        DockPanel.SetDock(LeftButton, isShort ? Dock.Left : Dock.Right);
+        LeftButton.Content = isShort ? model.Left.ShortButton : "_Look at them…";
+        System.Windows.Automation.AutomationProperties.SetName(LeftButton, isShort ? model.Left.ShortLine : "Look at them: programs left running");
+    }
+
+    private void ShowLeft(object sender, RoutedEventArgs e)
+    {
+        OpenLeft(model.Left);
+        // It can be gone with the last of them.
+        if (!LeftButton.IsVisible) FocusRow();
+    }
+    /// Replaced by tests, which can't close a dialog.
+    public Action<LeftModel> OpenLeft { get; init; } = _ => { };
 
     private void Move(FrameworkElement part, Panel to, double above)
     {

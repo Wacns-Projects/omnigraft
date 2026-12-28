@@ -20,6 +20,7 @@ does not change the apps, and it does not copy sign-ins between accounts.
       projects.json                       which folders are tied to which accounts, only if you tie one
       subscriptions.json                  the plans, prices and dates you typed in
       limits.json                         the last limits that were read
+      programs.json                       which programs agents started and that still run, without what they were started with
       history\                            past limits of each account, in percent, for 90 days
       notices.jsonl                       the last notifications, for about 30 days and at most 200, unless you turn that off
       log.txt, log.old.txt                the log for problems, up to 1 MB together, unless you turn it off
@@ -277,7 +278,7 @@ The installed app looks at the releases on GitHub. The portable copy doesn't upd
   A check by hand says that the version is out and that you skipped it.
 - **Nothing is installed by itself** unless you turn on **Settings > Windows and updates > Install updates by itself**. Otherwise that happens when you choose **Restart now**, **Install and restart**, or the button in the notification. The choice stays on this PC: a backup of your settings doesn't take it along.
 - **When it installs by itself**, it waits until no window of OmniGraft has been open for 5 minutes, also none of a page or a dialog, or its window was left behind others for an hour (see below), and until nothing is going on: a command or short command in a terminal, another program from OmniGraft's folder (such as the demo, or an OmniGraft with a folder of its own), a session or app that uses OmniGraft's small programs for messages or questions about usage, for as long as it is open, a sign-in, an account being opened, usage being read,
-  a message or file for a session, a question that waits for an answer, a dictation or its words, a backup, a restore, an erase, a search in conversations, an update of Claude, or a PC that is kept awake for some hours. The mini window and the rings at the edge only count while the mouse or the keyboard is on them, and are there again afterwards. It looks again every 15 minutes.
+  a message or file for a session, a question that waits for an answer, a dictation or its words, a backup, a restore, an erase, a search in conversations, an update of Claude, a program of an agent being stopped, or a PC that is kept awake for some hours. The mini window and the rings at the edge only count while the mouse or the keyboard is on them, and are there again afterwards. It looks again every 15 minutes.
   What a notification left out while details are hidden can name a conversation, so it isn't saved, and the installation waits until you click on it or open OmniGraft, for a day at most, however much more comes. The dots of agents that have finished are kept over the restart. For that, the settings note which sessions they are, without their titles, until the next start.
   It asks GitHub first, as with every install, and without an answer it installs nothing. Then OmniGraft comes back by the clock, without a window. Its main window doesn't count as open while it is minimized. If its button was in the taskbar, it is there again afterwards, still minimized. Nothing pops up, but **Past notifications** has a line about it.
   Until then, the text below the menu says what it waits for and what ends that: a window that is open, also behind others, a PC that is kept awake, other work that has gone on for more than a minute, or a terminal or session that was in the way at the last try. The icon by the clock says it under the mouse, and so does the notification that comes after a day. A window behind others counts as open for the first hour.
@@ -1468,7 +1469,7 @@ above it keeps copies. **Copy and save > Keep a copy** does the same for any Cla
 ## Agents
 
 **Agents** lists the sessions of Claude Code and Codex that are open now, grouped by what they do, with those that wait for you first. It only reads files the tools write by
-themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing. It looks again every two seconds while it is open.
+themselves and the title of Codex's terminal, changes no setting of theirs, sends nothing unless you write a message, and saves nothing of the sessions but [which programs they started](#what-agents-left-running). It looks again every two seconds while it is open.
 The menu shows on every page how many wait for you, also when notifications are off. For that OmniGraft looks about every 12 seconds while its window is visible, and not when it is hidden or minimised, when conversations are turned off, or when you hid **Agents** from the menu. Notifications about agents come all the same.
 
 - **Claude Code** keeps a small file for each session in `sessions`, in the `.claude` folder of each account. It says whether the session works, has finished
@@ -1558,6 +1559,36 @@ closed, and at once when the time of one of Claude Code's small files changed, w
 
 **Stop** under **Agents** ends a session of Claude Code and the commands it runs, after asking. What it was doing can be left half done, and the conversation stays.
 OmniGraft checks that the program is still the same one. It isn't there for Codex, because one program of it can have several sessions.
+
+### What agents left running
+
+An agent can start a development server or a watcher and end without it. While something of that kind still runs, a line above the sessions says how much, and **Look at them…**
+shows for each the program and its script, the folder and conversation it was for, since when it runs, its memory and the ports it listens on. `omnigraft programs` shows the same without the conversation, of which `--json` has the ID.
+
+- **What proves that it is an agent's:** Windows doesn't say who started a program once the one in between has ended. So at every look at the sessions that OmniGraft takes anyway, it notes
+  which programs are below a Claude Code, Codex, Antigravity, Kimi or Grok command: a parent counts only while it runs, and by its number and its start together, as Windows gives numbers again.
+  For Claude Code, the command must be the one that the file of a session names. There is no extra timer, and nothing is noted while OmniGraft doesn't look, such as with a hidden window and notifications about agents off.
+- **Unsure:** when the parent had ended up to 30 seconds before OmniGraft first saw a program, it is listed with that reason and can't be stopped. After a longer gap it isn't listed at all.
+- **When it is left:** when no agent above it runs any more. What the ChatGPT app or Codex's background server started isn't listed while those run, as it can belong to any of their conversations.
+- **What can be stopped:** OmniGraft can't see every use of a program. **Stop…** is there only when it looked at all of this and found nothing, and otherwise the first thing it found, or couldn't tell, stands in its place:
+  - All that would end was seen while the agent, and everything between it and the agent, still ran. What a program that stays in the background starts later can be for you.
+  - All of it is made for a console. A program made for windows can sit beside the clock or listen for keys, so it is never stopped here, also not a browser without a window.
+  - Nothing below it would have to stay open. Node, `dotnet run` and others have Windows end what they started together with them, so nothing could be promised to stay. A program whose own starter has ended, and that may belong to it, counts too.
+  - The agent's session is over. For Claude Code, none of the conversations that its command had is open. Codex's list leaves out quiet sessions, and the others have none, so for those no
+    command, app or server of theirs may run for the same account or folder.
+  - No agent works in the same folder, in one above it or in one inside it. A command that was started with more than its name can work anywhere, so it counts as near until its session names a folder.
+    Agents inside Linux (WSL) aren't seen here.
+  - An app that is merely open, such as ChatGPT, Antigravity, the Claude app or a server of Codex, doesn't say where it works. That is a doubt and no sign of use, so for this alone **Stop…** stays, and the question begins with it: “ChatGPT is open. OmniGraft can’t see whether it uses this.”
+  - Nothing else is connected to its ports, by Windows' own table, or to its pipes. When Windows itself may hold a port for it (`http.sys`), who is connected can't be told. A browser that asks again and again without staying connected can be missed.
+  - It has no window and never had one, and no console that a window or the tab of a terminal shows. What an agent left in a tab that is still open is closed there.
+  - It isn't a part of Windows, a program of somebody else or with higher rights, or a shell that waits for what you type, and neither an agent nor OmniGraft runs below it.
+- **What is kept:** `programs.json` in OmniGraft's folder has the name, number and start of each such program, whether it was seen in time and had a window, the numbers and starts of those between it and the agent, and of each agent above it the app, its number and start, the folder of
+  its account, which has the account's name in it, and the numbers and folders of its sessions. So a restart doesn't forget them. A program that has ended is taken out. What a program was started with can hold a password,
+  so it is only looked at to find the name of the script, and is neither shown nor kept. The ports come from Windows' own list, and nothing connects to them.
+- **Stop…** asks first, names every program that ends, and says what was looked at and that what isn't saved in them is lost. **Cancel** is chosen already. Then OmniGraft looks at everything again. When another one would end too by now, or another app was opened, it asks again. It holds on to exactly those programs, asks those with a window to close,
+  and after at most three seconds ends them. One that is started in that moment is left alone and named.
+
+In a terminal, `omnigraft programs stop <number>` takes only a number of that list and asks the same, and `--json` names the open apps in `mayBeUsedBy`. Where nobody can answer, such as in a script, it stops nothing.
 
 ### Answering Claude Code from outside
 

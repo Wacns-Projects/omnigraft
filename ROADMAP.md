@@ -92,12 +92,13 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.36 | A forgotten window | Done |
 | 0.7.37 | Groundwork for languages | Done |
 | 0.7.38 | The same settings on several PCs | Done |
+| 0.7.39 | What agents left running | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
 | 0.8 | The app itself | 5 |
 | 0.8.1 | More of Kimi and Grok | 7 |
-| 0.8.2 | Closer looks at limits and sessions | 13 |
+| 0.8.2 | Closer looks at limits and sessions | 12 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
 | 0.11 | Switching the usual login | 11 |
@@ -680,6 +681,10 @@ Tried with made-up accounts only so far, not with real ones.
 
 - [x] **Sync settings through your own cloud folder**: Keeps settings the same on several PCs through a folder you choose, such as one of OneDrive, Dropbox or Google Drive. You see first what goes along, changes on both PCs are kept, and what came from another PC can be put back. OmniGraft itself sends nothing.
 
+## 0.7.39: What agents left running
+
+- [x] **Programs and ports that agents left running**: Lists under Agents, and with `omnigraft programs`, what OmniGraft saw an agent start and what still runs after its session has ended, with its memory and ports, and stops the console programs you choose when it finds no use of them.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -788,7 +793,6 @@ Ideas from tools for Kimi and Grok. They are planned for every app that allows t
 - [ ] **Continue stopped sessions after the reset**: Lists the sessions that stopped at a limit and continues them with one click once there is room.
 - [ ] **Continue a conversation in another app**: Hands a conversation from one app to another, such as from Grok to Claude, as a new one. Says first what is lost.
 - [ ] **Find secrets left in conversations**: Looks on this PC, when asked, for keys and passwords in saved conversations, and shows them masked.
-- [ ] **Programs and ports that agents left running**: Lists what still runs after a session has ended, and stops what you choose.
 - [ ] **Kimi’s own web page**: Starts, opens and stops the local page of Kimi Code for an account.
 - [ ] **Files made in a conversation**: Lists the files that a conversation produced, and opens them.
 - [ ] **Limit and conversations of Grok Bot**: Shows what the Grok Bot app keeps on this PC, with its age.
