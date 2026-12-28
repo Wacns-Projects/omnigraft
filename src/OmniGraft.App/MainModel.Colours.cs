@@ -62,6 +62,9 @@ internal sealed partial class MainModel
     /// Which shades came of a colour, as text has to be read on it.
     public string OwnPageNote => wrong.Page.Length > 0 ? wrong.Page : Shade.Read(OwnPage) is not { } page ? "The original one is used."
         : $"{Shades(page, Shade.Page(page, false), Shade.Page(page, true))}, so that every text can be read on it.";
+    /// Unless they say why what was typed wasn't taken.
+    public bool PageSaysAgain => wrong.Page.Length == 0;
+    public bool AccentSaysAgain => wrong.Accent.Length == 0;
     public string OwnAccentNote
     {
         get

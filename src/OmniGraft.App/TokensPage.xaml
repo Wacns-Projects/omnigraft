@@ -157,7 +157,7 @@
         <!-- Never cut off, also with large text. -->
         <TextBlock Text="Usage and cost" Style="{StaticResource PageTitle}" TextWrapping="Wrap" />
         <!-- Below the title where there isn't room beside it. -->
-        <TextBlock x:Name="StateText" Text="{Binding State}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
+        <TextBlock x:Name="StateText" local:Messages.SaysAgain="True" Text="{Binding State}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite">
           <TextBlock.Style>
             <Style TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
               <Setter Property="Grid.Column" Value="1" />
@@ -217,7 +217,7 @@
         <Border Style="{StaticResource Card}" Padding="14,10" Visibility="{Binding Problem, Converter={StaticResource HasText}}">
           <DockPanel>
             <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" local:AppFont.Beside="14" FontSize="14" Margin="0,3,10,0" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
-            <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock x:Name="ProblemText" local:Messages.SaysAgain="True" Text="{Binding Problem}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
           </DockPanel>
         </Border>
 
@@ -271,7 +271,7 @@
                           <DatePicker x:Name="LastDay" SelectedDate="{Binding OwnTo}" MinWidth="130" AutomationProperties.Name="Last day" />
                         </StackPanel>
                       </WrapPanel>
-                      <TextBlock x:Name="DateText" Text="{Binding DateProblem}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Assertive"
+                      <TextBlock x:Name="DateText" local:Messages.SaysAgain="True" Text="{Binding DateProblem}" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Assertive"
                                  Visibility="{Binding DateProblem, Converter={StaticResource HasText}}" />
                     </StackPanel>
                   </Border>
@@ -321,7 +321,7 @@
               </StackPanel>
 
               <StackPanel Style="{StaticResource Nothing}" Visibility="{Binding IsUnread, Converter={StaticResource Shown}}">
-                <TextBlock Text="{Binding UnreadText}" local:Messages.IsMessage="True" Style="{StaticResource NothingTitle}" />
+                <TextBlock Text="{Binding UnreadText}" local:Messages.SaysAgain="True" local:Messages.IsMessage="True" Style="{StaticResource NothingTitle}" />
                 <TextBlock local:KeyTip.For="Refresh" local:KeyTip.Text="Refresh{key} tries again." Style="{StaticResource NothingHint}" />
               </StackPanel>
 
@@ -602,7 +602,7 @@
                                         AutomationProperties.HelpText="The arrow keys move by a day or a week. Home and End go to the first and last day."
                                         Fill="{DynamicResource AccentFillColorDefaultBrush}" Track="{DynamicResource QuietTrackBrush}"
                                         Mark="{DynamicResource TextFillColorPrimaryBrush}" Months="{DynamicResource TextFillColorSecondaryBrush}" />
-                    <TextBlock x:Name="DayText" Text="{Binding Chosen, ElementName=Calendar}" TextWrapping="Wrap" Margin="0,8,0,4" AutomationProperties.LiveSetting="Assertive" />
+                    <TextBlock x:Name="DayText" local:Messages.SaysAgain="True" Text="{Binding Chosen, ElementName=Calendar}" TextWrapping="Wrap" Margin="0,8,0,4" AutomationProperties.LiveSetting="Assertive" />
                     <TextBlock Text="{Binding YearNote}" Style="{StaticResource Quiet}" />
                   </StackPanel>
                 </Border>

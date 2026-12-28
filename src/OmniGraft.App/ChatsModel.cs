@@ -108,7 +108,7 @@ internal sealed class ChatRows : ObservableCollection<ChatRow>
 }
 
 /// <summary>The list of conversations and the search in them. Only the grouping is saved. Used from the UI thread only.</summary>
-internal sealed class ChatsModel : Observable
+internal sealed partial class ChatsModel : Observable
 {
     /// Shorter words are in nearly every conversation.
     private const int ShortestSearch = 2;

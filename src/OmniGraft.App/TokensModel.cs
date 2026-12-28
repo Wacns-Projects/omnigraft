@@ -84,7 +84,7 @@ internal sealed class FilterChoice((string Key, string Name, string Path) what, 
 }
 
 /// <summary>The tokens window: what was used in a period, over time and split up. Used from the UI thread only.</summary>
-internal sealed class TokensModel : Observable
+internal sealed partial class TokensModel : Observable
 {
     internal const int MostLines = 50;
     /// The list draws all of its lines at once.

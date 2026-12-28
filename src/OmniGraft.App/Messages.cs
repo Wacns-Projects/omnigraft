@@ -33,6 +33,12 @@ internal static class Messages
     public static string GetCopies(DependencyObject text) => (string)text.GetValue(CopiesProperty);
     public static void SetCopies(DependencyObject text, string value) => text.SetValue(CopiesProperty, value);
 
+    /// Only how something stands, which a new start finds out and says again by itself. Goes for all that is inside too. What a message says otherwise is known only to this
+    /// run, such as what came of something the person did, so an update doesn't restart OmniGraft while one is there (see OnlyHere).
+    public static readonly DependencyProperty SaysAgainProperty = DependencyProperty.RegisterAttached("SaysAgain", typeof(bool), typeof(Messages), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetSaysAgain(DependencyObject of) => (bool)of.GetValue(SaysAgainProperty);
+    public static void SetSaysAgain(DependencyObject of, bool value) => of.SetValue(SaysAgainProperty, value);
+
     private static readonly DependencyProperty SeenProperty = DependencyProperty.RegisterAttached("Seen", typeof(string), typeof(Messages), new("", (on, _) => { if (Whole(on) is { } text) Look(text); }));
     private static readonly DependencyProperty NewsProperty = DependencyProperty.RegisterAttached("News", typeof(News), typeof(Messages));
 
@@ -172,7 +178,9 @@ internal static class Messages
     /// 0 for one that isn't news, or no longer says what was news.
     internal static long NewsAt(TextBlock text) => NewsOf(text) is { } news && news.Words == Words(text) ? news.At : 0;
 
-    internal static bool IsMessage(TextBlock text) => text.IsVisible && (GetIsMessage(text) || AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off) && !string.IsNullOrWhiteSpace(Words(text));
+    internal static bool IsMessage(TextBlock text) => text.IsVisible && SaysSomething(text);
+    /// Also on a page that isn't shown now.
+    internal static bool SaysSomething(TextBlock text) => (GetIsMessage(text) || AutomationProperties.GetLiveSetting(text) != AutomationLiveSetting.Off) && !string.IsNullOrWhiteSpace(Words(text));
 
     private static void Asked(object sender, ContextMenuEventArgs e)
     {

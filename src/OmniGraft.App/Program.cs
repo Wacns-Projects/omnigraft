@@ -104,7 +104,10 @@ internal static class Program
             // Opened while an update is installed that comes back without a window: the updater would end this one, and nothing would show.
             var returns = ComesBack.Of(AccountStore.DefaultRoot);
             if (!options.Background && returns.Ask(ComesBack.UpdaterRuns)) return 0;
-            if (returns.Take()) options = options with { Background = false, NoWindow = false, Minimized = false };
+            // Only the start that the updater makes right after it was noted may use it.
+            var note = LeftNote.Of(AccountStore.DefaultRoot);
+            if (options.Behind) options = options with { Left = note.Take() }; else note.Drop();
+            if (returns.Take()) options = options with { Background = false, NoWindow = false, Minimized = false, Behind = false };
             // Before anything reads the settings or the accounts.
             var began = new Backups(new AccountStore(AccountStore.DefaultRoot)).Start();
             var backend = new LiveBackend();
@@ -252,7 +255,7 @@ internal static class Program
             TaskScheduler.UnobservedTaskException += (_, e) => model.Log(new(LogEvent.Crash, Error: e.Exception.InnerException));
             app.Exit += (_, _) => model.EndLog();
         }
-        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began, options.Minimized));
+        app.Dispatcher.BeginInvoke(() => new Session(app, model, options.Background, options.NoWindow, shown, pipe, options.Link, answered, began, options.Minimized, options.Behind, options.Left));
         return app.Run();
     }
 }
@@ -277,13 +280,14 @@ internal sealed class Session
     private AskWindow? question;
     private string? asksAt, saysAt;
 
-    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null, bool minimized = false)
+    public Session(Application app, MainModel model, bool background, bool noWindow, EventWaitHandle? shown, string? pipe, ChatLink? link, EventWaitHandle? answered, StartResult? began = null, bool minimized = false, bool behind = false, LeftWindow? left = null)
     {
         (this.app, this.model) = (app, model);
         window = new MainWindow(model) { Quit = Quit, ComeForward = Show };
         if (model.Scene is not null) DemoProcess.WhenAsked(() => app.Dispatcher.BeginInvoke(Quit));
         keeper = new(window, model) { HasIcon = () => model.ShowsTrayIcon && tray!.IsThere };
         window.ComeBackTo(model.Settings.LastPage);
+        if (left is not null) window.ComeBackAs(left);
         // Told to every window when Explorer has started again, also to a hidden one.
         var again = RegisterWindowMessage("TaskbarCreated");
         System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(window).EnsureHandle())?.AddHook((nint _, int message, nint _, nint _, ref bool _) =>
@@ -330,6 +334,10 @@ internal sealed class Session
         model.IsInFront = () => IsInUse(WindowFamily.InFront(), window, panel);
         model.HasWindow = () => tray.IsMenuOpen || WindowFamily.AnyOpen(window, panel);
         model.ShowsWindow = () => Watching;
+        model.LeftWindow = () => tray.IsMenuOpen || panel.IsVisible || model.HasDialog() ? null : window.LeftNow(w => LeftBehind.Look(w, [.. MainModel.Screens().Select(s => s.Area)]));
+        model.CanBeLeft = () => window.CanBeLeft;
+        model.IsBack = () => WindowFamily.AnyOpen(window, panel) && LeftBehind.Look(WindowFamily.Handle(window), [.. MainModel.Screens().Select(s => s.Area)]) is null;
+        window.Activated += (_, _) => model.WasUsed();
         model.WaitsInTaskbar = () => window.IsVisible && window.WindowState == WindowState.Minimized;
         model.HasDialog = () => WindowFamily.AnyOpen(window, panel, butMain: true);
         // The demo has no installation, and asking for it would be an error.
@@ -403,6 +411,7 @@ internal sealed class Session
         if (shown is not null)
             ThreadPool.RegisterWaitForSingleObject(shown, (_, _) => app.Dispatcher.BeginInvoke(() => ShowWhenAsked(answered)), null, Timeout.Infinite, executeOnlyOnce: false);
         if (WindowKeeper.ShowsAtStart(background, model.Settings, noWindow)) Show();
+        else if (behind) _ = keeper.ShowBehind(left ?? new());
         else if (minimized || !model.ShowsTrayIcon) keeper.StandBy(asItWas: minimized);
         Every(TimeSpan.FromMinutes(1), () => { keeper.LookForIcon(); return Task.CompletedTask; });
         MiniWindow.Follow(model, () => quitting, row =>
@@ -534,6 +543,7 @@ internal sealed class Session
         ends = true;
         // Nothing in a demo has to be finished.
         if (model.Scene is null) await model.QuitWhenDoneAsync();
+        model.LookWhoIsBack();
         quitting = true;
         if (Program.StartsAgain) Program.StartAgain();
         app.Shutdown();

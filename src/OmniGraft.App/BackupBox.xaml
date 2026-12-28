@@ -15,7 +15,7 @@
     </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel>
-    <TextBlock x:Name="WaitsText" Text="{Binding Backup.Waits}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,0,0,16" Visibility="{Binding Backup.Waits, Converter={StaticResource HasText}}" />
+    <TextBlock x:Name="WaitsText" local:Messages.SaysAgain="True" Text="{Binding Backup.Waits}" local:Messages.IsMessage="True" TextWrapping="Wrap" Margin="0,0,0,16" Visibility="{Binding Backup.Waits, Converter={StaticResource HasText}}" />
     <local:SettingCard Heading="Back up"
                        Note="A backup holds your choices in Settings and the list of accounts with their names, tags, notes, initials and colours. Names and notes can hold emails. Sign-ins, passwords and conversations are never in it, nor are subscriptions, prices, start options, short commands, the terminal, the start with Windows, the proxy and answering agents.">
       <local:SettingLine Text="Save a backup to a file" Note="To keep elsewhere, or to take to another PC." Words="export settings copy transfer new pc computer">

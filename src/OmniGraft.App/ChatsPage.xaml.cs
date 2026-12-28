@@ -32,6 +32,7 @@ internal partial class ChatsPage : AppPage
         (ChooseExport, Confirm) = (AskForExport, (title, text) => QuestionBox.Asks(Host, text, title));
         (Title, Wanted, Least) = ("Conversations", new(720, 760), new(360, 380));
         InitializeComponent();
+        TypedText.Keep(SearchBox);
         // Its picture has no letter to underline.
         AccessKeyManager.Register("R", RefreshButton);
         SizeChanged += (_, _) => Fit();
@@ -62,7 +63,7 @@ internal partial class ChatsPage : AppPage
         // The page lives as long as the app, so an old answer would stand here for days, and new conversations would never come.
         IsVisibleChanged += (_, _) =>
         {
-            if (!IsVisible) model.ForgetAnswers();
+            if (!IsVisible) { firstBefore = FirstOnScreen(leaves: true); model.ForgetAnswers(); }
             else Dispatcher.BeginInvoke(DispatcherPriority.Loaded, ComeBack);
         };
         model.Showing += () => anchor = isComingBack ? FirstOnScreen() : null;
@@ -133,6 +134,8 @@ internal partial class ChatsPage : AppPage
 
     private bool isComingBack;
     private (ChatRow Row, double Top)? anchor;
+    /// While the page isn't shown.
+    private (ChatRow Row, double Top)? firstBefore;
 
     private async void ComeBack()
     {
@@ -143,12 +146,13 @@ internal partial class ChatsPage : AppPage
     }
 
     /// Where the person was reading. Nothing at the very top, where new ones may come in above.
-    private (ChatRow, double)? FirstOnScreen()
+    /// <param name="leaves">The page goes away just now, and everything in it still has its place.</param>
+    private (ChatRow, double)? FirstOnScreen(bool leaves = false)
     {
-        if (!IsVisible) return null;
-        List.UpdateLayout();
+        if (!IsVisible && !leaves) return null;
+        if (!leaves) List.UpdateLayout();
         if (ChatWindow.Parts<ScrollViewer>(List).FirstOrDefault() is not { VerticalOffset: > 0 }) return null;
-        return ChatWindow.Parts<ListBoxItem>(List).Where(i => i.IsVisible && i.DataContext is ChatRow).Select(i => ((ChatRow)i.DataContext, Top: i.TranslatePoint(default, List).Y, i.ActualHeight))
+        return ChatWindow.Parts<ListBoxItem>(List).Where(i => (leaves ? i.Visibility == Visibility.Visible : i.IsVisible) && i.DataContext is ChatRow).Select(i => ((ChatRow)i.DataContext, Top: i.TranslatePoint(default, List).Y, i.ActualHeight))
             .Where(i => i.Top + i.ActualHeight > 0).OrderBy(i => i.Top).Select(i => ((ChatRow, double)?)(i.Item1, i.Top)).FirstOrDefault();
     }
 
@@ -160,6 +164,30 @@ internal partial class ChatsPage : AppPage
         if (List.ItemContainerGenerator.ContainerFromItem(place.Row) is null) { List.ScrollIntoView(place.Row); List.UpdateLayout(); }
         if (List.ItemContainerGenerator.ContainerFromItem(place.Row) is not ListBoxItem item || ChatWindow.Parts<ScrollViewer>(List).FirstOrDefault() is not { } scroller) return;
         scroller.ScrollToVerticalOffset(scroller.VerticalOffset + item.TranslatePoint(default, List).Y - place.Top);
+    }
+
+    internal override LeftPage? Noted()
+    {
+        if (model.IsPartlySearched || List.SelectedItems.Count > 1) return null;
+        var first = IsVisible ? FirstOnScreen() : firstBefore;
+        return new()
+        {
+            Search = model.Search, Account = model.Account ?? "", Part = model.View ?? "", Chosen = model.Selected?.Chat.Key ?? "", ShowsFilters = FilterButton.IsChecked == true,
+            First = first?.Item1.Chat.Key ?? "", FirstTop = first?.Item2 ?? 0,
+        };
+    }
+
+    protected override async Task PutBackAsync(LeftPage left)
+    {
+        await FirstRead;
+        if (left.ShowsFilters) FilterButton.IsChecked = true;
+        await model.PutBackAsync(left);
+        if (IsTouched) return;
+        ChatRow? Row(string key) => key.Length > 0 ? model.Rows.FirstOrDefault(r => r.Chat.Key == key) : null;
+        if (Row(left.Chosen) is { } chosen) model.Selected = chosen;
+        // After the list went to the chosen one by itself.
+        await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+        if (Row(left.First) is { } first && !IsTouched) Return((first, left.FirstTop));
     }
 
     /// The menu of the main window is a list too. A row that was taken out already has no list.

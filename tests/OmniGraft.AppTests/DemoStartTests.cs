@@ -7,6 +7,7 @@ using Xunit;
 namespace OmniGraft.AppTests;
 
 /// The demo as somebody starts it, without a picture. Only there does the whole running app come together.
+[Collection("The real screen")]
 public sealed class DemoStartTests
 {
     /// Shows a window, so only where nobody looks.

@@ -64,6 +64,19 @@ public sealed class BackNoticeTests
         Assert.Empty(await Read(model, Five(99), Week(100)));
     }
 
+    /// An update that installs by itself would take it away unread.
+    [Fact]
+    public async Task While_it_is_there_the_model_knows()
+    {
+        var model = await Start();
+        await Read(model, Five(0), Week(100));
+        Assert.False(model.OffersAccount());
+        await Read(model, Five(100), Week(100));
+        Assert.Equal((true, true), (model.OffersAccount(), model.IsAtWork));
+        await Read(model, Five(0), Week(100));
+        Assert.Equal((false, false), (model.OffersAccount(), model.IsAtWork));
+    }
+
     [Fact]
     public async Task Two_that_come_back_at_once_are_one_notification()
     {

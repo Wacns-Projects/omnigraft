@@ -75,6 +75,8 @@ internal partial class SettingsPage
 
     private void ShowTabState()
     {
+        // The rest is found again.
+        Messages.SetSaysAgain(TabState, copied.Length == 0);
         TabState.Text = string.Join("\n", new[] { copied, inTheWay }.Where(t => t.Length > 0));
         // Not said aloud with the line above, as nobody could follow commands that way.
         TabSteps.Text = !hasCopied ? "" : $"""

@@ -14,8 +14,13 @@ internal sealed record Options
     public const string InTaskbar = "--minimized";
     public bool NoWindow { get; init; }
     public bool Minimized { get; init; }
+    /// After an update, for a window that was left behind those of other programs.
+    public const string BehindOthers = "--behind";
+    public bool Behind { get; init; }
+    /// What the version before noted about that window.
+    public LeftWindow? Left { get; init; }
     /// What the updater starts the new version with.
-    public static string[]? AfterUpdate(bool withWindow, bool minimized) => withWindow ? null : [minimized ? InTaskbar : WithoutWindow];
+    public static string[]? AfterUpdate(bool withWindow, bool minimized, bool behind = false) => withWindow ? null : [behind ? BehindOthers : minimized ? InTaskbar : WithoutWindow];
     public bool Demo { get; init; }
     public string? Screenshot { get; init; }
     public string? Theme { get; init; }
@@ -58,6 +63,7 @@ internal sealed record Options
                 "--background" => options with { Background = true },
                 WithoutWindow => options with { Background = true, NoWindow = true },
                 InTaskbar => options with { Background = true, NoWindow = true, Minimized = true },
+                BehindOthers => options with { Background = true, NoWindow = true, Behind = true },
                 "--demo" => options with { Demo = true },
                 "--screenshot" => options with { Screenshot = Next("a file name ending in .png") },
                 "--theme" => options with { Theme = Next("light or dark") },

@@ -133,6 +133,21 @@ internal partial class AgentsPage : AppPage
         GiveKeyboard(AwakeBox);
     }
 
+    /// A message that is typed and not sent is found in its box, and those for other sessions by MainModel.IsAtWork.
+    internal override LeftPage? Noted() => model.HasNews ? null : new() { Chosen = model.Selected?.Agent.Key ?? "", Scrolled = ListScroller?.VerticalOffset ?? 0 };
+
+    private ScrollViewer? ListScroller => ChatWindow.Parts<ScrollViewer>(List).FirstOrDefault();
+
+    protected override async Task PutBackAsync(LeftPage left)
+    {
+        AgentRow? Row() => model.Rows.FirstOrDefault(r => r.Agent.Key == left.Chosen);
+        // A session that ended meanwhile never comes.
+        for (var i = 0; i < 50 && left.Chosen.Length > 0 && Row() is null && !IsTouched; i++) await Task.Delay(200);
+        if (IsTouched) return;
+        if (Row() is { } row) model.Selected = row;
+        await ScrollBackAsync(() => ListScroller, left.Scrolled);
+    }
+
     /// Until the first look has shown what there is.
     private bool wantsKeyboard, hasLooked;
     public override void TimesChanged() => model.TimesChanged();

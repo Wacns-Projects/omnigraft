@@ -19,6 +19,7 @@ internal sealed class BackNotice : IDisposable
     public BackNotice(MainModel model, Action<AccountRow?> show, Func<string, string, Action<string>, IPopped?> pop, Action<Action> onUi)
     {
         (this.model, this.show, this.pop, this.onUi) = (model, show, pop, onUi);
+        model.OffersAccount = () => popped.Count > 0;
         model.UsageShown += TakeOld;
         // It has the name as it was.
         model.NamesChanged += TakeAll;
@@ -34,6 +35,7 @@ internal sealed class BackNotice : IDisposable
             """, answer => onUi(() => _ = AnswerAsync(back, answer)));
         if (its is null) return false;
         popped[(back.Whose, back.Group)] = (back, its);
+        model.NoteOffer();
         if (sound.Length > 0) model.PlaySound(sound);
         return true;
     }

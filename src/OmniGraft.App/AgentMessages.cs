@@ -32,6 +32,8 @@ internal sealed class AgentTalk(Agent agent)
     public SentMessage? Unsure => Sent.Find(m => m.Message is ClaudeMessage { State: MessageState.Unknown or MessageState.Held });
     /// Something of the person's is still here, so its session is shown even when it isn't open any more.
     public bool IsInUse => Doing.Length > 0 || Draft.Trim().Length > 0 || Waiting is not null || Unsure is not null;
+    /// What became of a message, or what went wrong with it. Its session need not be the chosen one.
+    public bool HasNews => Problem.Length > 0 || Sent.Count > 0;
     public bool IsOver => !IsInUse && Sent.All(m => m.Message.IsOver);
 
     public void Listed(Agent now)

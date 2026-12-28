@@ -53,7 +53,7 @@
     <Grid>
       <StackPanel x:Name="Broken" MaxWidth="460" Margin="24" VerticalAlignment="Center" Visibility="Collapsed">
         <TextBlock Text="Your list can’t be shown" Style="{StaticResource GroupHeading}" />
-        <TextBlock x:Name="ProblemText" TextWrapping="Wrap" Margin="0,8,0,16" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock x:Name="ProblemText" local:Messages.SaysAgain="True" TextWrapping="Wrap" Margin="0,8,0,16" AutomationProperties.LiveSetting="Assertive" />
         <WrapPanel>
           <Button x:Name="AgainButton" Content="_Try again" Click="TryAgain" Margin="0,0,12,0" />
           <TextBlock x:Name="AgainAnswer" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />

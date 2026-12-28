@@ -69,8 +69,11 @@ internal partial class TokensPage : AppPage
     {
         Confirm = text => QuestionBox.Asks(Host, text, "Erase counts");
         DataContext = this.model = model;
+        asOpened = model.Noted();
         (Title, Wanted, Least) = ("Usage and cost", new(720, 760), new(460, 360));
         InitializeComponent();
+        // The model says when it isn't saved.
+        TypedText.Keep(BudgetBox);
         // It stays the same while they move from tab to tab, or the boxes would lose their choice on the way.
         Filters.DataContext = model;
         SetBinding(IsPlainProperty, new Binding { Path = new("(0)", typeof(SystemParameters).GetProperty(nameof(SystemParameters.HighContrast))), Mode = BindingMode.OneWay });
@@ -225,6 +228,28 @@ internal partial class TokensPage : AppPage
         }
         catch (Exception e) when (e is OperationCanceledException) { }
         finally { Opacity = 1; }
+    }
+
+    /// Before anybody chose anything.
+    private readonly LeftUsage? asOpened;
+    internal override LeftPage? Noted()
+    {
+        var resets = Resets?.Noted();
+        if (model.Noted() is not { } usage || Resets is not null && resets is null) return null;
+        return new()
+        {
+            Part = Tabs.SelectedIndex.ToString(System.Globalization.CultureInfo.InvariantCulture), Account = model.Account ?? "", ShowsFilters = model.IsFilterOpen, Scrolled = Scroller.VerticalOffset, Usage = usage, Resets = resets,
+        };
+    }
+
+    protected override async Task PutBackAsync(LeftPage left)
+    {
+        if (Tabs.SelectedIndex == 0 && int.TryParse(left.Part, out var tab) && tab >= 0 && tab < Tabs.Items.Count) Tabs.SelectedIndex = tab;
+        if (left.Resets is not null) Resets?.PutBack(left.Resets);
+        // Before everything is counted, a filter or a chat could seem to be gone.
+        await FirstRead;
+        await model.PutBackAsync(left, asOpened);
+        await ScrollBackAsync(() => Scroller, left.Scrolled);
     }
 
     /// Work begins at the tabs, or at the one button there is while counting is off.

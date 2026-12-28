@@ -30,7 +30,7 @@ internal partial class ResetsBox : UserControl
             return dialog.ShowDialog(Window.GetWindow(this)) == true ? dialog.FileName : null;
         };
         foreach (var (name, _) in ResetCalendar.Periods) PeriodChoice.Items.Add(new ListBoxItem { Content = name });
-        (isFilling, PeriodChoice.SelectedIndex, FormChoice.SelectedIndex, isFilling) = (true, 1, 0, false);
+        (isFilling, PeriodChoice.SelectedIndex, FormChoice.SelectedIndex, isFilling) = (true, UsualPeriod, UsualForm, false);
         SizeChanged += (_, _) => { IsNarrow = ActualWidth < 620; NameWidth = new(IsNarrow ? 0 : WideName); };
         // Every minute too, as time goes on.
         Loaded += (_, _) => { model.UsageShown -= ShowIfSeen; model.UsageShown += ShowIfSeen; Show(); };

@@ -6,7 +6,7 @@ using Xunit;
 namespace OmniGraft.AppTests;
 
 /// Installing an update without asking, and everything that keeps it from that.
-public sealed class QuietUpdateTests
+public sealed partial class QuietUpdateTests
 {
     public QuietUpdateTests() => SynchronizationContext.SetSynchronizationContext(new OneThread());
 
@@ -320,8 +320,8 @@ public sealed class QuietUpdateTests
     }
 
     [Theory]
-    [InlineData("window", "is ready, but waits while its window is open. Restart now, or close or minimize the window for 5 minutes.", "waits until its window is closed or minimized")]
-    [InlineData("window that quits", "is ready, but waits while its window is open. Restart now, or minimize the window for 5 minutes.", "waits until its window is minimized")]
+    [InlineData("window", "is ready, but waits while its window is open. Restart now, or close or minimize the window for 5 minutes.", "waits until its window is closed, minimized or long out of sight")]
+    [InlineData("window that quits", "is ready, but waits while its window is open. Restart now, or minimize the window for 5 minutes.", "waits until its window is minimized or long out of sight")]
     [InlineData("windows", "is ready, but waits while several of its windows are open. Restart now, or close them for 5 minutes.", "waits until its windows are closed")]
     [InlineData("windows that quit", "is ready, but waits while several of its windows are open. Restart now, or minimize this one and close the others for 5 minutes.", "waits until its windows are closed")]
     [InlineData("windows without the main one", "is ready, but waits while a page or dialog of it is open in a window. Restart now, or close that window for 5 minutes.", "waits until its windows are closed")]
@@ -466,6 +466,7 @@ public sealed class QuietUpdateTests
         await Pass(model, 10);
         Assert.Equal(0, ends);
         hasWindow = true;
+        model.WasUsed();
         await Pass(model, 2);
         hasWindow = false;
         await Pass(model, 20);

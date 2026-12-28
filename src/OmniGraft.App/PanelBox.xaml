@@ -6,7 +6,7 @@
     <ResourceDictionary Source="SettingStyles.xaml" />
   </UserControl.Resources>
   <StackPanel>
-    <local:SettingLine Text="Group the accounts in the panel by" Note="{Binding PanelNote, Mode=OneWay}" NoteIsMessage="True" Words="tray sort order sections heading">
+    <local:SettingLine Text="Group the accounts in the panel by" Note="{Binding PanelNote, Mode=OneWay}" NoteIsMessage="True" local:Messages.SaysAgain="True" Words="tray sort order sections heading">
       <ComboBox x:Name="GroupingChoice" Style="{StaticResource Choice}" SelectedValuePath="Tag" SelectedValue="{Binding PanelGrouping}" SelectionChanged="GroupingChosen">
         <ComboBoxItem Content="App" Tag="{x:Static local:PanelGrouping.App}" />
         <ComboBoxItem Content="Tag" Tag="{x:Static local:PanelGrouping.Tag}" />
