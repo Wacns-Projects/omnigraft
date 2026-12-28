@@ -133,6 +133,7 @@ letters, digits, `-` and `_`.
 | `omnigraft login claude work` | Signs the `claude`, `codex`, `kimi` or `grok` command in to an account |
 | `omnigraft close chatgpt work` | Asks the app to close. Add `--quit` to stop it for good |
 | `omnigraft usage --watch` | Keeps the limits open in the terminal and up to date until Ctrl+C |
+| `omnigraft limits claude work` | Shows which projects used each limit since its last reset, what one percent of it buys and how full earlier windows were. Asks no service. Add `--json` for other programs |
 | `omnigraft resets` | Shows when limits reset and plans renew next, from what was last read |
 | `omnigraft screen` | Accounts, limits and settings on one full screen in the terminal, for the keyboard |
 | `omnigraft settings` | Shows the settings that can be changed here. `omnigraft settings theme dark` changes one, also while OmniGraft is open |
@@ -200,7 +201,7 @@ letters, digits, `-` and `_`.
 - Count the tokens Claude Code, Codex, Antigravity, Kimi Code and Grok Build used on this PC, by day, account, model, project or chat,
   and open a chat to see each reply.
 - Count the chats of other `.claude` and `.codex` folders on the PC too, such as those of an old one.
-- See the tokens used since each limit last reset.
+- See the tokens used since each limit last reset. Look closer at one limit: which projects used it, what one percent of it buys, and how full it was before.
 - Compare the estimated cost of the last 30 days with the plan prices you typed in.
 - Type a budget for the month, and be told when the estimated cost of all accounts reaches it.
 - See a year of activity at a glance, with your streaks of days in a row.
@@ -388,7 +389,7 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
 - The last limits, plans and credits it read are kept in `.omnigraft\limits.json`, so they show at
   the next start. Past limits are kept for 90 days in `.omnigraft\history`, to draw them, and older ones are
   removed once a day while OmniGraft runs. A line holds the time,
-  the limit's name, the percentage left, when it resets, which sign-in was used and a short code
+  the limit's name, the percentage left, when it resets, which sign-in was used, the name of the plan and a short code
   that tells people, workspaces and organisations apart without naming them. You can clear them for each account,
   turn this off in **Settings**, or remove that folder to erase them all. A log of problems, without names, emails or folders, is in `.omnigraft\log.txt`, and you can turn it off. `.omnigraft\checks` holds
   when each account was last asked for, how long it is left alone and how often in a row the

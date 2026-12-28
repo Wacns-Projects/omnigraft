@@ -230,7 +230,7 @@ public static partial class Usage
     }
 
     // Anything but two IDs could be a word that is the same for everybody.
-    private static string? Whose(string? person, string? organisation) => Guid.TryParse(person, out var who) && Guid.TryParse(organisation, out var where)
+    internal static string? Whose(string? person, string? organisation) => Guid.TryParse(person, out var who) && Guid.TryParse(organisation, out var where)
         ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{who}|{where}")))[..16] : null;
 
     private static List<ClaudeToken> DesktopTokens(string dataDir, out bool unreadable)

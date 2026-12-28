@@ -13,6 +13,10 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The command's own file, to compare what it says with what the window says. The project itself makes a file of the same name as the app. -->
+    <Compile Include="..\..\src\OmniGraft.Cli\LimitsView.cs" LinkBase="Shared" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\OmniGraft.App\OmniGraft.App.csproj" />
   </ItemGroup>
 </Project>

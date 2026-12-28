@@ -206,13 +206,13 @@ internal static class Completion
     /// Whether OmniGraft can do with this app what the command is for. Else it would only say that it can't.
     private static bool Works(string command, Provider app) => command switch
     {
-        "close" => AppParts.HasDesktop(app), "web" => AppParts.HasPage(app), "usage" or "check" => AppParts.HasLimits(app),
+        "close" => AppParts.HasDesktop(app), "web" => AppParts.HasPage(app), "usage" or "limits" or "check" => AppParts.HasLimits(app),
         "tokens" => AppParts.HasTokens(app), "resume" or "chat" or "secrets" => AppParts.HasConversations(app), _ => true,
     };
 
     /// Whether a command does something with this account. The others would only be refused.
     private static bool Has(string command, TabCompletion.Known account) => account.Name == Account.DefaultName ? command is not ("rename" or "remove" or "login" or "move" or "export" or "web")
-        : !account.IsOnlyRead || command is "usage" or "resets" or "check" or "tokens" or "secrets" or "tags" or "note" or "move" or "rename" or "remove";
+        : !account.IsOnlyRead || command is "usage" or "limits" or "resets" or "check" or "tokens" or "secrets" or "tags" or "note" or "move" or "rename" or "remove";
 
     /// Never a word about what went wrong, as it would land in the middle of what somebody types, and never long.
     public static void Answer(string[] args, string root, Stream output)

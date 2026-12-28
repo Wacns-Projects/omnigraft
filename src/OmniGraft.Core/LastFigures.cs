@@ -35,12 +35,14 @@ public sealed record Figures(DateTimeOffset Read, DateTimeOffset Created, IReadO
     /// The mark of whoever is signed in, or null when the sign-in names nobody. Organisation is Usage.OrganisationMark.
     public static string? WhoIs(Account account, SignIn signIn) => signIn.Organisation ?? Mark(account, signIn.Allowance ?? signIn.Email);
 
+    /// A ChatGPT sign-in that names nobody is an API key, which has no plan and shares nothing.
+    public static bool IsKey(Account account, SignIn? signIn) => account.Provider == Provider.ChatGpt && signIn is { SignedIn: true, Email: null, Allowance: null };
+
     /// Whether figures with this mark are of whoever is signed in now. Null when nothing tells: a sign-in can name nobody.
     public static bool? AreOf(Account account, SignIn signIn, string? who)
     {
         if (who is null) return null;
-        // A ChatGPT sign-in that names nobody is an API key, which has no plan and shares nothing.
-        if (account.Provider == Provider.ChatGpt && signIn is { SignedIn: true, Email: null }) return false;
+        if (IsKey(account, signIn)) return false;
         // No figures are read with a sign-in of Grok that names nobody.
         if (account.Provider == Provider.Grok && signIn is { SignedIn: true, Email: null }) return false;
         // Up to 0.3.1, the mark was of the email address alone.

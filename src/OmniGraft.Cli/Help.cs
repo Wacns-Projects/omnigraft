@@ -89,6 +89,8 @@ internal static class Help
               --limit <limit>                Look only at this limit, by its name in 'usage'. Otherwise at all of them but
                                              those for one model or kind of work
               --max-age <minutes>            How old the figures may be when they can't be read now, 10 if you don't say
+          limits [<app> [<name>]] [--json]   Show which projects used each limit, what one percent of it buys and how full
+                                             earlier windows were, from what was read and counted already. Asks no service
           statusline --setup                 Show how to get your limits, their pace and the cost of a session at the bottom
                                              of Claude Code or agy, which then run this command
           mcp --setup                        Show how Claude Code, the Claude app or Codex can look up your limits and tokens

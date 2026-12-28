@@ -81,7 +81,7 @@ internal sealed partial class MainModel : Observable
     public Settings Settings { get; }
     public DateTimeOffset Now => now();
     /// For a window of its own. It stops counting when that closes, or when OmniGraft quits.
-    public TokensModel Tokens() => Watched(new TokensModel(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem)), its => its.HasTypedBudget);
+    public TokensModel Tokens() => Watched(new TokensModel(backend, () => Counted, now, quitting.Token, Windows, () => (Subscriptions, SubscriptionsProblem)) { Story = StoryAsync }, its => its.HasTypedBudget);
     /// The same for the list of conversations.
     public ChatsModel Chats() => Watched(new ChatsModel(backend, () => Counted, now, quitting.Token)
     {
@@ -1112,7 +1112,7 @@ internal sealed partial class MainModel : Observable
             // Turned off while the answer was on its way.
             if (row.Account.Paused) { Pause(row); return null; }
             if (ChoseAnother()) { LeaveOut(row); return null; }
-            (row.RawLimits, row.SavedResets, row.Plan) = (report.Limits, report.SavedResets, report.Plan ?? "");
+            (row.RawLimits, row.SavedResets, row.Plan, row.Over) = (report.Limits, report.SavedResets, report.Plan ?? "", null);
             (row.Spending, row.Stopped, row.Source) = (report.Spending, report.Stopped, report.Source);
             row.Allowance = SignIn.AllowanceOf(report.Allowance, row.SignIn.Email);
             row.NoShortLimit = report.Limits.Count > 0 && !report.Limits.Any(l => l.Window is null || l.Window <= TimeSpan.FromDays(1));
@@ -1245,7 +1245,7 @@ internal sealed partial class MainModel : Observable
     {
         // A limit that has reset since says nothing about now.
         var holding = row.RawLimits.Where(l => Figures.StillHolds(l, row.LastSuccess ?? now(), now())).ToList();
-        if (holding.Count < row.RawLimits.Count) row.OverOf = row.LastSuccess;
+        if (holding.Count < row.RawLimits.Count) { row.OverOf = row.LastSuccess; KeepOver(row, holding); }
         row.RawLimits = holding;
         ShowLimits(row);
         row.SayNote(AsRead(row, why));
@@ -1306,7 +1306,7 @@ internal sealed partial class MainModel : Observable
     {
         var isNew = !from.Restored && from.LastSuccess > (to.LastSuccess ?? DateTimeOffset.MinValue);
         (to.RawLimits, to.SavedResets, to.Plan, to.Spending, to.Stopped) = (from.RawLimits, from.SavedResets, from.Plan, from.Spending, from.Stopped);
-        (to.Source, to.Allowance, to.NoShortLimit, to.OverOf) = (from.Source, from.Allowance, from.NoShortLimit, from.OverOf);
+        (to.Source, to.Allowance, to.NoShortLimit, to.OverOf, to.Over) = (from.Source, from.Allowance, from.NoShortLimit, from.OverOf, from.Over);
         (to.LastTried, to.LastRead, to.LastSuccess, to.WaitUntil) = (from.LastTried, from.LastRead, from.LastSuccess, from.WaitUntil);
         (to.UsageFailed, to.Failures, to.Restored, to.HeldBack, to.AtWork, to.IsOutdated) = (from.UsageFailed, from.Failures, from.Restored, false, from.AtWork, from.IsOutdated);
         to.SayNote(from.NoteWords);
@@ -1325,7 +1325,7 @@ internal sealed partial class MainModel : Observable
     private void Record(AccountRow row)
     {
         if (!Settings.KeepHistory || row.LastSuccess is not { } read) return;
-        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast, PersonOf(row))).ToList());
+        var (account, readings) = (row.Account, row.RawLimits.Select(l => new LimitReading(read, l.Name, l.Remaining, l.Resets, row.Source, row.WhosePast, PersonOf(row), row.Plan.Length > 0 ? row.Plan : null, l.Extra)).ToList());
         Save(() => backend.AddHistory(account, readings));
     }
 
@@ -1464,11 +1464,8 @@ internal sealed partial class MainModel : Observable
     /// Whether a reading that HistoryAsync gave still belongs there, as somebody else can have signed in since.
     internal static bool IsPastOf(AccountRow row, LimitReading reading) => PastsOf(row).Any(r => IsFrom(r, row, reading));
     private static string? PersonOf(AccountRow row) => Figures.Mark(row.Account, row.ReadAs?.Who);
-    /// Marks are different at each entry. Two people of one organisation differ only in Person. Without that it isn't certain whose
-    /// a reading is, so it only counts at the entry itself.
-    private static bool IsFrom(AccountRow read, AccountRow row, LimitReading reading) =>
-        read.LastSuccess is not null && reading.Source == read.Source && reading.Who == read.WhosePast
-        && (reading.Person is { } person && PersonOf(read) is { } its ? person == its : read == row);
+    /// Marks are different at each entry.
+    private static bool IsFrom(AccountRow read, AccountRow row, LimitReading reading) => read.LastSuccess is not null && EntryOf(read, []).Has(reading, read == row);
 
     /// The past readings of the person and organisation whose figures the row shows, and of the sign-in they were read with. The oldest first.
     public async Task<IReadOnlyList<LimitReading>> HistoryAsync(AccountRow row)
@@ -1511,7 +1508,9 @@ internal sealed partial class MainModel : Observable
     {
         if (row.LastSuccess is { } read && now() - read >= GetsOld && row.RawLimits.Any(l => !Figures.StillHolds(l, read, now())))
         {
-            (row.RawLimits, row.OverOf) = (row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList(), read);
+            var holding = row.RawLimits.Where(l => Figures.StillHolds(l, read, now())).ToList();
+            KeepOver(row, holding);
+            (row.RawLimits, row.OverOf) = (holding, read);
             if (row.RawLimits.Count == 0 && row.UsageNote.Length == 0) row.UsageNote = "The limits have reset since they were last read. Choose Refresh to see them.";
         }
     }
@@ -1559,7 +1558,7 @@ internal sealed partial class MainModel : Observable
         (row.RawLimits, row.Chosen, row.Limits, row.SavedResets) = ([], [], [], null);
         (row.Spending, row.Stopped, row.Allowance, row.SharesWith, row.Who, row.WhosePast, row.Source, row.NoShortLimit) = (null, null, null, null, null, null, null, false);
         (row.Plan, row.Outlook, row.Soon, row.ReadWith, row.Age, row.UsageFailed, row.Restored) = ("", "", "", "", "", false, false);
-        (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords, row.OverOf) = (false, false, null, Nothing, null);
+        (row.AtWork, row.IsOutdated, row.ReadAs, row.ProblemWords, row.OverOf, row.Over) = (false, false, null, Nothing, null, null);
         (row.Joined, row.Newest, row.Written) = ([], row, null);
     }
 

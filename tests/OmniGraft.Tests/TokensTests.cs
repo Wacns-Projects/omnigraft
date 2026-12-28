@@ -118,6 +118,7 @@ public sealed class TokensTests : IDisposable
     {
         Claude("a.jsonl", Reply("1", 50, extra: ""","iterations":[{"type":"message","output_tokens":50},{"type":"advisor_message","model":"claude-fable-5-2","input_tokens":900,"output_tokens":80}]"""));
         Assert.Equal([("claude-fable-5-2", 80L), ("claude-opus-5-6", 50L)], log.Update(claude).Uses.Select(u => (u.Model, u.Output)).Order());
+        Assert.All(log.Saved(claude).Uses, u => Assert.Equal(UseOrigin.Unsaid, u.Origin));
     }
 
     [Fact]
@@ -151,6 +152,52 @@ public sealed class TokensTests : IDisposable
         log.Forget(claude);
         Assert.Empty(log.Update(claude).Uses);
         log.Forget(claude);
+    }
+
+    private static string From(string? origin, string reply) => origin is null ? reply : reply.Replace("{\"type\":\"assistant\"", $"{{\"type\":\"assistant\",\"entrypoint\":\"{origin}\"");
+
+    [Fact]
+    public void EachReplyOfClaudeKeepsWhereItWasMadeAndTheOtherChatsItStandsIn()
+    {
+        // The app's chat was continued in a terminal, and then copied there.
+        var text = From("claude-desktop", Reply("1", 40)) + From("local-agent", Reply("2", 40)) + From("cli", Reply("3", 40)) + From("sdk-cli", Reply("4", 40)) + Reply("5", 40);
+        Claude("a.jsonl", text);
+        Claude("b.jsonl", From("claude-desktop", Reply("1", 40)) + From("cli", Reply("2", 40)));
+        foreach (var count in new[] { log.Update(claude), new TokenLog(root).Saved(claude) })
+        {
+            var uses = count.Uses.OrderBy(u => u.Also is null).ToList();
+            Assert.Equal([UseOrigin.App, UseOrigin.Other, UseOrigin.Other, UseOrigin.Other, UseOrigin.Unsaid], count.Uses.Select(u => u.Origin).OrderBy(o => o));
+            Assert.Equal(2, uses.Count(u => u.Also is not null));
+            Assert.All(uses.Take(2), u => Assert.Equal(["a", "b"], new[] { u.Session, u.Also }.Order()));
+        }
+        CodexFile(Meta);
+        Assert.All(log.Update(codex).Uses, u => Assert.Equal(UseOrigin.Unread, u.Origin));
+    }
+
+    [Fact]
+    public void ACountOfBeforeTheOriginWasKeptIsCompletedOnceAndOneOfADeletedChatStays()
+    {
+        var path = Claude("a.jsonl", From("claude-desktop", Reply("1", 40)));
+        log.Update(claude);
+        void Forget()
+        {
+            // The last byte has the marks of the last reply.
+            var bytes = File.ReadAllBytes(Directory.GetFiles(Path.Combine(root, "tokens")).Single());
+            Assert.Equal((byte)UseOrigin.App << 2, bytes[^1]);
+            bytes[^1] = 0;
+            File.WriteAllBytes(Directory.GetFiles(Path.Combine(root, "tokens")).Single(), bytes);
+        }
+        Forget();
+        Assert.Equal(UseOrigin.App, Assert.Single(new TokenLog(root).Update(claude).Uses).Origin);
+        Forget();
+        // Read from its start, though it only grew.
+        File.AppendAllText(path, From("cli", Reply("2", 40)));
+        Assert.Equal([UseOrigin.App, UseOrigin.Other], new TokenLog(root).Update(claude).Uses.Select(u => u.Origin).Order());
+        File.WriteAllText(path, From("claude-desktop", Reply("1", 40)));
+        new TokenLog(root).Update(claude);
+        Forget();
+        File.Delete(path);
+        Assert.Equal((UseOrigin.Unread, 40L), Assert.Single(new TokenLog(root).Update(claude).Uses) is var kept ? (kept.Origin, kept.Output) : default);
     }
 
     [Fact]

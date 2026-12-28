@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.42
+
+- **A closer look at one limit**, under **Usage and cost > Limits**: choose a limit to see which projects and chats used the most of it since its last reset, what one percent of it buys and how full earlier windows were. Nothing is looked up before you choose one, and no service is asked.
+- The shares are of what was counted on this PC, never of the limit, because services don’t say how they count models or what you used elsewhere.
+- What one percent buys is an estimate in tokens and list price, with its range and the number of windows it rests on. It takes 5 windows, and says why when it can’t be made. It also says when one percent seems to buy clearly more or less than before. After a change of plan that OmniGraft noticed, it goes only by the windows since then.
+- What was surely used with another sign-in is left out, and what can’t be told is said. For Claude, the lists of its windows say whose a chat is, also when several Claude accounts are in use. That can’t be told of what Claude Code itself wrote or of a chat that was deleted in the app, so there is no estimate for the time in which they were used.
+- A conversation you copied to another account counts once. If chats of another entry or of a folder you added may have used the limit too, a line says so, and there is no estimate for that time.
+- For this, the name of the plan is now kept with each reading in the history of limits on this PC.
+- `omnigraft limits` shows the same in a terminal, with `--json` for other programs.
+- The first count after this update reads the saved Claude chats once more, to note where each reply was made. Counts of chats that are gone stay.
+
 ## 0.7.41
 
 - **Find keys and passwords left in conversations**: **Look for keys and passwords…** above the list of **Conversations** looks through the conversations of Claude, ChatGPT, Antigravity, Kimi and Grok, with helper agents, attached files, long output and what was taken back, for keys, tokens, private keys and passwords. It does so only when you ask and only on this PC. Nothing is sent, and no key is tried out.

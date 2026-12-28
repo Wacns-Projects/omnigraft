@@ -171,7 +171,7 @@ public sealed class TabCompletionTests : IDisposable
         foreach (var app in new[] { Provider.Kimi, Provider.Grok }) store.Add(app, "moon");
         foreach (var (commands, can) in new (string, Func<Provider, bool>)[]
         {
-            ("close", AppParts.HasDesktop), ("web", AppParts.HasPage), ("usage check", AppParts.HasLimits), ("tokens", AppParts.HasTokens), ("resume chat", AppParts.HasConversations),
+            ("close", AppParts.HasDesktop), ("web", AppParts.HasPage), ("usage limits check", AppParts.HasLimits), ("tokens", AppParts.HasTokens), ("resume chat", AppParts.HasConversations),
             ("open run login status shortcut project alias tags note move rename remove add", _ => true),
         })
             foreach (var command in commands.Split(' '))
@@ -222,7 +222,7 @@ public sealed class TabCompletionTests : IDisposable
         Assert.Equal("default", Offered("omnigraft open claude "));
         Assert.Equal("", Offered("omnigraft open claude w"));
         Assert.Equal("--add --remove --clear", Offered("omnigraft tags claude work "));
-        Assert.Equal("list login", Offered("omnigraft l"));
+        Assert.Equal("list login limits", Offered("omnigraft l"));
         Hide("false");
         Assert.Equal("default work Web-shop 1st", Offered("omnigraft open claude "));
     }

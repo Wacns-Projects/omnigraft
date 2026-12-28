@@ -224,7 +224,7 @@ internal partial class TokensPage : AppPage
         try
         {
             Task shown = model.NamesChanged();
-            while (!shown.IsCompleted) { await shown; shown = model.Showing; }
+            while (!shown.IsCompleted) { await shown; shown = model.Showing.IsCompleted ? model.Looking : model.Showing; }
         }
         catch (Exception e) when (e is OperationCanceledException) { }
         finally { Opacity = 1; }
@@ -263,7 +263,16 @@ internal partial class TokensPage : AppPage
     internal static MainWindow At(string view, MainWindow window)
     {
         var page = (TokensPage)window.Page;
-        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" or "tokens-resets" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
+        page.Tabs.SelectedItem = view switch { "tokens-plans" => page.PlansTab, "tokens-limits" or "tokens-resets" or "tokens-look" or "tokens-look-chats" or "tokens-look-none" or "tokens-look-change" => page.LimitsTab, "tokens-activity" => page.ActivityTab, _ => page.OverviewTab };
+        // One limit with a past to look at, one of which not everything can be said, and one that buys less than before.
+        var limit = view switch { "tokens-look" or "tokens-look-chats" => "ChatGPT: Default, Weekly", "tokens-look-none" => "Claude: Default, 5-hour", "tokens-look-change" => "ChatGPT: Default, 5-hour", _ => null };
+        if (view == "tokens-look-chats") page.model.LookByChat = true;
+        if (limit is not null) page.model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(TokensModel.LookChoices)) page.model.LookAt = page.model.LookChoices.FirstOrDefault(c => c.Value == limit).Key;
+            // The list above it can be longer than the picture.
+            if (e.PropertyName == nameof(TokensModel.Look)) page.Dispatcher.BeginInvoke(() => page.LookBox.BringIntoView(new(0, 0, 1, 5000)), System.Windows.Threading.DispatcherPriority.Background);
+        };
         if (view == "tokens-resets") page.Resets!.As(isList: true, period: 2);
         return window;
     }

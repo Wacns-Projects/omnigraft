@@ -177,6 +177,8 @@ internal partial interface IBackend
     string ResumeCommand(Chat chat);
     /// Which account's Claude app lists a chat when that isn't the one whose folder holds it. Asked on other threads.
     Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts);
+    /// Whose the chats of Claude are, by the lists of these entries' windows. Asked on another thread.
+    ChatOwners OwnersOf(IReadOnlyList<Account> claudes) => ChatOwners.None;
     void ShowFolder(Account account);
     /// Blocks until it is measured or cancelled.
     SpaceReport MeasureSpace(IReadOnlyList<Account> accounts, IProgress<SpaceReport> progress, CancellationToken cancel);
@@ -542,6 +544,7 @@ internal sealed partial class LiveBackend : IBackend
     public ChatResume ResumeOf(Chat chat, string? folder = null) => ChatResume.Of(chat, folder);
     public string? ResumeCaution(Chat chat) => ChatResume.Caution(chat, DateTimeOffset.Now, store.All());
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => ChatResume.WhoLists(accounts);
+    public ChatOwners OwnersOf(IReadOnlyList<Account> claudes) => ChatOwners.Of(claudes);
 
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null) => Opener.Resume(chat, folder, copy, signer);
 

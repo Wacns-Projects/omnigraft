@@ -136,8 +136,12 @@ internal sealed partial class TokensModel : Observable
     private PriceTable prices = new(new());
     /// When each account's records were last begun to be read. What was written after that may not be counted.
     private readonly Dictionary<string, DateTimeOffset> begun = [];
+    /// Until when the counts that are shown have everything. Set only together with a count that has ended.
+    private readonly Dictionary<string, DateTimeOffset> countedTo = [];
     /// The accounts whose records couldn't be read by the last count.
     private readonly HashSet<string> missing = [];
+    /// Those of them whose folder couldn't be found.
+    private readonly HashSet<string> away = [];
     private View view = Nothing;
     private ActivityYear? year;
     /// Every reply of the chosen accounts that fits the filter, whatever the period, since when they are complete, and what else to know about them.
@@ -189,7 +193,9 @@ internal sealed partial class TokensModel : Observable
         accounts = [.. all, .. TokenPlaces.Accounts(Choices, all)];
         foreach (var gone in counted.Keys.Except(accounts.Select(Key)).ToList()) counted.Remove(gone);
         foreach (var gone in begun.Keys.Except(accounts.Select(Key)).ToList()) begun.Remove(gone);
+        foreach (var gone in countedTo.Keys.Except(accounts.Select(Key)).ToList()) countedTo.Remove(gone);
         missing.IntersectWith(accounts.Select(Key));
+        away.IntersectWith(missing);
         if (account != Every && accounts.All(a => Key(a) != account)) account = Every;
         List<KeyValuePair<string, string>> choices = [new(Every, "All accounts"), .. accounts.Select(a => new KeyValuePair<string, string>(Key(a), Title(a)))];
         if (choices.SequenceEqual(AccountChoices)) return;
@@ -466,7 +472,7 @@ internal sealed partial class TokensModel : Observable
     private bool Has(Provider app) => accounts.Any(a => a.Provider == app);
     /// The first count, when there is nothing to show yet.
     public bool IsFirstCount => !IsSettled && !HasUse && IsOn;
-    public bool HasNoReset => !HasReset && !IsFirstCount;
+    public bool HasNoReset => !HasReset && !IsFirstCount && !HasLooks;
     public bool HasNoYear => !HasYear && !IsFirstCount;
     /// It may only seem that nothing was used.
     public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && IsOn;
@@ -539,14 +545,15 @@ internal sealed partial class TokensModel : Observable
                 if (!IsListed(a)) continue;
                 // Also when it can't be read, or every look would try again and say so.
                 begun[Key(a)] = now();
+                away.Remove(Key(a));
                 try
                 {
                     // Made here, so that it reports on this thread.
                     var progress = new Progress<double>(part => { if (counting && !quiet) Say($"Counting {Title(a)}: {Math.Floor(part * 100):0}%"); });
-                    if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) counted[Key(a)] = count;
+                    if (await backend.CountWhileListedAsync(a, () => IsListed(a), again, progress, cancel) is { } count) (counted[Key(a)], countedTo[Key(a)]) = (count, begun[Key(a)]);
                     else counted.Remove(Key(a));
                     missing.Remove(Key(a));
-                    if (IsListed(a) && await Task.Run(() => TokenPlaces.IsGone(a))) { lost.Add(a); missing.Add(Key(a)); }
+                    if (IsListed(a) && await Task.Run(() => TokenPlaces.IsGone(a))) { lost.Add(a); missing.Add(Key(a)); away.Add(Key(a)); }
                 }
                 catch (Exception e) when (IsUnreadable(e)) { unread.Add(a); missing.Add(Key(a)); }
                 await ShowAsync();
@@ -598,7 +605,9 @@ internal sealed partial class TokensModel : Observable
     {
         counted.Clear();
         begun.Clear();
+        countedTo.Clear();
         missing.Clear();
+        away.Clear();
         (openChat, done) = (null, null);
         return ShowAsync();
     }
@@ -715,6 +724,8 @@ internal sealed partial class TokensModel : Observable
         if (running.Any(w => w.Used && begun.TryGetValue(Key(w.Account), out var from) && (w.Start > from || from > now()))) return CountAsync(quiet: true);
         if (view.Made.Date != now().LocalDateTime.Date || !running.Select(Bare).SequenceEqual(shownWindows.Select(Bare)) || !Same(plans(), shownPlans)) return ShowAsync();
         if (!running.SequenceEqual(shownWindows)) ShowReadings(running);
+        // The chosen limit isn't among these after its reset, or while nothing of it is used, and a reading of it can have come.
+        else if (lookAt != NoLimit && running.All(w => LookKey(w.Account, w.Label) != lookAt)) _ = LookAsync();
         return Task.CompletedTask;
     }
 
@@ -729,6 +740,7 @@ internal sealed partial class TokensModel : Observable
         shownWindows = running;
         GroupLimits();
         foreach (var name in new[] { nameof(SinceReset), nameof(LimitGroups), nameof(LimitsNote), nameof(LimitsMark) }) Changed(name);
+        ListLooks();
     }
 
     private void GroupLimits() => LimitGroups = SinceReset.GroupBy(l => l.Owner).Select(g => new LimitGroup(g.Key, g.First().Provider!.Value, g.ToList())).ToList();
@@ -846,6 +858,7 @@ internal sealed partial class TokensModel : Observable
         // It has no replies left here, such as after its account was removed.
         if (!InChat) openChat = null;
         Changed("");
+        ListLooks();
     }
 
     private static List<(string Key, string Name, string Path)> Sorted(IEnumerable<(string Key, string Name, string Path)> choices) =>

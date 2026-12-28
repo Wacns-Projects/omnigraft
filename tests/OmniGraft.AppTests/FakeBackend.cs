@@ -25,7 +25,9 @@ internal sealed partial class FakeBackend : IBackend
     public bool HasChats(Account account) => Chats.Contains(account.Provider);
     public Exception? TokenProblem { get; set; }
     public List<string> Forgotten { get; } = [];
-    public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);
+    /// What was counted the last time, by account.
+    public Dictionary<string, List<TokenUse>> SavedCounts { get; } = [];
+    public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new(SavedCounts.GetValueOrDefault(account.Name) ?? [], default);
     public DateTimeOffset Whole { get; set; }
     public DateTimeOffset? LastUse { get; set; }
     /// The accounts whose tokens were counted.
@@ -253,9 +255,11 @@ internal sealed partial class FakeBackend : IBackend
     /// By account, as the file would hold them.
     public Dictionary<string, List<LimitReading>> History { get; } = [];
     public Exception? HistoryProblem { get; set; }
+    /// The accounts whose history can't be read.
+    public HashSet<string> UnreadHistories { get; } = [];
     /// Holds up the reading of the history, as a busy disk would.
     public ManualResetEventSlim HistoryReady { get; } = new(true);
-    public IReadOnlyList<LimitReading> LoadHistory(Account account) { HistoryReady.Wait(TimeSpan.FromSeconds(30)); lock (History) return HistoryProblem is { } e ? throw e : History.GetValueOrDefault(account.Name)?.ToList() ?? []; }
+    public IReadOnlyList<LimitReading> LoadHistory(Account account) { HistoryReady.Wait(TimeSpan.FromSeconds(30)); lock (History) return HistoryProblem is { } e ? throw e : UnreadHistories.Contains(account.Name) ? throw new IOException("In use.") : History.GetValueOrDefault(account.Name)?.ToList() ?? []; }
     public void AddHistory(Account account, IReadOnlyList<LimitReading> readings) { lock (History) History[account.Name] = [.. History.GetValueOrDefault(account.Name) ?? [], .. readings]; }
     public void ClearHistory(Account account) { lock (History) if (HistoryProblem is { } e) throw e; else History.Remove(account.Name); }
     public void ClearUnknownHistory(Account account, DateTimeOffset now, string? source) { lock (History) if (HistoryProblem is { } e) throw e; else History.GetValueOrDefault(account.Name)?.RemoveAll(r => r.Who is null && (source is null || r.Source == source)); }
@@ -544,6 +548,8 @@ internal sealed partial class FakeBackend : IBackend
     public void Resume(Chat chat, string? folder = null, bool copy = false, Account? signer = null) { Signer = signer; if (NoTerminal is { } why) throw new GraftException(why); if (copy) { Copies.Add(chat); return; } Resumed.Add(chat); ResumedIn.Add(folder); }
     public string ResumeCommand(Chat chat) => NoTerminal is { } why ? throw new GraftException(why) : $"continue {chat.Id}";
     public Func<Chat, Account?> Lister { get; set; } = _ => null;
+    public ChatOwners Owners { get; set; } = ChatOwners.None;
+    public ChatOwners OwnersOf(IReadOnlyList<Account> claudes) => Owners;
     public Func<Chat, Account?> WhoLists(IReadOnlyList<Account> accounts) => Lister;
     public void ShowFolder(Account account) => throw new NotSupportedException();
     /// Runs on another thread.
