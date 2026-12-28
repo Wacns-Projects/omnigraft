@@ -99,6 +99,7 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.42 | A closer look at one limit | Done |
 | 0.7.43 | Going on where work stopped | Done |
 | 0.7.44 | Kimi and Grok catch up, and closer looks | Done |
+| 0.7.45 | Calm taskbar during an update | Done |
 | 0.8 | The app itself, your accounts and closer looks | 56 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -733,6 +734,10 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Titles in projects of the Claude app**: Shows what you wrote as the title of a conversation, instead of the text that the app puts around it.
 - [x] **What works with which app**: [One page](docs/what-works.md) shows each feature for all five apps, and why something isn’t possible for one. It is made from the code.
 - [x] **Own icon after an update**: The taskbar button of an open account keeps the icon of that account when OmniGraft updates itself.
+
+## 0.7.45: Calm taskbar during an update
+
+- [x] **Nothing moves in the taskbar during an update**: The buttons of open accounts no longer come together, part again and flicker while OmniGraft updates itself.
 
 ## 0.8: The app itself, your accounts and closer looks
 

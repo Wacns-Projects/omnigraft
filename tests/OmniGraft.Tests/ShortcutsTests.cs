@@ -30,6 +30,25 @@ public sealed class ShortcutsTests : IDisposable
     }
 
     [Fact]
+    public void An_update_cannot_change_the_shortcuts_of_accounts_and_they_are_as_before_afterwards()
+    {
+        var below = Directory.CreateDirectory(Path.Combine(_folder, "OmniGraft accounts")).FullName;
+        var (its, deep) = (Shortcuts.Create(Work, Launcher, _folder), Shortcuts.Create(Work, Launcher, below));
+        var other = Shortcuts.Create(Work, Path.Combine(_folder, "Other.exe"), _folder);
+        var before = File.ReadAllBytes(its);
+        bool IsShielded(string file) => File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly);
+        // A folder that isn't there does no harm.
+        Shortcuts.Shield(Launcher, [(_folder, false), (Path.Combine(_folder, "none"), true)]);
+        Assert.Equal((true, false, false), (IsShielded(its), IsShielded(deep), IsShielded(other)));
+        Assert.Throws<UnauthorizedAccessException>(() => File.WriteAllText(its, "changed"));
+        Shortcuts.Shield(Launcher, [(_folder, true)]);
+        Assert.Equal((true, true, false), (IsShielded(its), IsShielded(deep), IsShielded(other)));
+        Shortcuts.Unshield(Launcher, [(_folder, true)]);
+        Assert.Equal((false, false, false), (IsShielded(its), IsShielded(deep), IsShielded(other)));
+        Assert.Equal(before, File.ReadAllBytes(its));
+    }
+
+    [Fact]
     public void A_shortcut_to_something_else_is_kept()
     {
         var other = Shortcuts.Create(Work, Path.Combine(_folder, "Other.exe"), _folder);

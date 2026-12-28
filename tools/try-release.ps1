@@ -101,8 +101,32 @@ $start.Environment['OMNIGRAFT_HOME'] = $linked
 $running = [Diagnostics.Process]::Start($start)
 Start-Sleep 3
 if ($running.HasExited) { throw 'The second name of omnigraft.exe did not run.' }
+# As those of accounts, which the updater must leave alone, or the windows of open accounts come under one button in the taskbar. It changes any other one.
+$links = @{}
+$shell = New-Object -ComObject WScript.Shell
+foreach ($place in [Environment]::GetFolderPath('Desktop'), "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\OmniGraft trial", "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar") {
+    $null = New-Item $place -ItemType Directory -Force
+    foreach ($arguments in '--open claude trial', '--minimized') {
+        $link = $shell.CreateShortcut((Join-Path $place ($arguments -like '--open*' ? 'Claude (trial).lnk' : 'Trial of another.lnk')))
+        $link.TargetPath = Join-Path $installed 'current\OmniGraft.exe'
+        $link.Arguments = $arguments
+        $link.IconLocation = "$env:WINDIR\System32\notepad.exe,0"
+        $link.Save()
+        $links[$link.FullName] = (Get-FileHash $link.FullName).Hash
+    }
+}
 Invoke-Program $update @('--silent', 'apply', '--norestart', '--package', "`"$package`"")
 Wait-Installed $Version
+foreach ($link in $links.Keys) {
+    $stayed = (Get-FileHash $link).Hash -eq $links[$link]
+    if ($stayed -ne ($link -like '*Claude (trial).lnk')) { throw "The update $($stayed ? 'left alone' : 'changed') $link." }
+}
+$app = Start-Process (Join-Path $installed 'current/OmniGraft.exe') '--background' -PassThru
+foreach ($attempt in 1..60) { if (-not (Get-Item @($links.Keys) | Where-Object IsReadOnly)) { break }; Start-Sleep 1 }
+if (Get-Item @($links.Keys) | Where-Object IsReadOnly) { throw 'After its start, the shortcuts of accounts still are only for reading.' }
+$app | Stop-Process -Force
+Remove-Item @($links.Keys)
+Write-Host 'The update left the shortcuts of accounts alone.'
 Assert-Kind $Processor
 Test-Copy (Join-Path $installed 'current') $Version "updated-from-$old"
 if ($running.HasExited) { throw 'The update ended a short command that ran.' }

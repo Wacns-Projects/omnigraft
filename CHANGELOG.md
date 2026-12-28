@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.45
+
+- Fixed: during an update of OmniGraft, the taskbar buttons of open accounts came together under one, then parted and flickered. They now stay as they are.
+
 ## 0.7.44
 
 - **Agents** also lists the open sessions of Kimi and Grok: which work, have finished or wait for you, with their last steps and the way to their window. The count in the menu, notifications, dots on the taskbar, keeping the PC awake, warnings about agents and `omnigraft agents` cover them too.

@@ -59,6 +59,39 @@ public static class Shortcuts
         return repaired;
     }
 
+    /// The updater gives every shortcut to OmniGraft its own icon and app ID. For the accounts' shortcuts that would put the windows of open accounts
+    /// under one button of the taskbar until they are repaired. It can't write to one that is only for reading, so they are that while it works.
+    public static void Shield(string launcherExe) => Shield(launcherExe, Places);
+
+    /// Afterwards they are as before, so that people can rename, unpin and delete them.
+    public static void Unshield(string launcherExe) => Unshield(launcherExe, Places);
+
+    internal static void Shield(string launcherExe, IEnumerable<(string Folder, bool Below)> places) => SetOnlyRead(true, launcherExe, places);
+    internal static void Unshield(string launcherExe, IEnumerable<(string Folder, bool Below)> places) => SetOnlyRead(false, launcherExe, places);
+
+    /// Where the updater looks for shortcuts, and whether also in the folders below.
+    private static IEnumerable<(string Folder, bool Below)> Places =>
+        [(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), false), (Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), true),
+         (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned"), true)];
+
+    private static void SetOnlyRead(bool on, string launcherExe, IEnumerable<(string Folder, bool Below)> places)
+    {
+        foreach (var (folder, below) in places.Where(p => Path.IsPathRooted(p.Folder)))
+        {
+            string[] files;
+            try { files = Directory.GetFiles(folder, "*.lnk", new EnumerationOptions { RecurseSubdirectories = below, AttributesToSkip = FileAttributes.ReparsePoint }); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            foreach (var file in files)
+                try
+                {
+                    var its = File.GetAttributes(file);
+                    if (its.HasFlag(FileAttributes.ReadOnly) != on && OpensAny(file, launcherExe)) File.SetAttributes(file, on ? its | FileAttributes.ReadOnly : its & ~FileAttributes.ReadOnly);
+                }
+                // It is repaired after the update then.
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+    }
+
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] private static extern void SHChangeNotify(int what, uint flags, string file, nint other);
 
     public static void ClearStartMenu(string launcherExe) => Sync([], launcherExe, StartMenu, _ => null);
