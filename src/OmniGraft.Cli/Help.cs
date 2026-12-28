@@ -46,8 +46,10 @@ internal static class Help
           hooks remove                       Take the entries for that out of the settings of Claude Code and Codex
           chat <app> <id>                    Show a conversation in OmniGraft's window, by its ID
           chat <link>                        The same with a link copied there
-          resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it
-              --copy                         In a new conversation. The old one stays as it is. Not for Antigravity
+          resume <app> <name> <id>           Continue a conversation in this folder, as the account that holds it.
+                                             Kimi and Grok do it only in the folder it belongs to
+              --copy                         In a new conversation. The old one stays as it is.
+                                             Only for Claude and ChatGPT
               --as <name>                    As another account of Claude, with its limits. The tokens count for the
                                              account that holds the conversation
 
@@ -92,7 +94,8 @@ internal static class Help
               --model <model>                Only this model. Can be used more than once
               --project <folder>             Only this folder, by its name or full path. Can be used more than once
               --by-model, --by-project, --by-day
-              --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply
+              --json, --csv                  For other programs, with costs in US dollars. --csv lists every reply,
+                                             and is_at_least says yes where the app marked a count as too low
               --csv --out <file>             Save that list as a file for a spreadsheet.
                                              PowerShell's own > can lose letters of other alphabets
           commands [--json]                  Show every copy of claude, codex, agy, kimi and grok, which one is used, and the

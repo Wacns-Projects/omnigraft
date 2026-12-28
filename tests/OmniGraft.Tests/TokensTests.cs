@@ -702,7 +702,11 @@ public sealed class TokensTests : IDisposable
     public void ASpreadsheetGetsPlainText()
     {
         var csv = TokenExport.Csv([(claude, Use("claude-opus-5-6", 1_000_000) with { Project = "=cmd()", Session = "a,\"b\"" })]);
-        Assert.Contains(",Claude,work,claude-opus-5-6,'=cmd(),\"a,\"\"b\"\"\",1000000,0,0,0,4\r\n", csv);
+        Assert.Contains(",Claude,work,claude-opus-5-6,'=cmd(),\"a,\"\"b\"\"\",1000000,0,0,0,4,no\r\n", csv);
+        Assert.StartsWith("time,app,account,model,project,chat,input,cache_read,cache_write,output,cost_usd,is_at_least\r\n", csv);
+        // The app itself marked it as too low, and another reply has no price.
+        Assert.EndsWith(",1000000,0,0,0,4,yes\r\n", TokenExport.Csv([(claude, Use("claude-opus-5-6", 1_000_000) with { IsLow = true })]));
+        Assert.EndsWith(",1000000,0,0,0,,no\r\n", TokenExport.Csv([(claude, Use("unknown", 1_000_000))]));
     }
 
     private static TokenChoices Own(string model, OwnPrice price, params (string Name, string As)[] same) =>
@@ -765,10 +769,10 @@ public sealed class TokensTests : IDisposable
         Assert.Equal(("SAR", new DateOnly(2030, 5, 14), 7.5, 1), (read.Currency, read.RateSet, read.Convert(2), read.Changes));
         Assert.Equal((new Money(80.5m, "SAR"), false), (read.Budget, read.TellBudget));
         Assert.Equal(1, TokenSum.Of([Use("a", 1_000_000)], new(read)).Cost, 6);
-        Assert.EndsWith(",1000000,0,0,0,1\r\n", TokenExport.Csv([(claude, Use("a", 1_000_000))], new(read)));
+        Assert.EndsWith(",1000000,0,0,0,1,no\r\n", TokenExport.Csv([(claude, Use("a", 1_000_000))], new(read)));
     }
 
     [Fact]
     public void ASpreadsheetHasTheOwnPrices() =>
-        Assert.EndsWith(",1000000,0,0,0,7\r\n", TokenExport.Csv([(claude, Use("in-house", 1_000_000))], new(Own("in-house", new(7, 0, 0, 0, 0)))));
+        Assert.EndsWith(",1000000,0,0,0,7,no\r\n", TokenExport.Csv([(claude, Use("in-house", 1_000_000))], new(Own("in-house", new(7, 0, 0, 0, 0)))));
 }

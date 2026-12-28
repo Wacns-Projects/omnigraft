@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.34
+
+- Tokens and cost of Kimi and Grok: what each account used on this PC, by day, model, project and conversation, in the charts, the export, the budget, beside the price of your plan, in `omnigraft tokens` and for assistants. Read only from the numbers that Kimi Code and Grok Build save themselves.
+- For Grok, **Usage and cost > Limits** also shows the tokens since its limit last reset, beside what was left when you last used it.
+- Prices of the Kimi and Grok models from the makers’ lists. A name that stands for changing models, such as `kimi-for-coding`, has none: type one, or say which model it costs the same as, under **More > Prices and currency**.
+- What you really used in Kimi and Grok can be higher. Kimi doesn’t save requests that were stopped or failed, and those whose tokens it only estimated are left out. Grok saves numbers only since version 1.0.14, not for shortening a conversation, and those of a stopped turn only if another one ends before you close it. Where Grok itself marks a count as too low, the sums end in `+`, the budget says “at least”, and the exported file says it in a new last column, `is_at_least`. Where nothing was saved of what was used, OmniGraft says so and never shows zero.
+- **Conversations** also lists those of Kimi Code and Grok Build that are on this PC. Read and search them, open their helper agents with the tokens of each, save them as a page, text or picture, and give them names and tags of your own.
+- Continue a conversation of Kimi or Grok in a terminal, as the account that holds it and in the folder it belongs to. `omnigraft chat` and links to conversations work with both too, and so does `omnigraft resume`, but only in that folder.
+- Of what you sent to Kimi or Grok, only what you typed is shown as yours. Texts of skills and hooks, reminders and scheduled tasks are left out or marked as added by the app.
+- OmniGraft only reads what Kimi and Grok keep. It doesn’t copy, delete or pack their conversations, and doesn’t continue them as a copy or in another folder.
+- Not tried with real accounts of Kimi and Grok yet. It follows the source their makers publish, and newer versions may save things in another way.
+- All prices were compared with the makers’ lists again on 27 December 2026.
+
 ## 0.7.33
 
 - The limit of Grok: what is left of the week or month, its reset and the plan, wherever limits are shown. OmniGraft reads it from what Grok has written down itself, so nobody is asked, the sign-in isn’t used, and it works offline.

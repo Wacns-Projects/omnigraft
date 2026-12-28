@@ -37,7 +37,7 @@
           </Button>
           <Button x:Name="AllButton" Content="{Binding AllText}" Click="ShowAll" Margin="0,2,12,2" ToolTip="All helper agents of this conversation" Visibility="{Binding AllText, Converter={StaticResource HasText}}" />
         </WrapPanel>
-        <TextBlock Text="{Binding Note, Mode=OneTime}" Style="{StaticResource Quiet}" Margin="0,6,0,0" />
+        <TextBlock Text="{Binding Note}" Style="{StaticResource Quiet}" Margin="0,6,0,0" />
       </StackPanel>
     </Border>
     <StackPanel DockPanel.Dock="Top" Margin="24,16,24,12">

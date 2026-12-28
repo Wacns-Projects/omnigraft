@@ -50,7 +50,11 @@ public sealed record Chat(Account Home, string Id, string File, string Title, st
 public sealed record Helper(string Call, string Kind = "", string Workflow = "");
 
 /// <summary>What a helper used. Model is the one with the most tokens.</summary>
-public sealed record HelperUse(string Model, long Tokens);
+public sealed record HelperUse(string Model, long Tokens)
+{
+    /// The app itself marked a count as one that may be too low.
+    public bool IsLow { get; init; }
+}
 
 /// <summary>The chats of one account. Copies counts those of Codex that were left out because their original in Claude is still here.</summary>
 public sealed record ChatList(IReadOnlyList<Chat> Chats, int Unreadable = 0, int Copies = 0);
@@ -115,7 +119,9 @@ internal abstract class ChatReader
         Provider.Claude => new ClaudeChats(),
         Provider.ChatGpt => new CodexChats(),
         Provider.Antigravity => new AntigravityChats(),
-        _ => new NoChats(),
+        Provider.Kimi => new KimiChats(),
+        Provider.Grok => new GrokChats(),
+        _ => throw new ArgumentOutOfRangeException(nameof(provider)),
     };
 
     /// Stops what is looked up in a file before its steps are read.
@@ -126,6 +132,11 @@ internal abstract class ChatReader
 
     /// The helpers of a chat, or of another helper, oldest first. Calls are those its steps have.
     public virtual IReadOnlyList<Chat> Helpers(Chat chat, IReadOnlyCollection<string> calls, CancellationToken cancel) => [];
+
+    /// The files with the token counts of a helper.
+    public virtual IEnumerable<string> CountsOf(Chat helper) => Parts(helper).Select(p => p.File);
+    /// Whether the helper used this itself.
+    public virtual bool IsOwn(Chat helper, TokenUse use) => true;
 
     /// Whether parts in files of their own are looked for. A search over all chats finds those as chats of their own.
     public bool Joins { get; set; } = true;
@@ -152,6 +163,8 @@ internal abstract class ChatReader
 
     /// The picture of a step of this kind.
     public virtual byte[]? Picture(JsonElement line, int part) => null;
+    /// The same where the record can name a file beside it.
+    public virtual byte[]? Picture(JsonElement line, int part, string file) => Picture(line, part);
 }
 
 /// <summary>Reads conversations. Nothing here writes, and a file stays free for the app that owns it.</summary>
@@ -179,12 +192,13 @@ public static class ChatFiles
         try
         {
             // A reply is saved several times, also in a file the helper went on in, and the fullest count is the right one.
-            var replies = ChatReader.For(helper.Home).Parts(helper).SelectMany(part =>
+            var reader = ChatReader.For(helper.Home);
+            var replies = reader.CountsOf(helper).SelectMany(file =>
             {
-                using var stream = Open(part.File, out _);
-                return TokenRecords.Read(helper.Home.Provider, part.File, stream, 0, "", cancel).Uses;
-            }).GroupBy(u => u.Id).Select(g => g.MaxBy(u => u.Use.Total).Use).ToList();
-            if (replies.Count > 0) use = new(replies.GroupBy(r => r.Model).MaxBy(g => g.Sum(r => r.Total))!.Key, replies.Sum(r => r.Total));
+                using var stream = Open(file, out _);
+                return TokenRecords.Read(helper.Home.Provider, file, stream, 0, "", cancel).Uses;
+            }).Where(u => reader.IsOwn(helper, u.Use)).GroupBy(u => u.Id).Select(g => g.MaxBy(u => u.Use.Total).Use).ToList();
+            if (replies.Count > 0) use = new(replies.GroupBy(r => r.Model).MaxBy(g => g.Sum(r => r.Total))!.Key, replies.Sum(r => r.Total)) { IsLow = replies.Any(r => r.IsLow) };
         }
         // One that is damaged or gone never ends the count.
         catch (Exception e) when (e is not OperationCanceledException) { }
@@ -212,7 +226,7 @@ public static class ChatFiles
         return At(place, line => steps(line).Select((s, i) => (s, i)).FirstOrDefault(s => s.i == place.Part).s?.Text);
     }
 
-    public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home).Picture(line, place.Part));
+    public static byte[]? Picture(Chat chat, StepPlace place) => At(place, line => ChatReader.For(chat.Home).Picture(line, place.Part, place.File));
 
     /// Hands over the steps of a chat in order, each with its whole text and the bytes of its picture, until one is refused.
     public static void EachWhole(Chat chat, Func<ChatStep, byte[]?, bool> use, IProgress<double> progress, CancellationToken cancel)
@@ -250,7 +264,7 @@ public static class ChatFiles
                     var number = 0;
                     foreach (var step in stepsOf(parsed.RootElement))
                     {
-                        if (step.Kind == StepKind.Picture) pictureOf?.Invoke(reader.Picture(parsed.RootElement, number));
+                        if (step.Kind == StepKind.Picture) pictureOf?.Invoke(reader.Picture(parsed.RootElement, number, part.File));
                         if (!use(step with { Place = new(part.File, offset, number++) })) return goesOn = false;
                     }
                 }

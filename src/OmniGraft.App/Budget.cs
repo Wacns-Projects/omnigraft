@@ -29,7 +29,7 @@ internal static class Budget
         var inDollars = budget.Currency == TokenChoices.Dollar;
         // An amount that fits exactly can come out a hair below.
         var (spent, all) = (Math.Round(inDollars ? sum.Cost : choices.Convert(sum.Cost), 6), (double)budget.Amount);
-        var (atLeast, cost) = (mayMiss || sum.Unpriced > 0, Wording.Cost(sum.Cost, inDollars ? new() : choices));
+        var (atLeast, cost) = (mayMiss || sum.Unpriced > 0 || sum.IsLow, Wording.Cost(sum.Cost, inDollars ? new() : choices));
         return new($"{(atLeast ? "at least " : "")}{cost} of {Written(budget)}", Math.Min(100, spent / all * 100), spent >= all)
         {
             Spent = cost + (atLeast ? "+" : ""),

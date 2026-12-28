@@ -339,6 +339,6 @@ public sealed class GrokLimitsTests : IDisposable
         Assert.False(AppParts.HasLimits(Provider.Kimi));
         Assert.True(AppParts.HasLimits(Provider.Grok));
         // Nothing else has come with it.
-        Assert.False(AppParts.HasRecords(Provider.Grok) || AppParts.HasDesktop(Provider.Grok) || AppParts.HasPage(Provider.Grok));
+        Assert.False(AppParts.HasStatusLine(Provider.Grok) || AppParts.HasDesktop(Provider.Grok) || AppParts.HasPage(Provider.Grok));
     }
 }

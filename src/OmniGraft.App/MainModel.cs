@@ -131,9 +131,11 @@ internal sealed partial class MainModel : Observable
 
     /// The windows of the limits shown, as last read. A limit for one kind of work is left out, because nothing says which tokens count for it.
     private IReadOnlyList<WindowStart> Windows() =>
-        (from row in AllRows where AppParts.HasRecords(row.Provider) from shown in row.Chosen where !shown.Limit.Extra
+        (from row in AllRows where AppParts.HasTokens(row.Provider) from shown in row.Chosen where !shown.Limit.Extra
          let start = Forecast.Started(shown.Limit, now()) where start is not null
-         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value, shown.Limit.Remaining < 100)
+         select new WindowStart(row.Account, shown.Label, start.Value, shown.Limit.Resets!.Value,
+             // Grok can have been used since it wrote down that nothing was.
+             shown.Limit.Remaining < 100 || AppParts.LimitsAreHere(row.Provider))
          {
              // Its reset is told already. Without a text that counts down, the same reading stays the same.
              Read = LimitRow.From(shown.Limit, Settings, now(), row.ReadAt, shown.Label) with { Resets = "" },

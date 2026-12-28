@@ -87,11 +87,12 @@ The order can change, and there are no dates. To ask for something or vote for i
 | 0.7.31 | Reasons in plain words | Done |
 | 0.7.32 | Kimi and Grok | Done |
 | 0.7.33 | The limit of Grok | Done |
+| 0.7.34 | Tokens and conversations of Kimi and Grok | Done |
 | 0.5 | Claude extras | 19 |
 | 0.6 | Widgets and smarter alerts | 6 |
 | 0.7 | Account care and moving to another PC | 41 |
 | 0.8 | The app itself | 5 |
-| 0.8.1 | More of Kimi and Grok | 8 |
+| 0.8.1 | More of Kimi and Grok | 7 |
 | 0.8.2 | Closer looks at limits and sessions | 15 |
 | 0.9 | Tools, providers and remote access | 39 |
 | 0.10 | Usage windows and resets | 5 |
@@ -650,6 +651,14 @@ Tried with made-up accounts only so far, not with real ones.
 - [x] **Limits of Grok**: Shows what is left of the weekly or monthly limit as of the last use of Grok, also by the clock, in the mini window, in alerts and in the history. It reads what Grok has written down, so nothing is asked, and shows a figure only when it is certainly of the sign-in that is there now.
 - [x] **Mute Grok**: Grok has its own switch for notifications, shown where Grok is.
 
+## 0.7.34: Tokens and conversations of Kimi and Grok
+
+Tried with made-up accounts only so far, not with real ones.
+
+- [x] **Tokens and cost of Kimi and Grok**: Counts what each account used, with prices, charts and export, from the numbers that Kimi Code and Grok Build save on this PC. For Grok also since its limit last reset.
+- [x] **Conversations of Kimi and Grok**: Lists, reads, searches and exports those that are kept on this PC, with your own names and tags, and continues one in a terminal as the same account.
+- [x] **Helper agents of Kimi and Grok**: Shows the smaller agents that a conversation started, what each did and the tokens it used.
+
 ## 0.5: Claude extras
 
 - [ ] **Sign in to Claude Code without a terminal, and to Antigravity from the window**: Needs a way of their own commands that can be relied on.
@@ -740,8 +749,7 @@ What OmniGraft does for Claude, ChatGPT and Antigravity, for Kimi and Grok too, 
 - [ ] **Desktop apps of Kimi and Grok**: Open these apps as an account too, once it is known that two can run side by side without mixing accounts.
 - [ ] **Use a Kimi or Grok folder you already have**: Adds a folder that you made for a second account yourself, where it is, after you choose it.
 - [ ] **Limits of Kimi**: The same for Kimi, once there is a way that can’t renew a sign-in while another Kimi uses it. So far only a server that Kimi starts itself tells them.
-- [ ] **Tokens and cost of Kimi and Grok**: Counts what each account used, with prices, charts and export.
-- [ ] **Conversations of Kimi and Grok**: Read, search, export and continue those that are kept on this PC.
+- [ ] **More for conversations of Kimi and Grok**: Copies, deletes and restores them, takes them to another PC and continues them as a copy, once it is known how to do that without harming what these apps keep.
 - [ ] **Agents of Kimi and Grok**: Shows which sessions work, wait for you or are done, tells you, and lets you answer where the app allows it.
 - [ ] **Care for Kimi and Grok**: Updates of their commands, storage, subscriptions and faults of the services cover both.
 - [ ] **What works with which app**: One table shows each feature for all five apps, and why something isn’t possible for one.

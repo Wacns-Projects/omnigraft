@@ -82,7 +82,7 @@ internal sealed record Recap(RecapPeriod Period, DateOnly First, TokenSum Sum, T
     public RecapCard Card(bool price, bool models, bool badges)
     {
         static string Days(int count) => count == 1 ? "1 day" : $"{Numbers.Count(count)} days";
-        List<RecapFigure> figures = [new("Tokens", Wording.Tokens(Sum.Total))];
+        List<RecapFigure> figures = [new("Tokens", TokensModel.TokensOf(Sum))];
         if (price) figures.Add(new("Estimated API price", TokensModel.PriceOf(Sum, Choices) is { Length: > 0 } known ? known : "Unknown"));
         figures.Add(new("Replies", $"{Numbers.Count(Sum.Replies)}"));
         figures.Add(new("Reused from cache", Sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "-"));
@@ -90,11 +90,11 @@ internal sealed record Recap(RecapPeriod Period, DateOnly First, TokenSum Sum, T
         {
             figures.Add(new("Active days", $"{Numbers.Count(Activity.ActiveDays)}", $"of {Numbers.Count(Period.Last.DayNumber - First.DayNumber + 1)}"));
             figures.Add(new("Longest streak", Days(Activity.Longest)));
-            figures.Add(new("Busiest day", Busiest.Date.ToDateTime(default).ToString("d MMM yyyy", Wording.Dates), $"{Wording.Tokens(Busiest.Sum.Total)} tokens"));
+            figures.Add(new("Busiest day", Busiest.Date.ToDateTime(default).ToString("d MMM yyyy", Wording.Dates), $"{TokensModel.TokensOf(Busiest.Sum)} tokens"));
         }
         var notes = new[]
         {
-            About, Activity.Note,
+            About, Activity.Note, Sum.IsLow ? $"{TokensModel.TooLow}." : "",
             price ? "The price is an estimate for the API, not what the plan costs." : "",
             price && Sum.Unpriced > 0 ? $"It leaves out {Wording.Tokens(Sum.Unpriced)} tokens whose model has no known price." : "",
         };

@@ -248,43 +248,172 @@ public sealed partial class TokensWindowTests
     }
 
     [Fact]
-    public async Task Kimi_and_Grok_conversations_are_said_to_be_unreadable_and_not_missing()
+    public async Task Kimi_and_Grok_conversations_are_listed_named_tagged_and_go_on_only_as_they_can()
     {
         await Task.Yield();
         var (backend, model) = await KimiAndGrok();
-        backend.Conversations["default"] = new([ChatsModelTests.Made(Account.Default(Provider.Claude), "a", "Old", 50)]);
+        var (kimi, grok) = (RowOf(model, Provider.Kimi, "moon").Account, RowOf(model, Provider.Grok, "side").Account);
+        const string id = "00000000-0000-4000-8000-000000000001";
+        backend.Conversations["Kimi: moon"] = new([ChatsModelTests.Made(kimi, "session_" + id, "Fix the total", 1)]);
+        backend.Conversations["Grok: side"] = new([ChatsModelTests.Made(grok, id, "Add returns", 2)], Unreadable: 1);
         var chats = new ChatsModel(backend, () => [.. model.AllRows.Select(r => r.Account)], () => AppTests.Now, CancellationToken.None) { Pause = TimeSpan.FromMilliseconds(20) };
         await chats.LoadAsync();
+        Assert.Equal(["Fix the total", "Add returns"], chats.Rows.Select(r => r.Title));
+        // Moving, packing and deleting would write into their folders.
+        Assert.Empty(chats.TargetsFor([.. chats.Rows.Select(r => r.Chat)]));
+        Assert.DoesNotContain(chats.Receivers, a => a.Provider is Provider.Kimi or Provider.Grok);
+        foreach (var row in chats.Rows.ToList())
+        {
+            var chat = new ChatModel(backend, row.Chat, now: () => AppTests.Now) { Pause = TimeSpan.Zero };
+            await chat.ReadAsync();
+            await Comes(() => chat.ResumeText.Length > 0);
+            Assert.Equal((true, false, false, true), (chat.CanResume, chat.CanResumeCopy, chat.CanResumeElsewhere, chat.CanLink));
+            // A button that is off doesn’t say why.
+            Assert.EndsWith($"\nOmniGraft can’t continue conversations of {Providers.Label(row.Chat.Home.Provider)} as a copy or in another folder.", chat.ResumeText);
+            chat.Close();
+        }
         chats.Account = chats.AccountChoices.Single(c => c.Value == "Kimi: moon").Key;
-        Assert.Equal("OmniGraft can’t read the conversations of Kimi yet.", chats.EmptyText);
-        chats.Search = "total";
-        await Comes(() => !chats.IsSearching);
-        Assert.Equal("OmniGraft can’t read the conversations of Kimi yet.", chats.EmptyText);
-        chats.Search = "";
+        Assert.Equal("Fix the total", Assert.Single(chats.Rows).Title);
+        backend.Conversations.Remove("Kimi: moon");
+        await chats.LoadAsync();
+        Assert.Equal("No conversations of Kimi: moon were found on this PC.", chats.EmptyText);
         chats.Account = chats.AccountChoices.Single(c => c.Value == "Claude: work").Key;
         Assert.Equal("No conversations of Claude: work were found on this PC.", chats.EmptyText);
+        chats.Account = chats.AccountChoices[0].Key;
+        backend.Conversations.Clear();
+        await chats.LoadAsync();
+        Assert.StartsWith("No conversations of Claude Code, Codex, Antigravity, Kimi or Grok were found on this PC. Chats on", chats.EmptyText);
     }
 
     [Fact]
-    public async Task Kimi_and_Grok_tokens_are_said_to_be_uncounted_and_not_none()
+    public async Task Kimi_and_Grok_searches_look_past_the_word_that_each_ID_of_Kimi_begins_with()
+    {
+        await Task.Yield();
+        var (backend, model) = await KimiAndGrok();
+        const string id = "session_00000000-0000-4000-8000-00000000000a";
+        backend.Conversations["Kimi: moon"] = new([ChatsModelTests.Made(RowOf(model, Provider.Kimi, "moon").Account, id, "Fix the total", 1)]);
+        var chats = new ChatsModel(backend, () => [.. model.AllRows.Select(r => r.Account)], () => AppTests.Now, CancellationToken.None) { Pause = TimeSpan.Zero };
+        await chats.LoadAsync();
+        foreach (var (words, isFound) in new[] { ("session", false), ("ess", false), (id, true), ("session_0000", true), (id[8..], true), ("00000000000A", true) })
+        {
+            chats.Search = words;
+            await Comes(() => !chats.IsSearching);
+            Assert.Equal((words, isFound), (words, chats.Rows.Count == 1));
+        }
+    }
+
+    [Fact]
+    public async Task Kimi_and_Grok_helper_agents_show_their_tokens()
+    {
+        await Task.Yield();
+        var (backend, model) = await KimiAndGrok();
+        const string id = "session_00000000-0000-4000-8000-00000000000a";
+        var moon = RowOf(model, Provider.Kimi, "moon").Account;
+        backend.CountingHelpers = (helpers, counted, _) => { foreach (var one in helpers) counted(one, new("kimi-code/k3", 1050) { IsLow = one.Helper!.Kind == "low" }); };
+        var helper = ChatsModelTests.Made(moon, id + "/agent-0", "Look", 1) with { Helper = new("agent-0", "explore") };
+        var its = new HelpersModel(backend, "Title", [helper], [helper], () => AppTests.Now);
+        Assert.True(await its.CountAsync());
+        Assert.EndsWith(" 1.05 K tokens", its.Rows[0].Detail);
+        Assert.Equal("1 helper agent, 1.05 K tokens in all.", its.Status);
+        Assert.StartsWith("All replies are added up", its.Note);
+        var low = helper with { Id = id + "/agent-1", File = helper.File + "1", Helper = new("agent-1", "low") };
+        its = new HelpersModel(backend, "Title", [helper, low], [helper, low], () => AppTests.Now);
+        Assert.True(await its.CountAsync());
+        Assert.EndsWith(" 1.05 K+ tokens", its.Rows[1].Detail);
+        Assert.Equal("2 helper agents, 2.1 K+ tokens in all.", its.Status);
+        // Kimi has no such ID.
+        Assert.False(new ChatModel(backend, helper).CanCopyId);
+        Assert.True(new ChatModel(backend, helper with { Id = id, Helper = null }).CanCopyId);
+    }
+
+    [Fact]
+    public async Task Kimi_and_Grok_tokens_are_counted_like_those_of_the_others()
     {
         await Task.Yield();
         var (backend, model) = await KimiAndGrok();
         var tokens = new TokensModel(backend, () => [.. model.AllRows.Select(r => r.Account)], () => AppTests.Now, default) { Period = Period.Week };
         await tokens.CountAsync();
-        // Nobody would know why the use of these two never shows.
-        Assert.EndsWith("Kimi and Grok can’t be counted yet.", tokens.EmptyHint);
-        backend.Tokens["work"] = [new(AppTests.Now.AddHours(-1), "", @"C:\work\shop", "a", 1000, 0, 0, 0, 1000)];
+        Assert.Equal("What you do with Claude Code, Codex, Antigravity, Kimi Code or Grok Build on this PC shows up here after the next count.", tokens.EmptyHint);
+        TokenUse Of(string name, int hours) => new(AppTests.Now.AddHours(-hours), name, @"C:\work\shop", "a", 1000, 0, 0, 0, 1000);
+        backend.Tokens["work"] = [Of("claude-opus-5-6", 1)];
+        backend.Tokens["moon"] = [Of("kimi-code/k3", 1)];
+        backend.Tokens["side"] = [Of("grok-4.6", 1)];
         await tokens.CountAsync();
+        Assert.Equal(["Claude", "Kimi", "Grok"], tokens.Apps.Select(a => a.Name));
+        var column = tokens.Bars.Single(b => b.Height > 0);
+        Assert.Equal([Provider.Claude, Provider.Kimi, Provider.Grok], column.Parts.Select(p => p.App));
+        Assert.Matches(@"\(Claude .+, Kimi .+, Grok .+\)$", column.Spoken);
         tokens.Account = tokens.AccountChoices.Single(c => c.Value == "Grok: side").Key;
-        await Comes(() => tokens.IsEmpty);
-        Assert.Equal(("OmniGraft can’t count the tokens of Grok yet.", "", "OmniGraft can’t count the tokens of Grok yet."), (tokens.EmptyText, tokens.EmptyHint, tokens.NoYearText));
-        // Also while the records of another account can’t be read, which says nothing about this one.
-        backend.TokenProblem = new IOException("in use");
-        await tokens.CountAsync();
-        Assert.Contains("couldn’t be read", tokens.Problem);
-        Assert.Equal((true, false), (tokens.IsEmpty, tokens.IsUnread));
+        await Comes(() => tokens.Apps.Count == 0);
+        Assert.Equal((false, "<$0.01"), (tokens.IsEmpty, tokens.Price));
+        // What nobody could guess is said, and only to somebody who has the app.
+        Assert.Contains("Grok saves counts only since version 1.0.14", tokens.About);
+        Assert.Contains("kimi-for-coding", tokens.About);
+        var without = new TokensModel(backend, () => [Account.Default(Provider.Claude)], () => AppTests.Now, default);
+        Assert.DoesNotContain("Kimi", without.About);
+        Assert.DoesNotContain("Grok", without.About);
+        // Nor does the empty page name an app that isn't there.
+        Assert.Equal("What you do with Claude Code, Codex or Antigravity on this PC shows up here after the next count.", without.EmptyHint);
+        // What was stopped is in no record, so nobody could know that it is missing.
+        Assert.Contains("Requests that you stop or that fail aren’t in Kimi’s records", tokens.About);
+        Assert.Contains("A turn of Grok that you stop is counted only if another one ends before Grok is closed", tokens.About);
+        Assert.Contains("can be higher", tokens.About);
+        Assert.DoesNotContain("can be higher", without.About);
     }
+
+    [Fact]
+    public async Task An_accent_is_compared_with_Kimi_and_Grok_only_where_they_are()
+    {
+        await Task.Yield();
+        var (_, model) = await KimiAndGrok();
+        model.Scheme = Scheme.Own;
+        foreach (var (accent, app) in new[] { ("#750063", "Kimi"), ("#1F1F23", "Grok") })
+        {
+            model.OwnAccent = accent;
+            Assert.Contains($"It is close to the colour of {app}", model.OwnAccentNote);
+        }
+    }
+
+    [Fact]
+    public async Task What_Grok_marks_as_too_low_is_said_beside_every_sum()
+    {
+        await Task.Yield();
+        var (backend, model) = await KimiAndGrok();
+        backend.Choices = new() { Budget = new(80, "USD") };
+        TokenUse Of(bool isLow) => new(AppTests.Now.AddHours(-1), "grok-4.6", @"C:\work\shop", "a", 100_000, 0, 0, 0, 0, IsLow: isLow);
+        async Task<TokensModel> With(bool isLow)
+        {
+            backend.Tokens["side"] = [Of(isLow)];
+            var tokens = new TokensModel(backend, () => [.. model.AllRows.Select(r => r.Account)], () => AppTests.Now, default) { Period = Period.Week };
+            await tokens.CountAsync();
+            return tokens;
+        }
+        var exact = await With(false);
+        Assert.Equal(("$0.20", "", "$0.20"), (exact.Price, exact.PriceNote, exact.Lines.Single().Price));
+        Assert.DoesNotContain("+", exact.Total);
+        Assert.StartsWith("This month: $0.20 of", exact.MonthText);
+        var low = await With(true);
+        Assert.Equal(("$0.20+", exact.Total + "+", "Grok marked some of its counts as too low"), (low.Price, low.Total, low.PriceNote));
+        Assert.Equal(("$0.20+", exact.Lines.Single().Tokens + "+"), (low.Lines.Single().Price, low.Lines.Single().Tokens));
+        Assert.StartsWith("This month: at least $0.20 of", low.MonthText);
+        Assert.Contains("$0.20+", low.Bars.Single(b => b.Height > 0).Spoken);
+
+        var plan = PlanValue.Of("x", [new(Guid.NewGuid(), "SuperGrok", new(10, "USD"), Every.Month, new(2030, 6, 1))], TokenSum.Of([Of(true)]), mayMiss: false, new(new()))!;
+        Assert.StartsWith("At least ", plan.Result);
+        Assert.Contains("Grok marked some of its counts as too low.", plan.Detail);
+    }
+
+    [Fact]
+    public void Five_apps_in_one_chart_have_five_colours_in_the_order_of_the_legend() => OnWindowThread(async () =>
+    {
+        var backend = new DemoBackend { HasNewer = true };
+        var model = new TokensModel(backend, backend.Accounts, () => DateTimeOffset.Now, default);
+        var window = await Usage(model);
+        Assert.Equal(["Claude", "ChatGPT", "Kimi", "Grok"], model.Apps.Select(a => a.Name));
+        Assert.Contains(model.Bars, b => b.Parts.Count == 4);
+        Assert.All(model.Bars, b => Assert.Equal(b.Parts.Select(p => p.App).Order(), b.Parts.Select(p => p.App)));
+        window.Close();
+    });
 
     [Fact]
     public void Kimi_and_Grok_are_named_where_a_page_says_what_it_leaves_out() => OnWindowThread(async () =>

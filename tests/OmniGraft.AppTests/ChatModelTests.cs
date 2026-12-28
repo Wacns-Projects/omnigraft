@@ -132,6 +132,19 @@ public sealed class ChatModelTests
         Assert.False(agy.CanResumeElsewhere);
     }
 
+    [Theory]
+    [InlineData(Provider.Antigravity, false)]
+    [InlineData(Provider.Kimi, true)]
+    [InlineData(Provider.Grok, true)]
+    public async Task Only_for_Kimi_and_Grok_it_says_what_cannot_be_done(Provider app, bool says)
+    {
+        var model = new ChatModel(new FakeBackend { Resuming = _ => new(null, @"X:\shop") }, Made with { Home = Account.Default(app) }) { Pause = TimeSpan.Zero };
+        await model.ReadAsync();
+        while (model.ResumeText.Length == 0) await Task.Delay(5);
+        var goes = $@"Goes on as {Providers.Label(app)}: Default in X:\shop";
+        Assert.Equal(says ? $"{goes}\nOmniGraft can’t continue conversations of {Providers.Label(app)} as a copy or in another folder." : goes, model.ResumeText);
+    }
+
     [Fact]
     public async Task A_copy_goes_on_without_a_question_and_not_for_Antigravity()
     {

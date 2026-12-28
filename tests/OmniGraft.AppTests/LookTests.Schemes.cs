@@ -126,7 +126,7 @@ public sealed partial class LookTests
         Assert.DoesNotContain("colour of", model.OwnAccentNote);
         model.OwnAccent = "#B84F22";
         Assert.Contains("It is close to the colour of Claude", model.OwnAccentNote);
-        // No chart has Kimi or Grok yet, and many people have neither.
+        // Many people have neither Kimi nor Grok, and then no chart has their colours.
         foreach (var its in new[] { "#750063", "#1F1F23", "#F3A2FC", "#FAFAFC" })
         {
             model.OwnAccent = its;

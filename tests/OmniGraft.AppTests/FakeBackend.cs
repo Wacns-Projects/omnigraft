@@ -27,6 +27,7 @@ internal sealed partial class FakeBackend : IBackend
     public List<string> Forgotten { get; } = [];
     public TokenCount SavedTokens(Account account) => TokenProblem is { } e && account.Name == "work" ? throw e : new([], default);
     public DateTimeOffset Whole { get; set; }
+    public DateTimeOffset? LastUse { get; set; }
     /// The accounts whose tokens were counted.
     public List<string> Counts { get; } = [];
     public Action<Account>? Counting { get; set; }
@@ -34,7 +35,7 @@ internal sealed partial class FakeBackend : IBackend
     {
         Counts.Add(account.Name);
         Counting?.Invoke(account);
-        return TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name)?.ToList() ?? [], Whole);
+        return TokenProblem is { } e && account.Name == "work" ? throw e : new(Tokens.GetValueOrDefault(account.Name)?.ToList() ?? [], Whole) { LastUse = LastUse };
     }
     public void ForgetTokens(Account account) => Forgotten.Add(account.Name);
     public Exception? EraseProblem { get; set; }
@@ -50,7 +51,7 @@ internal sealed partial class FakeBackend : IBackend
     public ChatList LoadChats(Account account, CancellationToken cancel)
     {
         LoadingChats?.Invoke(account);
-        return ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider == Provider.Claude ? Conversations.GetValueOrDefault(account.Name) ?? new([]) : new([]);
+        return ChatProblems.TryGetValue(account.Name, out var e) ? throw e : account.Provider is Provider.Claude or Provider.Kimi or Provider.Grok ? Conversations.GetValueOrDefault(account.Provider == Provider.Claude ? account.Name : $"{Providers.Label(account.Provider)}: {account.Name}") ?? new([]) : new([]);
     }
     /// Runs on another thread.
     public Action<Account>? LoadingChats { get; set; }

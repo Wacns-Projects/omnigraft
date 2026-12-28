@@ -4,16 +4,17 @@ using System.Text.Json;
 namespace OmniGraft.Core;
 
 /// <summary>The tokens of one reply. Input leaves out what the cache read and wrote. Model is "" when the
-/// record doesn't name it, and Project is the folder the chat was started in.</summary>
+/// record doesn't name it, and Project is the folder the chat was started in. IsLow says that the app itself marked
+/// its count as one that may be too low.</summary>
 public sealed record TokenUse(DateTimeOffset At, string Model, string Project, string Session,
-    long Input, long CacheRead, long CacheWrite, long CacheWriteLong, long Output, bool Fast = false)
+    long Input, long CacheRead, long CacheWrite, long CacheWriteLong, long Output, bool Fast = false, bool IsLow = false)
 {
     /// Everything that was sent, which some prices depend on.
     public long Prompt => Input + CacheRead + CacheWrite + CacheWriteLong;
     public long Total => Prompt + Output;
 }
 
-/// <summary>Finds token counts in the chat records Claude Code, Codex and Antigravity keep on this PC. Nothing else in them is kept.</summary>
+/// <summary>Finds token counts in the chat records Claude Code, Codex, Antigravity, Kimi Code and Grok Build keep on this PC. Nothing else in them is kept.</summary>
 internal static class TokenRecords
 {
     // Longer than any reply; a line like this holds a pasted file.
@@ -56,9 +57,21 @@ internal static class TokenRecords
     /// The same for each place they are in, which can be searched at the same time. Nothing is read before a list is gone through.
     internal static IEnumerable<IEnumerable<(string Key, FileInfo File)>> Places(Account account)
     {
-        if (!AppParts.HasRecords(account.Provider)) return [];
+        if (!AppParts.HasTokens(account.Provider)) return [];
         // Never through a link, which could lead into another account. The usual account's own folder may have been moved with one.
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        if (account.Provider is Provider.Kimi or Provider.Grok)
+        {
+            var (isKimi, sessions) = (account.Provider == Provider.Kimi, Path.Combine(Home(account), "sessions"));
+            // Only where the app puts them: beside them are files that a conversation worked with.
+            options.MaxRecursionDepth = isKimi ? KimiTokens.Depth : GrokTokens.Depth;
+            return [In(sessions, isKimi ? "wire.jsonl" : "usage.json")
+                .Select(f => (Parts: Path.GetRelativePath(sessions, f.FullName).Split(Path.DirectorySeparatorChar), File: f))
+                .Select(f => (Key: isKimi ? KimiTokens.KeyOf(f.Parts) : GrokTokens.KeyOf(f.Parts), f.File))
+                .Where(f => f.Key is not null)
+                // While a session is being moved, both are there.
+                .GroupBy(f => f.Key!, f => f.File).Select(g => (g.Key, g.MaxBy(f => f.Length)!))];
+        }
         IEnumerable<FileInfo> In(string folder, string pattern) =>
             Directory.Exists(folder) && (account.IsDefault || !OmniGraft.Core.Files.IsLink(folder) && !OmniGraft.Core.Files.IsLink(Home(account))) ? new DirectoryInfo(folder).EnumerateFiles(pattern, options) : [];
 
@@ -82,6 +95,7 @@ internal static class TokenRecords
     internal static string Session(string key)
     {
         var parts = key.Split('\\', '/');
+        if (parts is [_, "agents", _, "wire.jsonl"] or [_, "usage.json"]) return parts[0];
         var agents = Array.IndexOf(parts, "subagents");
         return agents > 0 ? parts[agents - 1] : Path.GetFileNameWithoutExtension(parts[^1]);
     }
@@ -100,6 +114,8 @@ internal static class TokenRecords
             Provider.Claude => ReadClaude(key, stream, from, project, cancel),
             Provider.ChatGpt => ReadCodex(key, stream, cancel),
             Provider.Antigravity => ReadAntigravity(key, stream, project, cancel),
+            Provider.Kimi => KimiTokens.Read(key, stream, from, project, cancel),
+            Provider.Grok => GrokTokens.Read(key, stream, project, cancel),
             _ => new([], from, project),
         };
 

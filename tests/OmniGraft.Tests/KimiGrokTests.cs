@@ -353,11 +353,90 @@ public sealed class KimiGrokTests : IDisposable
     {
         store.Add(app, "work");
         var tools = new McpAnswers(store.Root, () => DateTimeOffset.Now, _ => false, _ => Task.FromResult<IReadOnlyList<ServiceFault>?>([]), store.Saved).Tools;
-        foreach (var (name, about) in new[] { ("get_limits", "accounts"), ("get_tokens", "counted") })
+        async Task<string?> Problem(string name, string about) =>
+            Assert.Single((await tools.Single(t => t.Name == name).Look(new Dictionary<string, string>(), default))[about]!.AsArray())!["problem"]?.ToString();
+        Assert.Contains(app == Provider.Grok ? "Nobody is signed in" : "OmniGraft can't", await Problem("get_limits", "accounts"));
+        Assert.Equal("Not counted yet.", await Problem("get_tokens", "counted"));
+        new TokenLog(store.Root, store: store).Update(store.Saved().Single(a => a.Name == "work"));
+        Assert.Null(await Problem("get_tokens", "counted"));
+        // It was used just now, and saved no counts.
+        temp.File("{}\n", Path.GetRelativePath(temp.Root, store.Saved().Single(a => a.Name == "work").HomeDir!), "sessions", "w", "s", app == Provider.Grok ? "updates.jsonl" : "agents/main/wire.jsonl");
+        new TokenLog(store.Root, store: store).Update(store.Saved().Single(a => a.Name == "work"));
+        Assert.Contains("isn't known", await Problem("get_tokens", "counted"));
+        Assert.DoesNotContain("counted yet", tools.Single(t => t.Name == "get_tokens").About);
+    }
+
+    [Fact]
+    public async Task What_Grok_marks_as_too_low_is_at_least_that_much()
+    {
+        var account = store.Add(Provider.Grok, "work");
+        var home = Path.GetRelativePath(temp.Root, account.HomeDir!);
+        temp.File("""{"info":{"id":"s","cwd":"C:\\work\\shop"}}""", home, "sessions", "w", "s", "summary.json");
+        temp.File("""{"turns":[{"turnNumber":1,"endedAt":"2030-05-14T12:00:00Z","usageIsIncomplete":true,"modelUsage":{"grok-4.6":{"inputTokens":100000,"outputTokens":50,"modelCalls":1}}}]}""", home, "sessions", "w", "s", "usage.json");
+        async Task<string> Said(params string[] more)
         {
-            var its = (await tools.Single(t => t.Name == name).Look(new Dictionary<string, string>(), default))[about]!.AsArray();
-            Assert.Contains(app == Provider.Grok && name == "get_limits" ? "Nobody is signed in" : "OmniGraft can't", Assert.Single(its)!["problem"]!.ToString());
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe"), ["tokens", "grok", "work", .. more])
+            {
+                CreateNoWindow = true, RedirectStandardOutput = true, Environment = { ["OMNIGRAFT_HOME"] = store.Root },
+            })!;
+            var answer = await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            return answer;
         }
+        var table = await Said();
+        Assert.Contains("$0.20+", table);
+        Assert.Contains("Grok marked some of these counts as too low", table);
+        Assert.Contains("don't save the use of everything that was stopped", table);
+        Assert.DoesNotContain("no known price", table);
+        Assert.True(JsonDocument.Parse(await Said("--json")).RootElement[0].GetProperty("isAtLeast").GetBoolean());
+
+        var tools = new McpAnswers(store.Root, () => DateTimeOffset.Now, _ => false, _ => Task.FromResult<IReadOnlyList<ServiceFault>?>([]), store.Saved).Tools;
+        var its = tools.Single(t => t.Name == "get_tokens");
+        var total = (await its.Look(new Dictionary<string, string> { ["period"] = "all" }, default))["total"]!;
+        Assert.Equal((true, true, null), ((bool?)total["tokensAreAtLeast"], (bool?)total["costIsAtLeast"], total["tokensWithoutPrice"]));
+        Assert.Contains("'tokensAreAtLeast'", its.About);
+    }
+
+    /// Whoever reads such a line looks for the own app in it.
+    [Theory]
+    [InlineData("The apps are called `", "`claude`", "`chatgpt`", "`antigravity`", "`kimi`", "`grok`")]
+    [InlineData("- Run the `claude`", "`codex`", "`agy`", "`kimi`", "`grok`")]
+    [InlineData("- Find every copy of `claude`", "`codex`", "`agy`", "`kimi`", "`grok`")]
+    [InlineData("| `omnigraft commands`", "`claude`", "`codex`", "`agy`", "`kimi`", "`grok`")]
+    [InlineData("| `omnigraft login claude work`", "`claude`", "`codex`", "`kimi`", "`grok`")]
+    [InlineData("- Count the tokens ", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("- List the past conversations", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("- To count tokens, it reads", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("- **Conversations** reads", "Claude Code", "Codex", "Antigravity", "Kimi Code", "Grok Build")]
+    [InlineData("  Helper agents open", "that started them")]
+    public void The_readme_names_every_app_that_has_it(string begin, params string[] names)
+    {
+        var line = Assert.Single(File.ReadLines(Readme()), l => l.StartsWith(begin, StringComparison.Ordinal));
+        Assert.All(names, n => Assert.Contains(n, line));
+    }
+
+    private static string Readme([System.Runtime.CompilerServices.CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "README.md");
+
+    /// The real command, for made-up accounts. Never without a name, or it would count this PC's own.
+    [Theory, MemberData(nameof(Both))]
+    public async Task The_command_counts_their_tokens(Provider app)
+    {
+        var home = Path.GetRelativePath(temp.Root, store.Add(app, "work").HomeDir!);
+        if (app == Provider.Kimi) temp.File("""{"type":"usage.record","model":"kimi-code/k3","usage":{"inputOther":1000,"output":50,"inputCacheRead":0,"inputCacheCreation":0},"time":1905000000000}""" + "\n", home, "sessions", "w", "s", "agents", "main", "wire.jsonl");
+        else
+        {
+            temp.File("""{"info":{"id":"s","cwd":"C:\\work\\shop"}}""", home, "sessions", "w", "s", "summary.json");
+            temp.File("""{"turns":[{"turnNumber":1,"endedAt":"2030-05-14T12:00:00Z","modelUsage":{"grok-4.6":{"inputTokens":1000,"outputTokens":50,"modelCalls":1}}}]}""", home, "sessions", "w", "s", "usage.json");
+        }
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "omnigraft.exe"), ["tokens", Providers.Key(app), "work", "--by-model", "--json"])
+        {
+            CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, Environment = { ["OMNIGRAFT_HOME"] = store.Root },
+        })!;
+        var (answer, problem) = (process.StandardOutput.ReadToEndAsync(), process.StandardError.ReadToEndAsync());
+        await process.WaitForExitAsync();
+        Assert.Equal("", await problem);
+        var its = Assert.Single(JsonDocument.Parse(await answer).RootElement.EnumerateArray());
+        Assert.Equal((app == Provider.Kimi ? "kimi-code/k3" : "grok-4.6", 1050L, 0L), (its.GetProperty("name").GetString(), its.GetProperty("total").GetInt64(), its.GetProperty("tokensWithoutPrice").GetInt64()));
     }
 
     // Who has neither of them gets the answers of 0.7.32.
@@ -421,7 +500,8 @@ public sealed class KimiGrokTests : IDisposable
     [Fact]
     public void An_agent_is_told_of_which_app_nothing_can_be_known()
     {
-        Assert.Contains("can't read the limits of Kimi, or the tokens of Kimi and Grok, yet", McpAnswers.Instructions);
+        Assert.Contains("can't read the limits of Kimi yet, so never say that it has none left", McpAnswers.Instructions);
+        Assert.DoesNotContain("tokens of Kimi", McpAnswers.Instructions);
         Assert.Contains("only when Grok is used", McpAnswers.Instructions);
         var limits = new McpAnswers(store.Root, () => DateTimeOffset.Now, _ => false, _ => Task.FromResult<IReadOnlyList<ServiceFault>?>([]), store.Saved).Tools.Single(t => t.Name == "get_limits");
         Assert.Contains("Claude, ChatGPT/Codex, Antigravity and Grok accounts", limits.About);

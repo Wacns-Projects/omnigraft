@@ -10,7 +10,7 @@ internal sealed record ActivityDay(DateOnly Date, TokenSum Sum, int Level)
     {
         var day = Date.ToDateTime(default).ToString("ddd d MMM yyyy", Wording.Dates);
         if (Sum.Replies == 0) return $"{day}: nothing";
-        return $"{day}: {Wording.Tokens(Sum.Total)} tokens, {(Price.Length > 0 ? Price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Numbers.Count(Sum.Replies)} replies")}";
+        return $"{day}: {TokensModel.TokensOf(Sum)} tokens, {(Price.Length > 0 ? Price : "no known price")}, {(Sum.Replies == 1 ? "1 reply" : $"{Numbers.Count(Sum.Replies)} replies")}";
     }
 }
 

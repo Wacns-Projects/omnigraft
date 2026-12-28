@@ -117,7 +117,7 @@ public sealed class AccountStarts(string root)
     {
         (Provider.Claude, ["--resume", _] or ["--resume", _, "--fork-session"]) => true,
         (Provider.ChatGpt, ["resume" or "fork", var id]) => ChatResume.IsId(id),
-        (Provider.Antigravity, ["--conversation", _]) => true,
+        (Provider.Antigravity, ["--conversation", _]) or (Provider.Kimi, ["--session", _]) or (Provider.Grok, ["--resume", _]) => true,
         _ => false,
     };
 

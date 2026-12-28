@@ -413,6 +413,15 @@ public sealed class McpTests : IDisposable
         Assert.True(total.GetProperty("costIsAtLeast").GetBoolean() && total.GetProperty("costUsd").GetDouble() > 0);
     }
 
+    /// Kimi Code puts its own name before each of its models.
+    [Fact]
+    public async Task Models_of_Kimi_keep_their_names_and_other_paths_stay_hidden()
+    {
+        Counted([.. new[] { "kimi-code/kimi-for-coding", "kimi-code/kimi-for-coding-highspeed", "kimi-code/k3", "my-cloud/secret", "kimi-code/a/secret", "kimi-code/acct-123456789012" }.Select(m => (m, Now.AddHours(-1)))]);
+        var groups = (await Ask("get_tokens", """{"by":"model"}""")).Said.GetProperty("groups").EnumerateArray().ToDictionary(g => g.GetProperty("model").GetString()!, g => g.GetProperty("totalTokens").GetInt32());
+        Assert.Equal(new() { ["kimi-code/kimi-for-coding"] = 15, ["kimi-code/kimi-for-coding-highspeed"] = 15, ["kimi-code/k3"] = 15, ["another model"] = 45 }, groups);
+    }
+
     [Fact]
     public async Task Accounts_without_chats_and_kept_for_ever_are_counted_too()
     {

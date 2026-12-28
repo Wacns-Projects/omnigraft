@@ -626,8 +626,8 @@ internal sealed class ChatModel : Observable
         // An older part of the conversation is gone.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
-    /// Claude's helpers have none of their own.
-    public bool CanCopyId => Chat is { Helper: null } or { Home.Provider: not Provider.Claude };
+    /// Helpers of Claude and Kimi have none of their own.
+    public bool CanCopyId => Chat is { Helper: null } or { Home.Provider: not (Provider.Claude or Provider.Kimi) };
     public bool CanLink => ChatLink.To(Chat) is not null;
 
     private bool saving;
@@ -845,9 +845,11 @@ internal sealed class ChatModel : Observable
         CanResume = found.Refusal is null;
         IsResumeRefused = !CanResume;
         CanResumeCopy = CanResume && ChatResume.CanCopy(Chat.Home.Provider);
-        CanResumeElsewhere = Chat.Home.Provider != Provider.Antigravity && (CanResume || found.NeedsFolder);
+        CanResumeElsewhere = ChatResume.CanMove(Chat.Home.Provider) && (CanResume || found.NeedsFolder);
         ResumeText = found.Refusal is { } refusal ? HiddenNames.Said(refusal, "This conversation can’t be continued now.")
-            : $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}{(HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "")}";
+            : $"Goes on as {ChatsModel.TitleOf(Chat.Home)} in {HiddenNames.Folder(found.Folder)}{(HiddenNames.Said(found.Note, "") is { Length: > 0 } note ? $"\n{note}" : "")}"
+            // Those buttons are off, and one that is off doesn’t say why.
+            + (Chat.Home.Provider is not (Provider.Kimi or Provider.Grok) ? "" : $"\nOmniGraft can’t continue conversations of {Providers.Label(Chat.Home.Provider)} as a copy or in another folder.");
     }
 
     private bool resuming;

@@ -325,7 +325,7 @@ public sealed class ChatsModelTests
         var model = Model(backend);
         Assert.Equal("", model.EmptyText);
         await model.LoadAsync();
-        Assert.StartsWith("No conversations of Claude Code, Codex or Antigravity were found on this PC.", model.EmptyText);
+        Assert.StartsWith("No conversations of Claude Code, Codex or Antigravity were found on this PC. Chats on claude.ai", model.EmptyText);
         Assert.False(model.CanClear);
         // They may be there, but can't be read.
         backend.ChatProblems["work"] = new IOException("busy");

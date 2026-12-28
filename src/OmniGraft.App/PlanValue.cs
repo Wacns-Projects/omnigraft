@@ -28,8 +28,8 @@ internal static class PlanValue
         return all.Select(l => l with { Scale = scale }).ToList();
     }
 
-    /// Plans are the account's own that haven't ended. Null when none of them has a price.
-    public static PlanLine? Of(string name, IReadOnlyList<Subscription> plans, TokenSum sum, bool mayMiss, PriceTable prices)
+    /// Plans are the account's own that haven't ended. Unrecorded is when it was used and the app saved no counts of that. Null when none of them has a price.
+    public static PlanLine? Of(string name, IReadOnlyList<Subscription> plans, TokenSum sum, bool mayMiss, PriceTable prices, bool unrecorded = false)
     {
         var priced = plans.Where(p => p.Price is not null).ToList();
         if (priced.Count == 0) return null;
@@ -38,7 +38,7 @@ internal static class PlanValue
         var totals = priced.GroupBy(p => p.Price!.Currency).Select(c => new Money(c.Sum(Monthly), c.Key)).ToList();
         var total = totals.Count == 1 ? totals[0] : null;
         var inDollars = total?.Currency == TokenChoices.Dollar;
-        var (known, atLeast) = (sum.Total == 0 || sum.Unpriced < sum.Total, sum.Unpriced > 0 || mayMiss);
+        var (known, atLeast) = (!unrecorded && (sum.Total == 0 || sum.Unpriced < sum.Total), sum.Unpriced > 0 || sum.IsLow || mayMiss);
         // In the plan's own currency, so that the two amounts can be compared.
         var cost = Wording.Cost(sum.Cost, inDollars ? new() : choices);
 
@@ -51,11 +51,12 @@ internal static class PlanValue
         var amounts = priced.Select(p => $"{HiddenNames.Own(p.Name)}: {Wording.Money(new(Monthly(p), p.Price!.Currency))} a month{(p.Every == Every.Year ? ", paid by the year" : "")}.");
         List<string> detail =
         [
-            known ? $"Estimated API price: {(atLeast ? "at least " : "")}{cost}." : "The models used have no known price.",
+            known ? $"Estimated API price: {(atLeast ? "at least " : "")}{cost}." : unrecorded ? "It was used, but its app saved no counts of that, so nothing is compared." : "The models used have no known price.",
             .. amounts,
             total is not null && priced.Count > 1 ? $"Together: {Wording.Money(total)} a month." : "",
             why,
             known && sum.Unpriced > 0 ? "Some models have no known price." : "",
+            sum.IsLow ? $"{TokensModel.TooLow}." : "",
             mayMiss ? "Some chats may be missing." : "",
         ];
         return new(name, result, string.Join(" ", detail.Where(t => t.Length > 0))) { Times = times };

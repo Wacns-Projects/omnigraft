@@ -69,9 +69,11 @@ internal sealed partial class MainModel
             if (wrong.Accent.Length > 0) return wrong.Accent;
             if (Shade.Read(OwnAccent) is not { } own || App.Schemes.Of(Settings).Accent is not { } its) return "That of Windows is used.";
             var looks = new[] { (Name: "light", IsLike: Shade.IsLikeWarning(its.Light, false), ForMost: Shade.LooksLikeWarning(its.Light, false)), (Name: "dark", IsLike: Shade.IsLikeWarning(its.Dark, true), ForMost: Shade.LooksLikeWarning(its.Dark, true)) }.Where(l => l.IsLike).ToList();
+            // Many people have neither Kimi nor Grok, and then no chart has their colours.
+            var apps = Enum.GetValues<Provider>().Where(p => p is not (Provider.Kimi or Provider.Grok) || Counted.Any(a => a.Provider == p)).ToList();
             return $"{Shades(own, its.Light, its.Dark)}, so that buttons and links can be read."
                 + (looks.Count == 0 || ClearColours ? "" : $" {(looks.Any(l => l.ForMost) ? "It is close to" : "People who see little red, green or blue could take it for")} the amber or red of a low limit, so bars of limits are blue in the {string.Join(" and the ", looks.Select(l => l.Name))} look.")
-                + ((Shade.LikeApp(its.Light, false) ?? Shade.LikeApp(its.Dark, true)) is { } app ? $" It is close to the colour of {Providers.Label(app)}, so go by the names in charts." : "");
+                + ((Shade.LikeApp(its.Light, false, apps) ?? Shade.LikeApp(its.Dark, true, apps)) is { } app ? $" It is close to the colour of {Providers.Label(app)}, so go by the names in charts." : "");
         }
     }
     private static string Shades(Color own, Color light, Color dark) => light == own ? $"Used as it is in the light look, and as {Shade.Write(dark)} in the dark one" : dark == own ? $"Used as it is in the dark look, and as {Shade.Write(light)} in the light one"

@@ -310,6 +310,19 @@ public sealed class ChatsAntigravityTests : IDisposable
     }
 
     [Fact]
+    public void ACommandContinuesItInAnyFolderAsBefore()
+    {
+        var here = Directory.CreateDirectory(Path.Combine(root, "web shop")).FullName;
+        Database(Command, Row(1, "Here", folders: $"""["{new Uri(here).AbsoluteUri}"]"""), Row(2, "Nowhere", folders: "[]"));
+        Save(1, Asked(0, "Why?"));
+        Save(2, Asked(0, "Without a folder"));
+        // Its command finds a conversation from anywhere. The third is one that OmniGraft doesn't see.
+        foreach (var id in new[] { 1, 2, 3 })
+            foreach (var folder in new[] { here, root })
+                Assert.Equal(Id(id), ChatResume.ForCommand(account, Id(id), Id(id), folder).Id);
+    }
+
+    [Fact]
     public void AnAntigravityAccountDoesNotKeepOtherFoldersFromBeingAdded()
     {
         var folder = Path.Combine(account.HomeDir!, "old", ".claude");

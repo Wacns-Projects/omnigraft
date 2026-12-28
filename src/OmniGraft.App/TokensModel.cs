@@ -49,7 +49,9 @@ internal sealed record TokenLine(string Name, string Detail, string Tokens, stri
     public bool Opens => Chat.Length > 0;
     public string OpenText => $"Show the replies of {Name}, {Detail}";
     public string PriceText => Price.Length > 0 ? Price : "-";
-    public override string ToString() => $"{Name}, {Tokens} tokens, {(Price.Length > 0 ? Price : "no known price")}";
+    /// Without a number, the app saved none, and that isn't zero.
+    public string TokensText => Tokens.Length > 0 ? $"{Tokens} tokens" : "tokens not recorded";
+    public override string ToString() => Tokens.Length == 0 ? $"{Name}, {TokensText}" : $"{Name}, {TokensText}, {(Price.Length > 0 ? Price : "no known price")}";
 }
 
 /// <summary>The window of a limit that is running now: from its last reset to the next. Used is whether any of the limit is gone.</summary>
@@ -447,21 +449,29 @@ internal sealed class TokensModel : Observable
     public bool HasUse => view.Lines.Count > 0;
     /// What is on screen comes from a count. A later count leaves it there until it knows better, or the page would jump.
     private bool IsSettled => !counting || done is not null;
-    public bool IsEmpty => IsSettled && !HasUse && (Unread.Length == 0 || Uncounted.Length > 0) && !IsOff;
-    /// Of the chosen account nothing can be counted, which isn't the same as nothing used.
-    private string Uncounted => accounts.FirstOrDefault(a => Key(a) == account) is { } its && !AppParts.HasRecords(its.Provider) ? $"OmniGraft can’t count the tokens of {Providers.Label(its.Provider)} yet." : "";
-    public string EmptyText => Uncounted is { Length: > 0 } why ? why : IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
-    public string EmptyHint => Uncounted.Length > 0 ? ""
-        : counted.Values.All(c => c.Uses.Count == 0) ? "What you do with Claude Code, Codex or Antigravity on this PC shows up here after the next count." + (AppParts.WithoutRecords(accounts) is { Length: > 0 } others ? $" {others} can’t be counted yet." : "")
+    public bool IsEmpty => IsSettled && !HasUse && Unread.Length == 0 && !IsOff;
+    public string EmptyText => IsFiltered ? "No tokens fit this period and filter." : "No tokens were used in this period.";
+    public string EmptyHint =>
+        counted.Values.All(c => c.Uses.Count == 0) ? $"What you do with {Tools} on this PC shows up here after the next count."
         : IsFiltered ? "Choose another period, or take something out of the filter." : "Choose a longer period or another account.";
+    /// Kimi and Grok only for somebody who has them.
+    private string Tools
+    {
+        get
+        {
+            string[] all = ["Claude Code", "Codex", "Antigravity", .. Has(Provider.Kimi) ? ["Kimi Code"] : Array.Empty<string>(), .. Has(Provider.Grok) ? ["Grok Build"] : Array.Empty<string>()];
+            return $"{string.Join(", ", all.SkipLast(1))} or {all[^1]}";
+        }
+    }
+    private bool Has(Provider app) => accounts.Any(a => a.Provider == app);
     /// The first count, when there is nothing to show yet.
     public bool IsFirstCount => !IsSettled && !HasUse && IsOn;
     public bool HasNoReset => !HasReset && !IsFirstCount;
     public bool HasNoYear => !HasYear && !IsFirstCount;
-    /// It may only seem that nothing was used. Of an app that can't be counted yet, that says nothing.
-    public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && Uncounted.Length == 0 && IsOn;
+    /// It may only seem that nothing was used.
+    public bool IsUnread => IsSettled && !HasUse && Unread.Length > 0 && IsOn;
     public string UnreadText => "Some records couldn’t be read, and the others show no use here.";
-    public string NoYearText => Uncounted is { Length: > 0 } why ? why : Unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
+    public string NoYearText => Unread.Length > 0 ? UnreadText : IsFiltered ? "No tokens of the last year fit this filter." : "No tokens were used in the last year.";
     public string Missing => view.Missing;
 
     /// What is being counted, or when that was last done.
@@ -479,7 +489,10 @@ internal sealed class TokensModel : Observable
 
     public string About => $"The price is an estimate of what these tokens would cost through the API, at list prices of {Date(Prices.Checked)}{Changes}. It is not what your plan costs. " + InCurrency
         + "OmniGraft reads only the counts in the chat records on this PC, and sends nothing anywhere. " + MayBeDefault
-        + (accounts.Any(a => a.Provider == Provider.Antigravity) ? " Many replies of Antigravity don’t name their model, and OmniGraft knows no prices for Gemini." : "");
+        + (accounts.Any(a => a.Provider == Provider.Antigravity) ? " Many replies of Antigravity don’t name their model, and OmniGraft knows no prices for Gemini." : "")
+        + (Has(Provider.Kimi) ? " Requests that you stop or that fail aren’t in Kimi’s records, and those whose tokens it only estimated are left out. Names such as kimi-for-coding stand for changing models and have no list price." : "")
+        + (Has(Provider.Grok) ? " Grok saves counts only since version 1.0.14, and none for shortening a conversation. A turn of Grok that you stop is counted only if another one ends before Grok is closed." : "")
+        + (Has(Provider.Kimi) || Has(Provider.Grok) ? " So what you really used can be higher." : "");
 
     private string InCurrency => Choices.IsInDollars ? "" : $"It is shown in {Choices.Currency} at the rate you typed{(Choices.RateSet is { } day ? $" on {Date(day)}" : "")}: 1 US dollar is {Choices.Rate.ToString("0.##########", Numbers.Of())} {Choices.Currency}. ";
     internal static string Date(DateOnly day) => day.ToDateTime(default).ToString("d MMMM yyyy", Wording.Dates);
@@ -841,9 +854,10 @@ internal sealed class TokensModel : Observable
     private static TokenLine Since(WindowStart window, TokenCount count, Func<TokenUse, bool> fits, DateTimeOffset now, PriceTable prices)
     {
         var sum = TokenSum.Of(count.Uses.Where(u => u.At >= window.Start && fits(u)), prices);
+        var isUnknown = count.IsUnknownSince(window.Start.LocalDateTime);
         return new($"{Title(window.Account)}, {Wording.Capital(window.Label)}",
             $"Since {Wording.At(window.Start, now)}, resets {Wording.When(window.Resets, now)}{(count.Whole > window.Start ? ". Some chats may be missing" : "")}",
-            Wording.Tokens(sum.Total), sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0)
+            isUnknown ? "" : TokensOf(sum), isUnknown ? "" : sum.Total == 0 ? Wording.Cost(0, prices.Choices) : PriceOf(sum, prices.Choices), 0)
             { Compares = false, Provider = window.Account.Provider, Owner = Title(window.Account), Limit = Wording.Capital(window.Label), Read = window.Read, AsOf = window.AsOf };
     }
 
@@ -854,7 +868,7 @@ internal sealed class TokensModel : Observable
         var first = end.AddDays(-30);
         var sum = TokenSum.Of(count.Uses.Where(u => u.At.LocalDateTime is var at && at >= first && at < end), prices);
         var own = plans.Where(p => p.Account == MainModel.LinkTo(account) && !p.HasEnded(DateOnly.FromDateTime(time))).ToList();
-        return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices) is { } line ? line with { Provider = account.Provider } : null);
+        return (Title(account), sum.Total > 0, PlanValue.Of(Title(account), own, sum, incomplete || count.Whole.LocalDateTime > first, prices, count.IsUnknownSince(first)) is { } line ? line with { Provider = account.Provider } : null);
     }
 
     private static BudgetState? InMonth(List<TokenCount> counts, bool notAll, DateTime time, PriceTable prices)
@@ -905,7 +919,7 @@ internal sealed class TokensModel : Observable
         }
 
         double Measure(TokenSum s) => byPrice ? s.Cost : s.Total;
-        string Says(TokenSum s) => byPrice ? PriceOf(s, prices.Choices) is { Length: > 0 } price ? price : "no known price" : $"{Wording.Tokens(s.Total)} tokens";
+        string Says(TokenSum s) => byPrice ? PriceOf(s, prices.Choices) is { Length: > 0 } price ? price : "no known price" : $"{TokensOf(s)} tokens";
 
         var highest = sums.Max(Measure);
         string Total(int i) => $"{columns[i].Name}: {(sums[i].Replies == 0 ? "nothing" : Says(sums[i]))}";
@@ -938,7 +952,7 @@ internal sealed class TokensModel : Observable
                 SplitBy.Project => (Folder(use.Project), HiddenNames.Folder(use.Project)),
                 _ => (Folder(use.Project), $"{g.First.At.ToString("g", Wording.Dates)}, {Title(g.Account)}"),
             };
-            return new TokenLine(name, detail, Wording.Tokens(g.Sum.Total), PriceOf(g.Sum, prices.Choices), most > 0 ? Measure(g.Sum) / most * 100 : 0, chat)
+            return new TokenLine(name, detail, TokensOf(g.Sum), PriceOf(g.Sum, prices.Choices), most > 0 ? Measure(g.Sum) / most * 100 : 0, chat)
             {
                 // With one app there is nothing to tell apart.
                 Provider = several && g.Apps.Count == 1 ? g.Apps[0] : null,
@@ -952,18 +966,20 @@ internal sealed class TokensModel : Observable
         {
             var chatSum = TokenSum.Of(replies.Select(u => u.Use), prices);
             chatName = $"{Folder(replies[0].Use.Project)}, {replies[0].At.ToString("g", Wording.Dates)}";
-            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{Numbers.Count(replies.Count)} replies")} in this period, {Wording.Tokens(chatSum.Total)} tokens, {(PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
-                + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "");
+            chatNote = $"{(replies.Count == 1 ? "1 reply" : $"{Numbers.Count(replies.Count)} replies")} in this period, {TokensOf(chatSum)} tokens, {(PriceOf(chatSum, prices.Choices) is { Length: > 0 } price ? price : "no known price")}. "
+                + "Replies by its agents are included." + (replies[0].Account.Provider == Provider.ChatGpt ? " Older versions of Codex may have saved several replies as one." : "")
+                + (replies[0].Account.Provider == Provider.Grok ? " Grok saves one sum for each turn, so its requests are shown with equal shares." : "")
+                + (chatSum.IsLow ? $" {TooLow}." : "");
             var latest = replies.TakeLast(MostReplies).Select(u => (u.At, u.Use, Sum: TokenSum.Of([u.Use], prices))).ToList();
             var largest = latest.Max(u => Measure(u.Sum));
             // With seconds, because several replies can come within a minute.
-            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", Wording.Tokens(u.Sum.Total), PriceOf(u.Sum, prices.Choices),
+            lines = latest.Select(u => new TokenLine(u.At.ToString("G", Wording.Dates), $"{ModelOf(u.Use.Model)}. {PartsOf(u.Sum)}", TokensOf(u.Sum), PriceOf(u.Sum, prices.Choices),
                 largest > 0 ? Measure(u.Sum) / largest * 100 : 0) { Provider = several ? replies[0].Account.Provider : null }).ToList();
             note = replies.Count > MostReplies ? $"The latest {MostReplies} of {Numbers.Count(replies.Count)} are shown. Export has all of them." : "";
         }
 
-        return new(Wording.Tokens(sum.Total), change, PriceOf(sum, prices.Choices) is { Length: > 0 } all ? all : "Unknown",
-            sum.Unpriced > 0 ? $"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price" : "",
+        return new(TokensOf(sum), change, PriceOf(sum, prices.Choices) is { Length: > 0 } all ? all : "Unknown",
+            string.Join(". ", new[] { sum.Unpriced > 0 ? $"Without {Wording.Tokens(sum.Unpriced)} tokens whose model has no known price" : "", sum.IsLow ? TooLow : "" }.Where(t => t.Length > 0)),
             sum.Reused is { } reused ? $"{Math.Floor(reused * 100):0}%" : "", sum.Saved > 0 ? $"Saved about {Wording.Cost(sum.Saved, prices.Choices)}" : "",
             PartsOf(sum),
             bars, columns[0].Name, columns.Count > 1 ? columns[^1].Name : "", highest > 0 ? $"Highest: {Total(bars.FindIndex(b => b.Height == 1))}" : "", lines, note)
@@ -985,13 +1001,17 @@ internal sealed class TokensModel : Observable
     private static string PartsOf(TokenSum sum) =>
         $"Input {Wording.Tokens(sum.Input)}, read from cache {Wording.Tokens(sum.CacheRead)}, written to cache {Wording.Tokens(sum.CacheWrite)}, output {Wording.Tokens(sum.Output)}";
 
-    /// "+" where part of the tokens has no known price, and nothing where none has.
-    internal static string PriceOf(TokenSum sum, TokenChoices? choices = null) => sum.Unpriced == sum.Total ? "" : Wording.Cost(sum.Cost, choices ?? new()) + (sum.Unpriced > 0 ? "+" : "");
+    internal const string TooLow = "Grok marked some of its counts as too low";
+    /// "+" where it is at least this much.
+    internal static string TokensOf(TokenSum sum) => Wording.Tokens(sum.Total) + (sum.IsLow ? "+" : "");
+
+    /// "+" where part of the tokens has no known price or was counted too low, and nothing where none has a price.
+    internal static string PriceOf(TokenSum sum, TokenChoices? choices = null) => sum.Unpriced == sum.Total ? "" : Wording.Cost(sum.Cost, choices ?? new()) + (sum.Unpriced > 0 || sum.IsLow ? "+" : "");
 
     private static string Folder(string path) => path.Length == 0 ? "Project not recorded" : ChatsModel.NameOf(path);
 
     /// The order of the apps in a column, from the bottom.
-    private static readonly Provider[] InOrder = [Provider.Claude, Provider.ChatGpt, Provider.Antigravity];
+    private static readonly Provider[] InOrder = [.. Enum.GetValues<Provider>().Where(AppParts.HasTokens)];
 
     /// What was used from the start of each column to the next.
     internal static List<TokenSum> Fill(List<(DateTime From, string Name)> columns, IEnumerable<(TokenUse Use, DateTime At)> uses, PriceTable prices) =>
