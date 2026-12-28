@@ -273,6 +273,7 @@ internal partial class MainWindow : Window
     private void GoBack()
     {
         if (!IsVisible || !model.ShowsList) return;
+        PutBackLeft();
         ShowOutsAgain();
         if (wished is not { } place) return;
         wished = null;
@@ -327,6 +328,7 @@ internal partial class MainWindow : Window
         page.Visibility = Visibility.Collapsed;
         System.Windows.Automation.AutomationProperties.SetName(page, page.Title);
         Pages.Children.Add(page);
+        PutBack(place, page);
         return page;
     }
 

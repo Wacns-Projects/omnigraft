@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.7.36
+
+- **A forgotten window no longer holds back updates**: with **Install updates by itself** on, an update now also installs when the window was out of sight behind other windows, or on another virtual desktop, for an hour. OmniGraft comes back behind the same windows, without taking the keyboard, and with the same page, position, search, filters and choice. If you come back to it in the last moment, it opens in front.
+- Text that you typed and didn’t save, an open dialog, a message that only this run can show, such as a copy that failed, or anything that a restart would cut off still holds the update back. A window that shows even in part stays as it is, and a screen that is gone or changes begins the hour anew.
+- An update that installs by itself also waits, for a day at most, while a notification that offers to open an account is there.
+- Leaving **Settings > Storage** in the very moment that its measuring ended could close OmniGraft with an error. That no longer happens.
+
 ## 0.7.35
 
 - **Reset calendar**: the tab **Limits** of **Usage and cost** shows when limits reset and plans renew, for all accounts on one time line or as a list by day, for 24 hours, 7 days or 30 days. It says how old a reading is, and which accounts have no known reset and why.

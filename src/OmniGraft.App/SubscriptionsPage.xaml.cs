@@ -55,6 +55,16 @@ internal partial class SubscriptionsPage : AppPage
 
     public override void TakeKeyboard() => AddButton.Focus();
 
+    private const string MonthForm = "yyyy-MM";
+    private static string Written(MonthColumn column) => column.Month.ToString(MonthForm, System.Globalization.CultureInfo.InvariantCulture);
+    internal override LeftPage? Noted() => new() { Chosen = Months.SelectedItem is MonthColumn month ? Written(month) : "", Scrolled = Scroller.VerticalOffset };
+
+    protected override async Task PutBackAsync(LeftPage left)
+    {
+        if (!IsTouched && Months.Items.OfType<MonthColumn>().FirstOrDefault(m => Written(m) == left.Chosen) is { } month) Months.SelectedItem = month;
+        await ScrollBackAsync(() => Scroller, left.Scrolled);
+    }
+
     /// Prices are written in another form.
     public override void TimesChanged() => NamesChanged();
     public override void NamesChanged()

@@ -173,8 +173,10 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
         (opened, openedWords) = (text, words);
         if (isSame) return;
         Changed(nameof(ReadNote));
+        Changed(nameof(NoteSaysAgain));
         Changed(nameof(Opened));
     }
+    public bool NoteSaysAgain => opened.Length == 0;
     public DateTimeOffset? OpenedAt { get; set; }
     /// Its place in the list after a move, to say so beside the button.
     public string Placed { get => placed; set => Set(ref placed, value); }
@@ -364,6 +366,8 @@ internal sealed partial class AccountRow(Account account, bool installed) : Obse
     /// Shown as one line.
     public bool IsFolded => CanFold && !unfolded;
     public void Fold() { unfolded = !unfolded; Changed(""); }
+    /// By hand, which is gone with the program.
+    public bool IsOpened => unfolded;
     public string FoldSpoken => $"{(IsFolded ? "Show" : "Hide")} the details of {FullName}";
     /// The limit with the least left, for the one line. A pinned one goes first, as the badge still tells that another is low.
     /// Old figures have no badge, so there it does not hide a low one.

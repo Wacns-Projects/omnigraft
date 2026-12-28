@@ -48,7 +48,9 @@ internal sealed partial class MainModel
 
     /// What is to know about the file, beside the choice.
     public string LimitSoundState => soundProblem();
-    private void SaySound(Func<string> its) { soundProblem = its; Changed(nameof(LimitSoundState)); }
+    /// Unless it says why a file wasn't taken.
+    public bool LimitSoundSaysAgain { get; private set; } = true;
+    private void SaySound(Func<string> its, bool saysAgain = true) { (soundProblem, LimitSoundSaysAgain) = (its, saysAgain); Changed(nameof(LimitSoundSaysAgain)); Changed(nameof(LimitSoundState)); }
     /// Its name can be that of an account.
     private static string SoundName(string path) => HiddenNames.Folder(Path.GetFileName(path));
 
@@ -60,7 +62,7 @@ internal sealed partial class MainModel
         if (mine != soundChoices) return;
         // A look at the old one that began in the meantime would replace what is said now.
         soundChoices++;
-        if (problem.Length > 0) { SaySound(() => $"“{SoundName(path)}” wasn’t taken. {problem}"); return; }
+        if (problem.Length > 0) { SaySound(() => $"“{SoundName(path)}” wasn’t taken. {problem}", saysAgain: false); return; }
         Choose(() => (Settings.LimitSoundFile, Settings.LimitSound) = (path, WindowsSounds.Own));
         SaySound(() => Cut(length));
     }

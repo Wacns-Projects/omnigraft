@@ -18,7 +18,7 @@
           <StackPanel>
           <DockPanel Margin="0,8,0,0" Visibility="{Binding State, Converter={StaticResource HasText}}">
             <TextBlock DockPanel.Dock="Left" Text="{Binding StateSign}" Style="{StaticResource Glyph}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" Margin="0,2,8,0" VerticalAlignment="Top" local:AppFont.Beside="14" />
-            <TextBlock x:Name="StateText" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="Said" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="StateText" local:Messages.SaysAgain="True" Text="{Binding State, NotifyOnTargetUpdated=True}" TargetUpdated="Said" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorPrimaryBrush}" AutomationProperties.LiveSetting="Polite" />
           </DockPanel>
           <local:StartOfferBox DataContext="{Binding DataContext.StartForDictation, RelativeSource={RelativeSource AncestorType=local:SettingsPage}}" />
           </StackPanel>
@@ -40,7 +40,7 @@
         <local:SettingLine.Below>
           <StackPanel>
             <ProgressBar x:Name="ModelBar" Style="{StaticResource PlainBar}" Margin="0,8,0,4" Value="{Binding Percent, Mode=OneWay}" Visibility="{Binding IsDownloading, Converter={StaticResource Shown}}" AutomationProperties.Name="Download of the speech model" />
-            <TextBlock x:Name="ModelText" Text="{Binding ModelState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="ModelText" local:Messages.SaysAgain="{Binding ModelSaysAgain}" Text="{Binding ModelState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" />
           </StackPanel>
         </local:SettingLine.Below>
       </local:SettingLine>
@@ -50,7 +50,7 @@
         <ComboBox x:Name="KeyChoice" Style="{StaticResource Choice}" ItemsSource="{Binding Keys, Mode=OneTime}" SelectedItem="{Binding Key}" />
         <local:SettingLine.Below>
           <StackPanel Margin="0,8,0,0" Visibility="{Binding IsKeyUsed, Converter={StaticResource Shown}}">
-            <TextBlock x:Name="KeyText" local:Messages.IsMessage="True" Text="{Binding KeyWays}" TextWrapping="Wrap" />
+            <TextBlock x:Name="KeyText" local:Messages.SaysAgain="True" local:Messages.IsMessage="True" Text="{Binding KeyWays}" TextWrapping="Wrap" />
             <Button x:Name="TakeKeyButton" Content="{Binding TakeKeyText}" Click="TakeKey" HorizontalAlignment="Left" Margin="0,8,0,0" AutomationProperties.HelpText="{Binding KeyWays}" />
           </StackPanel>
         </local:SettingLine.Below>

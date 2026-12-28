@@ -24,7 +24,9 @@ internal sealed partial class MainModel
     }
     public string TerminalState => terminalState();
     private Func<string> terminalState = () => "";
-    private void SayTerminal(Func<string> its) { terminalState = its; Changed(nameof(TerminalState)); }
+    /// Unless it says why a choice wasn't saved.
+    public bool TerminalSaysAgain { get; private set; } = true;
+    private void SayTerminal(Func<string> its, bool saysAgain = true) { (terminalState, TerminalSaysAgain) = (its, saysAgain); Changed(nameof(TerminalSaysAgain)); Changed(nameof(TerminalState)); }
 
     public async Task LookForTerminalsAsync()
     {
@@ -55,7 +57,7 @@ internal sealed partial class MainModel
         await LookForTerminalsAsync();
         if (turn != choices) return;
         // Also when what is shown is the old one again.
-        if (problem is not null) SayTerminal(() => HiddenNames.Said(problem, "The terminal couldn’t be saved."));
+        if (problem is not null) SayTerminal(() => HiddenNames.Said(problem, "The terminal couldn’t be saved."), saysAgain: false);
     }
 
     private async Task<string?> SaveTerminalAsync(Task before, string key)

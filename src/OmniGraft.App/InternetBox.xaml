@@ -13,7 +13,7 @@
     <local:SettingLine x:Name="ProxyLine" Text="_Proxy" Words="network server company firewall connection http socks">
       <ComboBox x:Name="ProxyChoice" Style="{StaticResource Choice}" ItemsSource="{x:Static local:MainModel.ProxyUses}" DisplayMemberPath="Value" SelectedValuePath="Key" SelectedValue="{Binding ProxyUse}" />
     </local:SettingLine>
-    <local:SettingLine x:Name="OwnLine" Text="Your own proxy" Note="{Binding ProxyNote, Mode=OneWay}" NoteIsMessage="True" Words="address port exceptions bypass name password" Visibility="{Binding HasOwnProxy, Mode=OneWay, Converter={StaticResource Shown}}">
+    <local:SettingLine x:Name="OwnLine" local:Messages.SaysAgain="True" Text="Your own proxy" Note="{Binding ProxyNote, Mode=OneWay}" NoteIsMessage="True" Words="address port exceptions bypass name password" Visibility="{Binding HasOwnProxy, Mode=OneWay, Converter={StaticResource Shown}}">
       <Button x:Name="OwnButton" Content="{Binding ProxyButton, Mode=OneWay}" Click="ChangeProxy" MinWidth="96" AutomationProperties.Name="Address, exceptions and password of your own proxy" />
     </local:SettingLine>
     <local:SettingLine x:Name="TestLine" Text="Test the connection" Note="{Binding TestNote, Mode=OneWay}" IsEnabled="{Binding CanTest, Mode=OneWay}" Words="check internet works reach">

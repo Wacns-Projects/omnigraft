@@ -30,7 +30,12 @@ internal sealed partial class MainModel
 
     /// A screen came, went or was changed.
     public event Action? ScreensChanged;
-    public void LookAtScreens() => ScreensChanged?.Invoke();
+    public void LookAtScreens()
+    {
+        // Windows can have put other windows over ours, or ours elsewhere.
+        BeginAnew();
+        ScreensChanged?.Invoke();
+    }
 
     /// Gives the rings the keyboard, which they never take by themselves. Null while they aren't on screen.
     public Action? GoToRings { get; set; }

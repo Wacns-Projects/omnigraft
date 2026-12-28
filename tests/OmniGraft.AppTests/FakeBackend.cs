@@ -390,7 +390,11 @@ internal sealed partial class FakeBackend : IBackend
     public bool? CameBackWithWindow { get; private set; }
     public bool WasByItself { get; private set; }
     public bool CameBackMinimized { get; private set; }
-    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false) { (CameBackWithWindow, WasByItself, CameBackMinimized) = (withWindow, byItself, minimized); Preparing?.Invoke(); if (InstallProblem is { } e) throw e; (Installing, Applied) = (true, OnDisk); }
+    public bool CameBackBehind { get; private set; }
+    public LeftWindow? Kept { get; private set; }
+    public bool CanKeep { get; set; } = true;
+    public bool KeepWindow(LeftWindow? left) { Kept = CanKeep ? left : null; return CanKeep; }
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false, bool behind = false) { (CameBackWithWindow, WasByItself, CameBackMinimized, CameBackBehind) = (withWindow, byItself, minimized, behind); Preparing?.Invoke(); if (InstallProblem is { } e) throw e; (Installing, Applied) = (true, OnDisk); }
     public void ComeBackWithWindow() => CameBackWithWindow = true;
     public IReadOnlyList<Offer> ToImport() => Offer is null ? [] : [Offer];
     public Func<string, string?, IReadOnlyList<AccountOffer>> LookingAtFile { get; set; } = (_, _) => [];

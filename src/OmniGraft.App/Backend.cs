@@ -268,7 +268,10 @@ internal partial interface IBackend
     bool IsCommandInUseBut(IReadOnlyList<int> these) => IsCommandInUse;
     /// Comes back with its window or without one. By itself, it ends nothing of the person's, whatever that is.
     /// <param name="minimized">Without the window, but with its button in the taskbar, as it was.</param>
-    void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false);
+    /// <param name="behind">With its window, but behind those it was behind.</param>
+    void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false, bool behind = false);
+    /// What the new version has to know about that window, or null to forget it. False when it can't be kept.
+    bool KeepWindow(LeftWindow? left) => true;
     /// Somebody opened the window while the update was being prepared.
     void ComeBackWithWindow();
 }
@@ -593,12 +596,19 @@ internal sealed partial class LiveBackend : IBackend
     public void DropUpdate() => updates.Drop();
     public bool IsCommandInUse => IsCommandInUseBut([]);
     public bool IsCommandInUseBut(IReadOnlyList<int> these) => updates.IsInUse(Path.Combine(AppContext.BaseDirectory, "cli"), ConsoleHelper.Shared, p => !these.Contains(p)) || Updates.OthersRun(AppContext.BaseDirectory);
-    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false)
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false, bool behind = false)
     {
         var returns = ComesBack.Of(store.Root);
         if (withWindow) returns.Take(); else returns.Expect();
-        try { updates.InstallAfterExit(withWindow, byItself, minimized); }
+        try { updates.InstallAfterExit(withWindow, byItself, minimized, behind); }
         catch { returns.Take(); throw; }
+    }
+
+    public bool KeepWindow(LeftWindow? left)
+    {
+        if (left is not null) return LeftNote.Of(store.Root).Save(left);
+        LeftNote.Of(store.Root).Drop();
+        return true;
     }
 
     public void ComeBackWithWindow() => ComesBack.Of(store.Root).Want();

@@ -32,7 +32,7 @@
             <TextBlock Text="{Binding Place}" Style="{StaticResource Quiet}" />
             <!-- The tile and the edge are amber. As a colour of text on that card, it would be too faint to read. -->
             <TextBlock Text="{Binding WaitText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WaitText, Converter={StaticResource HasText}}" />
-            <TextBlock Text="{Binding WarningText}" local:Messages.IsMessage="True" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WarningText, Converter={StaticResource HasText}}" />
+            <TextBlock Text="{Binding WarningText}" local:Messages.SaysAgain="True" local:Messages.IsMessage="True" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,2,0,0" Visibility="{Binding WarningText, Converter={StaticResource HasText}}" />
             <!-- Without room beside the list, the chosen one shows its last steps here, and the others only the newest. -->
             <TextBlock x:Name="Last" Text="{Binding Last}" Style="{StaticResource Quiet}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" Visibility="{Binding Last, Converter={StaticResource HasText}}" />
             <ItemsControl x:Name="Steps" ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepLine}" Focusable="False" Visibility="Collapsed" />
@@ -65,7 +65,7 @@
 
     <DockPanel>
       <DockPanel x:Name="Header" DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
-        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Text="{Binding Status}" ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Status, Converter={StaticResource HasText}}" />
+        <TextBlock x:Name="StatusText" local:Messages.SaysAgain="True" DockPanel.Dock="Bottom" Text="{Binding Status}" ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" Style="{StaticResource Quiet}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Visibility="{Binding Status, Converter={StaticResource HasText}}" />
         <!-- For the whole page. The code puts it, and the note below, with the chosen session when there is no room here. -->
         <StackPanel x:Name="AwakeHere" DockPanel.Dock="Right">
           <StackPanel x:Name="AwakePart">
@@ -105,7 +105,7 @@
             </Style>
           </ScrollViewer.Style>
           <StackPanel Margin="24,16">
-            <TextBlock x:Name="EmptyText" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="EmptyText" local:Messages.SaysAgain="True" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
             <StackPanel x:Name="NoteEmpty" />
           </StackPanel>
         </ScrollViewer>
@@ -158,7 +158,7 @@
               <Button x:Name="SendButton" Content="Se_nd" Click="Send" IsEnabled="{Binding CanSend}" MinWidth="80" Margin="0,0,8,8" ToolTip="Ctrl+Enter" AutomationProperties.Name="Send the message" />
               <Button x:Name="FileButton" Content="_Add a file…" Click="ChooseFile" IsEnabled="{Binding CanWrite}" Margin="0,0,8,8" ToolTip="Puts the place of a file into the message. You can also drop files on a session, or paste them" AutomationProperties.Name="Add a file to the message" />
               <Button x:Name="TakeBackButton" Content="_Take back" Click="TakeBack" Margin="0,0,8,8" Visibility="{Binding CanTakeBack, Converter={StaticResource Shown}}" AutomationProperties.Name="Take the message back" />
-              <TextBlock x:Name="MessageText" Text="{Binding MessageStatus, NotifyOnTargetUpdated=True}" TargetUpdated="MessageSaid" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
+              <TextBlock x:Name="MessageText" local:Messages.SaysAgain="True" Text="{Binding MessageStatus, NotifyOnTargetUpdated=True}" TargetUpdated="MessageSaid" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite" />
             </WrapPanel>
             <TextBlock Text="{Binding MessageNote}" Style="{StaticResource Quiet}" />
           </StackPanel>

@@ -23,7 +23,10 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
     public bool IsOn => Saved.Length > 0;
     /// Windows has it, and no other program does.
     public bool Works => IsOn && works;
-    public string State { get => field ?? (IsOn ? On : Off); private set { field = value; Changed(""); } }
+    public string State { get => field ?? (IsOn ? On : Off); private set { (field, SaysAgain) = (value, true); Changed(""); } }
+    /// Unless it says why a combination wasn't taken.
+    public bool SaysAgain { get; private set; } = true;
+    private void Refuse(string why) { State = why; SaysAgain = false; Changed(""); }
 
     public void Start(Func<KeyCombination?, string?> from)
     {
@@ -46,7 +49,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
         if (works && key.ToString() == Saved) { State = On; return; }
         if ((key.Problem ?? IsUsed(key) ?? take(key)) is { } problem)
         {
-            State = problem + (key.Problem is null ? " Press another combination." : "") + (works ? $" {Saved} still works." : "");
+            Refuse(problem + (key.Problem is null ? " Press another combination." : "") + (works ? $" {Saved} still works." : ""));
             return;
         }
         (Saved, works) = (key.ToString(), true);
@@ -67,7 +70,7 @@ internal abstract class AnywhereKey(Func<string> read, Action<string> write, Act
     public bool IsDictationKey(string name)
     {
         if (Choosing is not { } tell) return false;
-        State = $"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key." + (works ? $" {Saved} still works." : "");
+        Refuse($"{name} is your key for dictation. Hold two of Ctrl, Alt and Shift with a key." + (works ? $" {Saved} still works." : ""));
         tell();
         return true;
     }

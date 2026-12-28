@@ -163,17 +163,18 @@ internal sealed class StorageModel(IBackend backend, Func<IReadOnlyList<Account>
     public void Leave()
     {
         isHere = false;
-        if (!IsMeasuring || stoppedByPerson) return;
+        // Without a stop it has just measured everything, and only its end is still to come.
+        if (!IsMeasuring || stoppedByPerson || stop is null) return;
         wasLeft = true;
-        stop!.Cancel();
+        stop.Cancel();
     }
 
     public Task MeasureOrStopAsync()
     {
         if (work == Work.None) { SayClean(Nothing); SayOwn(Nothing); return MeasureAsync(); }
-        if (!IsMeasuring) return Task.CompletedTask;
+        if (!IsMeasuring || stop is null) return Task.CompletedTask;
         (stoppedByPerson, wasLeft) = (true, false);
-        stop!.Cancel();
+        stop.Cancel();
         return Task.CompletedTask;
     }
 

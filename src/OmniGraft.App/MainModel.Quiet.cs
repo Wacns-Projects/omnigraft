@@ -17,8 +17,30 @@ internal sealed partial class MainModel
     /// Whether its window is minimized to the taskbar, where it is again after a restart.
     public Func<bool> WaitsInTaskbar { get; set; } = () => false;
 
+    /// How often in a row the window has to be found left behind others, once a minute. Somebody who works beside it comes back to it within the hour to see what is left, and one who doesn't has
+    /// forgotten it. Being covered says less than being closed, so it is far longer than above, but short enough that an update still comes the same day. Counted and not taken from the clock, or a night
+    /// in which the PC slept would do, and OmniGraft would restart just as the person sits down.
+    internal const int LeftLooks = 60;
+    private int leftLooks;
+    /// What to keep of a window that is left behind others now. Null when it isn't, or when something in it would be lost. Set by the running app.
+    public Func<LeftWindow?> LeftWindow { get; set; } = () => null;
+    /// Words that were looked for wait until names are shown again, and would be lost.
+    internal bool HasSearchAside => aside.Search.Length > 0;
+
+    /// Whether that can happen at all as things are in the window now, for what is said about it. Set by the running app.
+    public Func<bool> CanBeLeft { get; set; } = () => true;
+    /// Whether somebody has the window before them now, whatever is in it. Set by the running app.
+    public Func<bool> IsBack { get; set; } = () => false;
+
     /// Its window came back, also when it went away again before the next look.
-    public void WasUsed() => unusedSince = newsSince = null;
+    public void WasUsed() { BeginAnew(); newsSince = null; }
+    /// Also when nobody was there, so what a notification left out is still to be told.
+    private void BeginAnew() => (unusedSince, leftLooks) = (null, 0);
+
+    /// A new version waits for OmniGraft to end, and comes back as nobody was there.
+    private bool endsQuietly;
+    /// OmniGraft can take a while to end, and somebody who came back in that time wants to see the window again.
+    public void LookWhoIsBack() { if (endsQuietly && IsBack()) backend.ComeBackWithWindow(); }
 
     /// Without a check or a download there is nothing that could be installed.
     public bool CanInstallByItself => Settings.CheckForUpdates && Settings.DownloadUpdates;
@@ -50,10 +72,16 @@ internal sealed partial class MainModel
         || atWork.Any(its => its());
 
     /// It can name a conversation, so it isn't saved. Counted from the first that came since a window was open, as otherwise news every day would hold the update back for ever.
-    private bool HoldsNews => IsWithin(newsSince, TimeSpan.FromDays(1)) && withheld.Any(w => OfferedIn(w.Title) is null);
+    /// A notification that offers to open an account is news too: Windows takes it away with the program that hears its button.
+    private bool HoldsNews => IsWithin(newsSince, TimeSpan.FromDays(1)) && (OffersAccount() || withheld.Any(w => OfferedIn(w.Title) is null));
+    /// Whether such a notification is still there. Set by the running app.
+    public Func<bool> OffersAccount { get; set; } = () => false;
+    public void NoteOffer() => newsSince ??= now();
     private DateTimeOffset? newsSince;
 
-    private bool MayRestart(string version) => InstallsUpdates && UpdateIsReady && newVersion == version && !IsSkipped(version) && backend.FromSetup && !HasWindow() && !IsAtWork;
+    /// Closed or minimized, or left behind others for long.
+    private bool IsOutOfUse => !HasWindow() || leftLooks > LeftLooks && LeftWindow() is not null;
+    private bool MayRestart(string version) => InstallsUpdates && UpdateIsReady && newVersion == version && !IsSkipped(version) && backend.FromSetup && IsOutOfUse && !IsAtWork;
 
     /// Looked at every minute. Each version is tried once: when that fails, the person hears of it and it is up to them.
     public async Task InstallQuietlyAsync()
@@ -61,8 +89,14 @@ internal sealed partial class MainModel
         busyLooks = IsAtWork ? busyLooks + 1 : 0;
         LookWhyItWaits();
         // Whoever opens OmniGraft sees there what is new.
-        if (HasWindow()) { WasUsed(); return; }
-        unusedSince ??= now();
+        var isLeft = HasWindow();
+        if (isLeft)
+        {
+            if (!InstallsUpdates || LeftWindow() is null) { BeginAnew(); return; }
+            unusedSince = null;
+            if (++leftLooks <= LeftLooks) return;
+        }
+        else (leftLooks, unusedSince) = (0, unusedSince ?? now());
         // Offline, nobody can ask whether the version was withdrawn.
         if (IsOffline || updating || checking || newVersion is not { } version || Settings.QuietTried == version || !MayRestart(version)) return;
         if (IsWithin(unusedSince, UnusedFor) || IsWithin(triedQuietly, TriesQuietlyEvery)) return;
@@ -80,12 +114,16 @@ internal sealed partial class MainModel
                 return;
             }
             // Everything can have changed meanwhile. From here on nothing else gets a turn until OmniGraft ends.
-            if (!MayRestart(version)) return;
+            // One that was closed just now is waited for like any other.
+            if (!MayRestart(version) || HasWindow() != isLeft) return;
+            if (isLeft && (LeftWindow() is not { } kept || !backend.KeepWindow(kept))) return;
             (Settings.QuietTried, Settings.Installing, Settings.Finished) = (version, version, [.. AgentAlerts.Unseen]);
             // Without this on the disk, a version that fails would be tried for ever.
-            if (!TrySave()) { (Settings.QuietTried, Settings.Installing, Settings.Finished) = ("", "", []); return; }
+            if (!TrySave()) { backend.KeepWindow(null); (Settings.QuietTried, Settings.Installing, Settings.Finished) = ("", "", []); return; }
             Asks.Stop();
-            backend.InstallUpdateAfterExit(withWindow: false, byItself: true, minimized: WaitsInTaskbar());
+            backend.InstallUpdateAfterExit(withWindow: false, byItself: true, minimized: WaitsInTaskbar(), behind: isLeft);
+            endsQuietly = true;
+            LookWhoIsBack();
             Log(new(LogEvent.UpdateInstalled));
             ReadyToUpdate?.Invoke();
         }
@@ -93,12 +131,14 @@ internal sealed partial class MainModel
         {
             // Begun just now. Nothing is wrong with the version.
             commandHeld = true;
+            backend.KeepWindow(null);
             Settings.QuietTried = "";
             ForgetInstalling();
             _ = Asks.StartAgainAsync();
         }
         catch (Exception e) when (Settings.QuietTried == version)
         {
+            backend.KeepWindow(null);
             ForgetInstalling();
             SetUpdateMessage(Problem.Describe(e, "The update couldn’t be installed."), true);
             TellQuietFailed(version);

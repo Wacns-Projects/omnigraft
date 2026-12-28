@@ -31,6 +31,7 @@ internal partial class AccountsPage : AppPage
         (Title, Wanted, Least) = ("Accounts", new(968, 780), new(360, 320));
         InitializeComponent();
         Actions = MakeActions();
+        TypedText.Keep(SearchBox);
         Drag = new(model, Scroller);
         model.Moved += (row, text) => { if (IsVisible) MainWindow.Tell(this, text); };
         Unloaded += (_, _) => Drag.Cancel();
@@ -157,6 +158,21 @@ internal partial class AccountsPage : AppPage
     private bool IsCovered => (chosen is not null || IsPicking && opensSeveral) && PaneColumn.Width.Value == 0;
     /// Also while another window is in front, such as a question about this account.
     private bool Has(Visual part) => Held is Visual held && part.IsAncestorOf(held);
+
+    internal override LeftPage? Noted() => IsPicking || model.HasSearchAside ? null : new()
+    {
+        Search = model.Search, Chosen = chosen is null ? "" : MainModel.Key(chosen.Account), ShowsFilters = FilterButton.IsChecked == true,
+        Scrolled = Scroller.VerticalOffset, FirstTop = Pane.PaneScroller.VerticalOffset, Opened = [.. model.AllRows.Where(r => r.IsOpened).Select(r => MainModel.Key(r.Account))],
+    };
+
+    protected override async Task PutBackAsync(LeftPage left)
+    {
+        if (model.Search.Length == 0) model.Search = left.Search;
+        if (left.ShowsFilters) FilterButton.IsChecked = true;
+        foreach (var row in model.AllRows.Where(r => !r.IsOpened && left.Opened.Contains(MainModel.Key(r.Account))).ToList()) row.Fold();
+        if (left.Chosen.Length > 0 && chosen is null && !IsPicking && !IsTouched) Choose(Listed.FirstOrDefault(r => MainModel.Key(r.Account) == left.Chosen));
+        await Task.WhenAll(ScrollBackAsync(() => Scroller, left.Scrolled), chosen is null ? Task.CompletedTask : ScrollBackAsync(() => Pane.PaneScroller, left.FirstTop));
+    }
 
     public override void TakeKeyboard() { if (!IsCovered) base.TakeKeyboard(); else if (IsPicking) SeveralPane.TakeKeyboard(); else Pane.TakeKeyboard(); }
 

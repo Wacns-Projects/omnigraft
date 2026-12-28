@@ -39,7 +39,7 @@
             <TextBlock x:Name="Together" Style="{StaticResource Quiet}" Visibility="Collapsed"><Run Text="{Binding When, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Narrow, Mode=OneWay}" /></TextBlock>
             <DockPanel Margin="0,2,0,0" Visibility="{Binding Warning, Converter={StaticResource HasText}}">
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" Margin="0,2,6,0" VerticalAlignment="Top" local:AppFont.Beside="12" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
-              <TextBlock Text="{Binding Warning}" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Warning}" local:Messages.SaysAgain="True" local:Messages.IsMessage="True" FontSize="12" TextWrapping="Wrap" />
             </DockPanel>
           </StackPanel>
           <!-- What was found needs all the room there is. -->
@@ -161,11 +161,11 @@
           </ComboBox>
         </DockPanel>
       </WrapPanel>
-      <TextBlock x:Name="ProblemText" Text="{Binding Problem}" TextWrapping="Wrap" Margin="24,0,24,8" AutomationProperties.LiveSetting="Assertive"
+      <TextBlock x:Name="ProblemText" local:Messages.SaysAgain="True" Text="{Binding Problem}" TextWrapping="Wrap" Margin="24,0,24,8" AutomationProperties.LiveSetting="Assertive"
                  Visibility="{Binding Problem, Converter={StaticResource HasText}}" />
       <WrapPanel x:Name="StatusRow" Margin="24,0,24,4">
         <TextBlock x:Name="FilterText" Style="{StaticResource Quiet}" VerticalAlignment="Center" Margin="0,0,12,0" Visibility="Collapsed" />
-        <TextBlock x:Name="StatusText" Text="{Binding Status}" Style="{StaticResource Quiet}" ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite"
+        <TextBlock x:Name="StatusText" local:Messages.SaysAgain="True" Text="{Binding Status}" Style="{StaticResource Quiet}" ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.LiveSetting="Polite"
                    Visibility="{Binding Status, Converter={StaticResource HasText}}" />
         <Button x:Name="StopButton" Content="S_top" Click="Stop" FontSize="12" Padding="8,3" Margin="0,4,12,4" AutomationProperties.Name="Stop searching" Visibility="{Binding IsSearching, Converter={StaticResource Shown}}" />
         <Button x:Name="HelpersButton" Content="Search _helper agents too" Click="SearchHelpers" FontSize="12" Padding="8,3" Margin="0,4,12,4" ToolTip="They can hold far more text than the conversations, so this can take a while" Visibility="{Binding CanSearchHelpers, Converter={StaticResource Shown}}" />
@@ -181,7 +181,7 @@
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
       <StackPanel Margin="24,16" Visibility="{Binding EmptyText, Converter={StaticResource HasText}}">
-        <TextBlock x:Name="EmptyText" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="EmptyText" local:Messages.SaysAgain="True" Text="{Binding EmptyText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         <Button x:Name="ClearButton" Content="_Clear search" Click="ClearSearch" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="{Binding CanClear, Converter={StaticResource Shown}}" />
       </StackPanel>
     </Grid>

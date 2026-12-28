@@ -26,8 +26,9 @@ internal partial class SettingsPage
 
     private void ShowNoWord(string problem) { WordSwitch.IsEnabled = false; ShowWordState(problem); }
 
-    private void ShowWordState(string text)
+    private void ShowWordState(string text, bool saysAgain = true)
     {
+        Messages.SetSaysAgain(WordState, saysAgain);
         WordState.Text = text;
         WordState.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -42,7 +43,7 @@ internal partial class SettingsPage
         if (on && problem is null) problem = await model.AddShortsToPathAsync();
         ShowWordState("");
         await LookForOmniGraftAsync();
-        ShowWordState(problem ?? (on ? "Done. Open a new terminal to use it." : "Done. New terminals don’t know omnigraft any more."));
+        ShowWordState(problem ?? (on ? "Done. Open a new terminal to use it." : "Done. New terminals don’t know omnigraft any more."), saysAgain: false);
         MainWindow.Announce(WordState);
     }
 }

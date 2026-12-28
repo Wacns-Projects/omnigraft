@@ -117,13 +117,13 @@ internal sealed class Updates(IVelopackLocator? locator = null, Func<IReadOnlyLi
     /// Waits for this program to end, installs the update and opens it again, or the old version if that fails. Without the
     /// updater's window, whose only button did nothing. Its messages are gone too, so MainModel.SayIfUpdateFailed has our own.
     /// <param name="byItself">Nobody pressed a button, so nothing at all that runs from the folder may be ended.</param>
-    public void InstallAfterExit(bool withWindow, bool byItself = false, bool minimized = false)
+    public void InstallAfterExit(bool withWindow, bool byItself = false, bool minimized = false, bool behind = false)
     {
         var command = Path.Combine(Folder, "cli");
         if (!byItself) StopIfInUse(command, ConsoleHelper.Shared);
         // Begun since the first look. Those that end when asked aren't asked, as their session doesn't start them again.
         else if (IsInUse(command, ConsoleHelper.Shared) || OthersRun(Folder)) throw new StillRunsException("OmniGraft");
-        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true, Options.AfterUpdate(withWindow, minimized));
+        manager.Value.WaitExitThenApplyUpdates(found?.TargetFullRelease ?? throw new GraftException("Check for updates first."), silent: true, restart: true, Options.AfterUpdate(withWindow, minimized, behind));
     }
 
     /// Where the program is. Only tests have another one.

@@ -86,7 +86,7 @@ and choose in **Settings** how often it looks, or that it only does when you ask
 
 Unless the window in front shows it already, a notification offers to install it, and the icon by the clock has a small dot.
 In **Settings > Windows and updates** you can also turn on **Install updates by itself**. It is off at first.
-It then installs when OmniGraft has been closed or minimized for 5 minutes and nothing runs that it would cut off, and comes back the same way.
+It then installs when OmniGraft has been closed or minimized for 5 minutes, or left out of sight behind other windows for an hour, and nothing runs that it would cut off. It comes back the same way, without coming to the front.
 
 If an `omnigraft` command is running in a terminal, finish it before you update.
 
@@ -363,7 +363,9 @@ or `ANTHROPIC_AUTH_TOKEN`, unless it is set up for another provider.
   Prices, the exchange rate, the budget you type and the folders you add are kept in `.omnigraft\tokens.json`.
 - **Conversations** reads the titles, folders and text of the conversations that Claude Code, Codex, Antigravity, Kimi Code and Grok Build keep on this PC.
   It reads them when you open that page, **Agents** or a conversation, while **Keep the PC awake** waits for agents, and for the alerts, answers and copies you turn on in **Settings**. It reads only on this PC, and changes nothing unless you ask. No list, search or text of them is saved or
-  written in a log, unless you save a conversation yourself with **Save as**; only how the list is grouped is remembered. What you copy goes to the Windows clipboard, whose
+  written in a log, unless you save a conversation yourself with **Save as**; only how the list is grouped is remembered. There is one exception, for the moment of an update that installs by itself while
+  the window is out of sight behind others: what you searched for and chose on each page is then kept in a small file on this PC, encrypted for your Windows account. It never has the text of a conversation,
+  and OmniGraft deletes it as it starts again ([more](docs/how-it-works.md#updates-of-omnigraft)). What you copy goes to the Windows clipboard, whose
   history may keep it. Turn off **Settings > Conversations > Show conversations** to take **Conversations** and **Agents** out of the menu and close open conversations.
   **Usage and cost** still reads the same files for its counts, as described above.
   While this is on, the installed app also tells Windows, for your user only, that it opens `omnigraft://` links. A link only shows a conversation that is

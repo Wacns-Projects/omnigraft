@@ -153,7 +153,7 @@
                    Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem"
                    Visibility="{Binding UpdateFailed, Converter={StaticResource Shown}}" />
         <!-- Takes the keyboard when its button went and the next one would install. -->
-        <TextBlock x:Name="UpdateText" Focusable="True" KeyboardNavigation.IsTabStop="False" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="UpdateText" local:Messages.SaysAgain="True" Focusable="True" KeyboardNavigation.IsTabStop="False" Text="{Binding UpdateStatus}" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
       </DockPanel>
     </DockPanel>
   </Grid>

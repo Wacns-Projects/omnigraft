@@ -86,7 +86,7 @@ internal sealed record ScreenNow(ScreenBox Area, double Scale)
 }
 
 /// <summary>Shows and hides the main window, on a screen that is there, and never without a way back.</summary>
-internal sealed class WindowKeeper
+internal sealed partial class WindowKeeper
 {
     private readonly MainWindow window;
     private readonly MainModel model;
@@ -127,6 +127,7 @@ internal sealed class WindowKeeper
 
     public void Show()
     {
+        EndComing();
         var (first, wasAway) = (!wasShown, !window.IsVisible || window.WindowState == WindowState.Minimized);
         if (first) PlaceAsBefore();
         // Closed or hidden, it opens anew. Minimized it only comes back, also when it is left out of the taskbar and hidden for that.

@@ -10,6 +10,8 @@ internal sealed partial class MainModel
 
     /// Kept, so that a text doesn't change under somebody who reads it, and Windows isn't asked for our windows each time.
     private (Holds First, Holds Also) held;
+    /// Whether being left behind others for long is enough too, for a window that is open.
+    private bool canBeLeft;
     /// The looks in a row that met work. Most of it, such as reading usage, is over at the next one and no reason to name.
     private int busyLooks;
     /// At the last try. Finding out takes too long to do it for a text.
@@ -28,8 +30,9 @@ internal sealed partial class MainModel
             (false, true) => (Holds.OtherWindow, work),
             _ => (work, Holds.Nothing),
         };
-        if (now == held) return;
-        held = now;
+        var isEnough = now.Item1 == Holds.Window && CanBeLeft();
+        if (now == held && isEnough == canBeLeft) return;
+        (held, canBeLeft) = (now, isEnough);
         Changed(nameof(UpdateStatus));
         Changed(nameof(UpdateHint));
     }
@@ -68,7 +71,7 @@ internal sealed partial class MainModel
     /// For the tip of the icon, as a dot alone says nothing to somebody who can't see it. Short, as the limits stand there too.
     public string UpdateHint => !UpdateWaits ? "" : $"OmniGraft {newVersion} " + held.First switch
     {
-        Holds.Window => QuitOnClose ? "waits until its window is minimized" : "waits until its window is closed or minimized",
+        Holds.Window => $"waits until its window is {(QuitOnClose ? "" : canBeLeft ? "closed, " : "closed or ")}minimized{(canBeLeft ? " or long out of sight" : "")}",
         Holds.Windows or Holds.OtherWindow => "waits until its windows are closed",
         Holds.Awake => "waits while the PC is kept awake",
         Holds.Work => $"waits for {CutOff}",

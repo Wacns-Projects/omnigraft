@@ -20,13 +20,54 @@ internal class AppPage : UserControl
             if (hooked is not null) hooked.Activated += Came;
         };
         IsVisibleChanged += (_, _) => { if (IsActive) Came(this, EventArgs.Empty); };
+        IsVisibleChanged += (_, _) => PutBackIfSeen();
+        PreviewMouseDown += (_, _) => IsTouched = true;
+        PreviewMouseWheel += (_, _) => IsTouched = true;
+        PreviewKeyDown += (_, _) => IsTouched = true;
     }
 
     /// For the first reading. A page that goes to another window is loaded there again, but has read everything already.
     protected void OnceLoaded(Func<Task> read)
     {
-        async void Read(object sender, RoutedEventArgs e) { Loaded -= Read; await read(); }
+        async void Read(object sender, RoutedEventArgs e) { Loaded -= Read; await (FirstRead = read()); }
         Loaded += Read;
+    }
+    protected Task FirstRead { get; private set; } = Task.CompletedTask;
+
+    // Over an update while the window is left behind others.
+
+    /// What a new start can't know about this page. Null when something here would be lost that is neither typed text nor a message, which are found by themselves (TypedText, OnlyHere).
+    internal virtual LeftPage? Noted() => null;
+    /// The same page in the new version. It never takes the keyboard, which would bring the window to the front. What the person changed here meanwhile stays, and only that.
+    protected virtual Task PutBackAsync(LeftPage left) => Task.CompletedTask;
+    /// Noted before the update, and not back yet.
+    internal LeftPage? Awaited { get; private set; }
+    /// The person has done something here, so nothing scrolls and no row is chosen any more by itself.
+    protected bool IsTouched { get; private set; }
+
+    internal void PutBackWhenSeen(LeftPage left) { Awaited = left; PutBackIfSeen(); }
+    private async void PutBackIfSeen()
+    {
+        if (!IsVisible || Awaited is not { } left || isPuttingBack) return;
+        isPuttingBack = true;
+        // Once its parts and what it reads by itself are there.
+        await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+        try { await PutBackAsync(left); }
+        catch (OperationCanceledException) { }
+        finally { Awaited = null; }
+    }
+    private bool isPuttingBack;
+
+    /// The page fills up bit by bit, so this goes on until it is as long as it was and stays there for a moment, or the person does something.
+    protected async Task ScrollBackAsync(Func<ScrollViewer?> its, double to)
+    {
+        if (to <= 0) return;
+        for (var (i, stays) = (0, 0); i < 100 && stays < 10 && !IsTouched; i++, await Task.Delay(100))
+        {
+            if (its() is not { } scroller) continue;
+            stays = Math.Abs(scroller.VerticalOffset - to) < 1 ? stays + 1 : 0;
+            if (stays == 0) scroller.ScrollToVerticalOffset(to);
+        }
     }
 
     public string Title { get; protected init; } = "OmniGraft";

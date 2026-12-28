@@ -266,6 +266,8 @@ internal sealed class AgentsModel(IBackend backend, Func<IReadOnlyList<Account>>
     /// One at a time, because only when one was taken it is known what became of it. One of which nothing is known doesn't stand in the way for ever.
     public bool CanSend => !Messages.IsBusy && Talk is { Waiting: null } && !(Talk.Unsure is { Message: ClaudeMessage unsure } && !unsure.IsSilent(now())) && CanWrite && WhyNot(Selected!.Agent) is null && Message.Trim().Length > 0;
     public bool CanTakeBack => !Messages.IsBusy && Talk?.Waiting is { IsTaken: false, Message: CodexMessage };
+    /// Said of the chosen session only.
+    internal bool HasNews => Messages.All.Any(t => t.HasNews);
     /// What became of the last one, and why none can be sent.
     public string MessageStatus
     {

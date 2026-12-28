@@ -129,5 +129,5 @@ internal partial class DemoBackend
         if (!Downloads) await Task.Delay(Timeout.Infinite, cancel);
         for (var done = 45; done <= 100; done += 5) { await Task.Delay(200, cancel); progress(done); }
     }
-    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false) { }
+    public void InstallUpdateAfterExit(bool withWindow, bool byItself = false, bool minimized = false, bool behind = false) { }
 }

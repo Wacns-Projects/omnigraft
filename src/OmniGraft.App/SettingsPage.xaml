@@ -50,7 +50,7 @@
     </DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="24,0,24,16" MaxWidth="1080" HorizontalAlignment="Left" Visibility="{Binding SettingsNote, Converter={StaticResource HasText}}">
       <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" Style="{StaticResource Glyph}" FontSize="16" Margin="0,2,12,0" VerticalAlignment="Top" local:AppFont.Beside="14" Foreground="{DynamicResource SystemFillColorCautionBrush}" AutomationProperties.Name="Problem" />
-      <TextBlock x:Name="UnreadNote" Text="{Binding SettingsNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+      <TextBlock x:Name="UnreadNote" local:Messages.SaysAgain="True" Text="{Binding SettingsNote}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
     </DockPanel>
     <!-- One of these two, by the room there is. -->
     <ListBox x:Name="CategoryList" DockPanel.Dock="Left" Width="196" Margin="24,0,0,0" Padding="0" Background="Transparent" BorderThickness="0" SelectionChanged="CategoryChosen"
@@ -289,7 +289,7 @@
                          Note="No sounds then, and notifications come afterwards. Those about agents are lost if you quit OmniGraft before.">
               <CheckBox x:Name="QuietSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietAtNight}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="QuietState" local:Messages.Announces="True" Text="{Binding QuietState}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding QuietState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="QuietState" local:Messages.Announces="True" local:Messages.SaysAgain="True" Text="{Binding QuietState}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding QuietState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Quiet hours, every day from" Words="night do not disturb" IsEnabled="{Binding QuietAtNight}" Control="{Binding ElementName=QuietFromChoice}">
@@ -302,7 +302,7 @@
             <local:SettingLine Text="Hold limit notifications back while I use OmniGraft" Words="window in front" Note="They come when you use another program, after 5 minutes at the latest.">
               <CheckBox x:Name="FrontSwitch" Style="{StaticResource Switch}" IsChecked="{Binding QuietInFront}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="FrontState" local:Messages.Announces="True" Text="{Binding FrontState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FrontState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="FrontState" local:Messages.Announces="True" local:Messages.SaysAgain="True" Text="{Binding FrontState}" Style="{StaticResource Quiet}" Margin="0,2,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding FrontState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
           </local:SettingCard>
@@ -317,7 +317,7 @@
                 <Button Content="Choose a file…" Click="ChooseLimitSound" Margin="0,2,8,2" AutomationProperties.Name="Choose a sound file for limits" AutomationProperties.HelpText="A .wav file" />
               </WrapPanel>
               <local:SettingLine.Below>
-                <TextBlock x:Name="LimitSoundState" Text="{Binding LimitSoundState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitSoundState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="LimitSoundState" local:Messages.SaysAgain="{Binding LimitSoundSaysAgain}" Text="{Binding LimitSoundState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding LimitSoundState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Mute every sound of OmniGraft" Words="silent quiet volume audio" Note="Notifications are still shown, also those about agents">
@@ -359,7 +359,7 @@
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding KeepOldChats}" />
               <local:SettingLine.Below>
                 <StackPanel>
-                  <TextBlock x:Name="KeepState" Text="{Binding KeepState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
+                  <TextBlock x:Name="KeepState" local:Messages.SaysAgain="True" Text="{Binding KeepState}" Style="{StaticResource Quiet}" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding KeepState, Converter={StaticResource HasText}}" />
                   <local:StartOfferBox DataContext="{Binding StartForCopies}" />
                 </StackPanel>
               </local:SettingLine.Below>
@@ -485,7 +485,7 @@
               <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartsWithWindows}" />
               <local:SettingLine.Below>
                 <StackPanel x:Name="BlockedPart" Margin="0,4,0,0" Visibility="{Binding StartIsBlocked, Converter={StaticResource Shown}}">
-                  <TextBlock x:Name="BlockedText" Text="Windows blocks this now. Turn OmniGraft on in the list Startup apps of Windows." FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                  <TextBlock x:Name="BlockedText" local:Messages.SaysAgain="True" Text="Windows blocks this now. Turn OmniGraft on in the list Startup apps of Windows." FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                   <WrapPanel Margin="0,6,0,0">
                     <Button x:Name="StartupButton" Content="Open Startup apps" Click="ShowStartupApps" Margin="0,2,12,2" AutomationProperties.Name="Open Startup apps in the settings of Windows" AutomationProperties.HelpText="{Binding Text, ElementName=BlockedText}" />
                     <TextBlock x:Name="StartupText" Text="{Binding StartAnswer}" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
@@ -566,7 +566,7 @@
                          Note="Used to open an account, to sign in and to continue a conversation. Each account you added has a folder and options of its own, under Terminal options.">
               <ComboBox x:Name="TerminalChoice" Style="{StaticResource Choice}" ItemsSource="{Binding TerminalChoices}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Terminal}" />
               <local:SettingLine.Below>
-                <TextBlock x:Name="TerminalState" local:Messages.Announces="True" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
+                <TextBlock x:Name="TerminalState" local:Messages.Announces="True" local:Messages.SaysAgain="{Binding TerminalSaysAgain}" Text="{Binding TerminalState}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite" Visibility="{Binding TerminalState, Converter={StaticResource HasText}}" />
               </local:SettingLine.Below>
             </local:SettingLine>
             <local:SettingLine Text="Commands of the apps" Words="claude codex agy kimi grok install" Info="With claude, codex, agy, kimi and grok you use Claude Code, Codex, Antigravity, Kimi Code and Grok Build in a terminal. They are programs of their own, and their updates don’t come with those of the apps."

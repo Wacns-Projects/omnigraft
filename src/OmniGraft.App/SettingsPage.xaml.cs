@@ -48,6 +48,7 @@ internal partial class SettingsPage : AppPage
         DataContext = model;
         (Title, Wanted, Least) = ("Settings", new(860, 760), new(360, 320));
         InitializeComponent();
+        TypedText.Keep(SearchBox);
         StartSearch();
         HelpPart.HealthPart.Leads += Lead;
         HowToPart.Leads += Lead;
@@ -97,6 +98,23 @@ internal partial class SettingsPage : AppPage
         CategoryList.SelectedItem = CategoryChoice.SelectedItem = chosen;
         foreach (var part in Categories.Children.OfType<SettingCategory>()) part.Visibility = part == chosen.Part ? Visibility.Visible : Visibility.Collapsed;
         if (isOther) Scroller.ScrollToTop();
+    }
+
+    private IEnumerable<SettingLine> Opened => AccountsPage.Parts(Category).OfType<SettingLine>().Where(l => l.Named is Unfold);
+    internal override LeftPage? Noted() => model.CanPutThemeBack ? null : new()
+    {
+        Part = Category.Title, Search = SearchBox.Text, Scrolled = Scroller.VerticalOffset, Opened = [.. Opened.Where(l => ((Unfold)l.Named!).IsChecked == true).Select(l => l.Text)],
+    };
+
+    protected override async Task PutBackAsync(LeftPage left)
+    {
+        // Another category was chosen meanwhile, or something is looked for.
+        if (CategoryList.SelectedIndex != 0 || SearchBox.Text.Length > 0) return;
+        if (Categories.Children.OfType<SettingCategory>().FirstOrDefault(c => c.Title == left.Part) is { } category) Choose(category);
+        UpdateLayout();
+        foreach (var line in Opened.Where(l => left.Opened.Contains(l.Text)).ToList()) ((Unfold)line.Named!).IsChecked = true;
+        SearchBox.Text = left.Search;
+        await ScrollBackAsync(() => Scroller, left.Scrolled);
     }
 
     private bool IsNarrow => CategoryList.Visibility != Visibility.Visible;
