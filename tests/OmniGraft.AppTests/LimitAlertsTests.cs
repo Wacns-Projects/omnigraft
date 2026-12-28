@@ -291,8 +291,7 @@ public sealed class LimitAlertsTests
         model.CommandProgram = " \"C:\\Tools\\notify.exe\" ";
         model.RunsCommand = true;
         Assert.Equal(@"C:\Tools\notify.exe", model.CommandProgram);
-        // Looking for it can take long on a network, so the window doesn't wait for that.
-        Assert.Equal("", model.CommandState);
+        // Looking for it can take long on a network, so the window doesn't wait for that. When it is quick, the answer is there at once.
         await Until(() => model.CommandState == "This program isn’t there.");
         backend.CommandEnds = () => 2;
         await Read(model, Five(0), Week(5));

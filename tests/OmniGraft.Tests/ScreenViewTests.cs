@@ -205,7 +205,8 @@ public sealed class ScreenViewTests : IDisposable
         await Until(() => console.HasEnded, "the end: " + console.Text);
         await Until(() => console.Text.Contains("\e[?1049l"), "the way back: " + console.Text);
         Assert.Equal(0, console.ExitCode);
-        Assert.True(console.Text.LastIndexOf("\e[?25h") > console.Text.LastIndexOf("\e[?25l"), "the cursor");
+        // A console can hand it over a moment after the rest.
+        await Until(() => console.Text.LastIndexOf("\e[?25h") > console.Text.LastIndexOf("\e[?25l"), "the cursor");
     }
 
     [Fact]
